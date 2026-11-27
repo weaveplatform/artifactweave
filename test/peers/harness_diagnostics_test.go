@@ -36,6 +36,13 @@ type diagnosticCase struct {
 	status                     int
 }
 
+func (tc diagnosticCase) instanceCount() int {
+	if tc.helper == "redeemer" || tc.helper == "receiver_redeemer" {
+		return 2
+	}
+	return 1
+}
+
 var diagnosticCases = []diagnosticCase{
 	{"pairing_status", http.MethodPost, stPairing + "federated-repo/*", "world", http.StatusCreated},
 	{"pairing_body", http.MethodPost, stPairing + "federated-repo/*", "world", http.StatusOK},
@@ -86,7 +93,7 @@ func TestAccPeersProtocolFailureDiagnostics(t *testing.T) {
 			}
 			var secrets []string
 			wantSecrets := 9
-			if tc.helper == "redeemer" || tc.helper == "receiver_redeemer" {
+			if tc.instanceCount() == 2 {
 				wantSecrets = 13
 			}
 			if json.Unmarshal(data, &secrets) != nil || len(secrets) != wantSecrets {
@@ -147,10 +154,7 @@ func TestAccPeersProtocolDiagnosticFailure(t *testing.T) {
 
 func runDiagnosticFailure(t *testing.T, tc diagnosticCase) {
 	t.Helper()
-	count := 1
-	if tc.helper == "redeemer" || tc.helper == "receiver_redeemer" {
-		count = 2
-	}
+	count := tc.instanceCount()
 	c := peers.Start(t, peers.Options{Instances: count, Driver: peers.SQLite})
 	a := c.Instances[0]
 	w := &pairingWorld{t: t, a: a}
@@ -178,11 +182,7 @@ func runDiagnosticFailure(t *testing.T, tc diagnosticCase) {
 		t.Fatal("write private diagnostic canary record")
 	}
 	if tc.helper != "public" && tc.helper != "public_do" {
-		target := a
-		if tc.helper == "redeemer" || tc.helper == "receiver_redeemer" {
-			target = c.Instances[1]
-		}
-		faultDiagnosticResponse(t, target, tc, token)
+		faultDiagnosticResponse(t, c.Instances[count-1], tc, token)
 	}
 	t.Log("diagnostic fault armed: " + tc.name)
 	switch tc.helper {
