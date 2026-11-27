@@ -137,9 +137,7 @@ func properties(t *testing.T, in *peers.Instance, p string) map[string][]string 
 
 func do(t *testing.T, in *peers.Instance, method, path, body string, want int) {
 	t.Helper()
-	if status, got := in.Do(t, method, path, body); status != want {
-		t.Fatalf("%s %s on %s: %d %s, want %d", method, path, in.Name, status, got, want)
-	}
+	expect(t, in, method, path, body, want)
 }
 
 // membersBody is a federated repository update naming every instance of

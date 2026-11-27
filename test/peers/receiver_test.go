@@ -33,7 +33,7 @@ func pairReceiver(t *testing.T, issuer, receiver *peers.Instance) {
 		PairingToken string `json:"pairing_token"`
 	}
 	if status != http.StatusOK || json.Unmarshal([]byte(body), &tok) != nil {
-		t.Fatalf("receiver token: %d %s", status, body)
+		t.Fatalf("receiver token response from %s has unexpected status %d or shape", issuer.Name, status)
 	}
 	do(t, receiver, http.MethodPut, stPairing+"federated-repo/r", tokenBody(tok.PairingToken), http.StatusOK)
 }
@@ -134,10 +134,10 @@ func testFederatedReceiver(t *testing.T, driver peers.Driver) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := io.ReadAll(resp.Body)
+	_, err = io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil || resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("/r-only push: %d %s %v", resp.StatusCode, data, err)
+		t.Fatalf("/r-only push: status %d, want %d; response read failed: %t", resp.StatusCode, http.StatusForbidden, err != nil)
 	}
 	do(t, a, http.MethodPost, "/artifactory/api/federation/fullSync/fed?mirror="+r.URL, "", http.StatusOK)
 	awaitFile(t, []*peers.Instance{r}, "fed/a.txt", "from a")

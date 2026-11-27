@@ -44,7 +44,10 @@ var diagnosticCases = []diagnosticCase{
 	{"shared_peer", http.MethodGet, "/artifactweave/peer/observations", "shared", http.StatusCreated},
 	{"issuer", http.MethodPost, stPairing + "federated-repo/*", "issuer", http.StatusCreated},
 	{"redeemer", http.MethodPut, stPairing + "federated-repo/*", "redeemer", http.StatusCreated},
+	{"receiver_issuer", http.MethodPost, stPairing + "federated-repo/r", "receiver_issuer", http.StatusCreated},
+	{"receiver_redeemer", http.MethodPut, stPairing + "federated-repo/r", "receiver_redeemer", http.StatusCreated},
 	{"public_body", http.MethodGet, "/artifactory/api/system/ping", "public", http.StatusOK},
+	{"public_do", http.MethodGet, "/artifactory/api/system/ping", "public_do", http.StatusOK},
 }
 
 // TestAccPeersProtocolFailureDiagnostics exercises actual Fatalf publication in
@@ -83,7 +86,7 @@ func TestAccPeersProtocolFailureDiagnostics(t *testing.T) {
 			}
 			var secrets []string
 			wantSecrets := 9
-			if tc.helper == "redeemer" {
+			if tc.helper == "redeemer" || tc.helper == "receiver_redeemer" {
 				wantSecrets = 13
 			}
 			if json.Unmarshal(data, &secrets) != nil || len(secrets) != wantSecrets {
@@ -94,7 +97,7 @@ func TestAccPeersProtocolFailureDiagnostics(t *testing.T) {
 					t.Error("captured failure diagnostics disclose protocol material; values and child output withheld")
 				}
 			}
-			if tc.helper == "public" && !bytes.Contains(out, []byte("200 OK, want 201")) {
+			if (tc.helper == "public" || tc.helper == "public_do") && !bytes.Contains(out, []byte("200 OK, want 201")) {
 				t.Error("ordinary public response diagnostic lost its body; child output withheld")
 			}
 		})
@@ -111,8 +114,15 @@ func diagnosticFailureContext(out []byte, tc diagnosticCase) bool {
 	case "redeemer":
 		before = "redeem on peer2: " + status + " "
 		after = "redeem on peer2 returned unexpected status " + status
+	case "receiver_issuer":
+		before = "receiver token: " + status + " "
+		after = "receiver token response from peer1 has unexpected status " + status + " or shape"
 	default:
-		prefix := tc.method + " " + tc.path + " on peer1: "
+		member := "peer1"
+		if tc.helper == "receiver_redeemer" {
+			member = "peer2"
+		}
+		prefix := tc.method + " " + tc.path + " on " + member + ": "
 		before = prefix + status + " "
 		after = prefix + "status " + status + ", want "
 	}
@@ -138,13 +148,17 @@ func TestAccPeersProtocolDiagnosticFailure(t *testing.T) {
 func runDiagnosticFailure(t *testing.T, tc diagnosticCase) {
 	t.Helper()
 	count := 1
-	if tc.helper == "redeemer" {
+	if tc.helper == "redeemer" || tc.helper == "receiver_redeemer" {
 		count = 2
 	}
 	c := peers.Start(t, peers.Options{Instances: count, Driver: peers.SQLite})
 	a := c.Instances[0]
 	w := &pairingWorld{t: t, a: a}
-	token := w.token(a, stPairing+"federated-repo/*")
+	path := stPairing + "federated-repo/*"
+	if tc.helper == "receiver_issuer" || tc.helper == "receiver_redeemer" {
+		path = stPairing + "federated-repo/r"
+	}
+	token := w.token(a, path)
 	secrets := []string{
 		token, token[strings.LastIndex(token, ".")+1:],
 		diagnosticSignature, diagnosticPrivate, diagnosticExpected,
@@ -163,9 +177,9 @@ func runDiagnosticFailure(t *testing.T, tc diagnosticCase) {
 	if err := os.WriteFile(os.Getenv(diagnosticSecretsEnv), data, 0o600); err != nil {
 		t.Fatal("write private diagnostic canary record")
 	}
-	if tc.helper != "public" {
+	if tc.helper != "public" && tc.helper != "public_do" {
 		target := a
-		if tc.helper == "redeemer" {
+		if tc.helper == "redeemer" || tc.helper == "receiver_redeemer" {
 			target = c.Instances[1]
 		}
 		faultDiagnosticResponse(t, target, tc, token)
@@ -184,8 +198,14 @@ func runDiagnosticFailure(t *testing.T, tc diagnosticCase) {
 		pair(t, a, a)
 	case "redeemer":
 		pair(t, a, c.Instances[1])
+	case "receiver_issuer":
+		pairReceiver(t, a, a)
+	case "receiver_redeemer":
+		pairReceiver(t, a, c.Instances[1])
 	case "public":
 		expect(t, a, tc.method, tc.path, "", http.StatusCreated)
+	case "public_do":
+		do(t, a, tc.method, tc.path, "", http.StatusCreated)
 	}
 	t.Fatal("diagnostic fault unexpectedly returned without failing the assertion")
 }
