@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/decoder_test.go, and
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/decoder_test.go, and
 // lzma/reader_test.go's TestReaderAll and TestReaderBadFiles, run through
 // the decoder, which the classic Reader they tested wraps, as doc.go lists.
 

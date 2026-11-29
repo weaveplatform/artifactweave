@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/reader2.go, and
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/reader2.go, and
 // changed as doc.go lists: Reader2Config.Grow, no debug log, and
 // MinDictCap and MaxDictCap from lzma/writer.go.
 
@@ -49,7 +49,7 @@ func (c *Reader2Config) fill() {
 // will be replaced by default values.
 func (c *Reader2Config) Verify() error {
 	c.fill()
-	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.17 writes it
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	if !(MinDictCap <= c.DictCap && int64(c.DictCap) <= MaxDictCap) {
 		return errDictCapRange
 	}
