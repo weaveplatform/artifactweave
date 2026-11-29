@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/operation.go, without
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/operation.go, without
 // the String methods only upstream's debug log called, as doc.go lists.
 
 package lzma2

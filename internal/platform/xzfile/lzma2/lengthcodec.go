@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/lengthcodec.go: the
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/lengthcodec.go: the
 // decoder, as doc.go lists.
 
 package lzma2

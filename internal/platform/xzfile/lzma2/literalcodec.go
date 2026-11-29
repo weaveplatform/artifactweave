@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/literalcodec.go: the
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/literalcodec.go: the
 // decoder, as doc.go lists.
 
 package lzma2
@@ -16,7 +16,7 @@ type literalCodec struct {
 
 // init initializes the literal codec.
 func (c *literalCodec) init(lc, lp int) {
-	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.17 writes it
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	switch {
 	case !(minLC <= lc && lc <= maxLC):
 		panic("lc out of range")

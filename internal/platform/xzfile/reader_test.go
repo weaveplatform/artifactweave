@@ -169,10 +169,13 @@ func read(limit int64, data []byte) ([]byte, error) {
 func readXZ(data []byte) ([]byte, error) { return read(0, data) }
 
 // readUlikunitz reads data with the reader this package replaces, each
-// block with the dictionary its header names, as this one reads it: that
-// reader's default raised it to 8 MiB.
+// block with the dictionary its header names, as this one reads it. Since
+// v0.5.18 DictCap is a ceiling on what a header may name (its default,
+// 128 MiB, would refuse what this package reads), so it is MaxDict, this
+// package's own ceiling; that reader allocates as it fills, so the
+// ceiling costs nothing a small fixture does not use.
 func readUlikunitz(data []byte) ([]byte, error) {
-	r, err := xz.ReaderConfig{DictCap: lzma.MinDictCap}.NewReader(bytes.NewReader(data))
+	r, err := xz.ReaderConfig{DictCap: MaxDict}.NewReader(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
