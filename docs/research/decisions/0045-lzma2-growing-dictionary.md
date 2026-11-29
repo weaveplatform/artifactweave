@@ -127,10 +127,22 @@ the larger of the two; in return a decode holds only what its content fills.
   `ecosystem/p2`, `ecosystem/terraform/http`) and the server suites under
   `test/server/artifacts` give the same answers.
 
+## Moved to v0.5.18
+
+ulikunitz/xz v0.5.18 is a security release (GHSA-8p7f-9p54-8m3f, GHSA-h7m2-rg5c-3fxm,
+GHSA-gjv9-vwrp-2v82, GHSA-rrhf-9jxj-634p). Its `Reader` now refuses a block that names
+more dictionary than `ReaderConfig.DictCap` (128 MiB by default), its buffer grows as it
+fills, and its chunk headers refuse properties whose LC + LP is above 4. When the module
+moved to it ([#1992](https://github.com/weaveplatform/artifactweave/issues/1992)), the copy
+moved too and took the LC + LP refusal, which the .xz format and XZ for Java make as
+well. It keeps its own growth. Upstream's growth has no hook to charge each allocation
+to `xz.dictionary_budget` before it is made, so the reason for the copy still holds.
+
 ## References
 
-- Upstream: <https://github.com/ulikunitz/xz/tree/v0.5.17/lzma> (BSD licence,
-  <https://github.com/ulikunitz/xz/blob/v0.5.17/LICENSE>).
+- Upstream: <https://github.com/ulikunitz/xz/tree/v0.5.18/lzma>, first copied from
+  <https://github.com/ulikunitz/xz/tree/v0.5.17/lzma> (BSD licence,
+  <https://github.com/ulikunitz/xz/blob/v0.5.18/LICENSE>).
 - XZ for Java `LZMA2InputStream`, which allocates the dictionary in full:
   <https://github.com/tukaani-project/xz-java/blob/f14a6039/src/org/tukaani/xz/LZMA2InputStream.java#L169>.
 - The .xz file format 1.2.1: <https://tukaani.org/xz/xz-file-format.txt>.

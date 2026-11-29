@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/treecodecs.go: the
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/treecodecs.go: the
 // decoders, as doc.go lists.
 
 package lzma2
@@ -69,7 +69,7 @@ type probTree struct {
 
 // makeProbTree initializes a probTree structure.
 func makeProbTree(bits int) probTree {
-	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.17 writes it
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	if !(1 <= bits && bits <= 32) {
 		panic("bits outside of range [1,32]")
 	}

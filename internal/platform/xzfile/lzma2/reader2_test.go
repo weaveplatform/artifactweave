@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/writer2_test.go: the
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/writer2_test.go: the
 // round trips through Reader2, renamed TestUnit*, with upstream's Writer2,
 // which this package leaves out, writing the data, and words from
 // math/rand standing in for upstream's internal randtxt, as doc.go lists.
