@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/breader.go, as it is
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/breader.go, as it is
 // but for a lint directive.
 
 package lzma2
@@ -31,7 +31,7 @@ func ByteReader(r io.Reader) io.ByteReader {
 // ReadByte read byte function.
 func (r *breader) ReadByte() (c byte, err error) {
 	for i := 0; i < 100; i++ {
-		//nolint:staticcheck // QF1008: upstream's form, kept as v0.5.17 writes it
+		//nolint:staticcheck // QF1008: upstream's form, kept as v0.5.18 writes it
 		n, err := r.Reader.Read(r.p)
 		if n > 0 {
 			return r.p[0], nil
