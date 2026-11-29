@@ -59,7 +59,7 @@
 // # Status
 //
 // Implemented after P9d (#1413), from v0.5.17; moved to v0.5.18, a
-// security release, with the module (#1989). Copied from ulikunitz/xz
+// security release, with the module (#1992). Copied from ulikunitz/xz
 // v0.5.18, with these changes:
 //
 //   - buffer.go: data starts with startCap (64 KiB) or less and grows

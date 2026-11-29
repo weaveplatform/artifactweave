@@ -133,7 +133,7 @@ ulikunitz/xz v0.5.18 is a security release (GHSA-8p7f-9p54-8m3f, GHSA-h7m2-rg5c-
 GHSA-gjv9-vwrp-2v82, GHSA-rrhf-9jxj-634p). Its `Reader` now refuses a block that names
 more dictionary than `ReaderConfig.DictCap` (128 MiB by default), its buffer grows as it
 fills, and its chunk headers refuse properties whose LC + LP is above 4. When the module
-moved to it ([#1989](https://github.com/weaveplatform/artifactweave/pull/1989)), the copy
+moved to it ([#1992](https://github.com/weaveplatform/artifactweave/issues/1992)), the copy
 moved too and took the LC + LP refusal, which the .xz format and XZ for Java make as
 well. It keeps its own growth. Upstream's growth has no hook to charge each allocation
 to `xz.dictionary_budget` before it is made, so the reason for the copy still holds.
