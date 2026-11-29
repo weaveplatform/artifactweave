@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/header2.go: the
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/header2.go: the
 // parts that read a chunk header, as doc.go lists.
 
 package lzma2
@@ -51,6 +51,10 @@ const (
 // errHeaderByte indicates an unsupported value for the chunk header
 // byte. These bytes starts the variable-length chunk header.
 var errHeaderByte = errors.New("lzma: unsupported chunk header byte")
+
+// errInvalidLCLP indicates that the sum of LC and LP exceeds the allowed
+// maximum of 4.
+var errInvalidLCLP = errors.New("must be <= 4")
 
 // The chunk header's other errors, as upstream words them.
 var (
@@ -154,6 +158,13 @@ func (h *chunkHeader) UnmarshalBinary(data []byte) error {
 	}
 
 	h.props, err = PropertiesForCode(data[5])
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
+	if !(h.props.LC+h.props.LP <= 4) {
+		return fmt.Errorf(
+			"lzma2: LC(%d) + LP(%d) %w",
+			h.props.LC, h.props.LP, errInvalidLCLP)
+	}
+
 	return err
 }
 

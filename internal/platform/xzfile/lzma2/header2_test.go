@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/header2_test.go:
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/header2_test.go:
 // renamed TestUnit*, with the chunk header encoder the tests need, which
 // the package leaves out, and without TestChunkTypeString, whose String
 // methods it leaves out too, as doc.go lists.
@@ -139,6 +139,19 @@ func TestUnitReadChunkHeader(t *testing.T) {
 		if *g != h {
 			t.Fatalf("got %v; want %v", g, h)
 		}
+	}
+}
+
+// TestUnitBadLcLpFile is upstream's TestBadLcLpFile with the six bytes of
+// its testdata/bad_lc_lp.lzma2 inline: an LZMA2 chunk header whose
+// properties byte, 0x0d, names lc 4 and lp 1.
+func TestUnitBadLcLpFile(t *testing.T) {
+	f := bytes.NewReader([]byte{0xe0, 0x00, 0x00, 0x00, 0x00, 0x0d})
+
+	_, err := readChunkHeader(f)
+	if !errors.Is(err, errInvalidLCLP) {
+		t.Fatalf("readChunkHeader error %q; want LC(4) + LP(1) violation",
+			err)
 	}
 }
 

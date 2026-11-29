@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/decoder.go, as it is
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/decoder.go, as it is
 // but for the lint directives doc.go lists.
 
 package lzma2
