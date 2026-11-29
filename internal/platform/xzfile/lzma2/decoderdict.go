@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/decoderdict.go, and
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/decoderdict.go, and
 // changed as doc.go lists: the dictionary grows as it fills.
 
 package lzma2
@@ -31,7 +31,7 @@ type decoderDict struct {
 // calling grow, if set, before each allocation.
 func newDecoderDict(dictCap int, grow func(capacity int) error) (d *decoderDict, err error) {
 	// lower limit supports easy test cases
-	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.17 writes it
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	if !(1 <= dictCap && int64(dictCap) <= MaxDictCap) {
 		return nil, errDictCap
 	}
@@ -80,7 +80,7 @@ func (d *decoderDict) dictLen() int {
 // non-positive or exceeds the current length of the dictionary the zero
 // byte is returned.
 func (d *decoderDict) byteAt(dist int) byte {
-	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.17 writes it
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	if !(0 < dist && dist <= d.dictLen()) {
 		return 0
 	}
@@ -99,11 +99,11 @@ func (d *decoderDict) byteAt(dist int) byte {
 // the dictionary for writing. You need to read from the dictionary
 // first.
 func (d *decoderDict) writeMatch(dist int64, length int) error {
-	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.17 writes it
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	if !(0 < dist && dist <= int64(d.dictLen())) {
 		return errDistanceRange
 	}
-	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.17 writes it
+	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	if !(0 < length && length <= maxMatchLen) {
 		return errLengthRange
 	}
