@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 //
-// Copied from github.com/ulikunitz/xz v0.5.17, lzma/buffer.go, and changed
+// Copied from github.com/ulikunitz/xz v0.5.18, lzma/buffer.go, and changed
 // as doc.go lists: the buffer grows as it fills.
 
 package lzma2
