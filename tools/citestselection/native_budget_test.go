@@ -51,11 +51,14 @@ while [ ! -f "$OBSERVED/started" ]; do
   /bin/sleep 0.001
 done
 if [ "$MODE" = acceptance-timeout ]; then
-  printf 4400 > "$MONITOR_CLOCK"
+  printf 5000 > "$MONITOR_CLOCK"
 elif [ "$(cat "$MONITOR_CLOCK")" = 1600 ]; then
-  printf 2800 > "$MONITOR_CLOCK"
+  # Images finished at 1600. While acceptance still runs, 4800 is past a
+  # 2700s acceptance watchdog (4300) but inside the 3300s one that
+  # compilation plus Go's 45m timeout need (#1995).
+  printf 4800 > "$MONITOR_CLOCK"
 else
-  printf 3100 > "$MONITOR_CLOCK"
+  printf 4850 > "$MONITOR_CLOCK"
   touch "$OBSERVED/release"
   i=0
   while [ ! -f "$OBSERVED/finished" ]; do
@@ -95,7 +98,7 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 		t.Fatal("the actual native acceptance monitor is missing")
 	}
 	// Substitute only the clock, retaining the actual workflow's process,
-	// status, deadline and exit handling and its real 35m Go test argument.
+	// status, deadline and exit handling and its real 45m Go test argument.
 	monitor = strings.ReplaceAll(monitor, "SECONDS", `$(cat "$MONITOR_CLOCK")`)
 	for _, mode := range []string{"delayed-success", "image-timeout", "acceptance-timeout"} {
 		t.Run(mode, func(t *testing.T) {
@@ -139,13 +142,13 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 				return
 			}
 			if err != nil {
-				t.Fatalf("image preparation spent the acceptance budget: %v\n%s", err, output)
+				t.Fatalf("native acceptance lost its own budget: %v\n%s", err, output)
 			}
 			if _, err := os.Stat(filepath.Join(observed, "finished")); err != nil {
 				t.Fatalf("native acceptance did not complete: %v", err)
 			}
 			arguments, err := os.ReadFile(filepath.Join(observed, "arguments"))
-			if err != nil || strings.TrimSpace(string(arguments)) != "accept ACCEPT_TIMEOUT=35m" {
+			if err != nil || strings.TrimSpace(string(arguments)) != "accept ACCEPT_TIMEOUT=45m" {
 				t.Fatalf("configured native test budget changed: %q %v", arguments, err)
 			}
 		})
