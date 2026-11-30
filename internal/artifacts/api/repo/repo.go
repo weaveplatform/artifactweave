@@ -241,6 +241,11 @@ type Config struct {
 	SecondaryKeyPairRef string      `json:"secondaryKeyPairRef,omitempty"`
 	SignedURLTTL        *int        `json:"signedUrlTtl,omitempty"`
 	XrayDataTTL         *int        `json:"xrayDataTtl,omitempty"`
+	// GridTopologyID links the repository to a Grid topology ([S]
+	// artifactory.xsd:730-736, on every repository type). While one links
+	// it, the topology cannot be deleted (decision 0025); a federated
+	// repository taking its members from the topology is P14 TOPO-06.
+	GridTopologyID string `json:"gridTopologyId,omitempty"`
 
 	// Local and federated
 	ChecksumPolicyType              ChecksumPolicy          `json:"checksumPolicyType,omitempty"`

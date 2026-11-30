@@ -72,7 +72,7 @@ func TestUnitDescriptorIsTheMaskedHTTPRepoDescriptor(t *testing.T) {
 func TestUnitDescriptorStoredValues(t *testing.T) {
 	c := *repo.Defaults(&repo.Config{
 		Key: "docker-remote", Class: repo.Remote, PackageType: repo.Docker,
-		URL: "https://registry-1.docker.io", Notes: "n", ExcludesPattern: ptr("x/**"),
+		URL: "https://registry-1.docker.io", Notes: "n", ExcludesPattern: ptr("x/**"), GridTopologyID: "eu",
 		IncludesPattern: ptr(""), BlackedOut: ptr(true), XrayIndex: ptr(true),
 		XrayDataTTL: ptr(30), DownloadRedirect: repo.Flex(true), CDNRedirect: repo.Flex(true),
 		PriorityResolution: repo.Flex(true), SignedURLTTL: ptr(60),
@@ -90,7 +90,7 @@ func TestUnitDescriptorStoredValues(t *testing.T) {
 			Source:     &repo.ContentSyncSource{OriginAbsenceDetection: true},
 		},
 	})
-	want := readDoc(t, `{"notes": "n", "excludesPattern": "x/**", "includesPattern": "",
+	want := readDoc(t, `{"notes": "n", "excludesPattern": "x/**", "includesPattern": "", "gridTopologyId": "eu",
 		"blackedOut": true, "xray": {"enabled": true, "dataTtl": 30, "xrayNotAvailableMode": null},
 		"downloadRedirect": {"enabled": true}, "cdnRedirect": {"enabled": true},
 		"priorityResolution": true, "signedUrlTtl": 60, "primaryKeyPairRef": "pk",

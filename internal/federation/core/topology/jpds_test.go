@@ -48,12 +48,19 @@ type identity struct {
 func (i identity) ID(context.Context) (string, error) { return localID, i.err }
 
 type store struct {
-	peers peers
-	id    identity
+	peers    peers
+	id       identity
+	platform *platform
 }
 
 func (s store) Peers() port.PeerStore            { return s.peers }
 func (s store) Instance() instance.InstanceStore { return s.id }
+func (s store) Platform() port.PlatformStore     { return s.platform }
+
+// Tx runs fn at once: the fakes hold nothing a rollback would undo.
+func (s store) Tx(ctx context.Context, fn func(context.Context) error) error { return fn(ctx) }
+
+func (s store) AfterCommit(_ context.Context, fn func()) { fn() }
 
 var now = time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
 

@@ -1606,13 +1606,14 @@ type gridService struct {
 	gridStubs
 }
 
-// gridServer serves /grid over the federation module's JPD view; without
-// one, as in a router with no store, ListJPDs keeps its 501.
+// gridServer serves /grid over the federation module's JPD and topology
+// view; without one, as in a router with no store, those operations keep
+// their 501.
 func gridServer(cfg RouterConfig) gridService {
 	var s gridService
 	if cfg.Federation != nil {
 		if jpds := cfg.Federation.JPDs(); jpds != nil {
-			s.JPDs = jpds
+			s.JPDs, s.Topologies = jpds, jpds
 		}
 	}
 	return s

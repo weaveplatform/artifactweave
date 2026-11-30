@@ -18,8 +18,11 @@ import "slices"
 //
 // The model's fields that artifactweave does not hold are left out [I]: the
 // nested per-type settings of a remote (gitLabResolveSubgroups,
-// podsForceModifyIndex, authUrl and the other types' registry URLs),
-// gridTopologyId and federationOnGrid. No dump of a remote, virtual or
+// podsForceModifyIndex, authUrl and the other types' registry URLs) and
+// federationOnGrid. gridTopologyId is written for a local or federated
+// repository that has one, as research 40 §2 reads
+// RepositoryConfigurationBase, and left out for a remote or virtual one
+// [I]. No dump of a remote, virtual or
 // federated repository's v1 read from 7.161.26 was found, so that each
 // carries what its model holds is inferred [I]. The v2 read and the
 // configurations list keep what Relevant keeps of Full.
@@ -37,11 +40,13 @@ func Full(c Config) Config {
 		localModel(&c)
 	case Remote:
 		remoteModel(&c)
+		c.GridTopologyID = ""
 		if !secret {
 			c.show("password")
 		}
 	case Virtual:
 		virtualModel(&c)
+		c.GridTopologyID = ""
 	}
 	return c
 }

@@ -2596,17 +2596,25 @@
     "route": "DELETE /grid/api/v1/topology/{key}",
     "spec": "grid.openapi.yaml",
     "operation_id": "deleteGridTopology",
-    "state": "stub: 501",
-    "contract": "Removes a topology and the Access federation it configured between its sites. Identities already replicated stay on each site. When removing federation fails on a site, the topology is kept and the call answers 409 with it, unless force is true. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.",
+    "handler": "internal/federation/adapters/http/grid_topologies.go: GridAPI.DeleteGridTopology",
+    "direct_calls": [
+      "g.Topologies.DeleteTopology"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:key",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -12873,40 +12881,57 @@
     "route": "GET /grid/api/v1/topology",
     "spec": "grid.openapi.yaml",
     "operation_id": "listGridTopologies",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns every topology defined on this instance. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
+    "handler": "internal/federation/adapters/http/grid_topologies.go: GridAPI.ListGridTopologies",
+    "direct_calls": [
+      "g.Topologies.ListTopologies"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.topologies[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the total and the eligible JPD count are known only once every topology and JPD is read, and each site's status is derived from the JPD list read first; at most one topology exists; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /grid/api/v1/topology/{key}",
     "spec": "grid.openapi.yaml",
     "operation_id": "getGridTopology",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns one topology with the current state of each site. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
+    "handler": "internal/federation/adapters/http/grid_topologies.go: GridAPI.GetGridTopology",
+    "direct_calls": [
+      "g.Topologies.GetTopology",
+      "gridgen.GetGridTopology200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.sites[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -15739,20 +15764,30 @@
     "route": "PATCH /grid/api/v1/topology/{key}",
     "spec": "grid.openapi.yaml",
     "operation_id": "updateGridTopology",
-    "state": "stub: 501",
-    "contract": "Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.",
+    "handler": "internal/federation/adapters/http/grid_topologies.go: GridAPI.UpdateGridTopology",
+    "direct_calls": [
+      "g.Topologies.UpdateTopology",
+      "gridgen.UpdateGridTopology200JSONResponse",
+      "gridgen.UpdateGridTopology400JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.sites[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -22401,20 +22436,30 @@
     "route": "POST /grid/api/v1/topology",
     "spec": "grid.openapi.yaml",
     "operation_id": "createGridTopology",
-    "state": "stub: 501",
-    "contract": "Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.",
+    "handler": "internal/federation/adapters/http/grid_topologies.go: GridAPI.CreateGridTopology",
+    "direct_calls": [
+      "g.Topologies.CreateTopology",
+      "gridgen.CreateGridTopology201JSONResponse",
+      "gridgen.CreateGridTopology400JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/name",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/name: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "201 application/json.sites[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
