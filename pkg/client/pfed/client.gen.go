@@ -306,7 +306,7 @@ type ClientInterface interface {
 
 	// DeleteFollowerJpd Remove a follower instance
 	//
-	// Removes a follower from this controller and forgets its trust keys. It is also removed from every federation that listed it. Administrators only.
+	// Removes a follower from this controller by ending its platform-federation trust, on both instances when the follower can be reached and on this one regardless. A peer instance also paired for other use cases stays paired for them; one paired for nothing else is forgotten with its trust keys. It is also removed from every federation that listed it. Administrators only.
 	//
 	// Corresponds with DELETE /api/v1/jpd/{id} (the `DeleteFollowerJpd` operationId).
 	DeleteFollowerJpd(ctx context.Context, id JpdId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -483,7 +483,7 @@ func (c *Client) AddFollowerJpd(ctx context.Context, body AddFollowerJpdJSONRequ
 
 // DeleteFollowerJpd Remove a follower instance
 //
-// Removes a follower from this controller and forgets its trust keys. It is also removed from every federation that listed it. Administrators only.
+// Removes a follower from this controller by ending its platform-federation trust, on both instances when the follower can be reached and on this one regardless. A peer instance also paired for other use cases stays paired for them; one paired for nothing else is forgotten with its trust keys. It is also removed from every federation that listed it. Administrators only.
 //
 // Corresponds with DELETE /api/v1/jpd/{id} (the `DeleteFollowerJpd` operationId).
 func (c *Client) DeleteFollowerJpd(ctx context.Context, id JpdId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -988,7 +988,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteFollowerJpdWithResponse Remove a follower instance
 	//
-	// Removes a follower from this controller and forgets its trust keys. It is also removed from every federation that listed it. Administrators only.
+	// Removes a follower from this controller by ending its platform-federation trust, on both instances when the follower can be reached and on this one regardless. A peer instance also paired for other use cases stays paired for them; one paired for nothing else is forgotten with its trust keys. It is also removed from every federation that listed it. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -2040,7 +2040,7 @@ func (c *ClientWithResponses) AddFollowerJpdWithResponse(ctx context.Context, bo
 
 // DeleteFollowerJpdWithResponse Remove a follower instance
 //
-// Removes a follower from this controller and forgets its trust keys. It is also removed from every federation that listed it. Administrators only.
+// Removes a follower from this controller by ending its platform-federation trust, on both instances when the follower can be reached and on this one regardless. A peer instance also paired for other use cases stays paired for them; one paired for nothing else is forgotten with its trust keys. It is also removed from every federation that listed it. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //

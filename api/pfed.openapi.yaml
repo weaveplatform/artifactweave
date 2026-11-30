@@ -310,7 +310,7 @@ paths:
       x-cost: expensive
   /api/v1/jpd/{id}:
     delete:
-      description: Removes a follower from this controller and forgets its trust keys. It is also removed from every federation that listed it. Administrators only.
+      description: Removes a follower from this controller by ending its platform-federation trust, on both instances when the follower can be reached and on this one regardless. A peer instance also paired for other use cases stays paired for them; one paired for nothing else is forgotten with its trust keys. It is also removed from every federation that listed it. Administrators only.
       operationId: deleteFollowerJpd
       parameters:
         - $ref: '#/components/parameters/JpdId'

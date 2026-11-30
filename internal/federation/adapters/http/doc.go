@@ -38,6 +38,12 @@
 // every field written, empty ones included, one artifactweave licence each,
 // 400 with the offending field in details for an unknown status filter.
 //
+// PfedAPI serves pfed's follower JPDs in pfed's {"code","message"}
+// envelope: reads through the topology JPD view, and add, update and
+// remove through the pairing service. A pairing refusal is 400 with its
+// reason, an unknown id 404 and a taken id or an instance that already
+// follows 409.
+//
 // FederatedAPI also serves the FED-06 failed-binary list, queued replay,
 // deletion and task counts. The three controls and binaries/tasks are
 // administrator-only; status/repoState/{repoKey}/binaries/ requires current
@@ -85,4 +91,6 @@
 // Receiving-only member enforcement and connectionStates are FED-03 (#1933).
 // GridAPI serves GET /grid/api/v1/jpds over the topology JPD view (P14
 // TOPO-01, #2005); the other Grid operations keep their generated 501.
+// PfedAPI serves the five follower JPD operations (P14 TOPO-02, #2008);
+// the pfed federation operations keep their generated 501.
 package federationhttp

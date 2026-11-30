@@ -165,6 +165,13 @@ type Peer struct {
 	// Delivery is how stream entries travel to and from the peer; the
 	// stores return DeliveryPush for a peer recorded without one.
 	Delivery Delivery
+	// FollowerID is the id pfed gave the peer when this instance added it
+	// as a follower JPD (POST /pfed/api/v1/jpd), and "" otherwise. Paths
+	// and federations' connection groups name the follower by it, so no
+	// two peers share one. Only the instance that added the follower holds
+	// it: the follower records that instance as a platform-federation peer
+	// without one, which is how the two sides of one pairing differ.
+	FollowerID string
 	// ReceivesFederationOnly is true on the redeemer of federated-repo/r:
 	// this peer issued the grant and sends to this instance. Two-way trust
 	// overrides it; the issuer records false and only sends to the redeemer.

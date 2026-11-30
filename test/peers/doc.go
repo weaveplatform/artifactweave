@@ -38,7 +38,9 @@
 //   - The scenarios: the harness's own (harness_test.go) and pairing
 //     through service_trust (pairing_test.go), access-federation and
 //     platform-federation pairing with token key sharing, rotation and
-//     unpair (access_federation_test.go), federated members and
+//     unpair (access_federation_test.go), pfed follower JPDs added, renewed
+//     and removed with only their platform-federation trust
+//     (pfed_followers_test.go), federated members and
 //     configuration sync (federated_test.go), change propagation
 //     (federated_sync_test.go): convergence of every kind of change, the
 //     conflict rule, catch-up after a partition, a disabled member, and
