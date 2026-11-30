@@ -3,6 +3,7 @@ package inmem
 import (
 	"sync/atomic"
 
+	accapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 )
 
@@ -30,6 +31,36 @@ func (s *Store) SetItemFeed(f artapi.ItemFeed) {
 func (s *Store) ItemFeed() artapi.ItemFeed {
 	if b := s.feed.p.Load(); b != nil {
 		return b.ItemFeed
+	}
+	return nil
+}
+
+// identityFeedBox holds the IdentityFeed in one pointer, as feedBox holds
+// the ItemFeed.
+type identityFeedBox struct{ accapi.IdentityFeed }
+
+// identityFeed is the store's IdentityFeed slot (SetIdentityFeed). It lives
+// on the store because the publisher surrounds every root transaction of
+// the store, whichever service writes (identitysync.Publisher).
+type identityFeed struct {
+	p atomic.Pointer[identityFeedBox]
+}
+
+// SetIdentityFeed makes f hear of every federable identity change made
+// through this store (accapi.IdentityFeed); nil stops it. A transaction
+// reports to the feed bound when it began.
+func (s *Store) SetIdentityFeed(f accapi.IdentityFeed) {
+	if f == nil {
+		s.identity.p.Store(nil)
+		return
+	}
+	s.identity.p.Store(&identityFeedBox{f})
+}
+
+// IdentityFeed is what SetIdentityFeed set, nil before it.
+func (s *Store) IdentityFeed() accapi.IdentityFeed {
+	if b := s.identity.p.Load(); b != nil {
+		return b.IdentityFeed
 	}
 	return nil
 }

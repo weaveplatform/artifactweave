@@ -108,6 +108,9 @@
 // the connections the Access LDAP API serves. CFG-04: the security policy
 // binding, through which the descriptor writes the lock, expiration and
 // password encryption policies the REST APIs write, with their rules.
+// P14 AFED-01 (#2003): IdentityApplierOf, the IdentityApplier binding over
+// access/core/identitysync (bind_identity_federation.go); the IdentityFeed
+// is bound on the composite store.
 //
 // # Testing
 //

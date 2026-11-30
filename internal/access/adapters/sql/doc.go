@@ -93,7 +93,9 @@
 // and the API restriction store came with retry safety and bounded API
 // execution (pull request 905). Moved here in P9d, which added Store, New and
 // Module. Permissions' Page came with store paging of the Access v2
-// permissions list (#1408).
+// permissions list (#1408). P14 AFED-01 (#2003) adds the identity_origins
+// table (migration 0008) and its store, and reports every federable write
+// (port.IdentityChanged); deleting an entity drops its origin.
 //
 // # Testing
 //

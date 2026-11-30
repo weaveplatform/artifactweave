@@ -33,6 +33,9 @@ type (
 	Target = model.Target
 	// Token is the stored record of an access token.
 	Token = model.Token
+	// SigningKey is a stored signing key: a token key, this instance's own
+	// or a peer's public half, or a release-bundle key.
+	SigningKey = model.SigningKey
 	// Project groups repositories, members and roles under a key.
 	Project = model.Project
 	// RepositoryAssignment is the persisted project owner, environments and shares.
