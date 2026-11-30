@@ -96,6 +96,7 @@ func New(d Deps) (*Module, error) {
 			LDAP:            LDAPSettingsOf(d.Store),
 			LDAPGroups:      LDAPGroupSettingsOf(d.Store),
 			Security:        securityPolicies{st: d.Store, a: d.Authenticator},
+			IdentityApplier: IdentityApplierOf(d.Store),
 			Settings:        d.Settings,
 		},
 	}

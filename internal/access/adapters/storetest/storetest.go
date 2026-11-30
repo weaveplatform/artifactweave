@@ -15,11 +15,13 @@ type Factory func(t *testing.T) port.Store
 // Groups, Memberships, Permissions, Tokens, Keypairs, Certificates,
 // TrustedKeys, SigningKeys, Projects, Roles, Environments, ProjectMembers,
 // Assignments, ProjectAuthorities, ProjectAuthoritySnapshots, APIRestrictions,
-// APIRestrictionConcurrentAudit and PermissionPages.
+// APIRestrictionConcurrentAudit, PermissionPages, IdentityOrigins and
+// IdentityChangeReports.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runIdentity(t, newStore)
 	runPermissionPages(t, newStore)
 	runProjects(t, newStore)
 	runAPIRestrictions(t, newStore)
+	runIdentityFederation(t, newStore)
 }

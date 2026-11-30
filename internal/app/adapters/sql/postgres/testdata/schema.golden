@@ -568,6 +568,13 @@ constraint group_members.group_members_pkey PRIMARY KEY (group_name, user_name)
 constraint group_members.group_members_user_name_fkey FOREIGN KEY (user_name) REFERENCES users(name) ON DELETE CASCADE
 index group_members.group_members_pkey CREATE UNIQUE INDEX group_members_pkey ON group_members USING btree (group_name, user_name)
 index group_members.group_members_user CREATE INDEX group_members_user ON group_members USING btree (user_name, group_name)
+table identity_origins
+column identity_origins.entity text COLLATE "C" NOT NULL
+column identity_origins.entity_key text COLLATE "C" NOT NULL
+column identity_origins.origin text COLLATE "C" NOT NULL
+constraint identity_origins.identity_origins_pkey PRIMARY KEY (entity, entity_key)
+index identity_origins.identity_origins_by_origin CREATE INDEX identity_origins_by_origin ON identity_origins USING btree (entity, origin, entity_key)
+index identity_origins.identity_origins_pkey CREATE UNIQUE INDEX identity_origins_pkey ON identity_origins USING btree (entity, entity_key)
 table instance
 column instance.id integer NOT NULL
 column instance.instance_id text NOT NULL

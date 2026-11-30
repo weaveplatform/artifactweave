@@ -88,10 +88,12 @@ func sortedUnique(names []string) []string {
 	return slices.Compact(out)
 }
 
-// addMembers inserts group_members rows, ignoring existing ones.
-func (s *Store) addMembers(ctx context.Context, group string, users []string) error {
+// addMembers inserts group_members rows, ignoring existing ones, and returns
+// the users it added.
+func (s *Store) addMembers(ctx context.Context, group string, users []string) ([]string, error) {
+	var added []string
 	for _, u := range users {
-		if _, err := s.Exec(
+		n, err := s.Exec(
 			ctx,
 			"add member",
 			dialect.InsertIgnore(
@@ -101,11 +103,15 @@ func (s *Store) addMembers(ctx context.Context, group string, users []string) er
 			),
 			group,
 			u,
-		); err != nil {
-			return err
+		)
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			added = append(added, u)
 		}
 	}
-	return nil
+	return added, nil
 }
 
 // --- Users -----------------------------------------------------------------
@@ -166,11 +172,11 @@ func (us users) Create(ctx context.Context, u model.User) error {
 			return err
 		}
 		for _, g := range groups {
-			if err := us.s.addMembers(ctx, g, []string{u.Name}); err != nil {
+			if _, err := us.s.addMembers(ctx, g, []string{u.Name}); err != nil {
 				return err
 			}
 		}
-		return nil
+		return us.s.changed(ctx, api.IdentityUsers, u.Name, false)
 	})
 }
 
@@ -210,11 +216,11 @@ func (us users) Update(ctx context.Context, u model.User) error {
 			return err
 		}
 		for _, g := range groups {
-			if err := us.s.addMembers(ctx, g, []string{u.Name}); err != nil {
+			if _, err := us.s.addMembers(ctx, g, []string{u.Name}); err != nil {
 				return err
 			}
 		}
-		return nil
+		return us.s.changed(ctx, api.IdentityUsers, u.Name, false)
 	})
 }
 
@@ -228,12 +234,15 @@ func (us users) Delete(ctx context.Context, name string) error {
 		); err != nil {
 			return err
 		}
-		return us.s.ExecOne(
+		if err := us.s.ExecOne(
 			ctx,
 			fmt.Sprintf("delete user %q", name),
 			"DELETE FROM users WHERE name = ?",
 			name,
-		)
+		); err != nil {
+			return err
+		}
+		return us.s.changed(ctx, api.IdentityUsers, name, true)
 	})
 }
 
@@ -316,6 +325,10 @@ func (us users) RecordFailedLoginResult(ctx context.Context, name string, lockAt
 		}
 		result.Locked = status == string(model.UserLocked)
 		result.NewlyLocked = result.Locked && before != string(model.UserLocked)
+		if result.NewlyLocked {
+			// The status changed; the count alone is login bookkeeping.
+			return us.s.changed(ctx, api.IdentityUsers, name, false)
+		}
 		return nil
 	})
 	return result, err
@@ -328,22 +341,56 @@ func (us users) Unlock(ctx context.Context, names ...string) error {
 }
 
 func (us users) unlock(ctx context.Context, names ...string) error {
+	unlocked, err := us.lockedAmong(ctx, names)
+	if err != nil {
+		return err
+	}
 	unlock := "UPDATE users SET failed_logins = 0, status = CASE WHEN status = ? THEN ? ELSE status END"
 	args := []any{string(model.UserLocked), string(model.UserEnabled)}
 	if len(names) == 0 {
-		_, err := us.s.Exec(
+		_, err = us.s.Exec(
 			ctx,
 			"unlock users",
 			unlock+" WHERE status = ? OR failed_logins > 0",
 			append(args, string(model.UserLocked))...)
+	} else {
+		for _, n := range names {
+			args = append(args, n)
+		}
+		_, err = us.s.Exec(ctx, "unlock users",
+			unlock+" WHERE name IN ("+dialect.Placeholders(len(names))+")", args...)
+	}
+	if err != nil {
 		return err
 	}
-	for _, n := range names {
-		args = append(args, n)
+	// Only a status change is federable; resetting a count is bookkeeping.
+	for _, n := range unlocked {
+		if err := us.s.changed(ctx, api.IdentityUsers, n, false); err != nil {
+			return err
+		}
 	}
-	_, err := us.s.Exec(ctx, "unlock users",
-		unlock+" WHERE name IN ("+dialect.Placeholders(len(names))+")", args...)
-	return err
+	return nil
+}
+
+// lockedAmong returns the locked users among names, or every locked user
+// when names is empty: the users an unlock changes the status of.
+func (us users) lockedAmong(ctx context.Context, names []string) ([]string, error) {
+	q := "SELECT name FROM users WHERE status = ?"
+	args := []any{string(model.UserLocked)}
+	if len(names) > 0 {
+		q += " AND name IN (" + dialect.Placeholders(len(names)) + ")"
+		for _, n := range names {
+			args = append(args, n)
+		}
+	}
+	var out []string
+	err := us.s.Rows(ctx, "list users to unlock", q+" ORDER BY name", args, func(r *sql.Rows) error {
+		var n string
+		err := r.Scan(&n)
+		out = append(out, n)
+		return err //nolint:wrapcheck // wrapped by Rows
+	})
+	return out, err
 }
 
 func (us users) Locked(ctx context.Context) ([]string, error) {
@@ -435,8 +482,44 @@ func (gs groups) Create(ctx context.Context, g model.Group) error {
 		if err := gs.s.writeIdentitySearch(ctx, "user_groups", g.Name); err != nil {
 			return err
 		}
-		return gs.s.addMembers(ctx, g.Name, members)
+		if _, err := gs.s.addMembers(ctx, g.Name, members); err != nil {
+			return err
+		}
+		return gs.s.groupChanged(ctx, g.Name, false, members)
 	})
+}
+
+// groupChanged reports a change to the group and to the users whose
+// memberships it changed: memberships travel with users
+// (api.FederatedGroup).
+func (s *Store) groupChanged(ctx context.Context, group string, deleted bool, users []string) error {
+	if err := s.changed(ctx, api.IdentityGroups, group, deleted); err != nil {
+		return err
+	}
+	for _, u := range users {
+		if err := s.changed(ctx, api.IdentityUsers, u, false); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// symmetricDifference returns, sorted, the names in exactly one of a and b,
+// both sorted.
+func symmetricDifference(a, b []string) []string {
+	var out []string
+	for _, n := range a {
+		if _, ok := slices.BinarySearch(b, n); !ok {
+			out = append(out, n)
+		}
+	}
+	for _, n := range b {
+		if _, ok := slices.BinarySearch(a, n); !ok {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (gs groups) Get(ctx context.Context, name string) (model.Group, error) {
@@ -463,6 +546,10 @@ func (gs groups) Update(ctx context.Context, g model.Group) error {
 			append(args[1:], g.Name)...); err != nil {
 			return err
 		}
+		before, err := gs.s.memberships(ctx, "group_name", "user_name", []string{g.Name})
+		if err != nil {
+			return err
+		}
 		if _, err := gs.s.Exec(
 			ctx,
 			"clear members",
@@ -474,12 +561,19 @@ func (gs groups) Update(ctx context.Context, g model.Group) error {
 		if err := gs.s.writeIdentitySearch(ctx, "user_groups", g.Name); err != nil {
 			return err
 		}
-		return gs.s.addMembers(ctx, g.Name, members)
+		if _, err := gs.s.addMembers(ctx, g.Name, members); err != nil {
+			return err
+		}
+		return gs.s.groupChanged(ctx, g.Name, false, symmetricDifference(before[g.Name], members))
 	})
 }
 
 func (gs groups) Delete(ctx context.Context, name string) error {
 	return projectStore(gs).tx(ctx, func(ctx context.Context) error {
+		members, err := gs.s.memberships(ctx, "group_name", "user_name", []string{name})
+		if err != nil {
+			return err
+		}
 		if _, err := gs.s.Exec(
 			ctx,
 			"delete members",
@@ -488,12 +582,15 @@ func (gs groups) Delete(ctx context.Context, name string) error {
 		); err != nil {
 			return err
 		}
-		return gs.s.ExecOne(
+		if err := gs.s.ExecOne(
 			ctx,
 			fmt.Sprintf("delete group %q", name),
 			"DELETE FROM user_groups WHERE name = ?",
 			name,
-		)
+		); err != nil {
+			return err
+		}
+		return gs.s.groupChanged(ctx, name, true, members[name])
 	})
 }
 
@@ -553,7 +650,16 @@ func (gs groups) AddMembers(ctx context.Context, group string, users ...string) 
 		if err := gs.s.requireRows(ctx, "users", "name", "user", users); err != nil {
 			return err
 		}
-		return gs.s.addMembers(ctx, group, users)
+		added, err := gs.s.addMembers(ctx, group, users)
+		if err != nil {
+			return err
+		}
+		for _, u := range added {
+			if err := gs.s.changed(ctx, api.IdentityUsers, u, false); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 
@@ -569,14 +675,20 @@ func (gs groups) RemoveMembers(ctx context.Context, group string, users ...strin
 			return err
 		}
 		for _, u := range users {
-			if _, err := gs.s.Exec(
+			n, err := gs.s.Exec(
 				ctx,
 				"remove member",
 				"DELETE FROM group_members WHERE group_name = ? AND user_name = ?",
 				group,
 				u,
-			); err != nil {
+			)
+			if err != nil {
 				return err
+			}
+			if n > 0 {
+				if err := gs.s.changed(ctx, api.IdentityUsers, u, false); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -687,7 +799,10 @@ func (ps permissions) Create(ctx context.Context, p model.Permission) error {
 		); err != nil {
 			return err
 		}
-		return ps.mirror(ctx, p)
+		if err := ps.mirror(ctx, p); err != nil {
+			return err
+		}
+		return ps.s.changed(ctx, api.IdentityPermissions, p.Name, false)
 	})
 }
 
@@ -711,7 +826,10 @@ func (ps permissions) Update(ctx context.Context, p model.Permission) error {
 		); err != nil {
 			return err
 		}
-		return ps.mirror(ctx, p)
+		if err := ps.mirror(ctx, p); err != nil {
+			return err
+		}
+		return ps.s.changed(ctx, api.IdentityPermissions, p.Name, false)
 	})
 }
 
@@ -723,8 +841,11 @@ func (ps permissions) Delete(ctx context.Context, name string) error {
 				return err
 			}
 		}
-		return ps.s.ExecOne(ctx, fmt.Sprintf("delete permission %q", name),
-			"DELETE FROM permissions WHERE name = ?", name)
+		if err := ps.s.ExecOne(ctx, fmt.Sprintf("delete permission %q", name),
+			"DELETE FROM permissions WHERE name = ?", name); err != nil {
+			return err
+		}
+		return ps.s.changed(ctx, api.IdentityPermissions, name, true)
 	})
 }
 

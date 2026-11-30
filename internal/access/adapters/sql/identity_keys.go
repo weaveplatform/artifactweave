@@ -3,6 +3,7 @@ package sql
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -143,7 +144,19 @@ func (ts tokens) Create(ctx context.Context, t model.Token) error {
 	if err != nil {
 		return err
 	}
-	_, err = ts.s.Exec(
+	if !ts.s.InTx(ctx) {
+		// Its own transaction, so the change it reports is published with
+		// it; inside a caller's it joins, and a conflict fails only what it
+		// failed before.
+		return projectStore(ts).tx(ctx, func(ctx context.Context) error {
+			return ts.create(ctx, t, projects, secret)
+		})
+	}
+	return ts.create(ctx, t, projects, secret)
+}
+
+func (ts tokens) create(ctx context.Context, t model.Token, projects any, secret []byte) error {
+	_, err := ts.s.Exec(
 		ctx,
 		"create token "+t.ID,
 		dialect.Insert("tokens", strings.Split(tokenCols, ", ")),
@@ -167,7 +180,12 @@ func (ts tokens) Create(ctx context.Context, t model.Token) error {
 		projects,
 		t.Origin,
 	)
-	return err
+	if err != nil || t.Purpose != "" {
+		// A purposed token is this instance's stand-in for a credential
+		// (model.TokenPurposeEncryptedPassword) and is not federable.
+		return err
+	}
+	return ts.s.changed(ctx, api.IdentityTokens, t.ID, false)
 }
 
 func (ts tokens) Get(ctx context.Context, id string) (model.Token, error) {
@@ -241,7 +259,19 @@ func (ts tokens) List(
 
 func (ts tokens) Delete(ctx context.Context, id string) error {
 	return projectStore(ts).tx(ctx, func(ctx context.Context) error {
-		return ts.s.ExecOne(ctx, fmt.Sprintf("delete token %q", id), "DELETE FROM tokens WHERE id = ?", id)
+		var purpose string
+		err := ts.s.Q(ctx).QueryRowContext(ctx,
+			ts.s.Dialect().Rebind("SELECT purpose FROM tokens WHERE id = ?"), id).Scan(&purpose)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return ts.s.Wrap(fmt.Sprintf("read token %q", id), err)
+		}
+		if err := ts.s.ExecOne(ctx, fmt.Sprintf("delete token %q", id), "DELETE FROM tokens WHERE id = ?", id); err != nil {
+			return err
+		}
+		if purpose != "" {
+			return nil
+		}
+		return ts.s.changed(ctx, api.IdentityTokens, id, true)
 	})
 }
 
@@ -253,10 +283,31 @@ func (ts tokens) Touch(ctx context.Context, id string, at time.Time) error {
 func (ts tokens) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	var removed int64
 	err := projectStore(ts).tx(ctx, func(ctx context.Context) error {
+		const expired = "expires_at IS NOT NULL AND expires_at < ?"
+		var ids []string
+		if err := ts.s.Rows(ctx, "list expired tokens",
+			"SELECT id FROM tokens WHERE "+expired+" AND purpose = '' ORDER BY id",
+			[]any{before.UnixMicro()},
+			func(r *sql.Rows) error {
+				var id string
+				err := r.Scan(&id)
+				ids = append(ids, id)
+				return err //nolint:wrapcheck // wrapped by Rows
+			}); err != nil {
+			return err
+		}
 		var err error
 		removed, err = ts.s.Exec(ctx, "delete expired tokens",
-			"DELETE FROM tokens WHERE expires_at IS NOT NULL AND expires_at < ?", before.UnixMicro())
-		return err
+			"DELETE FROM tokens WHERE "+expired, before.UnixMicro())
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := ts.s.changed(ctx, api.IdentityTokens, id, true); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return removed, err
 }

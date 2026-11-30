@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -66,7 +67,7 @@ func digestOf(t model.Token, kind port.DigestKind) []byte {
 var digestKinds = []port.DigestKind{port.DigestAccess, port.DigestRefresh, port.DigestReference}
 
 func (ts tokens) Create(ctx context.Context, t model.Token) error {
-	return ts.s.Do(ctx, func() error {
+	return ts.s.projectWrite(ctx, func(ctx context.Context) error {
 		if ts.t().Has(t.ID) {
 			return memtx.Conflict("token", t.ID)
 		}
@@ -81,6 +82,11 @@ func (ts tokens) Create(ctx context.Context, t model.Token) error {
 			}
 		}
 		ts.t().Put(t.ID, t)
+		// A purposed token is this instance's stand-in for a credential
+		// (model.TokenPurposeEncryptedPassword) and is not federable.
+		if t.Purpose == "" {
+			ts.s.changed(ctx, api.IdentityTokens, t.ID, false)
+		}
 		return nil
 	})
 }
@@ -145,9 +151,13 @@ func (ts tokens) List(
 }
 
 func (ts tokens) Delete(ctx context.Context, id string) error {
-	return ts.s.Do(ctx, func() error {
-		if !ts.t().Del(id) {
+	return ts.s.projectWrite(ctx, func(ctx context.Context) error {
+		t, ok := ts.t().Get(id)
+		if !ok || !ts.t().Del(id) {
 			return memtx.NotFound("token", id)
+		}
+		if t.Purpose == "" {
+			ts.s.changed(ctx, api.IdentityTokens, id, true)
 		}
 		return nil
 	})
@@ -167,11 +177,20 @@ func (ts tokens) Touch(ctx context.Context, id string, at time.Time) error {
 
 func (ts tokens) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	var n int64
-	err := ts.s.Do(ctx, func() error {
+	err := ts.s.projectWrite(ctx, func(ctx context.Context) error {
 		cut := before.UnixMicro()
-		n = ts.t().DeleteWhere(func(_ string, t model.Token) bool {
-			return !t.ExpiresAt.IsZero() && t.ExpiresAt.UnixMicro() < cut
+		var removed []string
+		n = ts.t().DeleteWhere(func(id string, t model.Token) bool {
+			expired := !t.ExpiresAt.IsZero() && t.ExpiresAt.UnixMicro() < cut
+			if expired && t.Purpose == "" {
+				removed = append(removed, id)
+			}
+			return expired
 		})
+		slices.Sort(removed)
+		for _, id := range removed {
+			ts.s.changed(ctx, api.IdentityTokens, id, true)
+		}
 		return nil
 	})
 	return n, err

@@ -21,5 +21,6 @@ type API struct {
 	LDAP            LDAPSettings
 	LDAPGroups      LDAPGroupSettings
 	Security        SecurityPolicies
+	IdentityApplier IdentityApplier
 	Settings        Settings
 }
