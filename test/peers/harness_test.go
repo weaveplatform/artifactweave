@@ -151,6 +151,13 @@ func expect(t *testing.T, in *peers.Instance, method, path, body string, want in
 	t.Helper()
 	status, data := in.Do(t, method, path, body)
 	if status != want {
+		// Protocol replies can carry freshly issued secrets even when their
+		// status is wrong. Keep those bodies out of captured failure output.
+		if strings.HasPrefix(path, "/artifactory/api/v1/service_trust/") ||
+			strings.HasPrefix(path, "/access/api/v1/service_trust/") ||
+			strings.HasPrefix(path, "/artifactweave/peer/") {
+			t.Fatalf("%s %s on %s: status %d, want %d; protocol response withheld", method, path, in.Name, status, want)
+		}
 		t.Fatalf("%s %s on %s: %d %s, want %d", method, path, in.Name, status, data, want)
 	}
 	return data
