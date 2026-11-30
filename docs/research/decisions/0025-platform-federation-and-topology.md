@@ -8,7 +8,9 @@ Implementation status (2026-11-30): **planned P14**, tasks AFED-01–04, TOPO-01
 QUA-01–02 in the [plan](../../implementation/plan.md#p14-platform-federation-and-topology).
 TOPO-01 ([#2005](https://github.com/weaveplatform/artifactweave/issues/2005)) is
 implemented: the JPD view in `federation/core/topology`, its `federation/api` `Topology`
-read contract and `GET /grid/api/v1/jpds`. The rest of the decision below describes
+read contract and `GET /grid/api/v1/jpds`. TOPO-02
+([#2008](https://github.com/weaveplatform/artifactweave/issues/2008)) is implemented: pfed's
+follower JPDs under `/pfed/api/v1/jpd`. The rest of the decision below describes
 intended behavior; its generated API stubs and storage models do not implement it.
 P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
 interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
@@ -36,6 +38,7 @@ peer record set by the administrator. A JPD's status is derived again when it is
 unseen past the stale window reads `OFFLINE` before the next status read records it; a
 JPD without a display name is named by its instance id, and the local instance, which
 has no record of its own, is named by its id, has no location and is always `ONLINE`.
+A follower JPD without a display name is named by its follower id.
 
 **Access Federation.** A target registered through `/access/api/v1/system/federation`
 must be a peer paired for `access-federation`. The source streams changes to users,
@@ -80,11 +83,23 @@ and a create.
 **Platform federations.** A federation is a named set of connection groups, each listing
 target JPD ids, and the entity types it federates. Adding a follower JPD
 (`POST /pfed/api/v1/jpd`) performs the pairing of 0021 with the `platform-federation` use
-case using the supplied pairing token. The entity types the federation API documents are
+case using the supplied pairing token, calling the follower at the URL the administrator
+gives. The follower's `id` is recorded on that peer record only on the adding (redeeming)
+side, unique among peers; the follower records the controller as a `platform-federation`
+peer without one, so a pairing's two sides list followers in one direction only. A taken
+id is refused (409) before the token is spent, and so is an instance that already follows
+(409) once the follower answers, without taking its trust away. `PUT /pfed/api/v1/jpd/{id}`
+is 7.x's update: a new URL and a fresh pairing token from the same instance, which re-pair
+and replace the recorded URL and key; a token from another instance is refused (400) before
+it is spent, since connection groups name the follower by id. `DELETE` ends only the
+`platform-federation` use case: a peer paired for other use cases stays paired for them,
+and one paired for nothing else is removed with its key. The follower is told first, but a
+follower that cannot be told is removed all the same. Location and display name stay unset
+by pfed, whose 7.x request bodies carry neither. The entity types the federation API documents are
 Curation entity types. P14 establishes the topology/configuration foundation; P27 must
 synchronize the actual Catalog labels, Curation conditions, package types and policies.
 Configuration that round-trips without data movement is only partial implementation.
-Current pfed operations remain generated 501s. Identity replication is
+pfed's federation operations remain generated 501s (TOPO-03). Identity replication is
 configured through Access Federation (above) and repository replication through federated
 repositories ([0022](0022-federated-repositories.md)), not through a federation's entity
 list.
