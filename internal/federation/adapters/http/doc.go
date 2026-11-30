@@ -37,6 +37,9 @@
 // GridAPI lists the JPDs for an administrator in Grid's flat envelope:
 // every field written, empty ones included, one artifactweave licence each,
 // 400 with the offending field in details for an unknown status filter.
+// It also serves the Grid topology operations: a refused create or update
+// answers the spec's 400 body with a detail per failing site, and other
+// refusals keep their own message as 404 or 409.
 //
 // PfedAPI serves pfed's follower JPDs in pfed's {"code","message"}
 // envelope: reads through the topology JPD view, and add, update and

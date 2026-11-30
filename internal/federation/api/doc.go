@@ -17,7 +17,10 @@
 // Cleanup exposes bounded observations and local publication fences.
 // Topology reads the JPDs, this instance and its paired peers, with their
 // identity, status and location (decision 0025), for P26 OneModel and P40's
-// estate module; the module binds it in its constructor. Other planned
+// estate module, and the Grid topologies with each site's status
+// (SiteStatusOf maps a JPD status to a site status), for Grid monitoring
+// and topology-linked repositories; the module binds it in its
+// constructor. Other planned
 // contracts (target layout, line 333) are federation.go with the Peers,
 // FederatedRepos and Replications contracts, and events.go.
 //
@@ -45,6 +48,7 @@
 //
 // # Status
 //
-// Cleanup is implemented by P13 FED-07 and Topology by P14 TOPO-01 (#2005).
+// Cleanup is implemented by P13 FED-07 and Topology by P14 TOPO-01 (#2005)
+// and TOPO-04 (#2010).
 // Other contracts remain with P13/P14/P37.
 package api

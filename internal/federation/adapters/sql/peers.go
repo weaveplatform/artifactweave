@@ -772,8 +772,8 @@ func (p platformStore) PutTopology(ctx context.Context, t model.Topology) error 
 		}
 		for _, site := range t.Sites {
 			if _, err := p.s.Exec(ctx, "put topology site "+site.SiteName,
-				"INSERT INTO topology_sites (topology_key, site_name, peer) VALUES (?, ?, ?)",
-				t.Key, site.SiteName, site.PeerInstanceID); err != nil {
+				"INSERT INTO topology_sites (topology_key, site_name, peer, pending_removal) VALUES (?, ?, ?, ?)",
+				t.Key, site.SiteName, site.PeerInstanceID, site.PendingRemoval); err != nil {
 				return err
 			}
 		}
@@ -808,14 +808,14 @@ func (p platformStore) topologies(
 	err = p.s.Rows(
 		ctx,
 		"list topology sites",
-		"SELECT topology_key, site_name, peer FROM topology_sites"+siteWhere+" ORDER BY topology_key, site_name",
+		"SELECT topology_key, site_name, peer, pending_removal FROM topology_sites"+siteWhere+" ORDER BY topology_key, site_name",
 		args,
 		func(r *sql.Rows) error {
 			var (
 				key  string
 				site model.TopologySite
 			)
-			err := r.Scan(&key, &site.SiteName, &site.PeerInstanceID)
+			err := r.Scan(&key, &site.SiteName, &site.PeerInstanceID, &site.PendingRemoval)
 			sites[key] = append(sites[key], site)
 			return err //nolint:wrapcheck // wrapped by Rows
 		},

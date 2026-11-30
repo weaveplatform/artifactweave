@@ -46,13 +46,17 @@ var (
 // RestAddon. JFrog's samples of a generic local repository's v2 read and
 // configurations list entry have exactly the fields these rules keep.
 var v2Fields = map[string][]readRule{
-	"blackedOut":          {{nil, realRepos}},
-	"xrayIndex":           {{nil, realRepos}},
-	"xrayDataTtl":         {{nil, realRepos}},
-	"propertySets":        {{nil, realRepos}},
-	"priorityResolution":  {{nil, realRepos}},
-	"downloadRedirect":    {{nil, realRepos}},
-	"cdnRedirect":         {{nil, hosted}},
+	"blackedOut":         {{nil, realRepos}},
+	"xrayIndex":          {{nil, realRepos}},
+	"xrayDataTtl":        {{nil, realRepos}},
+	"propertySets":       {{nil, realRepos}},
+	"priorityResolution": {{nil, realRepos}},
+	"downloadRedirect":   {{nil, realRepos}},
+	"cdnRedirect":        {{nil, hosted}},
+	// Research 40 §2: the REST model writes it for local and federated
+	// repositories only (RepositoryConfigurationBase.java:164-166); which
+	// annotation does so is not known [I].
+	"gridTopologyId":      {{nil, hosted}},
 	"primaryKeyPairRef":   {{[]PackageType{Alpine, RPM, Debian, Opkg}, nil}},
 	"secondaryKeyPairRef": {{[]PackageType{Alpine, RPM, Debian, Opkg}, nil}},
 	"members":             {{nil, []Class{Virtual, Remote, Federated}}},

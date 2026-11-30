@@ -820,6 +820,7 @@ func apiReviewCompleteText(e *apiReviewOperation) string {
 var apiReviewCollected = map[string]string{
 	"GET /pfed/api/v1/jpd":                                      "the followers are read through the Grid JPD view, which collects and orders every JPD, and are then ordered by follower id; they are paired instances, bounded by pairing",
 	"GET /grid/api/v1/jpds":                                     "the answer is ordered by name, which the local instance joins and every status is derived after the peer list is read; the peer records are the platform's paired instances, bounded by pairing",
+	"GET /grid/api/v1/topology":                                 "the total and the eligible JPD count are known only once every topology and JPD is read, and each site's status is derived from the JPD list read first; at most one topology exists",
 	"GET /artifactory/api/federation/state":                     "the legacy complete report uses one transaction's repository, member and cursor snapshot; 7.x supplies no page parameter",
 	"GET /artifactory/api/federation/status/mirrorsLag":         "member lag rows share the same transaction's catalog and cursor snapshot, with the threshold applied to that view",
 	"GET /artifactory/api/federation/status/unavailableMirrors": "unavailable members are selected from one transaction's complete repository/peer/cursor snapshot",

@@ -403,7 +403,7 @@ type TargetSyncStatusStatus string
 
 // TopologiesListResponse Every topology on this instance.
 type TopologiesListResponse struct {
-	// EligibleJpdCount Required within this object. Instances known to Mission Control with an ENTERPRISE_PLUS or ENTERPRISE_PLUS_TRIAL licence, which may join a topology.
+	// EligibleJpdCount Required within this object. Instances that may join a topology. In 7.x, those known to Mission Control with an ENTERPRISE_PLUS or ENTERPRISE_PLUS_TRIAL licence; here every known instance, this one included, since instances carry no licence tiers.
 	EligibleJpdCount int32 `json:"eligible_jpd_count"`
 
 	// Topologies Required within this object. The topologies ordered by key.
@@ -451,14 +451,14 @@ type TopologySiteResponse struct {
 	// SiteName Optional within this object. The instance name.
 	SiteName *string `json:"site_name,omitempty"`
 
-	// Status Optional within this object. Connected when Access federation between this site and the others in the topology is configured and reachable. Partially Connected or Disconnected when configuring it failed, with the reason in status_description. Pending Removal for a site an update removed whose removal could not be applied; any later update retries it. A store that succeeds can still leave a site other than Connected.
+	// Status Optional within this object. Derived from the instance's status when read. Connected when it is ONLINE, Partially Connected when PARTIAL, and Disconnected when OFFLINE, UNAUTHORIZED or no longer paired, with the reason in status_description. Pending Removal for a site an update removed while its instance was disconnected; any later update completes the removal once the instance is reachable.
 	Status *TopologySiteResponseStatus `json:"status,omitempty"`
 
 	// StatusDescription Optional within this object. Why a site is not Connected; empty when Connected.
 	StatusDescription *string `json:"status_description,omitempty"`
 }
 
-// TopologySiteResponseStatus Optional within this object. Connected when Access federation between this site and the others in the topology is configured and reachable. Partially Connected or Disconnected when configuring it failed, with the reason in status_description. Pending Removal for a site an update removed whose removal could not be applied; any later update retries it. A store that succeeds can still leave a site other than Connected.
+// TopologySiteResponseStatus Optional within this object. Derived from the instance's status when read. Connected when it is ONLINE, Partially Connected when PARTIAL, and Disconnected when OFFLINE, UNAUTHORIZED or no longer paired, with the reason in status_description. Pending Removal for a site an update removed while its instance was disconnected; any later update completes the removal once the instance is reachable.
 type TopologySiteResponseStatus string
 
 // TopologyValidationError The /grid error envelope with per-site validation details; nothing was stored.
@@ -759,7 +759,7 @@ type ClientInterface interface {
 
 	// CreateGridTopologyWithBody Create a topology
 	//
-	// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+	// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -768,7 +768,7 @@ type ClientInterface interface {
 
 	// CreateGridTopology Create a topology
 	//
-	// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+	// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -777,7 +777,7 @@ type ClientInterface interface {
 
 	// DeleteGridTopology Delete a topology
 	//
-	// Removes a topology and the Access federation it configured between its sites. Identities already replicated stay on each site. When removing federation fails on a site, the topology is kept and the call answers 409 with it, unless force is true. Administrators only.
+	// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
 	//
 	// Corresponds with DELETE /api/v1/topology/{key} (the `DeleteGridTopology` operationId).
 	DeleteGridTopology(ctx context.Context, key string, params *DeleteGridTopologyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -791,7 +791,7 @@ type ClientInterface interface {
 
 	// UpdateGridTopologyWithBody Update a topology
 	//
-	// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -800,7 +800,7 @@ type ClientInterface interface {
 
 	// UpdateGridTopology Update a topology
 	//
-	// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -865,7 +865,7 @@ func (c *Client) ListGridTopologies(ctx context.Context, reqEditors ...RequestEd
 
 // CreateGridTopologyWithBody Create a topology
 //
-// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -884,7 +884,7 @@ func (c *Client) CreateGridTopologyWithBody(ctx context.Context, contentType str
 
 // CreateGridTopology Create a topology
 //
-// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -903,7 +903,7 @@ func (c *Client) CreateGridTopology(ctx context.Context, body CreateGridTopology
 
 // DeleteGridTopology Delete a topology
 //
-// Removes a topology and the Access federation it configured between its sites. Identities already replicated stay on each site. When removing federation fails on a site, the topology is kept and the call answers 409 with it, unless force is true. Administrators only.
+// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
 //
 // Corresponds with DELETE /api/v1/topology/{key} (the `DeleteGridTopology` operationId).
 func (c *Client) DeleteGridTopology(ctx context.Context, key string, params *DeleteGridTopologyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -937,7 +937,7 @@ func (c *Client) GetGridTopology(ctx context.Context, key string, reqEditors ...
 
 // UpdateGridTopologyWithBody Update a topology
 //
-// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -956,7 +956,7 @@ func (c *Client) UpdateGridTopologyWithBody(ctx context.Context, key string, par
 
 // UpdateGridTopology Update a topology
 //
-// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1700,7 +1700,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGridTopologyWithBodyWithResponse Create a topology
 	//
-	// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+	// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1709,7 +1709,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGridTopologyWithResponse Create a topology
 	//
-	// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+	// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1718,7 +1718,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteGridTopologyWithResponse Delete a topology
 	//
-	// Removes a topology and the Access federation it configured between its sites. Identities already replicated stay on each site. When removing federation fails on a site, the topology is kept and the call answers 409 with it, unless force is true. Administrators only.
+	// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1736,7 +1736,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGridTopologyWithBodyWithResponse Update a topology
 	//
-	// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1745,7 +1745,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGridTopologyWithResponse Update a topology
 	//
-	// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2675,7 +2675,7 @@ func (c *ClientWithResponses) ListGridTopologiesWithResponse(ctx context.Context
 
 // CreateGridTopologyWithBodyWithResponse Create a topology
 //
-// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2690,7 +2690,7 @@ func (c *ClientWithResponses) CreateGridTopologyWithBodyWithResponse(ctx context
 
 // CreateGridTopologyWithResponse Create a topology
 //
-// Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+// Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2705,7 +2705,7 @@ func (c *ClientWithResponses) CreateGridTopologyWithResponse(ctx context.Context
 
 // DeleteGridTopologyWithResponse Delete a topology
 //
-// Removes a topology and the Access federation it configured between its sites. Identities already replicated stay on each site. When removing federation fails on a site, the topology is kept and the call answers 409 with it, unless force is true. Administrators only.
+// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -2735,7 +2735,7 @@ func (c *ClientWithResponses) GetGridTopologyWithResponse(ctx context.Context, k
 
 // UpdateGridTopologyWithBodyWithResponse Update a topology
 //
-// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2750,7 +2750,7 @@ func (c *ClientWithResponses) UpdateGridTopologyWithBodyWithResponse(ctx context
 
 // UpdateGridTopologyWithResponse Update a topology
 //
-// Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

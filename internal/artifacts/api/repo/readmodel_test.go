@@ -458,3 +458,24 @@ func TestUnitFullLeavesAStoredPasswordOut(t *testing.T) {
 		t.Errorf("no password reads %v (present %v)", v, ok)
 	}
 }
+
+// A repository's gridTopologyId is stored on every class, as artifactory.xsd
+// holds it, and read for a local or federated repository only, by both
+// reads; one without a link reads without the field (#2010).
+func TestUnitGridTopologyIDIsReadForHostedRepositories(t *testing.T) {
+	for class, shown := range map[repo.Class]bool{
+		repo.Local: true, repo.Federated: true, repo.Remote: false, repo.Virtual: false,
+	} {
+		c := repo.Config{Key: "k", Class: class, PackageType: repo.Generic, GridTopologyID: "eu-grid"}
+		for name, read := range map[string]repo.Config{"v1": repo.Full(c), "v2": repo.Relevant(repo.Full(c))} {
+			got, ok := fieldsOf(t, read)["gridTopologyId"]
+			if ok != shown || (shown && got != "eu-grid") {
+				t.Errorf("%s %s read: gridTopologyId %v (present %v)", class, name, got, ok)
+			}
+		}
+		c.GridTopologyID = ""
+		if _, ok := fieldsOf(t, repo.Full(c))["gridTopologyId"]; ok {
+			t.Errorf("%s without a link reads gridTopologyId", class)
+		}
+	}
+}

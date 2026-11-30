@@ -128,6 +128,10 @@ type PlatformFederation struct {
 type TopologySite struct {
 	PeerInstanceID string
 	SiteName       string
+	// PendingRemoval marks a site an update removed while it was not
+	// reachable; the topology keeps it until a later update can complete
+	// the removal (decision 0025).
+	PendingRemoval bool
 }
 
 // Topology is a named arrangement of sites.

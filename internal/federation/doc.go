@@ -49,11 +49,13 @@
 // suppress local stream production, enforce trust direction and receive an
 // authoritative full sync; Operations also reads bounded connection states.
 //
-// Topology is the JPD read contract (federation/api) over core/topology,
-// bound in New, and JPDs its administrator listing for GET
-// /grid/api/v1/jpds; a peer's status uses the pairing service's stale
-// window as OpenLiveness sets it. JPDs also reads pfed's follower JPDs,
-// which the pairing service adds, moves and removes (TOPO-02, #2008).
+// Topology is the JPD and Grid topology read contract (federation/api)
+// over core/topology, bound in New, and JPDs its administrator service for
+// GET /grid/api/v1/jpds and the /grid/api/v1/topology operations; a peer's
+// status uses the pairing service's stale window as OpenLiveness sets it,
+// and a topology delete reads the repositories linking it through
+// artifacts/api. JPDs also reads pfed's follower JPDs, which the pairing
+// service adds, moves and removes (TOPO-02, #2008).
 //
 // Module.Binaries supplies failed-binary list/replay/delete and task counts
 // over the outbox and current pending item stamps (FED-06). The HTTP adapter
