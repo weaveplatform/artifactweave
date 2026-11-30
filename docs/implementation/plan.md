@@ -43,7 +43,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P11 Projects, events, cleanup and single replication | Done (2026-11-23) | Project APIs/authorization/sharing/quotas, typed events and durable consumers, 24 webhook subscription resources, package cleanup, single push/pull execution/status (#1763) and native/provider qualification (#1764) are merged. #1765 qualified merged main `425ce4de9a68`: the no-input [full workflow 45191301585](https://github.com/weaveplatform/artifactweave/actions/runs/45191301585) passed at 95.2% total coverage and literal `make gate` passed at 95.1%. Epic #1742 closure is the maintainer's; P19a owns observation-dependent completion |
 | P12 Descriptor export, system configuration, LDAP | Done (2026-11-23) | XML export, base URL/reverse proxy/nginx, temporary loggers, baseline security and global hiding, GC/trash can, global quota, backups/mail/system message, LDAP connections/bind/group synchronization, NTLM and redirected proxy credentials and the seven provider resources are merged (#1825 to #1837, #1848, #1902, #1903). #1838 qualified merged main `b910ea869b65`: the no-input [full workflow 45277781762](https://github.com/weaveplatform/artifactweave/actions/runs/45277781762) passed at 95.2% total coverage and literal `make gate` passed at 95.1%, two load timeouts rerun once. #1905 (#1912) then made the XML `security` element follow 7.161.26's `SecurityType`, so the deprecated `artifactory_ldap_group_setting` no longer reads back, as on 7.x from 7.57.1; `artifactory_ldap_group_setting_v2` remains qualified. Epic closure is the maintainer's; #1908, #1873 and #1901 are open follow-ups; P36 owns XML POST and backup execution |
 | P13 Peer trust and federated repositories | Feature delivery in progress; qualification pending | Peer tasks and FED-01–06 are merged; coordinated cleanup #1798 and the independent [P13 qualification record](#p13-qualification-record) remain required |
-| P14 Platform federation and topology | Not started | |
+| P14 Platform federation and topology | Planned | Tasks AFED-01–04, TOPO-01–06 and QUA-01–02; tracking issue to follow |
 | P15 Release bundles v1 and Distribution | Not started | |
 | P16 Cold storage archive and retention | Not started | |
 | P17 Workers | Not started | **M4** |
@@ -1434,15 +1434,36 @@ acceptance is claimed by this record while the prerequisites above remain pendin
 
 ## P14: Platform federation and topology
 
-Decision: [0025](../research/decisions/0025-platform-federation-and-topology.md).
+Decisions: [0025](../research/decisions/0025-platform-federation-and-topology.md),
+building on [0021](../research/decisions/0021-peer-trust-and-sync-protocol.md) and
+[0022](../research/decisions/0022-federated-repositories.md). Research:
+[16 §3](../research/16-enterprise-products.md#3-platform-federation-and-topology),
+[40](../research/40-federated-repositories-7x.md).
 
 **Tasks**
-1. Access federation of users, groups, permissions and tokens over the peer protocol.
-2. `pfed` federations and instance membership; `grid` topology and health.
+
+Access Federation (0025):
+- AFED-01: the access module's identity change feed and apply contract: users (with PHC password hashes), groups, v2 permissions, token records without their JWTs, and projects with their roles, environments and members, plus the global roles and environments, published inside each write's transaction and applied with the source as authority.
+- AFED-02: `access-federation` and `platform-federation` pairing through `service_trust` and `/peer/v1/pair`, with the source's public token keys shared at `access-federation` pairing and re-shared on rotation; imported keys verify federated tokens and never sign.
+- AFED-03: the `access` stream kind: one-way, source-wins delivery to registered, active targets, the per-target entity selection and the group and permission filters, snapshot and full broadcast, `force_override`, and a stale target paused until a full broadcast revives it.
+- AFED-04: the seven `/access/api/v1/system/federation` operations: list, register, validate, get, update, delete and `full_broadcast`.
+
+Platform federations and Grid topology (0025):
+- TOPO-01: JPD records derived from peers, the local instance reported with `local: true`, and `GET /grid/api/v1/jpds`.
+- TOPO-02: `pfed` follower JPDs: add (pairing for `platform-federation` with the supplied token), list, get, update and remove.
+- TOPO-03: `pfed` federations: connection groups over follower JPDs and their entity types, stored as configuration; P27 moves the Curation data.
+- TOPO-04: Grid topologies: create, list, get, update and delete, with site status from peer status.
+- TOPO-05: Grid monitoring: per-entity synchronisation status, the entity list and the summary, derived from the `access` stream cursors.
+- TOPO-06: `gridTopologyId` on federated repositories: a linked repository takes its members from the topology's sites.
+
+Qualification:
+- QUA-01: three-instance `acceptance-peers` scenarios for every exit criterion.
+- QUA-02: phase qualification: the hosted full run, literal `make gate` and this plan's record.
 
 **Exit criteria**
-- A user, group and permission created on one instance appear on its federated peers.
-- `pfed` and `grid` endpoints report the topology and health of the peers.
+- A user, group, permission, token, project and environment created on a source appear on its Access Federation targets; filters exclude what they name; a federated token authenticates on a target; a stale target recovers through `full_broadcast`.
+- `pfed` and `grid` report the federation's JPDs, topologies and their health, and per-entity synchronisation status.
+- A federated repository linked to a Grid topology has that topology's sites as its members.
 
 ## P15: Release bundles v1 and Distribution
 
