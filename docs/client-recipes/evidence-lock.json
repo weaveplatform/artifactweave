@@ -4,7 +4,7 @@
   ".github/actions/jfrog-cli/action.yml": "92ce6c997058db51ea98d2bac453d5dea5e4d103e7af268dda87428b674ab78f",
   ".github/actions/maven-tools/action.yml": "ca525aa9752f2cdfecbaad277e8b1315b2a251bf67e2d427b09ce254b40b1913",
   ".github/actions/registry-clients/action.yml": "4d69dbf8b58925cd385ea4e836d5fb40174c5a67f3e681410742d48bb2a766e8",
-  ".github/workflows/quality-gate.yml": "fa218cacf77a3ab3b878915c487459c56f770e566be1af32a1556cd3c6c7d87f",
+  ".github/workflows/quality-gate.yml": "1c81d04b5ea3a2fb25cfbbd20e7a87f4400fafad9d9ba7e5e77122941af30849",
   "deploy/check.sh": "ea4931c62473091e769a3ccdb790a4af7b87ed89960b3ec8a47d18ceb4f0d05e",
   "docs/research/39-vcs-legacy.md": "a9e3360f764be13eaf0a27b97f1343108048085b19a8d2ee7a9ae5a946b86136",
   "go.mod": "5ba046fe6f868c401fcba95dd1665cb668e91e6634ab9f5d4793321bdbda63b6",
