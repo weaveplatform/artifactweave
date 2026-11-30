@@ -1,6 +1,7 @@
 // Package federation owns guarded single-target replication configuration,
 // bounded replication drivers, peer trust and federated repository streams.
-// Access federation and topology retain their later owners.
+// Access federation, pfed and the remaining Grid operations retain their later
+// owners; the JPD view is served.
 //
 // # Role
 //
@@ -43,6 +44,11 @@
 // so a member added or enabled again receives at once. Receiving-only members
 // suppress local stream production, enforce trust direction and receive an
 // authoritative full sync; Operations also reads bounded connection states.
+//
+// Topology is the JPD read contract (federation/api) over core/topology,
+// bound in New, and JPDs its administrator listing for GET
+// /grid/api/v1/jpds; a peer's status uses the pairing service's stale
+// window as OpenLiveness sets it.
 //
 // Module.Binaries supplies failed-binary list/replay/delete and task counts
 // over the outbox and current pending item stamps (FED-06). The HTTP adapter

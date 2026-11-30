@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/replication"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/topology"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
@@ -96,6 +97,8 @@ type Module struct {
 	closed        bool
 	cleanup       *cleanup.Service
 	cleanupRemote cleanup.Remote
+	// jpds is the JPD view, nil when the store has no peer records.
+	jpds *topology.Service
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -108,6 +111,7 @@ func New(d Deps) (*Module, error) {
 	if store, ok := d.Store.(cleanup.Store); ok && d.CleanupMetadata != nil {
 		m.cleanup = &cleanup.Service{Store: store, Metadata: d.CleanupMetadata, OpenExclusions: d.CleanupExclusions, BaseURL: d.BaseURL, Remote: cleanupRemote{module: m}}
 	}
+	m.jpds = m.newJPDs()
 	return m, nil
 }
 

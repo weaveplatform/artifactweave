@@ -34,6 +34,10 @@
 // 501 before it for a use case a later phase serves (model.PairingFor).
 // revoke changes nothing and exchange always answers 400 (DV-205).
 //
+// GridAPI lists the JPDs for an administrator in Grid's flat envelope:
+// every field written, empty ones included, one artifactweave licence each,
+// 400 with the offending field in details for an unknown status filter.
+//
 // FederatedAPI also serves the FED-06 failed-binary list, queued replay,
 // deletion and task counts. The three controls and binaries/tasks are
 // administrator-only; status/repoState/{repoKey}/binaries/ requires current
@@ -79,4 +83,6 @@
 // summaries, lag and configuration drift. RTFS migration/internal resources keep
 // the researched fixed answers and disclose no state.
 // Receiving-only member enforcement and connectionStates are FED-03 (#1933).
+// GridAPI serves GET /grid/api/v1/jpds over the topology JPD view (P14
+// TOPO-01, #2005); the other Grid operations keep their generated 501.
 package federationhttp
