@@ -155,8 +155,18 @@ func TestUnitFederatedTokenKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys = shared(t, src)
-	if rotated != 1 || len(keys) != 2 || keys[0].ValidUntil.IsZero() || !keys[1].ValidUntil.IsZero() {
-		t.Fatalf("after rotation: %d callbacks, keys %+v", rotated, keys)
+	// On the test's fixed clock the two kids differ only in their random
+	// part, so their order is not the rotation's: count instead.
+	var retired, active []string
+	for _, k := range keys {
+		if k.ValidUntil.IsZero() {
+			active = append(active, k.Kid)
+		} else {
+			retired = append(retired, k.Kid)
+		}
+	}
+	if rotated != 1 || len(retired) != 1 || len(active) != 1 {
+		t.Fatalf("after rotation: %d callbacks, retired %v, active %v", rotated, retired, active)
 	}
 	newer := issue(t, src, Request{ExpiresIn: dur(time.Hour)})
 	arrive(t, db, newer, sourceID)
@@ -171,10 +181,10 @@ func TestUnitFederatedTokenKeys(t *testing.T) {
 	}
 	// Past its validity the retired key stops verifying, as on the source.
 	c.add(2 * time.Hour)
-	if _, err := dst.peerKey(ctx, sourceID, keys[0].Kid); !errors.Is(err, authn.ErrInvalidToken) {
+	if _, err := dst.peerKey(ctx, sourceID, retired[0]); !errors.Is(err, authn.ErrInvalidToken) {
 		t.Fatalf("a retired key past its validity: %v", err)
 	}
-	if _, err := dst.peerKey(ctx, sourceID, keys[1].Kid); err != nil {
+	if _, err := dst.peerKey(ctx, sourceID, active[0]); err != nil {
 		t.Fatalf("the active key: %v", err)
 	}
 
