@@ -395,7 +395,8 @@ func withAccess(cfg RouterConfig) RouterConfig {
 // contract added to the API must be added here too; TestUnitWithAccess fails
 // until it is.
 func accessUnset(a accessapi.API) bool {
-	return a.Authenticator == nil && a.Authorizer == nil && a.Tokens == nil && a.NativeLogin == nil &&
+	return a.Authenticator == nil && a.Authorizer == nil && a.Tokens == nil && a.TokenKeys == nil &&
+		a.NativeLogin == nil &&
 		a.Keys == nil && a.Identity == nil && a.Restrictions == nil &&
 		a.Projects == nil && a.Grants == nil && a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil &&

@@ -41,7 +41,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/TokenKeys'
           description: >-
-            Optional within this object; required for `access-federation`, where its absence answers 400. The
+            Optional within this object. Required for `access-federation`, where its absence answers 400: the
             redeeming instance's public token keys, which the issuer imports. Since 1.1.
     PairResponse:
       type: object
@@ -76,8 +76,8 @@ components:
           allOf:
             - $ref: '#/components/schemas/TokenKeys'
           description: >-
-            Present for `access-federation` only: the issuing instance's public token keys, which the redeeming
-            instance imports. Since 1.1.
+            Optional within this object. Present for `access-federation` only: the issuing instance's public token
+            keys, which the redeeming instance imports. Since 1.1.
     ShareTokenKeysRequest:
       type: object
       description: >-

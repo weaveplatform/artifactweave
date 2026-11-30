@@ -325,7 +325,7 @@ type PairRequest struct {
 	// PublicKey Required within this object. The redeeming instance's Ed25519 public key (RFC 8032), the 32 key bytes in padded standard base64 (RFC 4648, section 4). This request's signature verifies with it, and every later request from this instance must.
 	PublicKey string `json:"public_key"`
 
-	// TokenKeys Optional within this object; required for `access-federation`, where its absence answers 400. The redeeming instance's public token keys, which the issuer imports. Since 1.1.
+	// TokenKeys Optional within this object. Required for `access-federation`, where its absence answers 400: the redeeming instance's public token keys, which the issuer imports. Since 1.1.
 	TokenKeys *TokenKeys `json:"token_keys,omitempty"`
 }
 
@@ -343,7 +343,7 @@ type PairResponse struct {
 	// PublicKey Required within this object. The issuing instance's Ed25519 public key, the 32 key bytes in padded standard base64. Its SHA-256 matches the fingerprint the pairing token carries.
 	PublicKey string `json:"public_key"`
 
-	// TokenKeys Present for `access-federation` only: the issuing instance's public token keys, which the redeeming instance imports. Since 1.1.
+	// TokenKeys Optional within this object. Present for `access-federation` only: the issuing instance's public token keys, which the redeeming instance imports. Since 1.1.
 	TokenKeys *TokenKeys `json:"token_keys,omitempty"`
 
 	// UseCase Required within this object. The use case the token was issued for, which both instances now hold.
