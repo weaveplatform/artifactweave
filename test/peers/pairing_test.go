@@ -57,7 +57,9 @@ func (w *pairingWorld) expect(in *peers.Instance, method, path, body string, sta
 	w.t.Helper()
 	got, data := w.call(in, false, method, path, body)
 	if got != status || want != "" && data != want {
-		w.t.Fatalf("%s %s on %s: %d %s, want %d %s", method, path, in.Name, got, data, status, want)
+		// Unexpected replies can contain newly issued tokens or private key
+		// material before the final disclosure assertions get a chance to run.
+		w.t.Fatalf("%s %s on %s: status %d, want %d; response contract differs", method, path, in.Name, got, status)
 	}
 	return data
 }
@@ -68,7 +70,7 @@ func (w *pairingWorld) token(in *peers.Instance, path string) string {
 		PairingToken string `json:"pairing_token"`
 	}
 	if err := json.Unmarshal([]byte(w.expect(in, http.MethodPost, path, "", http.StatusOK, "")), &out); err != nil || out.PairingToken == "" {
-		w.t.Fatalf("no pairing token: %v", err)
+		w.t.Fatal("pairing response does not contain a valid token")
 	}
 	return out.PairingToken
 }
@@ -147,7 +149,7 @@ func testPairing(t *testing.T, driver peers.Driver) {
 		`{"message":"Error while token pairing. Attempt to pair instance with itself"}`)
 	for _, in := range []*peers.Instance{w.a, w.b} {
 		if got := w.pairings(in, "federated-repo/*"); got != "[]" {
-			t.Fatalf("a refused token left pairings %s on %s", got, in.Name)
+			t.Fatalf("a refused token left unexpected pairings on %s", in.Name)
 		}
 	}
 
@@ -174,7 +176,7 @@ func testPairing(t *testing.T, driver peers.Driver) {
 	w.expect(w.b, http.MethodPut, stPairing+"federated-repo/*", tokenBody(tok), http.StatusBadRequest,
 		`{"message":"Error while token pairing. The pairing token was already used"}`)
 	if a, b := w.pairings(w.a, "federated-repo/*"), w.pairings(w.b, "federated-repo/*"); a != baseURLs(w.b.URL) || b != baseURLs(w.a.URL) {
-		t.Fatalf("pairings after one redemption: A %s, B %s", a, b)
+		t.Fatal("pairings after one redemption differ from the expected members")
 	}
 
 	// Receiving-only trust, the token issued through Access and redeemed
@@ -187,13 +189,13 @@ func testPairing(t *testing.T, driver peers.Driver) {
 		`{"message":"Error while token pairing. Error exchanging token due to network failure"}`)
 	for _, in := range []*peers.Instance{w.a, w.b} {
 		if got := w.pairings(in, "federated-repo/r"); got != "[]" {
-			t.Fatalf("a redeem across a partition left pairings %s on %s", got, in.Name)
+			t.Fatalf("a redeem across a partition left unexpected pairings on %s", in.Name)
 		}
 	}
 	c.Heal(0, 1)
 	w.expect(w.b, http.MethodPut, stPairing+"federated-repo%2Fr", tokenBody(tok), http.StatusOK, established)
 	if got := w.pairings(w.b, "federated-repo/r"); got != baseURLs(w.a.URL) {
-		t.Fatalf("B's receiving-only pairings %s", got)
+		t.Fatal("B's receiving-only pairings differ from the expected member")
 	}
 
 	// The answers 7.x gives without a peer.
@@ -210,7 +212,7 @@ func testPairing(t *testing.T, driver peers.Driver) {
 	// Unpairing on one side removes the trust on both.
 	w.expect(w.b, http.MethodDelete, stPairing+"federated-repo/r", `{"base_url":"`+w.a.URL+`/artifactory"}`, http.StatusOK, canceled)
 	if a, b := w.pairings(w.a, "federated-repo/r"), w.pairings(w.b, "federated-repo/r"); a != "[]" || b != "[]" {
-		t.Fatalf("pairings after unpairing: A %s, B %s", a, b)
+		t.Fatal("pairings remain after unpairing")
 	}
 	w.expect(w.a, http.MethodDelete, stPairing+"federated-repo/r", `{"base_url":"`+w.b.URL+`"}`, http.StatusBadRequest,
 		`{"message":"Error while cancelling token pairing. Pairing does not exist for instance"}`)
@@ -224,10 +226,10 @@ func testPairing(t *testing.T, driver peers.Driver) {
 	w.expect(w.b, http.MethodDelete, stPairing+"federated-repo/*?force=true", unpairA, http.StatusOK, canceled)
 	c.Heal(0, 1)
 	if got := w.pairings(w.b, "federated-repo/*"); got != "[]" {
-		t.Fatalf("B's pairings after a forced unpair %s", got)
+		t.Fatal("B's pairings remain after a forced unpair")
 	}
 	if got := w.pairings(w.a, "federated-repo/*"); got != baseURLs(w.b.URL) {
-		t.Fatalf("A's pairings after B's forced unpair %s", got)
+		t.Fatal("A's pairings after B's forced unpair differ from the expected member")
 	}
 
 	// No answer carried either instance's private key.

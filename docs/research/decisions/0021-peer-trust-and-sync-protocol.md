@@ -4,8 +4,8 @@ Checked against: Artifactory 7.161.32 and the 7.161.26 source ([research 40](../
 
 Status: Accepted
 
-Implementation status (2026-11-24): **partly implemented P13**. The decision below describes
-intended behavior. The peer API's wire contract is specified
+Implementation status (2026-11-27): **peer tasks delivered; P13 qualification pending**.
+The decision below records the protocol contract. The peer API's wire contract is specified
 ([PEER-01](https://github.com/weaveplatform/artifactweave/issues/1925), **Wire contract**
 below): `api/src/peer/` generates its server and client. The signed transport is
 implemented ([PEER-03](https://github.com/weaveplatform/artifactweave/issues/1927),
@@ -27,11 +27,16 @@ caller one of its members. FED-01 serves `PUT /repositories/{repoKey}`,
 and reads every paired peer's status periodically (**Wire contract** below), and FED-04
 ([#1932](https://github.com/weaveplatform/artifactweave/issues/1932)) adds `POST
 streams/{stream}/resync`, through which a member's `fullSync` asks another to resynchronise
-from it, so every peer operation is served.
+from it, completing those peer operations. The FED-07 extension below uses the coordinated-exclusion product choice
+accepted on 2026-11-27; implementation and qualification remain in progress.
 P37 owns cross-vendor synchronization and separate cold-instance contracts; P40 owns
 Mission Control/bridge/estate integration. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
 availability.
+
+Qualification status (2026-11-27): feature delivery is distinct from independent
+EPIC-PEER acceptance. PR #1979 is rejected. The [P13 qualification record](../../implementation/plan.md#p13-qualification-record)
+maps the replacement's live process tests and pending merged-main evidence.
 
 ## Context
 
@@ -155,12 +160,18 @@ role from repository configuration or relax receiving authorization.
 
 **Transport.** Peer traffic is HTTPS on the normal listener under the
 `/artifactweave/peer/v1/` prefix, which is artifactweave's own API, specified in its own
-OpenAPI document and versioned independently of the JFrog surfaces. Every request and
-every response is signed with HTTP Message Signatures (RFC 9421) using the sender's
+OpenAPI document and versioned independently of the JFrog surfaces. Every peer request and every response to an authenticated request is signed with HTTP Message Signatures (RFC 9421) using the sender's
 Ed25519 key over the method, target path, `Content-Digest`, `Date` and a nonce. The
 receiver rejects unknown keys, a clock skew above five minutes and replayed nonces
 (cached for the skew window). TLS certificates are verified normally; peer signatures are
 an additional layer, not a substitute for TLS.
+
+The owner's P13 clarification retains required `Signature` and `Signature-Input`
+headers and protocol-required pairing responses. Private keys never appear in
+responses, logs or evidence. Pairing secrets and signature material are redacted
+from logs, public refusal bodies and exported evidence. Refusals before caller
+authentication remain unsigned. This does not remove authentication headers from
+successful peer responses or authenticated error responses.
 
 As implemented (PEER-03, `internal/federation/core/peer` and
 `internal/federation/adapters/peer`):
@@ -209,6 +220,21 @@ leaves it out. Its operations:
 | `GET /blobs/{sha256}` | Pull one blob. |
 | `PUT /repositories/{repoKey}` | configSync ([0022](0022-federated-repositories.md)): the member creates or updates its copy. |
 | `GET /status` | The signed liveness and version read behind a peer's status and clock skew. |
+| `POST /repositories/{repoKey}/downloads` | FED-07 read-only observation of at most 64 logical versions. Current reciprocal membership and package type bind the fresh challenge and signed answer to repository lifetime, grant generation and recorded downloads; unavailable evidence retains content. |
+
+| `POST /repositories/{repoKey}/cleanup-exclusions` | Prepare an exact durable participant barrier, query its coordinator outcome, or release after an irreversible abort/applied committed watermark. Idempotent for the exact operation binding; unavailable or ambiguous peers retain exclusion. |
+
+The cleanup operations are authored under
+[FED-07 #1798](https://github.com/weaveplatform/artifactweave/issues/1798), not yet
+merged or finally qualified. Collection uses one bounded attempt per member.
+Coordination persists per-file intent/outcome and participant barriers; signatures
+prove request/answer binding and origin while durable barriers exclude subsequent
+member downloads. No metadata transaction spans a peer call. A receiving-only
+member can report reads and participate in exclusion without gaining reverse
+event/configuration-write authority. The product owner selected prevention of
+the download/delete race on 2026-11-27; the five-second observation window cannot
+replace exclusion. Decision [0010](0010-retention-trash-and-gc.md) records recovery,
+publication and member-redirect boundaries.
 
 Every request declares `Artifactweave-Peer-Protocol`, `Date`, `Signature` and
 `Signature-Input`, and `Content-Digest` when it has a body; the signature covers

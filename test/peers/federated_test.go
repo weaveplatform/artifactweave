@@ -86,10 +86,10 @@ func pair(t *testing.T, from, to *peers.Instance) {
 		PairingToken string `json:"pairing_token"`
 	}
 	if status != http.StatusOK || json.Unmarshal([]byte(body), &tok) != nil {
-		t.Fatalf("token from %s: %d %s", from.Name, status, body)
+		t.Fatalf("token response from %s has unexpected status %d or shape", from.Name, status)
 	}
-	if status, body := to.Do(t, http.MethodPut, stPairing+"federated-repo/*", tokenBody(tok.PairingToken)); status != http.StatusOK {
-		t.Fatalf("redeem on %s: %d %s", to.Name, status, body)
+	if status, _ := to.Do(t, http.MethodPut, stPairing+"federated-repo/*", tokenBody(tok.PairingToken)); status != http.StatusOK {
+		t.Fatalf("redeem on %s returned unexpected status %d", to.Name, status)
 	}
 }
 
