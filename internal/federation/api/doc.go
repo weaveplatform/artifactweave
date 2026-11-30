@@ -1,5 +1,6 @@
-// Package api publishes federation's cross-module cleanup observation contract.
-// Other peer, repository, replication and topology contracts remain planned.
+// Package api publishes federation's cross-module contracts: cleanup
+// observation and the topology read of the JPDs. Other peer, repository and
+// replication contracts remain planned.
 //
 // # Role
 //
@@ -13,9 +14,12 @@
 //
 // # Outputs
 //
-// Cleanup exposes bounded observations and local publication fences. Other
-// planned contracts (target layout, line 333) are federation.go with the Peers,
-// FederatedRepos, Replications and Topology contracts, and events.go.
+// Cleanup exposes bounded observations and local publication fences.
+// Topology reads the JPDs, this instance and its paired peers, with their
+// identity, status and location (decision 0025), for P26 OneModel and P40's
+// estate module; the module binds it in its constructor. Other planned
+// contracts (target layout, line 333) are federation.go with the Peers,
+// FederatedRepos and Replications contracts, and events.go.
 //
 // # References
 //
@@ -41,5 +45,6 @@
 //
 // # Status
 //
-// Cleanup is implemented by P13 FED-07. Other contracts remain with P13/P14/P37.
+// Cleanup is implemented by P13 FED-07 and Topology by P14 TOPO-01 (#2005).
+// Other contracts remain with P13/P14/P37.
 package api

@@ -303,6 +303,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"ReplicationAPI":     "artifactory",
 		"FederatedAPI":       "artifactory",
 		"PackagePoliciesAPI": "artifactory",
+		"GridAPI":            "grid",
 	}
 	out := map[string]apiReviewHandler{}
 	for _, file := range files {
@@ -816,6 +817,7 @@ func apiReviewCompleteText(e *apiReviewOperation) string {
 // content is known only once every element is read, so writing it as it
 // is read would change the bytes.
 var apiReviewCollected = map[string]string{
+	"GET /grid/api/v1/jpds":                                     "the answer is ordered by name, which the local instance joins and every status is derived after the peer list is read; the peer records are the platform's paired instances, bounded by pairing",
 	"GET /artifactory/api/federation/state":                     "the legacy complete report uses one transaction's repository, member and cursor snapshot; 7.x supplies no page parameter",
 	"GET /artifactory/api/federation/status/mirrorsLag":         "member lag rows share the same transaction's catalog and cursor snapshot, with the threshold applied to that view",
 	"GET /artifactory/api/federation/status/unavailableMirrors": "unavailable members are selected from one transaction's complete repository/peer/cursor snapshot",

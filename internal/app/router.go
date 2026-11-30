@@ -1041,7 +1041,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		gridgen.HandlerWithOptions(
-			gridgen.NewStrictHandlerWithOptions(gridService{}, keyed.grid(), gridOpts),
+			gridgen.NewStrictHandlerWithOptions(gridServer(cfg), keyed.grid(), gridOpts),
 			gridgen.ChiServerOptions{
 				BaseURL:          "/grid",
 				BaseRouter:       g,
@@ -1583,7 +1583,6 @@ type (
 	}
 	workerService struct{ workergen.UnimplementedStrict }
 	pfedService   struct{ pfedgen.UnimplementedStrict }
-	gridService   struct{ gridgen.UnimplementedStrict }
 	// peerService is the peer API's server (decision 0021); its P13
 	// tickets replace the stubs. pair serves /pair (PEER-02); streams the
 	// stream events and blobs (PEER-04) and snapshots (PEER-05); repos
@@ -1596,6 +1595,28 @@ type (
 		status  federationpeer.StatusServer
 	}
 )
+
+// gridStubs keeps the generated 501 for the Grid operations later P14
+// tickets serve; its extra depth lets GridAPI's handlers win promotion.
+type gridStubs struct{ gridgen.UnimplementedStrict }
+
+// gridService is /grid: GridAPI's operations over the stubs.
+type gridService struct {
+	federationhttp.GridAPI
+	gridStubs
+}
+
+// gridServer serves /grid over the federation module's JPD view; without
+// one, as in a router with no store, ListJPDs keeps its 501.
+func gridServer(cfg RouterConfig) gridService {
+	var s gridService
+	if cfg.Federation != nil {
+		if jpds := cfg.Federation.JPDs(); jpds != nil {
+			s.JPDs = jpds
+		}
+	}
+	return s
+}
 
 // pairingAPIs are the service_trust endpoints and the peer API's /pair and
 // /status over one pairing service (decision 0021). Without a store the
