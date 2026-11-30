@@ -67,7 +67,10 @@
 // phases added a store for each entity they introduced. Moved here in P9d:
 // each module's in-memory stores split into its own adapters/inmem over memtx
 // (issues 1056 to 1062), leaving this package the composition over them,
-// which issue 1098 moved under app.
+// which issue 1098 moved under app. P14 AFED-01 (#2003) adds the
+// IdentityFeed slot (SetIdentityFeed) and puts the identity publisher of
+// access/core/identitysync inside storage accounting around every root
+// transaction.
 //
 // # Testing
 //

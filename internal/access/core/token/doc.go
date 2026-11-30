@@ -25,6 +25,9 @@
 //   - Verify and VerifyExpired: a token as a client presents it.
 //   - Revoke: a token id; RevokeValue: a token as a client presents it.
 //   - EncryptedPassword: a user name. Rotate: nothing.
+//   - ImportPeerKeys: a paired peer's instance id and its shared token
+//     keys; PeerKeys and DropPeerKeys: a peer's instance id; OnRotate: a
+//     callback run after each rotation.
 //
 // # Outputs
 //
@@ -38,6 +41,8 @@
 //     short-lived to revoke.
 //   - Signing keys and token records in the store; Issuer, the iss of this
 //     instance's tokens.
+//   - SharedKeys: the public halves of this instance's current and
+//     still-valid retired keys, which access-federation sends its peers.
 //
 // # Invariants
 //
@@ -51,6 +56,12 @@
 //     issues the new one.
 //   - After Rotate, the keys it replaces keep verifying until the latest
 //     expiry of the tokens stored then, so no token is refused early.
+//   - A peer's keys are stored public halves only, under
+//     federated-token-<peer>-<kid>, and never sign. One verifies a token
+//     only when its iss names that peer and its record's Origin is that
+//     peer; this instance's keys never verify a record with an Origin.
+//     Imported keys are read uncached, so a drop takes effect at once on
+//     every node.
 //
 // # References
 //
@@ -69,6 +80,9 @@
 //     #p9d-modular-monolith-migration, epic ACC
 //     (https://github.com/weaveplatform/artifactweave/issues/940).
 //   - https://github.com/weaveplatform/artifactweave/issues/1064
+//   - Decision 0025: docs/research/decisions/0025-platform-federation-and-topology.md
+//     and https://github.com/weaveplatform/artifactweave/issues/2004 (peer
+//     token keys).
 //
 // # Status
 //
@@ -80,6 +94,8 @@
 // revocation and transient users with 7.x (pull requests 449 and 486). API
 // restrictions on issuance and refresh came with retry safety and bounded
 // API execution (pull request 905). Moved here in P9d, where New takes Store.
+// Peer token keys and record origins came with access-federation pairing
+// in P14 (#2004).
 //
 // # Testing
 //
@@ -104,6 +120,9 @@
 //     matches the token's in any case, #1432).
 //   - accessapi_test.go: compiles only while Request and RegistryRequest
 //     convert to and from their access/api counterparts.
+//   - federated_test.go: TestUnitFederatedTokenKeys (a peer's key verifies
+//     only its own tokens whose record came from it, never signs, follows
+//     a re-share and goes with a drop) and TestUnitImportPeerKeysRefusals.
 //
 // The tests run on the metadata store's in-memory store.
 package token

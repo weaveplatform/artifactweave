@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -91,11 +92,15 @@ type users struct{ s *Store }
 func userName(u model.User) string { return u.Name }
 
 func (us users) Create(ctx context.Context, u model.User) error {
-	return us.s.Do(ctx, func() error {
+	return us.s.projectWrite(ctx, func(ctx context.Context) error {
 		if us.s.usersT().Has(u.Name) {
 			return memtx.Conflict("user", u.Name)
 		}
-		return us.write(u)
+		if err := us.write(u); err != nil {
+			return err
+		}
+		us.s.changed(ctx, api.IdentityUsers, u.Name, false)
+		return nil
 	})
 }
 
@@ -129,21 +134,26 @@ func (us users) Get(ctx context.Context, name string) (model.User, error) {
 }
 
 func (us users) Update(ctx context.Context, u model.User) error {
-	return us.s.Do(ctx, func() error {
+	return us.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !us.s.usersT().Has(u.Name) {
 			return memtx.NotFound("user", u.Name)
 		}
-		return us.write(u)
+		if err := us.write(u); err != nil {
+			return err
+		}
+		us.s.changed(ctx, api.IdentityUsers, u.Name, false)
+		return nil
 	})
 }
 
 func (us users) Delete(ctx context.Context, name string) error {
-	return us.s.Do(ctx, func() error {
+	return us.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !us.s.usersT().Del(name) {
 			return memtx.NotFound("user", name)
 		}
 		us.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.User == name })
 		apiRestrictions(us).current().Del(name)
+		us.s.changed(ctx, api.IdentityUsers, name, true)
 		return nil
 	})
 }
@@ -190,7 +200,7 @@ func (us users) RecordFailedLogin(ctx context.Context, name string, lockAt int) 
 
 func (us users) RecordFailedLoginResult(ctx context.Context, name string, lockAt int) (port.FailedLoginResult, error) {
 	var result port.FailedLoginResult
-	err := us.s.Do(ctx, func() error {
+	err := us.s.projectWrite(ctx, func(ctx context.Context) error {
 		u, ok := us.s.usersT().Get(name)
 		if !ok {
 			return memtx.NotFound("user", name)
@@ -203,13 +213,17 @@ func (us users) RecordFailedLoginResult(ctx context.Context, name string, lockAt
 		}
 		result.Locked = u.Status == model.UserLocked
 		us.s.usersT().Put(name, u)
+		if result.NewlyLocked {
+			// The status changed; the count alone is login bookkeeping.
+			us.s.changed(ctx, api.IdentityUsers, name, false)
+		}
 		return nil
 	})
 	return result, err
 }
 
 func (us users) Unlock(ctx context.Context, names ...string) error {
-	return us.s.Do(ctx, func() error {
+	return us.s.projectWrite(ctx, func(ctx context.Context) error {
 		want := map[string]bool{}
 		for _, n := range names {
 			want[n] = true
@@ -223,6 +237,9 @@ func (us users) Unlock(ctx context.Context, names ...string) error {
 			}
 			if u.Status == model.UserLocked {
 				u.Status = model.UserEnabled
+				// Only a status change is federable; resetting a count is
+				// bookkeeping.
+				us.s.changed(ctx, api.IdentityUsers, u.Name, false)
 			}
 			u.FailedLogins = 0
 			us.s.usersT().Put(u.Name, u)
@@ -272,25 +289,39 @@ type groups struct{ s *Store }
 func groupName(g model.Group) string { return g.Name }
 
 func (gs groups) Create(ctx context.Context, g model.Group) error {
-	return gs.s.Do(ctx, func() error {
+	return gs.s.projectWrite(ctx, func(ctx context.Context) error {
 		if gs.s.groupsT().Has(g.Name) {
 			return memtx.Conflict("group", g.Name)
 		}
-		return gs.write(g)
+		return gs.write(ctx, g)
 	})
 }
 
-// write stores g and replaces its members, after checking they exist.
-func (gs groups) write(g model.Group) error {
+// write stores g and replaces its members, after checking they exist, and
+// reports the group and the users whose memberships it changed: memberships
+// travel with users (api.FederatedGroup).
+func (gs groups) write(ctx context.Context, g model.Group) error {
 	members := sortedUnique(g.Members)
 	if err := requireKeys(gs.s.usersT(), "user", members); err != nil {
 		return err
 	}
+	before := gs.s.membersOf(g.Name)
 	g.Members = nil
 	gs.s.groupsT().Put(g.Name, g)
 	gs.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.Group == g.Name })
 	for _, u := range members {
 		gs.s.membersT().Put(membership{g.Name, u}, struct{}{})
+	}
+	gs.s.changed(ctx, api.IdentityGroups, g.Name, false)
+	for _, u := range members {
+		if !slices.Contains(before, u) {
+			gs.s.changed(ctx, api.IdentityUsers, u, false)
+		}
+	}
+	for _, u := range before {
+		if !slices.Contains(members, u) {
+			gs.s.changed(ctx, api.IdentityUsers, u, false)
+		}
 	}
 	return nil
 }
@@ -310,20 +341,25 @@ func (gs groups) Get(ctx context.Context, name string) (model.Group, error) {
 }
 
 func (gs groups) Update(ctx context.Context, g model.Group) error {
-	return gs.s.Do(ctx, func() error {
+	return gs.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !gs.s.groupsT().Has(g.Name) {
 			return memtx.NotFound("group", g.Name)
 		}
-		return gs.write(g)
+		return gs.write(ctx, g)
 	})
 }
 
 func (gs groups) Delete(ctx context.Context, name string) error {
-	return gs.s.Do(ctx, func() error {
+	return gs.s.projectWrite(ctx, func(ctx context.Context) error {
+		members := gs.s.membersOf(name)
 		if !gs.s.groupsT().Del(name) {
 			return memtx.NotFound("group", name)
 		}
 		gs.s.membersT().DeleteWhere(func(m membership, _ struct{}) bool { return m.Group == name })
+		gs.s.changed(ctx, api.IdentityGroups, name, true)
+		for _, u := range members {
+			gs.s.changed(ctx, api.IdentityUsers, u, false)
+		}
 		return nil
 	})
 }
@@ -351,7 +387,7 @@ func (gs groups) List(ctx context.Context, p kernel.Page) ([]model.Group, string
 }
 
 func (gs groups) AddMembers(ctx context.Context, group string, users ...string) error {
-	return gs.s.Do(ctx, func() error {
+	return gs.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !gs.s.groupsT().Has(group) {
 			return memtx.NotFound("group", group)
 		}
@@ -360,19 +396,25 @@ func (gs groups) AddMembers(ctx context.Context, group string, users ...string) 
 			return err
 		}
 		for _, u := range users {
+			if gs.s.membersT().Has(membership{group, u}) {
+				continue
+			}
 			gs.s.membersT().Put(membership{group, u}, struct{}{})
+			gs.s.changed(ctx, api.IdentityUsers, u, false)
 		}
 		return nil
 	})
 }
 
 func (gs groups) RemoveMembers(ctx context.Context, group string, users ...string) error {
-	return gs.s.Do(ctx, func() error {
+	return gs.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !gs.s.groupsT().Has(group) {
 			return memtx.NotFound("group", group)
 		}
 		for _, u := range users {
-			gs.s.membersT().Del(membership{group, u})
+			if gs.s.membersT().Del(membership{group, u}) {
+				gs.s.changed(ctx, api.IdentityUsers, u, false)
+			}
 		}
 		return nil
 	})
@@ -400,11 +442,12 @@ func (s *Store) permissionsT() *memtx.Table[string, model.Permission] {
 func permissionName(p model.Permission) string { return p.Name }
 
 func (ps permissions) Create(ctx context.Context, p model.Permission) error {
-	return ps.s.Do(ctx, func() error {
+	return ps.s.projectWrite(ctx, func(ctx context.Context) error {
 		if ps.s.permissionsT().Has(p.Name) {
 			return memtx.Conflict("permission", p.Name)
 		}
 		ps.s.permissionsT().Put(p.Name, p)
+		ps.s.changed(ctx, api.IdentityPermissions, p.Name, false)
 		return nil
 	})
 }
@@ -422,20 +465,22 @@ func (ps permissions) Get(ctx context.Context, name string) (model.Permission, e
 }
 
 func (ps permissions) Update(ctx context.Context, p model.Permission) error {
-	return ps.s.Do(ctx, func() error {
+	return ps.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !ps.s.permissionsT().Has(p.Name) {
 			return memtx.NotFound("permission", p.Name)
 		}
 		ps.s.permissionsT().Put(p.Name, p)
+		ps.s.changed(ctx, api.IdentityPermissions, p.Name, false)
 		return nil
 	})
 }
 
 func (ps permissions) Delete(ctx context.Context, name string) error {
-	return ps.s.Do(ctx, func() error {
+	return ps.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !ps.s.permissionsT().Del(name) {
 			return memtx.NotFound("permission", name)
 		}
+		ps.s.changed(ctx, api.IdentityPermissions, name, true)
 		return nil
 	})
 }
