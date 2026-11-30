@@ -10,7 +10,11 @@ TOPO-01 ([#2005](https://github.com/weaveplatform/artifactweave/issues/2005)) is
 implemented: the JPD view in `federation/core/topology`, its `federation/api` `Topology`
 read contract and `GET /grid/api/v1/jpds`. TOPO-02
 ([#2008](https://github.com/weaveplatform/artifactweave/issues/2008)) is implemented: pfed's
-follower JPDs under `/pfed/api/v1/jpd`. The rest of the decision below describes
+follower JPDs under `/pfed/api/v1/jpd`. TOPO-04
+([#2010](https://github.com/weaveplatform/artifactweave/issues/2010)) is implemented: the
+five `/grid/api/v1/topology` operations, the topologies and their site statuses in the
+same `Topology` contract (`GridTopologies`, `GridTopology`, `SiteStatusOf`), and the
+delete guard over repositories' `gridTopologyId`. The rest of the decision below describes
 intended behavior; its generated API stubs and storage models do not implement it.
 P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
 interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
@@ -120,7 +124,23 @@ Access Federation targets are registered with the `<base>/access` URL; 7.90.5 dr
 **Topology and monitoring.** A Grid topology is a named set of sites, each a JPD. Site
 status uses the spec's four values: `Connected` when the peer is `ONLINE`,
 `Partially Connected` when `PARTIAL`, `Disconnected` when `OFFLINE` or `UNAUTHORIZED`,
-and `Pending Removal` while a site removal is being applied. Monitoring entities are derived
+and `Pending Removal` while a site removal is being applied. A site's status is derived
+when it is read, as a JPD's is; a site whose peer was unpaired since reads `Disconnected`.
+The 7.x create and update rules apply (createGridTopology, updateGridTopology): a name of
+at most 256 ASCII characters with a letter; a key derived from it (lowercased, spaces and
+underscores as hyphens, other characters outside `a-z`, `0-9` and `-` dropped, from the
+first letter, at most 32 characters, trailing hyphens dropped **[I]**, at least 2); at
+least two sites, each a JPD named once (by name, or by ID when a name is shared), `ONLINE`
+with a base URL, this instance among them; and one topology per Grid, which here is this
+instance, so a second create answers 409. A topology configures no Access Federation of
+its own: identity federation stays an explicit Access Federation registration (above),
+so a site's state is its JPD's and nothing per site can fail to be configured or torn
+down. A removal is therefore applied when the removed site is reachable: removing a
+`Disconnected` site answers 400 unless `force=true`, which keeps it as `Pending Removal`,
+and every later update completes the removals whose sites are reachable again or no longer
+paired. Delete has no per-site cleanup, so its 409 is only the `gridTopologyId` guard
+below and `force` changes nothing. `eligible_jpd_count` counts every JPD, since instances
+carry no licence tiers. Monitoring entities are derived
 from the outbox cursors: for each synchronised entity and target, `success` when the
 entry's sequence is at or below the acknowledged sequence, `in_progress` when at or below
 the highest sequence sent (a `SentSeq` the cursor gains in TOPO-05), `pending` when
@@ -131,7 +151,11 @@ entity type, including projects and environments.
 ([S] `artifactory.xsd:730-736`) links it to a topology, and its members are then the
 topology's sites other than this instance (7.161.26 `GridTopologyService.getFederatedMembers`;
 the Pro implementation is closed, so the exact rules are **[I]**). A topology still
-linked by a repository cannot be deleted (409). JFrog's external Grid service notifies
+linked by a repository cannot be deleted (409). TOPO-04 stores `gridTopologyId` on every
+repository class, as the XSD holds it, and reads it back for local and federated
+repositories only (research 40 §2); the federation module reads the links through
+`artifacts/api`. Deriving members from the topology and refusing an unknown id on save
+are TOPO-06. JFrog's external Grid service notifies
 Artifactory of topology changes through the internal-scope
 `POST /api/federation/grid/topology/events` (`FederatedRepoResource.java:1057`,
 `INTERNAL_SCOPE_GRID_TOPOLOGY_CHANGE`); artifactweave's Grid runs in-process, so that

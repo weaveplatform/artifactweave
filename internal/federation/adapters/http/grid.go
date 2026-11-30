@@ -20,7 +20,8 @@ type JPDLister interface {
 // GridAPI serves the Grid operations P14 implements; the router keeps the
 // generated 501 for the rest.
 type GridAPI struct {
-	JPDs JPDLister
+	JPDs       JPDLister
+	Topologies TopologyManager
 }
 
 // licenseType is the one licence entry every JPD reports: the spec has

@@ -1,5 +1,6 @@
 // Package topology derives the JPDs, this instance and its paired peers,
-// with their health; platform federations and Grid topologies follow.
+// with their health, and keeps the Grid topologies over them; platform
+// federations and monitoring follow.
 //
 // # Role
 //
@@ -9,8 +10,9 @@
 //
 // The peer records, whose last signed exchange and protocol version give
 // each peer its status (decision 0025, "JPD means peer"), this instance's
-// identity and pairing base URL, the pairing service's stale window and
-// the administrator check.
+// identity and pairing base URL, the pairing service's stale window, the
+// administrator check, the stored topologies, and the repositories that
+// link a topology (Linked, read by the module through artifacts/api).
 //
 // # Outputs
 //
@@ -25,6 +27,17 @@
 // /pfed/api/v1/jpd and its {id}, and the check that an id names a
 // follower. A follower without a display name is named by its follower
 // id.
+//
+// GridTopologies and GridTopology read the topologies with each site's
+// status derived from its JPD's (api.SiteStatusOf), a pending removal
+// outranking it. ListTopologies, GetTopology, CreateTopology,
+// UpdateTopology and DeleteTopology serve the /grid/api/v1/topology
+// operations to an administrator with the 7.x name, key and site rules
+// (Key derives a key), one topology at most, Pending Removal for a forced
+// removal of a disconnected site until a later update finds it reachable,
+// and no delete while a repository links the topology. A refusal is an
+// *Error whose Kind is kernel.ErrInvalid (with a Detail per failing site),
+// kernel.ErrNotFound or kernel.ErrConflict.
 //
 // # References
 //
@@ -43,7 +56,7 @@
 //
 // # Status
 //
-// The JPD view is implemented by P14 TOPO-01 (#2005) and the follower
-// reads by TOPO-02 (#2008). pfed federations, Grid topologies and
-// monitoring remain with TOPO-03 to TOPO-05.
+// The JPD view is implemented by P14 TOPO-01 (#2005), the follower reads
+// by TOPO-02 (#2008) and Grid topologies by TOPO-04 (#2010). pfed
+// federations and monitoring remain with TOPO-03 and TOPO-05.
 package topology

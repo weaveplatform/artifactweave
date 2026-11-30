@@ -16,13 +16,17 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
-// Store is what the JPD view reads: the peer records and this instance's
-// identity.
+// Store is what the view reads and writes: the peer records, this
+// instance's identity and the topologies, with the unit of work a
+// topology's check and write share.
 type Store interface {
+	tx.Runner
 	Peers() port.PeerStore
 	Instance() instance.InstanceStore
+	Platform() port.PlatformStore
 }
 
 // Service derives the JPDs from the peer records plus this instance
@@ -42,6 +46,9 @@ type Service struct {
 	Authorize func(ctx context.Context) error
 	// Now defaults to the clock.
 	Now func() time.Time
+	// Linked returns the keys of the repositories whose gridTopologyId is
+	// key, which keep the topology from being deleted; nil links none.
+	Linked func(ctx context.Context, key string) ([]string, error)
 }
 
 var _ api.Topology = Service{}
