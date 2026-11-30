@@ -623,6 +623,15 @@ second rename with "Access is denied", and that test binary fails
 
 ## Acceptance budget
 
+The Go package acceptance job, "Go acceptance tests (Linux packages)", has a
+**60-minute** job deadline. Each Go test package keeps its own 15-minute
+watchdog, so a hung package still fails fast. The former 40-minute deadline sat
+inside normal runner variance: run
+[46488431125](https://github.com/weaveplatform/artifactweave/actions/runs/46488431125)
+was cancelled at 40 minutes with all 137 packages passing, at about 1.36 times
+main's package time, and a Dependabot base-image run passed at exactly 40
+minutes ([#2030](https://github.com/weaveplatform/artifactweave/issues/2030)).
+
 The full Linux native-client acceptance job has a **110-minute** deadline,
 including setup, client images, native scenarios and coverage upload. Client
 image readiness has its own **45-minute** watchdog. The Go acceptance test then
