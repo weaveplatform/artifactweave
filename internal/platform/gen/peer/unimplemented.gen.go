@@ -61,3 +61,7 @@ func (UnimplementedStrict) RequestResync(context.Context, RequestResyncRequestOb
 func (UnimplementedStrict) GetSnapshot(context.Context, GetSnapshotRequestObject) (GetSnapshotResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }
+
+func (UnimplementedStrict) ShareTokenKeys(context.Context, ShareTokenKeysRequestObject) (ShareTokenKeysResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}

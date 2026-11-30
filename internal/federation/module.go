@@ -94,6 +94,10 @@ type Module struct {
 	// and interval (OpenLiveness); pushMu guards them.
 	probeRemote   pairing.StatusRemote
 	probeInterval time.Duration
+	// keyRemote and keyLog are token key sharing's transport and log
+	// (OpenTokenKeySharing); pushMu guards them.
+	keyRemote     pairing.KeyRemote
+	keyLog        *slog.Logger
 	closed        bool
 	cleanup       *cleanup.Service
 	cleanupRemote cleanup.Remote

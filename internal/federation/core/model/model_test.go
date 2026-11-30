@@ -100,8 +100,8 @@ func TestUnitUseCasePairing(t *testing.T) {
 	for path, want := range map[string]model.Pairing{
 		"federated-repo/*":            model.PairingServed,
 		"federated-repo/r":            model.PairingServed,
-		"platform-federation":         model.PairingPlanned,
-		"access-federation":           model.PairingPlanned,
+		"platform-federation":         model.PairingServed,
+		"access-federation":           model.PairingServed,
 		"distribution":                model.PairingPlanned,
 		"mission-control":             model.PairingPlanned,
 		"bridge":                      model.PairingPlanned,

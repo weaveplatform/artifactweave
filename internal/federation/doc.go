@@ -33,7 +33,11 @@
 // (PruneNoncesKind, every PruneNoncesInterval) and, once OpenLiveness has
 // given it the signed peer client and an interval, the periodic read of
 // every paired peer's status (PeerProbeKind), whose interval also sets the
-// pairing service's stale window to two of them. OpenStreams builds the
+// pairing service's stale window to two of them. Pairing shares the access
+// module's token keys (access/api TokenKeys) for access-federation, and,
+// once OpenTokenKeySharing has given it the signed peer client,
+// RegisterWork re-shares them to every access-federation peer at start and
+// after each rotation (ShareTokenKeysKind). OpenStreams builds the
 // stream delivery engine (core/sync) over the signed peer client and,
 // given the artifacts module's FederatedItems, registers the repo:<key>
 // stream kind (core/federated.Stream) and makes it the store's item feed;
@@ -89,5 +93,6 @@
 // federation remains P13/P14/P37. Both drivers open before the queue starts.
 // Pairing is implemented P13 (PEER-02, #1926); stream delivery P13 (PEER-04,
 // #1928); federated repository change propagation P13 (FED-02, #1931);
-// peer liveness P13 (#1949).
+// peer liveness P13 (#1949); access-federation and platform-federation
+// pairing with token key sharing P14 (AFED-02, #2004).
 package federation

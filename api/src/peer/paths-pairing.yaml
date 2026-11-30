@@ -35,7 +35,14 @@ components:
           pattern: '^[0-9]+\.[0-9]+$'
           description: >-
             Required within this object. The protocol version the redeeming instance speaks, as `<major>.<minor>`.
-            A major version other than the issuer's answers 400.
+            A major version other than the issuer's answers 400, as does a version below 1.1 redeeming a token for
+            `access-federation` or `platform-federation`.
+        token_keys:
+          allOf:
+            - $ref: '#/components/schemas/TokenKeys'
+          description: >-
+            Optional within this object. Required for `access-federation`, where its absence answers 400: the
+            redeeming instance's public token keys, which the issuer imports. Since 1.1.
     PairResponse:
       type: object
       description: >-
@@ -65,7 +72,73 @@ components:
           allOf:
             - $ref: '#/components/schemas/UseCase'
           description: Required within this object. The use case the token was issued for, which both instances now hold.
+        token_keys:
+          allOf:
+            - $ref: '#/components/schemas/TokenKeys'
+          description: >-
+            Optional within this object. Present for `access-federation` only: the issuing instance's public token
+            keys, which the redeeming instance imports. Since 1.1.
+    ShareTokenKeysRequest:
+      type: object
+      description: >-
+        The calling instance's current public token keys, which replace those the receiver imported from it.
+        Version 1.1.
+      required: [token_keys]
+      properties:
+        token_keys:
+          allOf:
+            - $ref: '#/components/schemas/TokenKeys'
+          description: Required within this object. Every key the caller's tokens may be signed with now.
 paths:
+  /token-keys:
+    put:
+      description: >-
+        Replaces the public token keys this instance imported from the calling peer, which the caller sends after
+        it rotates its signing key and again when it restarts (decision 0025). The caller must hold
+        `access-federation` with this instance. An imported key never signs, and verifies a token only while a
+        token record from the caller exists here. Since 1.1.
+      operationId: shareTokenKeys
+      parameters:
+        - $ref: '#/components/parameters/PeerProtocol'
+        - $ref: '#/components/parameters/PeerDate'
+        - $ref: '#/components/parameters/PeerSignature'
+        - $ref: '#/components/parameters/PeerSignatureInput'
+        - $ref: '#/components/parameters/PeerContentDigest'
+      requestBody:
+        description: The caller's keys.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareTokenKeysRequest'
+      responses:
+        '204':
+          description: The caller's keys replace those imported from it.
+        '400':
+          description: >-
+            The body is malformed, a key is not an RSA public key, a kid repeats or more than 64 keys are sent, or
+            the protocol major version is not this instance's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/PeerUnauthorized'
+        '403':
+          description: The caller does not hold `access-federation` with this instance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/PeerInternalError'
+      summary: Share token keys
+      tags:
+        - pairing
+      x-idempotency: natural
+      x-idempotency-natural:
+        - header:Signature-Input
+      x-cost: ordinary
   /pair:
     post:
       description: >-
@@ -142,8 +215,8 @@ paths:
           in: query
           required: true
           description: >-
-            Required query parameter. The use case to drop, `federated-repo/*` or `federated-repo/r`,
-            percent-encoded.
+            Required query parameter. The use case to drop, one of the UseCase values, percent-encoded. Dropping
+            `access-federation` also drops the token keys imported from the caller.
           schema:
             $ref: '#/components/schemas/UseCase'
       responses:

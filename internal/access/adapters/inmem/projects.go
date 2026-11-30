@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -61,14 +62,26 @@ func (p projectStore) requireProject(key string) error {
 }
 
 func (p projectStore) Create(ctx context.Context, v model.Project) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		if p.projects().Has(v.Key) {
 			return memtx.Conflict("project", v.Key)
 		}
 		p.projects().Put(v.Key, v)
 		p.authorities().Put(v.Key, port.NewProjectAuthority())
+		p.s.changed(ctx, api.IdentityProjects, v.Key, false)
 		return nil
 	})
+}
+
+// scopeChanged reports a change to a role, an environment or a member: a
+// change to its project, or for a global role or environment a change to an
+// entity of its own (api.IdentityEnvironments). Call it under the lock.
+func (p projectStore) scopeChanged(ctx context.Context, projectKey, globalKey string, deleted bool) {
+	if projectKey != "" {
+		p.s.changed(ctx, api.IdentityProjects, projectKey, false)
+		return
+	}
+	p.s.changed(ctx, api.IdentityEnvironments, globalKey, deleted)
 }
 
 func (p projectStore) Get(ctx context.Context, key string) (model.Project, error) {
@@ -90,12 +103,13 @@ func (p projectStore) Update(ctx context.Context, v model.Project) error {
 		}
 		p.projects().Put(v.Key, v)
 		p.rotatePolicy(v.Key)
+		p.s.changed(ctx, api.IdentityProjects, v.Key, false)
 		return p.s.storageChanged(ctx, v.Key)
 	})
 }
 
 func (p projectStore) Delete(ctx context.Context, key string) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !p.projects().Del(key) {
 			return memtx.NotFound("project", key)
 		}
@@ -122,6 +136,7 @@ func (p projectStore) Delete(ctx context.Context, key string) error {
 				p.sharingAuthorities().Put(repo, port.NewSharingAuthority())
 			}
 		}
+		p.s.changed(ctx, api.IdentityProjects, key, true)
 		return nil
 	})
 }
@@ -137,12 +152,13 @@ func (p projectStore) List(ctx context.Context) ([]model.Project, error) {
 }
 
 func (p projectStore) PutRole(ctx context.Context, r model.Role) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		if err := p.requireProject(r.ProjectKey); err != nil {
 			return err
 		}
 		p.roles().Put(roleKey{r.ProjectKey, r.Name}, r)
 		p.rotatePolicy(r.ProjectKey)
+		p.scopeChanged(ctx, r.ProjectKey, api.GlobalRoleKey(r.Name), false)
 		return nil
 	})
 }
@@ -170,17 +186,18 @@ func (p projectStore) Roles(ctx context.Context, projectKey string) ([]model.Rol
 }
 
 func (p projectStore) DeleteRole(ctx context.Context, projectKey, name string) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !p.roles().Del(roleKey{projectKey, name}) {
 			return memtx.NotFound("role", projectKey+"/"+name)
 		}
 		p.rotatePolicy(projectKey)
+		p.scopeChanged(ctx, projectKey, api.GlobalRoleKey(name), true)
 		return nil
 	})
 }
 
 func (p projectStore) CreateEnvironment(ctx context.Context, e model.Environment) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		if err := p.requireProject(e.ProjectKey); err != nil {
 			return err
 		}
@@ -189,6 +206,7 @@ func (p projectStore) CreateEnvironment(ctx context.Context, e model.Environment
 		}
 		p.environments().Put(e.Name, e)
 		p.rotatePolicy(e.ProjectKey)
+		p.scopeChanged(ctx, e.ProjectKey, api.EnvironmentKey(e.Name), false)
 		return nil
 	})
 }
@@ -208,7 +226,7 @@ func (p projectStore) Environments(
 }
 
 func (p projectStore) RenameEnvironment(ctx context.Context, projectKey, from, to string) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		e, ok := p.environments().Get(from)
 		if !ok || e.ProjectKey != projectKey {
 			return memtx.NotFound("environment", projectKey+"/"+from)
@@ -222,12 +240,17 @@ func (p projectStore) RenameEnvironment(ctx context.Context, projectKey, from, t
 		p.environments().Del(from)
 		e.Name = to
 		p.environments().Put(to, e)
+		if projectKey == "" {
+			p.scopeChanged(ctx, "", api.EnvironmentKey(from), true)
+		}
+		p.scopeChanged(ctx, projectKey, api.EnvironmentKey(to), false)
 		for k, r := range p.roles().Rows {
 			if slices.Contains(r.Environments, from) {
 				r = kernel.Clone(r)
 				renameEnv(r.Environments, from, to)
 				p.roles().Put(k, r)
 				p.rotatePolicy(r.ProjectKey)
+				p.scopeChanged(ctx, r.ProjectKey, api.GlobalRoleKey(r.Name), false)
 			}
 		}
 		for k, a := range p.assignments().Rows {
@@ -253,24 +276,26 @@ func renameEnv(names []string, from, to string) {
 }
 
 func (p projectStore) DeleteEnvironment(ctx context.Context, projectKey, name string) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		e, ok := p.environments().Get(name)
 		if !ok || e.ProjectKey != projectKey {
 			return memtx.NotFound("environment", projectKey+"/"+name)
 		}
 		p.environments().Del(name)
 		p.rotatePolicy(projectKey)
+		p.scopeChanged(ctx, projectKey, api.EnvironmentKey(name), true)
 		return nil
 	})
 }
 
 func (p projectStore) PutMember(ctx context.Context, m model.ProjectMember) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		if err := p.requireProject(m.ProjectKey); err != nil {
 			return err
 		}
 		p.members().Put(memberKey{m.ProjectKey, m.Type, m.Name}, m)
 		p.rotatePolicy(m.ProjectKey)
+		p.s.changed(ctx, api.IdentityProjects, m.ProjectKey, false)
 		return nil
 	})
 }
@@ -308,11 +333,12 @@ func (p projectStore) DeleteMember(
 	typ model.PrincipalType,
 	name string,
 ) error {
-	return p.s.Do(ctx, func() error {
+	return p.s.projectWrite(ctx, func(ctx context.Context) error {
 		if !p.members().Del(memberKey{projectKey, typ, name}) {
 			return memtx.NotFound("member", fmt.Sprintf("%s/%s/%s", projectKey, typ, name))
 		}
 		p.rotatePolicy(projectKey)
+		p.s.changed(ctx, api.IdentityProjects, projectKey, false)
 		return nil
 	})
 }

@@ -41,7 +41,7 @@ func TestUnitStatusOverSignedTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.InstanceID != a.id(t).InstanceID || st.ProtocolVersion != "1.0" || st.Version != "1.2.3" ||
+	if st.InstanceID != a.id(t).InstanceID || st.ProtocolVersion != "1.1" || st.Version != "1.2.3" ||
 		st.Time.Before(before.Add(-time.Second)) || !slices.Equal(st.UseCases, []model.UseCase{model.UseFederatedRepo}) {
 		t.Fatalf("status %+v", st)
 	}

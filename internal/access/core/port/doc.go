@@ -76,7 +76,10 @@
 // KeyStore and ProjectStore, with the metadata store's in-memory, SQLite
 // and PostgreSQL stores (pull request 3). The identity listings and
 // APIRestrictionStore came with retry safety and bounded API execution
-// (pull request 905). Moved here in P9d, where Store is declared.
+// (pull request 905). Moved here in P9d, where Store is declared. P14
+// AFED-01 (#2003) adds identity_changes.go: the change reports every
+// federable write makes (IdentityChanged, with IdentityChanges and
+// QuietIdentityChanges) and OriginStore, reached through Store.Origins.
 //
 // # Testing
 //

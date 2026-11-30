@@ -39,7 +39,7 @@ func (r PairRemote) Pair(ctx context.Context, baseURL string, req pairing.Reques
 	resp, err := api.RedeemPairingWithResponse(ctx, &peerclient.RedeemPairingParams{}, peerclient.PairRequest{
 		Nonce: req.Nonce, InstanceId: req.InstanceID, BaseUrl: req.BaseURL,
 		PublicKey:       base64.StdEncoding.EncodeToString(req.PublicKey),
-		ProtocolVersion: req.ProtocolVersion,
+		ProtocolVersion: req.ProtocolVersion, TokenKeys: keysToClientOptional(req.TokenKeys),
 	})
 	if err != nil {
 		return pairing.Answer{}, callError(err, true)
@@ -52,7 +52,8 @@ func (r PairRemote) Pair(ctx context.Context, baseURL string, req pairing.Reques
 	return pairing.Answer{
 		InstanceID: resp.JSON200.InstanceId, BaseURL: resp.JSON200.BaseUrl,
 		PublicKey: ed25519.PublicKey(key), ProtocolVersion: resp.JSON200.ProtocolVersion,
-		UseCase: model.UseCase(resp.JSON200.UseCase),
+		UseCase:   model.UseCase(resp.JSON200.UseCase),
+		TokenKeys: keysFromClient(resp.JSON200.TokenKeys),
 	}, nil
 }
 
