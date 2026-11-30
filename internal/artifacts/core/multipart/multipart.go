@@ -516,13 +516,17 @@ func (s *Service) Complete(ctx context.Context, token, sha1 string) error {
 // finish appends what is left, commits the blob upload and indexes the
 // content, recording the outcome in the session.
 func (s *Service) finish(ctx context.Context, id string) {
+	unlock := s.lock(id)
+	defer unlock()
+	// Deferred after unlock so it runs first: the upload leaves running
+	// while its lock is still held. In the other order a second Complete
+	// takes the lock, loads the saved failure, still finds the id running
+	// and answers success where it must refuse with ErrState (#2023).
 	defer func() {
 		s.mu.Lock()
 		delete(s.running, id)
 		s.mu.Unlock()
 	}()
-	unlock := s.lock(id)
-	defer unlock()
 	u, ss, err := s.load(ctx, id)
 	if err != nil || ss.Status != StatusProcessing {
 		// Aborted, or its session reaped, since Complete started it.
