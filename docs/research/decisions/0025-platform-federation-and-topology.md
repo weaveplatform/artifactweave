@@ -6,8 +6,10 @@ Status: Accepted (2026-11-30)
 
 Implementation status (2026-11-30): **planned P14**, tasks AFED-01–04, TOPO-01–06 and
 QUA-01–02 in the [plan](../../implementation/plan.md#p14-platform-federation-and-topology).
-The decision below describes intended behavior; generated API stubs and storage models
-do not implement it.
+TOPO-01 ([#2005](https://github.com/weaveplatform/artifactweave/issues/2005)) is
+implemented: the JPD view in `federation/core/topology`, its `federation/api` `Topology`
+read contract and `GET /grid/api/v1/jpds`. The rest of the decision below describes
+intended behavior; its generated API stubs and storage models do not implement it.
 P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
 interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -30,7 +32,10 @@ reported with `local: true`). JPD status is derived from the peer's last success
 signed exchange and protocol compatibility: `ONLINE`, `OFFLINE` (no exchange within the
 stale window), `PARTIAL` (some use cases failing), `UNAUTHORIZED` (signature or pairing
 rejected). Location (`city_name`, `country_code`) and a display name are attributes of the
-peer record set by the administrator.
+peer record set by the administrator. A JPD's status is derived again when it is read, so a peer
+unseen past the stale window reads `OFFLINE` before the next status read records it; a
+JPD without a display name is named by its instance id, and the local instance, which
+has no record of its own, is named by its id, has no location and is always `ONLINE`.
 
 **Access Federation.** A target registered through `/access/api/v1/system/federation`
 must be a peer paired for `access-federation`. The source streams changes to users,
