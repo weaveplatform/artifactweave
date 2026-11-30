@@ -142,7 +142,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Stores a topology and configures Access federation between every pair of its sites, so identity changes made on any site reach the others. The key is derived from name by lowercasing it and replacing each run of characters other than letters and digits with a hyphen; the call answers 409 if that key exists. The topology is stored even when configuring a site fails afterwards; check each site's status in the response. Administrators only.
+      description: Stores a topology of known instances. name has at most 256 ASCII characters, at least one a letter. The key is derived from name by lowercasing it, turning spaces and underscores into hyphens, dropping every other character outside a-z, 0-9 and the hyphen, starting at the first letter, truncating to 32 characters and dropping trailing hyphens; it must keep at least 2 characters. There must be at least two sites, each named once, each ONLINE with a base URL, and this instance among them. Only one topology may exist, so a second answers 409. Each site's status in the response is derived from its instance's status. Administrators only.
       operationId: createGridTopology
       requestBody:
         content:
@@ -181,7 +181,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A topology with the derived key already exists, another topology already exists, or this instance still belongs to another topology.
+          description: A topology with the derived key already exists, or another topology already exists.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -207,7 +207,7 @@ paths:
       x-cost: expensive
   /api/v1/topology/{key}:
     delete:
-      description: Removes a topology and the Access federation it configured between its sites. Identities already replicated stay on each site. When removing federation fails on a site, the topology is kept and the call answers 409 with it, unless force is true. Administrators only.
+      description: Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
       operationId: deleteGridTopology
       parameters:
         - description: Required path parameter. Key of the topology.
@@ -252,7 +252,7 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/TopologyResponse'
                   - $ref: '#/components/schemas/ErrorResponse'
-          description: The topology was kept because removing Access federation from one or more sites failed; the body is the stored topology, each failed site showing why in status_description, and a retry or force=true finishes removal. Or another delete of the topology is in progress, with the error envelope.
+          description: The topology was kept because a repository's gridTopologyId still links it, with the error envelope naming the repositories. The stored topology as the body, for a failed per-site cleanup, is part of the 7.x contract but never sent, since a delete has no per-site cleanup that can fail.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -331,7 +331,7 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: 'Changes the name, description or site list. A new site list is applied as a whole: added sites are federated with the others and removed sites are disconnected. As with creation, a site whose federation fails after the store is reported Partially Connected or Disconnected rather than failing the call, and a removed site whose removal could not be applied stays as Pending Removal. Removing a site whose instance is disconnected answers 400 unless force is true. Administrators only.'
+      description: 'Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.'
       operationId: updateGridTopology
       parameters:
         - description: Required path parameter. Key of the topology.
@@ -1049,7 +1049,7 @@ components:
       description: Every topology on this instance.
       properties:
         eligible_jpd_count:
-          description: Required within this object. Instances known to Mission Control with an ENTERPRISE_PLUS or ENTERPRISE_PLUS_TRIAL licence, which may join a topology.
+          description: Required within this object. Instances that may join a topology. In 7.x, those known to Mission Control with an ENTERPRISE_PLUS or ENTERPRISE_PLUS_TRIAL licence; here every known instance, this one included, since instances carry no licence tiers.
           format: int32
           type: integer
         topologies:
@@ -1115,7 +1115,7 @@ components:
           description: Optional within this object. The instance name.
           type: string
         status:
-          description: Optional within this object. Connected when Access federation between this site and the others in the topology is configured and reachable. Partially Connected or Disconnected when configuring it failed, with the reason in status_description. Pending Removal for a site an update removed whose removal could not be applied; any later update retries it. A store that succeeds can still leave a site other than Connected.
+          description: Optional within this object. Derived from the instance's status when read. Connected when it is ONLINE, Partially Connected when PARTIAL, and Disconnected when OFFLINE, UNAUTHORIZED or no longer paired, with the reason in status_description. Pending Removal for a site an update removed while its instance was disconnected; any later update completes the removal once the instance is reachable.
           enum:
             - Connected
             - Partially Connected

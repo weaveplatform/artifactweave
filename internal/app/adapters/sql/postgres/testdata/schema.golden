@@ -1252,6 +1252,7 @@ table topology_sites
 column topology_sites.topology_key text COLLATE "C" NOT NULL
 column topology_sites.site_name text COLLATE "C" NOT NULL
 column topology_sites.peer text NOT NULL
+column topology_sites.pending_removal boolean NOT NULL DEFAULT false
 constraint topology_sites.topology_sites_pkey PRIMARY KEY (topology_key, site_name)
 constraint topology_sites.topology_sites_topology_key_fkey FOREIGN KEY (topology_key) REFERENCES topologies(key) ON DELETE CASCADE
 index topology_sites.topology_sites_pkey CREATE UNIQUE INDEX topology_sites_pkey ON topology_sites USING btree (topology_key, site_name)
