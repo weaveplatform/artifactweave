@@ -34,7 +34,7 @@
   "test/acceptance/clients/cocoapods.Dockerfile": "418b975f08601a19fd9744c3e6a6400a884540eae803e6c33011ef254ccb2ecd",
   "test/acceptance/clients/composer.Dockerfile": "22ef437d77589665aee4da61f809fdd694d205c5c3404c9f37dd548be9d56c3e",
   "test/acceptance/clients/conda.Dockerfile": "f059c45ac5fcaec26f96c7a0e733ada6c60ff41700c9bc23d0b2e2effedcbeeb",
-  "test/acceptance/clients/dart.Dockerfile": "a93e3a21d7f0b11468b2e6131f58264d3965248a01d7e35276b2c032870a28b8",
+  "test/acceptance/clients/dart.Dockerfile": "4e81bbb1bbda0a011af55b0d86fbdc350649332b30cf68ff44bcc784b1402c0a",
   "test/acceptance/clients/debian.Dockerfile": "e1d9845347cb291ad91d9b68ddb003f2aa107110acbbd4176b1e7c2baeff964c",
   "test/acceptance/clients/dotnet-10/Dockerfile": "8a9d687581d6af4706194c8f55c4686395d91e3c0ef67e2673e727eb926c79fe",
   "test/acceptance/clients/dotnet.Dockerfile": "3bda1dba5e07c65e41e6e2d648d5a65db0332e846b2eb838bff41027c2f00b9e",
