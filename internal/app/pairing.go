@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	peeradapter "github.com/weaveplatform/artifactweave/internal/federation/adapters/peer"
@@ -25,6 +26,9 @@ type federationOptions struct {
 	// streams (decision 0022).
 	items artifactsapi.FederatedItems
 	feed  interface{ SetItemFeed(artifactsapi.ItemFeed) }
+	// identityFeed is the store that reports every federable identity
+	// change to the access stream (decision 0025).
+	identityFeed interface{ SetIdentityFeed(accessapi.IdentityFeed) }
 }
 
 // openFederation gives the runtime its pairing transport, opens stream
@@ -47,7 +51,7 @@ func (rt *Runtime) openFederation(ctx context.Context, st PeerClientStore, queue
 	rt.Federation.OpenTokenKeySharing(peeradapter.PairRemote{Factory: f}, log)
 	if _, err := rt.Federation.OpenStreams(federation.StreamOptions{
 		Blobs: o.blobs, Remote: peeradapter.StreamRemote{Factory: f}, Queue: queue, Retention: o.retention,
-		Items: o.items, Feed: o.feed, Log: log,
+		Items: o.items, Feed: o.feed, IdentityFeed: o.identityFeed, Log: log,
 	}); err != nil {
 		return err //nolint:wrapcheck // the module names what the engine lacks
 	}

@@ -319,6 +319,10 @@ type IdentityApplier interface {
 	// Reconcile removes the entities r names and returns their keys, in
 	// key order. Entities this instance created itself are never removed.
 	Reconcile(ctx context.Context, r IdentityReconcile) ([]string, error)
+	// Keys lists, in byte order, the keys of the entities of type entity
+	// that are marked as origin's: what a full broadcast from origin may
+	// remove when its snapshot no longer holds them.
+	Keys(ctx context.Context, origin string, entity IdentityEntity) ([]string, error)
 }
 
 // IdentityApplier refusals. Apply wraps them with kernel.ErrConflict and

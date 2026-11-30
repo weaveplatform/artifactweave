@@ -70,12 +70,15 @@ func (ap Applier) apply(ctx context.Context, a api.IdentityApply, dry bool) erro
 		if dry || !owned && !a.Override {
 			return nil
 		}
+		if err := ap.ownToken(ctx, ref, a.Origin); err != nil {
+			return err
+		}
 		return ap.mark(ctx, ref, a.Origin)
 	case exists && !owned && !a.Override:
 		return fmt.Errorf("%s %q from %s: %w: %w", ref.Entity, ref.Key, a.Origin,
 			api.ErrIdentityConflict, kernel.ErrConflict)
 	}
-	if err := ap.write(ctx, a.Change, exists, dry); err != nil || dry {
+	if err := ap.write(ctx, a.Origin, a.Change, exists, dry); err != nil || dry {
 		return err
 	}
 	return ap.mark(ctx, ref, a.Origin)
@@ -227,7 +230,7 @@ func (ap Applier) remove(ctx context.Context, ref port.IdentityRef) error {
 
 // write creates or replaces the entity c holds, after checking that every
 // entity it names is here; dry checks and writes nothing.
-func (ap Applier) write(ctx context.Context, c api.IdentityChange, exists, dry bool) error {
+func (ap Applier) write(ctx context.Context, origin string, c api.IdentityChange, exists, dry bool) error {
 	var err error
 	switch c.Entity {
 	case api.IdentityUsers:
@@ -237,7 +240,7 @@ func (ap Applier) write(ctx context.Context, c api.IdentityChange, exists, dry b
 	case api.IdentityPermissions:
 		err = ap.writePermission(ctx, *c.Payload.Permission, exists, dry)
 	case api.IdentityTokens:
-		err = ap.writeToken(ctx, *c.Payload.Token, exists, dry)
+		err = ap.writeToken(ctx, origin, *c.Payload.Token, exists, dry)
 	case api.IdentityProjects:
 		err = ap.writeProject(ctx, *c.Payload.Project, exists, dry)
 	case api.IdentityEnvironments:
@@ -327,11 +330,15 @@ func (ap Applier) writePermission(ctx context.Context, p api.FederatedPermission
 	return ap.Store.Permissions().Create(ctx, permissionFrom(p)) //nolint:wrapcheck // write names the entity
 }
 
-func (ap Applier) writeToken(ctx context.Context, t api.FederatedToken, exists, dry bool) error {
+// writeToken stores the record as origin's: verifyJWT accepts origin's
+// imported token key only for a record whose Origin is origin, so without
+// it a federated token would never authenticate here.
+func (ap Applier) writeToken(ctx context.Context, origin string, t api.FederatedToken, exists, dry bool) error {
 	rec, err := tokenFrom(t)
 	if err != nil {
 		return err
 	}
+	rec.Origin = origin
 	if rec.Identity == kernel.IdentityStored {
 		sub, err := model.ParseSubject(rec.Subject)
 		if err != nil {
@@ -365,6 +372,30 @@ func (ap Applier) writeToken(ctx context.Context, t api.FederatedToken, exists, 
 		}
 	}
 	return ap.Store.Tokens().Create(ctx, rec) //nolint:wrapcheck // write names the entity
+}
+
+// ownToken gives an equal token record that origin now owns origin's
+// Origin, which the payload does not carry: an override of a record issued
+// here, or one another peer sent, must verify with origin's key from now on.
+func (ap Applier) ownToken(ctx context.Context, ref port.IdentityRef, origin string) error {
+	if ref.Entity != api.IdentityTokens {
+		return nil
+	}
+	rec, err := ap.Store.Tokens().Get(ctx, ref.Key)
+	if err != nil {
+		return fmt.Errorf("read token %q: %w", ref.Key, err)
+	}
+	if rec.Origin == origin {
+		return nil
+	}
+	rec.Origin = origin
+	if err := ap.Store.Tokens().Delete(ctx, rec.ID); err != nil {
+		return fmt.Errorf("replace token %q: %w", ref.Key, err)
+	}
+	if err := ap.Store.Tokens().Create(ctx, rec); err != nil {
+		return fmt.Errorf("replace token %q: %w", ref.Key, err)
+	}
+	return nil
 }
 
 // globalEnvironment reports whether name is a global environment here,
@@ -571,6 +602,19 @@ func (ap Applier) Reconcile(ctx context.Context, r api.IdentityReconcile) ([]str
 		return nil, err //nolint:wrapcheck // the callback names its failures
 	}
 	return removed, nil
+}
+
+// Keys lists the keys of origin's entities of entity
+// (api.IdentityApplier.Keys).
+func (ap Applier) Keys(ctx context.Context, origin string, entity api.IdentityEntity) ([]string, error) {
+	if !entity.Valid() {
+		return nil, fmt.Errorf("identity entity %q: %w", entity, kernel.ErrInvalid)
+	}
+	keys, err := ap.Store.Origins().Keys(ctx, entity, origin)
+	if err != nil {
+		return nil, fmt.Errorf("list %s from %s: %w", entity, origin, err)
+	}
+	return keys, nil
 }
 
 // Snapshot lists one page of this instance's entities of entity

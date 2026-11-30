@@ -72,6 +72,32 @@ to override, a change naming a missing entity is held (pending) rather than drop
 applied changes are not published again. A global environment rename travels as a delete
 and a create.
 
+**The access stream (AFED-03, #2006).** `internal/federation/core/accessfed` is the
+`access` stream kind: one stream per source, appended to inside the identity write's
+transaction whenever a registered target selects the entity type. The sync engine gains
+two optional hooks for it: `Recipients` (the registered targets, active or not, so an
+inactive target's undelivered entries are kept within retention and sent on reactivation)
+and `Selector` (each target's view of an entry or snapshot item). An entry a target does
+not select, by type or by a filtered group or permission name, is sent as a
+`stream.withheld` entry that keeps the sequence and carries nothing; a reference to a group
+the target does not receive is dropped from a user's memberships, a permission's group
+grants and a project's group members, matching the spec's "users replicated with only the
+memberships of groups that pass". A target applies events without override; a change
+naming a missing entity is held (pending) and retried when a later change lands; a
+conflict with the target's own entity is held as a conflict, logged and kept out. Every
+full sync of the stream is authoritative on the target: it applies the snapshot (with
+override only when the target was registered with `force_override`, so a broadcast, the
+first included, replaces conflicting entities), and removes entities from that source
+that the snapshot no longer holds, unless the snapshot's recorded selection no longer
+covers them. `force_override` has no exclusion for built-in principals (JFrog documents
+none beyond its `exclude-users` setting), so it replaces the target's own `admin` too.
+A target unseen for two peer probe intervals (no status answer, acknowledged push or
+broadcast) is paused, and stays paused until a full broadcast's snapshot is taken.
+`full_broadcast` answers queued when a broadcast is queued or delivery to an unpaused
+target is in flight, current when the target acknowledged the head since its last
+broadcast (ending a pause), and otherwise asks the target to resync now (sent) or queues
+the request when it cannot be reached (`federation.access-broadcast` work).
+
 **Platform federations.** A federation is a named set of connection groups, each listing
 target JPD ids, and the entity types it federates. Adding a follower JPD
 (`POST /pfed/api/v1/jpd`) performs the pairing of 0021 with the `platform-federation` use

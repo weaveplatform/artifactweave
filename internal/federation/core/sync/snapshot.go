@@ -116,6 +116,12 @@ func (e *Engine) take(ctx context.Context, self, receiver, stream string, sp Sna
 		if err != nil {
 			return fmt.Errorf("take snapshot of %s: %w", stream, err)
 		}
+		sel, _ := sp.(Selector)
+		if sel != nil {
+			if err := sel.SnapshotTaken(ctx, stream, receiver); err != nil {
+				return fmt.Errorf("take snapshot of %s for %s: %w", stream, receiver, err)
+			}
+		}
 		after := ""
 		for {
 			items, err := sp.SnapshotItems(ctx, self, stream, after, MaxBatch)
@@ -128,13 +134,27 @@ func (e *Engine) take(ctx context.Context, self, receiver, stream string, sp Sna
 			if len(items) == 0 {
 				return nil
 			}
-			if err := e.Store.Snapshots().AddSnapshotEntries(ctx, sn.ID, items); err != nil {
-				return fmt.Errorf("take snapshot of %s: %w", stream, err)
+			// The page's own length says whether another follows, whatever
+			// the receiver's selection leaves of it.
+			full := len(items) == MaxBatch
+			next := items[len(items)-1].Key
+			if sel != nil {
+				if items, err = sel.SelectItems(ctx, stream, receiver, items); err != nil {
+					return fmt.Errorf("select %s for %s: %w", stream, receiver, err)
+				}
+				if err := validSnapshot(after, items); err != nil {
+					return fmt.Errorf("select %s for %s: %w", stream, receiver, err)
+				}
 			}
-			if len(items) < MaxBatch {
+			if len(items) > 0 {
+				if err := e.Store.Snapshots().AddSnapshotEntries(ctx, sn.ID, items); err != nil {
+					return fmt.Errorf("take snapshot of %s: %w", stream, err)
+				}
+			}
+			if !full {
 				return nil
 			}
-			after = items[len(items)-1].Key
+			after = next
 		}
 	})
 	if err != nil {

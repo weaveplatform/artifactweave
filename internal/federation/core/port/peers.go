@@ -155,6 +155,27 @@ type PlatformStore interface {
 	AccessTargets(ctx context.Context) ([]model.AccessFederationTarget, error)
 	// DeleteAccessTarget removes a target.
 	DeleteAccessTarget(ctx context.Context, name string) error
+	// PauseAccessTarget records the target paused at at, leaving its other
+	// fields as they are; kernel.ErrNotFound when there is none.
+	PauseAccessTarget(ctx context.Context, name string, at time.Time) error
+	// ResumeAccessTarget ends the target's pause and records at as its last
+	// full broadcast; kernel.ErrNotFound when there is none.
+	ResumeAccessTarget(ctx context.Context, name string, at time.Time) error
+
+	// PutAccessSource creates or replaces the record of the source s.Origin.
+	PutAccessSource(ctx context.Context, s model.AccessFederationSource) error
+	// AccessSource returns the record of one source; kernel.ErrNotFound when
+	// none has broadcast to this instance.
+	AccessSource(ctx context.Context, origin string) (model.AccessFederationSource, error)
+
+	// HoldIdentityChange creates or replaces the change held for
+	// (h.Origin, h.Entity, h.Key).
+	HoldIdentityChange(ctx context.Context, h model.HeldIdentityChange) error
+	// ReleaseIdentityChange removes a held change; none is not an error.
+	ReleaseIdentityChange(ctx context.Context, origin, entity, key string) error
+	// HeldIdentityChanges returns the changes held from origin, every
+	// origin's for "", ordered by origin, entity type and key.
+	HeldIdentityChanges(ctx context.Context, origin string) ([]model.HeldIdentityChange, error)
 
 	// PutFederation creates or replaces the federation with f.ID.
 	PutFederation(ctx context.Context, f model.PlatformFederation) error

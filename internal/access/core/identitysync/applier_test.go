@@ -405,3 +405,48 @@ func TestUnitApplierReconcileRemovesWhatThePeerNoLongerHas(t *testing.T) {
 		}
 	}
 }
+
+// A federated token record must name its origin: the target verifies the
+// JWT with the origin's imported key only for a record of that origin
+// (AFED-02), so a record applied without it would never authenticate.
+func TestUnitApplierRecordsTheTokenOrigin(t *testing.T) {
+	ctx := context.Background()
+	src, _ := newStore(t)
+	populate(t, src)
+	dst, _ := newStore(t)
+	source, target := identitysync.Applier{Store: src}, identitysync.Applier{Store: dst}
+	copyAll(t, source, target, false)
+	page, _, err := source.Snapshot(ctx, api.IdentityTokens, "", 0)
+	must(t, err)
+	if len(page) != 1 {
+		t.Fatalf("tokens = %d, want 1", len(page))
+	}
+	c := page[0]
+	got, err := dst.Tokens().Get(ctx, c.Key)
+	must(t, err)
+	if got.Origin != peer {
+		t.Fatalf("applied token origin = %q, want %q", got.Origin, peer)
+	}
+	keys, err := target.Keys(ctx, peer, api.IdentityTokens)
+	must(t, err)
+	if !slices.Equal(keys, []string{c.Key}) {
+		t.Fatalf("Keys(tokens) = %q, want %q", keys, c.Key)
+	}
+
+	// An equal record another origin owns becomes the overriding origin's.
+	const other = "jfrt@peer-b"
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: other, Change: c}))
+	if got, _ := dst.Tokens().Get(ctx, c.Key); got.Origin != peer {
+		t.Fatalf("an equal change without override moved the token to %q", got.Origin)
+	}
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: other, Change: c, Override: true}))
+	if got, _ := dst.Tokens().Get(ctx, c.Key); got.Origin != other {
+		t.Fatalf("an overriding equal change left the token's origin %q", got.Origin)
+	}
+	if keys, _ := target.Keys(ctx, other, api.IdentityTokens); !slices.Equal(keys, []string{c.Key}) {
+		t.Fatalf("Keys(tokens) of the overriding origin = %q", keys)
+	}
+	if _, err := target.Keys(ctx, peer, "robots"); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("Keys of an unknown entity = %v, want ErrInvalid", err)
+	}
+}
