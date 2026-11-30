@@ -47,6 +47,7 @@ var statusParts = []statusPart{
 	peerStreamsStatusPart,
 	peerStatusStatusPart,
 	nativeLoginStatusPart,
+	gridStatusPart,
 }
 
 // matrixPart is a format's share of the route × principal matrix.
@@ -72,6 +73,7 @@ var matrixParts = []matrixPart{
 	peerStreamsMatrixPart,
 	peerStatusMatrixPart,
 	nativeLoginMatrixPart,
+	gridMatrixPart,
 }
 
 // partRoutes is the routes each status part lists under pick.
