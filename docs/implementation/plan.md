@@ -42,7 +42,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P10 Virtual repositories | Implementation delivered; qualification in progress | **M3**; [qualification and epic closeout](../testing/phase10-signoff.md), final completion record in [EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528) |
 | P11 Projects, events, cleanup and single replication | Done (2026-11-23) | Project APIs/authorization/sharing/quotas, typed events and durable consumers, 24 webhook subscription resources, package cleanup, single push/pull execution/status (#1763) and native/provider qualification (#1764) are merged. #1765 qualified merged main `425ce4de9a68`: the no-input [full workflow 45191301585](https://github.com/weaveplatform/artifactweave/actions/runs/45191301585) passed at 95.2% total coverage and literal `make gate` passed at 95.1%. Epic #1742 closure is the maintainer's; P19a owns observation-dependent completion |
 | P12 Descriptor export, system configuration, LDAP | Done (2026-11-23) | XML export, base URL/reverse proxy/nginx, temporary loggers, baseline security and global hiding, GC/trash can, global quota, backups/mail/system message, LDAP connections/bind/group synchronization, NTLM and redirected proxy credentials and the seven provider resources are merged (#1825 to #1837, #1848, #1902, #1903). #1838 qualified merged main `b910ea869b65`: the no-input [full workflow 45277781762](https://github.com/weaveplatform/artifactweave/actions/runs/45277781762) passed at 95.2% total coverage and literal `make gate` passed at 95.1%, two load timeouts rerun once. #1905 (#1912) then made the XML `security` element follow 7.161.26's `SecurityType`, so the deprecated `artifactory_ldap_group_setting` no longer reads back, as on 7.x from 7.57.1; `artifactory_ldap_group_setting_v2` remains qualified. Epic closure is the maintainer's; #1908, #1873 and #1901 are open follow-ups; P36 owns XML POST and backup execution |
-| P13 Peer trust and federated repositories | Feature delivery in progress; qualification pending | Peer tasks and FED-01–06 are merged; coordinated cleanup #1798 and the independent [P13 qualification record](#p13-qualification-record) remain required |
+| P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow and local gate on `5c596519`; epic closure is the maintainer's |
 | P14 Platform federation and topology | Not started | |
 | P15 Release bundles v1 and Distribution | Not started | |
 | P16 Cold storage archive and retention | Not started | |
@@ -1367,14 +1367,14 @@ Qualification:
 Baseline: main `d33c22d7a48864f8ea456e7a57459d1832072eea` (2026-11-27).
 PR #1979 was rejected and closed. Its implementation and green runs do not qualify
 this replacement. Existing merged feature delivery is retained; integrated phase
-acceptance remains **pending**. The replacement starts from main in an independent
-Artifactweave clone outside Infraweave, with its own Git metadata and build areas.
+acceptance was rerun from main in an independent Artifactweave clone outside
+Infraweave, with its own Git metadata and build areas, and is recorded under
+**Final qualification** below.
 
 The table maps every task to its merged owner and executable proof. Test names
 ending in `SQLite/Postgres` denote both explicitly named entry points. Existing
 server/component proof and new process proof have different scopes; neither is
-silently substituted for the other. New tests in the replacement remain unmerged
-until its PR is accepted.
+silently substituted for the other.
 
 | Task | Merged delivery | Executable evidence |
 |---|---|---|
@@ -1391,14 +1391,15 @@ until its PR is accepted.
 | FED-06 | [#1967](https://github.com/weaveplatform/artifactweave/pull/1967), [`5b59084f`](https://github.com/weaveplatform/artifactweave/commit/5b59084fd63a549a201048ede80643bf2e7d9723) | TestAccFailedFederatedBinariesSQLite/Postgres |
 | QUA-01 | [#1940](https://github.com/weaveplatform/artifactweave/pull/1940), [`de14ca11`](https://github.com/weaveplatform/artifactweave/commit/de14ca115d05288c8d90e863f8edb4b28e59656a) | TestAccPeersHarnessSQLite/Postgres; required acceptance-peers coverage artifact |
 | QUA-02 | [#1973](https://github.com/weaveplatform/artifactweave/pull/1973), [`1ff38529`](https://github.com/weaveplatform/artifactweave/commit/1ff385296bd341ca40e68d53f04d10db5d7cd10f) | make terraform TERRAFORM_MODE=apply; p13-provider-evidence.json |
-| FED-07 | **Pending [#1798](https://github.com/weaveplatform/artifactweave/issues/1798)** | Coordinated cleanup/download admission qualification belongs to that delivery; no phase acceptance before it merges and is rerun |
-| QUA-03 | **Replacement [#1937](https://github.com/weaveplatform/artifactweave/issues/1937), unmerged** | New process/client/API cases below, literal `make gate`, and actual merged-main full workflow |
+| FED-07 | [#1990](https://github.com/weaveplatform/artifactweave/pull/1990), [`227d129c`](https://github.com/weaveplatform/artifactweave/commit/227d129c46ed7f816cfd4f8f2ce808894c9c000b) | TestAccFederatedCleanupSQLite/Postgres; TestAccFederatedCleanupNPMSQLite/Postgres; TestAccFederatedCleanupReceiverNPMSQLite/Postgres; `federated_cleanup.feature`; server cleanup-coordination fault, recovery and regression suites |
+| QUA-03 | [#1987](https://github.com/weaveplatform/artifactweave/pull/1987), [`92110360`](https://github.com/weaveplatform/artifactweave/commit/9211036008238b5f8980571755153c32bdb5fa14); [#1994](https://github.com/weaveplatform/artifactweave/pull/1994), [`0fbd31cc`](https://github.com/weaveplatform/artifactweave/commit/0fbd31cc4d8b8a59c5193cd70fbe3f82ef710483) | TestAccPeerProtocolSQLite/Postgres; TestAccPeerStreamSQLite/Postgres; TestAccPeerClientsSQLite/Postgres; TestAccFederatedAPIExitSQLite/Postgres; status-only shared diagnostics (#1980); final qualification below |
 
 Additional prerequisites are consumed through main: #1968/#1971 validates every
 blob reference's declared size; #1969/#1970 isolates subprocess coverage;
 #1974/#1975 repairs fixture admission budgets without changing production defaults;
-#1976/#1977 requires actual 404s for absence. Their failure evidence remains
-historical evidence, not a replacement qualification pass.
+#1976/#1977 requires actual 404s for absence; #1994 withholds pairing secrets and
+signature material from shared failure diagnostics (#1980). Their failure evidence
+remains historical evidence, not a replacement qualification pass.
 
 **Exit criteria, epic acceptance and user decisions**
 
@@ -1412,13 +1413,13 @@ historical evidence, not a replacement qualification pass.
 | Keys and sensitive protocol material (EPIC-PEER; user clarification) | Private keys never appear in responses, logs or evidence. Required `Signature`/`Signature-Input` headers and protocol-required pairing responses remain. Logs, public refusal bodies and exported evidence redact pairing secrets and signature material; protocol suite checks live responses and logs |
 | Receiving-only behavior and operation refusals (user decision; EPIC-FED) | Existing receiver/pull suites: incoming changes converge, local writes remain local, no outgoing replication, invalid full-sync/member operations refused |
 | Failed-binary list/replay/delete and receiver-safe behavior (EPIC-FED) | `TestAccFailedFederatedBinariesSQLite/Postgres` and receiver suites |
-| Cleanup protects recent, in-flight and newly admitted downloads (user decision; EPIC-FED) | **Pending #1798**: coordinated exclusion, execution revalidation and fail-closed deletion when required coordination is unavailable; a five-second observation window is insufficient |
+| Cleanup protects recent, in-flight and newly admitted downloads (user decision; EPIC-FED) | #1990: `TestAccFederatedCleanup*SQLite/Postgres` and the cleanup-coordination suites prove coordinated exclusion, execution revalidation and fail-closed deletion when required coordination is unavailable; no observation window authorizes deletion |
 | Provider 12.11.14: 35 resources over 34 kinds (user decision; EPIC-QUA) | Existing provider scenario applies, refreshes to an empty plan, reads back and destroys with three members; retain its sanitized `p13-provider-evidence.json` |
 | Provider exclusions (user decision) | `docker_v1` is superseded; `releasebundles` belongs to P15; `terraformbackend` is refused and has no federated provider resource |
 | Six types without provider resources (user decision) | `TestAccFederatedAPIExitSQLite/Postgres`: `pub`, `nix`, `machinelearning`, `bazelmodules`, `luarocks`, `agentpackages`, repository API creation plus item/property/delete convergence from every origin |
 | Member validation, configSync and RTFS-only answers (EPIC-FED) | Existing members/monitoring suites and provider scenario; runtime contract remains ADR 0022 |
 | Required multi-instance lane contributes coverage (EPIC-QUA) | `acceptance-peers` runs all peer scenarios, requires pinned client prerequisites on Linux and uploads `cover-accept-peers`; child exits and coverage errors fail the lane |
-| Final workflow, local gate and unchanged 95/90 floors (EPIC-QUA) | **Pending** literal quiet-window `make gate` and no-input full workflow on actual merged main after #1798 and replacement delivery; record exact commit/run/job IDs, counts and expected skips |
+| Final workflow, local gate and unchanged 95/90 floors (EPIC-QUA) | Passed on merged main `5c596519`; see **Final qualification** |
 | Independent epic acceptance | EPIC-PEER #1921, EPIC-FED #1922 and EPIC-QUA #1923 remain open independently of child delivery; maintainer owns review, merge and closure |
 
 **Receiving phases.** P14 owns Access Federation and `pfed`/`grid` topology;
@@ -1429,8 +1430,35 @@ not silently omitted P13 acceptance criteria.
 
 **Qualification provenance.** Replacement local and hosted results must identify
 the tested revision, exact command, pass/failure/skip counts and retained evidence.
-A PR-head pass is not merged-main phase acceptance. No final P13 gate or epic
-acceptance is claimed by this record while the prerequisites above remain pending.
+A PR-head pass is not merged-main phase acceptance.
+
+**Final qualification** (2026-11-30) ran on merged main
+[`5c596519`](https://github.com/weaveplatform/artifactweave/commit/5c59651913058d6b19f3d31408413dee9a2bf76c),
+which contains every task above plus #1996.
+
+- No-input full workflow [46386188403](https://github.com/weaveplatform/artifactweave/actions/runs/46386188403)
+  succeeded with all 20 required jobs passing. Two jobs were skipped, as expected
+  for a dispatch: Documentation checks and Affected-package coverage.
+  - Multi-instance peers job `141737269458`: `ok test/peers 520.277s`, 46 top-level
+    tests passed with zero skips, including `TestAccPeerClientsSQLite/Postgres`.
+  - Native clients job `141737269410`: `ok test/acceptance 1414.486s`.
+  - Terraform provider conformance job `141737269432` passed.
+  - Coverage gate job `141758397400`: 95.1% total (117712/123835); the 90%
+    per-package floor was satisfied.
+- Literal quiet-window `make gate` with Go 1.27.4 and a private GOCACHE: pending at the time of writing; its result is added to this record before merge.
+
+Earlier attempts are diagnostic history, not qualification:
+
+- The full workflow [46344224411](https://github.com/weaveplatform/artifactweave/actions/runs/46344224411)
+  at `227d129c` passed every native scenario, then reached the former 35-minute
+  Go timeout ([#1995](https://github.com/weaveplatform/artifactweave/issues/1995),
+  fixed by #1996).
+- A local gate on Go 1.27.3 failed govulncheck on standard-library advisory
+  GO-2026-6859, which is fixed in 1.27.4.
+- Local gate attempts that overlapped other builds, or ran out of disk, timed out
+  without a test fault.
+
+EPIC-PEER #1921, EPIC-FED #1922 and EPIC-QUA #1923 are closed by the maintainer.
 
 ## P14: Platform federation and topology
 

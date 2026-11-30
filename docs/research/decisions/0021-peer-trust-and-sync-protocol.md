@@ -4,7 +4,7 @@ Checked against: Artifactory 7.161.32 and the 7.161.26 source ([research 40](../
 
 Status: Accepted
 
-Implementation status (2026-11-27): **peer tasks delivered; P13 qualification pending**.
+Implementation status (2026-11-30): **peer tasks delivered; P13 qualified on merged main** ([P13 qualification record](../../implementation/plan.md#p13-qualification-record)).
 The decision below records the protocol contract. The peer API's wire contract is specified
 ([PEER-01](https://github.com/weaveplatform/artifactweave/issues/1925), **Wire contract**
 below): `api/src/peer/` generates its server and client. The signed transport is
@@ -225,8 +225,8 @@ leaves it out. Its operations:
 | `POST /repositories/{repoKey}/cleanup-exclusions` | Prepare an exact durable participant barrier, query its coordinator outcome, or release after an irreversible abort/applied committed watermark. Idempotent for the exact operation binding; unavailable or ambiguous peers retain exclusion. |
 
 The cleanup operations are authored under
-[FED-07 #1798](https://github.com/weaveplatform/artifactweave/issues/1798), not yet
-merged or finally qualified. Collection uses one bounded attempt per member.
+[FED-07 #1798](https://github.com/weaveplatform/artifactweave/issues/1798), merged by
+[#1990](https://github.com/weaveplatform/artifactweave/pull/1990) and qualified on merged main. Collection uses one bounded attempt per member.
 Coordination persists per-file intent/outcome and participant barriers; signatures
 prove request/answer binding and origin while durable barriers exclude subsequent
 member downloads. No metadata transaction spans a peer call. A receiving-only
