@@ -4,7 +4,7 @@ Checked against: Artifactory 7.161.32 and the 7.161.26 source ([research 40](../
 
 Status: Accepted
 
-Implementation status (2026-11-27): **feature delivery in progress; P13 qualification pending**. Members and
+Implementation status (2026-11-30): **features delivered; P13 qualified on merged main**. Members and
 configuration sync are implemented (FED-01, [#1930](https://github.com/weaveplatform/artifactweave/issues/1930)):
 member checks against paired peers, `federatedRepoUrlBase`, configSync over the
 peer API, `migrate`, `convertToLocal`, `replaceUrl` and `updateMemberUrl`. Change
@@ -15,7 +15,7 @@ Full sync and the member operations are implemented (FED-04,
 [#1932](https://github.com/weaveplatform/artifactweave/issues/1932)): the repository's
 snapshot and reconciler, `fullSync`, `forceFullSync`, `recovery`, `reconnect`,
 `removeMember`, `prioritization` and `propagateCreatedTime`. The
-remaining cleanup contract belongs to FED-07 (#1798). Receiver members and
+cleanup contract is implemented by FED-07 (#1798, PR #1990). Receiver members and
 receiving-only trust are implemented by FED-03 (#1933); status and RTFS-only
 answers by FED-05 (#1934), and failed-binary operations by FED-06 (#1935).
 These merged features do not themselves satisfy integrated epic acceptance.
@@ -23,9 +23,9 @@ P37 owns vendor federation/RTFS interoperability and migration contracts. [0042]
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
 availability.
 
-Qualification status (2026-11-27): receiver, status and failed-binary feature
-owners are merged; independent EPIC-FED acceptance is pending. FED-07/#1798 must
-use coordinated exclusion covering in-flight and newly admitted downloads;
+Qualification status (2026-11-30): every FED owner is merged and the final gate
+passed on merged main; EPIC-FED closure remains the maintainer's. FED-07/#1798 uses
+coordinated exclusion covering in-flight and newly admitted downloads;
 unavailable required coordination prevents deletion. A recently observed timestamp
 alone does not authorize deletion. The [P13 qualification record](../../implementation/plan.md#p13-qualification-record)
 maps delivery, executable proof and remaining phase acceptance separately.

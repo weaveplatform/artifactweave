@@ -286,7 +286,8 @@ test analysis outcomes. A matching API envelope is not equivalent to scanning.
 The [P13 requirement-to-evidence record](plan.md#p13-qualification-record) maps
 all peer/federation tasks, exit criteria and accepted user decisions to their
 merged owners and executable proof. PR #1979 is rejected; its runs do not qualify
-the replacement. FED-07/#1798 and actual merged-main full qualification remain
-pending. Child delivery does not close EPIC-PEER, EPIC-FED or EPIC-QUA.
+the replacement. FED-07 merged as #1990, and the literal local gate and no-input
+full workflow passed on merged main `5c596519`. Child delivery does not close
+EPIC-PEER, EPIC-FED or EPIC-QUA; the maintainer does.
 P14 owns Access Federation/topology, P19 live vendor comparison, P37 cross-vendor
 synchronization/migration and P40 Mission Control/estate integration.
