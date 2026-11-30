@@ -303,6 +303,26 @@ func (s Service) Redeem(ctx context.Context, use model.UseCase, raw, self string
 	if err := s.authorize(ctx); err != nil {
 		return err
 	}
+	return s.redeemToken(ctx, use, raw, self, redemption{})
+}
+
+// recorder runs inside the transaction that records the issuer: prev is
+// the issuer's record before it (existed false when there was none) and p
+// the record about to be written, which it may change. An error leaves no
+// trust on this side, and the issuer is told to drop its record unless it
+// already held the use case before.
+type recorder func(ctx context.Context, prev model.Peer, existed bool, p *model.Peer) error
+
+// redemption is what a caller other than the service_trust endpoint adds
+// to a redeem: the base URL to reach the issuer at, when the administrator
+// names it rather than the token, and a recorder.
+type redemption struct {
+	at     string
+	record recorder
+}
+
+// redeemToken is Redeem after the caller was authorised.
+func (s Service) redeemToken(ctx context.Context, use model.UseCase, raw, self string, r redemption) error {
 	tok, err := Parse(raw)
 	if err != nil {
 		return refuse(reasonMalformed)
@@ -332,7 +352,7 @@ func (s Service) Redeem(ctx context.Context, use model.UseCase, raw, self string
 	} else if err != nil {
 		return fmt.Errorf("claim pairing token: %w", err)
 	}
-	if err := s.redeem(ctx, tok, id, self, now); err != nil {
+	if err := s.redeem(ctx, tok, id, self, now, r); err != nil {
 		// The claim goes with a failed pairing; failing to release it only
 		// makes this token unusable, which its expiry ends anyway.
 		_ = s.Store.Peers().DeleteNonce(context.WithoutCancel(ctx), hash)
@@ -347,9 +367,14 @@ func (s Service) redeem(
 	id instance.InstanceIdentity,
 	self string,
 	now time.Time,
+	r redemption,
 ) error {
 	if s.Remote == nil {
 		return fmt.Errorf("pairing transport unavailable: %w", kernel.ErrStore)
+	}
+	base := tok.BaseURL
+	if r.at != "" {
+		base = PeerBaseURL(r.at)
 	}
 	req := Request{
 		Nonce: tok.Nonce, InstanceID: id.InstanceID, BaseURL: PeerBaseURL(self),
@@ -362,7 +387,7 @@ func (s Service) redeem(
 		}
 		req.TokenKeys = keys
 	}
-	ans, err := s.Remote.Pair(ctx, tok.BaseURL, req)
+	ans, err := s.Remote.Pair(ctx, base, req)
 	var status *StatusError
 	switch {
 	case errors.Is(err, ErrUnreachable):
@@ -375,7 +400,7 @@ func (s Service) redeem(
 		return fmt.Errorf("redeem pairing token: %w", err)
 	}
 	issuer := model.Peer{
-		InstanceID: ans.InstanceID, BaseURL: tok.BaseURL, PublicKey: ans.PublicKey,
+		InstanceID: ans.InstanceID, BaseURL: base, PublicKey: ans.PublicKey,
 	}
 	if err := s.checkAnswer(tok, ans, id.ProtocolVersion); err != nil {
 		// The issuer has recorded this instance by now; tell whoever answered
@@ -387,8 +412,18 @@ func (s Service) redeem(
 	}
 	issuer.ProtocolVersion, _ = Major(ans.ProtocolVersion)
 	issuer.ReceivesFederationOnly = tok.UseCase == model.UseFederatedRepoRead
+	var held, refused bool
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
-		if err := s.grant(ctx, issuer, tok.UseCase, now); err != nil {
+		record := func(ctx context.Context, prev model.Peer, existed bool, p *model.Peer) error {
+			held = existed && prev.Has(tok.UseCase)
+			if r.record == nil {
+				return nil
+			}
+			err := r.record(ctx, prev, existed, p)
+			refused = err != nil
+			return err
+		}
+		if err := s.grant(ctx, issuer, tok.UseCase, now, record); err != nil {
 			return err
 		}
 		if tok.UseCase != model.UseAccessFederation {
@@ -396,6 +431,16 @@ func (s Service) redeem(
 		}
 		return s.importKeys(ctx, issuer.InstanceID, ans.TokenKeys)
 	})
+	// A recorder's refusal, or the unique follower id it set being taken
+	// meanwhile, leaves the issuer holding a record this side does not;
+	// unless the issuer held the use case already, which the refusal does
+	// not take away, it is told to drop it, as for a refused answer.
+	if refused || (r.record != nil && errors.Is(err, kernel.ErrConflict)) {
+		if !held {
+			_ = s.Remote.Unpair(context.WithoutCancel(ctx), issuer, tok.UseCase)
+		}
+		return err //nolint:wrapcheck // the recorder's and the store's errors, wrapped where they arose
+	}
 	if errors.Is(err, ErrInvalidTokenKeys) {
 		// As for a refused answer: the issuer recorded this instance, so
 		// it is told to drop it.
@@ -462,19 +507,32 @@ func (s Service) checkAnswer(tok Parsed, ans Answer, major int) error {
 }
 
 // grant records p as a peer holding use, keeping the use cases it already
-// holds, as last seen at now. It runs inside the caller's transaction.
-func (s Service) grant(ctx context.Context, p model.Peer, use model.UseCase, now time.Time) error {
-	if prev, err := s.Store.Peers().Get(ctx, p.InstanceID); err == nil {
+// holds, as last seen at now. It runs inside the caller's transaction;
+// record, when not nil, sees the record before it is written.
+func (s Service) grant(
+	ctx context.Context,
+	p model.Peer,
+	use model.UseCase,
+	now time.Time,
+	record recorder,
+) error {
+	prev, err := s.Store.Peers().Get(ctx, p.InstanceID)
+	if err == nil {
 		p.UseCases = prev.UseCases
 		if use != model.UseFederatedRepoRead {
 			p.ReceivesFederationOnly = prev.ReceivesFederationOnly
 		}
 		// Pairing another use case changes none of what the administrator
 		// set on the record, the way its entries travel included.
-		p.DisplayName, p.CityName, p.CountryCode, p.EdgeRole, p.Delivery =
-			prev.DisplayName, prev.CityName, prev.CountryCode, prev.EdgeRole, prev.Delivery
+		p.DisplayName, p.CityName, p.CountryCode, p.EdgeRole, p.Delivery, p.FollowerID =
+			prev.DisplayName, prev.CityName, prev.CountryCode, prev.EdgeRole, prev.Delivery, prev.FollowerID
 	} else if !errors.Is(err, kernel.ErrNotFound) {
 		return fmt.Errorf("read peer %s: %w", p.InstanceID, err)
+	}
+	if record != nil {
+		if err := record(ctx, prev, err == nil, &p); err != nil {
+			return err
+		}
 	}
 	p.UseCases = append(p.UseCases, use)
 	p.LastSeen = now
@@ -533,7 +591,7 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 		if err := s.grant(ctx, model.Peer{
 			InstanceID: req.InstanceID, BaseURL: PeerBaseURL(req.BaseURL),
 			PublicKey: req.PublicKey, ProtocolVersion: id.ProtocolVersion,
-		}, use, now); err != nil {
+		}, use, now, nil); err != nil {
 			return err
 		}
 		if use != model.UseAccessFederation {
@@ -625,6 +683,11 @@ func (s Service) Drop(ctx context.Context, instanceID string, use model.UseCase)
 			return nil
 		}
 		p.UseCases = slices.DeleteFunc(p.UseCases, func(u model.UseCase) bool { return u == use })
+		if use == model.UsePlatformFederation {
+			// A follower is a platform-federation peer; without the use
+			// case it is none, and its id is free for another.
+			p.FollowerID = ""
+		}
 		if use == model.UseAccessFederation && s.Keys != nil {
 			if err := s.Keys.Drop(ctx, instanceID); err != nil {
 				return fmt.Errorf("drop token keys of %s: %w", instanceID, err)

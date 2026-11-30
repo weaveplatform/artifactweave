@@ -2,7 +2,6 @@ package federationhttp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -66,15 +65,6 @@ const euWire = `{"created":"2026-11-30T12:00:00Z","description":"","key":"eu","m
 	`"site_name":"Berlin","status":"Disconnected","status_description":"The peer has not answered a status read"},` +
 	`{"is_current":true,"jpd_id":"jfrt@a","location":{"city_name":"","country_code":""},` +
 	`"site_name":"jfrt@a","status":"Connected","status_description":""}]}`
-
-func wire(t *testing.T, v any) string {
-	t.Helper()
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
 
 // TestUnitGridTopologiesWire passes each request to the service and writes
 // each topology with all of its fields, empty ones included.
