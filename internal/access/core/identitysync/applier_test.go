@@ -1,0 +1,407 @@
+package identitysync_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/identitysync"
+	"github.com/weaveplatform/artifactweave/internal/access/core/model"
+	"github.com/weaveplatform/artifactweave/internal/access/core/port"
+	"github.com/weaveplatform/artifactweave/internal/access/core/token"
+	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+)
+
+const peer = "jfrt@peer-a"
+
+// populate gives db one of each federable entity, related to each other.
+func populate(t *testing.T, db *inmem.Store) {
+	t.Helper()
+	ctx := context.Background()
+	must(t, db.Groups().Create(ctx, model.Group{Name: "devs", Description: "developers"}))
+	must(t, db.Users().Create(ctx, model.User{
+		Name: "alice", Email: "alice@example.com", PasswordHash: hash(t, "pw"),
+		Status: model.UserEnabled, Groups: []string{"devs"}, Created: clock,
+	}))
+	must(t, db.Permissions().Create(ctx, model.Permission{Name: "read", Resources: map[api.ResourceType]model.Resource{
+		api.ResourceArtifact: {
+			Actions: model.Grants{
+				Users:  map[string]api.Actions{"alice": api.ActionRead},
+				Groups: map[string]api.Actions{"devs": api.ActionRead},
+			},
+			Targets: map[string]model.Target{api.TargetAny: {Include: []string{"**"}}},
+		},
+	}}))
+	must(t, db.Projects().CreateEnvironment(ctx, model.Environment{Name: "STAGE"}))
+	must(t, db.Projects().PutRole(ctx, model.Role{Name: "auditor", Type: model.RoleCustomGlobal, Environments: []string{"STAGE"}}))
+	must(t, db.Projects().Create(ctx, model.Project{Key: "web", DisplayName: "Web", StorageQuotaBytes: 1 << 30}))
+	must(t, db.Projects().CreateEnvironment(ctx, model.Environment{ProjectKey: "web", Name: "QA"}))
+	must(t, db.Projects().PutRole(ctx, model.Role{
+		ProjectKey: "web", Name: "tester", Type: model.RoleCustom, Environments: []string{"QA", "STAGE"},
+	}))
+	must(t, db.Projects().PutMember(ctx, model.ProjectMember{
+		ProjectKey: "web", Type: model.PrincipalGroup, Name: "devs", Roles: []string{"tester"},
+	}))
+	tokens, err := token.New(ctx, db, token.Options{Now: func() time.Time { return clock }, KeyBits: 1024})
+	must(t, err)
+	if _, err := tokens.Issue(ctx, token.Request{Username: "alice", ProjectKey: "web", ByAdmin: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tokens.EncryptedPassword(ctx, "alice"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// snapshot is every federable entity of ap's store, as JSON per entity type,
+// read a page of one at a time so paging is covered.
+func snapshot(t *testing.T, ap identitysync.Applier) map[api.IdentityEntity][]string {
+	t.Helper()
+	out := map[api.IdentityEntity][]string{}
+	for _, e := range api.IdentityEntities() {
+		cursor := ""
+		for {
+			page, next, err := ap.Snapshot(context.Background(), e, cursor, 1)
+			must(t, err)
+			for _, c := range page {
+				wire, err := json.Marshal(c)
+				must(t, err)
+				out[e] = append(out[e], string(wire))
+			}
+			if next == "" {
+				break
+			}
+			cursor = next
+		}
+		slices.Sort(out[e])
+	}
+	return out
+}
+
+// copyAll applies source's snapshot to target, retrying held changes the
+// way a stream would after their references arrive.
+func copyAll(t *testing.T, source, target identitysync.Applier, override bool) {
+	t.Helper()
+	ctx := context.Background()
+	var queue []api.IdentityChange
+	for _, e := range api.IdentityEntities() {
+		page, _, err := source.Snapshot(ctx, e, "", kernel.MaxLimit)
+		must(t, err)
+		queue = append(queue, page...)
+	}
+	// Reversed, so most changes arrive before what they name and are held.
+	slices.Reverse(queue)
+	for len(queue) > 0 {
+		var held []api.IdentityChange
+		for _, c := range queue {
+			err := target.Apply(ctx, api.IdentityApply{Origin: peer, Change: c, Override: override})
+			switch {
+			case errors.Is(err, api.ErrIdentityPending):
+				if !errors.Is(err, kernel.ErrNotFound) {
+					t.Fatalf("pending without ErrNotFound: %v", err)
+				}
+				held = append(held, c)
+			case err != nil:
+				t.Fatalf("apply %s %s: %v", c.Entity, c.Key, err)
+			}
+		}
+		if len(held) == len(queue) {
+			t.Fatalf("no progress applying %d changes", len(held))
+		}
+		queue = held
+	}
+}
+
+func TestUnitApplierReproducesASnapshotWithoutEcho(t *testing.T) {
+	ctx := context.Background()
+	src, _ := newStore(t)
+	populate(t, src)
+	dst, rec := newStore(t)
+	source, target := identitysync.Applier{Store: src}, identitysync.Applier{Store: dst}
+
+	copyAll(t, source, target, false)
+	want, got := snapshot(t, source), snapshot(t, target)
+	for _, e := range api.IdentityEntities() {
+		if !slices.Equal(got[e], want[e]) {
+			t.Errorf("%s on the target:\n%q\nwant\n%q", e, got[e], want[e])
+		}
+	}
+	if c := rec.take(); len(c) != 0 {
+		t.Fatalf("applied changes were published again: %q", c)
+	}
+	// Storage stays the target's own.
+	if p, err := dst.Projects().Get(ctx, "web"); err != nil || p.StorageQuotaBytes != 0 {
+		t.Fatalf("target project = %+v, %v", p, err)
+	}
+	keys, err := dst.Origins().Keys(ctx, api.IdentityUsers, peer)
+	if err != nil || !slices.Equal(keys, []string{"alice"}) {
+		t.Fatalf("origin keys = %q, %v", keys, err)
+	}
+	// Applying the same snapshot again changes nothing.
+	copyAll(t, source, target, false)
+	if got := snapshot(t, target); !equalSnapshots(got, want) {
+		t.Fatal("a second copy changed the target")
+	}
+}
+
+func equalSnapshots(a, b map[api.IdentityEntity][]string) bool {
+	for _, e := range api.IdentityEntities() {
+		if !slices.Equal(a[e], b[e]) {
+			return false
+		}
+	}
+	return true
+}
+
+func TestUnitApplierUpdatesKeepTargetBookkeeping(t *testing.T) {
+	ctx := context.Background()
+	src, _ := newStore(t)
+	populate(t, src)
+	dst, _ := newStore(t)
+	source, target := identitysync.Applier{Store: src}, identitysync.Applier{Store: dst}
+	copyAll(t, source, target, false)
+
+	must(t, dst.Users().RecordLogin(ctx, "alice", clock))
+	must(t, dst.Projects().Update(ctx, model.Project{Key: "web", DisplayName: "Web", StorageQuotaBytes: 42}))
+	must(t, dst.Users().Create(ctx, model.User{Name: "local"}))
+	must(t, dst.Groups().AddMembers(ctx, "devs", "local"))
+
+	u, err := src.Users().Get(ctx, "alice")
+	must(t, err)
+	u.Email = "alice@new.example.com"
+	must(t, src.Users().Update(ctx, u))
+	must(t, src.Groups().Update(ctx, model.Group{Name: "devs", Description: "renamed", Members: []string{"alice"}}))
+	must(t, src.Projects().Update(ctx, model.Project{Key: "web", DisplayName: "Website"}))
+	copyAll(t, source, target, false)
+
+	got, err := dst.Users().Get(ctx, "alice")
+	must(t, err)
+	if got.Email != "alice@new.example.com" || !got.LastLoggedIn.Equal(clock) {
+		t.Fatalf("user on the target = %+v", got)
+	}
+	g, err := dst.Groups().Get(ctx, "devs")
+	must(t, err)
+	if g.Description != "renamed" || !slices.Contains(g.Members, "local") {
+		t.Fatalf("group on the target = %+v", g)
+	}
+	p, err := dst.Projects().Get(ctx, "web")
+	must(t, err)
+	if p.DisplayName != "Website" || p.StorageQuotaBytes != 42 {
+		t.Fatalf("project on the target = %+v", p)
+	}
+}
+
+func TestUnitApplierRefusesToOverwriteLocalEntities(t *testing.T) {
+	ctx := context.Background()
+	dst, _ := newStore(t)
+	target := identitysync.Applier{Store: dst}
+	must(t, dst.Users().Create(ctx, model.User{Name: "bob", Email: "local@example.com", Status: model.UserEnabled}))
+	theirs := api.IdentityChange{
+		Entity: api.IdentityUsers, Key: "bob", Operation: api.IdentityUpsert,
+		Payload: api.IdentityPayload{User: &api.FederatedUser{Name: "bob", Email: "peer@example.com", Status: string(model.UserEnabled)}},
+	}
+	// The refusal is an answer, not a failure of the caller's transaction.
+	err := dst.Tx(ctx, func(ctx context.Context) error {
+		err := target.Apply(ctx, api.IdentityApply{Origin: peer, Change: theirs})
+		if !errors.Is(err, api.ErrIdentityConflict) || !errors.Is(err, kernel.ErrConflict) {
+			t.Errorf("conflicting apply = %v", err)
+		}
+		return nil
+	})
+	must(t, err)
+	if u, _ := dst.Users().Get(ctx, "bob"); u.Email != "local@example.com" {
+		t.Fatalf("local user overwritten: %+v", u)
+	}
+	// Deleting a local entity is no business of a peer's.
+	gone := api.IdentityChange{Entity: api.IdentityUsers, Key: "bob", Operation: api.IdentityDelete}
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: gone}))
+	if _, err := dst.Users().Get(ctx, "bob"); err != nil {
+		t.Fatalf("local user deleted: %v", err)
+	}
+	// Reconcile leaves it too.
+	removed, err := target.Reconcile(ctx, api.IdentityReconcile{Origin: peer, Entity: api.IdentityUsers})
+	if err != nil || len(removed) != 0 {
+		t.Fatalf("Reconcile = %q, %v", removed, err)
+	}
+	// Override takes it over: it is then the peer's.
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: theirs, Override: true}))
+	if u, _ := dst.Users().Get(ctx, "bob"); u.Email != "peer@example.com" {
+		t.Fatalf("override left %+v", u)
+	}
+	if o, err := dst.Origins().Get(ctx, port.IdentityRef{Entity: api.IdentityUsers, Key: "bob"}); err != nil || o != peer {
+		t.Fatalf("origin = %q, %v", o, err)
+	}
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: gone}))
+	if _, err := dst.Users().Get(ctx, "bob"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("peer delete left the user: %v", err)
+	}
+	if _, err := dst.Origins().Get(ctx, port.IdentityRef{Entity: api.IdentityUsers, Key: "bob"}); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("origin outlived the user: %v", err)
+	}
+}
+
+func TestUnitApplierHoldsChangesWithMissingReferences(t *testing.T) {
+	ctx := context.Background()
+	dst, _ := newStore(t)
+	target := identitysync.Applier{Store: dst}
+	for _, c := range []api.IdentityChange{
+		{Entity: api.IdentityUsers, Key: "carol", Payload: api.IdentityPayload{User: &api.FederatedUser{Name: "carol", Groups: []string{"ops"}}}},
+		{Entity: api.IdentityPermissions, Key: "p", Payload: api.IdentityPayload{Permission: &api.FederatedPermission{
+			Name: "p", Resources: map[api.ResourceType]api.FederatedResource{
+				api.ResourceArtifact: {Actions: api.FederatedGrants{Groups: map[string]api.Actions{"ops": api.ActionRead}}},
+			},
+		}}},
+		{Entity: api.IdentityProjects, Key: "web", Payload: api.IdentityPayload{Project: &api.FederatedProject{
+			Key: "web", Members: []api.FederatedMember{{Type: string(model.PrincipalUser), Name: "carol"}},
+		}}},
+		{Entity: api.IdentityProjects, Key: "app", Payload: api.IdentityPayload{Project: &api.FederatedProject{
+			Key: "app", Roles: []api.FederatedRole{{Name: "r", Type: string(model.RoleCustom), Environments: []string{"NOPE"}}},
+		}}},
+		{Entity: api.IdentityEnvironments, Key: api.GlobalRoleKey("g"), Payload: api.IdentityPayload{Role: &api.FederatedRole{
+			Name: "g", Type: string(model.RoleCustomGlobal), Environments: []string{"NOPE"},
+		}}},
+		{Entity: api.IdentityTokens, Key: "t1", Payload: api.IdentityPayload{Token: &api.FederatedToken{
+			ID: "t1", Subject: "jfrt@peer-a/users/carol", Scope: "applied-permissions/user",
+		}}},
+	} {
+		c.Operation = api.IdentityUpsert
+		err := target.Apply(ctx, api.IdentityApply{Origin: peer, Change: c})
+		if !errors.Is(err, api.ErrIdentityPending) || !errors.Is(err, kernel.ErrNotFound) {
+			t.Errorf("%s %s = %v, want pending", c.Entity, c.Key, err)
+		}
+	}
+	if _, err := dst.Users().Get(ctx, "carol"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("held user was written: %v", err)
+	}
+}
+
+func TestUnitApplierRejectsMalformedChanges(t *testing.T) {
+	ctx := context.Background()
+	dst, _ := newStore(t)
+	target := identitysync.Applier{Store: dst}
+	user := &api.FederatedUser{Name: "dan"}
+	for name, a := range map[string]api.IdentityApply{
+		"no origin":        {Change: api.IdentityChange{Entity: api.IdentityUsers, Key: "dan", Operation: api.IdentityUpsert, Payload: api.IdentityPayload{User: user}}},
+		"unknown entity":   {Origin: peer, Change: api.IdentityChange{Entity: "repos", Key: "dan", Operation: api.IdentityUpsert}},
+		"no key":           {Origin: peer, Change: api.IdentityChange{Entity: api.IdentityUsers, Operation: api.IdentityDelete}},
+		"bad environments": {Origin: peer, Change: api.IdentityChange{Entity: api.IdentityEnvironments, Key: "x", Operation: api.IdentityDelete}},
+		"bad operation":    {Origin: peer, Change: api.IdentityChange{Entity: api.IdentityUsers, Key: "dan", Operation: "patch"}},
+		"other key":        {Origin: peer, Change: api.IdentityChange{Entity: api.IdentityUsers, Key: "eve", Operation: api.IdentityUpsert, Payload: api.IdentityPayload{User: user}}},
+		"wrong payload":    {Origin: peer, Change: api.IdentityChange{Entity: api.IdentityGroups, Key: "dan", Operation: api.IdentityUpsert, Payload: api.IdentityPayload{User: user}}},
+		"two payloads": {Origin: peer, Change: api.IdentityChange{
+			Entity: api.IdentityUsers, Key: "dan", Operation: api.IdentityUpsert,
+			Payload: api.IdentityPayload{User: user, Group: &api.FederatedGroup{Name: "dan"}},
+		}},
+	} {
+		if err := target.Apply(ctx, a); !errors.Is(err, kernel.ErrInvalid) {
+			t.Errorf("%s: %v, want ErrInvalid", name, err)
+		}
+	}
+	if _, err := target.Reconcile(ctx, api.IdentityReconcile{Entity: api.IdentityUsers}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("Reconcile without an origin: %v", err)
+	}
+	if _, err := target.Reconcile(ctx, api.IdentityReconcile{Origin: peer, Entity: "repos"}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("Reconcile of an unknown entity: %v", err)
+	}
+	if _, _, err := target.Snapshot(ctx, "repos", "", 0); !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("Snapshot of an unknown entity: %v", err)
+	}
+}
+
+func TestUnitApplierSyncsProjectsAndTokens(t *testing.T) {
+	ctx := context.Background()
+	src, _ := newStore(t)
+	populate(t, src)
+	dst, _ := newStore(t)
+	source, target := identitysync.Applier{Store: src}, identitysync.Applier{Store: dst}
+	copyAll(t, source, target, false)
+
+	projects := src.Projects()
+	must(t, projects.DeleteMember(ctx, "web", model.PrincipalGroup, "devs"))
+	must(t, projects.DeleteRole(ctx, "web", "tester"))
+	must(t, projects.DeleteEnvironment(ctx, "web", "QA"))
+	must(t, projects.CreateEnvironment(ctx, model.Environment{ProjectKey: "web", Name: "UAT"}))
+	must(t, projects.PutRole(ctx, model.Role{ProjectKey: "web", Name: "viewer", Type: model.RoleCustom, Environments: []string{"UAT"}}))
+	must(t, projects.PutMember(ctx, model.ProjectMember{ProjectKey: "web", Type: model.PrincipalUser, Name: "alice", Roles: []string{"viewer"}}))
+	copyAll(t, source, target, false)
+	if got, want := snapshot(t, target), snapshot(t, source); !equalSnapshots(got, want) {
+		t.Fatalf("project sync:\n%q\nwant\n%q", got[api.IdentityProjects], want[api.IdentityProjects])
+	}
+
+	// A token record that changed on the peer replaces this instance's,
+	// keeping when it was last used here.
+	page, _, err := source.Snapshot(ctx, api.IdentityTokens, "", 0)
+	must(t, err)
+	if len(page) != 1 {
+		t.Fatalf("tokens = %d, want the unpurposed one", len(page))
+	}
+	c := page[0]
+	must(t, dst.Tokens().Touch(ctx, c.Key, clock))
+	c.Payload.Token.Description = "changed"
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: c}))
+	got, err := dst.Tokens().Get(ctx, c.Key)
+	must(t, err)
+	if got.Description != "changed" || !got.LastUsed.Equal(clock) {
+		t.Fatalf("token on the target = %+v", got)
+	}
+
+	bad := []api.IdentityChange{
+		{Entity: api.IdentityProjects, Key: "x", Payload: api.IdentityPayload{Project: &api.FederatedProject{
+			Key: "x", Members: []api.FederatedMember{{Type: "robot", Name: "r"}},
+		}}},
+		{Entity: api.IdentityTokens, Key: "t2", Payload: api.IdentityPayload{Token: &api.FederatedToken{
+			ID: "t2", Subject: "not a subject", Scope: "applied-permissions/user",
+		}}},
+	}
+	for _, c := range bad {
+		c.Operation = api.IdentityUpsert
+		if err := target.Apply(ctx, api.IdentityApply{Origin: peer, Change: c}); !errors.Is(err, kernel.ErrInvalid) {
+			t.Errorf("%s %s = %v, want ErrInvalid", c.Entity, c.Key, err)
+		}
+	}
+}
+
+func TestUnitApplierReconcileRemovesWhatThePeerNoLongerHas(t *testing.T) {
+	ctx := context.Background()
+	src, _ := newStore(t)
+	populate(t, src)
+	dst, _ := newStore(t)
+	source, target := identitysync.Applier{Store: src}, identitysync.Applier{Store: dst}
+	copyAll(t, source, target, false)
+
+	// Dependants first, as a stream reconciling in reverse order would.
+	steps := []struct {
+		entity api.IdentityEntity
+		keep   []string
+		want   []string
+	}{
+		{api.IdentityTokens, nil, nil},
+		{api.IdentityProjects, nil, []string{"web"}},
+		{api.IdentityPermissions, []string{"read"}, nil},
+		{api.IdentityPermissions, nil, []string{"read"}},
+		{api.IdentityUsers, nil, []string{"alice"}},
+		{api.IdentityGroups, nil, []string{"devs"}},
+		{api.IdentityEnvironments, nil, []string{api.EnvironmentKey("STAGE"), api.GlobalRoleKey("auditor")}},
+	}
+	tokens, err := dst.Origins().Keys(ctx, api.IdentityTokens, peer)
+	must(t, err)
+	steps[0].want = tokens
+	for _, s := range steps {
+		removed, err := target.Reconcile(ctx, api.IdentityReconcile{Origin: peer, Entity: s.entity, Keep: s.keep})
+		slices.Sort(removed)
+		if err != nil || !slices.Equal(removed, s.want) {
+			t.Fatalf("Reconcile %s = %q, %v, want %q", s.entity, removed, err, s.want)
+		}
+	}
+	for _, e := range api.IdentityEntities() {
+		page, _, err := target.Snapshot(ctx, e, "", 0)
+		must(t, err)
+		if e != api.IdentityTokens && len(page) != 0 {
+			t.Errorf("%s left after reconcile: %d", e, len(page))
+		}
+	}
+}

@@ -34,6 +34,8 @@
 //   - Kit.Middleware: a middleware that authorises each request's principal.
 //   - Kit.Verify: the stored record of a token the kit's token service
 //     issued.
+//   - Kit.RotateTokenKeys: a rotated signing key, for the token keys an
+//     access-federation peer is sent.
 //   - HashPassword and ErrLoginSuspended: cheap password hashes for the
 //     users a test stores, and the suspended-login sentinel, which the
 //     kernel does not declare.
@@ -122,6 +124,9 @@
 //     the keys fails the test; without the option every token is refused.
 //   - TestUnitVerify: the record of an issued token, on the kit's clock, and
 //     a failed test on a kit without a token service.
+//   - TestUnitRotateTokenKeys: a rotation adds a shared key, runs the
+//     rotation callbacks and keeps the old key verifying; a kit without a
+//     token service fails the test.
 //   - TestUnitWithTokenVerifier: the verifier answers the authenticator,
 //     with or without the token service, and a transient user joins the
 //     store's auto-join groups.

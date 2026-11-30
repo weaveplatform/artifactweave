@@ -90,7 +90,7 @@ func (r remote) Pair(ctx context.Context, base string, req pairing.Request) (pai
 	if errors.Is(err, pairing.ErrNonceRefused) {
 		return pairing.Answer{}, &pairing.StatusError{Status: 403}
 	}
-	if errors.Is(err, pairing.ErrInvalidRequest) {
+	if errors.Is(err, kernel.ErrInvalid) {
 		return pairing.Answer{}, &pairing.StatusError{Status: 400}
 	}
 	if err != nil {
@@ -462,7 +462,7 @@ func TestUnitAccept(t *testing.T) {
 	ans := must(a.svc.Accept(t.Context(), req, a.base+"/artifactory"))
 	aid := a.store.identity()
 	if ans.InstanceID != aid.InstanceID || ans.BaseURL != a.base || !ans.PublicKey.Equal(aid.PublicKey) ||
-		ans.ProtocolVersion != "1.0" || ans.UseCase != model.UseFederatedRepo {
+		ans.ProtocolVersion != "1.1" || ans.UseCase != model.UseFederatedRepo {
 		t.Errorf("answer = %+v", ans)
 	}
 	// A repeat by the same instance with the same key answers again; the
@@ -702,7 +702,7 @@ func TestUnitAuthorityAndStoreFaults(t *testing.T) {
 }
 
 func TestUnitVersions(t *testing.T) {
-	if pairing.Version(1) != "1.0" {
+	if pairing.Version(1) != "1.1" {
 		t.Error(pairing.Version(1))
 	}
 	for v, want := range map[string]int{"1.0": 1, "12.7": 12} {

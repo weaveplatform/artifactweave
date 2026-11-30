@@ -13,4 +13,5 @@ type Store interface {
 	Keys() KeyStore
 	Projects() ProjectStore
 	APIRestrictions() APIRestrictionStore
+	Origins() OriginStore
 }
