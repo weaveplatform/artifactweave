@@ -44,6 +44,7 @@ func (rt *Runtime) openFederation(ctx context.Context, st PeerClientStore, queue
 	rt.Federation.OpenConfigSync(peeradapter.ConfigRemote{Factory: f}, log)
 	rt.Federation.OpenCleanup(peeradapter.CleanupRemote{Factory: f})
 	rt.Federation.OpenLiveness(peeradapter.StatusRemote{Factory: f}, o.probeInterval)
+	rt.Federation.OpenTokenKeySharing(peeradapter.PairRemote{Factory: f}, log)
 	if _, err := rt.Federation.OpenStreams(federation.StreamOptions{
 		Blobs: o.blobs, Remote: peeradapter.StreamRemote{Factory: f}, Queue: queue, Retention: o.retention,
 		Items: o.items, Feed: o.feed, Log: log,

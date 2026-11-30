@@ -106,10 +106,43 @@ components:
       description: >-
         A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and
         `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming
-        instance and accepts none from it. Later minor versions add use cases.
+        instance and accepts none from it; since 1.1, `access-federation` for Access Federation, whose pairing
+        exchanges both instances' public token keys, and `platform-federation` for platform federation followers.
+        Later minor versions add use cases.
       enum:
         - federated-repo/*
         - federated-repo/r
+        - access-federation
+        - platform-federation
+    TokenKey:
+      type: object
+      description: >-
+        One public key that verifies the sending instance's access tokens. Version 1.1. It never carries a private
+        key.
+      required: [kid, public_key]
+      properties:
+        kid:
+          type: string
+          pattern: '^[0-9A-Za-z]{1,64}$'
+          description: Required within this object. The `kid` header of the access tokens the key verifies.
+        public_key:
+          type: string
+          description: >-
+            Required within this object. The RS256 public key as a PKIX `PUBLIC KEY` PEM block. The receiver stores
+            the key re-encoded from what it parsed, so nothing else in the value is kept.
+        valid_until:
+          type: string
+          format: date-time
+          description: >-
+            Optional within this object. When the key stops verifying, as RFC 3339. Absent for the active key and
+            for a retired key that some never-expiring token still needs.
+    TokenKeys:
+      type: array
+      maxItems: 64
+      description: >-
+        The sending instance's current and still-valid retired public token keys, at most 64. Since 1.1.
+      items:
+        $ref: '#/components/schemas/TokenKey'
     BlobReference:
       type: object
       description: The content an event or a snapshot entry refers to, fetched with GET /blobs/{sha256}.

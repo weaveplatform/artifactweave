@@ -43,7 +43,7 @@ type tokens struct{ s *Store }
 
 const tokenCols = "id, subject, access_digest, refresh_digest, reference_digest, scope, audience, " +
 	"description, project_key, issued_at, expires_at, refreshable, revocable, last_used_at, " +
-	"purpose, secret, identity, project_incarnations"
+	"purpose, secret, identity, project_incarnations, origin"
 
 // tokenKey is the keyset of the token list; issued_at is never NULL (0 for
 // an unset time) so both engines sort and compare it the same way.
@@ -97,6 +97,7 @@ func (ts tokens) scan(row interface{ Scan(...any) error }) (model.Token, error) 
 		&secret,
 		&t.Identity,
 		&projects,
+		&t.Origin,
 	); err != nil {
 		return t, err //nolint:wrapcheck // wrapped by the caller
 	}
@@ -164,6 +165,7 @@ func (ts tokens) Create(ctx context.Context, t model.Token) error {
 		secret,
 		string(t.Identity),
 		projects,
+		t.Origin,
 	)
 	return err
 }

@@ -310,6 +310,21 @@ func (k *Kit) Verify(ctx context.Context, raw string) (model.Token, error) {
 	return k.tokens.Verify(ctx, raw) //nolint:wrapcheck // the service's errors, for errors.Is
 }
 
+// RotateTokenKeys rotates the kit's token service's signing key, as an
+// operator's rotation does: the new key signs from now on and the old one
+// keeps verifying until the tokens it signed expire. It runs the rotation
+// callbacks registered through API().TokenKeys on this kit only, so a
+// server over the same store learns of it when it next starts. The new key
+// has the kit's cheap size. Without WithTokens it fails the kit's test with
+// Fatal, as Verify does.
+func (k *Kit) RotateTokenKeys(ctx context.Context) error {
+	k.tb.Helper()
+	if k.tokens == nil {
+		k.tb.Fatal("accesstest: RotateTokenKeys needs a kit built with WithTokens")
+	}
+	return k.tokens.Rotate(ctx) //nolint:wrapcheck // the service's errors, for errors.Is
+}
+
 // HashPassword returns password hashed at the kit's cheap cost, for the
 // PasswordHash of a user a test stores. A hash records its own cost, so any
 // authenticator verifies it. HashPassword fails tb with Fatal if hashing

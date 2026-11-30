@@ -15,17 +15,20 @@ const (
 	stExchange    = "POST /artifactory/api/v1/service_trust/exchange"
 	stAccessIssue = "POST /access/api/v1/service_trust/pairing/{useCase}"
 
-	stPairing     = "/artifactory/api/v1/service_trust/pairing/"
-	stList        = "/artifactory/api/v1/service_trust/pairings/"
-	stRevokePath  = "/artifactory/api/v1/service_trust/revoke/"
-	stAccessPair  = "/access/api/v1/service_trust/pairing/"
-	stFederated   = "federated-repo/*"
-	stUnknown     = "artifactory-cold"
-	stTokenBody   = `{"pairing_token":"not-a-token"}`
-	stPeerRedeem  = "POST /artifactweave/peer/v1/pair"
-	stPeerCancel  = "DELETE /artifactweave/peer/v1/pair"
-	stPeerPair    = "/artifactweave/peer/v1/pair"
-	stBaseURLBody = `{"base_url":"https://absent.example"}`
+	stPairing       = "/artifactory/api/v1/service_trust/pairing/"
+	stList          = "/artifactory/api/v1/service_trust/pairings/"
+	stRevokePath    = "/artifactory/api/v1/service_trust/revoke/"
+	stAccessPair    = "/access/api/v1/service_trust/pairing/"
+	stFederated     = "federated-repo/*"
+	stUnknown       = "artifactory-cold"
+	stTokenBody     = `{"pairing_token":"not-a-token"}`
+	stPeerRedeem    = "POST /artifactweave/peer/v1/pair"
+	stPeerCancel    = "DELETE /artifactweave/peer/v1/pair"
+	stPeerPair      = "/artifactweave/peer/v1/pair"
+	stPeerTokenKeys = "PUT /artifactweave/peer/v1/token-keys"
+	stPeerKeysURL   = "/artifactweave/peer/v1/token-keys"
+	stPeerKeysBody  = `{"token_keys":[]}`
+	stBaseURLBody   = `{"base_url":"https://absent.example"}`
 )
 
 var serviceTrustRoutes = map[string]bool{
@@ -39,7 +42,7 @@ var serviceTrustStatusPart = statusPart{
 	// reaches (peerRequest). A signed request runs in
 	// test/server/federation; one without the protocol header is refused
 	// before its signature is read, whoever sends it.
-	generated: map[string]bool{stPeerRedeem: true, stPeerCancel: true},
+	generated: map[string]bool{stPeerRedeem: true, stPeerCancel: true, stPeerTokenKeys: true},
 	rows: func() []statusCase {
 		return []statusCase{
 			{stIssue, stPairing + stFederated, "admin", "", 200},
@@ -54,7 +57,10 @@ var serviceTrustStatusPart = statusPart{
 			// A use case a later phase serves keeps today's 501, whoever
 			// asks.
 			{stIssue, stPairing + "distribution", "user", "", 501},
-			{stIssue, stPairing + "access-federation", "admin", "", 501},
+			// P14 serves access-federation and platform-federation (AFED-02).
+			{stIssue, stPairing + "access-federation", "admin", "", 200},
+			{stIssue, stPairing + "access-federation", "user", "", 403},
+			{stAccessIssue, stAccessPair + "platform-federation", "admin", "", 200},
 			{stRedeem, stPairing + stFederated, "admin", stTokenBody, 400},
 			{stRedeem, stPairing + stFederated, "admin", "", 400},
 			{stRedeem, stPairing + stFederated, "", stTokenBody, 401},
@@ -72,7 +78,8 @@ var serviceTrustStatusPart = statusPart{
 			{stPairings, stList + stFederated, "", "", 401},
 			{stPairings, stList + stFederated, "user", "", 403},
 			{stPairings, stList + stUnknown, "admin", "", 404},
-			{stPairings, stList + "platform-federation", "admin", "", 501},
+			{stPairings, stList + "platform-federation", "admin", "", 200},
+			{stPairings, stList + "distribution", "admin", "", 501},
 			{stRevoke, stRevokePath + stFederated, "admin", "", 200},
 			{stRevoke, stRevokePath + stFederated, "", "", 401},
 			{stRevoke, stRevokePath + stFederated, "user", "", 403},
@@ -89,6 +96,8 @@ var serviceTrustStatusPart = statusPart{
 			{stPeerRedeem, stPeerPair, "", "{}", 400},
 			{stPeerRedeem, stPeerPair, "admin", "{}", 400},
 			{stPeerCancel, stPeerPair + "?use_case=federated-repo%2F%2A", "", "", 400},
+			{stPeerTokenKeys, stPeerKeysURL, "", stPeerKeysBody, 400},
+			{stPeerTokenKeys, stPeerKeysURL, "admin", stPeerKeysBody, 400},
 		}
 	},
 }
@@ -107,6 +116,7 @@ var serviceTrustMatrixPart = matrixPart{
 			// included.
 			{route: stPeerRedeem, path: stPeerPair, body: "{}", who: noCredentials, ok: 400, open: true},
 			{route: stPeerCancel, path: stPeerPair + "?use_case=federated-repo%2F%2A", who: noCredentials, ok: 400, open: true},
+			{route: stPeerTokenKeys, path: stPeerKeysURL, body: stPeerKeysBody, who: noCredentials, ok: 400, open: true},
 		}
 	},
 }

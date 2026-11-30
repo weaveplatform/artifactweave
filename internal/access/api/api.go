@@ -10,6 +10,7 @@ type API struct {
 	Authenticator   Authenticator
 	Authorizer      Authorizer
 	Tokens          Tokens
+	TokenKeys       TokenKeys
 	NativeLogin     NativeLogin
 	Keys            Keys
 	Identity        Identity

@@ -136,7 +136,7 @@ func TestUnitServiceTrustAnswers(t *testing.T) {
 		{"POST", pairingPath + "distribution", "", "", 501, "POST " + PairingTemplate},
 		{"PUT", pairingPath + "mission-control", "", "", 501, "PUT " + PairingTemplate},
 		{"GET", listPath + "bridge", "", "", 501, "GET " + PairingsTemplate},
-		{"POST", accessPath + "platform-federation", "", "", 501, ""},
+		{"POST", accessPath + "platform-federation", "", "", 401, ""},
 	}
 	for _, c := range cases {
 		rec := call(t, h, c.method, c.path, c.role, c.body)
