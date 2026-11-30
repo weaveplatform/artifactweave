@@ -68,6 +68,12 @@ func (p peerStore) Put(ctx context.Context, peer model.Peer) error {
 			peer.Delivery = model.DeliveryPush
 		}
 		peer.ClockSkew = peer.ClockSkew.Truncate(time.Millisecond)
+		// The SQL stores' unique index on follower_id.
+		if peer.FollowerID != "" && len(p.t().Sorted(func(id string, v model.Peer) bool {
+			return id != peer.InstanceID && v.FollowerID == peer.FollowerID
+		}, nil)) > 0 {
+			return memtx.Conflict("peer follower id", peer.FollowerID)
+		}
 		p.t().Put(peer.InstanceID, peer)
 		p.revisions().Put(peer.InstanceID, port.PeerRevision{Grant: rand.Text(), Failure: "initial"})
 		return nil

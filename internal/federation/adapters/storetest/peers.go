@@ -30,6 +30,7 @@ func runPeers(t *testing.T, newStore Factory) {
 	t.Run("PeerRevisions", func(t *testing.T) { testPeerRevisions(t, newStore(t)) })
 	t.Run("PeerLiveness", func(t *testing.T) { testPeerLiveness(t, newStore(t)) })
 	t.Run("PeerDelivery", func(t *testing.T) { testPeerDelivery(t, newStore(t)) })
+	t.Run("PeerFollowers", func(t *testing.T) { testPeerFollowers(t, newStore(t)) })
 	t.Run("StreamResyncs", func(t *testing.T) { testStreamResyncs(t, newStore(t)) })
 	t.Run("RequestNonces", func(t *testing.T) { testRequestNonces(t, newStore(t)) })
 	t.Run("RequestNoncesConcurrent", func(t *testing.T) { testRequestNoncesConcurrent(t, newStore(t)) })
@@ -93,6 +94,7 @@ func peer(i int, uses ...model.UseCase) model.Peer {
 		CountryCode:            "GB",
 		EdgeRole:               i%2 == 0,
 		ReceivesFederationOnly: i%2 == 0,
+		FollowerID:             []string{"", fmt.Sprintf("follower-%d", i)}[i%2],
 		Delivery:               []model.Delivery{model.DeliveryPush, model.DeliveryPull, model.DeliveryPulled}[i%3],
 	}
 }
@@ -118,6 +120,37 @@ func testPeerDelivery(t *testing.T, s port.Store) {
 		if len(all) != 1 || all[0].Delivery != d {
 			t.Fatalf("List after delivery %q: %+v", d, all)
 		}
+	}
+}
+
+// testPeerFollowers: a follower id names one peer (TOPO-02). Another peer
+// put with it is refused, while the peer holding it is replaced as usual,
+// any number of peers have none, and a removed peer's id is free again.
+func testPeerFollowers(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Peers()
+	a, b, c := peer(1), peer(3), peer(2)
+	b.FollowerID, c.FollowerID = "", ""
+	for _, p := range []model.Peer{a, b, c} {
+		storekit.Must(t, ps.Put(ctx, p))
+	}
+	taken := b
+	taken.FollowerID = a.FollowerID
+	storekit.WantErr(t, ps.Put(ctx, taken), kernel.ErrConflict)
+	if got := storekit.Get[model.Peer](t)(ps.Get(ctx, b.InstanceID)); got.FollowerID != "" {
+		t.Fatalf("a refused follower id was recorded: %+v", got)
+	}
+	moved := a
+	moved.BaseURL = "https://moved.example.com"
+	storekit.Must(t, ps.Put(ctx, moved))
+	if got := storekit.Get[model.Peer](t)(ps.Get(ctx, a.InstanceID)); got.FollowerID != a.FollowerID ||
+		got.BaseURL != moved.BaseURL {
+		t.Fatalf("the follower replaced: %+v", got)
+	}
+	storekit.Must(t, ps.Delete(ctx, a.InstanceID))
+	storekit.Must(t, ps.Put(ctx, taken))
+	if got := storekit.Get[model.Peer](t)(ps.Get(ctx, b.InstanceID)); got.FollowerID != a.FollowerID {
+		t.Fatalf("a removed follower's id was not freed: %+v", got)
 	}
 }
 

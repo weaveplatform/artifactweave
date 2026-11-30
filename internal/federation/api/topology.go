@@ -37,9 +37,13 @@ type JPDLocation struct {
 type JPD struct {
 	// ID is the instance's peer-protocol identity, stable across renames.
 	ID string
-	// Name is the administrator's display name, or ID when none is set, so
-	// every JPD can be listed and filtered by a name.
+	// Name is the administrator's display name, or else the follower id,
+	// or else ID, so every JPD can be listed and filtered by a name.
 	Name string
+	// FollowerID is the id pfed gave the JPD when this instance added it
+	// as a follower (POST /pfed/api/v1/jpd), and "" for any other JPD,
+	// the local instance included.
+	FollowerID string
 	// URL is the base URL this instance reaches the JPD at; for the local
 	// instance, the base URL it pairs as.
 	URL      string

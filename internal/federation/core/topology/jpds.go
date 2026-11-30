@@ -68,10 +68,7 @@ func (s Service) now() time.Time {
 // caller Authorize admits. The caller is checked before the filter, so a
 // refused caller learns nothing from which filters are valid.
 func (s Service) List(ctx context.Context, f Filter) ([]api.JPD, error) {
-	if s.Authorize == nil {
-		return nil, fmt.Errorf("JPD authority unavailable: %w", kernel.ErrStore)
-	}
-	if err := s.Authorize(ctx); err != nil {
+	if err := s.admit(ctx); err != nil {
 		return nil, err
 	}
 	if f.Status != "" && !f.Status.Known() {
@@ -178,8 +175,9 @@ func (s Service) local(ctx context.Context) (api.JPD, error) {
 func peerJPD(p model.Peer, now time.Time, stale time.Duration) api.JPD {
 	status, message := Status(p, now, stale)
 	return api.JPD{
-		ID: p.InstanceID, Name: cmp.Or(p.DisplayName, p.InstanceID), URL: p.BaseURL,
-		Status: status, StatusMessage: message,
+		ID: p.InstanceID, Name: cmp.Or(p.DisplayName, p.FollowerID, p.InstanceID), URL: p.BaseURL,
+		FollowerID: p.FollowerID,
+		Status:     status, StatusMessage: message,
 		Location: api.JPDLocation{CityName: p.CityName, CountryCode: p.CountryCode},
 	}
 }

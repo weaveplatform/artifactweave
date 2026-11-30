@@ -1029,7 +1029,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		pfedgen.HandlerWithOptions(
-			pfedgen.NewStrictHandlerWithOptions(pfedService{}, keyed.pfed(), pfedOpts),
+			pfedgen.NewStrictHandlerWithOptions(pfedServer(cfg), keyed.pfed(), pfedOpts),
 			pfedgen.ChiServerOptions{
 				BaseURL:          "/pfed",
 				BaseRouter:       g,
@@ -1582,7 +1582,6 @@ type (
 		distributiongen.UnimplementedStrict
 	}
 	workerService struct{ workergen.UnimplementedStrict }
-	pfedService   struct{ pfedgen.UnimplementedStrict }
 	// peerService is the peer API's server (decision 0021); its P13
 	// tickets replace the stubs. pair serves /pair (PEER-02); streams the
 	// stream events and blobs (PEER-04) and snapshots (PEER-05); repos
@@ -1618,6 +1617,46 @@ func gridServer(cfg RouterConfig) gridService {
 	return s
 }
 
+// pfedStubs keeps the generated 501 for the pfed operations later P14
+// tickets serve; its extra depth lets PfedAPI's handlers win promotion.
+type pfedStubs struct{ pfedgen.UnimplementedStrict }
+
+// pfedService is /pfed: PfedAPI's operations over the stubs.
+type pfedService struct {
+	federationhttp.PfedAPI
+	pfedStubs
+}
+
+// pfedServer serves pfed's follower JPDs over the federation module's JPD
+// view and pairing service; without them, as in a router with no store,
+// the follower operations keep their 501.
+func pfedServer(cfg RouterConfig) pfedService {
+	var s pfedService
+	if cfg.Federation == nil {
+		return s
+	}
+	jpds := cfg.Federation.JPDs()
+	svc, err := cfg.Federation.Pairing(cfg.PeerRemote)
+	if jpds == nil || err != nil {
+		return s
+	}
+	s.Followers, s.Pairing = jpds, svc
+	if cfg.Store != nil {
+		s.FederatedBase = federatedRepoURLBase(cfg.Store)
+	}
+	return s
+}
+
+// federatedRepoURLBase reads federatedRepoUrlBase, "" when it is not set:
+// the base URL this instance pairs as when it is set.
+func federatedRepoURLBase(store RouterStore) func(ctx context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		base, _, err := configdoc.StoredScalar(ctx, store.Configs(),
+			configdoc.ConfigFederatedRepoURLBase, configdoc.FederatedRepoURLBaseField)
+		return base, err //nolint:wrapcheck // names the setting
+	}
+}
+
 // pairingAPIs are the service_trust endpoints and the peer API's /pair and
 // /status over one pairing service (decision 0021). Without a store the
 // served use cases answer 500, as other handlers without theirs do, and
@@ -1638,11 +1677,7 @@ func pairingAPIs(cfg RouterConfig) (federationhttp.ServiceTrustAPI, federationpe
 		}
 	}
 	if cfg.Store != nil {
-		federatedBase := func(ctx context.Context) (string, error) {
-			base, _, err := configdoc.StoredScalar(ctx, cfg.Store.Configs(),
-				configdoc.ConfigFederatedRepoURLBase, configdoc.FederatedRepoURLBaseField)
-			return base, err //nolint:wrapcheck // names the setting
-		}
+		federatedBase := federatedRepoURLBase(cfg.Store)
 		serviceTrust.FederatedBase, pairServer.FederatedBase = federatedBase, federatedBase
 	}
 	return serviceTrust, pairServer, statusServer

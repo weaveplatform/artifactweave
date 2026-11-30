@@ -15,6 +15,10 @@
 //   - For Issue, a use case and this instance's base URL; for Redeem, a use
 //     case, a pairing token and this instance's base URL; for Pairings, a
 //     use case; for Unpair, a use case, a peer's base URL and force.
+//   - For AddFollower and UpdateFollower, a pfed follower id, the base URL
+//     the administrator gives for the follower, a platform-federation
+//     pairing token and this instance's base URL; for RemoveFollower, a
+//     follower id.
 //   - For Accept, a redeeming instance's nonce, instance id, base URL,
 //     Ed25519 public key and protocol version, whose signature the peer
 //     middleware has checked against that key; for Drop, a verified peer's
@@ -66,6 +70,12 @@
 //     the other use cases. The last two need peer protocol 1.1
 //     (UseCase.MinProtocolMinor): an older redeemer is refused before its
 //     nonce is spent, an older issuer's answer before any trust is kept.
+//   - A follower id is held only by the redeeming side of a
+//     platform-federation pairing (model.Peer.FollowerID), by one peer at
+//     most, and goes with that use case. A taken id is refused before the
+//     token is spent; an update's token must come from the follower's own
+//     instance; removing a follower drops platform-federation only, even
+//     when the follower cannot be told.
 //   - An access-federation pairing exists on a side only with the other's
 //     token keys imported in the same transaction, and goes with them.
 //   - A peer is seen only when its signed status answer verifies, or, for
@@ -93,11 +103,14 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/1949 (liveness).
 //   - https://github.com/weaveplatform/artifactweave/issues/2004
 //     (access-federation and platform-federation, token keys).
+//   - https://github.com/weaveplatform/artifactweave/issues/2008 (pfed
+//     follower JPDs).
 //
 // # Status
 //
 // Implemented P13 (PEER-02); liveness P13 (#1949); access-federation and
-// platform-federation pairing with token key sharing P14 (AFED-02, #2004).
+// platform-federation pairing with token key sharing P14 (AFED-02, #2004);
+// pfed follower JPDs P14 (TOPO-02, #2008).
 //
 // # Testing
 //
@@ -124,4 +137,9 @@
 //     on either side with the nonce unspent, missing or refused keys and an
 //     instance without a token service; TestUnitShareTokenKeys re-shares to
 //     pushed access-federation peers only and receives from them only.
+//   - followers_test.go: TestUnitAddFollower, TestUnitUpdateFollower and
+//     TestUnitRemoveFollower add, move and remove followers with their
+//     refusals; TestUnitAddFollowerRaces leaves no trust when an id is
+//     taken or a follower removed while it is called;
+//     TestUnitFollowerRefusals refuses callers and store faults.
 package pairing
