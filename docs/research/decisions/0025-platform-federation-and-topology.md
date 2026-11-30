@@ -1,11 +1,13 @@
 # 0025: Platform federation and topology
 
-Checked against: Artifactory 7.161.32
+Checked against: Artifactory 7.161.32 and the [7.161.26 source](../40-federated-repositories-7x.md)
 
-Status: Proposed
+Status: Accepted (2026-11-30)
 
-Implementation status (2026-10-21): **planned P14**. The decision below describes
-intended behavior; generated API stubs and storage models do not implement it.
+Implementation status (2026-11-30): **planned P14**, tasks AFED-01–04, TOPO-01–06 and
+QUA-01–02 in the [plan](../../implementation/plan.md#p14-platform-federation-and-topology).
+The decision below describes intended behavior; generated API stubs and storage models
+do not implement it.
 P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
 interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -32,15 +34,28 @@ peer record set by the administrator.
 
 **Access Federation.** A target registered through `/access/api/v1/system/federation`
 must be a peer paired for `access-federation`. The source streams changes to users,
-groups, permissions and tokens (the `entities` selected per target) on the `access`
-stream, filtered by `permission_filters` and `group_filters` patterns. Sync is one way,
+groups, permissions, tokens, projects and environments (the `entities` selected per
+target) on the `access` stream, filtered by `permission_filters` and `group_filters`
+patterns. The wire uses the spec's lowercase entity names (`users`, `groups`,
+`permissions`, `tokens`); the model maps them to its own constants. Sync is one way,
 source to target; a target applies with the source as authority for the entities it
 receives, and `force_override` replaces conflicting local entities at registration.
-`full_broadcast` sends a snapshot (204 when sent, 304 when the target is already current),
-`validate_server` checks reachability and pairing (204). A target silent beyond the stale
+`full_broadcast` answers 202 when it queues a snapshot behind delivery already in flight,
+204 when it sends the snapshot, and 304 when the target's cursor already acknowledges the
+source's head; `validate_server` checks reachability and pairing (204). A target silent beyond the stale
 window stops receiving events until a full broadcast revives it. Secrets travel as they are
 stored: password hashes, never plaintext, and token records without their JWTs, so a
 federated token validates on the target by its id and signature key distribution.
+
+**Projects and environments** (user decision, 2026-11-30). Targets also opt in to
+`projects` and `environments`, an artifactweave extension of the 7.x `entities` enum
+([DV-211](../../implementation/deviations.md#api-behaviour)). A project travels with its roles,
+environments and members; global roles and environments travel as `environments`.
+Repository assignments and storage accounting stay local, since repositories are
+instance-local unless federated. The same one-way, source-wins rule applies. JFrog's
+SaaS Grid carries these entities by a mechanism that is not documented (**[I]**, #216);
+artifactweave carries them on Access Federation so one stream and one filter model
+cover all identity data.
 
 **Platform federations.** A federation is a named set of connection groups, each listing
 target JPD ids, and the entity types it federates. Adding a follower JPD
@@ -67,11 +82,25 @@ implementation keeps identity on Access Federation while P37/P40 resolve vendor 
 Access Federation targets are registered with the `<base>/access` URL; 7.90.5 dropped
 `<base>/artifactory/api/access` ([7.90.5](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-7905-self-managed)).
 
-**Topology and monitoring.** A Grid topology is a named set of sites, each a JPD, with
-status `Connected` or `Disconnected` from the peer status. Monitoring entities are derived
-from the outbox cursors: for each synchronised entity and target, `success` when
-acknowledged, `in_progress` when sent and unacknowledged, `pending` when queued, `failure`
-when a delivery failed; the summary counts these per entity type.
+**Topology and monitoring.** A Grid topology is a named set of sites, each a JPD. Site
+status uses the spec's four values: `Connected` when the peer is `ONLINE`,
+`Partially Connected` when `PARTIAL`, `Disconnected` when `OFFLINE` or `UNAUTHORIZED`,
+and `Pending Removal` while a site removal is being applied. Monitoring entities are derived
+from the outbox cursors: for each synchronised entity and target, `success` when the
+entry's sequence is at or below the acknowledged sequence, `in_progress` when at or below
+the highest sequence sent (a `SentSeq` the cursor gains in TOPO-05), `pending` when
+queued, and `failure` when the cursor holds a delivery error; the summary counts these per
+entity type, including projects and environments.
+
+**Topology-linked repositories.** A federated repository's `gridTopologyId`
+([S] `artifactory.xsd:730-736`) links it to a topology, and its members are then the
+topology's sites other than this instance (7.161.26 `GridTopologyService.getFederatedMembers`;
+the Pro implementation is closed, so the exact rules are **[I]**). A topology still
+linked by a repository cannot be deleted (409). JFrog's external Grid service notifies
+Artifactory of topology changes through the internal-scope
+`POST /api/federation/grid/topology/events` (`FederatedRepoResource.java:1057`,
+`INTERNAL_SCOPE_GRID_TOPOLOGY_CHANGE`); artifactweave's Grid runs in-process, so that
+callback has no caller and keeps its 404 under DV-210.
 
 ## Rationale
 
@@ -94,14 +123,18 @@ Alternatives considered:
   capacity/entitlement records from genuine JFrog-owned licence/account operations.
 - Token federation requires targets to trust the source's token signing key; the key is
   shared at pairing for the `access-federation` use case and rotation re-shares it.
+  Imported keys are stored under their own alias, verify federated tokens only, and are
+  never candidates to sign.
 - JFrog's documented conflict resolution for Access Federation is not public in detail;
   artifactweave's source-wins rule is its own.
 
 ## Verification
 
-- `acceptance-peers`: a user, group, permission and token created on the source appear on
-  targets within the lag threshold; filters exclude non-matching groups and permissions;
-  a stale target recovers by full broadcast.
+- `acceptance-peers`: a user, group, permission, token, project and environment created on
+  the source appear on targets within the lag threshold; filters exclude non-matching
+  groups and permissions; a federated token authenticates on the target; a stale target
+  recovers by full broadcast; a topology-linked federated repository converges across the
+  topology's sites.
 - Topology and monitoring endpoint tests driven by synthetic peer states and cursors.
 
 ## References
