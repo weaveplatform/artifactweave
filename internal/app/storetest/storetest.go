@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	accstoretest "github.com/weaveplatform/artifactweave/internal/access/adapters/storetest"
+	accapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	accport "github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
@@ -36,6 +37,9 @@ type Store interface {
 	fedport.Store
 	relport.Store
 	wrkport.Store
+	// SetIdentityFeed binds the access module's identity feed, which the
+	// composite's root transactions publish to.
+	SetIdentityFeed(accapi.IdentityFeed)
 }
 
 var (
@@ -61,6 +65,7 @@ func Run(t *testing.T, newStore Factory) {
 	t.Run("CleanupRunAdmission", func(t *testing.T) { testCleanupRunAdmission(t, newStore(t)) })
 	t.Run("CleanupRunConcurrentAdmission", func(t *testing.T) { testCleanupRunConcurrentAdmission(t, newStore(t)) })
 	t.Run("CleanupRunProjectLifetime", func(t *testing.T) { testCleanupRunProjectLifetime(t, newStore(t)) })
+	t.Run("IdentityFeed", func(t *testing.T) { testIdentityFeed(t, newStore(t)) })
 	accstoretest.Run(t, func(t *testing.T) accport.Store { return newStore(t) })
 	ntfstoretest.Run(t, func(t *testing.T) ntfport.Store { return newStore(t) })
 	retstoretest.Run(t, func(t *testing.T) retport.Store { return newStore(t) })

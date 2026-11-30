@@ -182,6 +182,10 @@
 // user.locked transition with public identity and sanitized actor facts. The
 // target layout's hooks.go token gate remains P17. P12 LDAP-01 adds
 // LDAPSettings and its values; CFG-04 SecurityPolicies and its values.
+// P14 AFED-01 (#2003) adds identity_federation.go: IdentityFeed,
+// IdentityApplier, IdentityChange and the Federated* payload types the
+// federation module streams between instances, with the API's
+// IdentityApplier field.
 //
 // # Testing
 //

@@ -67,6 +67,10 @@
 // stores, as the metadata store's (pull request 3). The identity listings
 // and the API restriction store came with retry safety and bounded API
 // execution (pull request 905). Moved here in P9d, which added Store and New.
+// P14 AFED-01 (#2003) adds the origin store and reports every federable
+// write (port.IdentityChanged); deleting an entity drops its origin.
+// Identity writes outside a transaction open one when the store runs
+// inside a composite, so the composite's publisher hears them.
 //
 // # Testing
 //

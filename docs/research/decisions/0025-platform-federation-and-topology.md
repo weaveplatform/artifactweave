@@ -42,6 +42,21 @@ window stops receiving events until a full broadcast revives it. Secrets travel 
 stored: password hashes, never plaintext, and token records without their JWTs, so a
 federated token validates on the target by its id and signature key distribution.
 
+**The access module's half (AFED-01, #2003).** The access module publishes each change
+to a federable entity inside the write's own transaction through `accessapi.IdentityFeed`,
+bound on the composite metadata store, and applies received changes through
+`accessapi.IdentityApplier`; the federation module reaches both through `access/api`
+alone. The federable entities are users (with the PHC hash, status, realm and groups),
+groups (members travel with their users), permissions (v2 form), tokens (the record
+without JWT or sealed secret; a token with a purpose, the encrypted password, stays
+local), projects (roles, environments and members) and global environments and roles,
+one entity each. Each instance keeps its own login bookkeeping, a token's last use, a
+project's storage quota and its repository assignments. An applied entity records its
+origin peer; a change from a peer never replaces an entity of another origin unless told
+to override, a change naming a missing entity is held (pending) rather than dropped, and
+applied changes are not published again. A global environment rename travels as a delete
+and a create.
+
 **Platform federations.** A federation is a named set of connection groups, each listing
 target JPD ids, and the entity types it federates. Adding a follower JPD
 (`POST /pfed/api/v1/jpd`) performs the pairing of 0021 with the `platform-federation` use
