@@ -57,6 +57,17 @@ func (u UseCase) Name() string {
 	return string(u)
 }
 
+// MinProtocolMinor is the lowest minor version of this build's peer
+// protocol major that can pair u: 1 for the use cases protocol 1.1 added,
+// whose pairing a 1.0 peer cannot complete (access-federation's carries
+// token keys a 1.0 peer never sends), and 0 otherwise.
+func (u UseCase) MinProtocolMinor() int {
+	if u == UseAccessFederation || u == UsePlatformFederation {
+		return 1
+	}
+	return 0
+}
+
 // Pairing is how the service_trust pairing endpoints answer a use case.
 type Pairing int
 
@@ -67,11 +78,11 @@ const (
 	// counterpart for, the artifactory-cold use cases among them (P37).
 	PairingUnknown Pairing = iota
 	// PairingServed is issued and redeemed: the federated-repository use
-	// cases P13 serves.
+	// cases P13 serves, and access-federation and platform-federation,
+	// which P14 serves from peer protocol 1.1 (MinProtocolMinor).
 	PairingServed
 	// PairingPlanned keeps the 501 these use cases answered before P13:
-	// platform-federation and access-federation (P14), distribution (P15),
-	// and mission-control and bridge (P40).
+	// distribution (P15), and mission-control and bridge (P40).
 	PairingPlanned
 )
 
@@ -80,10 +91,9 @@ const (
 // never disagree about a use case.
 func PairingFor(path string) Pairing {
 	switch UseCase(path) {
-	case UseFederatedRepo, UseFederatedRepoRead:
+	case UseFederatedRepo, UseFederatedRepoRead, UseAccessFederation, UsePlatformFederation:
 		return PairingServed
-	case UsePlatformFederation, UseAccessFederation, UseDistribution,
-		"mission-control", "bridge":
+	case UseDistribution, "mission-control", "bridge":
 		return PairingPlanned
 	default:
 		return PairingUnknown

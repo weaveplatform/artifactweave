@@ -137,7 +137,19 @@ func (s *Service) createKey(ctx context.Context) error {
 // verifying until the latest expiry of the tokens stored now, or for ever
 // when one of them never expires, so no token issued before the rotation is
 // refused early.
+//
+// Once the new key is stored, every OnRotate callback runs, outside the
+// service's lock, so the new set can be shared with Access Federation
+// peers.
 func (s *Service) Rotate(ctx context.Context) error {
+	if err := s.rotate(ctx); err != nil {
+		return err
+	}
+	s.notifyRotated(ctx)
+	return nil
+}
+
+func (s *Service) rotate(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	until, err := s.latestExpiry(ctx)

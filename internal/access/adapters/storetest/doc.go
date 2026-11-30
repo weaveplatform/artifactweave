@@ -59,7 +59,8 @@
 // restriction cases came with retry safety and bounded API execution (pull
 // request 905). Moved here in P9d, which added Factory and Run. The
 // permission page cases came with store paging of the Access v2 list
-// (#1408).
+// (#1408). P14 AFED-01 (#2003) added the origin and change report cases
+// (identity_origins.go).
 //
 // # Testing
 //

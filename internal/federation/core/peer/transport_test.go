@@ -91,7 +91,7 @@ func TestUnitSignedRequestVerifies(t *testing.T) {
 	w := newWorld(t)
 	for _, body := range [][]byte{nil, []byte(`{"origin":"x"}`)} {
 		r := w.signed(t, http.MethodPost, body)
-		if got := r.Header.Get(corepeer.HeaderProtocol); got != "1.0" {
+		if got := r.Header.Get(corepeer.HeaderProtocol); got != "1.1" {
 			t.Errorf("protocol header %q, want 1.0", got)
 		}
 		if (r.Header.Get(corepeer.HeaderContentDigest) != "") != (body != nil) {
@@ -507,7 +507,7 @@ func TestUnitContentDigest(t *testing.T) {
 // TestUnitVersion parses <major>.<minor> and judges compatibility by the
 // major version only.
 func TestUnitVersion(t *testing.T) {
-	if corepeer.CurrentVersion.String() != "1.0" || !corepeer.CurrentVersion.Compatible() {
+	if corepeer.CurrentVersion.String() != "1.1" || !corepeer.CurrentVersion.Compatible() {
 		t.Errorf("CurrentVersion = %s", corepeer.CurrentVersion)
 	}
 	v, err := corepeer.ParseVersion("1.12")

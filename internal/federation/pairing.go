@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
@@ -22,6 +23,11 @@ const (
 	// interval (OpenLiveness). The queue leases it, so one node of a
 	// cluster reads each peer per interval.
 	PeerProbeKind = "federation.peer-probe"
+	// ShareTokenKeysKind sends this instance's token keys to every
+	// access-federation peer (pairing.Service.ShareTokenKeys), one item
+	// keyed "share", queued at start and after each rotation and retried
+	// with the queue's back-off while a peer cannot be reached.
+	ShareTokenKeysKind = "federation.token-key-share"
 )
 
 // OpenLiveness gives the module the transport its periodic peer status
@@ -55,7 +61,59 @@ func (m *Module) Pairing(remote pairing.Remote) (*pairing.Service, error) {
 	if interval > 0 {
 		svc.StaleAfter = pairing.StaleAfterProbes(interval)
 	}
+	svc.Keys = m.deps.Access.TokenKeys
+	if keys, ok := remote.(pairing.KeyRemote); ok {
+		svc.KeyRemote = keys
+	}
 	return svc, nil
+}
+
+// OpenTokenKeySharing gives the module the transport that re-shares this
+// instance's token keys with its access-federation peers, the signed peer
+// client. RegisterWork then registers the sharing, queues it once per
+// start and after every signing key rotation; without it, keys travel at
+// pairing only.
+// log receives a rotation's failure to queue the sharing; nil is
+// slog.Default().
+func (m *Module) OpenTokenKeySharing(remote pairing.KeyRemote, log *slog.Logger) {
+	if log == nil {
+		log = slog.Default()
+	}
+	m.pushMu.Lock()
+	defer m.pushMu.Unlock()
+	m.keyRemote, m.keyLog = remote, log
+}
+
+// registerTokenKeyWork registers the token key sharing and queues it: at
+// every start, since a rotation may have happened while a peer was away
+// or on a node that stopped before sharing, and after each rotation.
+func (m *Module) registerTokenKeyWork(ctx context.Context, queue *work.Queue, svc *pairing.Service) error {
+	m.pushMu.Lock()
+	remote, log := m.keyRemote, m.keyLog
+	m.pushMu.Unlock()
+	keys := m.deps.Access.TokenKeys
+	if remote == nil || keys == nil {
+		return nil
+	}
+	share := *svc
+	share.KeyRemote = remote
+	if err := queue.Handle(ShareTokenKeysKind, func(ctx context.Context, _ work.WorkItem) error {
+		return share.ShareTokenKeys(ctx) //nolint:wrapcheck // ShareTokenKeys names the peer it failed on
+	}); err != nil {
+		return fmt.Errorf("register token key sharing: %w", err)
+	}
+	// EnqueueNow, not Enqueue: a share still backing off from an
+	// unreachable peer would otherwise keep its old due time, and the new
+	// key would wait behind it.
+	keys.OnRotate(func(ctx context.Context) {
+		if err := queue.EnqueueNow(ctx, ShareTokenKeysKind, "share", nil); err != nil {
+			log.Warn("queue token key sharing after rotation", "error", err)
+		}
+	})
+	if err := queue.EnqueueNow(ctx, ShareTokenKeysKind, "share", nil); err != nil {
+		return fmt.Errorf("queue token key sharing: %w", err)
+	}
+	return nil
 }
 
 // pairingAdministrator refuses a caller who is not an administrator now:
@@ -122,6 +180,9 @@ func (m *Module) registerPairingWork(ctx context.Context, queue *work.Queue) err
 		}
 	} else if err != nil {
 		return fmt.Errorf("read pairing nonce pruning: %w", err)
+	}
+	if err := m.registerTokenKeyWork(ctx, queue, svc); err != nil {
+		return err
 	}
 	return m.registerProbeWork(ctx, queue, store.WorkQueue(), svc)
 }

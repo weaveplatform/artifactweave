@@ -6,6 +6,7 @@ import (
 	"time"
 
 	accinmem "github.com/weaveplatform/artifactweave/internal/access/adapters/inmem"
+	"github.com/weaveplatform/artifactweave/internal/access/core/identitysync"
 	accmodel "github.com/weaveplatform/artifactweave/internal/access/core/model"
 	accport "github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
@@ -29,6 +30,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	platinmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
+	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	relinmem "github.com/weaveplatform/artifactweave/internal/releases/adapters/inmem"
@@ -55,6 +57,7 @@ type Store struct {
 	workers       *wrkinmem.Store
 	capacity      configapi.StorageCapacity
 	feed          itemFeed
+	identity      identityFeed
 }
 
 // New returns an empty store. It registers the artifacts module's layout
@@ -91,7 +94,7 @@ func NewWithCapacity(capacity configapi.StorageCapacity) *Store {
 			return s.StorageQuota().Admit(ctx, delta) //nolint:wrapcheck // the admission's refusals are API errors
 		},
 	}
-	s.Store = memtx.NewWithMiddleware(accounting.Middleware)
+	s.Store = memtx.NewWithMiddleware(rootMiddleware(accounting, s))
 	s.artifacts = artinmem.NewWithStorageWatch(s.Store, accounting)
 	s.platform = platinmem.New(s.Store, s.artifacts.LayoutWatch())
 	s.access = accinmem.NewWithStorageWatch(s.Store, accounting.Policy)
@@ -102,6 +105,22 @@ func NewWithCapacity(capacity configapi.StorageCapacity) *Store {
 	s.workers = wrkinmem.New(s.Store)
 	return s
 }
+
+// rootMiddleware surrounds every root transaction with project storage
+// accounting and, inside it, the identity publisher, so the publisher's
+// reads and the feed's appends happen while accounting's guard is held and
+// before accounting settles.
+func rootMiddleware(accounting *project.StorageAccounting, s *Store) platformtx.Middleware {
+	publisher := identitysync.Publisher{Store: s, Feed: s.IdentityFeed}
+	return func(ctx context.Context, next func(context.Context) error) error {
+		return accounting.Middleware(ctx, func(ctx context.Context) error {
+			return publisher.Middleware(ctx, next)
+		})
+	}
+}
+
+// Origins is the access module's store of applied identity entities' origins.
+func (s *Store) Origins() accport.OriginStore { return s.access.Origins() }
 
 // StorageCapacity is the measured volume NewWithCapacity was given, or nil.
 func (s *Store) StorageCapacity() configapi.StorageCapacity { return s.capacity }
