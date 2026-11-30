@@ -115,7 +115,20 @@ func (m Membership) now() time.Time {
 //     mode needs, with research 40 section 10's message;
 //   - two members on one peer, which the membership table cannot hold;
 //   - more than repo.MaxMembers once this instance's own member is added.
+//
+// A gridTopologyId that names no Grid topology of this instance is refused
+// on a repository of any class, and a federated repository linked to one
+// takes its members from the topology's sites (fromTopology) before the
+// rules above apply.
 func (m Membership) Admit(ctx context.Context, c *repo.Config) error {
+	if c.Class != repo.Federated && c.GridTopologyID != "" {
+		// Every class stores the link (artifactory.xsd:730-736), so every
+		// class is held to a topology that exists; only a federated
+		// repository has members to derive from it.
+		if _, err := m.linked(ctx, *c); err != nil {
+			return err
+		}
+	}
 	_, err := m.resolve(ctx, c)
 	return err
 }
@@ -136,6 +149,11 @@ func (m Membership) resolve(ctx context.Context, c *repo.Config) ([]model.Federa
 	self, err := m.SelfBase(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if c.GridTopologyID != "" {
+		if err := m.follow(ctx, c, self); err != nil {
+			return nil, err
+		}
 	}
 	if self == "" {
 		if len(c.Members) > 0 {
@@ -357,7 +375,15 @@ func parseSyncKey(k string) (peer, key string, ok bool) {
 // administrator, secrets masked, with this instance's own member resolved
 // to selfBase, so each receiver finds itself and the sender among the
 // members.
+//
+// The payload carries no gridTopologyId. Each artifactweave instance is its
+// own Grid (decision 0025), so the link names a topology of the sender
+// alone: a member that stored it would hold an id its own Grid does not
+// know, and its next save of the configuration as read would be refused.
+// Members receive the derived member list instead, and the sender, which
+// owns the topology, keeps it in step with the sites.
 func Payload(c repo.Config, selfBase string) (map[string]any, error) {
+	c.GridTopologyID = ""
 	view := repo.Masked(repo.Full(c))
 	repo.ResolveSelfMember(&view, selfBase)
 	raw, err := json.Marshal(view)

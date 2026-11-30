@@ -13,13 +13,17 @@
 //
 // Federated repository configurations, whose members are peers paired for
 // the federated-repo use case (decision 0022), this instance's base URLs
-// (federatedRepoUrlBase, urlBase) and configurations members send.
+// (federatedRepoUrlBase, urlBase), configurations members send, and the
+// Grid topology a repository's gridTopologyId links (decision 0025).
 //
 // # Outputs
 //
 // Members checked and stored in the federation_members table, configSync
 // work that sends each member the configuration and retries an unreachable
-// one, and the migrate, convertToLocal and member URL operations.
+// one, and the migrate, convertToLocal and member URL operations. A
+// gridTopologyId naming no topology is refused on any class; a linked
+// federated repository's members are the topology's sites other than this
+// instance, and the configuration sent to members leaves the link out.
 //
 // Stream, the repo:<key> stream kind of the sync engine: as the item feed it
 // appends each change to a federated repository with members (a deploy,
@@ -88,5 +92,6 @@
 // propagation implemented (FED-02, issue #1931); full sync and the member
 // operations implemented (FED-04, issue #1932); receivers and connection states
 // implemented (FED-03, issue #1933); failed binaries implemented (FED-06,
-// issue #1935); the rest of P13 to follow.
+// issue #1935); members derived from a Grid topology implemented (P14
+// TOPO-06, issue #2012); the rest of P13 to follow.
 package federated

@@ -54,7 +54,9 @@
 // GET /grid/api/v1/jpds and the /grid/api/v1/topology operations; a peer's
 // status uses the pairing service's stale window as OpenLiveness sets it,
 // and a topology delete reads the repositories linking it through
-// artifacts/api. JPDs also reads pfed's follower JPDs, which the pairing
+// artifacts/api. A topology update gives each federated repository linking
+// it the sites as members, through artifacts/api and the membership
+// service, in the update's transaction (TOPO-06, #2012). JPDs also reads pfed's follower JPDs, which the pairing
 // service adds, moves and removes (TOPO-02, #2008).
 //
 // Module.Binaries supplies failed-binary list/replay/delete and task counts

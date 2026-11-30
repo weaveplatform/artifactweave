@@ -403,7 +403,8 @@ func (s Service) CreateTopology(ctx context.Context, in TopologyInput) (api.Grid
 // list replaces the old one: a site it drops is removed at once when its
 // JPD is reachable, refused while the JPD is Disconnected unless force is
 // set, and then kept as a pending removal. Every update, even one that
-// changes only the name, retries the pending removals.
+// changes only the name, retries the pending removals, and then runs
+// Follow so linked repositories take the stored sites as members.
 func (s Service) UpdateTopology(ctx context.Context, key string, p TopologyPatch, force bool) (api.GridTopology, error) {
 	if err := s.authorize(ctx); err != nil {
 		return api.GridTopology{}, err
@@ -435,6 +436,13 @@ func (s Service) UpdateTopology(ctx context.Context, key string, p TopologyPatch
 		t.Modified = s.now().UTC()
 		if err := s.Store.Platform().PutTopology(ctx, t); err != nil {
 			return fmt.Errorf("store topology %s: %w", key, err)
+		}
+		if s.Follow != nil {
+			// Every update, a name-only one too, may complete pending
+			// removals, so the members follow whatever was stored.
+			if err := s.Follow(ctx, key); err != nil {
+				return err
+			}
 		}
 		out = t
 		return nil

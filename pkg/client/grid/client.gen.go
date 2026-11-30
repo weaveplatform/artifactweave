@@ -791,7 +791,7 @@ type ClientInterface interface {
 
 	// UpdateGridTopologyWithBody Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -800,7 +800,7 @@ type ClientInterface interface {
 
 	// UpdateGridTopology Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -937,7 +937,7 @@ func (c *Client) GetGridTopology(ctx context.Context, key string, reqEditors ...
 
 // UpdateGridTopologyWithBody Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -956,7 +956,7 @@ func (c *Client) UpdateGridTopologyWithBody(ctx context.Context, key string, par
 
 // UpdateGridTopology Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1736,7 +1736,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGridTopologyWithBodyWithResponse Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1745,7 +1745,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGridTopologyWithResponse Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2735,7 +2735,7 @@ func (c *ClientWithResponses) GetGridTopologyWithResponse(ctx context.Context, k
 
 // UpdateGridTopologyWithBodyWithResponse Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2750,7 +2750,7 @@ func (c *ClientWithResponses) UpdateGridTopologyWithBodyWithResponse(ctx context
 
 // UpdateGridTopologyWithResponse Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

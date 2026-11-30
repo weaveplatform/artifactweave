@@ -14,7 +14,10 @@ follower JPDs under `/pfed/api/v1/jpd`. TOPO-04
 ([#2010](https://github.com/weaveplatform/artifactweave/issues/2010)) is implemented: the
 five `/grid/api/v1/topology` operations, the topologies and their site statuses in the
 same `Topology` contract (`GridTopologies`, `GridTopology`, `SiteStatusOf`), and the
-delete guard over repositories' `gridTopologyId`. The rest of the decision below describes
+delete guard over repositories' `gridTopologyId`. TOPO-06
+([#2012](https://github.com/weaveplatform/artifactweave/issues/2012)) is implemented: an
+unknown `gridTopologyId` is refused on save, and a linked federated repository takes its
+members from the topology's sites and follows their changes. The rest of the decision below describes
 intended behavior; its generated API stubs and storage models do not implement it.
 P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
 interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
@@ -154,8 +157,33 @@ the Pro implementation is closed, so the exact rules are **[I]**). A topology st
 linked by a repository cannot be deleted (409). TOPO-04 stores `gridTopologyId` on every
 repository class, as the XSD holds it, and reads it back for local and federated
 repositories only (research 40 §2); the federation module reads the links through
-`artifacts/api`. Deriving members from the topology and refusing an unknown id on save
-are TOPO-06. JFrog's external Grid service notifies
+`artifacts/api`. The rules TOPO-06 applies, each **[I]** since the Pro implementation is
+closed (listed on #216):
+
+- A `gridTopologyId` that names no topology of this instance is refused on save with 400
+  `Grid topology '<id>' does not exist`, on a repository of any class, since every class
+  stores the link.
+- A linked federated repository's members are the topology's sites other than this
+  instance, each `<site base URL>/artifactory/<repository key>` under 0022's member rules,
+  plus this instance's own member. The topology replaces the members a request lists: a
+  listed member at a site's base keeps its `mode` and `enabled`, and this instance's own
+  entry keeps its flags, so pausing a member survives; any other listed member is dropped.
+  A site in Pending Removal is no member, nor is a site whose JPD was unpaired since. A site
+  that cannot be a member under 0022 (a JPD not paired for `federated-repo`) refuses the
+  save with 0022's message.
+- A topology update gives every federated repository linking it the new members in the
+  update's own transaction and queues configSync to them, as a member list changed through
+  the repositories API is; a member it drops is forgotten by the stream engine. A site a
+  linked repository cannot take refuses the update (400) with the repository named.
+  Membership is not re-derived when a JPD's status changes, only when the topology does.
+- The configuration sent to members leaves `gridTopologyId` out. Each instance is its own
+  Grid, so the link names the sender's topology only; a member that stored it would hold an
+  id its own Grid does not know. Members receive the derived member list, and the instance
+  holding the topology keeps it in step.
+- Unlinking (`"gridTopologyId": ""`) keeps the members the topology made, as an explicit
+  list.
+
+JFrog's external Grid service notifies
 Artifactory of topology changes through the internal-scope
 `POST /api/federation/grid/topology/events` (`FederatedRepoResource.java:1057`,
 `INTERNAL_SCOPE_GRID_TOPOLOGY_CHANGE`); artifactweave's Grid runs in-process, so that
