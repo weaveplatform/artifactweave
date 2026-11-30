@@ -333,7 +333,7 @@ Paths are under `/artifactory/api/`. Line numbers are the `@Path` lines in
 | `POST federation/queue/remaining`, `PUT .../queue/stop`, `PUT .../queue/deregister`, `POST .../queue/reset`, `GET .../queue/state`, `PUT .../queue/state/{state}` | `:715`, `:728`, `:747`, `:768`, `:868`, `:881` | no | Deviation (FED-05) | 404; the outbox replaces RTFS's queues |
 | `GET federation/tenant/move/status`, `PUT federation/snapshotFederatedRepos`, `GET federation/migration/status/verbose` | `:786`, `:986`, `:998` | no | Deviation (FED-05) | 404 |
 | `PUT`/`GET federation/binaries/rtfs` | `FederatedBinaryTasksResource.java:156`, `:182` | no | Deviation (FED-05) | 404 |
-| `POST federation/grid/topology/events` | `FederatedRepoResource.java:1057` | no | Deviation (FED-05) | 404 in P13; grid topology is P14 ([0025](decisions/0025-platform-federation-and-topology.md)) |
+| `POST federation/grid/topology/events` | `FederatedRepoResource.java:1057` | no | Deviation (FED-05) | 404: an internal-scope callback from JFrog's external Grid service; P14 serves Grid in-process, so it has no caller (DV-210, [0025](decisions/0025-platform-federation-and-topology.md)) |
 | `GET v1/service_trust/pairings/{usecase}` | `ServiceTrustResource.java:115` | no | P13 PEER-02 | `[{"base_url"}]` |
 | `POST`, `PUT`, `DELETE v1/service_trust/pairing/{usecase}` | `:125`, `:159`, `:136` | yes | P13 PEER-02 | Use cases `federated-repo/*` and `federated-repo/r` |
 | `DELETE v1/service_trust/revoke/{usecase}` | `:148` | no | P13 PEER-02 | |
