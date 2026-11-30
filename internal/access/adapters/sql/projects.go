@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -61,8 +62,21 @@ func (p projectStore) Create(ctx context.Context, v model.Project) error {
 			"create project "+v.Key,
 			dialect.Insert("projects", append(dialect.OpsCols(projectCols), "incarnation", "policy_revision")),
 			append(args, a.Incarnation, a.Revision)...)
-		return err
+		if err != nil {
+			return err
+		}
+		return p.s.changed(ctx, api.IdentityProjects, v.Key, false)
 	})
+}
+
+// scopeChanged reports a change to a role, an environment or a member: a
+// change to its project, or for a global role or environment a change to an
+// entity of its own (api.IdentityEnvironments).
+func (p projectStore) scopeChanged(ctx context.Context, projectKey, globalKey string, deleted bool) error {
+	if projectKey != "" {
+		return p.s.changed(ctx, api.IdentityProjects, projectKey, false)
+	}
+	return p.s.changed(ctx, api.IdentityEnvironments, globalKey, deleted)
 }
 
 func (p projectStore) Get(ctx context.Context, key string) (model.Project, error) {
@@ -86,6 +100,9 @@ func (p projectStore) Update(ctx context.Context, v model.Project) error {
 			"UPDATE projects SET display_name = ?, description = ?, "+
 				"storage_quota_bytes = ?, soft_limit = ?, quota_email = ?, admin_privileges = ?, policy_revision = ? WHERE key = ?",
 			append(args[1:], port.NewProjectAuthority().Revision, v.Key)...); err != nil {
+			return err
+		}
+		if err := p.s.changed(ctx, api.IdentityProjects, v.Key, false); err != nil {
 			return err
 		}
 		return p.s.storageChanged(ctx, v.Key)
@@ -123,7 +140,7 @@ func (p projectStore) Delete(ctx context.Context, key string) error {
 				return err
 			}
 		}
-		return nil
+		return p.s.changed(ctx, api.IdentityProjects, key, true)
 	})
 }
 
@@ -203,6 +220,9 @@ func (p projectStore) PutRole(ctx context.Context, r model.Role) error {
 		if err != nil {
 			return err
 		}
+		if err := p.scopeChanged(ctx, r.ProjectKey, api.GlobalRoleKey(r.Name), false); err != nil {
+			return err
+		}
 		return p.rotatePolicy(ctx, r.ProjectKey)
 	})
 }
@@ -245,6 +265,9 @@ func (p projectStore) DeleteRole(ctx context.Context, projectKey, name string) e
 			"DELETE FROM roles WHERE project_key = ? AND name = ?", projectKey, name); err != nil {
 			return err
 		}
+		if err := p.scopeChanged(ctx, projectKey, api.GlobalRoleKey(name), true); err != nil {
+			return err
+		}
 		return p.rotatePolicy(ctx, projectKey)
 	})
 }
@@ -257,6 +280,9 @@ func (p projectStore) CreateEnvironment(ctx context.Context, e model.Environment
 		_, err := p.s.Exec(ctx, "create environment "+e.Name,
 			dialect.Insert("environments", []string{"name", "project_key"}), e.Name, e.ProjectKey)
 		if err != nil {
+			return err
+		}
+		if err := p.scopeChanged(ctx, e.ProjectKey, api.EnvironmentKey(e.Name), false); err != nil {
 			return err
 		}
 		return p.rotatePolicy(ctx, e.ProjectKey)
@@ -301,6 +327,14 @@ func (p projectStore) RenameEnvironment(ctx context.Context, projectKey, from, t
 		if from == to {
 			return nil
 		}
+		if projectKey == "" {
+			if err := p.scopeChanged(ctx, "", api.EnvironmentKey(from), true); err != nil {
+				return err
+			}
+		}
+		if err := p.scopeChanged(ctx, projectKey, api.EnvironmentKey(to), false); err != nil {
+			return err
+		}
 		roles, err := p.roles(ctx, "SELECT "+roleCols+" FROM roles WHERE environments IS NOT NULL")
 		if err != nil {
 			return err
@@ -314,6 +348,9 @@ func (p projectStore) RenameEnvironment(ctx context.Context, projectKey, from, t
 				if _, err := p.s.Exec(ctx, "rename environment in role "+r.Name,
 					"UPDATE roles SET environments = ? WHERE project_key = ? AND name = ?",
 					envs, r.ProjectKey, r.Name); err != nil {
+					return err
+				}
+				if err := p.scopeChanged(ctx, r.ProjectKey, api.GlobalRoleKey(r.Name), false); err != nil {
 					return err
 				}
 				if err := p.rotatePolicy(ctx, r.ProjectKey); err != nil {
@@ -365,6 +402,9 @@ func (p projectStore) DeleteEnvironment(ctx context.Context, projectKey, name st
 			"DELETE FROM environments WHERE name = ? AND project_key = ?", name, projectKey); err != nil {
 			return err
 		}
+		if err := p.scopeChanged(ctx, projectKey, api.EnvironmentKey(name), true); err != nil {
+			return err
+		}
 		return p.rotatePolicy(ctx, projectKey)
 	})
 }
@@ -405,6 +445,9 @@ func (p projectStore) PutMember(ctx context.Context, m model.ProjectMember) erro
 			roles,
 		)
 		if err != nil {
+			return err
+		}
+		if err := p.s.changed(ctx, api.IdentityProjects, m.ProjectKey, false); err != nil {
 			return err
 		}
 		return p.rotatePolicy(ctx, m.ProjectKey)
@@ -455,6 +498,9 @@ func (p projectStore) DeleteMember(
 			typ,
 			name,
 		); err != nil {
+			return err
+		}
+		if err := p.s.changed(ctx, api.IdentityProjects, projectKey, false); err != nil {
 			return err
 		}
 		return p.rotatePolicy(ctx, projectKey)

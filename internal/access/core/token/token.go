@@ -95,6 +95,11 @@ type Service struct {
 
 	mu   sync.Mutex
 	keys keyset
+
+	// hooksMu guards rotated, the OnRotate callbacks; apart from mu so a
+	// callback that verifies or issues a token cannot deadlock a rotation.
+	hooksMu sync.Mutex
+	rotated []func(context.Context)
 }
 
 // New returns a Service. The instance identity must exist: the issuer is
@@ -449,21 +454,28 @@ func (s *Service) verifyJWT(
 	if p.header.Alg != algRS256 {
 		return model.Token{}, fmt.Errorf("%w: algorithm %q", authn.ErrInvalidToken, p.header.Alg)
 	}
-	key, err := s.publicKey(ctx, p.header.Kid)
+	var c claims
+	if err := json.Unmarshal(p.payload, &c); err != nil {
+		return model.Token{}, errMalformed
+	}
+	// The claims are not trusted yet: iss only chooses which peer's key
+	// must have signed them, which the signature check then holds.
+	key, origin, err := s.verifyingKey(ctx, p.header.Kid, c.Iss)
 	if err != nil {
 		return model.Token{}, err
 	}
 	if !p.verify(key) {
 		return model.Token{}, fmt.Errorf("%w: signature", authn.ErrInvalidToken)
 	}
-	var c claims
-	if err := json.Unmarshal(p.payload, &c); err != nil {
-		return model.Token{}, errMalformed
-	}
 	if !allowExpired && c.Exp != 0 && !s.now().Before(time.Unix(c.Exp, 0)) {
 		return model.Token{}, fmt.Errorf("%w: expired", authn.ErrInvalidToken)
 	}
 	if c.Registry != nil {
+		if origin != "" {
+			// A registry token has no record, and a peer key verifies only
+			// tokens whose record came from that peer.
+			return model.Token{}, fmt.Errorf("%w: a peer's registry token", authn.ErrInvalidToken)
+		}
 		return s.registryRecord(ctx, c, allowExpired)
 	}
 	rec, err := s.st.Tokens().Get(ctx, c.Jti)
@@ -476,7 +488,31 @@ func (s *Service) verifyJWT(
 	if rec.Subject != c.Sub {
 		return model.Token{}, fmt.Errorf("%w: subject", authn.ErrInvalidToken)
 	}
+	// Both ways: a peer key never vouches for a record issued here or by
+	// another peer, and this instance's keys never vouch for a peer's.
+	if rec.Origin != origin {
+		return model.Token{}, fmt.Errorf("%w: origin", authn.ErrInvalidToken)
+	}
 	return rec, nil
+}
+
+// verifyingKey returns the key that must have signed a JWT with kid and
+// issuer iss, and the instance that key came from: "" for this instance's
+// own keys, otherwise the peer whose imported key it is.
+func (s *Service) verifyingKey(ctx context.Context, kid, iss string) (*rsa.PublicKey, string, error) {
+	key, err := s.publicKey(ctx, kid)
+	if err == nil || !errors.Is(err, authn.ErrInvalidToken) {
+		return key, "", err
+	}
+	peer := peerOfIssuer(iss)
+	if peer == "" || iss == s.issuer {
+		return nil, "", err
+	}
+	key, err = s.peerKey(ctx, peer, kid)
+	if err != nil {
+		return nil, "", err
+	}
+	return key, peer, nil
 }
 
 // registryRecord is the record a verified registry token stands for: no

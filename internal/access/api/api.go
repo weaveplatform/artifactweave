@@ -10,6 +10,7 @@ type API struct {
 	Authenticator   Authenticator
 	Authorizer      Authorizer
 	Tokens          Tokens
+	TokenKeys       TokenKeys
 	NativeLogin     NativeLogin
 	Keys            Keys
 	Identity        Identity
@@ -20,5 +21,6 @@ type API struct {
 	LDAP            LDAPSettings
 	LDAPGroups      LDAPGroupSettings
 	Security        SecurityPolicies
+	IdentityApplier IdentityApplier
 	Settings        Settings
 }

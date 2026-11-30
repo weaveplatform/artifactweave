@@ -95,7 +95,8 @@
 // (issues 1056 to 1062), and issue 1098 merged the composite contract, the
 // composite SQL suites and the openers here. P9d's final qualification added
 // the transaction across two modules' stores, which epic STO (issue 939)
-// asks for.
+// asks for. P14 AFED-01 (#2003) added the identity feed case
+// (identity_feed.go) and SetIdentityFeed to Store.
 //
 // # Testing
 //

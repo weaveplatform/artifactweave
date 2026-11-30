@@ -21,6 +21,9 @@
 //     instance id and a use case; for Describe, a verified peer's record
 //     and this instance's release version.
 //   - For Probe, the peer records and the StatusRemote transport (Prober).
+//   - For access-federation, the access module's token keys (TokenKeys);
+//     for ShareTokenKeys, the KeyRemote transport; for ReceiveTokenKeys, a
+//     verified peer's record and its keys.
 //   - The store (peers, pairing nonces, outbox cursors, instance identity),
 //     the Remote transport, the administrator check, a clock and a random
 //     source.
@@ -36,9 +39,14 @@
 //   - Describe's PeerStatus, the peer API's GET /status answer; Probe's
 //     liveness on each peer record: status, last-seen time and clock skew
 //     (#1949).
+//   - For access-federation, each side's token keys imported on the other,
+//     re-shared to every access-federation peer by ShareTokenKeys and
+//     dropped with the use case.
 //   - Refusal, 7.x's trust or state error, which the endpoints answer with
-//     400 after 7.x's message pattern; ErrInvalidRequest and
-//     ErrNonceRefused for the peer API's 400 and 403.
+//     400 after 7.x's message pattern; ErrInvalidRequest, ErrMinorVersion,
+//     ErrInvalidTokenKeys and ErrNonceRefused for the peer API's 400 and
+//     403, and ErrNotAccessPeer for a key share from a peer without
+//     access-federation.
 //
 // # Invariants
 //
@@ -53,8 +61,13 @@
 //     refuses the issuer's answer tells it to drop the record.
 //   - An unredeemed token is never cancelled; it expires, and Prune clears
 //     the expired nonces.
-//   - P13 issues and accepts federated-repo/* and federated-repo/r only
-//     (model.PairingFor); the handlers answer the other use cases.
+//   - federated-repo/*, federated-repo/r, platform-federation and
+//     access-federation are paired (model.PairingFor); the handlers answer
+//     the other use cases. The last two need peer protocol 1.1
+//     (UseCase.MinProtocolMinor): an older redeemer is refused before its
+//     nonce is spent, an older issuer's answer before any trust is kept.
+//   - An access-federation pairing exists on a side only with the other's
+//     token keys imported in the same transaction, and goes with them.
 //   - A peer is seen only when its signed status answer verifies, or, for
 //     a peer this instance cannot reach (model.DeliveryPulled), when its
 //     own status read does; UNAUTHORIZED, once recorded, lasts until an
@@ -78,10 +91,13 @@
 //     docs/implementation/plan.md#p13-peer-trust-and-federated-repositories.
 //   - https://github.com/weaveplatform/artifactweave/issues/1926
 //   - https://github.com/weaveplatform/artifactweave/issues/1949 (liveness).
+//   - https://github.com/weaveplatform/artifactweave/issues/2004
+//     (access-federation and platform-federation, token keys).
 //
 // # Status
 //
-// Implemented P13 (PEER-02); liveness P13 (#1949).
+// Implemented P13 (PEER-02); liveness P13 (#1949); access-federation and
+// platform-federation pairing with token key sharing P14 (AFED-02, #2004).
 //
 // # Testing
 //
@@ -103,4 +119,9 @@
 //     TestUnitProbePulledPeer, TestUnitDescribe, TestUnitProbeIntervals and
 //     TestUnitProbeStoreFaults cover peers that pull, the status answer, the
 //     intervals and store faults.
+//   - token_keys_test.go: TestUnitPairAccessFederationSharesKeys exchanges
+//     and drops keys; TestUnitAccessFederationRefusals refuses 1.0 peers
+//     on either side with the nonce unspent, missing or refused keys and an
+//     instance without a token service; TestUnitShareTokenKeys re-shares to
+//     pushed access-federation peers only and receives from them only.
 package pairing

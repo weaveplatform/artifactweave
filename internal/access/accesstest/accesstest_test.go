@@ -408,6 +408,32 @@ func TestUnitVerify(t *testing.T) {
 	}
 }
 
+// TestUnitRotateTokenKeys: a rotation adds a shared key, runs the rotation
+// callbacks, and a token the old key signed still verifies.
+func TestUnitRotateTokenKeys(t *testing.T) {
+	ctx := t.Context()
+	k := accesstest.New(t, accesstest.WithTokens())
+	issued, err := k.API().Tokens.Issue(ctx, accessapi.TokenRequest{Username: "ann"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotations := 0
+	k.API().TokenKeys.OnRotate(func(context.Context) { rotations++ })
+	if err := k.RotateTokenKeys(ctx); err != nil || rotations != 1 {
+		t.Fatalf("RotateTokenKeys = %v; %d callbacks", err, rotations)
+	}
+	if keys, err := k.API().TokenKeys.Shared(ctx); err != nil || len(keys) != 2 {
+		t.Errorf("Shared after a rotation = %d keys, %v; want 2", len(keys), err)
+	}
+	if _, err := k.Verify(ctx, issued.AccessToken); err != nil {
+		t.Errorf("a token the old key signed: %v", err)
+	}
+	msg := fatalOf(t, func(tb testing.TB) { _ = accesstest.New(tb).RotateTokenKeys(ctx) })
+	if msg != "accesstest: RotateTokenKeys needs a kit built with WithTokens" {
+		t.Errorf("RotateTokenKeys without WithTokens: fatal %q", msg)
+	}
+}
+
 // WithTokenVerifier's verifier answers the authenticator's token checks, with
 // or without the token service, and the authenticator resolves the record as
 // app's does: a transient user who is not stored joins the store's auto-join

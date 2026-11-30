@@ -523,6 +523,8 @@ func testTokens(t *testing.T, s port.Store) {
 			Identity: kernel.IdentityTransient,
 		},
 		{ID: "t00", Subject: "jfac@01abc/users/bob", Identity: kernel.IdentitySynthetic},
+		// A record from an Access Federation source keeps its origin.
+		{ID: "t000", Subject: "jfac@02def/users/bob", Origin: "jfrt@02def"},
 	}
 	for _, b := range bare {
 		storekit.Must(t, ts.Create(ctx, b))
@@ -564,7 +566,7 @@ func testTokens(t *testing.T, s port.Store) {
 		2,
 		func(p kernel.Page) ([]model.Token, string, error) { return ts.List(ctx, port.TokenFilter{}, p) },
 	)
-	storekit.Same(t, "List order", []string{"t0", "t00", "t1", "t2", "t3", "t4"}, tokenIDs(all))
+	storekit.Same(t, "List order", []string{"t0", "t00", "t000", "t1", "t2", "t3", "t4"}, tokenIDs(all))
 	mine := storekit.Pages(t, 1, func(p kernel.Page) ([]model.Token, string, error) {
 		return ts.List(ctx, port.TokenFilter{Subject: sub}, p)
 	})
@@ -621,7 +623,7 @@ func testTokens(t *testing.T, s port.Store) {
 		10,
 		func(p kernel.Page) ([]model.Token, string, error) { return ts.List(ctx, port.TokenFilter{}, p) },
 	)
-	storekit.Same(t, "after DeleteExpired", []string{"t0", "t00", "t3", "t4"}, tokenIDs(rest))
+	storekit.Same(t, "after DeleteExpired", []string{"t0", "t00", "t000", "t3", "t4"}, tokenIDs(rest))
 
 	storekit.Must(t, ts.Delete(ctx, "t3"))
 	_, err = ts.Get(ctx, "t3")
