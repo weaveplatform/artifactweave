@@ -298,9 +298,9 @@ coverage.
 The core native job builds selected client images while installing its pinned
 tools, then waits for a successful build result before starting acceptance. This
 prevents early scenarios such as VS Code from consuming their ten-minute image
-readiness limit while their images are still queued. Image readiness, compilation
-and acceptance share the existing 45-minute wrapper deadline; the Go suite keeps
-its 35-minute timeout. Build failures abort before acceptance starts, and test
+readiness limit while their images are still queued. Image readiness has its own
+45-minute deadline; compilation and acceptance then share a 55-minute wrapper
+deadline, and the Go suite has a 45-minute timeout. Build failures abort before acceptance starts, and test
 failures remain blocking. The result file stays on tmpfs so disk exhaustion cannot
 hide an image-build failure.
 
@@ -623,13 +623,16 @@ second rename with "Access is denied", and that test binary fails
 
 ## Acceptance budget
 
-The full Linux native-client acceptance job has a **55-minute** deadline,
-including setup, client images, native scenarios and coverage upload; its Go
-acceptance test has a **35-minute** watchdog within a **45-minute** wrapper
-that also covers compilation and client image readiness. The November 3 manual
-and release qualification runs reached the former 30-minute watchdog while
-still progressing through late scenarios; the extra five minutes provides
-additional headroom for the observed variance. All scenarios and failure checks
+The full Linux native-client acceptance job has a **110-minute** deadline,
+including setup, client images, native scenarios and coverage upload. Client
+image readiness has its own **45-minute** watchdog. The Go acceptance test then
+has a **45-minute** timeout within a **55-minute** wrapper that also covers
+compilation. The November 3 manual and release qualification runs reached the
+former 30-minute watchdog while still progressing through late scenarios. The
+P13 merged-main run [46344224411](https://github.com/weaveplatform/artifactweave/actions/runs/46344224411)
+passed all 611 scenarios in 32m21s, then reached the former 35-minute timeout in
+a later test. Recent green runs had already used 1764–2034s of its 2100s, so the
+budget rose by ten minutes ([#1995](https://github.com/weaveplatform/artifactweave/issues/1995)). All scenarios and failure checks
 remain required. Selected format runs use the default 15-minute Go watchdog. The separate required NuGet job has a 15-minute job
 deadline. The full-run core filter is
 `~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes`; NuGet uses
@@ -2000,7 +2003,7 @@ UX-01 adds required pinned Ivy, direct Gradle and sbt
 resolution through local, remote, virtual and one-node federated repositories.
 The Gradle/sbt scenarios also publish natively to writable classes. Full runs
 place these 13 scenarios in the required `acceptance-jvm` partition so they do
-not consume the core suite's existing 35-minute test budget. These smoke
+not consume the core suite's 45-minute test budget. These smoke
 recipes do not complete P28's broader client/workflow qualification; the JFrog
 Gradle wrapper keeps its informational lane. See the
 [operations guide](../operations/maven-remote-repositories.md) for the implemented

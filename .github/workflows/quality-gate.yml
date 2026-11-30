@@ -562,10 +562,11 @@ jobs:
     # Exercise Docker 29's containerd image store during ubuntu-latest's
     # mixed 24.04/26.04 rollout, including single-image build-info proof.
     runs-on: ubuntu-26.04
-    # Image readiness and acceptance each have a bounded 45m watchdog. The
-    # latter includes compilation outside Go's 35m timer. Reserve another 10m
-    # for setup, the remaining native checks and coverage upload.
-    timeout-minutes: 100
+    # Image readiness has a bounded 45m watchdog and acceptance a 55m one; the
+    # latter includes compilation outside Go's 45m timer. Reserve another 10m
+    # for setup, the remaining native checks and coverage upload. The suite
+    # reached 35m on merged main with every scenario passing (#1995).
+    timeout-minutes: 110
     env:
       # Image extraction can exhaust the runner disk. Keep the build result
       # on tmpfs so the acceptance monitor can still report that failure.
@@ -848,9 +849,9 @@ jobs:
               images_done=1
             fi
             if (( images_done )) && [[ -z "$accept_pid" ]]; then
-              deadline=$((SECONDS + 2700))
+              deadline=$((SECONDS + 3300))
               if [ "$PROFILE" = full ]; then
-                setsid make accept ACCEPT_TIMEOUT=35m &
+                setsid make accept ACCEPT_TIMEOUT=45m &
               else
                 setsid make accept ACCEPT_RUN='^TestAccFeatures\z' &
               fi
