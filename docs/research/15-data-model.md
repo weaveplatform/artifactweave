@@ -724,7 +724,7 @@ timestamps are UTC; identifiers are the wire identities above.
 | `archived_items` | `id PK, namespace, repo_key, path, name, sha256, sha512, sha1, md5, size, package_type, package_name, package_version, policy_key, execution_id, archived_at, expires_at` | item metadata, properties, statistics | AQL items-domain columns for `retention/search`; indexes as on `items` |
 | `access_federation_targets` | `name PK, peer_id, active, created_at` | entities, filters | |
 | `platform_federations` | `id PK, name, description` | connection groups, entities | |
-| `topologies` | `key PK, name, description, created_at, modified_at` | | `topology_sites (topology_key, peer_id, site_name)` |
+| `topologies` | `key PK, name, description, created_at, modified_at` | | `topology_sites (topology_key, peer_id, site_name, pending_removal)` |
 | `workers` | `key PK, action, enabled, debug, shared, project_key, program_hash, failures, blocked_until, created_at, updated_at` | source, filter criteria | |
 | `worker_state` | `worker_key, key, value`; PK `(worker_key, key)` | | |
 | `worker_secrets` | `worker_key, name, value (sealed)`; PK `(worker_key, name)` | | |

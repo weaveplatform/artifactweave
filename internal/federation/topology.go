@@ -2,8 +2,10 @@ package federation
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/topology"
@@ -27,7 +29,29 @@ func (m *Module) newJPDs() *topology.Service {
 		},
 		StaleAfter: m.staleAfter,
 		Authorize:  d.pairingAdministrator,
+		Linked:     d.linkedRepositories,
 	}
+}
+
+// linkedRepositories returns the keys of the repositories whose
+// gridTopologyId is key, read through artifacts/api, the owner of
+// repository configuration (decision 0044). Without that contract no
+// repository can link a topology.
+func (d Deps) linkedRepositories(ctx context.Context, key string) ([]string, error) {
+	if d.Repositories == nil {
+		return nil, nil
+	}
+	all, err := d.Repositories.List(ctx, artifactsapi.RepoFilter{})
+	if err != nil {
+		return nil, fmt.Errorf("list repositories: %w", err)
+	}
+	var out []string
+	for _, c := range all {
+		if c.GridTopologyID == key {
+			out = append(out, c.Key)
+		}
+	}
+	return out, nil
 }
 
 // staleAfter is the pairing service's stale window (Pairing), read when a

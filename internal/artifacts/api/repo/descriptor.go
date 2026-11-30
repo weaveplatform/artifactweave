@@ -35,9 +35,10 @@ const HTTPRepoDescriptorClass = "org.artifactory.descriptor.repo.HttpRepoDescrip
 // are unordered, so no client depends on it.
 //
 // What artifactweave does not hold is left out, as 7.x leaves out a null:
-// gridTopologyId, p2OriginalUrl, the PyPI context paths, the Ansible
-// authUrl. A string artifactweave holds empty is left out too, though 7.x
-// may hold "" for some [I].
+// p2OriginalUrl, the PyPI context paths, the Ansible authUrl. A string
+// artifactweave holds empty is left out too, though 7.x may hold "" for
+// some [I]; gridTopologyId, a RepoBaseDescriptor field, is written only
+// when a link is set, and its place among the base fields is inferred [I].
 type RemoteDescriptor struct {
 	Class string `json:"@class"`
 	Key   string `json:"key"`
@@ -61,6 +62,7 @@ type RemoteDescriptor struct {
 	Notes                        string           `json:"notes,omitempty"`
 	IncludesPattern              string           `json:"includesPattern"`
 	ExcludesPattern              string           `json:"excludesPattern,omitempty"`
+	GridTopologyID               string           `json:"gridTopologyId,omitempty"`
 	DockerAPIVersion             DockerAPIVersion `json:"dockerApiVersion"`
 	ForceNugetAuthentication     bool             `json:"forceNugetAuthentication"`
 	ForceConanAuthentication     bool             `json:"forceConanAuthentication"`
@@ -276,6 +278,7 @@ func Descriptor(c Config) RemoteDescriptor {
 		Type:                         PackageTypeName(string(t)),
 		Description:                  c.Description,
 		Notes:                        c.Notes,
+		GridTopologyID:               c.GridTopologyID,
 		IncludesPattern:              DefaultIncludesPattern,
 		DockerAPIVersion:             DockerV2,
 		ForceNugetAuthentication:     t == NuGet && boolOr(c.ForceNugetAuthentication, false),
