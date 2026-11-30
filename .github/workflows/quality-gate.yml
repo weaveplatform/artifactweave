@@ -302,7 +302,8 @@ jobs:
     runs-on: ubuntu-latest
     # Full coverage compilation and the growing SQL/server acceptance matrix
     # need headroom; each Go test package still has its own 15-minute deadline.
-    timeout-minutes: 40
+    # 40 minutes cancelled passing runs on slower runners (#2030).
+    timeout-minutes: 60
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
