@@ -1611,7 +1611,7 @@ func pairingAPIs(cfg RouterConfig) (federationhttp.ServiceTrustAPI, federationpe
 	if cfg.Federation != nil {
 		if svc, err := cfg.Federation.Pairing(cfg.PeerRemote); err == nil {
 			serviceTrust.Pairing, serviceTrust.Authorize = svc, svc.Authorize
-			pairServer.Pairing = svc
+			pairServer.Pairing, pairServer.Keys = svc, svc
 			statusServer = federationpeer.StatusServer{Status: svc, Version: buildinfo.Version()}
 		}
 	}
@@ -1648,6 +1648,18 @@ func (s peerService) CancelPairing(
 		return s.UnimplementedStrict.CancelPairing(ctx, req) //nolint:wrapcheck // the generated 501
 	}
 	return s.pair.CancelPairing(ctx, req) //nolint:wrapcheck // as RedeemPairing
+}
+
+// ShareTokenKeys replaces an access-federation peer's imported token keys
+// (AFED-02); without a pairing service it keeps the 501 stub.
+func (s peerService) ShareTokenKeys(
+	ctx context.Context,
+	req peergen.ShareTokenKeysRequestObject,
+) (peergen.ShareTokenKeysResponseObject, error) {
+	if s.pair.Keys == nil {
+		return s.UnimplementedStrict.ShareTokenKeys(ctx, req) //nolint:wrapcheck // the generated 501
+	}
+	return s.pair.ShareTokenKeys(ctx, req) //nolint:wrapcheck // as RedeemPairing
 }
 
 // PutRepositoryConfiguration applies a member's federated repository

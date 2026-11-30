@@ -13,7 +13,9 @@ import (
 	"strings"
 	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	corepeer "github.com/weaveplatform/artifactweave/internal/federation/core/peer"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
@@ -50,6 +52,16 @@ var (
 	// ErrNonceRefused is 403: the nonce is unknown, expired, or was
 	// redeemed by another instance or with another key.
 	ErrNonceRefused = fmt.Errorf("pairing nonce refused: %w", kernel.ErrForbidden)
+	// ErrMinorVersion is 400: the redeemer speaks a minor version of the
+	// protocol below the one the nonce's use case needs
+	// (model.UseCase.MinProtocolMinor), so it cannot complete the pairing.
+	ErrMinorVersion = fmt.Errorf("pairing needs a later protocol minor version: %w", kernel.ErrInvalid)
+	// ErrInvalidTokenKeys is 400: token keys this instance cannot import,
+	// or none where access-federation needs them.
+	ErrInvalidTokenKeys = fmt.Errorf("invalid token keys: %w", kernel.ErrInvalid)
+	// ErrNotAccessPeer is 403: token keys from a peer that does not hold
+	// access-federation with this instance.
+	ErrNotAccessPeer = fmt.Errorf("the peer does not hold access-federation: %w", kernel.ErrForbidden)
 )
 
 // Refusal is a trust or state error, 7.x's ServiceTrustException: the
@@ -78,29 +90,52 @@ const (
 	reasonUsed         = "The pairing token was already used"
 	reasonNotIssuer    = "The issuing instance does not hold the key the pairing token names"
 	reasonVersion      = "The issuing instance speaks peer protocol %s, not %d.x"
+	reasonMinor        = "The issuing instance speaks peer protocol %s, which cannot pair %s"
+	reasonTokenKeys    = "The issuing instance did not share valid token keys"
 	reasonUnverified   = "The issuing instance's answer is not signed with its key"
 	defaultStaleAfter  = 10 * time.Minute
-	protocolMinor      = 0
 )
 
 // Request is the redeeming instance's identity, sent to the issuer with
-// the token's nonce (the peer API's PairRequest).
+// the token's nonce (the peer API's PairRequest). TokenKeys are the
+// redeemer's public token keys, sent for access-federation only.
 type Request struct {
 	Nonce           string
 	InstanceID      string
 	BaseURL         string
 	PublicKey       ed25519.PublicKey
 	ProtocolVersion string
+	TokenKeys       []accessapi.TokenKey
 }
 
 // Answer is the issuer's identity, returned to the redeemer (the peer
-// API's PairResponse).
+// API's PairResponse). TokenKeys are the issuer's public token keys, set
+// for access-federation only.
 type Answer struct {
 	InstanceID      string
 	BaseURL         string
 	PublicKey       ed25519.PublicKey
 	ProtocolVersion string
 	UseCase         model.UseCase
+	TokenKeys       []accessapi.TokenKey
+}
+
+// TokenKeys is the access module's token key sharing as pairing uses it
+// (accessapi.TokenKeys): access-federation pairing exchanges both
+// instances' public token keys inside the signed pairing call, and
+// cancelling it drops the peer's (decision 0025, Constraints).
+type TokenKeys interface {
+	Shared(ctx context.Context) ([]accessapi.TokenKey, error)
+	Import(ctx context.Context, peer string, keys []accessapi.TokenKey) error
+	Drop(ctx context.Context, peer string) error
+}
+
+// KeyRemote sends this instance's token keys to an access-federation peer
+// over the signed peer API (PUT /token-keys), after a rotation or a
+// restart. The peer adapter implements it with the signing client; its
+// errors are those of Remote.
+type KeyRemote interface {
+	ShareTokenKeys(ctx context.Context, peer model.Peer, keys []accessapi.TokenKey) error
 }
 
 // Remote makes pairing's two calls to another instance over the signed
@@ -142,6 +177,12 @@ type Service struct {
 	StaleAfter time.Duration
 	// Prober reads peers' status for Probe; nil probes nothing.
 	Prober StatusRemote
+	// Keys exchanges token keys for access-federation; nil refuses to
+	// pair it, as an instance without a token service has none to share.
+	Keys TokenKeys
+	// KeyRemote sends token keys to peers for ShareTokenKeys; nil sends
+	// none.
+	KeyRemote KeyRemote
 }
 
 func (s Service) now() time.Time {
@@ -173,8 +214,21 @@ func (s Service) identity(ctx context.Context) (instance.InstanceIdentity, error
 	return id, nil
 }
 
-// Version is a protocol version as the peer API writes it, <major>.<minor>.
-func Version(major int) string { return strconv.Itoa(major) + "." + strconv.Itoa(protocolMinor) }
+// Version is a protocol version as the peer API writes it, <major>.<minor>,
+// with this build's minor version (corepeer.CurrentVersion).
+func Version(major int) string {
+	return strconv.Itoa(major) + "." + strconv.Itoa(corepeer.CurrentVersion.Minor)
+}
+
+// minor is the minor of a <major>.<minor> protocol version, or -1 when it
+// does not parse.
+func minor(version string) int {
+	v, err := corepeer.ParseVersion(version)
+	if err != nil {
+		return -1
+	}
+	return v.Minor
+}
 
 // Major parses the major of a <major>.<minor> protocol version.
 func Major(version string) (int, bool) {
@@ -297,10 +351,18 @@ func (s Service) redeem(
 	if s.Remote == nil {
 		return fmt.Errorf("pairing transport unavailable: %w", kernel.ErrStore)
 	}
-	ans, err := s.Remote.Pair(ctx, tok.BaseURL, Request{
+	req := Request{
 		Nonce: tok.Nonce, InstanceID: id.InstanceID, BaseURL: PeerBaseURL(self),
 		PublicKey: id.PublicKey, ProtocolVersion: Version(id.ProtocolVersion),
-	})
+	}
+	if tok.UseCase == model.UseAccessFederation {
+		keys, err := s.sharedKeys(ctx)
+		if err != nil {
+			return err
+		}
+		req.TokenKeys = keys
+	}
+	ans, err := s.Remote.Pair(ctx, tok.BaseURL, req)
 	var status *StatusError
 	switch {
 	case errors.Is(err, ErrUnreachable):
@@ -325,9 +387,56 @@ func (s Service) redeem(
 	}
 	issuer.ProtocolVersion, _ = Major(ans.ProtocolVersion)
 	issuer.ReceivesFederationOnly = tok.UseCase == model.UseFederatedRepoRead
-	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // fn wraps its own errors
-		return s.grant(ctx, issuer, tok.UseCase, now)
+	err = s.Store.Tx(ctx, func(ctx context.Context) error {
+		if err := s.grant(ctx, issuer, tok.UseCase, now); err != nil {
+			return err
+		}
+		if tok.UseCase != model.UseAccessFederation {
+			return nil
+		}
+		return s.importKeys(ctx, issuer.InstanceID, ans.TokenKeys)
 	})
+	if errors.Is(err, ErrInvalidTokenKeys) {
+		// As for a refused answer: the issuer recorded this instance, so
+		// it is told to drop it.
+		_ = s.Remote.Unpair(context.WithoutCancel(ctx), issuer, tok.UseCase)
+		return refuse(reasonTokenKeys)
+	}
+	return err //nolint:wrapcheck // the transaction returns its function's wrapped errors
+}
+
+// sharedKeys are this instance's token keys to share; an instance without
+// a token service has none, and cannot pair access-federation.
+func (s Service) sharedKeys(ctx context.Context) ([]accessapi.TokenKey, error) {
+	if s.Keys == nil {
+		return nil, fmt.Errorf("token keys unavailable: %w", kernel.ErrStore)
+	}
+	keys, err := s.Keys.Shared(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("token keys to share: %w", err)
+	}
+	return keys, nil
+}
+
+// importKeys replaces the token keys imported from peer. None at all, or
+// keys the access module refuses, are ErrInvalidTokenKeys: every instance
+// has an active key, so an access-federation peer that shares none is not
+// one this build can trust tokens from.
+func (s Service) importKeys(ctx context.Context, peer string, keys []accessapi.TokenKey) error {
+	if s.Keys == nil {
+		return fmt.Errorf("token keys unavailable: %w", kernel.ErrStore)
+	}
+	if len(keys) == 0 {
+		return fmt.Errorf("%w: none shared", ErrInvalidTokenKeys)
+	}
+	err := s.Keys.Import(ctx, peer, keys)
+	if errors.Is(err, kernel.ErrInvalid) {
+		return fmt.Errorf("%w: %w", ErrInvalidTokenKeys, err)
+	}
+	if err != nil {
+		return fmt.Errorf("import token keys of %s: %w", peer, err)
+	}
+	return nil
 }
 
 // checkAnswer holds the issuer's answer to the token: the key the token
@@ -345,6 +454,9 @@ func (s Service) checkAnswer(tok Parsed, ans Answer, major int) error {
 	}
 	if m, ok := Major(ans.ProtocolVersion); !ok || m != major {
 		return refuse(fmt.Sprintf(reasonVersion, ans.ProtocolVersion, major))
+	}
+	if minor(ans.ProtocolVersion) < tok.UseCase.MinProtocolMinor() {
+		return refuse(fmt.Sprintf(reasonMinor, ans.ProtocolVersion, tok.UseCase))
 	}
 	return nil
 }
@@ -399,7 +511,13 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 	}
 	now := s.now()
 	redeemer := req.InstanceID + " " + Fingerprint(req.PublicKey)
-	var use model.UseCase
+	var (
+		use  model.UseCase
+		keys []accessapi.TokenKey
+	)
+	// A refusal returns from the transaction, so the nonce is not spent:
+	// a redeemer refused for its version can still use the token once it
+	// is upgraded.
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
 		n, err := s.Store.Peers().RedeemNonce(ctx, NonceHash(nonce), redeemer, now)
 		if errors.Is(err, kernel.ErrNotFound) || errors.Is(err, kernel.ErrConflict) {
@@ -409,17 +527,30 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 			return fmt.Errorf("redeem pairing nonce: %w", err)
 		}
 		use = n.UseCase
-		return s.grant(ctx, model.Peer{
+		if minor(req.ProtocolVersion) < use.MinProtocolMinor() {
+			return fmt.Errorf("%w: %s cannot pair %s", ErrMinorVersion, req.ProtocolVersion, use)
+		}
+		if err := s.grant(ctx, model.Peer{
 			InstanceID: req.InstanceID, BaseURL: PeerBaseURL(req.BaseURL),
 			PublicKey: req.PublicKey, ProtocolVersion: id.ProtocolVersion,
-		}, use, now)
+		}, use, now); err != nil {
+			return err
+		}
+		if use != model.UseAccessFederation {
+			return nil
+		}
+		if err := s.importKeys(ctx, req.InstanceID, req.TokenKeys); err != nil {
+			return err
+		}
+		keys, err = s.sharedKeys(ctx)
+		return err
 	})
 	if err != nil {
 		return Answer{}, err //nolint:wrapcheck // the transaction returns its function's wrapped errors
 	}
 	return Answer{
 		InstanceID: id.InstanceID, BaseURL: PeerBaseURL(self), PublicKey: id.PublicKey,
-		ProtocolVersion: Version(id.ProtocolVersion), UseCase: use,
+		ProtocolVersion: Version(id.ProtocolVersion), UseCase: use, TokenKeys: keys,
 	}, nil
 }
 
@@ -494,6 +625,11 @@ func (s Service) Drop(ctx context.Context, instanceID string, use model.UseCase)
 			return nil
 		}
 		p.UseCases = slices.DeleteFunc(p.UseCases, func(u model.UseCase) bool { return u == use })
+		if use == model.UseAccessFederation && s.Keys != nil {
+			if err := s.Keys.Drop(ctx, instanceID); err != nil {
+				return fmt.Errorf("drop token keys of %s: %w", instanceID, err)
+			}
+		}
 		if len(p.UseCases) > 0 {
 			if err := s.Store.Peers().Put(ctx, p); err != nil {
 				return fmt.Errorf("record peer %s: %w", instanceID, err)

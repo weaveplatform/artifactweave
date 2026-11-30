@@ -75,6 +75,11 @@ type Token struct {
 	// Parent is, on a registry token obtained with a token, the stored
 	// token it descends from; revoking that token revokes it.
 	Parent string `json:"-"`
+	// Origin is the instance id of the peer the record came from through
+	// Access Federation, empty for a token issued here. A JWT that a peer's
+	// imported token key verifies resolves only to a record of that peer's
+	// origin, so a peer key never vouches for a token issued here.
+	Origin string `json:"-"`
 }
 
 // Expired reports whether the token has expired at now.

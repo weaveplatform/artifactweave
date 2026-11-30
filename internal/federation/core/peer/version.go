@@ -27,7 +27,7 @@ type Version struct {
 // CurrentVersion is the version this build speaks: instance.ProtocolVersion
 // is its major version, the one a peer record stores, and api/src/peer's
 // info.version is the whole of it.
-var CurrentVersion = Version{Major: instance.ProtocolVersion, Minor: 0}
+var CurrentVersion = Version{Major: instance.ProtocolVersion, Minor: 1}
 
 func (v Version) String() string { return strconv.Itoa(v.Major) + "." + strconv.Itoa(v.Minor) }
 

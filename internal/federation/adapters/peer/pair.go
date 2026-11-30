@@ -13,6 +13,7 @@ import (
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 )
 
 // PairService is the issuing side of pairing that the peer API's /pair
@@ -33,6 +34,8 @@ type PairServer struct {
 	// when set, the issuer answers with it as its base URL rather than the
 	// request's, as the token it issued carries it. Nil uses the request's.
 	FederatedBase func(ctx context.Context) (string, error)
+	// Keys receives PUT /token-keys; nil answers it 500.
+	Keys KeyService
 }
 
 const notSigned = "The request is not signed by the instance it names"
@@ -69,8 +72,15 @@ func (s PairServer) RedeemPairing(
 	ans, err := s.Pairing.Accept(ctx, pairing.Request{
 		Nonce: req.Body.Nonce, InstanceID: req.Body.InstanceId, BaseURL: req.Body.BaseUrl,
 		PublicKey: key, ProtocolVersion: req.Body.ProtocolVersion,
+		TokenKeys: keysFromServer(req.Body.TokenKeys),
 	}, self)
 	switch {
+	case errors.Is(err, pairing.ErrMinorVersion):
+		return nil, apierror.New(http.StatusBadRequest,
+			"The pairing token's use case needs peer protocol "+pairing.Version(instance.ProtocolVersion)+" or later")
+	case errors.Is(err, pairing.ErrInvalidTokenKeys):
+		return nil, apierror.New(http.StatusBadRequest,
+			"access-federation needs token_keys: 1 to 64 RSA public keys with distinct kids")
 	case errors.Is(err, pairing.ErrInvalidRequest):
 		return nil, apierror.New(http.StatusBadRequest,
 			"The redeem request is malformed or speaks another protocol major version")
@@ -85,6 +95,7 @@ func (s PairServer) RedeemPairing(
 		InstanceId: ans.InstanceID, BaseUrl: ans.BaseURL,
 		PublicKey:       base64.StdEncoding.EncodeToString(ans.PublicKey),
 		ProtocolVersion: ans.ProtocolVersion, UseCase: peergen.UseCase(ans.UseCase),
+		TokenKeys: keysToServer(ans.TokenKeys),
 	}, nil
 }
 
@@ -100,7 +111,8 @@ func (s PairServer) CancelPairing(
 	}
 	use := model.UseCase(req.Params.UseCase)
 	if model.PairingFor(string(use)) != model.PairingServed {
-		return nil, apierror.New(http.StatusBadRequest, "use_case must be federated-repo/* or federated-repo/r")
+		return nil, apierror.New(http.StatusBadRequest,
+			"use_case must be federated-repo/*, federated-repo/r, access-federation or platform-federation")
 	}
 	if err := s.Pairing.Drop(ctx, caller.InstanceID, use); err != nil {
 		return nil, err //nolint:wrapcheck // the strict error handler answers 500 and logs the cause

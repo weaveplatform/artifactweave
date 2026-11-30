@@ -132,7 +132,7 @@ func TestUnitMiddlewareServesVerified(t *testing.T) {
 	if err := verifyAnswer(t, f, r, w); err != nil {
 		t.Errorf("the answer does not verify: %v", err)
 	}
-	if w.Header().Get(corepeer.HeaderProtocol) != "1.0" || w.Header().Get("Content-Length") != itoa(w.Body.Len()) {
+	if w.Header().Get(corepeer.HeaderProtocol) != "1.1" || w.Header().Get("Content-Length") != itoa(w.Body.Len()) {
 		t.Errorf("answer headers %v", w.Header())
 	}
 }
@@ -288,7 +288,7 @@ func TestUnitMiddlewareVersionMismatch(t *testing.T) {
 	if err := verifyAnswer(t, f, r, w); err != nil {
 		t.Errorf("the 400 to a verified caller is not signed: %v", err)
 	}
-	if !strings.Contains(w.Body.String(), "2.0") || !strings.Contains(w.Body.String(), "1.0") {
+	if !strings.Contains(w.Body.String(), "2.0") || !strings.Contains(w.Body.String(), "1.1") {
 		t.Errorf("body %s does not name both versions", w.Body)
 	}
 	p, err := f.store.Peers().Get(t.Context(), callerID)

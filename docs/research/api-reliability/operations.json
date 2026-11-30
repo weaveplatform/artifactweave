@@ -21849,6 +21849,9 @@
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "natural on body:/nonce: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.token_keys[]"
+    ],
     "pagination_execution": "not a collection",
     "evidence": [
       "internal/app/router.go",
@@ -25503,6 +25506,28 @@
     "review_family": "content-and-configuration",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
     "retry": "natural on path:repoKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "PUT /artifactweave/peer/v1/token-keys",
+    "spec": "peer.openapi.yaml",
+    "operation_id": "shareTokenKeys",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
+    "review_family": "content-and-configuration",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on header:Signature-Input: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "pagination_execution": "not a collection",
     "evidence": [

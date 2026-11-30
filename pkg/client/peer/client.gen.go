@@ -64,16 +64,22 @@ func (e CleanupCoordinationRequestAction) Valid() bool {
 
 // Defines values for UseCase.
 const (
-	FederatedRepo  UseCase = "federated-repo/*"
-	FederatedRepor UseCase = "federated-repo/r"
+	AccessFederation   UseCase = "access-federation"
+	FederatedRepo      UseCase = "federated-repo/*"
+	FederatedRepor     UseCase = "federated-repo/r"
+	PlatformFederation UseCase = "platform-federation"
 )
 
 // Valid indicates whether the value is a known member of the UseCase enum.
 func (e UseCase) Valid() bool {
 	switch e {
+	case AccessFederation:
+		return true
 	case FederatedRepo:
 		return true
 	case FederatedRepor:
+		return true
+	case PlatformFederation:
 		return true
 	default:
 		return false
@@ -313,11 +319,14 @@ type PairRequest struct {
 	// Nonce Required within this object. The nonce the pairing token carries, exactly as the token encodes it. It names the use case the token was issued for and is redeemed once, within 300 seconds of issue.
 	Nonce string `json:"nonce"`
 
-	// ProtocolVersion Required within this object. The protocol version the redeeming instance speaks, as `<major>.<minor>`. A major version other than the issuer's answers 400.
+	// ProtocolVersion Required within this object. The protocol version the redeeming instance speaks, as `<major>.<minor>`. A major version other than the issuer's answers 400, as does a version below 1.1 redeeming a token for `access-federation` or `platform-federation`.
 	ProtocolVersion string `json:"protocol_version"`
 
 	// PublicKey Required within this object. The redeeming instance's Ed25519 public key (RFC 8032), the 32 key bytes in padded standard base64 (RFC 4648, section 4). This request's signature verifies with it, and every later request from this instance must.
 	PublicKey string `json:"public_key"`
+
+	// TokenKeys Optional within this object; required for `access-federation`, where its absence answers 400. The redeeming instance's public token keys, which the issuer imports. Since 1.1.
+	TokenKeys *TokenKeys `json:"token_keys,omitempty"`
 }
 
 // PairResponse The issuing instance's identity, which the redeeming instance checks against the key fingerprint the token carries before it records the issuer. Version 1.0; a later minor version may add fields, which the caller ignores.
@@ -333,6 +342,9 @@ type PairResponse struct {
 
 	// PublicKey Required within this object. The issuing instance's Ed25519 public key, the 32 key bytes in padded standard base64. Its SHA-256 matches the fingerprint the pairing token carries.
 	PublicKey string `json:"public_key"`
+
+	// TokenKeys Present for `access-federation` only: the issuing instance's public token keys, which the redeeming instance imports. Since 1.1.
+	TokenKeys *TokenKeys `json:"token_keys,omitempty"`
 
 	// UseCase Required within this object. The use case the token was issued for, which both instances now hold.
 	UseCase UseCase `json:"use_case"`
@@ -369,6 +381,12 @@ type RepositoryConfiguration struct {
 type ResyncRequest struct {
 	// Forced Required within this object. True for a forced full sync, which discards what the receiver holds of the stream that the caller's snapshot does not; false for one that settles each item by the conflict rule.
 	Forced bool `json:"forced"`
+}
+
+// ShareTokenKeysRequest The calling instance's current public token keys, which replace those the receiver imported from it. Version 1.1.
+type ShareTokenKeysRequest struct {
+	// TokenKeys Required within this object. Every key the caller's tokens may be signed with now.
+	TokenKeys TokenKeys `json:"token_keys"`
 }
 
 // SnapshotEntry The current state of one item on the stream. Version 1.0; a later minor version may add fields, which the receiver ignores.
@@ -410,7 +428,22 @@ type SnapshotPage struct {
 	Stream string `json:"stream"`
 }
 
-// UseCase A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming instance and accepts none from it. Later minor versions add use cases.
+// TokenKey One public key that verifies the sending instance's access tokens. Version 1.1. It never carries a private key.
+type TokenKey struct {
+	// Kid Required within this object. The `kid` header of the access tokens the key verifies.
+	Kid string `json:"kid"`
+
+	// PublicKey Required within this object. The RS256 public key as a PKIX `PUBLIC KEY` PEM block. The receiver stores the key re-encoded from what it parsed, so nothing else in the value is kept.
+	PublicKey string `json:"public_key"`
+
+	// ValidUntil Optional within this object. When the key stops verifying, as RFC 3339. Absent for the active key and for a retired key that some never-expiring token still needs.
+	ValidUntil *time.Time `json:"valid_until,omitempty"`
+}
+
+// TokenKeys The sending instance's current and still-valid retired public token keys, at most 64. Since 1.1.
+type TokenKeys = []TokenKey
+
+// UseCase A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming instance and accepts none from it; since 1.1, `access-federation` for Access Federation, whose pairing exchanges both instances' public token keys, and `platform-federation` for platform federation followers. Later minor versions add use cases.
 type UseCase string
 
 // IdempotencyKey defines model for IdempotencyKey.
@@ -466,7 +499,7 @@ type GetBlobParams struct {
 
 // CancelPairingParams defines parameters for CancelPairing.
 type CancelPairingParams struct {
-	// UseCase Required query parameter. The use case to drop, `federated-repo/*` or `federated-repo/r`, percent-encoded.
+	// UseCase Required query parameter. The use case to drop, one of the UseCase values, percent-encoded. Dropping `access-federation` also drops the token keys imported from the caller.
 	UseCase UseCase `form:"use_case" json:"use_case"`
 
 	// ArtifactweavePeerProtocol Required header parameter. The protocol version the sender speaks, as `<major>.<minor>`, for example `1.0`. A major version other than 1 answers 400 and is recorded on the sender's peer record. The answer carries the receiver's version in the same header.
@@ -662,6 +695,24 @@ type GetSnapshotParams struct {
 	SignatureInput PeerSignatureInput `json:"Signature-Input"`
 }
 
+// ShareTokenKeysParams defines parameters for ShareTokenKeys.
+type ShareTokenKeysParams struct {
+	// ArtifactweavePeerProtocol Required header parameter. The protocol version the sender speaks, as `<major>.<minor>`, for example `1.0`. A major version other than 1 answers 400 and is recorded on the sender's peer record. The answer carries the receiver's version in the same header.
+	ArtifactweavePeerProtocol PeerProtocol `json:"Artifactweave-Peer-Protocol"`
+
+	// Date Required header parameter. The time the sender signed the request, as an HTTP date (RFC 9110, section 5.6.7), covered by the signature. More than five minutes from the receiver's clock answers 401.
+	Date PeerDate `json:"Date"`
+
+	// Signature Required header parameter. The Ed25519 signature (RFC 9421) named in `Signature-Input`, for example `sig1=:<base64>:`. One that does not verify with the key recorded for its `keyid` answers 401.
+	Signature PeerSignature `json:"Signature"`
+
+	// SignatureInput Required header parameter. The signature's covered components and parameters (RFC 9421), for example `sig1=("@method" "@target-uri" "date" "content-digest");created=1700000000;keyid="jfrt@<uuid>";alg="ed25519";nonce="<random>"`. `keyid` is the sender's instance id; `content-digest` is covered exactly when the request has a body. A `nonce` the receiver has accepted within the last five minutes answers 401.
+	SignatureInput PeerSignatureInput `json:"Signature-Input"`
+
+	// ContentDigest Required header parameter. The SHA-256 digest of the request body (RFC 9530), for example `sha-256=:<base64>:`, covered by the signature. A digest that does not match the body answers 401.
+	ContentDigest PeerContentDigest `json:"Content-Digest"`
+}
+
 // RedeemPairingJSONRequestBody defines body for RedeemPairing for application/json ContentType.
 type RedeemPairingJSONRequestBody = PairRequest
 
@@ -679,6 +730,9 @@ type PushEventsJSONRequestBody = EventBatch
 
 // RequestResyncJSONRequestBody defines body for RequestResync for application/json ContentType.
 type RequestResyncJSONRequestBody = ResyncRequest
+
+// ShareTokenKeysJSONRequestBody defines body for ShareTokenKeys for application/json ContentType.
+type ShareTokenKeysJSONRequestBody = ShareTokenKeysRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -903,6 +957,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /streams/{stream}/snapshot (the `GetSnapshot` operationId).
 	GetSnapshot(ctx context.Context, stream Stream, params *GetSnapshotParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareTokenKeysWithBody Share token keys
+	//
+	// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+	ShareTokenKeysWithBody(ctx context.Context, params *ShareTokenKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareTokenKeys Share token keys
+	//
+	// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+	ShareTokenKeys(ctx context.Context, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetBlob Fetch a blob
@@ -1225,6 +1297,44 @@ func (c *Client) RequestResync(ctx context.Context, stream Stream, params *Reque
 // Corresponds with GET /streams/{stream}/snapshot (the `GetSnapshot` operationId).
 func (c *Client) GetSnapshot(ctx context.Context, stream Stream, params *GetSnapshotParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSnapshotRequest(c.Server, stream, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareTokenKeysWithBody Share token keys
+//
+// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+func (c *Client) ShareTokenKeysWithBody(ctx context.Context, params *ShareTokenKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareTokenKeysRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareTokenKeys Share token keys
+//
+// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+func (c *Client) ShareTokenKeys(ctx context.Context, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareTokenKeysRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2335,6 +2445,95 @@ func NewGetSnapshotRequest(server string, stream Stream, params *GetSnapshotPara
 	return req, nil
 }
 
+// NewShareTokenKeysRequest calls the generic ShareTokenKeys builder with application/json body
+func NewShareTokenKeysRequest(server string, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewShareTokenKeysRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewShareTokenKeysRequestWithBody constructs an http.Request for the ShareTokenKeys method, with any body, and a specified content type
+func NewShareTokenKeysRequestWithBody(server string, params *ShareTokenKeysParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/token-keys")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Artifactweave-Peer-Protocol", params.ArtifactweavePeerProtocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Artifactweave-Peer-Protocol", headerParam0)
+
+		var headerParam1 string
+
+		headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Date", params.Date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Date", headerParam1)
+
+		var headerParam2 string
+
+		headerParam2, err = runtime.StyleParamWithOptions("simple", false, "Signature", params.Signature, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Signature", headerParam2)
+
+		var headerParam3 string
+
+		headerParam3, err = runtime.StyleParamWithOptions("simple", false, "Signature-Input", params.SignatureInput, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Signature-Input", headerParam3)
+
+		var headerParam4 string
+
+		headerParam4, err = runtime.StyleParamWithOptions("simple", false, "Content-Digest", params.ContentDigest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Content-Digest", headerParam4)
+
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2540,6 +2739,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /streams/{stream}/snapshot (the `GetSnapshot` operationId).
 	GetSnapshotWithResponse(ctx context.Context, stream Stream, params *GetSnapshotParams, reqEditors ...RequestEditorFn) (*GetSnapshotResponse, error)
+
+	// ShareTokenKeysWithBodyWithResponse Share token keys
+	//
+	// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+	ShareTokenKeysWithBodyWithResponse(ctx context.Context, params *ShareTokenKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareTokenKeysResponse, error)
+
+	// ShareTokenKeysWithResponse Share token keys
+	//
+	// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+	ShareTokenKeysWithResponse(ctx context.Context, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareTokenKeysResponse, error)
 }
 
 // GetBlobResponse429Headers the declared response headers of an HTTP 429 response for GetBlob
@@ -3796,6 +4013,100 @@ func (r GetSnapshotResponse) ContentType() string {
 	return ""
 }
 
+// ShareTokenKeysResponse429Headers the declared response headers of an HTTP 429 response for ShareTokenKeys
+type ShareTokenKeysResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// ShareTokenKeysResponse503Headers the declared response headers of an HTTP 503 response for ShareTokenKeys
+type ShareTokenKeysResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type ShareTokenKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *PeerUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *PeerInternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ShareTokenKeysResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ShareTokenKeysResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ShareTokenKeysResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ShareTokenKeysResponse) GetJSON401() *PeerUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ShareTokenKeysResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ShareTokenKeysResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ShareTokenKeysResponse) GetJSON500() *PeerInternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ShareTokenKeysResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ShareTokenKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ShareTokenKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ShareTokenKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ShareTokenKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetBlobWithResponse Fetch a blob
 //
 // Returns content this instance holds, for a peer applying an event or a snapshot entry that refers to it. Only content that a stream the caller holds a use case for refers to is served.
@@ -4064,6 +4375,36 @@ func (c *ClientWithResponses) GetSnapshotWithResponse(ctx context.Context, strea
 		return nil, err
 	}
 	return ParseGetSnapshotResponse(rsp)
+}
+
+// ShareTokenKeysWithBodyWithResponse Share token keys
+//
+// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+func (c *ClientWithResponses) ShareTokenKeysWithBodyWithResponse(ctx context.Context, params *ShareTokenKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareTokenKeysResponse, error) {
+	rsp, err := c.ShareTokenKeysWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareTokenKeysResponse(rsp)
+}
+
+// ShareTokenKeysWithResponse Share token keys
+//
+// Replaces the public token keys this instance imported from the calling peer, which the caller sends after it rotates its signing key and again when it restarts (decision 0025). The caller must hold `access-federation` with this instance. An imported key never signs, and verifies a token only while a token record from the caller exists here. Since 1.1.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
+func (c *ClientWithResponses) ShareTokenKeysWithResponse(ctx context.Context, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareTokenKeysResponse, error) {
+	rsp, err := c.ShareTokenKeys(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareTokenKeysResponse(rsp)
 }
 
 // ParseGetBlobResponse parses an HTTP response from a GetBlobWithResponse call
@@ -5518,6 +5859,121 @@ func ParseGetSnapshotResponse(rsp *http.Response) (*GetSnapshotResponse, error) 
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetSnapshotResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseShareTokenKeysResponse parses an HTTP response from a ShareTokenKeysWithResponse call
+func ParseShareTokenKeysResponse(rsp *http.Response) (*ShareTokenKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ShareTokenKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest PeerUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest PeerInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ShareTokenKeysResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ShareTokenKeysResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

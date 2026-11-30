@@ -8,7 +8,7 @@ openapi: 3.0.3
 # generated-mux check.
 info:
   title: Peer REST API
-  version: '1.0'
+  version: '1.1'
   x-artifactweave-extension: true
   description: >-
     The protocol between paired instances, served under `/artifactweave/peer/v1`: pairing, ordered event streams
@@ -20,9 +20,10 @@ info:
     `Date` is more than five minutes from the receiver's clock, or whose nonce the receiver has seen within that
     window answers 401. Every answer to a verified request carries the same headers, signed the same way with the
     answering instance's key, so the caller verifies it before acting on it. The protocol version is
-    `<major>.<minor>`; this document describes 1.0. A request with another major version answers 400. Minor
-    versions only add operations, fields and event types, and every receiver ignores fields and event types it
-    does not know. Errors use the flat envelope ErrorResponse, a symbolic code with a message.
+    `<major>.<minor>`; this document describes 1.1, which adds the `access-federation` and `platform-federation`
+    use cases and token key sharing to 1.0. A request with another major version answers 400. Minor versions only
+    add operations, fields and event types, and every receiver ignores fields and event types it does not know.
+    Errors use the flat envelope ErrorResponse, a symbolic code with a message.
 servers:
   - url: /artifactweave/peer/v1
     description: The peer service prefix on the single listener.

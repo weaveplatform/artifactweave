@@ -104,6 +104,9 @@ func New(d Deps) (*Module, error) {
 	if d.Authenticator != nil {
 		m.api.Authenticator = authenticator{a: d.Authenticator, st: d.Store}
 	}
+	if d.Tokens != nil {
+		m.api.TokenKeys = tokenKeys{svc: d.Tokens}
+	}
 	if m.api.Authenticator != nil && m.api.Tokens != nil {
 		expiry := d.Settings.NativeLoginTokenExpiry
 		if expiry <= 0 {

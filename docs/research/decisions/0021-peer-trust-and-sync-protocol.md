@@ -128,9 +128,18 @@ keeps `platform-federation` (P14). artifactweave adds its own `distribution` (P1
 Artifactory endpoint, which its documentation does not list. One peer relationship can
 carry several use cases.
 
-P13 issues and accepts only `federated-repo/*` and `federated-repo/r`, on both the
-Artifactory and the Access pairing endpoints. `platform-federation`, `access-federation`
-and `distribution` keep today's answers (501) until P14 and P15 implement them. `mission-control` and `bridge` answer 501 and
+P13 issues and accepts `federated-repo/*` and `federated-repo/r`, and P14
+([#2004](https://github.com/weaveplatform/artifactweave/issues/2004)) adds
+`platform-federation` and `access-federation`, on both the Artifactory and the Access
+pairing endpoints. Those two need peer protocol 1.1: an issuer refuses a 1.0 redeemer's
+`POST /pair` with 400 and leaves the nonce unspent, and a redeemer refuses a 1.0 issuer's
+answer and tells it to drop the record. An `access-federation` pairing's request and answer
+each carry the sender's current and still-valid retired token keys (`kid`, RS256 public
+PEM, validity), which the receiver stores under their own alias, never signs with, and
+uses only for tokens whose record came from that peer
+([0025](0025-platform-federation-and-topology.md)); a rotation re-shares them through
+`PUT /token-keys`, and cancelling the use case drops them. `distribution` keeps today's
+answer (501) until P15 implements it. `mission-control` and `bridge` answer 501 and
 `artifactory-cold`/`artifactory-cold/<namespace>` answer 404 `{"message":"Unknown use case"}`,
 because P16 first uses an internal tier ([0024](0024-cold-storage-tier.md)). These are planned
 transitional responses: P40 implements the Mission Control/bridge pairing contracts, and
@@ -204,7 +213,7 @@ As implemented (PEER-03, `internal/federation/core/peer` and
   connection failure, a timeout or 429, 502, 503 or 504, signing each attempt afresh.
 
 **Wire contract.** `api/src/peer/` specifies the peer API in its own OpenAPI document,
-version 1.0, served under `/artifactweave/peer/v1` and generated like the JFrog-facing
+version 1.1, served under `/artifactweave/peer/v1` and generated like the JFrog-facing
 services into `internal/platform/gen/peer` and `pkg/client/peer`. It has no JFrog
 counterpart, so its `info` carries `x-artifactweave-extension` and the parity oracle
 leaves it out. Its operations:
@@ -213,6 +222,7 @@ leaves it out. Its operations:
 | --- | --- |
 | `POST /pair` | Redeem a pairing nonce (step 2 above); natural on the nonce, so a lost answer can be fetched again until the token expires. |
 | `DELETE /pair?use_case=` | Cancel a trust (step 5); 204 whether or not the caller held the use case. |
+| `PUT /token-keys` | 1.1: replace the token keys the receiver holds from an `access-federation` caller with `{token_keys}`, at most 64; 204, 403 when the caller does not hold `access-federation`. Natural on the signature, since a repeat sets the same keys. |
 | `POST /streams/{stream}/events` | Push `{origin, from_seq, events[]}`; 200 `{origin, stream, applied_seq}`, or 409 with `expected_seq`. |
 | `GET /streams/{stream}/events?after=&limit=` | Pull mode, paged by `after` (cursor class, next `next_after`). `after` also acknowledges, so the sender keeps a cursor for a peer that pulls; 410 once the range is pruned. |
 | `GET /streams/{stream}/snapshot?cursor=&limit=` | Full sync, paged by an opaque cursor, every page stating the snapshot's `sequence`; 410 when the snapshot is gone. |
