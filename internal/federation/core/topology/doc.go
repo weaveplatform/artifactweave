@@ -1,5 +1,5 @@
-// Package topology will hold platform federations and the grid topology:
-// which instances form the platform, and how healthy they are.
+// Package topology derives the JPDs, this instance and its paired peers,
+// with their health; platform federations and Grid topologies follow.
 //
 // # Role
 //
@@ -7,14 +7,19 @@
 //
 // # Inputs
 //
-// None yet. Planned: pfed federations with their connection groups, and the
-// peer records whose last signed exchange gives each instance its status
-// (decision 0025).
+// The peer records, whose last signed exchange and protocol version give
+// each peer its status (decision 0025, "JPD means peer"), this instance's
+// identity and pairing base URL, the pairing service's stale window and
+// the administrator check.
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 340): the pfed and grid views of the
-// topology and its health (plan P14, task 2).
+// Service implements federation/api's Topology contract: the JPDs ordered
+// by name, the local one with local set, each status derived when read
+// (ONLINE, OFFLINE, PARTIAL, UNAUTHORIZED) with a message explaining any
+// but ONLINE, and the location and display name from the peer record.
+// List serves GET /grid/api/v1/jpds: administrators only, checked before
+// its name, URL, tag and status filters. Status derives one peer's status.
 //
 // # References
 //
@@ -33,5 +38,7 @@
 //
 // # Status
 //
-// Placeholder: implemented by P14.
+// The JPD view is implemented by P14 TOPO-01 (#2005). pfed followers and
+// federations, Grid topologies and monitoring remain with TOPO-02 to
+// TOPO-05.
 package topology

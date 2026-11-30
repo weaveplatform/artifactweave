@@ -68,6 +68,7 @@ var generatedRoutes = map[string]bool{
 	"PUT /artifactory/api/federation/binaries/rtfs":                           true,
 	"GET /artifactory/api/federation/binaries/rtfs":                           true,
 	"POST /artifactory/api/federation/grid/topology/events":                   true,
+	"GET /grid/api/v1/jpds":                                                   true,
 	"PUT /artifactory/api/federation/rtfs":                                    true,
 	"PUT /artifactory/api/federation/migration":                               true,
 	"PUT /artifactory/api/federation/migration/status/verbose":                true,
