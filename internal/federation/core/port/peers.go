@@ -156,7 +156,8 @@ type PlatformStore interface {
 	// DeleteAccessTarget removes a target.
 	DeleteAccessTarget(ctx context.Context, name string) error
 
-	// PutFederation creates or replaces the federation with f.ID.
+	// PutFederation creates or replaces the federation with f.ID;
+	// kernel.ErrConflict when another federation holds f.Name.
 	PutFederation(ctx context.Context, f model.PlatformFederation) error
 	// Federation returns one federation.
 	Federation(ctx context.Context, id string) (model.PlatformFederation, error)

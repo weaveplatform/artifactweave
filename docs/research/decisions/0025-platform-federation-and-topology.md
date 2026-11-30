@@ -10,7 +10,10 @@ TOPO-01 ([#2005](https://github.com/weaveplatform/artifactweave/issues/2005)) is
 implemented: the JPD view in `federation/core/topology`, its `federation/api` `Topology`
 read contract and `GET /grid/api/v1/jpds`. TOPO-02
 ([#2008](https://github.com/weaveplatform/artifactweave/issues/2008)) is implemented: pfed's
-follower JPDs under `/pfed/api/v1/jpd`. The rest of the decision below describes
+follower JPDs under `/pfed/api/v1/jpd`. TOPO-03
+([#2009](https://github.com/weaveplatform/artifactweave/issues/2009)) is implemented as a
+partial foundation: pfed's federations under `/pfed/api/v1/federations` are stored and
+returned as configuration, and P27 moves the Curation data they name. The rest of the decision below describes
 intended behavior; its generated API stubs and storage models do not implement it.
 P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
 interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
@@ -99,7 +102,22 @@ by pfed, whose 7.x request bodies carry neither. The entity types the federation
 Curation entity types. P14 establishes the topology/configuration foundation; P27 must
 synchronize the actual Catalog labels, Curation conditions, package types and policies.
 Configuration that round-trips without data movement is only partial implementation.
-pfed's federation operations remain generated 501s (TOPO-03). Identity replication is
+pfed's federations (TOPO-03) are that configuration: a federation has a generated
+`fed-` id, a name unique on the controller (409), an optional description, exactly one
+connection group, `source-jpd`, whose `target_jpd_ids` must be distinct follower ids (400
+otherwise, a `platform-federation` peer without a follower id included), and the four
+Curation entity types 7.x requires, each once and in any order (400 otherwise). The list
+is ordered by name; deleting a federation leaves its followers added and paired.
+
+*A removed follower leaves its federations* rather than being refused. 7.x's
+`deleteFollowerJpd` says the follower "will no longer participate in any federations"
+and declares 204, 401, 403, 404 and 500 only, so a 409 would be an undeclared answer;
+its note to "ensure the JPD is removed from all federation connection groups before
+deleting it" cannot be followed through pfed, which has no operation that edits a
+federation's groups. So whenever a follower stops being one (pfed's delete,
+`service_trust` unpair on either side), it is removed from every connection group in the
+transaction that clears its follower id; a federation left with no followers stays until
+it is deleted. What 7.x does when the note is ignored is **[I]** (#216). Identity replication is
 configured through Access Federation (above) and repository replication through federated
 repositories ([0022](0022-federated-repositories.md)), not through a federation's entity
 list.

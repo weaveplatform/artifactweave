@@ -827,6 +827,7 @@ column platform_federations.description text NOT NULL DEFAULT ''::text
 column platform_federations.connection_groups text
 column platform_federations.entities text
 constraint platform_federations.platform_federations_pkey PRIMARY KEY (id)
+index platform_federations.platform_federations_name CREATE UNIQUE INDEX platform_federations_name ON platform_federations USING btree (name)
 index platform_federations.platform_federations_pkey CREATE UNIQUE INDEX platform_federations_pkey ON platform_federations USING btree (id)
 table project_authority_guard
 column project_authority_guard.id bigint NOT NULL

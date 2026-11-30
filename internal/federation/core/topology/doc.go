@@ -1,5 +1,6 @@
 // Package topology derives the JPDs, this instance and its paired peers,
-// with their health; platform federations and Grid topologies follow.
+// with their health, and keeps pfed's platform federations; Grid
+// topologies follow.
 //
 // # Role
 //
@@ -26,6 +27,15 @@
 // follower. A follower without a display name is named by its follower
 // id.
 //
+// Federations serves pfed's platform federations, administrators only:
+// Create, List (by name), Get and Delete under /pfed/api/v1/federations.
+// A federation is one source-jpd connection group of distinct follower
+// ids, checked against the peer records in the transaction that stores
+// it, and the four Curation entity types; its name is unique. It is
+// configuration only: P27 moves the Curation data, so it is a partial
+// foundation (decision 0025). The pairing service takes a removed
+// follower out of every federation.
+//
 // # References
 //
 //   - Target layout:
@@ -44,6 +54,7 @@
 // # Status
 //
 // The JPD view is implemented by P14 TOPO-01 (#2005) and the follower
-// reads by TOPO-02 (#2008). pfed federations, Grid topologies and
-// monitoring remain with TOPO-03 to TOPO-05.
+// reads by TOPO-02 (#2008); pfed federations by TOPO-03 (#2009), as
+// configuration only until P27. Grid topologies and monitoring remain with
+// TOPO-04 and TOPO-05.
 package topology

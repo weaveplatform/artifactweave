@@ -1617,8 +1617,8 @@ func gridServer(cfg RouterConfig) gridService {
 	return s
 }
 
-// pfedStubs keeps the generated 501 for the pfed operations later P14
-// tickets serve; its extra depth lets PfedAPI's handlers win promotion.
+// pfedStubs keeps the generated 501 a router without a store answers;
+// its extra depth lets PfedAPI's handlers win promotion.
 type pfedStubs struct{ pfedgen.UnimplementedStrict }
 
 // pfedService is /pfed: PfedAPI's operations over the stubs.
@@ -1628,12 +1628,16 @@ type pfedService struct {
 }
 
 // pfedServer serves pfed's follower JPDs over the federation module's JPD
-// view and pairing service; without them, as in a router with no store,
-// the follower operations keep their 501.
+// view and pairing service, and its federations over the module's
+// platform federations; without them, as in a router with no store, the
+// operations keep their 501.
 func pfedServer(cfg RouterConfig) pfedService {
 	var s pfedService
 	if cfg.Federation == nil {
 		return s
+	}
+	if feds := cfg.Federation.PlatformFederations(); feds != nil {
+		s.Federations = feds
 	}
 	jpds := cfg.Federation.JPDs()
 	svc, err := cfg.Federation.Pairing(cfg.PeerRemote)

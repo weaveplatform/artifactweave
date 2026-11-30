@@ -752,9 +752,16 @@ func testPlatformFederations(t *testing.T, s port.Store) {
 		f1,
 		storekit.Get[model.PlatformFederation](t)(ps.Federation(ctx, "f1")),
 	)
+	taken := model.PlatformFederation{ID: "f3", Name: f2.Name}
+	storekit.WantErr(t, ps.PutFederation(ctx, taken), kernel.ErrConflict)
+	if _, err := ps.Federation(ctx, "f3"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("a federation refused for its name was stored: %v", err)
+	}
 	storekit.Must(t, ps.DeleteFederation(ctx, "f2"))
 	storekit.Same(t, "Federations after delete", []model.PlatformFederation{f1},
 		storekit.Get[[]model.PlatformFederation](t)(ps.Federations(ctx)))
+	// The name is free again once its federation is gone.
+	storekit.Must(t, ps.PutFederation(ctx, taken))
 }
 
 func testTopologies(t *testing.T, s port.Store) {

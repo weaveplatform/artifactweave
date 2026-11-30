@@ -424,6 +424,12 @@ func (p platformStore) DeleteAccessTarget(ctx context.Context, name string) erro
 
 func (p platformStore) PutFederation(ctx context.Context, f model.PlatformFederation) error {
 	return p.s.Do(ctx, func() error {
+		// The SQL stores' unique index on name.
+		if len(p.feds().Sorted(func(id string, v model.PlatformFederation) bool {
+			return id != f.ID && v.Name == f.Name
+		}, nil)) > 0 {
+			return memtx.Conflict("platform federation name", f.Name)
+		}
 		p.feds().Put(f.ID, f)
 		return nil
 	})
