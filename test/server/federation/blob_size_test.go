@@ -262,7 +262,8 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			if !errors.Is(err, boom) || b.hasItem(goodPath) || b.hasItem(badPath) {
 				t.Fatalf("partial publication did not roll back: %v", err)
 			}
-			if err := b.engine.RetryFetch(t.Context(), repoStream, sum); !errors.Is(err, streamsync.ErrFetchUnavailable) {
+			if err := b.engine.RetryFetch(t.Context(), repoStream, sum); !errors.Is(err, streamsync.ErrFetchUnavailable) ||
+				!strings.Contains(err.Error(), "size") {
 				t.Fatalf("mixed-size retry: %v, want remaining size mismatch", err)
 			}
 			if !b.hasItem(goodPath) || b.hasItem(badPath) {
@@ -271,8 +272,11 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			if got := b.call(http.MethodGet, "/artifactory/fed/known", "", http.StatusOK); got != body {
 				t.Fatalf("existing content changed: %q", got)
 			}
+			// The retry above proved the size mismatch remains. LastError is not
+			// checked here: a background retry can meet the hook's unsigned 503
+			// from a and overwrite the size message before this read (#2025).
 			failed, err := b.runtime.Store.Outbox().FailedFetches(t.Context(), repoStream)
-			if err != nil || len(failed) != 1 || !strings.Contains(failed[0].LastError, "size") {
+			if err != nil || len(failed) != 1 || failed[0].SHA256 != sum || failed[0].Failures == 0 {
 				t.Fatalf("mixed-size task was lost: %+v, %v", failed, err)
 			}
 			for _, step := range []struct {
