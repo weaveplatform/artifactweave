@@ -29,6 +29,11 @@ func (ap Applier) Apply(ctx context.Context, a api.IdentityApply) error {
 	if err := validate(a); err != nil {
 		return err
 	}
+	if a.Change.Entity == api.IdentityUsers && api.BuiltinUser(a.Change.Key) {
+		// Each instance's own, whatever the source sent and override or not:
+		// replacing the administrator would lock its operators out.
+		return nil
+	}
 	ctx = port.QuietIdentityChanges(ctx)
 	// The refusals are answers the caller acts on, so they are found by a
 	// pass that writes nothing, before the transaction: returned from inside
@@ -636,7 +641,9 @@ func (ap Applier) Snapshot(
 		var rows []model.User
 		if rows, next, err = ap.Store.Users().List(ctx, page); err == nil {
 			for _, u := range rows {
-				upsert(u.Name, api.IdentityPayload{User: new(userOf(u))})
+				if !api.BuiltinUser(u.Name) {
+					upsert(u.Name, api.IdentityPayload{User: new(userOf(u))})
+				}
 			}
 		}
 	case api.IdentityGroups:

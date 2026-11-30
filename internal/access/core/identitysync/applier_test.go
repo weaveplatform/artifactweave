@@ -450,3 +450,51 @@ func TestUnitApplierRecordsTheTokenOrigin(t *testing.T) {
 		t.Fatalf("Keys of an unknown entity = %v, want ErrInvalid", err)
 	}
 }
+
+// TestUnitApplierKeepsBuiltinUsersLocal checks that the seeded admin and
+// anonymous users never leave an instance and are never replaced on one:
+// each instance's administrator has its own password.
+func TestUnitApplierKeepsBuiltinUsersLocal(t *testing.T) {
+	ctx := context.Background()
+	src, _ := newStore(t)
+	dst, _ := newStore(t)
+	for _, db := range []*inmem.Store{src, dst} {
+		for _, name := range []string{"admin", "anonymous"} {
+			must(t, db.Users().Create(ctx, model.User{Name: name, Email: name + "@" + "local", Status: model.UserEnabled}))
+		}
+	}
+	populate(t, src)
+	page, _, err := identitysync.Applier{Store: src}.Snapshot(ctx, api.IdentityUsers, "", 0)
+	must(t, err)
+	for _, c := range page {
+		if api.BuiltinUser(c.Key) {
+			t.Fatalf("the snapshot lists the built-in user %q", c.Key)
+		}
+	}
+	for _, name := range []string{"admin", "Anonymous"} {
+		c, federable, err := identitysync.State(ctx, src, port.IdentityRef{Entity: api.IdentityUsers, Key: name})
+		must(t, err)
+		if federable {
+			t.Fatalf("the built-in user %q is federable: %+v", name, c)
+		}
+	}
+	target := identitysync.Applier{Store: dst}
+	for _, op := range []api.IdentityChange{
+		{
+			Entity: api.IdentityUsers, Key: "admin", Operation: api.IdentityUpsert,
+			Payload: api.IdentityPayload{User: &api.FederatedUser{Name: "admin", Email: "source@example.com", Admin: true}},
+		},
+		{Entity: api.IdentityUsers, Key: "anonymous", Operation: api.IdentityDelete},
+	} {
+		must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: op, Override: true}))
+	}
+	if u, err := dst.Users().Get(ctx, "admin"); err != nil || u.Email != "admin@local" {
+		t.Fatalf("the target's admin = %+v, %v; want its own", u, err)
+	}
+	if _, err := dst.Users().Get(ctx, "anonymous"); err != nil {
+		t.Fatalf("the target's anonymous user: %v", err)
+	}
+	if keys, _ := target.Keys(ctx, peer, api.IdentityUsers); len(keys) != 0 {
+		t.Fatalf("users recorded as the source's: %v", keys)
+	}
+}

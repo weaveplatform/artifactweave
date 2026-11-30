@@ -197,16 +197,11 @@ func testAccessFederationSync(t *testing.T, driver peers.Driver) {
 		return got == http.StatusUnauthorized, http.StatusText(got)
 	})
 
-	// force_override: the next broadcast replaces B's shared group. Users
-	// leave the selection first: force_override replaces every conflicting
-	// entity, B's own administrator among them (JFrog documents no built-in
-	// exclusion), and the scenario signs in to B with B's password. The
-	// users B already took from A stay on it.
+	// force_override: the next broadcast replaces B's shared group. The
+	// built-in admin and anonymous users stay each instance's own: never
+	// sent, never replaced, never reported as conflicts.
 	b := w.target("b")
 	b.ForceOverride = true
-	b.Entities = []model.FederatedEntity{
-		model.EntityEnvironments, model.EntityGroups, model.EntityPermissions, model.EntityProjects, model.EntityTokens,
-	}
 	if _, err := targets.Update(t.Context(), b); err != nil {
 		t.Fatal(err)
 	}
@@ -216,6 +211,16 @@ func testAccessFederationSync(t *testing.T, driver peers.Driver) {
 	})
 	if got := status(t, w.b, "/access/api/v2/groups/b-local"); got != http.StatusOK {
 		t.Errorf("B's own group after force_override: %d", got)
+	}
+	if got, _ := w.b.DoAs(t, peers.AdminUser, w.b.AdminPassword, http.MethodGet, "/access/api/v2/users/admin", ""); got != http.StatusOK {
+		t.Errorf("B's administrator signing in with B's password after force_override: %d", got)
+	}
+	for _, in := range []*peers.Instance{w.b, w.x} {
+		for _, h := range in.HeldIdentityChanges(t, w.aid) {
+			if h.Entity == "users" && (h.Key == "admin" || h.Key == "anonymous") {
+				t.Errorf("%s holds A's built-in user %q (%s)", in.Name, h.Key, h.Reason)
+			}
+		}
 	}
 
 	// B cut off beyond the stale window is paused: what A changes meanwhile

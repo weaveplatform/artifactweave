@@ -44,7 +44,8 @@ target) on the `access` stream, filtered by `permission_filters` and `group_filt
 patterns. The wire uses the spec's lowercase entity names (`users`, `groups`,
 `permissions`, `tokens`); the model maps them to its own constants. Sync is one way,
 source to target; a target applies with the source as authority for the entities it
-receives, and `force_override` replaces conflicting local entities at registration.
+receives, and `force_override` makes every full broadcast to that target, the first at
+registration included, replace conflicting local entities; events never override.
 `full_broadcast` answers 202 when it queues a snapshot behind delivery already in flight,
 204 when it sends the snapshot, and 304 when the target's cursor already acknowledges the
 source's head; `validate_server` checks reachability and pairing (204). A target silent beyond the stale
@@ -94,8 +95,18 @@ full sync of the stream is authoritative on the target: it applies the snapshot 
 override only when the target was registered with `force_override`, so a broadcast, the
 first included, replaces conflicting entities), and removes entities from that source
 that the snapshot no longer holds, unless the snapshot's recorded selection no longer
-covers them. `force_override` has no exclusion for built-in principals (JFrog documents
-none beyond its `exclude-users` setting), so it replaces the target's own `admin` too.
+covers them.
+
+**Built-in users stay local** (maintainer decision, 2026-11-30; **[I]**, #216). The
+built-in `admin` and `anonymous` users (`accessapi.BuiltinUser`, the same predicate that
+protects them from deletion) belong to each instance: the access stream never sends them,
+never applies or overrides them, with or without `force_override`, never removes them in
+an authoritative full sync and never holds them as conflicts. A token whose subject is
+`admin` still travels and applies against the target's own `admin`. JFrog 7.x's Access
+Federation docs are silent on built-in users and document only an optional
+`exclude-users` list, empty by default
+([configure synchronization](https://docs.jfrog.com/administration/docs/configure-synchronization-in-access-federation.md));
+P19 compares a live pair.
 A target unseen for two peer probe intervals (no status answer, acknowledged push or
 broadcast) is paused, and stays paused until a full broadcast's snapshot is taken.
 `full_broadcast` answers queued when a broadcast is queued or delivery to an unpaused

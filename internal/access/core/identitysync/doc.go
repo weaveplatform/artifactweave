@@ -66,6 +66,8 @@
 // only origin whose imported keys verify it, and Keys lists what came from
 // one source for the access stream's authoritative full sync, which
 // federation/core/accessfed carries.
+// The built-in admin and anonymous users (api.BuiltinUser) are each
+// instance's own: never published, listed in a snapshot or applied.
 //
 // A global environment rename travels as a delete and a create, so a
 // target's repository assignments that name the old name are not renamed.
