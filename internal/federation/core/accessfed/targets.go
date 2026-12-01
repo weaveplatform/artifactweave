@@ -39,6 +39,9 @@ const (
 	// BroadcastCurrent: the target has acknowledged every entry and needs
 	// nothing; a pause is ended (304).
 	BroadcastCurrent
+	// BroadcastIneligible: the target is inactive or selects no entity
+	// type, so there is nothing to send (304, 7.x's "not eligible").
+	BroadcastIneligible
 )
 
 // ErrUnpaired refuses a target whose peer is not paired for
@@ -191,35 +194,52 @@ func (s Targets) Register(ctx context.Context, t model.AccessFederationTarget) (
 
 // Update replaces what t.Name's target selects, whether it is active and
 // its force_override. The peer cannot change (kernel.ErrInvalid); the
-// pause and broadcast fields stay as they are. A change of selection or
-// override on an active target queues a full broadcast, so the target gets
-// what it newly selects; entities it no longer selects stay on it.
+// pause stays as it is. A change of selection or override clears the last
+// broadcast, so the target is not current until it takes the new
+// selection's snapshot, and on an active target queues a full broadcast,
+// so the target gets what it newly selects; entities it no longer selects
+// stay on it.
 // Reactivation sends what the target missed from its position.
 // kernel.ErrNotFound when there is no such target.
 func (s Targets) Update(ctx context.Context, t model.AccessFederationTarget) (model.AccessFederationTarget, error) {
-	if err := validTarget(t); err != nil {
-		return model.AccessFederationTarget{}, err
-	}
+	var out model.AccessFederationTarget
 	err := s.tx(ctx, func(ctx context.Context) error {
 		cur, err := s.Store.Platform().AccessTarget(ctx, t.Name)
 		if err != nil {
 			return fmt.Errorf("access federation target %s: %w", t.Name, err)
 		}
-		if cur.PeerInstanceID != t.PeerInstanceID {
-			return fmt.Errorf("a target's peer cannot change: %w", kernel.ErrInvalid)
-		}
-		t.Created, t.PausedAt, t.BroadcastAt = cur.Created, cur.PausedAt, cur.BroadcastAt
-		if err := s.Store.Platform().PutAccessTarget(ctx, t); err != nil {
-			return fmt.Errorf("update access federation target %s: %w", t.Name, err)
-		}
-		// A target first activated has had no broadcast yet.
-		if t.Active && (!sameSelection(cur, t) || cur.BroadcastAt.IsZero()) {
-			return s.queue(ctx, t.Name)
-		}
-		return nil
+		out, err = s.update(ctx, cur, t)
+		return err
 	})
 	if err != nil {
 		return model.AccessFederationTarget{}, err
+	}
+	return out, nil
+}
+
+// update replaces cur with t in the caller's transaction (Update).
+func (s Targets) update(ctx context.Context, cur, t model.AccessFederationTarget) (model.AccessFederationTarget, error) {
+	if err := validTarget(t); err != nil {
+		return model.AccessFederationTarget{}, err
+	}
+	if cur.PeerInstanceID != t.PeerInstanceID {
+		return model.AccessFederationTarget{}, fmt.Errorf("a target's peer cannot change: %w", kernel.ErrInvalid)
+	}
+	t.Created, t.PausedAt, t.BroadcastAt = cur.Created, cur.PausedAt, cur.BroadcastAt
+	if !sameSelection(cur, t) {
+		// The last broadcast was of the old selection. Kept, a full
+		// broadcast would answer current as soon as the target accepted
+		// the new one's request, before it took that snapshot.
+		t.BroadcastAt = time.Time{}
+	}
+	if err := s.Store.Platform().PutAccessTarget(ctx, t); err != nil {
+		return model.AccessFederationTarget{}, fmt.Errorf("update access federation target %s: %w", t.Name, err)
+	}
+	// A target first activated has had no broadcast yet.
+	if t.Active && (!sameSelection(cur, t) || cur.BroadcastAt.IsZero()) {
+		if err := s.queue(ctx, t.Name); err != nil {
+			return model.AccessFederationTarget{}, err
+		}
 	}
 	return t, nil
 }
@@ -283,8 +303,9 @@ func (s Targets) Validate(ctx context.Context, peer string) error {
 //     and answers BroadcastSent once it accepts, or BroadcastQueued when it
 //     cannot be reached.
 //
-// kernel.ErrNotFound when there is no such target; kernel.ErrInvalid for an
-// inactive one; ErrUnpaired once its peer is no longer paired; the
+// An inactive target, or one that selects no entity type, answers
+// BroadcastIneligible and nothing is asked. kernel.ErrNotFound when there
+// is no such target; ErrUnpaired once its peer is no longer paired; the
 // target's refusal as *federated.RemoteRefusal.
 func (s Targets) Broadcast(ctx context.Context, name string) (BroadcastOutcome, error) {
 	var (
@@ -296,8 +317,9 @@ func (s Targets) Broadcast(ctx context.Context, name string) (BroadcastOutcome, 
 		if err != nil {
 			return fmt.Errorf("access federation target %s: %w", name, err)
 		}
-		if !t.Active {
-			return fmt.Errorf("access federation target %s is inactive: %w", name, kernel.ErrInvalid)
+		if !t.Active || len(t.Entities) == 0 {
+			outcome = BroadcastIneligible
+			return nil
 		}
 		if peer, err = s.paired(ctx, t.PeerInstanceID); err != nil {
 			return err

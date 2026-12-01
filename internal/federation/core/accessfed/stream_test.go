@@ -381,8 +381,8 @@ func TestUnitAccessTargetsRegisterAndUpdate(t *testing.T) {
 	if _, err := src.store.WorkQueue().Get(ctx, accessfed.BroadcastKind, "a"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Errorf("an inactive target's broadcast: %v", err)
 	}
-	if _, err := src.targets.Broadcast(ctx, "a"); !errors.Is(err, kernel.ErrInvalid) {
-		t.Errorf("broadcast to an inactive target: %v", err)
+	if out, err := src.targets.Broadcast(ctx, "a"); err != nil || out != accessfed.BroadcastIneligible {
+		t.Errorf("broadcast to an inactive target: %v, %v", out, err)
 	}
 
 	got.Active = true
