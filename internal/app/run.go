@@ -122,6 +122,7 @@ func serve(
 			Configuration: rt.modules.configuration.API(),
 			Retention:     rt.modules.retention,
 			Federation:    rt.modules.federation,
+			Releases:      rt.modules.releases,
 			PeerRemote:    rt.PeerRemote,
 			Redirect: itemkit.Redirect{
 				MinSize: artifactsSettings.RedirectMinSize, TTL: artifactsSettings.RedirectTTL,

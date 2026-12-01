@@ -27,6 +27,7 @@ import (
 	pfedgen "github.com/weaveplatform/artifactweave/internal/platform/gen/pfed"
 	workergen "github.com/weaveplatform/artifactweave/internal/platform/gen/worker"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
+	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 )
 
 // specFiles is every bundled service spec, so a new service is checked
@@ -160,9 +161,10 @@ func generatedMuxes() []generatedMux {
 		{"artifactory.openapi.yaml", func(r chi.Router) {
 			artgen.HandlerWithOptions(
 				artgen.NewStrictHandler(artifactoryServer{
-					SecurityAPI:    &accesshttp.SecurityAPI{},
-					SystemAPI:      &configurationhttp.SystemAPI{},
-					ArtifactoryAPI: &artifactshttp.ArtifactoryAPI{},
+					SecurityAPI:       &accesshttp.SecurityAPI{},
+					SystemAPI:         &configurationhttp.SystemAPI{},
+					ArtifactoryAPI:    &artifactshttp.ArtifactoryAPI{},
+					ReleaseBundlesAPI: &releaseshttp.ReleaseBundlesAPI{},
 				}, nil),
 				artgen.ChiServerOptions{BaseRouter: r},
 			)
@@ -184,7 +186,10 @@ func generatedMuxes() []generatedMux {
 		}},
 		{"distribution.openapi.yaml", func(r chi.Router) {
 			distributiongen.HandlerWithOptions(
-				distributiongen.NewStrictHandler(distributionService{}, nil),
+				distributiongen.NewStrictHandler(
+					distributionService{DistributionAPI: &releaseshttp.DistributionAPI{}},
+					nil,
+				),
 				distributiongen.ChiServerOptions{BaseRouter: r},
 			)
 		}},

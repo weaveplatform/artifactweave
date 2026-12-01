@@ -2168,7 +2168,7 @@ type ClientInterface interface {
 
 	// GetOpenMetricsForDistribution Get distribution metrics
 	//
-	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only.
+	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForDistribution` operationId).
 	GetOpenMetricsForDistribution(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2306,7 +2306,7 @@ type ClientInterface interface {
 
 	// TriggerXrayScanReleaseBundleV1Version Scan a release bundle v1 version with Xray
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P26 (security scanning).
 	//
 	// Corresponds with POST /api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/trigger_xray_scan (the `TriggerXrayScanReleaseBundleV1Version` operationId).
 	TriggerXrayScanReleaseBundleV1Version(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2395,14 +2395,14 @@ type ClientInterface interface {
 
 	// GetDistributionSystemInfo Get distribution system information
 	//
-	// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database or blob store is unavailable.
+	// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database is unavailable. Needs a user other than anonymous.
 	//
 	// Corresponds with GET /api/v1/system/info (the `GetDistributionSystemInfo` operationId).
 	GetDistributionSystemInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DistributionPing Ping the distribution service
 	//
-	// Answers 200 with message OK when the instance's distribution features are usable, meaning the database and blob store are reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
+	// Answers 200 with message OK when the instance's distribution features are usable, meaning the database is reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
 	//
 	// Corresponds with GET /api/v1/system/ping (the `DistributionPing` operationId).
 	DistributionPing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2434,7 +2434,7 @@ type ClientInterface interface {
 
 	// CreateSupportBundleWithBody Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2443,7 +2443,7 @@ type ClientInterface interface {
 
 	// CreateSupportBundle Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2452,21 +2452,21 @@ type ClientInterface interface {
 
 	// DeleteSupportBundle Delete a support bundle
 	//
-	// Deletes one support bundle. Administrators only.
+	// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Corresponds with DELETE /api/v1/system/support/bundle/{bundle_id} (the `DeleteSupportBundle` operationId).
 	DeleteSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSupportBundleInfo Get a support bundle
 	//
-	// Returns one support bundle's metadata. Administrators only.
+	// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Corresponds with GET /api/v1/system/support/bundle/{bundle_id} (the `GetSupportBundleInfo` operationId).
 	GetSupportBundleInfo(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSpecificSupportBundleWithBody Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path.
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2475,7 +2475,7 @@ type ClientInterface interface {
 
 	// CreateSpecificSupportBundle Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path.
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2484,28 +2484,28 @@ type ClientInterface interface {
 
 	// DownloadSupportBundle Download a support bundle
 	//
-	// Downloads one support bundle as a zip archive. Administrators only.
+	// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Corresponds with GET /api/v1/system/support/bundle/{bundle_id}/archive (the `DownloadSupportBundle` operationId).
 	DownloadSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSupportBundles List support bundles
 	//
-	// Lists the support bundles on this instance. Administrators only.
+	// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Corresponds with GET /api/v1/system/support/bundles (the `ListSupportBundles` operationId).
 	ListSupportBundles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AbortReleaseBundleV2Distribution Abort a Release Bundle v2 distribution
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Corresponds with PUT /api/v2/distribution/abort/{release_bundle_name}/{release_bundle_version} (the `AbortReleaseBundleV2Distribution` operationId).
 	AbortReleaseBundleV2Distribution(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, params *AbortReleaseBundleV2DistributionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DistributeReleaseBundleV2VersionWithBody Distribute a Release Bundle v2 version
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2514,7 +2514,7 @@ type ClientInterface interface {
 
 	// DistributeReleaseBundleV2Version Distribute a Release Bundle v2 version
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2523,21 +2523,21 @@ type ClientInterface interface {
 
 	// PropagatePublicSigningKey Propagate a signing key to edges
 	//
-	// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing.
+	// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Corresponds with POST /api/v2/distribution/key/propagate/{key_name} (the `PropagatePublicSigningKey` operationId).
 	PropagatePublicSigningKey(ctx context.Context, keyName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPublicSigningKeyForDistribution Get a signing key's public part
 	//
-	// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text.
+	// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Corresponds with GET /api/v2/distribution/key/{key_name} (the `GetPublicSigningKeyForDistribution` operationId).
 	GetPublicSigningKeyForDistribution(ctx context.Context, keyName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoteDeleteReleaseBundleV2DistributionWithBody Delete a Release Bundle v2 version from edges
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2546,7 +2546,7 @@ type ClientInterface interface {
 
 	// RemoteDeleteReleaseBundleV2Distribution Delete a Release Bundle v2 version from edges
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2555,21 +2555,21 @@ type ClientInterface interface {
 
 	// GetReleaseBundleV2DistributionTrackers List Release Bundle v2 distribution trackers
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Corresponds with GET /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version} (the `GetReleaseBundleV2DistributionTrackers` operationId).
 	GetReleaseBundleV2DistributionTrackers(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, params *GetReleaseBundleV2DistributionTrackersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDistributionStatusDetailsByTrackerId Get a Release Bundle v2 distribution tracker
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Corresponds with GET /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_tracker} (the `GetDistributionStatusDetailsByTrackerId` operationId).
 	GetDistributionStatusDetailsByTrackerId(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, distributionTracker DistributionTrackerPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateReleaseBundleV2DistributionPriorityWithBody Change the priority of a Release Bundle v2 distribution
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2578,7 +2578,7 @@ type ClientInterface interface {
 
 	// UpdateReleaseBundleV2DistributionPriority Change the priority of a Release Bundle v2 distribution
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3075,7 +3075,7 @@ func (c *Client) GetStuckDistributions(ctx context.Context, reqEditors ...Reques
 
 // GetOpenMetricsForDistribution Get distribution metrics
 //
-// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only.
+// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForDistribution` operationId).
 func (c *Client) GetOpenMetricsForDistribution(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3393,7 +3393,7 @@ func (c *Client) SignReleaseBundleV1Version(ctx context.Context, releaseBundleNa
 
 // TriggerXrayScanReleaseBundleV1Version Scan a release bundle v1 version with Xray
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P26 (security scanning).
 //
 // Corresponds with POST /api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/trigger_xray_scan (the `TriggerXrayScanReleaseBundleV1Version` operationId).
 func (c *Client) TriggerXrayScanReleaseBundleV1Version(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3592,7 +3592,7 @@ func (c *Client) RevokeTokenWithFormdataBody(ctx context.Context, body RevokeTok
 
 // GetDistributionSystemInfo Get distribution system information
 //
-// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database or blob store is unavailable.
+// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database is unavailable. Needs a user other than anonymous.
 //
 // Corresponds with GET /api/v1/system/info (the `GetDistributionSystemInfo` operationId).
 func (c *Client) GetDistributionSystemInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3609,7 +3609,7 @@ func (c *Client) GetDistributionSystemInfo(ctx context.Context, reqEditors ...Re
 
 // DistributionPing Ping the distribution service
 //
-// Answers 200 with message OK when the instance's distribution features are usable, meaning the database and blob store are reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
+// Answers 200 with message OK when the instance's distribution features are usable, meaning the database is reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
 //
 // Corresponds with GET /api/v1/system/ping (the `DistributionPing` operationId).
 func (c *Client) DistributionPing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3681,7 +3681,7 @@ func (c *Client) UpdateDistributionSystemSettings(ctx context.Context, body Upda
 
 // CreateSupportBundleWithBody Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes any type of body and a specified content type.
 //
@@ -3700,7 +3700,7 @@ func (c *Client) CreateSupportBundleWithBody(ctx context.Context, contentType st
 
 // CreateSupportBundle Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3719,7 +3719,7 @@ func (c *Client) CreateSupportBundle(ctx context.Context, body CreateSupportBund
 
 // DeleteSupportBundle Delete a support bundle
 //
-// Deletes one support bundle. Administrators only.
+// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Corresponds with DELETE /api/v1/system/support/bundle/{bundle_id} (the `DeleteSupportBundle` operationId).
 func (c *Client) DeleteSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3736,7 +3736,7 @@ func (c *Client) DeleteSupportBundle(ctx context.Context, bundleId string, reqEd
 
 // GetSupportBundleInfo Get a support bundle
 //
-// Returns one support bundle's metadata. Administrators only.
+// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Corresponds with GET /api/v1/system/support/bundle/{bundle_id} (the `GetSupportBundleInfo` operationId).
 func (c *Client) GetSupportBundleInfo(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3753,7 +3753,7 @@ func (c *Client) GetSupportBundleInfo(ctx context.Context, bundleId string, reqE
 
 // CreateSpecificSupportBundleWithBody Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path.
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes any type of body and a specified content type.
 //
@@ -3772,7 +3772,7 @@ func (c *Client) CreateSpecificSupportBundleWithBody(ctx context.Context, bundle
 
 // CreateSpecificSupportBundle Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path.
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3791,7 +3791,7 @@ func (c *Client) CreateSpecificSupportBundle(ctx context.Context, bundleId strin
 
 // DownloadSupportBundle Download a support bundle
 //
-// Downloads one support bundle as a zip archive. Administrators only.
+// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Corresponds with GET /api/v1/system/support/bundle/{bundle_id}/archive (the `DownloadSupportBundle` operationId).
 func (c *Client) DownloadSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3808,7 +3808,7 @@ func (c *Client) DownloadSupportBundle(ctx context.Context, bundleId string, req
 
 // ListSupportBundles List support bundles
 //
-// Lists the support bundles on this instance. Administrators only.
+// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Corresponds with GET /api/v1/system/support/bundles (the `ListSupportBundles` operationId).
 func (c *Client) ListSupportBundles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3825,7 +3825,7 @@ func (c *Client) ListSupportBundles(ctx context.Context, reqEditors ...RequestEd
 
 // AbortReleaseBundleV2Distribution Abort a Release Bundle v2 distribution
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Corresponds with PUT /api/v2/distribution/abort/{release_bundle_name}/{release_bundle_version} (the `AbortReleaseBundleV2Distribution` operationId).
 func (c *Client) AbortReleaseBundleV2Distribution(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, params *AbortReleaseBundleV2DistributionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3842,7 +3842,7 @@ func (c *Client) AbortReleaseBundleV2Distribution(ctx context.Context, releaseBu
 
 // DistributeReleaseBundleV2VersionWithBody Distribute a Release Bundle v2 version
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes any type of body and a specified content type.
 //
@@ -3861,7 +3861,7 @@ func (c *Client) DistributeReleaseBundleV2VersionWithBody(ctx context.Context, r
 
 // DistributeReleaseBundleV2Version Distribute a Release Bundle v2 version
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3880,7 +3880,7 @@ func (c *Client) DistributeReleaseBundleV2Version(ctx context.Context, releaseBu
 
 // PropagatePublicSigningKey Propagate a signing key to edges
 //
-// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing.
+// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Corresponds with POST /api/v2/distribution/key/propagate/{key_name} (the `PropagatePublicSigningKey` operationId).
 func (c *Client) PropagatePublicSigningKey(ctx context.Context, keyName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3897,7 +3897,7 @@ func (c *Client) PropagatePublicSigningKey(ctx context.Context, keyName string, 
 
 // GetPublicSigningKeyForDistribution Get a signing key's public part
 //
-// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text.
+// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Corresponds with GET /api/v2/distribution/key/{key_name} (the `GetPublicSigningKeyForDistribution` operationId).
 func (c *Client) GetPublicSigningKeyForDistribution(ctx context.Context, keyName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3914,7 +3914,7 @@ func (c *Client) GetPublicSigningKeyForDistribution(ctx context.Context, keyName
 
 // RemoteDeleteReleaseBundleV2DistributionWithBody Delete a Release Bundle v2 version from edges
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes any type of body and a specified content type.
 //
@@ -3933,7 +3933,7 @@ func (c *Client) RemoteDeleteReleaseBundleV2DistributionWithBody(ctx context.Con
 
 // RemoteDeleteReleaseBundleV2Distribution Delete a Release Bundle v2 version from edges
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3952,7 +3952,7 @@ func (c *Client) RemoteDeleteReleaseBundleV2Distribution(ctx context.Context, re
 
 // GetReleaseBundleV2DistributionTrackers List Release Bundle v2 distribution trackers
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Corresponds with GET /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version} (the `GetReleaseBundleV2DistributionTrackers` operationId).
 func (c *Client) GetReleaseBundleV2DistributionTrackers(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, params *GetReleaseBundleV2DistributionTrackersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3969,7 +3969,7 @@ func (c *Client) GetReleaseBundleV2DistributionTrackers(ctx context.Context, rel
 
 // GetDistributionStatusDetailsByTrackerId Get a Release Bundle v2 distribution tracker
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Corresponds with GET /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_tracker} (the `GetDistributionStatusDetailsByTrackerId` operationId).
 func (c *Client) GetDistributionStatusDetailsByTrackerId(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, distributionTracker DistributionTrackerPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3986,7 +3986,7 @@ func (c *Client) GetDistributionStatusDetailsByTrackerId(ctx context.Context, re
 
 // UpdateReleaseBundleV2DistributionPriorityWithBody Change the priority of a Release Bundle v2 distribution
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes any type of body and a specified content type.
 //
@@ -4005,7 +4005,7 @@ func (c *Client) UpdateReleaseBundleV2DistributionPriorityWithBody(ctx context.C
 
 // UpdateReleaseBundleV2DistributionPriority Change the priority of a Release Bundle v2 distribution
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7180,7 +7180,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOpenMetricsForDistributionWithResponse Get distribution metrics
 	//
-	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only.
+	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7342,7 +7342,7 @@ type ClientWithResponsesInterface interface {
 
 	// TriggerXrayScanReleaseBundleV1VersionWithResponse Scan a release bundle v1 version with Xray
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P26 (security scanning).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7441,7 +7441,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetDistributionSystemInfoWithResponse Get distribution system information
 	//
-	// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database or blob store is unavailable.
+	// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database is unavailable. Needs a user other than anonymous.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7450,7 +7450,7 @@ type ClientWithResponsesInterface interface {
 
 	// DistributionPingWithResponse Ping the distribution service
 	//
-	// Answers 200 with message OK when the instance's distribution features are usable, meaning the database and blob store are reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
+	// Answers 200 with message OK when the instance's distribution features are usable, meaning the database is reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7486,7 +7486,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSupportBundleWithBodyWithResponse Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7495,7 +7495,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSupportBundleWithResponse Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7504,7 +7504,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteSupportBundleWithResponse Delete a support bundle
 	//
-	// Deletes one support bundle. Administrators only.
+	// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7513,7 +7513,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetSupportBundleInfoWithResponse Get a support bundle
 	//
-	// Returns one support bundle's metadata. Administrators only.
+	// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7522,7 +7522,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSpecificSupportBundleWithBodyWithResponse Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path.
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7531,7 +7531,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSpecificSupportBundleWithResponse Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path.
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7540,7 +7540,7 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadSupportBundleWithResponse Download a support bundle
 	//
-	// Downloads one support bundle as a zip archive. Administrators only.
+	// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7549,7 +7549,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSupportBundlesWithResponse List support bundles
 	//
-	// Lists the support bundles on this instance. Administrators only.
+	// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7558,7 +7558,7 @@ type ClientWithResponsesInterface interface {
 
 	// AbortReleaseBundleV2DistributionWithResponse Abort a Release Bundle v2 distribution
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7567,7 +7567,7 @@ type ClientWithResponsesInterface interface {
 
 	// DistributeReleaseBundleV2VersionWithBodyWithResponse Distribute a Release Bundle v2 version
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7576,7 +7576,7 @@ type ClientWithResponsesInterface interface {
 
 	// DistributeReleaseBundleV2VersionWithResponse Distribute a Release Bundle v2 version
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7585,7 +7585,7 @@ type ClientWithResponsesInterface interface {
 
 	// PropagatePublicSigningKeyWithResponse Propagate a signing key to edges
 	//
-	// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing.
+	// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7594,7 +7594,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPublicSigningKeyForDistributionWithResponse Get a signing key's public part
 	//
-	// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text.
+	// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7603,7 +7603,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoteDeleteReleaseBundleV2DistributionWithBodyWithResponse Delete a Release Bundle v2 version from edges
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7612,7 +7612,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoteDeleteReleaseBundleV2DistributionWithResponse Delete a Release Bundle v2 version from edges
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7621,7 +7621,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetReleaseBundleV2DistributionTrackersWithResponse List Release Bundle v2 distribution trackers
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7630,7 +7630,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetDistributionStatusDetailsByTrackerIdWithResponse Get a Release Bundle v2 distribution tracker
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7639,7 +7639,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateReleaseBundleV2DistributionPriorityWithBodyWithResponse Change the priority of a Release Bundle v2 distribution
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7648,7 +7648,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateReleaseBundleV2DistributionPriorityWithResponse Change the priority of a Release Bundle v2 distribution
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11719,6 +11719,8 @@ type UpdateDistributionSystemSettingsResponse503Headers struct {
 type UpdateDistributionSystemSettingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -11731,6 +11733,11 @@ type UpdateDistributionSystemSettingsResponse struct {
 	Headers429 *UpdateDistributionSystemSettingsResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *UpdateDistributionSystemSettingsResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateDistributionSystemSettingsResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -13540,7 +13547,7 @@ func (c *ClientWithResponses) GetStuckDistributionsWithResponse(ctx context.Cont
 
 // GetOpenMetricsForDistributionWithResponse Get distribution metrics
 //
-// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only.
+// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13810,7 +13817,7 @@ func (c *ClientWithResponses) SignReleaseBundleV1VersionWithResponse(ctx context
 
 // TriggerXrayScanReleaseBundleV1VersionWithResponse Scan a release bundle v1 version with Xray
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P26 (security scanning).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13975,7 +13982,7 @@ func (c *ClientWithResponses) RevokeTokenWithFormdataBodyWithResponse(ctx contex
 
 // GetDistributionSystemInfoWithResponse Get distribution system information
 //
-// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database or blob store is unavailable.
+// Returns the version, service id and health of the distribution service. `status` is UNSTABLE, with `message` naming the failing dependency, when the database is unavailable. Needs a user other than anonymous.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -13990,7 +13997,7 @@ func (c *ClientWithResponses) GetDistributionSystemInfoWithResponse(ctx context.
 
 // DistributionPingWithResponse Ping the distribution service
 //
-// Answers 200 with message OK when the instance's distribution features are usable, meaning the database and blob store are reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
+// Answers 200 with message OK when the instance's distribution features are usable, meaning the database is reachable. The distribution service is the instance itself. Anonymous callers may use it unless anonymous access is disabled.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14050,7 +14057,7 @@ func (c *ClientWithResponses) UpdateDistributionSystemSettingsWithResponse(ctx c
 
 // CreateSupportBundleWithBodyWithResponse Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14065,7 +14072,7 @@ func (c *ClientWithResponses) CreateSupportBundleWithBodyWithResponse(ctx contex
 
 // CreateSupportBundleWithResponse Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only.
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14080,7 +14087,7 @@ func (c *ClientWithResponses) CreateSupportBundleWithResponse(ctx context.Contex
 
 // DeleteSupportBundleWithResponse Delete a support bundle
 //
-// Deletes one support bundle. Administrators only.
+// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14095,7 +14102,7 @@ func (c *ClientWithResponses) DeleteSupportBundleWithResponse(ctx context.Contex
 
 // GetSupportBundleInfoWithResponse Get a support bundle
 //
-// Returns one support bundle's metadata. Administrators only.
+// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14110,7 +14117,7 @@ func (c *ClientWithResponses) GetSupportBundleInfoWithResponse(ctx context.Conte
 
 // CreateSpecificSupportBundleWithBodyWithResponse Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path.
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14125,7 +14132,7 @@ func (c *ClientWithResponses) CreateSpecificSupportBundleWithBodyWithResponse(ct
 
 // CreateSpecificSupportBundleWithResponse Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path.
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14140,7 +14147,7 @@ func (c *ClientWithResponses) CreateSpecificSupportBundleWithResponse(ctx contex
 
 // DownloadSupportBundleWithResponse Download a support bundle
 //
-// Downloads one support bundle as a zip archive. Administrators only.
+// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14155,7 +14162,7 @@ func (c *ClientWithResponses) DownloadSupportBundleWithResponse(ctx context.Cont
 
 // ListSupportBundlesWithResponse List support bundles
 //
-// Lists the support bundles on this instance. Administrators only.
+// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14170,7 +14177,7 @@ func (c *ClientWithResponses) ListSupportBundlesWithResponse(ctx context.Context
 
 // AbortReleaseBundleV2DistributionWithResponse Abort a Release Bundle v2 distribution
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14185,7 +14192,7 @@ func (c *ClientWithResponses) AbortReleaseBundleV2DistributionWithResponse(ctx c
 
 // DistributeReleaseBundleV2VersionWithBodyWithResponse Distribute a Release Bundle v2 version
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14200,7 +14207,7 @@ func (c *ClientWithResponses) DistributeReleaseBundleV2VersionWithBodyWithRespon
 
 // DistributeReleaseBundleV2VersionWithResponse Distribute a Release Bundle v2 version
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14215,7 +14222,7 @@ func (c *ClientWithResponses) DistributeReleaseBundleV2VersionWithResponse(ctx c
 
 // PropagatePublicSigningKeyWithResponse Propagate a signing key to edges
 //
-// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing.
+// Sends the named key's public part to every edge peer, which adds it to the keys it trusts for verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14230,7 +14237,7 @@ func (c *ClientWithResponses) PropagatePublicSigningKeyWithResponse(ctx context.
 
 // GetPublicSigningKeyForDistributionWithResponse Get a signing key's public part
 //
-// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text.
+// Returns the ASCII-armoured public part of the named key from the keypair store, as plain text. Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14245,7 +14252,7 @@ func (c *ClientWithResponses) GetPublicSigningKeyForDistributionWithResponse(ctx
 
 // RemoteDeleteReleaseBundleV2DistributionWithBodyWithResponse Delete a Release Bundle v2 version from edges
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14260,7 +14267,7 @@ func (c *ClientWithResponses) RemoteDeleteReleaseBundleV2DistributionWithBodyWit
 
 // RemoteDeleteReleaseBundleV2DistributionWithResponse Delete a Release Bundle v2 version from edges
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14275,7 +14282,7 @@ func (c *ClientWithResponses) RemoteDeleteReleaseBundleV2DistributionWithRespons
 
 // GetReleaseBundleV2DistributionTrackersWithResponse List Release Bundle v2 distribution trackers
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14290,7 +14297,7 @@ func (c *ClientWithResponses) GetReleaseBundleV2DistributionTrackersWithResponse
 
 // GetDistributionStatusDetailsByTrackerIdWithResponse Get a Release Bundle v2 distribution tracker
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14305,7 +14312,7 @@ func (c *ClientWithResponses) GetDistributionStatusDetailsByTrackerIdWithRespons
 
 // UpdateReleaseBundleV2DistributionPriorityWithBodyWithResponse Change the priority of a Release Bundle v2 distribution
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14320,7 +14327,7 @@ func (c *ClientWithResponses) UpdateReleaseBundleV2DistributionPriorityWithBodyW
 
 // UpdateReleaseBundleV2DistributionPriorityWithResponse Change the priority of a Release Bundle v2 distribution
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -19235,6 +19242,13 @@ func ParseUpdateDistributionSystemSettingsResponse(rsp *http.Response) (*UpdateD
 	switch {
 	case rsp.StatusCode == 200:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse

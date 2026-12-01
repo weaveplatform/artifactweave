@@ -278,6 +278,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"internal/configuration/adapters/http",
 		"internal/federation/adapters/http",
 		"internal/notifications/adapters/http",
+		"internal/releases/adapters/http",
 		"internal/retention/adapters/http",
 	} {
 		found, err := filepath.Glob(filepath.Join(root, dir, "*.go"))
@@ -306,6 +307,8 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"GridAPI":             "grid",
 		"PfedAPI":             "pfed",
 		"AccessFederationAPI": "access",
+		"DistributionAPI":     "distribution",
+		"ReleaseBundlesAPI":   "artifactory",
 	}
 	out := map[string]apiReviewHandler{}
 	for _, file := range files {

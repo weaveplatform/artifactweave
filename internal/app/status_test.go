@@ -132,6 +132,7 @@ func statusTable() []statusCase {
 		webServerStatusRows(),
 		debianSnapshotStatusRows(),
 		vcsStatusRows(),
+		distributionStatusRows(),
 		partStatusRows(),
 	)
 }
@@ -379,8 +380,9 @@ func newStatusFixture(
 	}
 	cfg := RouterConfig{
 		CompatVersion: "7.155.0", Store: db, Blobs: blobs, Auth: a, PasswordHash: testHash, OnClose: t.Cleanup,
-		Keys:   support.TerraformBackendKeys(t),
-		Tokens: tokens,
+		Keys:     support.TerraformBackendKeys(t),
+		Tokens:   tokens,
+		Releases: releasesFor(t, db),
 		Multipart: &multipart.Service{
 			Store: db, Blobs: blobs, Dir: t.TempDir(), Restrictions: restrictionsOver(t, db),
 		},

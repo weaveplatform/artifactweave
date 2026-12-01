@@ -203,8 +203,9 @@ paths:
       x-pagination-next: none
   /api/v1/metrics:
     get:
-      description: Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric
-        names. Administrators only.
+      description: 'Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric
+        names. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic
+        diagnostics) or P38 (advanced support administration).'
       operationId: getOpenMetricsForDistribution
       responses:
         '200':
@@ -234,7 +235,8 @@ paths:
   /api/v1/system/info:
     get:
       description: Returns the version, service id and health of the distribution service. `status` is UNSTABLE,
-        with `message` naming the failing dependency, when the database or blob store is unavailable.
+        with `message` naming the failing dependency, when the database is unavailable. Needs a user other than
+        anonymous.
       operationId: getDistributionSystemInfo
       responses:
         '200':
@@ -258,8 +260,8 @@ paths:
   /api/v1/system/ping:
     get:
       description: Answers 200 with message OK when the instance's distribution features are usable, meaning the
-        database and blob store are reachable. The distribution service is the instance itself. Anonymous callers
-        may use it unless anonymous access is disabled.
+        database is reachable. The distribution service is the instance itself. Anonymous callers may use it unless
+        anonymous access is disabled.
       operationId: distributionPing
       responses:
         '200':
@@ -329,6 +331,12 @@ paths:
       responses:
         '200':
           description: Updated.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The body is not a settings object or names a field other than call_home_enabled.
         '401':
           content:
             application/json:
@@ -353,7 +361,9 @@ paths:
   /api/v1/system/support/bundle:
     post:
       description: 'Collects a support bundle under a generated id: logs for a date window, the configuration with
-        every secret masked, system information and goroutine dumps, as selected. Administrators only.'
+        every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet:
+        answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support
+        administration).'
       operationId: createSupportBundle
       requestBody:
         content:
@@ -403,7 +413,8 @@ paths:
       x-cost: expensive
   /api/v1/system/support/bundle/{bundle_id}:
     delete:
-      description: Deletes one support bundle. Administrators only.
+      description: 'Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution
+        envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).'
       operationId: deleteSupportBundle
       parameters:
       - description: Required path parameter. Id of the support bundle.
@@ -449,7 +460,8 @@ paths:
       - path:bundle_id
       x-cost: expensive
     get:
-      description: Returns one support bundle's metadata. Administrators only.
+      description: 'Returns one support bundle''s metadata. Administrators only. Not served yet: answers 501 in the
+        Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).'
       operationId: getSupportBundleInfo
       parameters:
       - description: Required path parameter. Id of the support bundle.
@@ -497,7 +509,9 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     put:
-      description: Collects a support bundle as the create operation does, under the id in the path.
+      description: 'Collects a support bundle as the create operation does, under the id in the path. Not served yet:
+        answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support
+        administration).'
       operationId: createSpecificSupportBundle
       parameters:
       - description: Required path parameter. Id of the support bundle.
@@ -561,7 +575,8 @@ paths:
       x-cost: expensive
   /api/v1/system/support/bundle/{bundle_id}/archive:
     get:
-      description: Downloads one support bundle as a zip archive. Administrators only.
+      description: 'Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in
+        the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).'
       operationId: downloadSupportBundle
       parameters:
       - description: Required path parameter. Id of the support bundle.
@@ -611,7 +626,8 @@ paths:
       x-cost: ordinary
   /api/v1/system/support/bundles:
     get:
-      description: Lists the support bundles on this instance. Administrators only.
+      description: 'Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in
+        the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).'
       operationId: listSupportBundles
       responses:
         '200':
