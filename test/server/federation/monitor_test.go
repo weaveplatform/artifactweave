@@ -190,6 +190,17 @@ func testFederationMonitoringHTTP(t *testing.T, driver string, dsn func() string
 		a.call(http.MethodGet, prefix+"status/repo/missing/not-a-member", "", http.StatusNotFound)
 	}
 	// Projection fields never expose historical queued entries after acknowledgement.
+	// B has no fed repository, so every push to it fails and is retried. A
+	// dispatch that read the cursor before the write below would record its
+	// sent position or failure over it afterwards, with its own stale
+	// AckedSeq (#2051). Recording B as a peer that pulls stops new pushes,
+	// and once A's queue is idle no dispatch is left to write the cursor.
+	a.record(b, []model.UseCase{model.UseFederatedRepo}, model.DeliveryPulled)
+	idle, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := a.runtime.Work.WaitIdle(idle); err != nil {
+		t.Fatal(err)
+	}
 	head, err := a.runtime.Store.Outbox().LastSeq(t.Context(), a.id, "repo:fed")
 	if err != nil {
 		t.Fatal(err)

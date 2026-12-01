@@ -42,8 +42,8 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P10 Virtual repositories | Implementation delivered; qualification in progress | **M3**; [qualification and epic closeout](../testing/phase10-signoff.md), final completion record in [EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528) |
 | P11 Projects, events, cleanup and single replication | Done (2026-11-23) | Project APIs/authorization/sharing/quotas, typed events and durable consumers, 24 webhook subscription resources, package cleanup, single push/pull execution/status (#1763) and native/provider qualification (#1764) are merged. #1765 qualified merged main `425ce4de9a68`: the no-input [full workflow 45191301585](https://github.com/weaveplatform/artifactweave/actions/runs/45191301585) passed at 95.2% total coverage and literal `make gate` passed at 95.1%. Epic #1742 closure is the maintainer's; P19a owns observation-dependent completion |
 | P12 Descriptor export, system configuration, LDAP | Done (2026-11-23) | XML export, base URL/reverse proxy/nginx, temporary loggers, baseline security and global hiding, GC/trash can, global quota, backups/mail/system message, LDAP connections/bind/group synchronization, NTLM and redirected proxy credentials and the seven provider resources are merged (#1825 to #1837, #1848, #1902, #1903). #1838 qualified merged main `b910ea869b65`: the no-input [full workflow 45277781762](https://github.com/weaveplatform/artifactweave/actions/runs/45277781762) passed at 95.2% total coverage and literal `make gate` passed at 95.1%, two load timeouts rerun once. #1905 (#1912) then made the XML `security` element follow 7.161.26's `SecurityType`, so the deprecated `artifactory_ldap_group_setting` no longer reads back, as on 7.x from 7.57.1; `artifactory_ldap_group_setting_v2` remains qualified. Epic closure is the maintainer's; #1908, #1873 and #1901 are open follow-ups; P36 owns XML POST and backup execution |
-| P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow and local gate on `5c596519`; epic closure is the maintainer's |
-| P14 Platform federation and topology | In progress | Tasks AFED-01–04, TOPO-01–06 and QUA-01–02; [#1999](https://github.com/weaveplatform/artifactweave/issues/1999). AFED-01 ([#2003](https://github.com/weaveplatform/artifactweave/issues/2003)): the access module publishes identity changes and applies them (`accessapi.IdentityFeed`, `accessapi.IdentityApplier`). AFED-03 ([#2006](https://github.com/weaveplatform/artifactweave/issues/2006)): the `access` stream kind and the target service (`internal/federation/core/accessfed`). AFED-04 ([#2007](https://github.com/weaveplatform/artifactweave/issues/2007)): the seven Access Federation target operations under `/access/api/v1/system/federation`. QUA-01 ([#2013](https://github.com/weaveplatform/artifactweave/issues/2013)): every exit criterion as a named subtest of `TestAccPlatformFederation{SQLite,Postgres}` in `test/peers`, and `internal/access/` selects `acceptance-peers` |
+| P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow on `5c596519`; the passing literal `make gate` for P13 is the [P14 record](#p14-qualification-record)'s on `689f7bd1`, which contains all of P13; epic closure is the maintainer's |
+| P14 Platform federation and topology | Qualified on merged main | Every AFED, TOPO and QUA task is merged ([#1999](https://github.com/weaveplatform/artifactweave/issues/1999)): Access Federation of users, groups, permissions, tokens, projects and environments on the `access` stream with its seven target operations; pfed followers and federations; Grid JPDs, topology and monitoring; and topology-linked federated repositories. The [P14 qualification record](#p14-qualification-record) holds the final full workflow and literal `make gate` on `689f7bd1`; epic closure is the maintainer's |
 | P15 Release bundles v1 and Distribution | Not started | |
 | P16 Cold storage archive and retention | Not started | |
 | P17 Workers | Not started | **M4** |
@@ -1445,7 +1445,7 @@ which contains every task above plus #1996.
   - Terraform provider conformance job `141737269432` passed.
   - Coverage gate job `141758397400`: 95.1% total (117712/123835); the 90%
     per-package floor was satisfied.
-- Literal quiet-window `make gate` with Go 1.27.4 and a private GOCACHE: pending at the time of writing; its result is added to this record before merge.
+- Literal quiet-window `make gate` on `5c596519`: not completed. Attempts on that commit stopped on host load or disk, without a test fault, and none passed. The passing literal `make gate` for P13 is the [P14 record](#p14-qualification-record)'s on merged main `689f7bd1`, which contains every P13 change.
 
 Earlier attempts are diagnostic history, not qualification:
 
@@ -1494,6 +1494,113 @@ Qualification:
 - A user, group, permission, token, project and environment created on a source appear on its Access Federation targets; filters exclude what they name; a federated token authenticates on a target; a stale target recovers through `full_broadcast`.
 - `pfed` and `grid` report the federation's JPDs, topologies and their health, and per-entity synchronisation status.
 - A federated repository linked to a Grid topology has that topology's sites as its members.
+
+### P14 qualification record
+
+Baseline: main `d8f596bae81ff7314cd79f800374a14a5938336d` and the plan and decision
+0025 at #1998 head `7249e0148` (2026-11-30), as
+[#1999](https://github.com/weaveplatform/artifactweave/issues/1999) records.
+
+The table maps every task to its merged owner and executable proof. Test names
+ending in `SQLite/Postgres` denote both explicitly named entry points in `test/peers`,
+which the `acceptance-peers` job runs across three instances.
+
+| Task | Merged delivery | Executable evidence |
+|---|---|---|
+| AFED-01 | [#2016](https://github.com/weaveplatform/artifactweave/pull/2016), [`e5c71286`](https://github.com/weaveplatform/artifactweave/commit/e5c712864c52a294cff2f50a4f157c6df0f75735) | `IdentityFeed` in the app store contract (`internal/app/storetest`) on SQLite and Postgres; `identitysync` publisher, applier and fault suites; convergence through AFED-03 and QUA-01 |
+| AFED-02 | [#2015](https://github.com/weaveplatform/artifactweave/pull/2015), [`a2976226`](https://github.com/weaveplatform/artifactweave/commit/a2976226cc428e6674b61c3b16aba4424afafa5d) | TestAccAccessFederationPairingSQLite/Postgres; federated token key suites in `access/core/token` |
+| TOPO-01 | [#2017](https://github.com/weaveplatform/artifactweave/pull/2017), [`42f0aa4c`](https://github.com/weaveplatform/artifactweave/commit/42f0aa4c5b71fd61b8a13850cb75eee2b25b089d) | TestAccGridJPDsSQLite/Postgres; TestAccGridJPDsOverStores |
+| AFED-03 | [#2027](https://github.com/weaveplatform/artifactweave/pull/2027), [`69eba55e`](https://github.com/weaveplatform/artifactweave/commit/69eba55e7e1bb2a5b6dc2e8efe3d8a6ac0beb03b) | TestAccAccessFederationSyncSQLite/Postgres; `accessfed` stream, harness and fault suites |
+| TOPO-02 | [#2029](https://github.com/weaveplatform/artifactweave/pull/2029), [`cb44e255`](https://github.com/weaveplatform/artifactweave/commit/cb44e255705a6e7df1ac3bdfb88e74fd92812ffc) | TestAccPfedFollowersSQLite/Postgres; TestAccPfedFollowersOverStores |
+| TOPO-04 | [#2032](https://github.com/weaveplatform/artifactweave/pull/2032), [`f9347e9a`](https://github.com/weaveplatform/artifactweave/commit/f9347e9a9fb629a21e7caf473342d9f1188c6a69) | TestAccGridTopologySitesSQLite/Postgres; TestAccGridTopologiesOverStores |
+| TOPO-03 | [#2033](https://github.com/weaveplatform/artifactweave/pull/2033), [`e010e8d0`](https://github.com/weaveplatform/artifactweave/commit/e010e8d0d4d43098ff88777e8aadb7482a0125bd) | TestAccPfedFederationsSQLite/Postgres; TestAccPfedFederationsOverStores |
+| TOPO-06 | [#2034](https://github.com/weaveplatform/artifactweave/pull/2034), [`497b25bc`](https://github.com/weaveplatform/artifactweave/commit/497b25bca3a6fb10ca73713fc0a5897e35f415ad) | TestAccFederatedTopologyMembersSQLite/Postgres |
+| AFED-04 | [#2036](https://github.com/weaveplatform/artifactweave/pull/2036), [`bcd5cb45`](https://github.com/weaveplatform/artifactweave/commit/bcd5cb45b3c769019317c9835d5945502e650255) | TestAccAccessFederationAPISQLite/Postgres; TestAccAccessFederationTargetsOverStores; API-ledger checks |
+| TOPO-05 | [#2040](https://github.com/weaveplatform/artifactweave/pull/2040), [`b2d4ee3c`](https://github.com/weaveplatform/artifactweave/commit/b2d4ee3cfa770fa38180ad834036fdbaae42a11b) | TestAccGridMonitoringSQLite/Postgres; TestAccGridMonitoringOverStores; TestAccPeerCursorSentSeqMigration |
+| QUA-01 | [#2050](https://github.com/weaveplatform/artifactweave/pull/2050), [`4d61ff5e`](https://github.com/weaveplatform/artifactweave/commit/4d61ff5e9f82a5bf0a169d72baef63a5ef5f61be) | TestAccPlatformFederationSQLite/Postgres, one named subtest per exit criterion; `internal/access/` selects `acceptance-peers` |
+| QUA-02 | This record ([#2014](https://github.com/weaveplatform/artifactweave/issues/2014)) | Final qualification below |
+
+Defects found during P14 were ticketed and fixed separately; each fix is on main
+before the qualifying commit. Their failure evidence is diagnostic history, not a
+qualification pass.
+
+| Ticket | Fix | Merge commit | Kind |
+|---|---|---|---|
+| [#2023](https://github.com/weaveplatform/artifactweave/issues/2023) a failed upload's second complete can answer success | [#2024](https://github.com/weaveplatform/artifactweave/pull/2024) | [`60a7be31`](https://github.com/weaveplatform/artifactweave/commit/60a7be31ddac2f965d791365435fce4f0599d68d) | Product (multipart) |
+| [#2025](https://github.com/weaveplatform/artifactweave/issues/2025) `TestAccBlobSizeRetryMixedPendingSQLite` races a background retry | [#2026](https://github.com/weaveplatform/artifactweave/pull/2026) | [`32e22272`](https://github.com/weaveplatform/artifactweave/commit/32e22272ec74bd6900f09bd31d638b25f3908baf) | Test |
+| [#2030](https://github.com/weaveplatform/artifactweave/issues/2030) Linux packages acceptance cancelled at 40 minutes | [#2031](https://github.com/weaveplatform/artifactweave/pull/2031) | [`924c808e`](https://github.com/weaveplatform/artifactweave/commit/924c808ed83aa6a9787643365a60307658df2025) | CI |
+| [#2035](https://github.com/weaveplatform/artifactweave/issues/2035) request-log audit misses an unfinished download | [#2038](https://github.com/weaveplatform/artifactweave/pull/2038) | [`42114449`](https://github.com/weaveplatform/artifactweave/commit/4211444951bdf070920ab268fb1b0d610bb9d09e) | Test |
+| [#2037](https://github.com/weaveplatform/artifactweave/issues/2037) native-client downloads have no second source | [#2039](https://github.com/weaveplatform/artifactweave/pull/2039) | [`a850a353`](https://github.com/weaveplatform/artifactweave/commit/a850a353e3fc39a5e19acd576922e4df5e04916c) | CI |
+| [#2041](https://github.com/weaveplatform/artifactweave/issues/2041) Terraform PKCE login callback intermittently fails | [#2042](https://github.com/weaveplatform/artifactweave/pull/2042) | [`8351351d`](https://github.com/weaveplatform/artifactweave/commit/8351351da8b4ab173742f38d93d0909d6fa61511) | Test (client workaround) |
+| [#2043](https://github.com/weaveplatform/artifactweave/issues/2043) default write budget rejects JFrog's Terraform provider during a federated apply | [#2044](https://github.com/weaveplatform/artifactweave/pull/2044) | [`fe2b27b6`](https://github.com/weaveplatform/artifactweave/commit/fe2b27b6181286c285db8f06eff2abb517ce0ae4) | Product (API limits) |
+| [#2045](https://github.com/weaveplatform/artifactweave/issues/2045) request-budget write contends for the SQLite writer | [#2049](https://github.com/weaveplatform/artifactweave/pull/2049) | [`c36f6018`](https://github.com/weaveplatform/artifactweave/commit/c36f6018b3b848dd6191fc50025efe1f15c0cfdf) | Product (API limits) |
+| [#2046](https://github.com/weaveplatform/artifactweave/issues/2046) topology scenarios fail when a site's liveness goes stale | [#2047](https://github.com/weaveplatform/artifactweave/pull/2047) | [`5bad9b90`](https://github.com/weaveplatform/artifactweave/commit/5bad9b90d082848982de2586240fc8f7fa7344e7) | Test |
+| [#2048](https://github.com/weaveplatform/artifactweave/issues/2048) seeded default permissions held as Access Federation conflicts | [#2053](https://github.com/weaveplatform/artifactweave/pull/2053) | [`689f7bd1`](https://github.com/weaveplatform/artifactweave/commit/689f7bd1ca2ad3a1ec9b2d8d49354a81bbf8ba98) | Product (Access Federation) |
+
+**Exit criteria and epic acceptance**
+
+| Requirement | Executable evidence / disposition |
+|---|---|
+| A user, group, permission, token, project and environment created on a source appear on its targets (EPIC-AFED; DV-211) | `TestAccPlatformFederationSQLite/Postgres` `every_entity_type_converges_on_targets`; `TestAccAccessFederationSyncSQLite/Postgres` |
+| Filters exclude what they name (EPIC-AFED) | `filters_exclude_what_they_name`; `accessfed` selection suites |
+| A federated token authenticates on a target; imported keys never sign (EPIC-AFED) | `federated_token_authenticates_on_target`; `TestAccAccessFederationPairingSQLite/Postgres` and the `access/core/token` key suites |
+| A stale target recovers through `full_broadcast` (EPIC-AFED) | `stale_target_recovers_through_full_broadcast`; `TestAccAccessFederationAPISQLite/Postgres` (202/204/304) |
+| Targets register through the seven `/access/api/v1/system/federation` operations (EPIC-AFED) | `access_targets_register_through_the_api`; `TestAccAccessFederationAPISQLite/Postgres` |
+| `pfed` reports followers and federations (EPIC-TOPO) | `pfed_lists_followers_and_federations`; `TestAccPfedFollowers*` and `TestAccPfedFederations*` |
+| `grid` reports JPDs, topologies and their health (EPIC-TOPO) | `grid_reports_jpds_and_topology_sites`; `TestAccGridJPDs*` and `TestAccGridTopologySites*` |
+| Per-entity synchronisation status (EPIC-TOPO) | `monitoring_reports_each_entity_per_site`; `TestAccGridMonitoringSQLite/Postgres` |
+| A federated repository linked to a Grid topology has its sites as members (EPIC-TOPO) | `topology_linked_repository_converges`; `TestAccFederatedTopologyMembersSQLite/Postgres` |
+| pfed federations store Curation entity types as configuration only | Partial by design (decision 0025); P27 moves the Curation data |
+| Required multi-instance lane contributes coverage (EPIC-QUA) | `acceptance-peers` runs every P14 scenario and uploads `cover-accept-peers` |
+| Final workflow, local gate and unchanged 95/90 floors (EPIC-QUA) | Passed on merged main `689f7bd1`; see **Final qualification** |
+| Independent epic acceptance | EPIC-AFED #2000, EPIC-TOPO #2001 and EPIC-QUA #2002 remain open independently of child delivery; the maintainer owns review, merge and closure |
+
+**Receiving phases.** P27 owns Curation data over pfed; P26 OneModel topology and
+monitoring queries; P37 vendor federation interoperability and JFrog Grid's private
+transport; P40 Mission Control, licences and external estate integration; P19/#216
+the live 7.x comparison. Every inferred P14 answer is logged on
+[#216](https://github.com/weaveplatform/artifactweave/issues/216).
+
+**Final qualification** (2026-12-01) ran on merged main
+[`689f7bd1`](https://github.com/weaveplatform/artifactweave/commit/689f7bd1ca2ad3a1ec9b2d8d49354a81bbf8ba98),
+which contains every task and fix above.
+
+- No-input full workflow [46629580609](https://github.com/weaveplatform/artifactweave/actions/runs/46629580609)
+  succeeded on attempt 2, with all 20 required jobs passing. Two jobs were skipped, as
+  expected for a dispatch: Documentation checks and Affected-package coverage.
+  - Multi-instance peers job `142613438721` (run in attempt 1 as `142580576270`):
+    `ok test/peers 704.907s`, 66 top-level `TestAcc` tests passed with zero skips,
+    including all nine named subtests of `TestAccPlatformFederationSQLite/Postgres`.
+  - Native clients job `142613414444`: `ok test/acceptance 2050.677s`.
+  - Terraform provider conformance job `142613355546` passed: all 35 federated
+    resources across three members, and both single-replication provider scenarios.
+  - Coverage gate job `142616841825`: 95.1% total (120754/127000); the 90%
+    per-package floor was satisfied.
+- Literal quiet-window `make gate` with Go 1.27.4, a private GOCACHE and `GOWORK=off`
+  passed on the same commit (started 2026-12-01T14:21Z with 34 GiB free, 42m22s wall
+  time): vet, lint, unit and acceptance tests (580 `ok` package results across the unit and acceptance runs, no failures), 95.0%
+  total coverage (120640/126961) with the 90% per-package floor satisfied, govulncheck
+  "No vulnerabilities found" and every cross-compile target built. The P13 code is part
+  of this commit, so this is also the passing local gate for P13.
+
+Earlier attempts are diagnostic history, not qualification:
+
+- Full workflow attempt 1 of run 46629580609: Terraform provider conformance job
+  `142580576207` failed on a transient download (`curl: (22) The requested URL returned
+  error: 618` in the SQLite single-replication provider scenario; the Postgres scenario
+  passed), and the coverage gate `142612867228` failed only for that missing source.
+  Rerunning the failed jobs passed.
+- Local gate attempt 1 (32 GiB free) failed in `accept-go` after 44m34s under host load
+  (load average about 32 on 10 cores): request-budget charges timed out on the store,
+  so Postgres peer tests met 503 "API admission is temporarily unavailable", and two
+  SQL store packages reached the 15-minute test timeout. Every one of these passes on
+  hosted CI and in the passing local gate.
+- Local gate attempt 2 overlapped another project's test run and was stopped in
+  `accept-go`, with no failure, when the shared disk filled.
+- Local gate attempt 3 failed in `accept-go` after 35m21s because every container on
+  the host, other projects' included, was killed (exit 137) at about 14:15Z while
+  tests were using their Postgres containers (`connection reset by peer`,
+  `connection refused`). There was no test fault.
 
 ## P15: Release bundles v1 and Distribution
 
