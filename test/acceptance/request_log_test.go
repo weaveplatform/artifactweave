@@ -45,13 +45,19 @@ func TestAccAuditLogWaitsForRunningHandler(t *testing.T) {
 		}
 	})
 
+	// The download's client and the ping are separate processes in a
+	// scenario. Without this the ping would reuse the download's connection
+	// and wait behind its held handler instead of overtaking it.
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	get := func(path string) string {
 		t.Helper()
-		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL+path, nil)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp, err := srv.Client().Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
