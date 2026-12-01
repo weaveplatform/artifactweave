@@ -852,6 +852,7 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/search/gavc":                                                 "local hits merge with an upstream's answer, deduplicated by path, and the result limit applies after the merge",
 	"GET /artifactory/api/search/versions":                                             "versions are ordered newest first in Mercury order, known only once every version is read",
 	"GET /artifactory/api/security/keypair":                                            "administrator key pairs, which the store reads whole",
+	"GET /artifactory/api/security/keys/trusted":                                       "administrator trusted keys, which the store reads whole",
 	"GET /artifactory/api/system/security/certificates":                                "administrator certificates, which the store reads whole",
 	"GET /artifactory/api/v2/repositories/batch":                                       "bounded by the repository names the request lists",
 	"GET /artifactory/api/v1/service_trust/pairings/{usecase}":                         "the instances paired for one use case, each paired by an administrator by hand, which the peer store reads whole",
