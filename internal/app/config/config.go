@@ -320,12 +320,6 @@ type Compat struct {
 	ArtifactoryVersion string `yaml:"artifactory_version"`
 }
 
-// Database selects the metadata store.
-type Database struct {
-	Driver string `yaml:"driver"`
-	DSN    string `yaml:"dsn"`
-}
-
 // Bootstrap seeds the first start.
 type Bootstrap struct {
 	AdminPassword string `yaml:"admin_password"`
@@ -375,13 +369,18 @@ var (
 // Default returns the configuration with every documented default applied.
 func Default() Config {
 	return Config{
-		Listen:   DefaultListen,
-		DataDir:  DefaultDataDir,
-		Compat:   Compat{ArtifactoryVersion: DefaultCompatVersion},
-		Database: Database{Driver: DefaultDriver},
-		Blob:     Blob{Backend: DefaultBlobBackend},
-		Log:      Log{Level: DefaultLogLevel, Format: DefaultLogFormat},
-		API:      apilimit.Default(),
+		Listen:  DefaultListen,
+		DataDir: DefaultDataDir,
+		Compat:  Compat{ArtifactoryVersion: DefaultCompatVersion},
+		Database: Database{
+			Driver:          DefaultDriver,
+			MaxOpenConns:    DefaultDatabaseMaxOpenConns,
+			MaxIdleConns:    DefaultDatabaseMaxIdleConns,
+			ConnMaxIdleTime: DefaultDatabaseConnMaxIdleTime,
+		},
+		Blob: Blob{Backend: DefaultBlobBackend},
+		Log:  Log{Level: DefaultLogLevel, Format: DefaultLogFormat},
+		API:  apilimit.Default(),
 		Download: Download{
 			Redirect: Redirect{MinSize: DefaultRedirectMinSize, TTL: DefaultRedirectTTL},
 			Folder:   FolderDownload{MaxConcurrentRequests: DefaultFolderMaxConcurrent},
@@ -482,6 +481,10 @@ var keys = append(append([]string{
 	"compat.artifactory_version",
 	"database.driver",
 	"database.dsn",
+	"database.max_open_conns",
+	"database.max_idle_conns",
+	"database.conn_max_lifetime",
+	"database.conn_max_idle_time",
 	"master_key",
 	"master_key_previous",
 	"bootstrap.admin_password",
@@ -580,10 +583,6 @@ func set(cfg *Config, key, value string) error {
 		cfg.DataDir = value
 	case "compat.artifactory_version":
 		cfg.Compat.ArtifactoryVersion = value
-	case "database.driver":
-		cfg.Database.Driver = value
-	case "database.dsn":
-		cfg.Database.DSN = value
 	case "master_key":
 		cfg.MasterKey = value
 	case "master_key_previous":
@@ -658,6 +657,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 	return map[string]func(sub, key, value string) error{
 		"native_login.": func(sub, key, value string) error { return setNativeLogin(&cfg.NativeLogin, sub, key, value) },
 		"api.":          func(sub, key, value string) error { return setAPI(&cfg.API, sub, key, value) },
+		"database.":     func(sub, key, value string) error { return setDatabase(&cfg.Database, sub, key, value) },
 		"maven.":        func(sub, key, value string) error { return setMaven(&cfg.Maven, sub, key, value) },
 		"nuget.":        func(sub, key, value string) error { return setNuGet(&cfg.NuGet, sub, key, value) },
 		"remote.":       func(sub, key, value string) error { return setRemote(&cfg.Remote, sub, key, value) },
@@ -779,15 +779,7 @@ func (c Config) Validate() error {
 	if err := c.API.Validate(); err != nil {
 		errs = append(errs, fmt.Errorf("%w: api: %w", ErrInvalidValue, err))
 	}
-	switch c.Database.Driver {
-	case "sqlite":
-	case "postgres":
-		if c.Database.DSN == "" {
-			errs = append(errs, ErrMissingDSN)
-		}
-	default:
-		errs = append(errs, fmt.Errorf("%w: %q", ErrUnknownDriver, c.Database.Driver))
-	}
+	errs = append(errs, c.Database.validate()...)
 	errs = append(errs, c.Blob.validate("blob", true)...)
 	errs = append(errs, c.ColdBlob.validate("cold_blob", false)...)
 	errs = append(errs, c.validateCDN()...)

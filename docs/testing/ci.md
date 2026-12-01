@@ -1247,13 +1247,14 @@ the Docker scenario needs Linux, while crane can also run on an opted-in local h
 
 ## Transient infrastructure failures
 
-Two failures came from the runners rather than the code, and each needed a manual rerun
-(#148). CI now absorbs both.
+These failures came from the runners or a download host rather than the code, and each
+needed a manual rerun (#148, #2063). CI now absorbs them.
 
 | Failure | Response |
 |---|---|
 | `create container: reaper: … wait for reaper …: context deadline exceeded` | `quality-gate.yml` sets `TESTCONTAINERS_RYUK_DISABLED=true`, so testcontainers-go never starts its reaper (Ryuk). Hosted runners are discarded after each job, so nothing is left behind. The emulators terminate at the end of each test through `testcontainers.CleanupContainer`. The PostgreSQL container that `internal/platform/sql/sqltest` shares across a test binary stays up until the runner goes. Local runs keep the reaper, which removes that container when the binary exits |
 | `read "https://proxy.golang.org/…": stream error: … INTERNAL_ERROR` | Every Go job runs `.github/actions/go-mod-download` straight after `actions/setup-go`. It runs `go mod download`, retrying twice with 15 s and 30 s pauses, so lint, tests, `go tool` and golangci-lint then read the module cache and never fetch. Only the download is retried: a failing test or lint step still fails |
+| `curl: (22) The requested URL returned error: 618` | GitHub answers a passing release-download fault with 618, which curl's `--retry` (timeouts, 408, 429 and 5xx) passes over. Every pinned download runs curl with `--retry 4 --retry-all-errors --retry-delay 3`, most through `test/acceptance/clients/fetch-pinned.sh`, so any failure is retried on the same source before a second source is tried or the job fails. The SHA-256 is still checked on whichever answer is kept, and `tools/depsync/fetch_pinned_test.py` serves 618s to the real script |
 
 ## Real-cloud conformance (manual)
 

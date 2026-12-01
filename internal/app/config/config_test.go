@@ -96,11 +96,14 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Config{
-		Listen:   ":9000",
-		BaseURL:  "https://repo.example.com",
-		DataDir:  "/srv/aw",
-		Compat:   Compat{ArtifactoryVersion: "7.160.1"},
-		Database: Database{Driver: "postgres", DSN: "postgres://u:p@db/aw"},
+		Listen:  ":9000",
+		BaseURL: "https://repo.example.com",
+		DataDir: "/srv/aw",
+		Compat:  Compat{ArtifactoryVersion: "7.160.1"},
+		Database: Database{
+			Driver: "postgres", DSN: "postgres://u:p@db/aw", MaxOpenConns: 12, MaxIdleConns: 6,
+			ConnMaxLifetime: time.Hour, ConnMaxIdleTime: 90 * time.Second,
+		},
 		API: apilimit.Options{
 			AuthenticationPerMinute:      1000,
 			GlobalPerMinute:              900,
@@ -200,13 +203,13 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 			strings.HasSuffix(k, ".write_quorum"), strings.HasPrefix(k, "search.aql."),
 			k == "search.user_query_limit", k == "work.workers", k == "work.max_attempts",
 			k == "download.folder.max_concurrent_requests", k == "environments.global_limit",
-			k == "virtual.metadata_cache.max_entries":
+			k == "virtual.metadata_cache.max_entries", strings.HasSuffix(k, "_conns"):
 			env[envName(k)] = "3"
 		case strings.HasSuffix(k, ".member_timeout"), strings.HasPrefix(k, "gc."),
 			strings.HasSuffix(k, ".ttl"), k == "work.lease", strings.HasPrefix(k, "aql_timeout."),
 			k == "maven.snapshot_cleanup_interval", k == "npm.login_token_expiry",
 			strings.HasPrefix(k, "nuget."), k == "federation.outbox_retention",
-			k == "federation.peer_probe_interval":
+			k == "federation.peer_probe_interval", strings.HasPrefix(k, "database.conn_max_"):
 			env[envName(k)] = "45s"
 		default:
 			// String keys accept "true" as a plain string; the booleans parse it.
@@ -229,7 +232,10 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		cfg.Search.UserQueryLimit != 3 || !cfg.Search.LimitAnonymousUsersOnly ||
 		cfg.Work.Workers != 3 || cfg.Work.MaxAttempts != 3 || cfg.Work.Lease != 45*time.Second ||
 		cfg.NPM.MaxPublishSize != 8<<20 || cfg.NPM.LoginTokenExpiry != 45*time.Second ||
-		cfg.XZ.DictionaryBudget != 8<<20 || cfg.Virtual.MetadataCache.MaxEntries != 3 ||
+		cfg.XZ.DictionaryBudget != 8<<20 ||
+		cfg.Database.MaxOpenConns != 3 || cfg.Database.MaxIdleConns != 3 ||
+		cfg.Database.ConnMaxLifetime != 45*time.Second ||
+		cfg.Database.ConnMaxIdleTime != 45*time.Second || cfg.Virtual.MetadataCache.MaxEntries != 3 ||
 		cfg.Virtual.MetadataCache.MaxSize != 8<<20 ||
 		!cfg.NPM.TagLatestByPublish || !cfg.Token.AllowBasicAuth ||
 		!cfg.Deploy.EnforceIdenticalChecksumDeploy ||

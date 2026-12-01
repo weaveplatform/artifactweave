@@ -81,7 +81,8 @@ func DSN(path string, o Options) string {
 // database file, and a path that cannot be opened fails there. Memory opens a
 // private in-memory database on one connection that the pool never closes
 // for age or idleness, because each connection to ":memory:" sees its own
-// empty database. OpenDB returns ErrPathRequired for an empty path. It does
+// empty database. A file pool keeps up to IdleConns connections open between
+// statements, for IdleTime. OpenDB returns ErrPathRequired for an empty path. It does
 // not ping, migrate or wrap the pool in a store; the caller closes the pool.
 func OpenDB(path string, o Options) (*sql.DB, error) {
 	if path == "" {
@@ -95,6 +96,28 @@ func OpenDB(path string, o Options) (*sql.DB, error) {
 		db.SetMaxOpenConns(1)
 		db.SetConnMaxIdleTime(0)
 		db.SetConnMaxLifetime(0)
+		return db, nil
 	}
+	db.SetMaxIdleConns(IdleConns)
+	db.SetConnMaxIdleTime(IdleTime)
 	return db, nil
 }
+
+// IdleConns is how many connections a file pool keeps open between
+// statements, and IdleTime how long an unused one stays open. database/sql
+// keeps two by default, so every burst of more than two statements closed
+// the rest on return and the next burst reopened them. Opening a connection
+// parses the whole schema, about 1.3 ms here, and opens on one process do
+// not overlap: 32 at once all finish after about 40 ms. On a loaded runner
+// a read that needed a new connection, such as the API restriction lookup
+// with its 500 ms deadline, waited for every other open in flight (issue
+// 2066). 64 is half the 128 requests the API admission lets a process serve
+// at once (apilimit.Default), most of which hold a connection for part of
+// their life only. Past it the pool still opens more rather than wait,
+// because a cap on open connections would queue reads behind writers
+// waiting out the busy timeout. IdleTime gives a burst's surplus back after
+// a quiet spell, when reopening delays no one.
+const (
+	IdleConns = 64
+	IdleTime  = 5 * time.Minute
+)
