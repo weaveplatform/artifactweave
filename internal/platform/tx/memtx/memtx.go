@@ -49,6 +49,9 @@ type (
 	}
 )
 
+// TransactionScoped lets platformtx.WithoutTx hide the transaction.
+func (txKey) TransactionScoped() {}
+
 // AfterCommit implements tx.Runner. It defers fn until the Tx that ctx is
 // inside commits, or runs fn at once when ctx is outside a transaction of
 // this store. Deferred functions run in order once the transaction has

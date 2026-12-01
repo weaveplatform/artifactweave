@@ -170,6 +170,7 @@ func (t blobTier) openMirror(
 		Sessions: session.InUploads(st.Uploads(), "mirror:"+t.section),
 		Replicas: t.replicas, Blobs: t.blobs, Leases: st.Leases(),
 		RepairLease: t.lease, OnRepair: logRepair(log, t.section),
+		Log: log.With("tier", t.section),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %w", errBlobStore, t.section, err)

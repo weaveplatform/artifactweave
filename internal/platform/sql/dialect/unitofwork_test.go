@@ -2,6 +2,7 @@ package dialect_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 
@@ -203,5 +204,49 @@ func TestUnitTxReportsCommitFailure(t *testing.T) {
 	}
 	if err := platformtx.BeforeCommit(stale, func(context.Context) error { return nil }); !errors.Is(err, platformtx.ErrBeforeCommit) {
 		t.Errorf("registration after failed commit = %v", err)
+	}
+}
+
+// A context kept past its transaction, as a goroutine the transaction
+// started keeps it, still carries the committed transaction: a statement
+// made with it fails with sql.ErrTxDone. platformtx.WithoutTx gives it the
+// pool again, and a Tx begun with it is a new root that runs the store's
+// middleware (issue 2068).
+func TestAccWithoutTxLeavesACommittedTransaction(t *testing.T) {
+	db := openSQLite(t)
+	mustExec(t, db, itemsTable)
+	roots := 0
+	s := dialect.NewWithMiddleware(db, sqliteDialect, nil,
+		func(ctx context.Context, next func(context.Context) error) error {
+			roots++
+			return next(ctx)
+		})
+	var kept context.Context
+	if err := s.Tx(t.Context(), func(ctx context.Context) error {
+		kept = ctx
+		detached := platformtx.WithoutTx(ctx)
+		if s.InTx(detached) {
+			t.Error("a detached context is inside the transaction")
+		}
+		if err := platformtx.BeforeCommit(detached, func(context.Context) error { return nil }); !errors.Is(err, platformtx.ErrBeforeCommit) {
+			t.Errorf("BeforeCommit on a detached context = %v; want ErrBeforeCommit", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Exec(kept, "insert", "INSERT INTO items (name) VALUES ('kept')"); !errors.Is(err, sql.ErrTxDone) {
+		t.Fatalf("a statement on the committed transaction = %v; want sql.ErrTxDone", err)
+	}
+	detached := platformtx.WithoutTx(kept)
+	insert(detached, t, s, "detached")
+	if err := s.Tx(detached, func(ctx context.Context) error {
+		insert(ctx, t, s, "root")
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, db, "items"); n != 2 || roots != 2 {
+		t.Fatalf("%d rows and %d roots; want 2 rows and a second root under the middleware", n, roots)
 	}
 }

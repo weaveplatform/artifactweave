@@ -13,6 +13,9 @@ var ErrBeforeCommit = errors.New("tx: before-commit registration unavailable")
 
 type finalizersKey struct{}
 
+// TransactionScoped lets WithoutTx hide the queue with its transaction.
+func (finalizersKey) TransactionScoped() {}
+
 // BeforeCommit defers fn until the owning transaction has finished its
 // business writes, but before it commits. An error rolls back the transaction.
 // Unlike AfterCommit, it never runs fn outside a transaction. Capture immutable

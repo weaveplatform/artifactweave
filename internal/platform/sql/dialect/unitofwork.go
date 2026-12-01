@@ -23,6 +23,9 @@ type Queryer interface {
 
 type unitKey struct{}
 
+// TransactionScoped lets platformtx.WithoutTx hide the transaction.
+func (unitKey) TransactionScoped() {}
+
 // unit is one open transaction and what waits for its commit.
 type unit struct {
 	db     *sql.DB
