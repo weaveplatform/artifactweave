@@ -223,10 +223,15 @@ func TestUnitAccessStreamReturnsStoreFailures(t *testing.T) {
 			},
 			func() error { _, err := tg.List(ctx); return err },
 		},
-		"Peers.List": {func() error { _, err := s.Subscribers(ctx, model.AccessStream); return err }},
+		"Peers.List": {
+			func() error { _, err := s.Subscribers(ctx, model.AccessStream); return err },
+			func() error { _, err := tg.Peer(ctx, dstPeer.BaseURL); return err },
+			func() error { _, err := tg.URLs(ctx); return err },
+		},
 		"Peers.Get": {
 			func() error { _, err := staleKind.Paused(ctx, model.AccessStream, dst.id); return err },
 			func() error { _, err := tg.Broadcast(ctx, "dr"); return err },
+			func() error { _, err := tg.Patch(ctx, "dr", accessfed.Patch{URL: &dstPeer.BaseURL}); return err },
 		},
 		"Cursor": {
 			func() error { _, err := staleKind.Paused(ctx, model.AccessStream, dst.id); return err },
@@ -241,6 +246,7 @@ func TestUnitAccessStreamReturnsStoreFailures(t *testing.T) {
 		"AccessTarget": {
 			func() error { _, err := tg.Get(ctx, "dr"); return err },
 			func() error { _, err := tg.Update(ctx, src.target("dr")); return err },
+			func() error { _, err := tg.Patch(ctx, "dr", accessfed.Patch{}); return err },
 			func() error { _, err := tg.Broadcast(ctx, "dr"); return err },
 			func() error { return tg.SendBroadcast(ctx, work.WorkItem{Key: "dr"}) },
 		},
@@ -250,6 +256,7 @@ func TestUnitAccessStreamReturnsStoreFailures(t *testing.T) {
 				return err
 			},
 			func() error { _, err := tg.Update(ctx, src.target("dr")); return err },
+			func() error { _, err := tg.Patch(ctx, "dr", accessfed.Patch{}); return err },
 		},
 		"DeleteAccessTarget": {func() error { return tg.Delete(ctx, "dr") }},
 		"Enqueue": {func() error {

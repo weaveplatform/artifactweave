@@ -49,6 +49,7 @@ var statusParts = []statusPart{
 	nativeLoginStatusPart,
 	gridStatusPart,
 	pfedStatusPart,
+	accessFedStatusPart,
 }
 
 // matrixPart is a format's share of the route × principal matrix.
@@ -76,6 +77,7 @@ var matrixParts = []matrixPart{
 	nativeLoginMatrixPart,
 	gridMatrixPart,
 	pfedMatrixPart,
+	accessFedMatrixPart,
 }
 
 // partRoutes is the routes each status part lists under pick.

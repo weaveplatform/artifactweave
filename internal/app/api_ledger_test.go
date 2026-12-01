@@ -289,22 +289,23 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 	// The artifactory spec's operations are split over partials, which the
 	// router's composites embed; each receiver keys its handlers by its spec.
 	specOf := map[string]string{
-		"ArtifactoryAPI":     "artifactory",
-		"VCSAPI":             "artifactory",
-		"NPMAPI":             "artifactory",
-		"DockerAPI":          "artifactory",
-		"DebianAPI":          "artifactory",
-		"CranAPI":            "artifactory",
-		"RPMAPI":             "artifactory",
-		"SecurityAPI":        "artifactory",
-		"SystemAPI":          "artifactory",
-		"AccessService":      "access",
-		"SubscriptionsAPI":   "event",
-		"ReplicationAPI":     "artifactory",
-		"FederatedAPI":       "artifactory",
-		"PackagePoliciesAPI": "artifactory",
-		"GridAPI":            "grid",
-		"PfedAPI":            "pfed",
+		"ArtifactoryAPI":      "artifactory",
+		"VCSAPI":              "artifactory",
+		"NPMAPI":              "artifactory",
+		"DockerAPI":           "artifactory",
+		"DebianAPI":           "artifactory",
+		"CranAPI":             "artifactory",
+		"RPMAPI":              "artifactory",
+		"SecurityAPI":         "artifactory",
+		"SystemAPI":           "artifactory",
+		"AccessService":       "access",
+		"SubscriptionsAPI":    "event",
+		"ReplicationAPI":      "artifactory",
+		"FederatedAPI":        "artifactory",
+		"PackagePoliciesAPI":  "artifactory",
+		"GridAPI":             "grid",
+		"PfedAPI":             "pfed",
+		"AccessFederationAPI": "access",
 	}
 	out := map[string]apiReviewHandler{}
 	for _, file := range files {
@@ -819,6 +820,7 @@ func apiReviewCompleteText(e *apiReviewOperation) string {
 // is read would change the bytes.
 var apiReviewCollected = map[string]string{
 	"GET /pfed/api/v1/jpd":                                      "the followers are read through the Grid JPD view, which collects and orders every JPD, and are then ordered by follower id; they are paired instances, bounded by pairing",
+	"GET /access/api/v1/system/federation":                      "each target is reported by its peer's Access URL, so the targets and then the paired peers are read before the first byte; targets are administrator configuration, one per paired peer at most",
 	"GET /pfed/api/v1/federations":                              "the answer is ordered by name, which the store does not index, so every federation is read before the first is written; federations are administrator configuration, a handful per controller",
 	"GET /grid/api/v1/jpds":                                     "the answer is ordered by name, which the local instance joins and every status is derived after the peer list is read; the peer records are the platform's paired instances, bounded by pairing",
 	"GET /grid/api/v1/topology":                                 "the total and the eligible JPD count are known only once every topology and JPD is read, and each site's status is derived from the JPD list read first; at most one topology exists",

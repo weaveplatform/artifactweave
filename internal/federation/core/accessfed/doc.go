@@ -40,9 +40,11 @@
 // longer covers it.
 //
 // Targets, the target service AFED-04's operations call: register,
-// update, delete and read targets, validate a peer, and Broadcast, which
-// answers BroadcastQueued, BroadcastSent or BroadcastCurrent (202, 204,
-// 304), with the BroadcastKind work that asks a target for its broadcast.
+// update or patch, delete and read targets, resolve a peer by its Access
+// URL (<base>/access), validate a peer, and Broadcast, which answers
+// BroadcastQueued, BroadcastSent, BroadcastCurrent or BroadcastIneligible
+// (202, 204, 304, 304), with the BroadcastKind work that asks a target for
+// its broadcast.
 //
 // Tracked lists, for Grid monitoring, every entity the stream reports on
 // (those held here and the deletions the stream still holds) with its
@@ -65,7 +67,7 @@
 // # Status
 //
 // The access stream and the target service implemented (AFED-03, issue
-// #2006); the Access Federation REST operations follow in AFED-04.
+// #2006); the Access Federation REST operations call it (AFED-04, #2007).
 //
 // # Testing
 //

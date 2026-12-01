@@ -38,7 +38,9 @@
 //   - The scenarios: the harness's own (harness_test.go) and pairing
 //     through service_trust (pairing_test.go), access-federation and
 //     platform-federation pairing with token key sharing, rotation and
-//     unpair (access_federation_test.go), pfed follower JPDs added, renewed
+//     unpair (access_federation_test.go), the access stream across three
+//     instances (access_federation_sync_test.go) and the Access Federation
+//     target operations that drive it (access_federation_api_test.go), pfed follower JPDs added, renewed
 //     and removed with only their platform-federation trust
 //     (pfed_followers_test.go), pfed federations of a real follower, which
 //     it leaves when removed or unpaired (pfed_federations_test.go), federated members and

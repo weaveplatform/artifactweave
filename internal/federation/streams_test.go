@@ -8,6 +8,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/federation"
@@ -132,6 +133,9 @@ func TestUnitOpenStreamsRegistersTheAccessStream(t *testing.T) {
 
 	access := pushAccess()
 	access.IdentityApplier = identityApplier{}
+	access.Authorizer = &accessapitest.Authorizer{DecideFunc: func(_ context.Context, s accessapi.Subject, _ bool) (accessapi.Decider, error) {
+		return &accessapitest.Decider{Admin: s.Name == "admin"}, nil
+	}}
 	m, err := federation.New(federation.Deps{Store: store, Access: access})
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +175,12 @@ func TestUnitOpenStreamsRegistersTheAccessStream(t *testing.T) {
 	if ran, err := queue.RunDue(t.Context(), accessfed.BroadcastKind); err != nil || ran != 1 {
 		t.Fatalf("broadcast work ran %d: %v", ran, err)
 	}
-	if list, err := targets.List(t.Context()); err != nil || len(list) != 0 {
+	// The target service is the pairing administrator's alone.
+	if _, err := targets.List(kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "u"})); !errors.Is(err, kernel.ErrForbidden) {
+		t.Fatalf("a user lists targets: %v", err)
+	}
+	admin := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "admin", Admin: true})
+	if list, err := targets.List(admin); err != nil || len(list) != 0 {
 		t.Fatalf("targets = %v, %v", list, err)
 	}
 	m.Close()
