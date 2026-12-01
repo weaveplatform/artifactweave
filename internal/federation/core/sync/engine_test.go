@@ -304,6 +304,41 @@ func TestUnitBlobFetchedAndVerified(t *testing.T) {
 	}
 }
 
+// receiveOnly is a kind that sorts before the test kind and that B only
+// receives from A, as an Access Federation target receives the access
+// stream from its source.
+type receiveOnly struct{ *streamtest.Kind }
+
+func (receiveOnly) Name() string { return "oneway" }
+
+func (receiveOnly) AllowsStream(_ context.Context, _ string, _ model.Peer, d streamsync.Direction) (bool, error) {
+	return d == streamsync.Receive, nil
+}
+
+// TestUnitBlobServedPastAStreamRefusedInThatDirection: B receives a
+// one-way stream from A and federates the test stream with it. A stream
+// B does not send A refers A to nothing, and B still serves A the content
+// the test stream refers to (#2013: a source could fetch no repository
+// content from its Access Federation targets).
+func TestUnitBlobServedPastAStreamRefusedInThatDirection(t *testing.T) {
+	_, a, b := pushed(t)
+	oneway := receiveOnly{&streamtest.Kind{Store: b.store}}
+	oneway.Subscribe("oneway:s", a.id)
+	if err := b.engine.Kinds.Register(oneway); err != nil {
+		t.Fatal(err)
+	}
+	body, sum := content("held by B")
+	b.commit(streamtest.Change{Type: streamtest.Put, Key: "f", Content: body})
+	rc, _, err := b.engine.Blob(t.Context(), b.record(a.id), sum)
+	if err != nil {
+		t.Fatalf("B refused A content the test stream refers to: %v", err)
+	}
+	_ = rc.Close()
+	if _, err := b.engine.Events(t.Context(), b.record(a.id), "oneway:s", 0, 10); !errors.Is(err, streamsync.ErrRefused) {
+		t.Fatalf("A pulling the one-way stream from B: %v, want refused", err)
+	}
+}
+
 func TestUnitFailedFetchAdvancesAndRetryPublishes(t *testing.T) {
 	for _, fault := range []string{"corrupt", "truncate", "unavailable", "size"} {
 		t.Run(fault, func(t *testing.T) {

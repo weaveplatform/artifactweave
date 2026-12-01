@@ -3,12 +3,14 @@ package main
 import "strings"
 
 // peerRoots are the trees whose change selects the multi-instance lane
-// (acceptance-peers): the scenarios and their harness, and the federation
-// module and its server suite, whose behavior the scenarios exercise across
-// instances. Each is shared or unmapped for the format selector, so a change
+// (acceptance-peers): the scenarios and their harness, the federation
+// module and its server suite, and the access module, whose identity feed,
+// token keys and apply contract the Access Federation scenarios carry
+// across instances (P14 QUA-01). Each is shared or unmapped for the format
+// selector, so a change
 // under them also selects full today; the rule keeps the lane routed if a
 // narrower profile ever takes them.
-var peerRoots = []string{"test/peers/", "internal/federation/", "test/server/federation/"}
+var peerRoots = []string{"test/peers/", "internal/federation/", "test/server/federation/", "internal/access/"}
 
 // peersLane reports whether the run selects acceptance-peers: every full
 // run, and any other code run that changes a peer root. A documentation run
@@ -33,7 +35,7 @@ func (p plan) peersReason() string {
 	case p.profile == "full":
 		return "full qualification"
 	case p.peersLane():
-		return "multi-instance harness or federation module changed"
+		return "multi-instance harness, federation or access module changed"
 	default:
 		return "no multi-instance input changed"
 	}

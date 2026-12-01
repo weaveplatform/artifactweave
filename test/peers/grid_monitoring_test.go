@@ -26,7 +26,15 @@ const monitoringPath = "/grid/api/v1/topology/sites/monitoring/entities"
 // its status by target JPD id, and the summary's users counts.
 func monitoredUsers(t *testing.T, in *peers.Instance) (map[string]map[string]string, [3]int64) {
 	t.Helper()
-	status, body := in.Do(t, http.MethodGet, monitoringPath+"?entity_type=users", "")
+	return monitored(t, in, "users")
+}
+
+// monitored lists the entities of type typ in's Grid monitoring reports,
+// each with its status by target JPD id, and the summary's counts of that
+// type: failure, in progress and success.
+func monitored(t *testing.T, in *peers.Instance, typ string) (map[string]map[string]string, [3]int64) {
+	t.Helper()
+	status, body := in.Do(t, http.MethodGet, monitoringPath+"?entity_type="+typ, "")
 	var page struct {
 		Entities []struct {
 			ID      string `json:"entity_id"`
@@ -63,7 +71,7 @@ func monitoredUsers(t *testing.T, in *peers.Instance) (map[string]map[string]str
 	}
 	var counts [3]int64
 	for _, c := range summary.Types {
-		if c.Type == "users" {
+		if c.Type == typ {
 			counts = [3]int64{c.Counts.Failure, c.Counts.InProgress, c.Counts.Success}
 		}
 	}
