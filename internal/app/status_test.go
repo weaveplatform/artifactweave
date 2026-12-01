@@ -119,6 +119,7 @@ func statusTable() []statusCase {
 		cleanupPolicyStatusRows(),
 		projectRepositoryStatusRows(),
 		keypairStatusRows(),
+		trustedKeyStatusRows(),
 		gpgStatusRows(),
 		securityStatusRows(),
 		tokenStatusRows(),

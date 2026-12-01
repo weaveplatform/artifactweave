@@ -6681,10 +6681,10 @@ type TrustedKeyInput struct {
 	// Alias Required within this object. Human-readable alias; must be unique.
 	Alias string `json:"alias"`
 
-	// Key Optional within this object; one of public_key or key is required. ASCII-armored public key, under the name the Terraform provider sends it.
+	// Key Optional within this object. One of public_key or key is required. ASCII-armored public key, under the name the Terraform provider sends it.
 	Key *string `json:"key,omitempty"`
 
-	// PublicKey Optional within this object; one of public_key or key is required. ASCII-armored public key.
+	// PublicKey Optional within this object. One of public_key or key is required. ASCII-armored public key.
 	PublicKey *string `json:"public_key,omitempty"`
 }
 

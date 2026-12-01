@@ -561,11 +561,11 @@ components:
           description: Required within this object. Human-readable alias; must be unique.
           type: string
         key:
-          description: Optional within this object; one of public_key or key is required. ASCII-armored public key,
+          description: Optional within this object. One of public_key or key is required. ASCII-armored public key,
             under the name the Terraform provider sends it.
           type: string
         public_key:
-          description: Optional within this object; one of public_key or key is required. ASCII-armored public key.
+          description: Optional within this object. One of public_key or key is required. ASCII-armored public key.
           type: string
       required:
       - alias
