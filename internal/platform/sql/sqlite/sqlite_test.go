@@ -289,6 +289,37 @@ func TestAccOpenDBKeepsMemoryPoolsPrivate(t *testing.T) {
 	}
 }
 
+// database/sql keeps two idle connections unless told otherwise, so a burst
+// of statements closed all but two on return and the next burst reopened
+// them, each parsing the schema while the other opens waited (issue 2066).
+// The test holds sixteen connections at once, returns them, and checks the
+// pool kept every one for the next burst.
+func TestAccOpenDBKeepsABurstsConnections(t *testing.T) {
+	ctx := t.Context()
+	db := openDB(t, filepath.Join(t.TempDir(), "aw.db"), sqlite.Options{})
+	const burst = 16
+	conns := make([]*sql.Conn, 0, burst)
+	for range burst {
+		c, err := db.Conn(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.PingContext(ctx); err != nil {
+			t.Fatal(err)
+		}
+		conns = append(conns, c)
+	}
+	for _, c := range conns {
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s := db.Stats(); s.Idle != burst || s.MaxIdleClosed != 0 {
+		t.Fatalf("after a burst of %d: %d idle, %d closed past the idle limit; want every connection kept",
+			burst, s.Idle, s.MaxIdleClosed)
+	}
+}
+
 func TestUnitDSNEscapesOnlyTheFilePath(t *testing.T) {
 	for _, path := range []string{"/data/state#one.db", "state?mode=memory&cache=shared.db", "state%23one.db", "state space.db", "//native/path.db", `C:\data\state#one.db`, `\\server\share\state#one.db`, sqlite.Memory} {
 		t.Run(path, func(t *testing.T) {

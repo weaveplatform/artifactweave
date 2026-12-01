@@ -841,6 +841,40 @@ this application and retain their existing expiry semantics. Restricting one use
 does not restrict other users in their project or revoke delegated credentials
 whose verified subject is another user.
 
+The restriction middleware reads the current restriction with a deadline of its
+own, 500 ms, not admission's `BudgetTimeout`, and it applies whether request
+limits are on or off. A failed or late read answers 503 with `Retry-After: 1`, as
+admission's storage failures do: an unread restriction may be in force, so it
+fails closed. On SQLite that read missed its deadline on a loaded peers runner
+(#2066), after the budget had left the database (#2045). The read itself never
+waits for the writer: WAL lets it run beside an open write transaction, and with
+the writer held and eight more writers queued behind it, lookups on warm
+connections took at most 2 ms. What it waited for was a connection. database/sql
+keeps two idle connections unless told otherwise, so each burst of more than two
+statements closed the rest on return and the next burst reopened them. An open
+parses the whole schema, about 1.3 ms on a laptop, and opens in one process do
+not overlap: 4, 16 and 32 opened at once took 3, 20 and 42 ms, every one
+finishing near the end. In a burst of sixteen readers beside held and queued
+writers, the slowest lookup took 30 to 50 ms with two idle connections and 1 to
+6 ms when the pool kept them; with the process held to two threads, four of its
+goroutines spinning, beside 32 committing writers, it was 221 ms against 1 ms.
+A loaded runner makes each open
+slower, so a burst that reopens dozens of connections reaches 500 ms. The SQLite
+pool now keeps 64 idle connections, half the 128 requests admission serves at
+once, for five minutes. It still opens more past that rather than queue, since a
+cap on open connections would queue reads behind writers waiting out the busy
+timeout. This serves every SQLite statement, not only the restriction read: the
+other reads and writes that ended `context canceled` on the same peer opened
+connections in the same queue.
+
+Two other fixes were rejected. A cache of restrictions would let a restriction
+or its lifting reach some requests late, and every credential check reads current
+policy without one, as above; the read now takes milliseconds, so the cache would
+buy nothing. A longer deadline, or letting a late read through, would hide the
+queue rather than remove it, and letting it through would admit a restricted
+user whenever the database is slow. A restriction still takes effect on the
+first request read after the change commits.
+
 The exact restriction and audit routes retain credential verification and admin
 authorization, but bypass the temporary restriction itself. With request limits
 enabled they have a separate fixed allowance of two concurrent requests and sixty
@@ -894,6 +928,11 @@ capacity planning; there is no automatic evidence deletion.
   credential rechecks, existing signed capabilities and self-recovery while normal
   rate/concurrency capacity is exhausted. Gherkin scenarios exercise the real
   binary, its configuration, rate metadata and restriction/recovery lifecycle.
+- `TestAccAPIRestrictionLookupBesideTheWriter` holds SQLite's writer, queues eight
+  writers behind it and makes 320 restriction lookups from sixteen callers, each
+  inside the middleware's 500 ms deadline and none on a connection the pool had
+  closed; `TestAccOpenDBKeepsABurstsConnections` holds the driver to keeping a
+  burst's connections (#2066).
 
 These checks hold the rules for every operation:
 

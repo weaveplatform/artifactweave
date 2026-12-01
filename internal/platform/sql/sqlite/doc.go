@@ -41,6 +41,11 @@
 //     pool never closes for age or idleness, so the database lives as long as
 //     the pool: each connection to ":memory:" sees its own empty database, and
 //     a second connection would find none of the tables.
+//   - A file pool keeps up to IdleConns (64) connections open between
+//     statements, for IdleTime (five minutes), and opens more past them
+//     without a cap. Opening one parses the schema and opens do not overlap,
+//     so a pool that reopened a burst's connections made a read wait for all
+//     of them (issue 2066, decision 0043).
 //   - Dialect.Columns lists a table's columns through the table-valued form of
 //     PRAGMA table_info, so the table name binds as a parameter.
 //   - IsUniqueViolation reports SQLite's unique and primary-key constraint
@@ -66,6 +71,9 @@
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).
 //   - https://github.com/weaveplatform/artifactweave/issues/995
+//   - https://github.com/weaveplatform/artifactweave/issues/2066 (the idle
+//     connections; decision 0043, "Temporary restrictions and administrative
+//     recovery").
 //
 // # Status
 //
@@ -74,12 +82,14 @@
 // unique-violation test (pull request 3). Moved here in P9d: the migrations
 // left for each module's stream, and Dialect gained Columns (issue 994); the
 // driver left the composite store's open for this package, with OpenDB and
-// its Options (issue 995).
+// its Options (issue 995). The file pool keeps its idle connections (issue
+// 2066).
 //
 // # Testing
 //
 //   - TestUnitOpenDBRefusesAnEmptyPath, TestUnitDSNCarriesThePragmas,
-//     TestAccOpenDBKeepsMemoryOnOneConnection, TestAccOpenDBAppliesThePragmas,
+//     TestAccOpenDBKeepsMemoryOnOneConnection,
+//     TestAccOpenDBKeepsABurstsConnections, TestAccOpenDBAppliesThePragmas,
 //     TestAccOpenDBBeginsImmediate, TestAccIsUniqueViolation and
 //     TestAccIsUniqueViolationReadsTheConstraintCodes run the driver alone,
 //     in memory and in temporary files.
