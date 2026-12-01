@@ -198,9 +198,10 @@ func (c *Collector) purgeTrash(ctx context.Context, rep *Report) error {
 
 // reapUploads aborts upload sessions untouched for the upload expiry, and
 // has the expirers remove finished uploads as old. A session of another
-// blob store (the cold tier, or a mirror member whose mirror session is
-// gone) is unknown here; only its row is dropped, and the object store's
-// own lifecycle rule removes what it left.
+// blob store (the cold tier) is unknown here; only its row is dropped, and
+// the object store's own lifecycle rule removes what it left. A mirror
+// member's session has no row of its own: it is inside the mirror's, whose
+// abort aborts the member too.
 func (c *Collector) reapUploads(ctx context.Context, rep *Report) error {
 	before := c.now().Add(-c.uploadExpiry)
 	for _, expire := range c.expirers {

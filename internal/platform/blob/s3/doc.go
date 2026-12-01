@@ -48,7 +48,7 @@
 //     size, DefaultPartSize when zero and refused below S3's 5 MiB; the
 //     session.Store that keeps sessions between requests (the composition
 //     root passes session.InUploads under "s3:<tier>", such as "s3:blob", or
-//     "s3:<tier>.<member>" for a mirror member); the presigner, with which
+//     mirror.MemberSessions for a mirror member); the presigner, with which
 //     the store signs storage URLs; and a cdn.Signer, such as a
 //     cdn.CloudFront, with which it signs CDN URLs.
 //   - What platform/blob's Store and Upload take: upload options, the bytes

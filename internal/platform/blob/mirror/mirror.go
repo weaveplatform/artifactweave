@@ -103,7 +103,9 @@ type Options struct {
 	// every member's part size.
 	ChunkSize int64
 	// Sessions keeps the mirror's own upload sessions (the member upload
-	// IDs). Members keep their own sessions.
+	// IDs). A member whose store keeps its sessions in MemberSessions has
+	// them saved here too, inside the mirror's; any other member keeps its
+	// own.
 	Sessions session.Store
 	// Replicas records which members hold which blobs.
 	Replicas ReplicaIndex
