@@ -55,7 +55,8 @@
 //
 // # Status
 //
-// Implemented P9d: the baseline (issue 994).
+// Implemented P9d: the baseline (issue 994). 0004 adds peer_cursors.sent_seq,
+// the highest sequence sent to a peer (P14 TOPO-05, issue 2011).
 //
 // # Testing
 //

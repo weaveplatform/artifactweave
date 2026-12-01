@@ -1623,13 +1623,16 @@ type gridService struct {
 }
 
 // gridServer serves /grid over the federation module's JPD and topology
-// view; without one, as in a router with no store, those operations keep
-// their 501.
+// view and its access stream monitoring; without them, as in a router with
+// no store or no access module, those operations keep their 501.
 func gridServer(cfg RouterConfig) gridService {
 	var s gridService
 	if cfg.Federation != nil {
 		if jpds := cfg.Federation.JPDs(); jpds != nil {
 			s.JPDs, s.Topologies = jpds, jpds
+		}
+		if m := cfg.Federation.GridMonitoring(); m != nil {
+			s.Monitoring = m
 		}
 	}
 	return s

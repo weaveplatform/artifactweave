@@ -6,7 +6,9 @@ components:
         entity_types:
           description: 'Required within this object. One entry per monitored entity type: users, groups, permissions,
             tokens, projects, environments, roles, projectGroups, projectUsers and projectResources. Users, groups,
-            permissions and tokens are replicated through Access federation; the other types report zero counts.'
+            permissions, tokens, projects, environments and roles (global roles) are replicated through Access
+            Federation; projectGroups, projectUsers and projectResources travel inside their projects and report
+            zero counts.'
           items:
             $ref: '#/components/schemas/EntityTypeSummary'
           type: array
@@ -189,15 +191,16 @@ components:
       description: Sync outcome counts for one entity type.
       properties:
         failure:
-          description: Required within this object. Entity and target pairs whose last delivery failed.
+          description: Required within this object. Entities with at least one target whose last delivery failed.
           format: int64
           type: integer
         in_progress:
-          description: Required within this object. Pairs with a delivery queued or under way.
+          description: Required within this object. Entities with no failed target and at least one whose delivery
+            is queued or under way.
           format: int64
           type: integer
         success:
-          description: Required within this object. Pairs whose last delivery was acknowledged.
+          description: Required within this object. Entities whose every target acknowledged the latest change.
           format: int64
           type: integer
       required:
@@ -219,8 +222,9 @@ components:
           description: Optional within this object. Name of the sending site.
           type: string
         status:
-          description: 'Required within this object. pending: queued, not yet sent. sent: delivered, not yet acknowledged.
-            in_progress: being retried. success: acknowledged. failure: retries exhausted; see status_description.'
+          description: 'Required within this object. pending: queued, not yet sent. in_progress: sent, not yet acknowledged.
+            success: acknowledged. failure: the last delivery attempt failed; see status_description. sent is not
+            reported: a change sent and not acknowledged is in_progress.'
           enum:
           - success
           - failure
@@ -814,8 +818,9 @@ paths:
         schema:
           type: string
       - description: 'Required query parameter. Entity type public key: users, groups, permissions, tokens, projects,
-          environments, roles, projectGroups, projectUsers and projectResources. Users, groups, permissions and
-          tokens are replicated through Access federation; the other types report zero counts.'
+          environments, roles, projectGroups, projectUsers and projectResources. Users, groups, permissions,
+          tokens, projects, environments and roles (global roles) are replicated through Access Federation;
+          projectGroups, projectUsers and projectResources travel inside their projects and list no entities.'
         in: query
         name: entity_type
         required: true
@@ -832,8 +837,9 @@ paths:
           - projectUsers
           - projectResources
           type: string
-      - description: Optional query parameter. Return only entities with at least one target in this state, matched
-          without regard to case; omitted or all means any state.
+      - description: Optional query parameter. Return only entities in this state across their targets, as the summary
+          counts them (failure when any target failed, in_progress when any other is pending or in progress, else
+          success), matched without regard to case; omitted or all means any state.
         in: query
         name: status
         required: false

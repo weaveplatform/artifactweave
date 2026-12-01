@@ -779,6 +779,7 @@ column peer_cursors.stream text COLLATE "C" NOT NULL
 column peer_cursors.acked_seq bigint NOT NULL DEFAULT 0
 column peer_cursors.last_sent_at bigint
 column peer_cursors.last_error text NOT NULL DEFAULT ''::text
+column peer_cursors.sent_seq bigint NOT NULL DEFAULT 0
 constraint peer_cursors.peer_cursors_pkey PRIMARY KEY (peer, stream)
 index peer_cursors.peer_cursors_pkey CREATE UNIQUE INDEX peer_cursors_pkey ON peer_cursors USING btree (peer, stream)
 table peer_request_nonces

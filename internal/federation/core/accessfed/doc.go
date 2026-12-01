@@ -46,6 +46,10 @@
 // (202, 204, 304, 304), with the BroadcastKind work that asks a target for
 // its broadcast.
 //
+// Tracked lists, for Grid monitoring, every entity the stream reports on
+// (those held here and the deletions the stream still holds) with its
+// latest held entry, and Admits whether a target's selection receives one.
+//
 // # References
 //
 //   - Target layout:

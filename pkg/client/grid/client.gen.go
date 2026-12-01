@@ -226,7 +226,7 @@ func (e GetMonitoringEntityDetailParamsEntityType) Valid() bool {
 
 // AllEntityTypesSummaryResponse Sync counts per entity type across the topology.
 type AllEntityTypesSummaryResponse struct {
-	// EntityTypes Required within this object. One entry per monitored entity type: users, groups, permissions, tokens, projects, environments, roles, projectGroups, projectUsers and projectResources. Users, groups, permissions and tokens are replicated through Access federation; the other types report zero counts.
+	// EntityTypes Required within this object. One entry per monitored entity type: users, groups, permissions, tokens, projects, environments, roles, projectGroups, projectUsers and projectResources. Users, groups, permissions, tokens, projects, environments and roles (global roles) are replicated through Access Federation; projectGroups, projectUsers and projectResources travel inside their projects and report zero counts.
 	EntityTypes []EntityTypeSummary `json:"entity_types"`
 
 	// Timestamp Required within this object. Server-owned. RFC 3339 time the counts were computed.
@@ -364,13 +364,13 @@ type SiteRequest struct {
 
 // StatusCounts Sync outcome counts for one entity type.
 type StatusCounts struct {
-	// Failure Required within this object. Entity and target pairs whose last delivery failed.
+	// Failure Required within this object. Entities with at least one target whose last delivery failed.
 	Failure int64 `json:"failure"`
 
-	// InProgress Required within this object. Pairs with a delivery queued or under way.
+	// InProgress Required within this object. Entities with no failed target and at least one whose delivery is queued or under way.
 	InProgress int64 `json:"in_progress"`
 
-	// Success Required within this object. Pairs whose last delivery was acknowledged.
+	// Success Required within this object. Entities whose every target acknowledged the latest change.
 	Success int64 `json:"success"`
 }
 
@@ -385,7 +385,7 @@ type TargetSyncStatus struct {
 	// SourceSiteName Optional within this object. Name of the sending site.
 	SourceSiteName *string `json:"source_site_name,omitempty"`
 
-	// Status Required within this object. pending: queued, not yet sent. sent: delivered, not yet acknowledged. in_progress: being retried. success: acknowledged. failure: retries exhausted; see status_description.
+	// Status Required within this object. pending: queued, not yet sent. in_progress: sent, not yet acknowledged. success: acknowledged. failure: the last delivery attempt failed; see status_description. sent is not reported: a change sent and not acknowledged is in_progress.
 	Status TargetSyncStatusStatus `json:"status"`
 
 	// StatusDescription Optional within this object. The last error for failure; empty otherwise.
@@ -398,7 +398,7 @@ type TargetSyncStatus struct {
 	TargetSiteName *string `json:"target_site_name,omitempty"`
 }
 
-// TargetSyncStatusStatus Required within this object. pending: queued, not yet sent. sent: delivered, not yet acknowledged. in_progress: being retried. success: acknowledged. failure: retries exhausted; see status_description.
+// TargetSyncStatusStatus Required within this object. pending: queued, not yet sent. in_progress: sent, not yet acknowledged. success: acknowledged. failure: the last delivery attempt failed; see status_description. sent is not reported: a change sent and not acknowledged is in_progress.
 type TargetSyncStatusStatus string
 
 // TopologiesListResponse Every topology on this instance.
@@ -552,10 +552,10 @@ type UpdateGridTopologyParams struct {
 
 // GetMonitoringEntityListParams defines parameters for GetMonitoringEntityList.
 type GetMonitoringEntityListParams struct {
-	// EntityType Required query parameter. Entity type public key: users, groups, permissions, tokens, projects, environments, roles, projectGroups, projectUsers and projectResources. Users, groups, permissions and tokens are replicated through Access federation; the other types report zero counts.
+	// EntityType Required query parameter. Entity type public key: users, groups, permissions, tokens, projects, environments, roles, projectGroups, projectUsers and projectResources. Users, groups, permissions, tokens, projects, environments and roles (global roles) are replicated through Access Federation; projectGroups, projectUsers and projectResources travel inside their projects and list no entities.
 	EntityType GetMonitoringEntityListParamsEntityType `form:"entity_type" json:"entity_type"`
 
-	// Status Optional query parameter. Return only entities with at least one target in this state, matched without regard to case; omitted or all means any state.
+	// Status Optional query parameter. Return only entities in this state across their targets, as the summary counts them (failure when any target failed, in_progress when any other is pending or in progress, else success), matched without regard to case; omitted or all means any state.
 	Status *GetMonitoringEntityListParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
 	// SourceJpds Optional query parameter. Comma-separated source instance ids, each of which must belong to the topology; omitted means every source.

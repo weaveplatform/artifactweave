@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
+	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
@@ -271,44 +272,36 @@ func (m Monitoring) member(ctx context.Context, st monitorStore, self, selfBase 
 	}
 	row.Supported = peer.Compatible()
 	stream := model.RepositoryStream(member.RepoKey)
-	cursor, err := m.Membership.Store.Outbox().Cursor(ctx, peer.InstanceID, stream)
-	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
-		return row, false, fmt.Errorf("federation status cursor: %w", err)
-	}
-	head, err := m.Membership.Store.Outbox().LastSeq(ctx, self, stream)
+	backlog, err := streamsync.ReadBacklog(ctx, m.Membership.Store.Outbox(), self, peer.InstanceID, stream)
 	if err != nil {
-		return row, false, fmt.Errorf("federation status stream head: %w", err)
+		return row, false, fmt.Errorf("federation status: %w", err)
 	}
-	row.QueuedEvents = cursor.Behind(head)
-	gap := false
-	if row.QueuedEvents > 0 {
-		after := cursor.AckedSeq
-		limit := 1
-		if detailed {
-			limit = 100
+	cursor, gap := backlog.Cursor, backlog.Gap
+	row.QueuedEvents = backlog.Queued()
+	if backlog.Oldest.Seq != 0 {
+		row.RegisteredAt = backlog.Oldest.Created.UnixMilli()
+		row.LagInMS = backlog.Lag(m.Membership.now()).Milliseconds()
+		if !detailed {
+			countEvent(&row, backlog.Oldest)
 		}
+	}
+	if detailed && row.QueuedEvents > 0 {
+		after := cursor.AckedSeq
 		for {
-			entries, err := m.Membership.Store.Outbox().Read(ctx, self, stream, after, limit)
+			entries, err := m.Membership.Store.Outbox().Read(ctx, self, stream, after, 100)
 			if err != nil {
 				return row, false, fmt.Errorf("federation status events: %w", err)
-			}
-			if after == cursor.AckedSeq {
-				gap = len(entries) == 0 || entries[0].Seq > after+1
-				if len(entries) > 0 {
-					row.RegisteredAt = entries[0].Created.UnixMilli()
-					row.LagInMS = max(0, m.Membership.now().Sub(entries[0].Created).Milliseconds())
-				}
 			}
 			for _, entry := range entries {
 				countEvent(&row, entry)
 			}
-			if !detailed || len(entries) < limit {
+			if len(entries) < 100 {
 				break
 			}
 			after = entries[len(entries)-1].Seq
 		}
 	}
-	if cursor.LastError != "" {
+	if backlog.Failed() {
 		row.ErrorEvents = row.QueuedEvents
 	}
 	active, pending, failed, err := m.memberSync(ctx, st, self, peer.InstanceID, member.RepoKey)

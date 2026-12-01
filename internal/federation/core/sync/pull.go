@@ -43,7 +43,7 @@ func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, a
 	}
 	if stop {
 		// What the caller has applied still counts; nothing more is sent.
-		return Page{Origin: self}, e.acknowledge(ctx, caller.InstanceID, stream, after)
+		return Page{Origin: self}, e.acknowledge(ctx, caller.InstanceID, stream, after, 0)
 	}
 	entries, err := e.Store.Outbox().Read(ctx, self, stream, after, limit)
 	if err != nil {
@@ -55,7 +55,16 @@ func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, a
 		}
 		return Page{}, ErrGone
 	}
-	if err := e.acknowledge(ctx, caller.InstanceID, stream, after); err != nil {
+	// A page served is sent: the caller acknowledges it with its next pull.
+	// It is recorded with this pull's acknowledgement, one cursor write per
+	// page, as the serving instance's single SQLite writer is shared with
+	// every other request. A withheld entry keeps its sequence, so the read
+	// page's last sequence is the selected page's.
+	var sent int64
+	if n := len(entries); n > 0 {
+		sent = entries[n-1].Seq
+	}
+	if err := e.acknowledge(ctx, caller.InstanceID, stream, after, sent); err != nil {
 		return Page{}, err
 	}
 	if entries, err = selectEntries(ctx, k, stream, caller.InstanceID, entries); err != nil {
@@ -68,17 +77,22 @@ func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, a
 	return page, nil
 }
 
-// acknowledge moves peer's cursor up to after; it never moves back, so a
-// delayed pull cannot undo a later one's acknowledgement. A position that
+// acknowledge moves peer's cursor up to after, and its SentSeq up to sent;
+// neither moves back, so a delayed pull cannot undo a later one's
+// acknowledgement. A position that
 // lines up with the outbox again clears a full-sync flag, which is how a
 // receiver that has caught up through a snapshot (PEER-05) leaves it.
-func (e *Engine) acknowledge(ctx context.Context, peer, stream string, after int64) error {
+func (e *Engine) acknowledge(ctx context.Context, peer, stream string, after, sent int64) error {
 	c, err := e.cursor(ctx, peer, stream)
 	if err != nil {
 		return err
 	}
-	if c.AckedSeq < after || c.LastSent.IsZero() {
+	acked := c.AckedSeq < after || c.LastSent.IsZero()
+	if acked {
 		c.AckedSeq, c.LastSent, c.LastError = max(c.AckedSeq, after), e.now(), ""
+	}
+	if raised := sent > c.SentSeq; acked || raised {
+		c.Sent(sent)
 		if err := e.Store.Outbox().PutCursor(ctx, c); err != nil {
 			return fmt.Errorf("store peer %s cursor on %s: %w", peer, stream, err)
 		}

@@ -34,8 +34,18 @@ func TestAccModuleEventMigrationPreservesPeerStreams(t *testing.T) {
 				Origin: "legacy-origin", Stream: "repo:libs", EventType: "deployed", Created: at,
 				Time: outbox.HLC{Wall: at.UnixMilli(), Logical: 42}, Payload: []byte(`{"path":"a.jar"}`),
 			}))
-			cursor := outbox.PeerCursor{PeerInstanceID: "peer-one", Stream: "repo:libs", AckedSeq: before.Seq, LastSent: at}
-			storekit.Must(t, st.Outbox().PutCursor(ctx, cursor))
+			// The cursor is written and read with the columns this history
+			// has: the store's own queries name sent_seq, which 0004 adds.
+			_, err := db.DB().ExecContext(ctx, db.Dialect().Rebind(
+				"INSERT INTO peer_cursors (peer, stream, acked_seq, last_error) VALUES (?, ?, ?, ?)"),
+				"peer-one", "repo:libs", before.Seq, "")
+			storekit.Must(t, err)
+			cursor := func() int64 {
+				var acked int64
+				storekit.Must(t, db.DB().QueryRowContext(ctx, db.Dialect().Rebind(
+					"SELECT acked_seq FROM peer_cursors WHERE peer = ? AND stream = ?"), "peer-one", "repo:libs").Scan(&acked))
+				return acked
+			}
 			marker := outbox.AppliedMarker{Origin: "peer-one", Stream: "repo:libs", LastSeq: 7}
 			storekit.Must(t, st.Outbox().SetApplied(ctx, marker))
 			// Fail after the additive DDL. Neither a half-applied schema nor a
@@ -65,14 +75,13 @@ func TestAccModuleEventMigrationPreservesPeerStreams(t *testing.T) {
 				storekit.Must(t, err)
 				storekit.Same(t, "legacy event after upgrade", []outbox.OutboxEntry{before},
 					storekit.Get[[]outbox.OutboxEntry](t)(st.Outbox().Read(ctx, "legacy-origin", "repo:libs", 0, 0)))
-				storekit.Same(t, "peer cursor after upgrade", cursor,
-					storekit.Get[outbox.PeerCursor](t)(st.Outbox().Cursor(ctx, "peer-one", "repo:libs")))
+				storekit.Same(t, "peer cursor after upgrade", before.Seq, cursor())
 				storekit.Same(t, "peer applied marker after upgrade", marker,
 					storekit.Get[outbox.AppliedMarker](t)(st.Outbox().Applied(ctx, "peer-one", "repo:libs")))
 			}
 			// Rolling back the additive, not-yet-used consumer schema preserves
 			// the old application's stream/HLC/cursor data and next sequence.
-			_, err := dialect.Rollback(ctx, db.DB(), db.Dialect(), []dialect.Module{eventModule}, "platform", 1)
+			_, err = dialect.Rollback(ctx, db.DB(), db.Dialect(), []dialect.Module{eventModule}, "platform", 1)
 			storekit.Must(t, err)
 			storekit.Same(t, "legacy event after rollback", []outbox.OutboxEntry{before},
 				storekit.Get[[]outbox.OutboxEntry](t)(st.Outbox().Read(ctx, "legacy-origin", "repo:libs", 0, 0)))
