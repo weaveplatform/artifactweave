@@ -71,12 +71,17 @@ https://docs.jfrog.com/artifactory/reference/retention-release-bundle-v1-api/llm
 
 ### Endpoint groups (75 operations)
 
+With the three trusted-key operations under `/artifactory/api/security/keys/trusted`,
+decision [0023](decisions/0023-release-bundles-and-distribution.md) covers 78: P15 serves
+62 and 16 keep their 501 (the eight v2 operations, the six support-bundle operations
+with `metrics`, and `trigger_xray_scan`).
+
 | Group | Paths | Status codes (success first) |
 |---|---|---|
-| Bundle lifecycle | `GET/POST /distribution/api/v1/release_bundle`; `GET/PUT/DELETE/HEAD .../release_bundle/{name}/{version}`; `GET .../{name}`, `.../{name}/LATEST`; `DELETE .../{name}`; `POST .../{name}/{version}/sign` | create 200 (dry run and real), 400, 401; get 200, 404; delete 204, 403; sign 200, 400 |
+| Bundle lifecycle | `GET/POST /distribution/api/v1/release_bundle`; `GET/PUT/DELETE/HEAD .../release_bundle/{name}/{version}`; `GET .../{name}`, `.../{name}/LATEST`; `DELETE .../{name}`; `POST .../{name}/{version}/sign` | create 201 (200 on a dry run, 409 when the version exists; the reference page documents 200, which the JFrog CLI refuses), 400, 401; update 200; get 200, 404; delete 204, 403; sign 200 with `X-Checksum-Sha256`, 400 when already signed |
 | Distribution | `POST /distribution/api/v1/distribution/{name}/{version}`; `PUT .../abort`; `POST .../delete`; `POST /distribution/api/v1/dynamic/distribute`; `GET /distribution/api/v1/distribution/edge_nodes` | distribute 200 (dry run) or 202 (started); abort 202 or 204; dynamic 202 |
 | Status | `GET /distribution/api/v1/release_bundle/distribution`, `.../{name}/distribution`, `.../{name}/{version}/distribution[/{tracker}]` | 200 |
-| v2 distribution (release bundles v2; stub in artifactweave) | `POST /distribution/api/v2/distribution/distribute/{name}/{version}`; `PUT .../abort/...`; `POST .../remote_delete/...`; `GET .../trackers/{name}/{version}[/{tracker}]`; `PUT .../{tracker}/priority`; key `GET .../key/{key_name}`, `POST .../key/propagate/{key_name}` | JFrog: distribute 200, 409 on duplicate; abort 202 or 204. artifactweave: 501 |
+| v2 distribution (release bundles v2; 8 operations; stub in artifactweave) | `POST /distribution/api/v2/distribution/distribute/{name}/{version}`; `PUT .../abort/...`; `POST .../remote_delete/...`; `GET .../trackers/{name}/{version}[/{tracker}]`; `PUT .../{tracker}/priority`; key `GET .../key/{key_name}`, `POST .../key/propagate/{key_name}` | JFrog: distribute 200, 409 on duplicate; abort 202 or 204. artifactweave: 501 until P24 |
 | Signing keys | `GET/POST /distribution/api/v1/keys/pgp`; `GET .../aliases`; `GET/PUT/DELETE .../{alias}`; `POST .../propagate` | 200, 404 on unknown alias |
 | Export and import | `POST/DELETE /distribution/api/v1/export/release_bundle/{name}/{version}`, `GET .../status`; `POST /distribution/api/release/import`; `POST /artifactory/api/release/import`, `GET .../{name}/{version}/status` | export 202; import 200 (Distribution) or 202 (Artifactory) |
 | Artifactory bundle view | `GET /artifactory/api/release/bundles[/{name}[/{version}]]`; `DELETE .../source/{name}/{version}` | 200, 404 |
@@ -84,14 +89,14 @@ https://docs.jfrog.com/artifactory/reference/retention-release-bundle-v1-api/llm
 | Permissions | `GET /distribution/api/v1/security/permissions`, `GET/PUT/DELETE .../{name}` | put 200, 409 on conflict; delete 204 |
 | Tokens | `GET/POST /distribution/api/v1/security/token`, `POST .../revoke` | create 200 or 201 |
 | Maintenance | `POST .../maintenance/distributeByLastDays`, `POST .../execute/{actionType}`, `GET .../generate_token/{actionType}`, `GET .../stuck_distributions` | execute 202 |
-| System | `GET .../system/info`, `/ping`, `/settings`, `POST .../settings`, `GET .../metrics`, support bundles (6) | 200 |
+| System | `GET .../system/info`, `/ping`, `/settings`, `POST .../settings`, `GET .../metrics`, support bundles (6) | 200. `metrics` and the support bundles stay 501 after P15 (P18/P38) |
 | Xray | `POST .../{name}/{version}/trigger_xray_scan` | 200 in JFrog; artifactweave currently answers 501; P26 owns the scan integration |
 
 ### Entities
 
 | Entity | Fields (wire names) | Notes |
 |---|---|---|
-| Release bundle v1 version | `name, version, description, release_notes{syntax, content}, storing_repository, state, created, created_by, spec{queries[{aql, query_name, mappings[{input, output}], added_props[{key, values[]}], exclude_props_patterns[]}]}, artifacts[{checksum, props[], sourceRepoPath, targetRepoPath}]` | the create body is untyped in the oracle; the field list is from the JFrog CLI release bundle commands *(unverified until captured)*. States: open, signed, stored, ready for distribution *(names unverified)* |
+| Release bundle v1 version | `name, version, description, release_notes{syntax, content}, storing_repository, state, created, created_by, spec{queries[{aql, query_name, mappings[{input, output}], added_props[{key, values[]}], exclude_props_patterns[]}]}, artifacts[{checksum, props[], sourceRepoPath, targetRepoPath}]` | the create body is untyped in the oracle; the field list is confirmed from jfrog-client-go ([research 17 §5](17-undocumented-shapes.md#5-distribution-and-release-bundles-v1)). States: `OPEN`, `SIGNED` and `STORED`, sent as both `state` and `status`; there is no ready-for-distribution state, and `STORED` on the wire is **[I]** |
 | Signature | detached GPG signature over the canonical manifest, key alias, passphrase header `X-GPG-PASSPHRASE` on create and sign | |
 | Distribution rule | `site_name` (`*` for all), `city_name`, `country_codes[]` (ISO 3166-1 alpha-2), `priority low|medium|high` | request also carries `dry_run`, `auto_create_missing_repositories` |
 | Distribution tracker | `id` (int64), `sites[{service_id, name, type}]`, per-target status | `type` distinguishes Edge from source |
@@ -112,8 +117,14 @@ https://docs.jfrog.com/artifactory/reference/retention-release-bundle-v1-api/llm
   belongs to P26. They currently return 501, as do the unimplemented v1 Distribution
   operations ([0023](decisions/0023-release-bundles-and-distribution.md)). Access v2
   stages/lifecycle routes are absent (404), not part of the Lifecycle prefix stub.
-- The initial P15 design accepts the `archive` flag without bundle archival. P20 must
-  retain the flag's behavioral gap with its P15 owner and any P16/P24 dependency;
+- An Artifactory Edge takes direct uploads only in its generic `artifactory-edge-uploads`
+  repository, keeps its other repositories read-only, allows only Smart Remote
+  repositories, and has no replication and no federated repositories
+  ([Artifactory Edge](https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md)).
+  P15's edge role, `distribution.edge_role`, follows those restrictions
+  ([0023](decisions/0023-release-bundles-and-distribution.md#decision)).
+- P15 researches the 7.x meaning of the bundle-delete `archive` flag, then implements
+  the intended effect or records a deviation with its P16 dependency (RET-02);
   acceptance alone cannot close it. P15 plans imports from `distribution.import_dir`
   (default `<data_dir>/import`); no Distribution import runtime exists yet.
 - In 7.x release bundles v1 remain available but are not forward-compatible with release
@@ -382,7 +393,7 @@ The JFrog CLI has a `jf worker` command group for scaffolding and deploying work
 
 | Trap | Where |
 |---|---|
-| Create returns 201 on cold storage, smart archiving, pfed, grid, workers and Access Federation, but 200 on Distribution bundles | sections 1 to 5 |
+| Create returns 201 on cold storage, smart archiving, pfed, grid, workers, Access Federation and Distribution bundles; a Distribution dry run answers 200, and JFrog's reference page still says 200 for both | sections 1 to 5 |
 | 405 means "service disabled" on federation status and bundle retention, not "wrong method" | sections 1 and 4 |
 | `full_broadcast` answers 304 when nothing changed | section 3 |
 | `reconnect` answers 424 when the peer is unreachable | section 4 |

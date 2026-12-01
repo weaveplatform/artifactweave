@@ -86,7 +86,9 @@ esac
 # Each archive has one source, because none of these projects publishes it
 # anywhere else (#1341). fetch-pinned.sh retries it on any failure, as GitHub
 # answers a passing fault with codes such as 618 that a plain curl --retry
-# passes over (#2063); a source that stays down fails the job, which the
+# passes over (#2063), and in three rounds about a minute and a half end to
+# end, since no second source can stand in; a source that stays down past
+# that fails the job, which the
 # maintainer accepts (#1322). releases.hashicorp.com is the only first-party
 # host of the Terraform zip: the hashicorp/terraform GitHub release has no
 # assets, and HashiCorp's apt and yum repositories hold .deb and .rpm
@@ -107,7 +109,7 @@ fetch() {
 		exit 1
 	}
 	mkdir -p "$dir.part"
-	"$root/test/acceptance/clients/fetch-pinned.sh" "$sum" "$dir.part/download" "$url" >/dev/null
+	FETCH_PINNED_ROUNDS=3 "$root/test/acceptance/clients/fetch-pinned.sh" "$sum" "$dir.part/download" "$url" >/dev/null
 	case $url in
 	*.zip) unzip -q -o "$dir.part/download" -d "$dir.part" ;;
 	*) tar -xzf "$dir.part/download" -C "$dir.part" ;;

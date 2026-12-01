@@ -44,7 +44,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P12 Descriptor export, system configuration, LDAP | Done (2026-11-23) | XML export, base URL/reverse proxy/nginx, temporary loggers, baseline security and global hiding, GC/trash can, global quota, backups/mail/system message, LDAP connections/bind/group synchronization, NTLM and redirected proxy credentials and the seven provider resources are merged (#1825 to #1837, #1848, #1902, #1903). #1838 qualified merged main `b910ea869b65`: the no-input [full workflow 45277781762](https://github.com/weaveplatform/artifactweave/actions/runs/45277781762) passed at 95.2% total coverage and literal `make gate` passed at 95.1%, two load timeouts rerun once. #1905 (#1912) then made the XML `security` element follow 7.161.26's `SecurityType`, so the deprecated `artifactory_ldap_group_setting` no longer reads back, as on 7.x from 7.57.1; `artifactory_ldap_group_setting_v2` remains qualified. Epic closure is the maintainer's; #1908, #1873 and #1901 are open follow-ups; P36 owns XML POST and backup execution |
 | P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow on `5c596519`; the passing literal `make gate` for P13 is the [P14 record](#p14-qualification-record)'s on `689f7bd1`, which contains all of P13; epic closure is the maintainer's |
 | P14 Platform federation and topology | Qualified on merged main | Every AFED, TOPO and QUA task is merged ([#1999](https://github.com/weaveplatform/artifactweave/issues/1999)): Access Federation of users, groups, permissions, tokens, projects and environments on the `access` stream with its seven target operations; pfed followers and federations; Grid JPDs, topology and monitoring; and topology-linked federated repositories. The [P14 qualification record](#p14-qualification-record) holds the final full workflow and literal `make gate` on `689f7bd1`; epic closure is the maintainer's |
-| P15 Release bundles v1 and Distribution | Not started | |
+| P15 Release bundles v1 and Distribution | Planned | Tasks KEY-01–04, RB-01–09, DIST-01–08, RET-01–02 and QUA-01–02; backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
 | P16 Cold storage archive and retention | Not started | |
 | P17 Workers | Not started | **M4** |
 | P18 Hardening and release | Not started | Release-wide hardening and acceptance; published early releases do not complete this phase |
@@ -1604,23 +1604,61 @@ Earlier attempts are diagnostic history, not qualification:
 
 ## P15: Release bundles v1 and Distribution
 
-Decision: [0023](../research/decisions/0023-release-bundles-and-distribution.md).
+Decisions: [0023](../research/decisions/0023-release-bundles-and-distribution.md),
+building on [0021](../research/decisions/0021-peer-trust-and-sync-protocol.md),
+[0017](../research/decisions/0017-sealed-columns-and-master-key.md) and
+[0012](../research/decisions/0012-search-and-aql.md). Research:
+[16 §1](../research/16-enterprise-products.md#1-distribution-and-release-bundles-v1),
+[17 §5](../research/17-undocumented-shapes.md#5-distribution-and-release-bundles-v1),
+[15 §2.15](../research/15-data-model.md#215-release-bundles-v1-and-distribution-research-16).
+
+**Tracking.** [P15 implementation backlog and product baseline #2074](https://github.com/weaveplatform/artifactweave/issues/2074)
 
 **Tasks**
-1. Release bundles v1 in Artifactory (`/api/release`), the `releasebundles`
-   repository, GPG signing through the keypair store, bundle retention v1.
-2. The `/distribution` service: bundles, signing keys, distribution rules and jobs,
-   edge targets that are artifactweave peers in an edge role. The v1 tracker status
-   returns the union of the documented `DistributionProgress` and the older status
-   object jfrog-client-go parses, so `jf ds` output works ([research 17](../research/17-undocumented-shapes.md)).
-3. Capture and implement the bundle-delete `archive` flag contract. Accepting and ignoring
-   it is a recorded gap; coordinate archive effects with P16 before that behavior closes.
+
+Signing and trusted keys (0023):
+- KEY-01: the three trusted-key operations under `/artifactory/api/security/keys/trusted` behind an `access/api` contract, with create answering 201, and the Terraform scenario for `artifactory_distribution_public_key`.
+- KEY-02: bundle signing keys in their own sealed table, `bundle_signing_keys`, in the access module behind an `access/api` contract, apart from the token signing keys.
+- KEY-03: the canonical manifest, its detached OpenPGP signature and its verification, the passphrase precedence, and the six `keys/pgp` operations: list, upload in the wrapped and the flat form, aliases, and read, rename and delete by alias.
+- KEY-04: `keys/pgp/propagate`: the public key lands in each edge's trusted keys, and the answer is the propagation report.
+
+Release bundles v1 (0023):
+- RB-01: the releases module assembled and wired into the application, the Distribution error envelope, and the four system operations: `info`, `ping`, and the settings read and write.
+- RB-02: a release bundle's AQL queries resolved through the items domain as the caller, behind an `artifacts/api` contract.
+- RB-03: bundle versions: create (201, 200 on a dry run, 409 when the version exists), update while open, read, list, `HEAD`, `LATEST` and delete, with path mappings and added and excluded properties.
+- RB-04: the `releasebundles` format handler, the `release-bundles` system repository and its write restrictions, the contract that places bundle content by SHA-256, and `artifactory_federated_releasebundles_repository` in the Terraform exit set.
+- RB-05: `sign` and `sign_immediately`, the manifest's SHA-256 in `X-Checksum-Sha256`, and the copy of the artifacts in the storing repository.
+- RB-06: the Artifactory bundle view's four operations, for bundles stored as source and received as target, as `json` and `jws`.
+- RB-07: export and import, six operations, reading archives only from `distribution.import_dir`.
+- RB-08: the AQL `releases` and `release_artifacts` domains.
+- RB-09: Distribution permissions as projections of the `destination` resource, and the Distribution token operations, seven operations in all.
+
+Distribution to edges (0023, 0021):
+- DIST-01: `distribution` pairing on peer protocol 1.2, with the edge reporting its role, site name, city and country code, and `distribution.edge_role`.
+- DIST-02: an edge follows JFrog Edge's restrictions: no federated repositories, Smart Remote only, no replication, the `artifactory-edge-uploads` repository as the only place for direct uploads, other local repositories read-only, and distribution content accepted.
+- DIST-03: the edge's receive service: staging until the stream completes, verification against the edge's trusted keys, placement at the target paths, missing repositories created on request, and the received record.
+- DIST-04: the `distribution` stream kind, one stream per tracker and edge, with its priority order.
+- DIST-05: distribute by rules: trackers and jobs, 200 on a dry run and 202 otherwise, priority, abort, `edge_nodes`, and the four status reads in the union shape, seven operations in all.
+- DIST-06: remote delete with `on_success` keep or delete, deleting a distributed bundle, and the delete tracker.
+- DIST-07: `dynamic/distribute` and the four maintenance operations.
+- DIST-08: typed webhook events for the `release_bundle`, `distribution`, `artifactory_release_bundle` and `destination` domains, committed with their writes; P19a qualifies receiver-observed delivery.
+
+Retention and archive (0023):
+- RET-01: bundle retention v1, eight operations: configuration, enable (405 when disabled), keep marks, report, delete, audit and the cron run.
+- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its P16 dependency. Accepting the flag without effect does not close it.
+
+Qualification:
+- QUA-01: source-and-edge `acceptance-peers` scenarios for every exit criterion, on SQLite and PostgreSQL, driven by `jf ds`, including a manifest altered in transit.
+- QUA-02: phase qualification: the hosted full run, literal `make gate` and this plan's record.
 
 **Exit criteria**
-- `jf ds rbc`, `rbs` and `rbd` create, sign and distribute a bundle to an edge peer, and
-  the signature verifies there.
-- Bundle retention removes expired versions; `artifactory_distribution_public_key`
-  applies, plans clean and destroys.
+- `jf ds rbc`, `rbu` and `rbs` create, update and sign a bundle; the signed manifest's SHA-256 is returned and the artifacts are stored in the storing repository.
+- `jf ds rbd --sync` distributes it to an edge peer chosen by rules; the edge verifies the signature against its trusted keys and serves the artifacts at their target paths; a manifest altered in transit fails on the edge and the tracker reports `Failed`.
+- `jf ds rbdel` removes the bundle from the edge and the source.
+- An edge refuses a deploy to an ordinary local repository, a federated repository, a remote that is not smart and a replication, and accepts a direct upload only in `artifactory-edge-uploads`.
+- Bundle retention removes expired versions and honours keep marks.
+- `artifactory_distribution_public_key` and `artifactory_federated_releasebundles_repository` apply, plan clean and destroy.
+- The 16 retained Distribution operations answer 501 in the Distribution envelope with their receiving phases.
 
 ## P16: Cold storage archive and retention
 

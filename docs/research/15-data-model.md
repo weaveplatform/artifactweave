@@ -511,8 +511,8 @@ distribution, Access Federation and topology. Added 2026-10-13 with
 |---|---|---|
 | Release bundle version | `name, version, description, release_notes{syntax, content}, storing_repository, state, spec{queries[{aql, query_name, mappings[{input, output}], added_props[{key, values[]}], exclude_props_patterns[]}]}, created, created_by, signed_at, signing_key_alias, signature, project_key, origin (source or received)` | `(name, version)`; editable only while open; create body untyped in the oracle |
 | Bundle artifact | `bundle, source_path, target_path, sha256, sha512, sha1, md5, size, props[{key, values[]}]` | frozen at creation |
-| Signing key (wire `keys/pgp`) | `alias, public_key, private_key (sealed), passphrase (sealed), is_default, propagated_to[]` | `alias` |
-| Distribution target | `peer_id, site_name, city_name, country_code` | an edge is a peer with the `distribution` use case |
+| Signing key (wire `keys/pgp`) | `alias, public_key, private_key (sealed), passphrase (sealed), is_default, propagated_to[]` | `alias`; P15 keeps these in the access module's own `bundle_signing_keys` table, apart from the token signing keys ([0023](decisions/0023-release-bundles-and-distribution.md#decision)) |
+| Distribution target | `peer_id, site_name, city_name, country_code` | an edge is a peer with the `distribution` use case; the edge reports its role and location at pairing |
 | Distribution tracker | `id (int64), bundle, kind (distribute, delete), dry_run, auto_create_missing_repositories, rules[{site_name, city_name, country_codes[], priority}], created_at, created_by, status` | wire `{id, sites[{service_id, name, type}]}` |
 | Distribution job | `tracker_id, target_peer, status, stream, started_at, finished_at, error, priority` | per target |
 | Distribution permission | projection of the Access v2 `destination` resource | `{id, name, resourceType DESTINATION, distribution_destinations[{siteName, cityName, countryCodes[]}], principals}` |
