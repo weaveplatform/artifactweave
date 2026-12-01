@@ -104,11 +104,28 @@ func testGridMonitoring(t *testing.T, driver peers.Driver) {
 			t.Fatalf("register %s: %v", tg.Name, err)
 		}
 	}
+	// resume broadcasts to each named active target A has paused. On a slow
+	// runner a request can outlast the stale window (two probe intervals),
+	// so A may pause a reachable target too, and only a full broadcast
+	// resumes it; its changes then stay pending rather than being sent.
+	resume := func(names ...string) error {
+		for _, name := range names {
+			if tg := w.target(name); tg.Active && tg.Paused() {
+				if _, err := targets.Broadcast(t.Context(), name); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
 	// await waits until A reports want for each listed user, and the
 	// summary counts what the list shows.
 	await := func(what string, want map[string]map[string]string) {
 		t.Helper()
 		eventually(t, a, what, func() (bool, string) {
+			if err := resume("b", "c"); err != nil {
+				return false, err.Error()
+			}
 			got, counts := monitoredUsers(t, a)
 			var listed [3]int64
 			for _, byTarget := range got {
@@ -156,6 +173,9 @@ func testGridMonitoring(t *testing.T, driver peers.Driver) {
 	w.must(a, http.MethodPost, "/access/api/v2/users",
 		`{"username":"bob","email":"bob@example.com","password":"Bob-pass-1"}`, http.StatusCreated)
 	eventually(t, a, "bob undelivered at C across the partition", func() (bool, string) {
+		if err := resume("b"); err != nil {
+			return false, err.Error()
+		}
 		got, counts := monitoredUsers(t, a)
 		atC := got["bob"][cID]
 		return got["bob"][bID] == "success" && (atC == "failure" || atC == "pending") &&
@@ -173,11 +193,8 @@ func testGridMonitoring(t *testing.T, driver peers.Driver) {
 	c.Heal(0, 2)
 	awaitPeer(t, a, cID, "ONLINE", hasStatus(model.PeerOnline))
 	eventually(t, a, "bob delivered to C once healed", func() (bool, string) {
-		if w.target("c").Paused() {
-			// Silent beyond the stale window: only a full broadcast resumes it.
-			if _, err := targets.Broadcast(t.Context(), "c"); err != nil {
-				return false, err.Error()
-			}
+		if err := resume("b", "c"); err != nil {
+			return false, err.Error()
 		}
 		got, counts := monitoredUsers(t, a)
 		return maps.Equal(got["bob"], map[string]string{bID: "success", cID: "success"}) && counts == [3]int64{0, 0, 2},
