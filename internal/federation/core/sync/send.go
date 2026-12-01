@@ -44,9 +44,9 @@ func (e *Engine) Append(ctx context.Context, en outbox.OutboxEntry) (outbox.Outb
 	if err != nil {
 		return outbox.OutboxEntry{}, fmt.Errorf("append to %s: %w", en.Stream, err)
 	}
-	subs, err := k.Subscribers(ctx, en.Stream)
+	subs, err := recipients(ctx, k, en.Stream)
 	if err != nil {
-		return outbox.OutboxEntry{}, fmt.Errorf("stream %s subscribers: %w", en.Stream, err)
+		return outbox.OutboxEntry{}, fmt.Errorf("stream %s recipients: %w", en.Stream, err)
 	}
 	for _, id := range subs {
 		p, ok, err := e.peer(ctx, id)
@@ -133,10 +133,13 @@ func (e *Engine) Dispatch(ctx context.Context, peerID, stream string) error {
 			if err := e.flag(ctx, self, peerID, stream, c.AckedSeq); err != nil {
 				return err
 			}
-			return e.notify(ctx, p, c, self, entries)
+			return e.notify(ctx, p, k, c, self, entries)
 		}
 		// The flag is read after the entries: see take.
 		if _, held, err := e.flagged(ctx, self, peerID, stream); err != nil || held {
+			return err
+		}
+		if entries, err = selectEntries(ctx, k, stream, peerID, entries); err != nil {
 			return err
 		}
 		applied, err := e.Remote.Push(ctx, p, Batch{Origin: self, Stream: stream, FromSeq: c.AckedSeq + 1, Entries: entries})
@@ -173,11 +176,14 @@ func (e *Engine) Dispatch(ctx context.Context, peerID, stream string) error {
 // up to date, and the stream is dispatched to it again. No entry is held
 // when the peer is behind only an empty stream's floor, and then there is
 // nothing to tell.
-func (e *Engine) notify(ctx context.Context, p model.Peer, c outbox.PeerCursor, self string, entries []outbox.OutboxEntry) error {
+func (e *Engine) notify(ctx context.Context, p model.Peer, k Kind, c outbox.PeerCursor, self string, entries []outbox.OutboxEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
-	first := entries[:1]
+	first, err := selectEntries(ctx, k, c.Stream, p.InstanceID, entries[:1])
+	if err != nil {
+		return err
+	}
 	applied, err := e.Remote.Push(ctx, p, Batch{Origin: self, Stream: c.Stream, FromSeq: first[0].Seq, Entries: first})
 	var conflict *ConflictError
 	switch {

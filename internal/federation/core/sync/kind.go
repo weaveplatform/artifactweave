@@ -107,6 +107,82 @@ type Reconciler interface {
 	Discard(ctx context.Context, origin, stream, key string) error
 }
 
+// EventWithheld is the event type of an entry a Selector keeps from a
+// peer. It keeps the entry's sequence and clock time and carries nothing
+// else, so the peer's position still moves past it and a receiver, which
+// skips a type it does not subscribe to, applies nothing. The string is on
+// the wire, so it never changes.
+const EventWithheld = "stream.withheld"
+
+// Recipients is the part of a kind that sends a stream to fewer peers
+// than it exchanges it with: the access stream (AFED-03) is received from
+// every access-federation peer but sent only to the registered targets. A
+// commit starts, a sweep dispatches and pruning waits for only these
+// peers; without it they are the Subscribers.
+type Recipients interface {
+	Recipients(ctx context.Context, stream string) ([]string, error)
+}
+
+// Selector is the part of a kind whose one stream carries each peer its
+// own selection of the stream's entries (decision 0025: entity types and
+// name filters per target). The engine applies it as it sends, so a
+// selection that changes affects what is sent from then on, and the
+// outbox stays one stream for every peer.
+type Selector interface {
+	// SelectEntries returns entries as peer receives them: the same
+	// sequences in the same order, each entry as it is, rewritten, or
+	// replaced by its EventWithheld form.
+	SelectEntries(ctx context.Context, stream, peer string, entries []outbox.OutboxEntry) ([]outbox.OutboxEntry, error)
+	// SelectItems returns the snapshot items peer receives, in the same
+	// order: a subset of items, each as it is or rewritten under its key.
+	// It runs in the transaction that takes peer's snapshot.
+	SelectItems(ctx context.Context, stream, peer string, items []model.SnapshotEntry) ([]model.SnapshotEntry, error)
+	// SnapshotTaken runs once a snapshot of stream has been taken for peer,
+	// in the same transaction: a full broadcast is what ends the access
+	// stream's pause of a stale target.
+	SnapshotTaken(ctx context.Context, stream, peer string) error
+}
+
+// recipients is k's Recipients of stream, or its Subscribers.
+func recipients(ctx context.Context, k Kind, stream string) ([]string, error) {
+	r, ok := k.(Recipients)
+	if !ok {
+		return k.Subscribers(ctx, stream) //nolint:wrapcheck // the callers name the stream
+	}
+	return r.Recipients(ctx, stream) //nolint:wrapcheck // the callers name the stream
+}
+
+// selectEntries is entries as k sends them to peer. A kind that changed a
+// sequence would break the receiver's in-order apply, so that is refused.
+func selectEntries(ctx context.Context, k Kind, stream, peer string, entries []outbox.OutboxEntry) ([]outbox.OutboxEntry, error) {
+	s, ok := k.(Selector)
+	if !ok || len(entries) == 0 {
+		return entries, nil
+	}
+	out, err := s.SelectEntries(ctx, stream, peer, entries)
+	if err != nil {
+		return nil, fmt.Errorf("select %s for %s: %w", stream, peer, err)
+	}
+	if len(out) != len(entries) {
+		return nil, fmt.Errorf("select %s for %s: %d entries became %d: %w", stream, peer, len(entries), len(out), kernel.ErrInvalid)
+	}
+	for i := range out {
+		if out[i].Seq != entries[i].Seq {
+			return nil, fmt.Errorf("select %s for %s: sequence %d became %d: %w",
+				stream, peer, entries[i].Seq, out[i].Seq, kernel.ErrInvalid)
+		}
+	}
+	return out, nil
+}
+
+// Withheld is en as a peer that does not receive it is sent it.
+func Withheld(en outbox.OutboxEntry) outbox.OutboxEntry {
+	return outbox.OutboxEntry{
+		Stream: en.Stream, Origin: en.Origin, Seq: en.Seq, Time: en.Time, Created: en.Created,
+		EventType: EventWithheld,
+	}
+}
+
 // KindOf is the name of the kind stream belongs to.
 func KindOf(stream string) string {
 	name, _, _ := strings.Cut(stream, ":")

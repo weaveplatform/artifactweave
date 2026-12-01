@@ -124,7 +124,8 @@
 //
 // Implemented P13 (PEER-04, PEER-05); Pauser, Observe and Wake for the
 // repository stream (FED-02); recovery, Forget and priority (FED-04);
-// operator retry cancellation and same-stamp pending full-sync repair (FED-06).
+// operator retry cancellation and same-stamp pending full-sync repair (FED-06);
+// Recipients, Selector and the withheld entry for the access stream (AFED-03).
 //
 // # Testing
 //

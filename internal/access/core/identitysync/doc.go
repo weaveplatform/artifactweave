@@ -61,8 +61,13 @@
 // # Status
 //
 // Implemented P14 (AFED-01): the feed, the payloads, the producers and the
-// applier. The federation stream that carries the changes to targets is
-// AFED-03 (https://github.com/weaveplatform/artifactweave/issues/2006).
+// applier. AFED-03 (https://github.com/weaveplatform/artifactweave/issues/2006):
+// an applied token record takes the applying source as its origin, the
+// only origin whose imported keys verify it, and Keys lists what came from
+// one source for the access stream's authoritative full sync, which
+// federation/core/accessfed carries.
+// The built-in admin and anonymous users (api.BuiltinUser) are each
+// instance's own: never published, listed in a snapshot or applied.
 //
 // A global environment rename travels as a delete and a create, so a
 // target's repository assignments that name the old name are not renamed.

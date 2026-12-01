@@ -74,6 +74,10 @@ func (e *Engine) sweepStream(ctx context.Context, self string, k Kind, stream st
 	if err != nil {
 		return fmt.Errorf("stream %s subscribers: %w", stream, err)
 	}
+	sends, err := recipients(ctx, k, stream)
+	if err != nil {
+		return fmt.Errorf("stream %s recipients: %w", stream, err)
+	}
 	head, err := e.Store.Outbox().LastSeq(ctx, self, stream)
 	if err != nil {
 		return fmt.Errorf("stream %s head: %w", stream, err)
@@ -91,7 +95,7 @@ func (e *Engine) sweepStream(ctx context.Context, self string, k Kind, stream st
 				return err
 			}
 		}
-		if !p.Pushes() || !holds(p, k, Send) {
+		if !p.Pushes() || !holds(p, k, Send) || !slices.Contains(sends, id) {
 			continue
 		}
 		c, err := e.cursor(ctx, id, stream)
@@ -141,9 +145,9 @@ func (e *Engine) pruneStream(ctx context.Context, self string, k Kind, stream st
 	if err != nil {
 		return fmt.Errorf("stream %s head: %w", stream, err)
 	}
-	subs, err := k.Subscribers(ctx, stream)
+	subs, err := recipients(ctx, k, stream)
 	if err != nil {
-		return fmt.Errorf("stream %s subscribers: %w", stream, err)
+		return fmt.Errorf("stream %s recipients: %w", stream, err)
 	}
 	acked := head
 	var receivers []model.Peer

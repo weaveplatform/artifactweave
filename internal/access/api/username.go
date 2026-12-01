@@ -1,6 +1,22 @@
 package api
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+)
+
+// AdminUser is the built-in administrator every instance seeds, with the
+// password its own bootstrap gives it.
+const AdminUser = "admin"
+
+// BuiltinUser reports whether name is one of the users every instance
+// seeds for itself: the administrator and anonymous. Each instance's are
+// its own, so they cannot be deleted and Access Federation never carries
+// them (decision 0025).
+func BuiltinUser(name string) bool {
+	return SameUsername(name, AdminUser) || SameUsername(name, kernel.AnonymousUser)
+}
 
 // FoldUsername is the spelling a user name is stored and matched in: lower
 // case. Access compares user names without regard to case and stores them

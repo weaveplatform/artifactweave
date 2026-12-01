@@ -12,6 +12,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/federation/adapters/pushhttp"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/cleanup"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
@@ -86,6 +87,9 @@ type Module struct {
 	// repoStream is the repository stream kind OpenStreams registered,
 	// whose tombstones RegisterWork prunes; deps.streams.mu guards it.
 	repoStream *federated.Stream
+	// accessTargets is the Access Federation target service OpenStreams
+	// built with the access stream; deps.streams.mu guards it.
+	accessTargets *accessfed.Targets
 	// configRemote and configLog are configSync's transport and log
 	// (OpenConfigSync); pushMu guards them.
 	configRemote federated.Remote

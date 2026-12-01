@@ -58,6 +58,9 @@ func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, a
 	if err := e.acknowledge(ctx, caller.InstanceID, stream, after); err != nil {
 		return Page{}, err
 	}
+	if entries, err = selectEntries(ctx, k, stream, caller.InstanceID, entries); err != nil {
+		return Page{}, err
+	}
 	page := Page{Origin: self, Entries: entries}
 	if n := len(entries); n > 0 && entries[n-1].Seq < head {
 		page.NextAfter = entries[n-1].Seq
