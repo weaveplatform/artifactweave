@@ -34,6 +34,57 @@ func TestUnitPagesServedRecordTheSequenceSent(t *testing.T) {
 	}
 }
 
+// TestUnitPageServedWritesTheCursorOnce: serving a page records what it
+// sends with the pull's acknowledgement in one cursor write, and a pull
+// that advances neither writes nothing, so pulling adds no writes to the
+// serving instance's store (a SQLite instance has one writer).
+func TestUnitPageServedWritesTheCursorOnce(t *testing.T) {
+	_, a, b := pushed(t)
+	for range 5 {
+		a.put("k", "v")
+	}
+	puts := 0
+	a.engine.Store = countingStore{Store: a.engine.Store, puts: &puts}
+	for _, step := range []struct {
+		after     int64
+		wantPuts  int
+		wantAcked int64
+		wantSent  int64
+	}{
+		{1, 1, 1, 3},
+		{1, 1, 1, 3}, // the same page again: nothing advances
+		{3, 2, 3, 5},
+		{5, 3, 5, 5}, // the last acknowledgement, with nothing left to send
+	} {
+		if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, step.after, 2); err != nil {
+			t.Fatal(err)
+		}
+		c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream))
+		if puts != step.wantPuts || c.AckedSeq != step.wantAcked || c.SentSeq != step.wantSent {
+			t.Fatalf("after %d: %d cursor writes, cursor %+v", step.after, puts, c)
+		}
+	}
+}
+
+type countingStore struct {
+	streamsync.Store
+	puts *int
+}
+
+func (s countingStore) Outbox() outbox.OutboxStore {
+	return countingOutbox{OutboxStore: s.Store.Outbox(), puts: s.puts}
+}
+
+type countingOutbox struct {
+	outbox.OutboxStore
+	puts *int
+}
+
+func (o countingOutbox) PutCursor(ctx context.Context, c outbox.PeerCursor) error {
+	*o.puts++
+	return o.OutboxStore.PutCursor(ctx, c) //nolint:wrapcheck // the fake passes the store's own
+}
+
 // TestUnitBacklogReadsTheCursor reads a peer's backlog as the monitoring
 // reads use it: the cursor, the head, the oldest entry not acknowledged
 // and its lag, a gap once that entry is pruned, and the delivery error.
