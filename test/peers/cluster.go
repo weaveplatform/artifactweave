@@ -57,9 +57,6 @@ const (
 	// the production Argon2id hash of the seeded administrator and the
 	// production RSA signing key, on three instances at once.
 	readyTimeout = 3 * time.Minute
-	// sqliteAdmissionTimeout covers race/coverage-slowed writer contention
-	// in these multi-process fixtures; app admission tests retain the runtime default.
-	sqliteAdmissionTimeout = 5 * time.Second
 	// stopTimeout is longer than app.Run's two ten-second drains, so an
 	// instance that shuts down as serve does is never killed.
 	stopTimeout = 30 * time.Second
@@ -476,9 +473,9 @@ type Instance struct {
 	// scenario polls Peer every few hundred milliseconds; opening the store
 	// for each read loaded the configuration and keyring and opened a pool
 	// every time, taking CPU from the instances of the scenarios running
-	// beside it. On SQLite that load was enough to hold a request's
-	// admission transaction past its 500ms budget (apilimit's
-	// BudgetTimeout), and the request answered 503.
+	// beside it. On SQLite that load was enough, while admission still
+	// charged its budgets through the writer (issue 2045), to hold a
+	// request's admission past its 500ms budget, and it answered 503.
 	storeMu sync.Mutex
 	store   *appsql.Store
 }
@@ -667,7 +664,6 @@ type instanceConfig struct {
 	Log        map[string]string `yaml:"log"`
 	Remote     map[string]any    `yaml:"remote"`
 	Federation map[string]string `yaml:"federation,omitempty"`
-	API        map[string]string `yaml:"api,omitempty"`
 }
 
 func (in *Instance) start(origins []string) error {
@@ -689,11 +685,8 @@ func (in *Instance) startOnce(origins []string) error {
 	}
 	in.addr = addr
 	database := map[string]string{"driver": string(SQLite)}
-	var api map[string]string
 	if in.dsn != "" {
 		database = map[string]string{"driver": string(Postgres), "dsn": in.dsn}
-	} else {
-		api = map[string]string{"budget_timeout": sqliteAdmissionTimeout.String()}
 	}
 	federation := map[string]string{}
 	if in.probe > 0 {
@@ -710,7 +703,6 @@ func (in *Instance) startOnce(origins []string) error {
 		Log:        map[string]string{"level": "debug", "format": "text"},
 		Remote:     map[string]any{"allowed_private_origins": origins},
 		Federation: federation,
-		API:        api,
 	})
 	if err != nil {
 		return err

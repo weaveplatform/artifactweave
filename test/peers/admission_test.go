@@ -6,23 +6,26 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptrace"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 )
 
-// Admission must tolerate the finite writer delays induced by instrumented
-// metadata work, while a backend that stays blocked still answers 503.
+// Admission must not wait for SQLite's writer. A request behind a held
+// writer is admitted, waits in its own handler, and answers 200 once the
+// writer commits, even when the writer is held past the default 500ms
+// budget deadline and past the five seconds these fixtures once allowed.
+// Before issue 2045 the budget charge itself took the writer, so the long
+// hold answered "API admission is temporarily unavailable" with 503.
 func TestAccPeerFixtureAdmissionWithMetadataWriter(t *testing.T) {
 	cluster := Start(t, Options{Instances: 1, Driver: SQLite})
 	instance := cluster.Instances[0]
 	store := instance.openStore(t)
 	for _, tc := range []struct {
-		name         string
-		releaseEarly bool
+		name string
+		hold time.Duration
 	}{
-		{"finite_writer", true}, {"blocked_writer", false},
+		{"short_writer", time.Second}, {"long_writer", 6 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			locked := make(chan struct{})
@@ -58,7 +61,9 @@ func TestAccPeerFixtureAdmissionWithMetadataWriter(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("writer never acquired metadata")
 			}
-			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			// Under the SQLite busy timeout of ten seconds, so the handler
+			// still gets the writer after the long hold.
+			ctx, cancel := context.WithTimeout(t.Context(), 9*time.Second)
 			defer cancel()
 			wrote := make(chan struct{})
 			var wroteOnce sync.Once
@@ -93,14 +98,12 @@ func TestAccPeerFixtureAdmissionWithMetadataWriter(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal(ctx.Err())
 			}
-			if tc.releaseEarly {
-				select {
-				case got := <-responses:
-					t.Fatalf("admission returned while finite metadata work held the writer: %+v", got)
-				case <-time.After(time.Second):
-				}
-				unlock()
+			select {
+			case got := <-responses:
+				t.Fatalf("the request returned while metadata work held the writer: %+v", got)
+			case <-time.After(tc.hold):
 			}
+			unlock()
 			var got result
 			select {
 			case got = <-responses:
@@ -116,15 +119,8 @@ func TestAccPeerFixtureAdmissionWithMetadataWriter(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal(ctx.Err())
 			}
-			expected := http.StatusServiceUnavailable
-			if tc.releaseEarly {
-				expected = http.StatusOK
-			}
-			if got.err != nil || got.status != expected {
-				t.Fatalf("admission=%d %s (%v), want %d", got.status, got.body, got.err, expected)
-			}
-			if !tc.releaseEarly && !strings.Contains(got.body, "API admission is temporarily unavailable") {
-				t.Fatalf("unavailable answer: %s", got.body)
+			if got.err != nil || got.status != http.StatusOK {
+				t.Fatalf("admission=%d %s (%v), want 200", got.status, got.body, got.err)
 			}
 		})
 	}
