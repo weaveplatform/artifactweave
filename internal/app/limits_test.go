@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -264,15 +265,16 @@ func TestAccAPILimitEnvelopes(t *testing.T) {
 // 7.161.26's UsageResource adds a report to an in-memory tally that the
 // call home job sends later, and no 7.x source limits it, so admission
 // charges the reports and the metrics as ordinary requests (decision 0043,
-// "Classes moved since"). A thousand of them within a minute, more than the
-// default expensive allowance of 600, answer 200 with the ordinary policy,
-// and leave that allowance whole for the repository create after them.
+// "Classes moved since"). More of them within a minute than the default
+// expensive allowance answer 200 with the ordinary policy, and leave that
+// allowance whole for the repository create after them.
 func TestAccAPITelemetryIsOrdinary(t *testing.T) {
 	w := newItemWorld(t, false, fixedClockLimits(t))
 	const report = `{"productId":"terraform-provider-artifactory/12.11.14",` +
 		`"features":[{"featureId":"Partner/ACC-007450"}]}`
 	sinks := []string{"/artifactory/api/system/usage", "/jfconnect/api/v1/backoffice/metrics/log"}
-	for i := range 1000 {
+	allowance := apilimit.Default().ExpensivePrincipalPerMinute
+	for i := range allowance + 100 {
 		path := sinks[i%2]
 		rec := w.do(http.MethodPost, path, "admin", report)
 		policy := rec.Header().Get("RateLimit-Policy")
@@ -283,8 +285,8 @@ func TestAccAPITelemetryIsOrdinary(t *testing.T) {
 	rec := w.do(http.MethodPut, "/artifactory/api/repositories/after-reports", "admin",
 		`{"rclass":"local","packageType":"generic"}`, "Content-Type", "application/json")
 	wantStatus(t, rec, http.StatusOK)
-	if rec.Header().Get("RateLimit-Policy") != `"expensive";q=600;w=60` ||
-		!strings.HasPrefix(rec.Header().Get("RateLimit"), `"expensive";r=599;`) {
+	if rec.Header().Get("RateLimit-Policy") != fmt.Sprintf(`"expensive";q=%d;w=60`, allowance) ||
+		!strings.HasPrefix(rec.Header().Get("RateLimit"), fmt.Sprintf(`"expensive";r=%d;`, allowance-1)) {
 		t.Fatalf("repository create after the reports: %v", rec.Header())
 	}
 }

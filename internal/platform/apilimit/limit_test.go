@@ -143,6 +143,53 @@ func TestUnitBudgetFailureIsClosedAndBounded(t *testing.T) {
 	}
 }
 
+// TestUnitDefaultAdmitsATerraformProviderRun (#2043): the Terraform job's
+// admin made 766 expensive requests in about 70 s, ending with 35 federated
+// repository updates run ten at a time, each followed by its member
+// configuration sync. A fixed minute can hold all of them, so the default
+// admits that whole run in one window, ten expensive requests at once, and
+// still refuses the principal once its per-minute allowance is spent.
+func TestUnitDefaultAdmitsATerraformProviderRun(t *testing.T) {
+	const measuredRun, parallelism = 766, 10
+	o := apilimit.Default()
+	now := time.Date(2026, 12, 1, 7, 10, 0, 0, time.UTC)
+	s, err := apilimit.New(platinmem.New(memtx.New()), o, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	admin := apilimit.Scope{Principal: "admin", Expensive: true}
+	for batch := range measuredRun / parallelism {
+		releases := make([]func(), 0, parallelism)
+		for range parallelism {
+			d, err := s.Admit(ctx, admin)
+			if err != nil || !d.Allowed {
+				t.Fatalf("batch %d: %+v, %v", batch, d, err)
+			}
+			release, err := s.EnterExpensive(ctx, admin.Principal)
+			if err != nil {
+				t.Fatalf("batch %d permit: %v", batch, err)
+			}
+			releases = append(releases, release)
+		}
+		for _, release := range releases {
+			release()
+		}
+	}
+	for i := measuredRun / parallelism * parallelism; i < int(o.ExpensivePrincipalPerMinute); i++ {
+		if d, err := s.Admit(ctx, admin); err != nil || !d.Allowed {
+			t.Fatalf("request %d within the allowance: %+v, %v", i+1, d, err)
+		}
+	}
+	d, err := s.Admit(ctx, admin)
+	if err != nil || d.Allowed || d.Policy != "expensive" || d.RetryAfter != time.Minute {
+		t.Fatalf("request past the allowance: %+v, %v", d, err)
+	}
+	if d, err := s.Admit(ctx, apilimit.Scope{Principal: "admin"}); err != nil || !d.Allowed {
+		t.Fatalf("ordinary request after the expensive allowance: %+v, %v", d, err)
+	}
+}
+
 func TestUnitAPIPolicyValidation(t *testing.T) {
 	if err := apilimit.Default().Validate(); err != nil {
 		t.Fatal(err)
