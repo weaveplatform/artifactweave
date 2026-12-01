@@ -2659,17 +2659,25 @@
     "route": "DELETE /pfed/api/v1/federations/{id}",
     "spec": "pfed.openapi.yaml",
     "operation_id": "deleteFederation",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Removes a federation. The follower instances stay registered and paired and can join another federation. Administrators only.",
-    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "handler": "internal/federation/adapters/http/pfed_federations.go: PfedAPI.DeleteFederation",
+    "direct_calls": [
+      "a.Federations.Delete"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:id",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:id: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/pfed/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -13049,40 +13057,57 @@
     "route": "GET /pfed/api/v1/federations",
     "spec": "pfed.openapi.yaml",
     "operation_id": "listFederations",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns every platform federation defined on this controller instance. Administrators only.",
-    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "handler": "internal/federation/adapters/http/pfed_federations.go: PfedAPI.ListFederations",
+    "direct_calls": [
+      "a.Federations.List"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the answer is ordered by name, which the store does not index, so every federation is read before the first is written; federations are administrator configuration, a handful per controller; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/pfed/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /pfed/api/v1/federations/{id}",
     "spec": "pfed.openapi.yaml",
     "operation_id": "getFederation",
-    "state": "stub: 501",
-    "contract": "Returns one federation with its connection group and entity types. Administrators only.",
-    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "state": "partial: handler enforces the contract's limitations",
+    "contract": "Returns one federation with its connection group and entity types. A follower removed since the federation was created no longer appears in its group. The entity types are configuration only; synchronising their Curation data is not implemented until P27. Administrators only.",
+    "handler": "internal/federation/adapters/http/pfed_federations.go: PfedAPI.GetFederation",
+    "direct_calls": [
+      "a.Federations.Get",
+      "pfedgen.GetFederation200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.entities[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/pfed/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -22550,20 +22575,29 @@
     "route": "POST /pfed/api/v1/federations",
     "spec": "pfed.openapi.yaml",
     "operation_id": "createFederation",
-    "state": "stub: 501",
-    "contract": "Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.",
-    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "state": "partial: handler enforces the contract's limitations",
+    "contract": "Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.",
+    "handler": "internal/federation/adapters/http/pfed_federations.go: PfedAPI.CreateFederation",
+    "direct_calls": [
+      "a.Federations.Create",
+      "pfedgen.CreateFederation201JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/name",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/name: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "201 application/json.entities[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/pfed/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

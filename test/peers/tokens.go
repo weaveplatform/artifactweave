@@ -40,9 +40,9 @@ func (in *Instance) Token(t testing.TB, id string) (accesstest.Token, bool) {
 	return rec, true
 }
 
-// PutToken stores rec as the instance's token record, as the delivery of a
-// peer's token records will (AFED-03): a scenario can then show which
-// records a peer's key verifies before that delivery exists.
+// PutToken stores rec as the instance's token record, as the access stream
+// delivers a peer's (AFED-03): a scenario can then show which records a
+// peer's key verifies without registering a target.
 func (in *Instance) PutToken(t testing.TB, rec accesstest.Token) {
 	t.Helper()
 	if err := in.openStore(t).Tokens().Create(t.Context(), rec); err != nil {

@@ -37,6 +37,9 @@ func runPeers(t *testing.T, newStore Factory) {
 	t.Run("FederationMembers", func(t *testing.T) { testFederationMembers(t, newStore(t)) })
 	t.Run("FullSyncs", func(t *testing.T) { testFullSyncs(t, newStore(t)) })
 	t.Run("AccessTargets", func(t *testing.T) { testAccessTargets(t, newStore(t)) })
+	t.Run("AccessTargetPause", func(t *testing.T) { testAccessTargetPause(t, newStore(t)) })
+	t.Run("AccessSources", func(t *testing.T) { testAccessSources(t, newStore(t)) })
+	t.Run("HeldIdentityChanges", func(t *testing.T) { testHeldIdentityChanges(t, newStore(t)) })
 	t.Run("PlatformFederations", func(t *testing.T) { testPlatformFederations(t, newStore(t)) })
 	t.Run("Topologies", func(t *testing.T) { testTopologies(t, newStore(t)) })
 }
@@ -678,8 +681,11 @@ func testAccessTargets(t *testing.T, s port.Store) {
 			Include: []string{"team-*"},
 			Exclude: []string{"team-x"},
 		},
-		GroupFilters: model.PatternFilter{Include: []string{"*"}},
-		Created:      storekit.At(1),
+		GroupFilters:  model.PatternFilter{Include: []string{"*"}},
+		Created:       storekit.At(1),
+		ForceOverride: true,
+		PausedAt:      storekit.At(2),
+		BroadcastAt:   storekit.At(3),
 	}
 	bare := model.AccessFederationTarget{Name: "bare", PeerInstanceID: peerID(3)}
 	for _, v := range []model.AccessFederationTarget{edge, bare} {
@@ -708,6 +714,79 @@ func testAccessTargets(t *testing.T, s port.Store) {
 	storekit.Must(t, ps.DeleteAccessTarget(ctx, "bare"))
 	storekit.Same(t, "AccessTargets after delete", []model.AccessFederationTarget{edge},
 		storekit.Get[[]model.AccessFederationTarget](t)(ps.AccessTargets(ctx)))
+}
+
+// testAccessTargetPause covers the stale window's pause and the full
+// broadcast that ends it, which change those fields alone.
+func testAccessTargetPause(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Platform()
+	storekit.WantErr(t, ps.PauseAccessTarget(ctx, "edge", storekit.At(1)), kernel.ErrNotFound)
+	storekit.WantErr(t, ps.ResumeAccessTarget(ctx, "edge", storekit.At(1)), kernel.ErrNotFound)
+	edge := model.AccessFederationTarget{
+		Name: "edge", PeerInstanceID: peerID(2), Active: true,
+		Entities: []model.FederatedEntity{model.EntityProjects, model.EntityEnvironments}, Created: storekit.At(1),
+	}
+	storekit.Must(t, ps.PutAccessTarget(ctx, edge))
+	storekit.Must(t, ps.PauseAccessTarget(ctx, "edge", storekit.At(5)))
+	want := edge
+	want.PausedAt = storekit.At(5)
+	storekit.Same(t, "paused target", want, storekit.Get[model.AccessFederationTarget](t)(ps.AccessTarget(ctx, "edge")))
+	if !want.Paused() {
+		t.Fatal("a target with PausedAt is not Paused")
+	}
+	storekit.Must(t, ps.ResumeAccessTarget(ctx, "edge", storekit.At(7)))
+	want.PausedAt, want.BroadcastAt = time.Time{}, storekit.At(7)
+	storekit.Same(t, "resumed target", want, storekit.Get[model.AccessFederationTarget](t)(ps.AccessTarget(ctx, "edge")))
+}
+
+func testAccessSources(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Platform()
+	_, err := ps.AccessSource(ctx, peerID(1))
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	src := model.AccessFederationSource{
+		Origin: peerID(1), Entities: []model.FederatedEntity{model.EntityUsers, model.EntityGroups},
+		GroupFilters:      model.PatternFilter{Include: []string{"team-*"}},
+		PermissionFilters: model.PatternFilter{Exclude: []string{"secret"}},
+		ForceOverride:     true, BroadcastAt: storekit.At(4),
+	}
+	storekit.Must(t, ps.PutAccessSource(ctx, src))
+	storekit.Same(t, "AccessSource", src, storekit.Get[model.AccessFederationSource](t)(ps.AccessSource(ctx, peerID(1))))
+	src.Entities, src.ForceOverride = []model.FederatedEntity{model.EntityTokens}, false
+	storekit.Must(t, ps.PutAccessSource(ctx, src))
+	storekit.Same(t, "AccessSource after replace", src,
+		storekit.Get[model.AccessFederationSource](t)(ps.AccessSource(ctx, peerID(1))))
+}
+
+func testHeldIdentityChanges(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Platform()
+	storekit.Same(t, "nothing held", []model.HeldIdentityChange(nil),
+		storekit.Get[[]model.HeldIdentityChange](t)(ps.HeldIdentityChanges(ctx, "")))
+	held := []model.HeldIdentityChange{
+		{
+			Origin: peerID(1), Entity: "groups", Key: "b", Reason: model.HoldConflict, Change: []byte(`{"key":"b"}`),
+			Message: "local group", Held: storekit.At(1),
+		},
+		{
+			Origin: peerID(1), Entity: "users", Key: "a", Reason: model.HoldPending, Override: true,
+			Change: []byte(`{"key":"a"}`), Held: storekit.At(2),
+		},
+		{Origin: peerID(2), Entity: "groups", Key: "a", Reason: model.HoldPending, Change: []byte(`{}`), Held: storekit.At(3)},
+	}
+	for _, h := range []model.HeldIdentityChange{held[2], held[1], held[0]} {
+		storekit.Must(t, ps.HoldIdentityChange(ctx, h))
+	}
+	storekit.Same(t, "every origin's", held, storekit.Get[[]model.HeldIdentityChange](t)(ps.HeldIdentityChanges(ctx, "")))
+	storekit.Same(t, "one origin's", held[:2],
+		storekit.Get[[]model.HeldIdentityChange](t)(ps.HeldIdentityChanges(ctx, peerID(1))))
+	held[1].Reason, held[1].Message = model.HoldConflict, "replaced"
+	storekit.Must(t, ps.HoldIdentityChange(ctx, held[1]))
+	storekit.Must(t, ps.ReleaseIdentityChange(ctx, peerID(1), "groups", "b"))
+	storekit.Must(t, ps.ReleaseIdentityChange(ctx, peerID(1), "groups", "missing"))
+	storekit.Same(t, "after replace and release", held[1:2],
+		storekit.Get[[]model.HeldIdentityChange](t)(ps.HeldIdentityChanges(ctx, peerID(1))))
 }
 
 func testPlatformFederations(t *testing.T, s port.Store) {
@@ -752,9 +831,16 @@ func testPlatformFederations(t *testing.T, s port.Store) {
 		f1,
 		storekit.Get[model.PlatformFederation](t)(ps.Federation(ctx, "f1")),
 	)
+	taken := model.PlatformFederation{ID: "f3", Name: f2.Name}
+	storekit.WantErr(t, ps.PutFederation(ctx, taken), kernel.ErrConflict)
+	if _, err := ps.Federation(ctx, "f3"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Errorf("a federation refused for its name was stored: %v", err)
+	}
 	storekit.Must(t, ps.DeleteFederation(ctx, "f2"))
 	storekit.Same(t, "Federations after delete", []model.PlatformFederation{f1},
 		storekit.Get[[]model.PlatformFederation](t)(ps.Federations(ctx)))
+	// The name is free again once its federation is gone.
+	storekit.Must(t, ps.PutFederation(ctx, taken))
 }
 
 func testTopologies(t *testing.T, s port.Store) {

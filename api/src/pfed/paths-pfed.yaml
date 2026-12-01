@@ -207,8 +207,9 @@ paths:
     post:
       description: Defines a federation on this controller that groups previously added follower instances. Every
         follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its
-        membership are recorded, but its entity types carry no data to synchronise. Identity replication between
-        peers is configured through /access/api/v1/system/federation instead. Administrators only.
+        membership are recorded as configuration only; synchronising the Curation data its entity types name is
+        not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation
+        instead. Administrators only.
       operationId: createFederation
       requestBody:
         content:
@@ -306,7 +307,9 @@ paths:
       - path:id
       x-cost: expensive
     get:
-      description: Returns one federation with its connection group and entity types. Administrators only.
+      description: Returns one federation with its connection group and entity types. A follower removed since
+        the federation was created no longer appears in its group. The entity types are configuration only; synchronising
+        their Curation data is not implemented until P27. Administrators only.
       operationId: getFederation
       parameters:
       - $ref: '#/components/parameters/FederationId'

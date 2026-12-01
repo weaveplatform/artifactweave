@@ -10,7 +10,10 @@ TOPO-01 ([#2005](https://github.com/weaveplatform/artifactweave/issues/2005)) is
 implemented: the JPD view in `federation/core/topology`, its `federation/api` `Topology`
 read contract and `GET /grid/api/v1/jpds`. TOPO-02
 ([#2008](https://github.com/weaveplatform/artifactweave/issues/2008)) is implemented: pfed's
-follower JPDs under `/pfed/api/v1/jpd`. TOPO-04
+follower JPDs under `/pfed/api/v1/jpd`. TOPO-03
+([#2009](https://github.com/weaveplatform/artifactweave/issues/2009)) is implemented as a
+partial foundation: pfed's federations under `/pfed/api/v1/federations` are stored and
+returned as configuration, and P27 moves the Curation data they name. TOPO-04
 ([#2010](https://github.com/weaveplatform/artifactweave/issues/2010)) is implemented: the
 five `/grid/api/v1/topology` operations, the topologies and their site statuses in the
 same `Topology` contract (`GridTopologies`, `GridTopology`, `SiteStatusOf`), and the
@@ -54,7 +57,8 @@ target) on the `access` stream, filtered by `permission_filters` and `group_filt
 patterns. The wire uses the spec's lowercase entity names (`users`, `groups`,
 `permissions`, `tokens`); the model maps them to its own constants. Sync is one way,
 source to target; a target applies with the source as authority for the entities it
-receives, and `force_override` replaces conflicting local entities at registration.
+receives, and `force_override` makes every full broadcast to that target, the first at
+registration included, replace conflicting local entities; events never override.
 `full_broadcast` answers 202 when it queues a snapshot behind delivery already in flight,
 204 when it sends the snapshot, and 304 when the target's cursor already acknowledges the
 source's head; `validate_server` checks reachability and pairing (204). A target silent beyond the stale
@@ -87,6 +91,42 @@ to override, a change naming a missing entity is held (pending) rather than drop
 applied changes are not published again. A global environment rename travels as a delete
 and a create.
 
+**The access stream (AFED-03, #2006).** `internal/federation/core/accessfed` is the
+`access` stream kind: one stream per source, appended to inside the identity write's
+transaction whenever a registered target selects the entity type. The sync engine gains
+two optional hooks for it: `Recipients` (the registered targets, active or not, so an
+inactive target's undelivered entries are kept within retention and sent on reactivation)
+and `Selector` (each target's view of an entry or snapshot item). An entry a target does
+not select, by type or by a filtered group or permission name, is sent as a
+`stream.withheld` entry that keeps the sequence and carries nothing; a reference to a group
+the target does not receive is dropped from a user's memberships, a permission's group
+grants and a project's group members, matching the spec's "users replicated with only the
+memberships of groups that pass". A target applies events without override; a change
+naming a missing entity is held (pending) and retried when a later change lands; a
+conflict with the target's own entity is held as a conflict, logged and kept out. Every
+full sync of the stream is authoritative on the target: it applies the snapshot (with
+override only when the target was registered with `force_override`, so a broadcast, the
+first included, replaces conflicting entities), and removes entities from that source
+that the snapshot no longer holds, unless the snapshot's recorded selection no longer
+covers them.
+
+**Built-in users stay local** (maintainer decision, 2026-11-30; **[I]**, #216). The
+built-in `admin` and `anonymous` users (`accessapi.BuiltinUser`, the same predicate that
+protects them from deletion) belong to each instance: the access stream never sends them,
+never applies or overrides them, with or without `force_override`, never removes them in
+an authoritative full sync and never holds them as conflicts. A token whose subject is
+`admin` still travels and applies against the target's own `admin`. JFrog 7.x's Access
+Federation docs are silent on built-in users and document only an optional
+`exclude-users` list, empty by default
+([configure synchronization](https://docs.jfrog.com/administration/docs/configure-synchronization-in-access-federation.md));
+P19 compares a live pair.
+A target unseen for two peer probe intervals (no status answer, acknowledged push or
+broadcast) is paused, and stays paused until a full broadcast's snapshot is taken.
+`full_broadcast` answers queued when a broadcast is queued or delivery to an unpaused
+target is in flight, current when the target acknowledged the head since its last
+broadcast (ending a pause), and otherwise asks the target to resync now (sent) or queues
+the request when it cannot be reached (`federation.access-broadcast` work).
+
 **Platform federations.** A federation is a named set of connection groups, each listing
 target JPD ids, and the entity types it federates. Adding a follower JPD
 (`POST /pfed/api/v1/jpd`) performs the pairing of 0021 with the `platform-federation` use
@@ -106,7 +146,22 @@ by pfed, whose 7.x request bodies carry neither. The entity types the federation
 Curation entity types. P14 establishes the topology/configuration foundation; P27 must
 synchronize the actual Catalog labels, Curation conditions, package types and policies.
 Configuration that round-trips without data movement is only partial implementation.
-pfed's federation operations remain generated 501s (TOPO-03). Identity replication is
+pfed's federations (TOPO-03) are that configuration: a federation has a generated
+`fed-` id, a name unique on the controller (409), an optional description, exactly one
+connection group, `source-jpd`, whose `target_jpd_ids` must be distinct follower ids (400
+otherwise, a `platform-federation` peer without a follower id included), and the four
+Curation entity types 7.x requires, each once and in any order (400 otherwise). The list
+is ordered by name; deleting a federation leaves its followers added and paired.
+
+*A removed follower leaves its federations* rather than being refused. 7.x's
+`deleteFollowerJpd` says the follower "will no longer participate in any federations"
+and declares 204, 401, 403, 404 and 500 only, so a 409 would be an undeclared answer;
+its note to "ensure the JPD is removed from all federation connection groups before
+deleting it" cannot be followed through pfed, which has no operation that edits a
+federation's groups. So whenever a follower stops being one (pfed's delete,
+`service_trust` unpair on either side), it is removed from every connection group in the
+transaction that clears its follower id; a federation left with no followers stays until
+it is deleted. What 7.x does when the note is ignored is **[I]** (#216). Identity replication is
 configured through Access Federation (above) and repository replication through federated
 repositories ([0022](0022-federated-repositories.md)), not through a federation's entity
 list.

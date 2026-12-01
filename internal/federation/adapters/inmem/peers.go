@@ -27,7 +27,12 @@ const (
 	tAccessTargets = "access_federation_targets"
 	tPlatformFeds  = "platform_federations"
 	tTopologies    = "topologies"
+	tAccessSources = "access_federation_sources"
+	tAccessHeld    = "access_federation_held"
 )
+
+// heldKey is a held identity change's key: its origin, entity type and key.
+type heldKey struct{ origin, entity, key string }
 
 // peersPair is a federation member's key: a repository and a peer.
 type peersPair struct{ a, b string }
@@ -422,8 +427,92 @@ func (p platformStore) DeleteAccessTarget(ctx context.Context, name string) erro
 	})
 }
 
+func (p platformStore) PauseAccessTarget(ctx context.Context, name string, at time.Time) error {
+	return p.s.Do(ctx, func() error {
+		t, ok := p.targets().Get(name)
+		if !ok {
+			return memtx.NotFound("access federation target", name)
+		}
+		t.PausedAt = at
+		p.targets().Put(name, t)
+		return nil
+	})
+}
+
+func (p platformStore) ResumeAccessTarget(ctx context.Context, name string, at time.Time) error {
+	return p.s.Do(ctx, func() error {
+		t, ok := p.targets().Get(name)
+		if !ok {
+			return memtx.NotFound("access federation target", name)
+		}
+		t.PausedAt, t.BroadcastAt = time.Time{}, at
+		p.targets().Put(name, t)
+		return nil
+	})
+}
+
+func (p platformStore) sources() *memtx.Table[string, model.AccessFederationSource] {
+	return memtx.TableOf[string, model.AccessFederationSource](p.s.Store, tAccessSources)
+}
+
+func (p platformStore) held() *memtx.Table[heldKey, model.HeldIdentityChange] {
+	return memtx.TableOf[heldKey, model.HeldIdentityChange](p.s.Store, tAccessHeld)
+}
+
+func (p platformStore) PutAccessSource(ctx context.Context, src model.AccessFederationSource) error {
+	return p.s.Do(ctx, func() error {
+		p.sources().Put(src.Origin, src)
+		return nil
+	})
+}
+
+func (p platformStore) AccessSource(ctx context.Context, origin string) (model.AccessFederationSource, error) {
+	var out model.AccessFederationSource
+	err := p.s.Do(ctx, func() error {
+		var ok bool
+		if out, ok = p.sources().Get(origin); !ok {
+			return memtx.NotFound("access federation source", origin)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func (p platformStore) HoldIdentityChange(ctx context.Context, h model.HeldIdentityChange) error {
+	return p.s.Do(ctx, func() error {
+		p.held().Put(heldKey{h.Origin, h.Entity, h.Key}, h)
+		return nil
+	})
+}
+
+func (p platformStore) ReleaseIdentityChange(ctx context.Context, origin, entity, key string) error {
+	return p.s.Do(ctx, func() error {
+		p.held().Del(heldKey{origin, entity, key})
+		return nil
+	})
+}
+
+func (p platformStore) HeldIdentityChanges(ctx context.Context, origin string) ([]model.HeldIdentityChange, error) {
+	var out []model.HeldIdentityChange
+	err := p.s.Do(ctx, func() error {
+		out = p.held().All(
+			func(k heldKey, _ model.HeldIdentityChange) bool { return origin == "" || k.origin == origin },
+			func(a, b model.HeldIdentityChange) int {
+				return cmp.Or(strings.Compare(a.Origin, b.Origin), strings.Compare(a.Entity, b.Entity), strings.Compare(a.Key, b.Key))
+			})
+		return nil
+	})
+	return out, err
+}
+
 func (p platformStore) PutFederation(ctx context.Context, f model.PlatformFederation) error {
 	return p.s.Do(ctx, func() error {
+		// The SQL stores' unique index on name.
+		if len(p.feds().Sorted(func(id string, v model.PlatformFederation) bool {
+			return id != f.ID && v.Name == f.Name
+		}, nil)) > 0 {
+			return memtx.Conflict("platform federation name", f.Name)
+		}
 		p.feds().Put(f.ID, f)
 		return nil
 	})

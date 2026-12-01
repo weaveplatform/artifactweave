@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -128,6 +129,7 @@ func (s Service) UpdateFollower(ctx context.Context, id, base, raw, self string)
 // RemoveFollower ends follower id's platform-federation trust (DELETE
 // /pfed/api/v1/jpd/{id}) and nothing else: a peer that holds other use
 // cases stays paired for them, and one left with none is removed (Drop).
+// Drop also takes the follower out of every federation that names it.
 // The follower is told first, but a follower that cannot be told is
 // removed all the same, since an administrator removes a follower most
 // often when it is gone; its own record of this instance then stays until
@@ -146,6 +148,38 @@ func (s Service) RemoveFollower(ctx context.Context, id string) error {
 		}
 	}
 	return s.Drop(ctx, p.InstanceID, model.UsePlatformFederation)
+}
+
+// forgetFollower removes follower id from every platform federation's
+// connection groups, inside Drop's transaction, so however a follower
+// stops being one (pfed's delete, service_trust's unpair, or the follower
+// unpairing) no federation names it afterwards. 7.x's deleteFollowerJpd
+// says a deleted follower "will no longer participate in any federations"
+// and declares no 409, and pfed has no operation that edits a federation's
+// groups, so the removal takes it out of them rather than being refused.
+// A federation left with no followers stays: 7.x documents no rule that
+// removes it, and deleteFederation still can.
+func (s Service) forgetFollower(ctx context.Context, id string) error {
+	all, err := s.Store.Platform().Federations(ctx)
+	if err != nil {
+		return fmt.Errorf("list platform federations: %w", err)
+	}
+	for _, f := range all {
+		changed := false
+		for group, ids := range f.ConnectionGroups {
+			kept := slices.DeleteFunc(slices.Clone(ids), func(t string) bool { return t == id })
+			if len(kept) != len(ids) {
+				f.ConnectionGroups[group], changed = kept, true
+			}
+		}
+		if !changed {
+			continue
+		}
+		if err := s.Store.Platform().PutFederation(ctx, f); err != nil {
+			return fmt.Errorf("remove follower %s from platform federation %s: %w", id, f.ID, err)
+		}
+	}
+	return nil
 }
 
 // follower is the peer holding follower id; ErrNoFollower when none does.

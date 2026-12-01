@@ -56,8 +56,10 @@
 // and a topology delete reads the repositories linking it through
 // artifacts/api. A topology update gives each federated repository linking
 // it the sites as members, through artifacts/api and the membership
-// service, in the update's transaction (TOPO-06, #2012). JPDs also reads pfed's follower JPDs, which the pairing
-// service adds, moves and removes (TOPO-02, #2008).
+// service, in the update's transaction (TOPO-06, #2012). JPDs also reads
+// pfed's follower JPDs, which the pairing service adds, moves and removes
+// (TOPO-02, #2008), and PlatformFederations serves pfed's federations of
+// them (TOPO-03, #2009).
 //
 // Module.Binaries supplies failed-binary list/replay/delete and task counts
 // over the outbox and current pending item stamps (FED-06). The HTTP adapter

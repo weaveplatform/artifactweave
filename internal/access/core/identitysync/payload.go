@@ -23,6 +23,9 @@ func State(ctx context.Context, st port.Store, ref port.IdentityRef) (c api.Iden
 	c = api.IdentityChange{Entity: ref.Entity, Key: ref.Key, Operation: api.IdentityUpsert}
 	switch ref.Entity {
 	case api.IdentityUsers:
+		if api.BuiltinUser(ref.Key) {
+			return c, false, nil
+		}
 		var u model.User
 		if u, err = st.Users().Get(ctx, ref.Key); err == nil {
 			c.Payload.User = new(userOf(u))

@@ -337,7 +337,7 @@ func (s *Service) admins(ctx context.Context) ([]string, error) {
 // whatever case the request spells them.
 func (s *Service) DeleteUser(ctx context.Context, name string) error {
 	name = model.FoldUsername(name)
-	if name == authn.AdminUser || name == kernel.AnonymousUser {
+	if accessapi.BuiltinUser(name) {
 		return fmt.Errorf(
 			"%w: %w: the built-in user %q cannot be deleted",
 			ErrInvalid,

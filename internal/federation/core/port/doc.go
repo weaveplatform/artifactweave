@@ -50,8 +50,8 @@
 //   - FederationStore: SetMembers, Members and MembersWithPeer;
 //     CreateFullSync, FullSync, UpdateFullSync and FullSyncs.
 //   - PlatformStore: PutAccessTarget, AccessTarget, AccessTargets and
-//     DeleteAccessTarget; PutFederation, Federation, Federations and
-//     DeleteFederation; PutTopology, Topology, Topologies and DeleteTopology.
+//     DeleteAccessTarget; PutFederation (a federation name is unique),
+//     Federation, Federations and DeleteFederation; PutTopology, Topology, Topologies and DeleteTopology.
 //   - PeerFilter.
 //   - Store: shared transactions, Replications, PushProgress, PullProgress, Peers,
 //     RequestNonces, Federation and Platform. ConfigurationStore remains independent of execution.
@@ -101,7 +101,9 @@
 // services that call the ports arrive with P11 (replication), P13 (peer trust
 // and federated repositories) and P14 (platform federation and topology).
 // P11 adds ConfigurationStore, durable PushProgressStore and the separate
-// current-policy PushConnections network boundary.
+// current-policy PushConnections network boundary. P14 AFED-03 adds the
+// access target pause and resume, the access sources and the held identity
+// changes to PlatformStore.
 //
 // # Testing
 //

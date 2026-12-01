@@ -7,8 +7,11 @@ import (
 	"log/slog"
 	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
@@ -40,7 +43,12 @@ type StreamOptions struct {
 	// feed, so every change to a federated repository is appended to its
 	// stream in the change's transaction.
 	Feed interface{ SetItemFeed(artifactsapi.ItemFeed) }
-	Log  *slog.Logger
+	// IdentityFeed, when set, registers the access stream kind (decision
+	// 0025, AFED-03) over the access module's IdentityApplier, and is given
+	// it as the store's identity feed, so every federable identity change
+	// is appended to the access stream in the change's transaction.
+	IdentityFeed interface{ SetIdentityFeed(accessapi.IdentityFeed) }
+	Log          *slog.Logger
 }
 
 // OpenStreams builds the stream delivery engine (decision 0021, Ordered
@@ -81,10 +89,68 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 		m.repoStream = &k
 		m.deps.streams.mu.Unlock()
 	}
+	if o.IdentityFeed != nil {
+		k, err := m.accessStream(e, o.Log)
+		if err != nil {
+			return nil, err
+		}
+		if err := e.Kinds.Register(k); err != nil {
+			return nil, fmt.Errorf("register the access stream: %w", err)
+		}
+		o.IdentityFeed.SetIdentityFeed(k)
+		m.deps.streams.mu.Lock()
+		m.accessTargets = m.targets(k.Store, o.Log)
+		m.deps.streams.mu.Unlock()
+	}
 	m.deps.streams.mu.Lock()
 	defer m.deps.streams.mu.Unlock()
 	m.deps.streams.e = e
 	return e, nil
+}
+
+// accessStream is the access stream kind over the module's store, with
+// the stale window of the peer status reads (OpenLiveness): a target
+// unseen for two probe intervals is paused.
+func (m *Module) accessStream(e *streamsync.Engine, log *slog.Logger) (accessfed.Stream, error) {
+	store, ok := m.deps.Store.(accessfed.Store)
+	if !ok {
+		return accessfed.Stream{}, fmt.Errorf("access stream store unavailable: %w", kernel.ErrStore)
+	}
+	if m.deps.Access.IdentityApplier == nil {
+		return accessfed.Stream{}, fmt.Errorf("the access stream needs the access module's identity applier: %w", kernel.ErrInvalid)
+	}
+	m.pushMu.Lock()
+	interval := m.probeInterval
+	m.pushMu.Unlock()
+	k := accessfed.Stream{Store: store, Engine: e, Identity: m.deps.Access.IdentityApplier, Log: log}
+	if interval > 0 {
+		k.StaleAfter = pairing.StaleAfterProbes(interval)
+	}
+	return k, nil
+}
+
+// targets is the Access Federation target service over store, asking
+// targets for broadcasts and reading their status through the transports
+// OpenConfigSync and OpenLiveness gave the module.
+func (m *Module) targets(store accessfed.Store, log *slog.Logger) *accessfed.Targets {
+	m.pushMu.Lock()
+	defer m.pushMu.Unlock()
+	t := &accessfed.Targets{Store: store, Status: m.probeRemote, Log: log}
+	if m.configRemote != nil {
+		t.Remote = m.configRemote
+	}
+	return t
+}
+
+// AccessFederation is the Access Federation target service (AFED-04's
+// operations), nil until OpenStreams has registered the access stream.
+func (m *Module) AccessFederation() *accessfed.Targets {
+	if m == nil || m.deps.streams == nil {
+		return nil
+	}
+	m.deps.streams.mu.Lock()
+	defer m.deps.streams.mu.Unlock()
+	return m.accessTargets
 }
 
 // Streams is the engine OpenStreams built, nil before it: the peer API's
@@ -112,8 +178,13 @@ func (m *Module) registerStreamWork(ctx context.Context, queue *work.Queue) erro
 		return err //nolint:wrapcheck // Register names the kind it failed on
 	}
 	m.deps.streams.mu.Lock()
-	k := m.repoStream
+	k, targets := m.repoStream, m.accessTargets
 	m.deps.streams.mu.Unlock()
+	if targets != nil {
+		if err := queue.Handle(accessfed.BroadcastKind, targets.SendBroadcast); err != nil {
+			return fmt.Errorf("register %s: %w", accessfed.BroadcastKind, err)
+		}
+	}
 	if k == nil {
 		return nil
 	}

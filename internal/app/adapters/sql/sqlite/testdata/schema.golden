@@ -67,6 +67,7 @@ index peer_use_cases_use_case peer_use_cases CREATE INDEX peer_use_cases_use_cas
 index peers_follower_id peers CREATE UNIQUE INDEX peers_follower_id ON peers(follower_id)WHERE follower_id <> ''
 index permission_grants_principal permission_grants CREATE INDEX permission_grants_principal ON permission_grants(principal_type,principal_name)
 index permission_targets_target permission_targets CREATE INDEX permission_targets_target ON permission_targets(target)
+index platform_federations_name platform_federations CREATE UNIQUE INDEX platform_federations_name ON platform_federations(name)
 index project_repositories_project project_repositories CREATE INDEX project_repositories_project ON project_repositories(project_key,repo_key)
 index project_repository_shares_project project_repository_shares CREATE INDEX project_repository_shares_project ON project_repository_shares(project_key,repo_key)
 index projects_by_name projects CREATE INDEX projects_by_name ON projects(display_name,key)
@@ -89,6 +90,8 @@ index repository_keypairs_name repository_keypairs CREATE INDEX repository_keypa
 index repository_members_member repository_members CREATE INDEX repository_members_member ON repository_members(member_key,virtual_key)
 index request_budgets_expiry request_budgets CREATE INDEX request_budgets_expiry ON request_budgets(resets_at,key_hash)
 index schedules_due schedules CREATE INDEX schedules_due ON schedules(enabled,next_fire,kind,key)
+index sqlite_autoindex_access_federation_held_1 access_federation_held
+index sqlite_autoindex_access_federation_sources_1 access_federation_sources
 index sqlite_autoindex_access_federation_targets_1 access_federation_targets
 index sqlite_autoindex_api_replays_1 api_replays
 index sqlite_autoindex_api_restrictions_1 api_restrictions
@@ -224,7 +227,9 @@ index work_items_pending work_items CREATE INDEX work_items_pending ON work_item
 index worker_executions_started worker_executions CREATE INDEX worker_executions_started ON worker_executions(started_at,id)
 index worker_executions_worker worker_executions CREATE INDEX worker_executions_worker ON worker_executions(worker_key,started_at,id)
 index workers_action workers CREATE INDEX workers_action ON workers(action,key)
-table access_federation_targets access_federation_targets CREATE TABLE access_federation_targets(name TEXT PRIMARY KEY,peer TEXT NOT NULL,active BOOLEAN NOT NULL DEFAULT FALSE,created_at BIGINT,entities TEXT,permission_filters TEXT,group_filters TEXT)
+table access_federation_held access_federation_held CREATE TABLE access_federation_held(origin TEXT NOT NULL,entity TEXT NOT NULL,entity_key TEXT NOT NULL,reason TEXT NOT NULL CHECK(reason IN('pending','conflict')),override BOOLEAN NOT NULL DEFAULT FALSE,change TEXT NOT NULL,message TEXT NOT NULL DEFAULT '',held_at BIGINT,PRIMARY KEY(origin,entity,entity_key))
+table access_federation_sources access_federation_sources CREATE TABLE access_federation_sources(origin TEXT PRIMARY KEY,entities TEXT,permission_filters TEXT,group_filters TEXT,force_override BOOLEAN NOT NULL DEFAULT FALSE,broadcast_at BIGINT)
+table access_federation_targets access_federation_targets CREATE TABLE access_federation_targets(name TEXT PRIMARY KEY,peer TEXT NOT NULL,active BOOLEAN NOT NULL DEFAULT FALSE,created_at BIGINT,entities TEXT,permission_filters TEXT,group_filters TEXT,force_override BOOLEAN NOT NULL DEFAULT FALSE,paused_at BIGINT,broadcast_at BIGINT)
 table api_replays api_replays CREATE TABLE api_replays(scope TEXT NOT NULL,key_hash TEXT NOT NULL,fingerprint TEXT NOT NULL,resource_id BIGINT NOT NULL,expires_at BIGINT NOT NULL,PRIMARY KEY(scope,key_hash))
 table api_restriction_audit api_restriction_audit CREATE TABLE api_restriction_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,user_name TEXT NOT NULL,actor TEXT NOT NULL,reason TEXT NOT NULL,until_at BIGINT,changed_at BIGINT NOT NULL)
 table api_restrictions api_restrictions CREATE TABLE api_restrictions(user_name TEXT PRIMARY KEY REFERENCES users(name)ON DELETE CASCADE,id BIGINT NOT NULL,actor TEXT NOT NULL,reason TEXT NOT NULL,until_at BIGINT,changed_at BIGINT NOT NULL)

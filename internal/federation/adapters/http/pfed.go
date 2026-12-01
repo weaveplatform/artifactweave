@@ -28,13 +28,17 @@ type FollowerPairing interface {
 	RemoveFollower(ctx context.Context, id string) error
 }
 
-// PfedAPI serves the pfed operations P14 implements, the follower JPDs
-// (decision 0025, "Platform federations"); the router keeps the generated
-// 501 for the rest. Every operation is administrator-only: the reader and
-// the pairing service each refuse any other caller first.
+// PfedAPI serves pfed (decision 0025, "Platform federations"): the
+// follower JPDs and the federations that group them. Every operation is
+// administrator-only: the reader, the pairing service and the federations
+// each refuse any other caller first. Without its service an operation
+// keeps the generated 501.
 type PfedAPI struct {
 	Followers FollowerReader
 	Pairing   FollowerPairing
+	// Federations stores federations as configuration; P27 moves the
+	// Curation data they name.
+	Federations FederationManager
 	// FederatedBase returns federatedRepoUrlBase, "" when it is not set:
 	// the base URL this instance pairs as, as for the service_trust
 	// redeem (ServiceTrustAPI.FederatedBase), so a follower records this

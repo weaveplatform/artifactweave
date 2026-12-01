@@ -1,3 +1,24 @@
+table access_federation_held
+column access_federation_held.origin text COLLATE "C" NOT NULL
+column access_federation_held.entity text COLLATE "C" NOT NULL
+column access_federation_held.entity_key text COLLATE "C" NOT NULL
+column access_federation_held.reason text NOT NULL
+column access_federation_held.override boolean NOT NULL DEFAULT false
+column access_federation_held.change text NOT NULL
+column access_federation_held.message text NOT NULL DEFAULT ''::text
+column access_federation_held.held_at bigint
+constraint access_federation_held.access_federation_held_pkey PRIMARY KEY (origin, entity, entity_key)
+constraint access_federation_held.access_federation_held_reason_check CHECK ((reason = ANY (ARRAY['pending'::text, 'conflict'::text])))
+index access_federation_held.access_federation_held_pkey CREATE UNIQUE INDEX access_federation_held_pkey ON access_federation_held USING btree (origin, entity, entity_key)
+table access_federation_sources
+column access_federation_sources.origin text COLLATE "C" NOT NULL
+column access_federation_sources.entities text
+column access_federation_sources.permission_filters text
+column access_federation_sources.group_filters text
+column access_federation_sources.force_override boolean NOT NULL DEFAULT false
+column access_federation_sources.broadcast_at bigint
+constraint access_federation_sources.access_federation_sources_pkey PRIMARY KEY (origin)
+index access_federation_sources.access_federation_sources_pkey CREATE UNIQUE INDEX access_federation_sources_pkey ON access_federation_sources USING btree (origin)
 table access_federation_targets
 column access_federation_targets.name text COLLATE "C" NOT NULL
 column access_federation_targets.peer text NOT NULL
@@ -6,6 +27,9 @@ column access_federation_targets.created_at bigint
 column access_federation_targets.entities text
 column access_federation_targets.permission_filters text
 column access_federation_targets.group_filters text
+column access_federation_targets.force_override boolean NOT NULL DEFAULT false
+column access_federation_targets.paused_at bigint
+column access_federation_targets.broadcast_at bigint
 constraint access_federation_targets.access_federation_targets_pkey PRIMARY KEY (name)
 index access_federation_targets.access_federation_targets_pkey CREATE UNIQUE INDEX access_federation_targets_pkey ON access_federation_targets USING btree (name)
 table api_replays
@@ -827,6 +851,7 @@ column platform_federations.description text NOT NULL DEFAULT ''::text
 column platform_federations.connection_groups text
 column platform_federations.entities text
 constraint platform_federations.platform_federations_pkey PRIMARY KEY (id)
+index platform_federations.platform_federations_name CREATE UNIQUE INDEX platform_federations_name ON platform_federations USING btree (name)
 index platform_federations.platform_federations_pkey CREATE UNIQUE INDEX platform_federations_pkey ON platform_federations USING btree (id)
 table project_authority_guard
 column project_authority_guard.id bigint NOT NULL

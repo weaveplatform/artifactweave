@@ -520,13 +520,14 @@ func (s *Store) Platform() port.PlatformStore { return platformStore{s} }
 
 type platformStore struct{ s *Store }
 
-const accessTargetCols = "name, peer, active, created_at, entities, permission_filters, group_filters"
+const accessTargetCols = "name, peer, active, created_at, entities, permission_filters, group_filters, " +
+	"force_override, paused_at, broadcast_at"
 
 func scanAccessTarget(r dialect.PeersScanner) (model.AccessFederationTarget, error) {
 	var (
-		t                       model.AccessFederationTarget
-		created                 sql.NullInt64
-		entities, perms, groups sql.NullString
+		t                          model.AccessFederationTarget
+		created, paused, broadcast sql.NullInt64
+		entities, perms, groups    sql.NullString
 	)
 	if err := r.Scan(
 		&t.Name,
@@ -536,10 +537,13 @@ func scanAccessTarget(r dialect.PeersScanner) (model.AccessFederationTarget, err
 		&entities,
 		&perms,
 		&groups,
+		&t.ForceOverride,
+		&paused,
+		&broadcast,
 	); err != nil {
 		return t, err //nolint:wrapcheck // wrapped by the caller
 	}
-	t.Created = dialect.FromMicros(created)
+	t.Created, t.PausedAt, t.BroadcastAt = dialect.FromMicros(created), dialect.FromMicros(paused), dialect.FromMicros(broadcast)
 	for _, d := range []struct {
 		doc  sql.NullString
 		into any
@@ -567,6 +571,9 @@ func (p platformStore) PutAccessTarget(ctx context.Context, t model.AccessFedera
 		peersDoc(t.Entities),
 		peersDoc(t.PermissionFilters),
 		peersDoc(t.GroupFilters),
+		t.ForceOverride,
+		dialect.Micros(t.PausedAt),
+		dialect.Micros(t.BroadcastAt),
 	)
 	return err
 }
@@ -598,6 +605,88 @@ func (p platformStore) AccessTargets(ctx context.Context) ([]model.AccessFederat
 func (p platformStore) DeleteAccessTarget(ctx context.Context, name string) error {
 	return p.s.ExecOne(ctx, "delete access federation target "+name,
 		"DELETE FROM access_federation_targets WHERE name = ?", name)
+}
+
+func (p platformStore) PauseAccessTarget(ctx context.Context, name string, at time.Time) error {
+	return p.s.ExecOne(ctx, "pause access federation target "+name,
+		"UPDATE access_federation_targets SET paused_at = ? WHERE name = ?", dialect.Micros(at), name)
+}
+
+func (p platformStore) ResumeAccessTarget(ctx context.Context, name string, at time.Time) error {
+	return p.s.ExecOne(ctx, "resume access federation target "+name,
+		"UPDATE access_federation_targets SET paused_at = NULL, broadcast_at = ? WHERE name = ?", dialect.Micros(at), name)
+}
+
+const accessSourceCols = "origin, entities, permission_filters, group_filters, force_override, broadcast_at"
+
+func (p platformStore) PutAccessSource(ctx context.Context, src model.AccessFederationSource) error {
+	_, err := p.s.Exec(ctx, "put access federation source "+src.Origin,
+		dialect.Upsert("access_federation_sources", strings.Split(accessSourceCols, ", "), []string{"origin"}),
+		src.Origin, peersDoc(src.Entities), peersDoc(src.PermissionFilters), peersDoc(src.GroupFilters),
+		src.ForceOverride, dialect.Micros(src.BroadcastAt))
+	return err
+}
+
+func (p platformStore) AccessSource(ctx context.Context, origin string) (model.AccessFederationSource, error) {
+	var (
+		src                     model.AccessFederationSource
+		entities, perms, groups sql.NullString
+		broadcast               sql.NullInt64
+	)
+	err := p.s.Q(ctx).QueryRowContext(ctx, p.s.Dialect().Rebind(
+		"SELECT "+accessSourceCols+" FROM access_federation_sources WHERE origin = ?"), origin).
+		Scan(&src.Origin, &entities, &perms, &groups, &src.ForceOverride, &broadcast)
+	if err != nil {
+		return model.AccessFederationSource{}, p.s.Wrap("get access federation source "+origin, err)
+	}
+	src.BroadcastAt = dialect.FromMicros(broadcast)
+	for _, d := range []struct {
+		doc  sql.NullString
+		into any
+	}{{entities, &src.Entities}, {perms, &src.PermissionFilters}, {groups, &src.GroupFilters}} {
+		if err := dialect.FromJSON(d.doc, d.into); err != nil {
+			return model.AccessFederationSource{}, p.s.Wrap("get access federation source "+origin, err)
+		}
+	}
+	return src, nil
+}
+
+const heldCols = "origin, entity, entity_key, reason, override, change, message, held_at"
+
+func (p platformStore) HoldIdentityChange(ctx context.Context, h model.HeldIdentityChange) error {
+	_, err := p.s.Exec(ctx, "hold identity change "+h.Entity+" "+h.Key,
+		dialect.Upsert("access_federation_held", strings.Split(heldCols, ", "), []string{"origin", "entity", "entity_key"}),
+		h.Origin, h.Entity, h.Key, string(h.Reason), h.Override, string(h.Change), h.Message, dialect.Micros(h.Held))
+	return err
+}
+
+func (p platformStore) ReleaseIdentityChange(ctx context.Context, origin, entity, key string) error {
+	_, err := p.s.Exec(ctx, "release identity change "+entity+" "+key,
+		"DELETE FROM access_federation_held WHERE origin = ? AND entity = ? AND entity_key = ?", origin, entity, key)
+	return err
+}
+
+func (p platformStore) HeldIdentityChanges(ctx context.Context, origin string) ([]model.HeldIdentityChange, error) {
+	q, args := "SELECT "+heldCols+" FROM access_federation_held", []any(nil)
+	if origin != "" {
+		q, args = q+" WHERE origin = ?", []any{origin}
+	}
+	var out []model.HeldIdentityChange
+	err := p.s.Rows(ctx, "list held identity changes", q+" ORDER BY origin, entity, entity_key", args,
+		func(r *sql.Rows) error {
+			var (
+				h      model.HeldIdentityChange
+				change string
+				held   sql.NullInt64
+			)
+			if err := r.Scan(&h.Origin, &h.Entity, &h.Key, &h.Reason, &h.Override, &change, &h.Message, &held); err != nil {
+				return err //nolint:wrapcheck // wrapped by Rows
+			}
+			h.Change, h.Held = []byte(change), dialect.FromMicros(held)
+			out = append(out, h)
+			return nil
+		})
+	return out, err
 }
 
 const platformFedCols = "id, name, description, connection_groups, entities"

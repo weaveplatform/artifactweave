@@ -20,7 +20,7 @@ import (
 const (
 	// AdminUser is the administrator the seed creates, with the password
 	// Seed is given.
-	AdminUser = "admin"
+	AdminUser = accessapi.AdminUser
 	// ReadersGroup is the group the seed creates, which every new user
 	// joins automatically.
 	ReadersGroup = "readers"
