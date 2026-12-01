@@ -1,6 +1,7 @@
 // Package topology derives the JPDs, this instance and its paired peers,
 // with their health, keeps the Grid topologies over them and pfed's
-// platform federations; monitoring follows.
+// platform federations, and monitors the access stream's delivery to
+// each topology's sites.
 //
 // # Role
 //
@@ -14,7 +15,9 @@
 // administrator check, the stored topologies, the repositories that link a
 // topology (Linked, read by the module through artifacts/api), and Follow,
 // which gives those repositories the sites of an updated topology as
-// members.
+// members. Monitoring also reads the registered Access Federation targets,
+// their access stream cursors and the entities the access stream tracks
+// (accessfed.Stream.Tracked).
 //
 // # Outputs
 //
@@ -42,6 +45,17 @@
 // topology. A refusal is an
 // *Error whose Kind is kernel.ErrInvalid (with a Detail per failing site),
 // kernel.ErrNotFound or kernel.ErrConflict.
+//
+// Monitor serves Grid monitoring to an administrator: Entities (the
+// list, filtered and paged by an opaque offset), Summary (per type, the
+// entities by their worst status across targets, so each count is the
+// list's total for that status) and Entity (one entity's targets). For
+// each entity Tracked reports and each topology site registered as an
+// Access Federation target that admits it, the status comes from the
+// site's access stream cursor (decision 0025): success at or below
+// AckedSeq, failure past it while the cursor holds an error, in_progress
+// at or below SentSeq, pending otherwise; an entity with no held entry is
+// success once the target has a cursor. This instance is the only source.
 //
 // Federations serves pfed's platform federations, administrators only:
 // Create, List (by name), Get and Delete under /pfed/api/v1/federations.
@@ -72,6 +86,6 @@
 // The JPD view is implemented by P14 TOPO-01 (#2005), the follower reads
 // by TOPO-02 (#2008), pfed federations by TOPO-03 (#2009), as
 // configuration only until P27, Grid topologies by TOPO-04 (#2010) and the
-// members of topology-linked repositories by TOPO-06 (#2012). Monitoring
-// remains with TOPO-05.
+// members of topology-linked repositories by TOPO-06 (#2012), and Grid
+// monitoring by TOPO-05 (#2011).
 package topology

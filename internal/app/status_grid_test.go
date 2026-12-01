@@ -1,6 +1,8 @@
 package app
 
-// Grid's JPD list (#2005) and topologies (#2010). The fixture has no peers,
+// Grid's JPD list (#2005), topologies (#2010) and monitoring (#2011),
+// whose statuses TestAccGridMonitoringOverStores drives from synthetic
+// cursors. The fixture has no peers,
 // so an administrator sees this instance alone and no topology can gain the
 // two sites one needs; test/peers lists three paired instances and follows
 // their status through a partition, and TestAccGridJPDsOverStores and
@@ -18,6 +20,12 @@ const (
 	stGridTopologyDelete = "DELETE /grid/api/v1/topology/{key}"
 	stGridTopologyURL    = "/grid/api/v1/topology"
 	stGridMissingURL     = stGridTopologyURL + "/missing"
+	stGridEntities       = "GET /grid/api/v1/topology/{key}/monitoring/entities"
+	stGridSummary        = "GET /grid/api/v1/topology/{key}/monitoring/entities/summary"
+	stGridEntity         = "GET /grid/api/v1/topology/{key}/monitoring/entities/{entity_type}/{entity_id}"
+	stGridEntitiesURL    = stGridMissingURL + "/monitoring/entities?entity_type=users"
+	stGridSummaryURL     = stGridMissingURL + "/monitoring/entities/summary"
+	stGridEntityURL      = stGridMissingURL + "/monitoring/entities/users/admin"
 	// stGridUnknownSites names no JPD the fixture knows.
 	stGridUnknownSites = `{"name":"grid","sites":[{"site_name":"nowhere"},{"site_name":"elsewhere"}]}`
 )
@@ -55,6 +63,15 @@ var gridStatusPart = statusPart{
 			{stGridTopologyDelete, stGridMissingURL + "?force=true", "admin", "", 404},
 			{stGridTopologyDelete, stGridMissingURL, "", "", 401},
 			{stGridTopologyDelete, stGridMissingURL, "user-token", "", 403},
+
+			{stGridEntities, stGridEntitiesURL, "admin", "", 404},
+			{stGridEntities, stGridEntitiesURL, "", "", 401},
+			// Refused before the topology is looked up.
+			{stGridEntities, stGridEntitiesURL, "user", "", 403},
+			{stGridSummary, stGridSummaryURL, "admin-token", "", 404},
+			{stGridSummary, stGridSummaryURL, "user-token", "", 403},
+			{stGridEntity, stGridEntityURL, "admin", "", 404},
+			{stGridEntity, stGridEntityURL, "user", "", 403},
 		}
 	},
 }
@@ -68,6 +85,9 @@ var gridMatrixPart = matrixPart{
 			row(stGridTopology, stGridMissingURL, "", administrators, 404),
 			row(stGridTopologyUpdate, stGridMissingURL, `{}`, administrators, 404),
 			row(stGridTopologyDelete, stGridMissingURL, "", administrators, 404),
+			row(stGridEntities, stGridEntitiesURL, "", administrators, 404),
+			row(stGridSummary, stGridSummaryURL, "", administrators, 404),
+			row(stGridEntity, stGridEntityURL, "", administrators, 404),
 		}
 	},
 }

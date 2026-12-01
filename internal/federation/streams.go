@@ -100,7 +100,6 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 		o.IdentityFeed.SetIdentityFeed(k)
 		m.deps.streams.mu.Lock()
 		m.accessTargets = m.targets(k.Store, o.Log)
-		m.accessKind = &k
 		m.deps.streams.mu.Unlock()
 	}
 	m.deps.streams.mu.Lock()

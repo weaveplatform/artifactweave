@@ -39,7 +39,9 @@
 // 400 with the offending field in details for an unknown status filter.
 // It also serves the Grid topology operations: a refused create or update
 // answers the spec's 400 body with a detail per failing site, and other
-// refusals keep their own message as 404 or 409.
+// refusals keep their own message as 404 or 409. The three monitoring
+// operations pass their filters to topology.Monitor and write each
+// target's status with its site names, the description only for a failure.
 //
 // PfedAPI serves pfed's follower JPDs in pfed's {"code","message"}
 // envelope: reads through the topology JPD view, and add, update and
@@ -93,7 +95,9 @@
 // the researched fixed answers and disclose no state.
 // Receiving-only member enforcement and connectionStates are FED-03 (#1933).
 // GridAPI serves GET /grid/api/v1/jpds over the topology JPD view (P14
-// TOPO-01, #2005); the other Grid operations keep their generated 501.
+// TOPO-01, #2005), the topology operations (TOPO-04, #2010) and the
+// monitoring operations (TOPO-05, #2011) over the access stream's cursors;
+// without them those operations keep their generated 501.
 // PfedAPI serves the five follower JPD operations (P14 TOPO-02, #2008)
 // and the four federation operations over topology.Federations (TOPO-03,
 // #2009), which store federations as configuration only.

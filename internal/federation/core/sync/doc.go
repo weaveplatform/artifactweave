@@ -53,7 +53,10 @@
 //   - FullSync, run on the member a sender's fullSync or forceFullSync
 //     asks through POST streams/{stream}/resync, and the full-sync runs it
 //     records in full_sync_runs with their status.
-//   - Acknowledged cursors (FED-05 reads lag from them) and failed binaries
+//   - Acknowledged cursors, with the highest sequence sent recorded before
+//     each push and on each page served (SentSeq), and ReadBacklog, the
+//     cursor, head and oldest unacknowledged entry that FED-05's member
+//     status and Grid monitoring (TOPO-05) read; and failed binaries
 //     (FED-06 lists and replays them through RetryFetch).
 //
 // # Invariants

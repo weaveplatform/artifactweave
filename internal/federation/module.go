@@ -90,9 +90,6 @@ type Module struct {
 	// accessTargets is the Access Federation target service OpenStreams
 	// built with the access stream; deps.streams.mu guards it.
 	accessTargets *accessfed.Targets
-	// accessKind is that access stream, which Grid monitoring reads;
-	// deps.streams.mu guards it.
-	accessKind *accessfed.Stream
 	// configRemote and configLog are configSync's transport and log
 	// (OpenConfigSync); pushMu guards them.
 	configRemote federated.Remote

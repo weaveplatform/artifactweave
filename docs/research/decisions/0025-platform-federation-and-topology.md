@@ -205,6 +205,40 @@ the highest sequence sent (a `SentSeq` the cursor gains in TOPO-05), `pending` w
 queued, and `failure` when the cursor holds a delivery error; the summary counts these per
 entity type, including projects and environments.
 
+TOPO-05 applies these rules as follows (#2011):
+- **Cursor.** `PeerCursor.SentSeq` (platform migration 0004) is raised before each push
+  and when a pulling peer is served a page, outside any transaction, so a batch in
+  flight reads `in_progress` and a failed push leaves `failure`, not `pending`. A
+  failure outranks having been sent; an acknowledged entry stays `success` whatever later
+  fails. FED-05's member status reads the same cursor through the shared
+  `sync.ReadBacklog`, and its answers are unchanged.
+- **Entities.** The entities this instance holds of each federable type, plus the
+  deletions its `access` stream still holds, each judged by its latest held entry. An
+  entity whose entries were acknowledged and pruned, or which reached a target in its
+  snapshot, is `success` at a target with a cursor and `pending` at one without **[I]**.
+  Targets are the topology's sites registered as Access Federation targets whose
+  selection admits the entity; an entity no target receives is not listed. The access
+  module's `environments` report global environments as `environments` and global roles
+  as `roles`; `projectGroups`, `projectUsers` and `projectResources` travel inside their
+  projects and report zero **[I]**.
+- **Source.** This instance is the only source: each site's deliveries are recorded on
+  that site, and Grid has no central collector here. `source_jpds` must name sites of
+  the topology, and one that leaves out this instance lists nothing **[I]**.
+- **`sent`.** The 7.x enum has `sent`, and the summary describes `in_progress` as
+  "at least one pending/sent target", but no 7.x source tells `sent` from
+  `in_progress`. Following this decision's rule, a change sent and not acknowledged is
+  `in_progress`, and `sent` is never reported **[I]**.
+- **Counts.** The 7.x summary counts entities, not entity-target pairs, worst status
+  first ([S] getmonitoringsummary `StatusCounts`: failure "at least one failed target",
+  in_progress "at least one pending/sent target and no failures", success "every target
+  reported success"). The list's `status` filter uses the same per-entity status, so a
+  summary count is the list's `total_count` for that status **[I]**.
+- **List.** Newest held change first, then by id; `page_token` is an opaque offset into
+  that order, `page_size` 1 to 100 (default 50, larger capped). `modified_after` and
+  `modified_before` must come together on the list and be ordered; the summary takes
+  either. An entity whose change the stream no longer holds has no modification time
+  and falls in no window **[I]**.
+
 **Topology-linked repositories.** A federated repository's `gridTopologyId`
 ([S] `artifactory.xsd:730-736`) links it to a topology, and its members are then the
 topology's sites other than this instance (7.161.26 `GridTopologyService.getFederatedMembers`;

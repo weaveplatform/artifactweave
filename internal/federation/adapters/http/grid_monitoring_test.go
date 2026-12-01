@@ -94,7 +94,9 @@ func TestUnitGridMonitoringWire(t *testing.T) {
 	summary, err := g.GetMonitoringSummary(ctx, gridgen.GetMonitoringSummaryRequestObject{
 		Key: "sites", Params: gridgen.GetMonitoringSummaryParams{ModifiedAfter: &after, ShowSystemEntities: &show},
 	})
-	if got := wire(t, summary); err != nil || got != `{"entity_types":[{"counts":{"failure":1,"in_progress":2,"success":3},"entity_type":"users"}],"timestamp":"2026-12-01T09:30:00.123456789Z"}` {
+	const summaryWire = `{"entity_types":[{"counts":{"failure":1,"in_progress":2,"success":3},"entity_type":"users"}],` +
+		`"timestamp":"2026-12-01T09:30:00.123456789Z"}`
+	if got := wire(t, summary); err != nil || got != summaryWire {
 		t.Errorf("summary %s, %v", got, err)
 	}
 	if !m.system || m.w.After != &after || m.w.Before != nil {
