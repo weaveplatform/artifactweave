@@ -44,7 +44,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P12 Descriptor export, system configuration, LDAP | Done (2026-11-23) | XML export, base URL/reverse proxy/nginx, temporary loggers, baseline security and global hiding, GC/trash can, global quota, backups/mail/system message, LDAP connections/bind/group synchronization, NTLM and redirected proxy credentials and the seven provider resources are merged (#1825 to #1837, #1848, #1902, #1903). #1838 qualified merged main `b910ea869b65`: the no-input [full workflow 45277781762](https://github.com/weaveplatform/artifactweave/actions/runs/45277781762) passed at 95.2% total coverage and literal `make gate` passed at 95.1%, two load timeouts rerun once. #1905 (#1912) then made the XML `security` element follow 7.161.26's `SecurityType`, so the deprecated `artifactory_ldap_group_setting` no longer reads back, as on 7.x from 7.57.1; `artifactory_ldap_group_setting_v2` remains qualified. Epic closure is the maintainer's; #1908, #1873 and #1901 are open follow-ups; P36 owns XML POST and backup execution |
 | P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow on `5c596519`; the passing literal `make gate` for P13 is the [P14 record](#p14-qualification-record)'s on `689f7bd1`, which contains all of P13; epic closure is the maintainer's |
 | P14 Platform federation and topology | Qualified on merged main | Every AFED, TOPO and QUA task is merged ([#1999](https://github.com/weaveplatform/artifactweave/issues/1999)): Access Federation of users, groups, permissions, tokens, projects and environments on the `access` stream with its seven target operations; pfed followers and federations; Grid JPDs, topology and monitoring; and topology-linked federated repositories. The [P14 qualification record](#p14-qualification-record) holds the final full workflow and literal `make gate` on `689f7bd1`; epic closure is the maintainer's |
-| P15 Release bundles v1 and Distribution | Planned | Tasks KEY-01–04, RB-01–09, DIST-01–08, RET-01–02 and QUA-01–02; backlog to be published |
+| P15 Release bundles v1 and Distribution | Planned | Tasks KEY-01–04, RB-01–09, DIST-01–08, RET-01–02 and QUA-01–02; backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
 | P16 Cold storage archive and retention | Not started | |
 | P17 Workers | Not started | **M4** |
 | P18 Hardening and release | Not started | Release-wide hardening and acceptance; published early releases do not complete this phase |
@@ -1612,7 +1612,7 @@ building on [0021](../research/decisions/0021-peer-trust-and-sync-protocol.md),
 [17 §5](../research/17-undocumented-shapes.md#5-distribution-and-release-bundles-v1),
 [15 §2.15](../research/15-data-model.md#215-release-bundles-v1-and-distribution-research-16).
 
-**Tracking.** P15 implementation backlog and product baseline (to be published)
+**Tracking.** [P15 implementation backlog and product baseline #2074](https://github.com/weaveplatform/artifactweave/issues/2074)
 
 **Tasks**
 

@@ -5,7 +5,7 @@ and jfrog-client-go at the commit `jf` 2.131.0 pins (`45c51cfca4f7`)
 
 Status: Accepted (2026-12-01)
 
-Implementation status (2026-12-01): **planned P15; backlog to be published**, tasks
+Implementation status (2026-12-01): **planned P15; backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074)**, tasks
 KEY-01–04, RB-01–09, DIST-01–08, RET-01–02 and QUA-01–02 in the
 [plan](../../implementation/plan.md#p15-release-bundles-v1-and-distribution).
 The decision below describes intended behavior; generated API stubs and storage models
