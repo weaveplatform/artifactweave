@@ -129,6 +129,20 @@ Federation docs are silent on built-in users and document only an optional
 `exclude-users` list, empty by default
 ([configure synchronization](https://docs.jfrog.com/administration/docs/configure-synchronization-in-access-federation.md));
 P19 compares a live pair.
+
+**Seeded permissions federate as other permissions do** (#2048; **[I]**, #216). Every
+instance seeds `Anything` and `Any Remote` with the same grants and its own creation time,
+so a target compares a permission it holds without `created` and `updated`: one equal
+but for them is no conflict and stays the target's own, as any equal entity of another
+origin does, while one an administrator changed on either side is still held as a
+conflict, and `force_override` still replaces it with the source's, times included.
+Unlike the built-in users they stay federable: 7.x publishes no exclusion for default
+permission targets (its only permission control is the per-target `permission-filter`,
+which selects every permission by default), and a same-named permission target on the
+target is overwritten by the source's
+([configure synchronization](https://docs.jfrog.com/administration/docs/configure-synchronization-in-access-federation.md),
+[RTFACT-29727](https://jfrog.atlassian.net/browse/RTFACT-29727)), so an administrator's
+edit to a seed still travels. P19 compares a live pair.
 A target unseen for two peer probe intervals (no status answer, acknowledged push or
 broadcast) is paused, and stays paused until a full broadcast's snapshot is taken.
 `full_broadcast` answers queued when a broadcast is queued or delivery to an unpaused

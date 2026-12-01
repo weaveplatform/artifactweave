@@ -187,6 +187,13 @@ func testAccessFederationSync(t *testing.T, driver peers.Driver) {
 		}
 		return false, "none held"
 	})
+	// Every instance seeds Anything and Any Remote at its own time: equal
+	// but for that, they are no conflict (#2048).
+	for _, h := range w.b.HeldIdentityChanges(t, w.aid) {
+		if h.Entity == "permissions" && (h.Key == "Anything" || h.Key == "Any Remote") {
+			t.Errorf("B holds A's seeded permission %q (%s)", h.Key, h.Reason)
+		}
+	}
 
 	// Deletes and the token's revocation propagate.
 	w.must(w.a, http.MethodDelete, permissionsV2+"p1", "", http.StatusOK)

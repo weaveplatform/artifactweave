@@ -9,11 +9,14 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/identitysync"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -496,5 +499,70 @@ func TestUnitApplierKeepsBuiltinUsersLocal(t *testing.T) {
 	}
 	if keys, _ := target.Keys(ctx, peer, api.IdentityUsers); len(keys) != 0 {
 		t.Fatalf("users recorded as the source's: %v", keys)
+	}
+}
+
+// seedRepositories is the one repository write authn.SeedHashed makes.
+type seedRepositories struct {
+	artifactsapi.Repositories
+	db *inmem.Store
+}
+
+func (r seedRepositories) Create(ctx context.Context, c repo.Config) error {
+	return r.db.Repos().Create(ctx, c) //nolint:wrapcheck // test double
+}
+
+// TestUnitApplierTakesEqualSeededPermissionsQuietly is #2048: each instance
+// seeds Anything and Any Remote at its own time, and a target held the
+// source's as conflicts that never cleared.
+func TestUnitApplierTakesEqualSeededPermissionsQuietly(t *testing.T) {
+	ctx := context.Background()
+	src, _ := newStore(t)
+	dst, _ := newStore(t)
+	for db, at := range map[*inmem.Store]time.Time{src: clock, dst: clock.Add(time.Hour)} {
+		if _, err := authn.SeedHashed(ctx, db, seedRepositories{db: db}, hash(t, "pw"), at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := identitysync.Applier{Store: dst}
+	changes := map[string]api.IdentityChange{}
+	for _, name := range []string{authn.AnythingPermission, authn.AnyRemotePermission} {
+		c, federable, err := identitysync.State(ctx, src, port.IdentityRef{Entity: api.IdentityPermissions, Key: name})
+		must(t, err)
+		if !federable {
+			t.Fatalf("the seeded permission %q is not federable", name)
+		}
+		changes[name] = c
+		must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: c}))
+		if p, err := dst.Permissions().Get(ctx, name); err != nil || !p.Created.Equal(clock.Add(time.Hour)) {
+			t.Fatalf("the target's %q = %+v, %v; want its own", name, p, err)
+		}
+	}
+	// Taken quietly, not taken over: it stays the target's own, as an equal
+	// entity of another origin does.
+	if keys, _ := target.Keys(ctx, peer, api.IdentityPermissions); len(keys) != 0 {
+		t.Fatalf("permissions recorded as the source's: %v", keys)
+	}
+
+	// A seed an administrator changed on the source still conflicts.
+	changed := changes[authn.AnythingPermission]
+	p := *changed.Payload.Permission
+	p.Resources = map[api.ResourceType]api.FederatedResource{api.ResourceArtifact: {
+		Actions: api.FederatedGrants{Groups: map[string]api.Actions{authn.ReadersGroup: api.ActionRead | api.ActionWrite}},
+		Targets: p.Resources[api.ResourceArtifact].Targets,
+	}}
+	changed.Payload.Permission = &p
+	err := target.Apply(ctx, api.IdentityApply{Origin: peer, Change: changed})
+	if !errors.Is(err, api.ErrIdentityConflict) || !errors.Is(err, kernel.ErrConflict) {
+		t.Fatalf("a changed seed = %v, want a conflict", err)
+	}
+
+	// Override still replaces an equal seed with the source's, times included.
+	must(t, target.Apply(ctx, api.IdentityApply{Origin: peer, Change: changes[authn.AnyRemotePermission], Override: true}))
+	if p, err := dst.Permissions().Get(ctx, authn.AnyRemotePermission); err != nil || !p.Created.Equal(clock) {
+		t.Fatalf("override left %+v, %v; want the source's", p, err)
+	}
+	if keys, _ := target.Keys(ctx, peer, api.IdentityPermissions); !slices.Equal(keys, []string{authn.AnyRemotePermission}) {
+		t.Fatalf("permissions recorded as the source's: %v", keys)
 	}
 }

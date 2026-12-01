@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
@@ -79,6 +80,15 @@ func (ap Applier) apply(ctx context.Context, a api.IdentityApply, dry bool) erro
 			return err
 		}
 		return ap.mark(ctx, ref, a.Origin)
+	case exists && !owned && !a.Override && samePayload(untimed(have.Payload), untimed(a.Change.Payload)):
+		// Every instance seeds Anything and Any Remote (authn.seed) with equal
+		// grants but its own times, so a permission equal but for its times is
+		// no conflict: without this each target held both seeds as conflicts
+		// that never cleared (#2048). It stays the target's own, as an equal
+		// entity does above; an administrator's change on either side still
+		// conflicts. Only here: an owned permission or an override still writes
+		// the source's times, so the target answers them.
+		return nil
 	case exists && !owned && !a.Override:
 		return fmt.Errorf("%s %q from %s: %w: %w", ref.Entity, ref.Key, a.Origin,
 			api.ErrIdentityConflict, kernel.ErrConflict)
@@ -156,6 +166,17 @@ func samePayload(a, b api.IdentityPayload) bool {
 	ja, errA := json.Marshal(normalised(a))
 	jb, errB := json.Marshal(normalised(b))
 	return errA == nil && errB == nil && string(ja) == string(jb)
+}
+
+// untimed is p without a permission's Created and Updated, which each
+// instance sets for itself when it seeds the same permission.
+func untimed(p api.IdentityPayload) api.IdentityPayload {
+	if v := p.Permission; v != nil {
+		c := *v
+		c.Created, c.Updated = time.Time{}, time.Time{}
+		p.Permission = &c
+	}
+	return p
 }
 
 // normalised is p with its times in UTC and its lists in the order State
