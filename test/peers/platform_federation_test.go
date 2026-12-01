@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
@@ -69,38 +68,6 @@ func (p *platform) arrives(t *testing.T, in *peers.Instance, path string) {
 		got := status(t, in, path)
 		return got == http.StatusOK, http.StatusText(got)
 	})
-}
-
-// createTopology creates the topology once every site reads ONLINE on A.
-// Validation refuses a site whose JPD reads OFFLINE, and on a loaded
-// runner a reachable site can lapse past the two-second stale window
-// between the wait and the request (#2046), so only that refusal is
-// retried, within livenessWait.
-func createTopology(t *testing.T, in *peers.Instance, body string, sites map[string]jpdStatus) map[string]string {
-	t.Helper()
-	deadline := time.Now().Add(livenessWait)
-	for {
-		awaitJPDs(t, in, "every site ONLINE", sites)
-		got, _, out := in.DoHeader(t, http.MethodPost, "/grid/api/v1/topology", body, http.Header{"Content-Type": {"application/json"}})
-		if got == http.StatusBadRequest && strings.Contains(out, `"status":"OFFLINE"`) && time.Now().Before(deadline) {
-			t.Logf("a site lapsed to OFFLINE before the create landed, retrying: %s", out)
-			continue
-		}
-		var topology struct {
-			Sites []struct {
-				JPDID  string `json:"jpd_id"`
-				Status string `json:"status"`
-			} `json:"sites"`
-		}
-		if got != http.StatusCreated || json.Unmarshal([]byte(out), &topology) != nil {
-			t.Fatalf("create topology on %s: %d %s", in.Name, got, out)
-		}
-		created := map[string]string{}
-		for _, s := range topology.Sites {
-			created[s.JPDID] = s.Status
-		}
-		return created
-	}
 }
 
 // testPlatformFederation qualifies P14's exit criteria together on three
@@ -194,10 +161,12 @@ func (p *platform) siteStatus(cStatus string) map[string]string {
 	return map[string]string{p.aID: "Connected", p.bID: "Connected", p.cID: cStatus}
 }
 
-// grid creates the topology "Sites" of the three JPDs, all Connected.
+// grid creates the topology "Sites" of the three JPDs, all Connected, once
+// A reads each ONLINE.
 func (p *platform) grid(t *testing.T) {
 	site := func(id string) string { return `{"site_name":"` + id + `"}` }
-	created := createTopology(t, p.a, `{"name":"Sites","sites":[`+site(p.aID)+`,`+site(p.bID)+`,`+site(p.cID)+`]}`, p.sites())
+	created := changeTopology(t, p.a, http.MethodPost, "/grid/api/v1/topology",
+		`{"name":"Sites","sites":[`+site(p.aID)+`,`+site(p.bID)+`,`+site(p.cID)+`]}`, http.StatusCreated, p.aID, p.bID, p.cID)
 	if !maps.Equal(created, p.siteStatus("Connected")) {
 		t.Fatalf("created %v", created)
 	}
