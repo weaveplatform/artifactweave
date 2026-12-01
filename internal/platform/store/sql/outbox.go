@@ -127,14 +127,14 @@ func (o outboxStore) Prune(ctx context.Context, origin, stream string, upTo int6
 		"DELETE FROM outbox WHERE origin = ? AND stream = ? AND seq <= ?", origin, stream, upTo)
 }
 
-const peerCursorCols = "peer, stream, acked_seq, last_sent_at, last_error"
+const peerCursorCols = "peer, stream, acked_seq, sent_seq, last_sent_at, last_error"
 
 func scanPeerCursor(r dialect.PeersScanner) (outbox.PeerCursor, error) {
 	var (
 		c    outbox.PeerCursor
 		sent sql.NullInt64
 	)
-	err := r.Scan(&c.PeerInstanceID, &c.Stream, &c.AckedSeq, &sent, &c.LastError)
+	err := r.Scan(&c.PeerInstanceID, &c.Stream, &c.AckedSeq, &c.SentSeq, &sent, &c.LastError)
 	c.LastSent = dialect.FromMicros(sent)
 	return c, err //nolint:wrapcheck // wrapped by the caller
 }
@@ -151,6 +151,7 @@ func (o outboxStore) PutCursor(ctx context.Context, c outbox.PeerCursor) error {
 		c.PeerInstanceID,
 		c.Stream,
 		c.AckedSeq,
+		c.SentSeq,
 		dialect.Micros(c.LastSent),
 		c.LastError,
 	)

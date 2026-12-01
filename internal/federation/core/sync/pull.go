@@ -61,6 +61,14 @@ func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, a
 	if entries, err = selectEntries(ctx, k, stream, caller.InstanceID, entries); err != nil {
 		return Page{}, err
 	}
+	// A page served is sent: the caller acknowledges it with its next pull.
+	c, err := e.cursor(ctx, caller.InstanceID, stream)
+	if err != nil {
+		return Page{}, err
+	}
+	if _, err := e.sent(ctx, c, entries); err != nil {
+		return Page{}, err
+	}
 	page := Page{Origin: self, Entries: entries}
 	if n := len(entries); n > 0 && entries[n-1].Seq < head {
 		page.NextAfter = entries[n-1].Seq

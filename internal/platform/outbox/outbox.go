@@ -110,11 +110,14 @@ type OutboxEntry struct {
 	Created    time.Time
 }
 
-// PeerCursor is the highest sequence a peer has acknowledged on a stream.
+// PeerCursor is the highest sequence a peer has acknowledged on a stream,
+// and the highest sent to it. SentSeq can trail AckedSeq: a snapshot moves
+// AckedSeq past entries never sent one by one.
 type PeerCursor struct {
 	PeerInstanceID string
 	Stream         string
 	AckedSeq       int64
+	SentSeq        int64
 	LastSent       time.Time
 	LastError      string
 }
@@ -122,6 +125,44 @@ type PeerCursor struct {
 // Behind is how many entries the peer still has to apply, given the
 // stream's head sequence.
 func (c PeerCursor) Behind(head int64) int64 { return max(head-c.AckedSeq, 0) }
+
+// Delivery is where one entry stands with a peer, read from the peer's
+// cursor alone.
+type Delivery string
+
+// The deliveries of an entry, in the order Of checks them.
+const (
+	// DeliveryAcknowledged: the peer applied the entry.
+	DeliveryAcknowledged Delivery = "acknowledged"
+	// DeliveryFailed: the entry is not acknowledged and the last attempt to
+	// deliver the stream to the peer failed.
+	DeliveryFailed Delivery = "failed"
+	// DeliverySent: the entry was sent and is not acknowledged yet.
+	DeliverySent Delivery = "sent"
+	// DeliveryQueued: the entry waits to be sent.
+	DeliveryQueued Delivery = "queued"
+)
+
+// Of is where the entry at seq stands with the peer. An acknowledgement
+// outranks a later failure, which concerns only what the peer has not
+// applied; a failure outranks having been sent, since the error is why the
+// entry is still unacknowledged.
+func (c PeerCursor) Of(seq int64) Delivery {
+	switch {
+	case seq <= c.AckedSeq:
+		return DeliveryAcknowledged
+	case c.LastError != "":
+		return DeliveryFailed
+	case seq <= c.SentSeq:
+		return DeliverySent
+	default:
+		return DeliveryQueued
+	}
+}
+
+// Sent raises SentSeq to seq and never lowers it, so recording an earlier
+// batch late cannot undo a later one's.
+func (c *PeerCursor) Sent(seq int64) { c.SentSeq = max(c.SentSeq, seq) }
 
 // AppliedMarker is the receiver's record of the last sequence applied from
 // one origin's stream, updated in the apply transaction so a retried batch is

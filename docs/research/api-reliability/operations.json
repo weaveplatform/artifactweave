@@ -12955,12 +12955,15 @@
     "route": "GET /grid/api/v1/topology/{key}/monitoring/entities",
     "spec": "grid.openapi.yaml",
     "operation_id": "getMonitoringEntityList",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists entities of one type with their delivery state to each target in the topology, newest change first, one page at a time. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/federation/adapters/http/grid_monitoring.go: GridAPI.GetMonitoringEntityList",
+    "direct_calls": [
+      "g.Monitoring.Entities"
+    ],
+    "review_family": "grid-monitoring",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query page_size: Optional query parameter. Entities per page, 1 to 100; larger values are capped at 100.",
@@ -12969,50 +12972,68 @@
     "response_collections": [
       "200 application/json.entities[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared cursor",
+    "pagination_execution": "cursor (position page_token, size page_size, next body:/next_page_token); grid-monitoring: derived, not stored: every entity the access stream reports on is read with its latest held entry and each target's cursor in one transaction, then filtered, ordered newest change first and, for the list, cut at an opaque offset page_token, page_size default50/max100; bounded by the federated identity, not paged in a store",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/federation/adapters/http/grid_monitoring.go",
+      "internal/federation/core/topology/monitoring.go",
+      "internal/federation/core/accessfed/monitor.go",
+      "internal/platform/outbox/outbox.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /grid/api/v1/topology/{key}/monitoring/entities/summary",
     "spec": "grid.openapi.yaml",
     "operation_id": "getMonitoringSummary",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns failure, in-progress and success counts per entity type across every target in the topology, optionally limited to a modification window. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/federation/adapters/http/grid_monitoring.go: GridAPI.GetMonitoringSummary",
+    "direct_calls": [
+      "g.Monitoring.Summary"
+    ],
+    "review_family": "grid-monitoring",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.entity_types[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/federation/adapters/http/grid_monitoring.go",
+      "internal/federation/core/topology/monitoring.go",
+      "internal/federation/core/accessfed/monitor.go",
+      "internal/platform/outbox/outbox.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /grid/api/v1/topology/{key}/monitoring/entities/{entity_type}/{entity_id}",
     "spec": "grid.openapi.yaml",
     "operation_id": "getMonitoringEntityDetail",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the delivery state of one entity to every target in the topology, including the last error for failed targets. Administrators only.",
-    "handler": "internal/platform/gen/grid/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/federation/adapters/http/grid_monitoring.go: GridAPI.GetMonitoringEntityDetail",
+    "direct_calls": [
+      "g.Monitoring.Entity"
+    ],
+    "review_family": "grid-monitoring",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.targets[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/grid/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/federation/adapters/http/grid_monitoring.go",
+      "internal/federation/core/topology/monitoring.go",
+      "internal/federation/core/accessfed/monitor.go",
+      "internal/platform/outbox/outbox.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

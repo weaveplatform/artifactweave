@@ -1131,6 +1131,14 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"docs/research/decisions/0012-search-and-aql.md",
 		}
 	}
+	if strings.HasPrefix(path, "/grid/api/v1/topology/{key}/monitoring/") {
+		return "grid-monitoring", "derived, not stored: every entity the access stream reports on is read with its latest held entry and each target's cursor in one transaction, then filtered, ordered newest change first and, for the list, cut at an opaque offset page_token, page_size default50/max100; bounded by the federated identity, not paged in a store", []string{
+			"internal/federation/adapters/http/grid_monitoring.go",
+			"internal/federation/core/topology/monitoring.go",
+			"internal/federation/core/accessfed/monitor.go",
+			"internal/platform/outbox/outbox.go",
+		}
+	}
 	for _, protocol := range []string{"docker", "npm", "nuget", "go", "pypi", "helm", "terraform", "conan", "cran", "conda", "nix", "puppet", "ansible", "chef", "huggingfaceml", "machinelearning", "vcs", "bower", "cocoapods", "vagrant", "gitlfs", "swift", "cargo", "composer", "gems", "deb", "yum", "maven", "lfs", "pods", "pub", "hex", "luarocks", "agentpackages", "agentplugins", "aieditorextensions", "bazelmodules", "jetbrainsplugins", "nimmodel", "skills"} {
 		if strings.HasPrefix(path, "/artifactory/api/"+protocol+"/") ||
 			protocol == "docker" && strings.HasPrefix(path, "/v2/") {

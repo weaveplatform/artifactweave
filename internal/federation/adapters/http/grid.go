@@ -22,6 +22,7 @@ type JPDLister interface {
 type GridAPI struct {
 	JPDs       JPDLister
 	Topologies TopologyManager
+	Monitoring EntityMonitor
 }
 
 // licenseType is the one licence entry every JPD reports: the spec has

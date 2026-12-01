@@ -41,7 +41,9 @@
 //     ClearFailedFetches clears one ended stream lifetime without listing rows.
 //   - HLC, with Compare, Next, Merge and String, and ParseHLC with its
 //     sentinel ErrInvalidHLC.
-//   - OutboxEntry; PeerCursor, with Behind; AppliedMarker, with Expect; and
+//   - OutboxEntry; PeerCursor, with Behind, Sent (raising SentSeq, the
+//     highest sequence sent) and Of (an entry's Delivery to the peer:
+//     acknowledged, failed, sent or queued); AppliedMarker, with Expect; and
 //     FailedBlobFetch.
 //   - EventStore: transactional AppendEvent, idempotent RegisterConsumer,
 //     bounded Next, contiguous compare-and-advance Ack and PruneAcknowledged.

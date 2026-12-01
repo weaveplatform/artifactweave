@@ -142,6 +142,12 @@ func (e *Engine) Dispatch(ctx context.Context, peerID, stream string) error {
 		if entries, err = selectEntries(ctx, k, stream, peerID, entries); err != nil {
 			return err
 		}
+		// Recorded before the push, outside any transaction, so that Grid
+		// monitoring sees the batch in progress while the peer applies it
+		// and failed, not queued, if the push then fails.
+		if c, err = e.sent(ctx, c, entries); err != nil {
+			return err
+		}
 		applied, err := e.Remote.Push(ctx, p, Batch{Origin: self, Stream: stream, FromSeq: c.AckedSeq + 1, Entries: entries})
 		var conflict *ConflictError
 		switch {
@@ -184,6 +190,9 @@ func (e *Engine) notify(ctx context.Context, p model.Peer, k Kind, c outbox.Peer
 	if err != nil {
 		return err
 	}
+	if c, err = e.sent(ctx, c, first); err != nil {
+		return err
+	}
 	applied, err := e.Remote.Push(ctx, p, Batch{Origin: self, Stream: c.Stream, FromSeq: first[0].Seq, Entries: first})
 	var conflict *ConflictError
 	switch {
@@ -224,6 +233,18 @@ func (e *Engine) unflagCaughtUp(ctx context.Context, self, peerID, stream string
 		return fmt.Errorf("clear %s's full-sync flag on %s: %w", peerID, stream, err)
 	}
 	return nil
+}
+
+// sent records on c that entries are being sent, and returns c as stored.
+func (e *Engine) sent(ctx context.Context, c outbox.PeerCursor, entries []outbox.OutboxEntry) (outbox.PeerCursor, error) {
+	if len(entries) == 0 || entries[len(entries)-1].Seq <= c.SentSeq {
+		return c, nil
+	}
+	c.Sent(entries[len(entries)-1].Seq)
+	if err := e.Store.Outbox().PutCursor(ctx, c); err != nil {
+		return c, fmt.Errorf("store peer %s cursor on %s: %w", c.PeerInstanceID, c.Stream, err)
+	}
+	return c, nil
 }
 
 // fail records err on the cursor, keeping its position, and returns it.

@@ -85,6 +85,24 @@ func TestUnitCursorsAndMarkers(t *testing.T) {
 	if c.Behind(15) != 5 || c.Behind(5) != 0 {
 		t.Error("Behind")
 	}
+	sent := outbox.PeerCursor{AckedSeq: 3}
+	sent.Sent(6)
+	sent.Sent(4)
+	if sent.SentSeq != 6 {
+		t.Errorf("Sent lowered SentSeq to %d", sent.SentSeq)
+	}
+	for seq, want := range map[int64]outbox.Delivery{
+		2: outbox.DeliveryAcknowledged, 3: outbox.DeliveryAcknowledged,
+		5: outbox.DeliverySent, 6: outbox.DeliverySent, 7: outbox.DeliveryQueued,
+	} {
+		if got := sent.Of(seq); got != want {
+			t.Errorf("Of(%d) = %s, want %s", seq, got, want)
+		}
+	}
+	sent.LastError = "unreachable"
+	if sent.Of(3) != outbox.DeliveryAcknowledged || sent.Of(5) != outbox.DeliveryFailed || sent.Of(9) != outbox.DeliveryFailed {
+		t.Error("a delivery error fails only what the peer has not acknowledged")
+	}
 	if (outbox.AppliedMarker{LastSeq: 9}).Expect() != 10 {
 		t.Error("Expect")
 	}

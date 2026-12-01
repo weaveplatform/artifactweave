@@ -235,6 +235,8 @@ func testPeerCursors(t *testing.T, s Store) {
 			),
 			Stream:   stream,
 			AckedSeq: acked,
+			// Sent past the acknowledgement, as a batch in flight leaves it.
+			SentSeq:  acked + 2,
 			LastSent: storekit.At(int(acked)),
 		}
 	}
@@ -261,7 +263,7 @@ func testPeerCursors(t *testing.T, s Store) {
 		storekit.Get[[]outbox.PeerCursor](t)(ob.Cursors(ctx, peerID(1))),
 	)
 
-	p1a.AckedSeq, p1a.LastSent, p1a.LastError = 9, storekit.At(9), "connection refused"
+	p1a.AckedSeq, p1a.SentSeq, p1a.LastSent, p1a.LastError = 9, 12, storekit.At(9), "connection refused"
 	storekit.Must(t, ob.PutCursor(ctx, p1a))
 	storekit.Same(
 		t,
