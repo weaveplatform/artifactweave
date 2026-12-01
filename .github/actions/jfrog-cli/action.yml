@@ -17,9 +17,13 @@ runs:
         JF_VERSION: '2.131.0'
         JF_SHA256: 'b19b2fe03efe2058f9be44f746a1eb83d469d31e67d2acd4093d7580c676f01f'
       run: |
-        curl -fsSL -o "$RUNNER_TEMP/jf" \
+        # One source: releases.jfrog.io is the only host of this binary. The
+        # jfrog/jfrog-cli GitHub release has no assets, and JFrog's install
+        # scripts and npm package download from releases.jfrog.io too, so a
+        # source that is down fails the job, which the maintainer accepts
+        # (#1322, #2037).
+        "$GITHUB_WORKSPACE/test/acceptance/clients/fetch-pinned.sh" "${JF_SHA256}" "$RUNNER_TEMP/jf" \
           "https://releases.jfrog.io/artifactory/jfrog-cli/v2-jf/${JF_VERSION}/jfrog-cli-linux-amd64/jf"
-        echo "${JF_SHA256}  $RUNNER_TEMP/jf" | sha256sum -c -
         chmod +x "$RUNNER_TEMP/jf"
         "$RUNNER_TEMP/jf" --version
         echo "ARTIFACTWEAVE_JF_BIN=$RUNNER_TEMP/jf" >> "$GITHUB_ENV"
