@@ -21,18 +21,24 @@ import (
 
 // Defines values for FederationTargetEntities.
 const (
-	FederationTargetEntitiesGroups      FederationTargetEntities = "groups"
-	FederationTargetEntitiesPermissions FederationTargetEntities = "permissions"
-	FederationTargetEntitiesTokens      FederationTargetEntities = "tokens"
-	FederationTargetEntitiesUsers       FederationTargetEntities = "users"
+	FederationTargetEntitiesEnvironments FederationTargetEntities = "environments"
+	FederationTargetEntitiesGroups       FederationTargetEntities = "groups"
+	FederationTargetEntitiesPermissions  FederationTargetEntities = "permissions"
+	FederationTargetEntitiesProjects     FederationTargetEntities = "projects"
+	FederationTargetEntitiesTokens       FederationTargetEntities = "tokens"
+	FederationTargetEntitiesUsers        FederationTargetEntities = "users"
 )
 
 // Valid indicates whether the value is a known member of the FederationTargetEntities enum.
 func (e FederationTargetEntities) Valid() bool {
 	switch e {
+	case FederationTargetEntitiesEnvironments:
+		return true
 	case FederationTargetEntitiesGroups:
 		return true
 	case FederationTargetEntitiesPermissions:
+		return true
+	case FederationTargetEntitiesProjects:
 		return true
 	case FederationTargetEntitiesTokens:
 		return true
@@ -45,18 +51,24 @@ func (e FederationTargetEntities) Valid() bool {
 
 // Defines values for FederationTargetCreateEntities.
 const (
-	FederationTargetCreateEntitiesGroups      FederationTargetCreateEntities = "groups"
-	FederationTargetCreateEntitiesPermissions FederationTargetCreateEntities = "permissions"
-	FederationTargetCreateEntitiesTokens      FederationTargetCreateEntities = "tokens"
-	FederationTargetCreateEntitiesUsers       FederationTargetCreateEntities = "users"
+	FederationTargetCreateEntitiesEnvironments FederationTargetCreateEntities = "environments"
+	FederationTargetCreateEntitiesGroups       FederationTargetCreateEntities = "groups"
+	FederationTargetCreateEntitiesPermissions  FederationTargetCreateEntities = "permissions"
+	FederationTargetCreateEntitiesProjects     FederationTargetCreateEntities = "projects"
+	FederationTargetCreateEntitiesTokens       FederationTargetCreateEntities = "tokens"
+	FederationTargetCreateEntitiesUsers        FederationTargetCreateEntities = "users"
 )
 
 // Valid indicates whether the value is a known member of the FederationTargetCreateEntities enum.
 func (e FederationTargetCreateEntities) Valid() bool {
 	switch e {
+	case FederationTargetCreateEntitiesEnvironments:
+		return true
 	case FederationTargetCreateEntitiesGroups:
 		return true
 	case FederationTargetCreateEntitiesPermissions:
+		return true
+	case FederationTargetCreateEntitiesProjects:
 		return true
 	case FederationTargetCreateEntitiesTokens:
 		return true
@@ -69,18 +81,24 @@ func (e FederationTargetCreateEntities) Valid() bool {
 
 // Defines values for FederationTargetUpdateEntities.
 const (
-	FederationTargetUpdateEntitiesGroups      FederationTargetUpdateEntities = "groups"
-	FederationTargetUpdateEntitiesPermissions FederationTargetUpdateEntities = "permissions"
-	FederationTargetUpdateEntitiesTokens      FederationTargetUpdateEntities = "tokens"
-	FederationTargetUpdateEntitiesUsers       FederationTargetUpdateEntities = "users"
+	FederationTargetUpdateEntitiesEnvironments FederationTargetUpdateEntities = "environments"
+	FederationTargetUpdateEntitiesGroups       FederationTargetUpdateEntities = "groups"
+	FederationTargetUpdateEntitiesPermissions  FederationTargetUpdateEntities = "permissions"
+	FederationTargetUpdateEntitiesProjects     FederationTargetUpdateEntities = "projects"
+	FederationTargetUpdateEntitiesTokens       FederationTargetUpdateEntities = "tokens"
+	FederationTargetUpdateEntitiesUsers        FederationTargetUpdateEntities = "users"
 )
 
 // Valid indicates whether the value is a known member of the FederationTargetUpdateEntities enum.
 func (e FederationTargetUpdateEntities) Valid() bool {
 	switch e {
+	case FederationTargetUpdateEntitiesEnvironments:
+		return true
 	case FederationTargetUpdateEntitiesGroups:
 		return true
 	case FederationTargetUpdateEntitiesPermissions:
+		return true
+	case FederationTargetUpdateEntitiesProjects:
 		return true
 	case FederationTargetUpdateEntitiesTokens:
 		return true
@@ -567,7 +585,7 @@ type FederationTarget struct {
 	// Active Optional within this object. When false the target stays registered but receives no changes until reactivated; queued changes are kept and sent on reactivation.
 	Active *bool `json:"active,omitempty"`
 
-	// Entities Optional within this object. The identity entity types replicated to the target: any of users, groups, permissions and tokens.
+	// Entities Optional within this object. The identity entity types replicated to the target: any of users, groups, permissions, tokens, projects (with their roles, environments and members) and environments (global roles and environments).
 	Entities *[]FederationTargetEntities `json:"entities,omitempty"`
 
 	// GroupFilters Optional within this object. Limits which groups, by name, are replicated. Users are replicated with only the memberships of groups that pass this filter.
@@ -579,7 +597,7 @@ type FederationTarget struct {
 	// PermissionFilters Optional within this object. Limits which permissions, by name, are replicated.
 	PermissionFilters *PatternFilter `json:"permission_filters,omitempty"`
 
-	// Url Optional within this object. Server-owned on update. Base URL of the peer instance, fixed at registration.
+	// Url Optional within this object. Server-owned on update. The Access URL of the peer instance, <base>/access, fixed at registration.
 	Url *string `json:"url,omitempty"`
 }
 
@@ -591,10 +609,10 @@ type FederationTargetCreate struct {
 	// Active Optional within this object. Whether replication starts immediately. Defaults to true.
 	Active *bool `json:"active,omitempty"`
 
-	// Entities Optional within this object. Identity entity types to replicate. Defaults to all four: users, groups, permissions and tokens.
+	// Entities Optional within this object. Identity entity types to replicate: any of users, groups, permissions, tokens, projects and environments, each at most once. Defaults to users, groups, permissions and tokens.
 	Entities *[]FederationTargetCreateEntities `json:"entities,omitempty"`
 
-	// ForceOverride Optional within this object. When true, a target with the same name is replaced instead of answering 409. Defaults to false. The replaced target's queued changes are discarded and a full broadcast is scheduled.
+	// ForceOverride Optional within this object. Write-only; never returned. When true, every full broadcast to this target, the one that follows registration included, replaces entities the target holds under the same names as its own; incremental changes never replace them. When false, such entities stay on the target and are reported there as conflicts. Defaults to false. It is fixed at registration; to change it, delete the target and register it again.
 	ForceOverride *bool `json:"force_override,omitempty"`
 
 	// GroupFilters Optional within this object. Limits which groups, by name, are replicated. Omitted means all.
@@ -606,7 +624,7 @@ type FederationTargetCreate struct {
 	// PermissionFilters Optional within this object. Limits which permissions, by name, are replicated. Omitted means all.
 	PermissionFilters *PatternFilter `json:"permission_filters,omitempty"`
 
-	// Url Required within this object. Base URL of the peer instance, for example https://peer.example.com. Cannot be changed later; register a new target instead.
+	// Url Required within this object. The Access URL of a peer instance paired with this one for access-federation, <base>/access, for example https://peer.example.com/access. Cannot be changed later; register a new target instead.
 	Url string `json:"url"`
 }
 
@@ -619,7 +637,7 @@ type FederationTargetList struct {
 	Targets *[]FederationTarget `json:"targets,omitempty"`
 }
 
-// FederationTargetUpdate Partial update of a federation target. Omitted fields keep their values. name and url cannot be changed; sending either answers 400.
+// FederationTargetUpdate Partial update of a federation target. Omitted fields keep their values. name and url cannot be changed; sending either with a value other than the stored one answers 400.
 type FederationTargetUpdate struct {
 	// Active Optional within this object. Pauses (false) or resumes (true) replication to the target.
 	Active *bool `json:"active,omitempty"`
@@ -630,8 +648,14 @@ type FederationTargetUpdate struct {
 	// GroupFilters Optional within this object. Replaces the group filter.
 	GroupFilters *PatternFilter `json:"group_filters,omitempty"`
 
+	// Name Optional within this object. Accepted only when it is the target's current name.
+	Name *string `json:"name,omitempty"`
+
 	// PermissionFilters Optional within this object. Replaces the permission filter.
 	PermissionFilters *PatternFilter `json:"permission_filters,omitempty"`
+
+	// Url Optional within this object. Accepted only when it names the target's current peer.
+	Url *string `json:"url,omitempty"`
 }
 
 // FederationTargetUpdateEntities One identity entity type.
@@ -639,7 +663,7 @@ type FederationTargetUpdateEntities string
 
 // FederationValidateRequest The peer to probe before registering it as a target.
 type FederationValidateRequest struct {
-	// Url Required within this object. Base URL of the candidate peer instance.
+	// Url Required within this object. The Access URL of the candidate peer instance, <base>/access.
 	Url string `json:"url"`
 }
 
@@ -4200,7 +4224,7 @@ type ClientInterface interface {
 
 	// RegisterAccessFederationWithBody Register a federation target
 	//
-	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4209,7 +4233,7 @@ type ClientInterface interface {
 
 	// RegisterAccessFederation Register a federation target
 	//
-	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4218,7 +4242,7 @@ type ClientInterface interface {
 
 	// ValidateFederationTargetWithBody Validate a candidate federation target
 	//
-	// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+	// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4227,7 +4251,7 @@ type ClientInterface interface {
 
 	// ValidateFederationTarget Validate a candidate federation target
 	//
-	// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+	// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4250,7 +4274,7 @@ type ClientInterface interface {
 
 	// UpdateAccessFederationWithBody Update a federation target
 	//
-	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -4259,7 +4283,7 @@ type ClientInterface interface {
 
 	// UpdateAccessFederation Update a federation target
 	//
-	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4268,7 +4292,7 @@ type ClientInterface interface {
 
 	// UpdateAccessFederationWithApplicationMergePatchPlusJSONBody Update a federation target
 	//
-	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 	//
 	// Takes a body of the `application/merge-patch+json` content type.
 	//
@@ -4277,7 +4301,7 @@ type ClientInterface interface {
 
 	// FullBroadcastAccessFederation Run a full broadcast to a target
 	//
-	// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage or when the incremental outbox was discarded. The broadcast runs in the background; at most one runs per target. Administrators only.
+	// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage, which pauses a target until its next full broadcast. The broadcast runs in the background; at most one is queued per target. Administrators only.
 	//
 	// Corresponds with PUT /api/v1/system/federation/{serverName}/full_broadcast (the `FullBroadcastAccessFederation` operationId).
 	FullBroadcastAccessFederation(ctx context.Context, serverName string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7436,7 +7460,7 @@ func (c *Client) GetAllAccessFederations(ctx context.Context, reqEditors ...Requ
 
 // RegisterAccessFederationWithBody Register a federation target
 //
-// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7455,7 +7479,7 @@ func (c *Client) RegisterAccessFederationWithBody(ctx context.Context, contentTy
 
 // RegisterAccessFederation Register a federation target
 //
-// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7474,7 +7498,7 @@ func (c *Client) RegisterAccessFederation(ctx context.Context, body RegisterAcce
 
 // ValidateFederationTargetWithBody Validate a candidate federation target
 //
-// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7493,7 +7517,7 @@ func (c *Client) ValidateFederationTargetWithBody(ctx context.Context, contentTy
 
 // ValidateFederationTarget Validate a candidate federation target
 //
-// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7546,7 +7570,7 @@ func (c *Client) GetAccessFederation(ctx context.Context, serverName string, req
 
 // UpdateAccessFederationWithBody Update a federation target
 //
-// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7565,7 +7589,7 @@ func (c *Client) UpdateAccessFederationWithBody(ctx context.Context, serverName 
 
 // UpdateAccessFederation Update a federation target
 //
-// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7584,7 +7608,7 @@ func (c *Client) UpdateAccessFederation(ctx context.Context, serverName string, 
 
 // UpdateAccessFederationWithApplicationMergePatchPlusJSONBody Update a federation target
 //
-// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 //
 // Takes a body of the `application/merge-patch+json` content type.
 //
@@ -7603,7 +7627,7 @@ func (c *Client) UpdateAccessFederationWithApplicationMergePatchPlusJSONBody(ctx
 
 // FullBroadcastAccessFederation Run a full broadcast to a target
 //
-// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage or when the incremental outbox was discarded. The broadcast runs in the background; at most one runs per target. Administrators only.
+// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage, which pauses a target until its next full broadcast. The broadcast runs in the background; at most one is queued per target. Administrators only.
 //
 // Corresponds with PUT /api/v1/system/federation/{serverName}/full_broadcast (the `FullBroadcastAccessFederation` operationId).
 func (c *Client) FullBroadcastAccessFederation(ctx context.Context, serverName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -16425,7 +16449,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterAccessFederationWithBodyWithResponse Register a federation target
 	//
-	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16434,7 +16458,7 @@ type ClientWithResponsesInterface interface {
 
 	// RegisterAccessFederationWithResponse Register a federation target
 	//
-	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+	// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16443,7 +16467,7 @@ type ClientWithResponsesInterface interface {
 
 	// ValidateFederationTargetWithBodyWithResponse Validate a candidate federation target
 	//
-	// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+	// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16452,7 +16476,7 @@ type ClientWithResponsesInterface interface {
 
 	// ValidateFederationTargetWithResponse Validate a candidate federation target
 	//
-	// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+	// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16479,7 +16503,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAccessFederationWithBodyWithResponse Update a federation target
 	//
-	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16488,7 +16512,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAccessFederationWithResponse Update a federation target
 	//
-	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16497,7 +16521,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateAccessFederationWithApplicationMergePatchPlusJSONBodyWithResponse Update a federation target
 	//
-	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+	// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 	//
 	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16506,7 +16530,7 @@ type ClientWithResponsesInterface interface {
 
 	// FullBroadcastAccessFederationWithResponse Run a full broadcast to a target
 	//
-	// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage or when the incremental outbox was discarded. The broadcast runs in the background; at most one runs per target. Administrators only.
+	// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage, which pauses a target until its next full broadcast. The broadcast runs in the background; at most one is queued per target. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33448,7 +33472,7 @@ func (c *ClientWithResponses) GetAllAccessFederationsWithResponse(ctx context.Co
 
 // RegisterAccessFederationWithBodyWithResponse Register a federation target
 //
-// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33463,7 +33487,7 @@ func (c *ClientWithResponses) RegisterAccessFederationWithBodyWithResponse(ctx c
 
 // RegisterAccessFederationWithResponse Register a federation target
 //
-// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+// Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33478,7 +33502,7 @@ func (c *ClientWithResponses) RegisterAccessFederationWithResponse(ctx context.C
 
 // ValidateFederationTargetWithBodyWithResponse Validate a candidate federation target
 //
-// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33493,7 +33517,7 @@ func (c *ClientWithResponses) ValidateFederationTargetWithBodyWithResponse(ctx c
 
 // ValidateFederationTargetWithResponse Validate a candidate federation target
 //
-// Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+// Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33538,7 +33562,7 @@ func (c *ClientWithResponses) GetAccessFederationWithResponse(ctx context.Contex
 
 // UpdateAccessFederationWithBodyWithResponse Update a federation target
 //
-// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33553,7 +33577,7 @@ func (c *ClientWithResponses) UpdateAccessFederationWithBodyWithResponse(ctx con
 
 // UpdateAccessFederationWithResponse Update a federation target
 //
-// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33568,7 +33592,7 @@ func (c *ClientWithResponses) UpdateAccessFederationWithResponse(ctx context.Con
 
 // UpdateAccessFederationWithApplicationMergePatchPlusJSONBodyWithResponse Update a federation target
 //
-// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+// Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
 //
 // Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33583,7 +33607,7 @@ func (c *ClientWithResponses) UpdateAccessFederationWithApplicationMergePatchPlu
 
 // FullBroadcastAccessFederationWithResponse Run a full broadcast to a target
 //
-// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage or when the incremental outbox was discarded. The broadcast runs in the background; at most one runs per target. Administrators only.
+// Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage, which pauses a target until its next full broadcast. The broadcast runs in the background; at most one is queued per target. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //

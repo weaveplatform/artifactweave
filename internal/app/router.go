@@ -974,7 +974,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 		accessgen.HandlerWithOptions(
 			accessgen.NewStrictHandlerWithOptions(
-				accessServer{AccessService: accessHTTP.Access},
+				accessServer{AccessService: accessHTTP.Access, AccessFederationAPI: accessFederationAPI(cfg)},
 				keyed.access(),
 				accessOpts,
 			),
@@ -1559,10 +1559,27 @@ type artifactoryServer struct {
 // accessStubs holds the access spec's generated stubs.
 type accessStubs struct{ accessgen.UnimplementedStrict }
 
-// accessServer is the access spec's strict server.
+// accessServer is the access spec's strict server: the access module's
+// operations and the federation module's Access Federation targets.
 type accessServer struct {
 	*accesshttp.AccessService
+	federationhttp.AccessFederationAPI
 	accessStubs
+}
+
+// accessFederationAPI serves the Access Federation targets over the
+// federation module's target service, which exists once the runtime has
+// opened the access stream; without it, as in a router with no store, the
+// operations keep their 501.
+func accessFederationAPI(cfg RouterConfig) federationhttp.AccessFederationAPI {
+	var api federationhttp.AccessFederationAPI
+	if cfg.Federation != nil {
+		// A nil *accessfed.Targets in the interface would not compare nil.
+		if targets := cfg.Federation.AccessFederation(); targets != nil {
+			api.Targets = targets
+		}
+	}
+	return api
 }
 
 // eventStubs leaves observed delivery tests and troubleshooting with their

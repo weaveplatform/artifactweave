@@ -229,7 +229,7 @@ https://docs.jfrog.com/administration/reference/jfrog-platform-access-federation
 
 | Entity | Fields | Notes |
 |---|---|---|
-| Access Federation target | `name (req), url (req), entities[] (USERS, GROUPS, PERMISSIONS, TOKENS), permission_filters{include_patterns, exclude_patterns}, group_filters{...}, active, force_override` | `force_override` is write-only on create |
+| Access Federation target | `name (req), url (req), entities[] (users, groups, permissions, tokens), permission_filters{include_patterns, exclude_patterns}, group_filters{...}, active, force_override` | `force_override` is write-only on create; artifactweave applies it on every full broadcast to the target and adds the entity types `projects` and `environments` ([0025](decisions/0025-platform-federation-and-topology.md), DV-211) |
 | Platform federation | `id, name (req), description, connection_groups{<group>: {target_jpd_ids[]}} (req), entities[{type}] (req)` | the documented types are Curation types, and 7.x requires all four, each once. pfed stores federations as configuration (P14 TOPO-03, #2009); a removed follower leaves every federation that named it. P14 supplies the topology foundation; P27 must implement actual Curation data synchronization. Identity replication is separately planned through Access Federation |
 | Follower JPD | `id (req), url (req), pairing_token (req, write-only)` | the pairing token comes from the follower's pairing endpoint |
 | JPD | `id, name, url, base_url, local, status{code ONLINE|OFFLINE|PARTIAL|UNAUTHORIZED, message}, location{city_name, country_code}, licenses[{type}]` | P14 plans native deployment identity; P40 distinguishes native entitlements from genuine vendor licensing |

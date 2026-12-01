@@ -17,7 +17,10 @@ returned as configuration, and P27 moves the Curation data they name. TOPO-04
 ([#2010](https://github.com/weaveplatform/artifactweave/issues/2010)) is implemented: the
 five `/grid/api/v1/topology` operations, the topologies and their site statuses in the
 same `Topology` contract (`GridTopologies`, `GridTopology`, `SiteStatusOf`), and the
-delete guard over repositories' `gridTopologyId`. The rest of the decision below describes
+delete guard over repositories' `gridTopologyId`. AFED-01, AFED-03 and AFED-04
+([#2007](https://github.com/weaveplatform/artifactweave/issues/2007)) are implemented: the
+access stream below and the seven `/access/api/v1/system/federation` operations over its
+target service. The rest of the decision below describes
 intended behavior; its generated API stubs and storage models do not implement it.
 P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
 interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
@@ -58,7 +61,12 @@ receives, and `force_override` makes every full broadcast to that target, the fi
 registration included, replace conflicting local entities; events never override.
 `full_broadcast` answers 202 when it queues a snapshot behind delivery already in flight,
 204 when it sends the snapshot, and 304 when the target's cursor already acknowledges the
-source's head; `validate_server` checks reachability and pairing (204). A target silent beyond the stale
+source's head or, 7.x's "not eligible", when the target is inactive or selects no entity
+type; `validate_server` checks reachability and pairing (204). A target is registered,
+validated and reported by its peer's Access URL, `<base>/access`; the bare base URL is
+accepted for the same peer. `force_override` is set at registration and never answered;
+`PATCH` refuses a `name` or `url` other than the stored one with 400, as 7.x's
+"cannot be altered" reads. A target silent beyond the stale
 window stops receiving events until a full broadcast revives it. Secrets travel as they are
 stored: password hashes, never plaintext, and token records without their JWTs, so a
 federated token validates on the target by its id and signature key distribution.

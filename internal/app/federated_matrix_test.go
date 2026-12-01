@@ -80,8 +80,9 @@ func federatedMatrix() []matrixRow {
 
 // withStreams opens the federation module's stream delivery engine over
 // the fixture's store, as OpenRuntime does, so the operations that need
-// it (FED-04) answer as on a running server. Its queue runs no workers:
-// the tables check answers, not delivery.
+// it (FED-04, and the Access Federation targets of AFED-04 over the access
+// stream) answer as on a running server. Its queue runs no workers: the
+// tables check answers, not delivery.
 func withStreams(t *testing.T, cfg *RouterConfig, blobs blob.Store) {
 	t.Helper()
 	*cfg = withFederation(withAccess(*cfg))
@@ -93,9 +94,11 @@ func withStreams(t *testing.T, cfg *RouterConfig, blobs blob.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cfg.Federation.OpenStreams(federation.StreamOptions{
-		Blobs: blobs, Remote: unreachablePeers{}, Queue: q,
-	}); err != nil {
+	opts := federation.StreamOptions{Blobs: blobs, Remote: unreachablePeers{}, Queue: q}
+	if feed, ok := cfg.Store.(interface{ SetIdentityFeed(accessapi.IdentityFeed) }); ok {
+		opts.IdentityFeed = feed
+	}
+	if _, err := cfg.Federation.OpenStreams(opts); err != nil {
 		t.Fatal(err)
 	}
 }

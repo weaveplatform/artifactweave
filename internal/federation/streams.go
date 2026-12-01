@@ -131,11 +131,13 @@ func (m *Module) accessStream(e *streamsync.Engine, log *slog.Logger) (accessfed
 
 // targets is the Access Federation target service over store, asking
 // targets for broadcasts and reading their status through the transports
-// OpenConfigSync and OpenLiveness gave the module.
+// OpenConfigSync and OpenLiveness gave the module. Its operations are
+// administrator-only, checked as pairing is, since registering a target
+// hands it the instance's identities.
 func (m *Module) targets(store accessfed.Store, log *slog.Logger) *accessfed.Targets {
 	m.pushMu.Lock()
 	defer m.pushMu.Unlock()
-	t := &accessfed.Targets{Store: store, Status: m.probeRemote, Log: log}
+	t := &accessfed.Targets{Store: store, Status: m.probeRemote, Log: log, Authorize: m.deps.pairingAdministrator}
 	if m.configRemote != nil {
 		t.Remote = m.configRemote
 	}

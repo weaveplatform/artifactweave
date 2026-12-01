@@ -47,6 +47,15 @@
 // reason, an unknown id 404 and a taken id or an instance that already
 // follows 409.
 //
+// AccessFederationAPI serves the seven Access Federation target operations
+// under /access/api/v1/system/federation, a partial of the access spec's
+// server, in the access envelope over accessfed.Targets. The caller is
+// checked first; a target is named on the wire by its peer's Access URL
+// (<base>/access), its entity types in lowercase, and force_override is
+// write-only. A URL naming no access-federation peer and a changed name or
+// url are 400, an unknown target 404, a taken name or peer 409; a full
+// broadcast answers 202 queued, 204 sent and 304 current or not eligible.
+//
 // FederatedAPI also serves the FED-06 failed-binary list, queued replay,
 // deletion and task counts. The three controls and binaries/tasks are
 // administrator-only; status/repoState/{repoKey}/binaries/ requires current
@@ -97,4 +106,6 @@
 // PfedAPI serves the five follower JPD operations (P14 TOPO-02, #2008)
 // and the four federation operations over topology.Federations (TOPO-03,
 // #2009), which store federations as configuration only.
+// AccessFederationAPI serves the Access Federation targets (P14 AFED-04,
+// #2007).
 package federationhttp

@@ -5519,7 +5519,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer. A full broadcast runs once after registration so the target starts from this instance's current state. Administrators only.
+      description: Registers a peer instance as a target of Access federation. From then on every create, update and delete of the selected identity entities on this instance is queued in the peer outbox and delivered to the target in order, with retries, over the peer protocol (decision 0021); changes made on the target are not sent back unless the target also registers this instance. Registration requires an existing pairing with the peer for access-federation. A full broadcast runs once after registration of an active target so the target starts from this instance's current state. The built-in admin and anonymous users are never replicated. Administrators only.
       operationId: registerAccessFederation
       requestBody:
         content:
@@ -5540,7 +5540,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Invalid body (for example a missing name or url, an unknown entity type) or the peer is not paired with this instance.
+          description: Invalid body (for example a missing name or url, an unknown entity type) or the url names no peer paired with this instance for access-federation.
         '401':
           content:
             application/json:
@@ -5558,7 +5558,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: A target with this name already exists and force_override was not set.
+          description: A target with this name, or for this peer, already exists.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -5573,7 +5573,7 @@ paths:
       x-cost: expensive
   /api/v1/system/federation/validate_server:
     post:
-      description: Checks, without registering anything, that the peer at url is reachable, is an instance of this server speaking a compatible peer protocol version, and trusts this instance through an existing pairing. Use it before registration to get a precise error. Administrators only.
+      description: Checks, without registering anything, that url names a peer paired with this instance for access-federation, that the peer answers a signed status read, and that it holds the same pairing with this instance. Use it before registration to get a precise error. Administrators only.
       operationId: validateFederationTarget
       requestBody:
         content:
@@ -5709,7 +5709,7 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     patch:
-      description: Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
+      description: Changes the replicated entity types, the filters or the active flag of a target. Fields that are omitted keep their values; name and url are immutable. Narrowing the entities or filters affects future changes only; nothing already replicated is removed from the peer. A change of entities or filters on an active target queues a full broadcast, so the target receives what it newly selects. Accepts plain JSON or a JSON merge patch with the same fields. Administrators only.
       operationId: updateAccessFederation
       parameters:
         - description: Required path parameter. Name of the federation target, as given at registration.
@@ -5773,7 +5773,7 @@ paths:
       x-cost: expensive
   /api/v1/system/federation/{serverName}/full_broadcast:
     put:
-      description: Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage or when the incremental outbox was discarded. The broadcast runs in the background; at most one runs per target. Administrators only.
+      description: Sends the complete current set of selected identity entities to the target, after which the target matches this instance for those entities (the full-sync fallback of decision 0021). Use it after a long outage, which pauses a target until its next full broadcast. The broadcast runs in the background; at most one is queued per target. Administrators only.
       operationId: fullBroadcastAccessFederation
       parameters:
         - description: Required path parameter. Name of the federation target, as given at registration.
@@ -5784,17 +5784,17 @@ paths:
             type: string
       responses:
         '202':
-          description: A full broadcast for this target is already running; nothing new was started.
+          description: A full broadcast is queued, behind one already queued or behind changes still being delivered to the target, or until the target can be reached again.
         '204':
-          description: Full broadcast started.
+          description: The target was asked for the full broadcast and accepted it.
         '304':
-          description: 'The target is not eligible: it is paused (active is false) or replicates no entity types.'
+          description: 'Nothing to send: the target has acknowledged every change since its last full broadcast (a pause ends), it is inactive (active is false), or it replicates no entity types.'
         '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The server name is blank.
+          description: The server name is blank, the target's peer is no longer paired for access-federation, or the target refused the broadcast.
         '401':
           content:
             application/json:
@@ -8165,7 +8165,7 @@ components:
           description: Optional within this object. When false the target stays registered but receives no changes until reactivated; queued changes are kept and sent on reactivation.
           type: boolean
         entities:
-          description: 'Optional within this object. The identity entity types replicated to the target: any of users, groups, permissions and tokens.'
+          description: 'Optional within this object. The identity entity types replicated to the target: any of users, groups, permissions, tokens, projects (with their roles, environments and members) and environments (global roles and environments).'
           items:
             description: One identity entity type.
             enum:
@@ -8173,6 +8173,8 @@ components:
               - groups
               - permissions
               - tokens
+              - projects
+              - environments
             type: string
           type: array
         group_filters:
@@ -8187,7 +8189,7 @@ components:
             - $ref: '#/components/schemas/PatternFilter'
           description: Optional within this object. Limits which permissions, by name, are replicated.
         url:
-          description: Optional within this object. Server-owned on update. Base URL of the peer instance, fixed at registration.
+          description: Optional within this object. Server-owned on update. The Access URL of the peer instance, <base>/access, fixed at registration.
           type: string
       type: object
     FederationTargetCreate:
@@ -8203,7 +8205,7 @@ components:
             - groups
             - permissions
             - tokens
-          description: 'Optional within this object. Identity entity types to replicate. Defaults to all four: users, groups, permissions and tokens.'
+          description: 'Optional within this object. Identity entity types to replicate: any of users, groups, permissions, tokens, projects and environments, each at most once. Defaults to users, groups, permissions and tokens.'
           items:
             description: One identity entity type.
             enum:
@@ -8211,11 +8213,13 @@ components:
               - groups
               - permissions
               - tokens
+              - projects
+              - environments
             type: string
           type: array
         force_override:
           default: false
-          description: Optional within this object. When true, a target with the same name is replaced instead of answering 409. Defaults to false. The replaced target's queued changes are discarded and a full broadcast is scheduled.
+          description: Optional within this object. Write-only; never returned. When true, every full broadcast to this target, the one that follows registration included, replaces entities the target holds under the same names as its own; incremental changes never replace them. When false, such entities stay on the target and are reported there as conflicts. Defaults to false. It is fixed at registration; to change it, delete the target and register it again.
           type: boolean
         group_filters:
           allOf:
@@ -8229,7 +8233,7 @@ components:
             - $ref: '#/components/schemas/PatternFilter'
           description: Optional within this object. Limits which permissions, by name, are replicated. Omitted means all.
         url:
-          description: Required within this object. Base URL of the peer instance, for example https://peer.example.com. Cannot be changed later; register a new target instead.
+          description: Required within this object. The Access URL of a peer instance paired with this one for access-federation, <base>/access, for example https://peer.example.com/access. Cannot be changed later; register a new target instead.
           type: string
       required:
         - name
@@ -8245,7 +8249,7 @@ components:
           type: array
       type: object
     FederationTargetUpdate:
-      description: Partial update of a federation target. Omitted fields keep their values. name and url cannot be changed; sending either answers 400.
+      description: Partial update of a federation target. Omitted fields keep their values. name and url cannot be changed; sending either with a value other than the stored one answers 400.
       properties:
         active:
           description: Optional within this object. Pauses (false) or resumes (true) replication to the target.
@@ -8259,6 +8263,8 @@ components:
               - groups
               - permissions
               - tokens
+              - projects
+              - environments
             type: string
           type: array
         group_filters:
@@ -8269,12 +8275,18 @@ components:
           allOf:
             - $ref: '#/components/schemas/PatternFilter'
           description: Optional within this object. Replaces the permission filter.
+        name:
+          description: Optional within this object. Accepted only when it is the target's current name.
+          type: string
+        url:
+          description: Optional within this object. Accepted only when it names the target's current peer.
+          type: string
       type: object
     FederationValidateRequest:
       description: The peer to probe before registering it as a target.
       properties:
         url:
-          description: Required within this object. Base URL of the candidate peer instance.
+          description: Required within this object. The Access URL of the candidate peer instance, <base>/access.
           type: string
       required:
         - url

@@ -8,9 +8,10 @@ import (
 )
 
 // AccessFederation is the instance's Access Federation target service over
-// its store, as AFED-04's operations will call it, until they exist: a
-// scenario registers, updates and reads targets with it, and a full
-// broadcast it asks for is queued for the running server to send.
+// its store, without the administrator check or a peer client: a scenario
+// reads with it what the REST operations do not answer, such as whether a
+// target is paused, and a full broadcast it asks for is queued for the
+// running server to send.
 func (in *Instance) AccessFederation(t testing.TB) *accessfed.Targets {
 	t.Helper()
 	return &accessfed.Targets{Store: in.openStore(t)}
