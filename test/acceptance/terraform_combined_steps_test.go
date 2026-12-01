@@ -141,9 +141,23 @@ func (w *world) combinedTerraformRequests() error {
 	if !bytes.Contains(w.body, []byte(w.vars["provider-key"])) {
 		return fmt.Errorf("native init did not report the private origin's publisher key")
 	}
-	if err := w.awaitLoggedSoFar(); err != nil {
+	// Audit before the separate byte/signature probes: only this native init's
+	// own requests can satisfy the required discovery and download evidence.
+	if err := w.auditLog(combinedTerraformRoutes); err != nil {
 		return err
 	}
+	for _, request := range w.remote.Requests() {
+		if !request.Authorized {
+			return fmt.Errorf("private origin received unauthenticated %s", request.Path)
+		}
+	}
+	return nil
+}
+
+// combinedTerraformRoutes fails unless log, the server's log since the
+// combined init started, holds a GET of every route that init must use and
+// no other route.
+func combinedTerraformRoutes(log string) error {
 	base := "/artifactory/api/terraform/"
 	paths := map[string]int{
 		base + "v1/modules/tf-combined__acme/greeting/aws/versions":                                                  200,
@@ -156,9 +170,7 @@ func (w *world) combinedTerraformRequests() error {
 		base + "tf-combined/providers/storage/SHA256SUMS.sig":                                                        200,
 	}
 	seen := map[string]bool{}
-	// Audit before the separate byte/signature probes: only this native init's
-	// own requests can satisfy the required discovery and download evidence.
-	for line := range strings.Lines(w.stderr.String()[w.commandLog:]) {
+	for line := range strings.Lines(log) {
 		var record struct {
 			Msg, Method, Path string
 			Status            int
@@ -183,11 +195,6 @@ func (w *world) combinedTerraformRequests() error {
 	for path := range paths {
 		if !seen[path] {
 			return fmt.Errorf("this init did not fetch %s through the combined virtual", path)
-		}
-	}
-	for _, request := range w.remote.Requests() {
-		if !request.Authorized {
-			return fmt.Errorf("private origin received unauthenticated %s", request.Path)
 		}
 	}
 	return nil

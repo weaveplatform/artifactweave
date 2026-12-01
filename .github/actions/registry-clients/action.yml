@@ -41,30 +41,42 @@ runs:
       run: |
         dir="$RUNNER_TEMP/registry-clients"
         mkdir -p "$dir"
+        # fetch-pinned keeps the first source whose bytes match the pin, so a
+        # second source can never change what runs (#2037). Where a download
+        # names one source, no other host serves the same bytes; the comment
+        # beside it says why, and a source that is down fails the job, which
+        # the maintainer accepts (#1322).
+        fetch="$GITHUB_WORKSPACE/test/acceptance/clients/fetch-pinned.sh"
         if [[ ",$CLIENTS," == *,crane,* ]]; then
-        curl -fsSL -o "$dir/crane.tar.gz" \
+        # Only the GitHub release carries this archive; the crane image on
+        # gcr.io is a ko build, other bytes.
+        "$fetch" "${CRANE_SHA256}" "$dir/crane.tar.gz" \
           "https://github.com/google/go-containerregistry/releases/download/${CRANE_VERSION}/go-containerregistry_Linux_x86_64.tar.gz"
-        echo "${CRANE_SHA256}  $dir/crane.tar.gz" | sha256sum -c -
         tar -xzf "$dir/crane.tar.gz" -C "$dir" crane
         echo "ARTIFACTWEAVE_CRANE_BIN=$dir/crane" >> "$GITHUB_ENV"
         fi
         if [[ ",$CLIENTS," == *,oras,* ]]; then
-        curl -fsSL -o "$dir/oras.tar.gz" \
+        # Only the GitHub release carries this archive.
+        "$fetch" "${ORAS_SHA256}" "$dir/oras.tar.gz" \
           "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
-        echo "${ORAS_SHA256}  $dir/oras.tar.gz" | sha256sum -c -
         tar -xzf "$dir/oras.tar.gz" -C "$dir" oras
         echo "ARTIFACTWEAVE_ORAS_BIN=$dir/oras" >> "$GITHUB_ENV"
         fi
         if [[ ",$CLIENTS," == *,cosign,* ]]; then
-        curl -fsSL -o "$dir/cosign" \
+        # Only the GitHub release carries this binary: Sigstore's old
+        # cosign-releases bucket refuses this release's path, and its .deb and
+        # .rpm are other bytes.
+        "$fetch" "${COSIGN_SHA256}" "$dir/cosign" \
           "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
-        echo "${COSIGN_SHA256}  $dir/cosign" | sha256sum -c -
         echo "ARTIFACTWEAVE_COSIGN_BIN=$dir/cosign" >> "$GITHUB_ENV"
         fi
         if [[ ",$CLIENTS," == *,helm,* ]]; then
-        curl -fsSL -o "$dir/helm.tar.gz" \
-          "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
-        echo "${HELM_SHA256}  $dir/helm.tar.gz" | sha256sum -c -
+        # Helm's GitHub release holds only signatures, so when get.helm.sh does
+        # not answer the archive comes from Huawei Cloud's mirror of
+        # get.helm.sh, the same bytes.
+        "$fetch" "${HELM_SHA256}" "$dir/helm.tar.gz" \
+          "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" \
+          "https://mirrors.huaweicloud.com/helm/${HELM_VERSION}/helm-${HELM_VERSION}-linux-amd64.tar.gz"
         tar -xzf "$dir/helm.tar.gz" -C "$dir" --strip-components=1 linux-amd64/helm
         echo "ARTIFACTWEAVE_HELM_BIN=$dir/helm" >> "$GITHUB_ENV"
         fi
@@ -78,20 +90,24 @@ runs:
           echo "deploy/check.sh pins no terraform version or linux_amd64 SHA-256" >&2
           exit 1
         fi
-        curl -fsSL -o "$dir/terraform.zip" \
+        # One source, as in deploy/check.sh, which says why (#1341).
+        "$fetch" "${tf_sha256}" "$dir/terraform.zip" \
           "https://releases.hashicorp.com/terraform/${tf_version}/terraform_${tf_version}_linux_amd64.zip"
-        echo "${tf_sha256}  $dir/terraform.zip" | sha256sum -c -
         unzip -q -o "$dir/terraform.zip" terraform -d "$dir"
-        curl -fsSL -o "$dir/terraform-provider-null.zip" \
+        # releases.hashicorp.com is the only host of this zip: the provider's
+        # GitHub release has no assets, the Terraform Registry points here, and
+        # the OpenTofu Registry's hashicorp/null is OpenTofu's own build, other
+        # bytes.
+        "$fetch" "${NULL_PROVIDER_SHA256}" "$dir/terraform-provider-null.zip" \
           "https://releases.hashicorp.com/terraform-provider-null/${NULL_PROVIDER_VERSION}/terraform-provider-null_${NULL_PROVIDER_VERSION}_linux_amd64.zip"
-        echo "${NULL_PROVIDER_SHA256}  $dir/terraform-provider-null.zip" | sha256sum -c -
         echo "ARTIFACTWEAVE_TERRAFORM_BIN=$dir/terraform" >> "$GITHUB_ENV"
         echo "ARTIFACTWEAVE_NULL_PROVIDER_ZIP=$dir/terraform-provider-null.zip" >> "$GITHUB_ENV"
         # Both clients qualify module getters; selecting Terraform installs
         # the independently pinned OpenTofu client as well.
-        curl -fsSL -o "$dir/tofu.zip" \
+        # Only the GitHub release carries this zip; packages.opentofu.org
+        # holds .deb and .rpm packages, other bytes.
+        "$fetch" "${TOFU_SHA256}" "$dir/tofu.zip" \
           "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip"
-        echo "${TOFU_SHA256}  $dir/tofu.zip" | sha256sum -c -
         unzip -q -o "$dir/tofu.zip" tofu -d "$dir"
         echo "ARTIFACTWEAVE_TOFU_BIN=$dir/tofu" >> "$GITHUB_ENV"
         fi

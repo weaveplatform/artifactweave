@@ -10,9 +10,11 @@ runs:
         APM_SHA256: '5aa23ce61eebae9411668f507772cdb5d87252c760078dc59b5acdc5188d785b'
       run: |
         mkdir -p "$RUNNER_TEMP/apm-client"
-        curl -fsSL -o "$RUNNER_TEMP/apm-client/apm-linux-x86_64.tar.gz" \
+        # One source: only the GitHub release carries this archive, and APM's
+        # install script downloads it from there too, so a source that is down
+        # fails the job, which the maintainer accepts (#1322, #2037).
+        "$GITHUB_WORKSPACE/test/acceptance/clients/fetch-pinned.sh" "${APM_SHA256}" "$RUNNER_TEMP/apm-client/apm-linux-x86_64.tar.gz" \
           "https://github.com/microsoft/apm/releases/download/v${APM_VERSION}/apm-linux-x86_64.tar.gz"
-        echo "${APM_SHA256}  $RUNNER_TEMP/apm-client/apm-linux-x86_64.tar.gz" | sha256sum -c -
         tar -xzf "$RUNNER_TEMP/apm-client/apm-linux-x86_64.tar.gz" -C "$RUNNER_TEMP/apm-client"
         "$RUNNER_TEMP/apm-client/apm-linux-x86_64/apm" --version
         echo "ARTIFACTWEAVE_APM_BIN=$RUNNER_TEMP/apm-client/apm-linux-x86_64/apm" >> "$GITHUB_ENV"
