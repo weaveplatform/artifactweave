@@ -129,8 +129,10 @@
 //     store); TestUnitClose; TestUnitTable (copies, normalisation and every
 //     method); TestUnitNextID; TestUnitNotFoundAndConflict (texts and
 //     sentinels); TestUnitPaginateRoundTrip (cursors in both directions at
-//     several limits, integer order, and each malformed cursor); and
-//     TestUnitKeyStringsAndCompareKey.
+//     several limits, integer order, and each malformed cursor);
+//     TestUnitKeyStringsAndCompareKey; and TestUnitWithoutTxWaitsForTheGate
+//     (a context kept past its Tx skips the gate until platformtx.WithoutTx
+//     detaches it).
 //   - table_test.go: TestUnitTablePageCopiesOnlyThePage (every page in both
 //     directions at several limits copies only its own rows, where All
 //     copies every match); TestUnitTablePageFiltersAndKeepsAnswers (filter,
