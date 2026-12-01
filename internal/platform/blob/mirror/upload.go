@@ -10,6 +10,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/session"
+	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
 // Target states in a session.
@@ -383,7 +384,12 @@ func (u *upload) Commit(ctx context.Context, want blob.Digests) (blob.Info, erro
 		done := u.s.track(info.Digests.SHA256)
 		go func() {
 			defer done()
-			u.s.finishStragglers(context.WithoutCancel(ctx), info, results, cancels, running)
+			// The commit may run inside the caller's metadata transaction,
+			// which has committed or rolled back by the time the stragglers
+			// finish: their records go to the pool, not to it (issue 2068).
+			u.s.finishStragglers(
+				platformtx.WithoutTx(context.WithoutCancel(ctx)), info, results, cancels, running,
+			)
 		}()
 	} else {
 		cancelAll(cancels)
@@ -528,9 +534,13 @@ func (s *Store) finishStragglers(
 			if r.err != nil {
 				rec.State, rec.LastError = ReplicaPending, r.err.Error()
 			}
-			// Best effort: the record already says pending, which is what a
-			// failed write here leaves behind.
-			_ = s.replicas.Put(ctx, rec)
+			// The record already says pending, which is what a failed write
+			// here leaves behind; repair copies the blob again if needed.
+			if err := s.replicas.Put(ctx, rec); err != nil {
+				s.log.WarnContext(ctx, "blob mirror could not record a late member's commit",
+					"sha256", rec.SHA256, "member", rec.Member, "state", string(rec.State),
+					"error", err)
+			}
 		case <-timer.C:
 			// Cancel whoever is left; their results still arrive and are
 			// recorded as pending with the cancellation as the reason.

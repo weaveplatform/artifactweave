@@ -31,8 +31,8 @@
 // by the package that consumes them, so that it imports no store (decision
 // 0044, "Narrowing"); the metadata store's indexes satisfy them, and the
 // repair lease is taken through platform/work's LeaseStore. The package
-// imports platform/blob, platform/blob/session, platform/work, the kernel
-// and the standard library.
+// imports platform/blob, platform/blob/session, platform/tx, platform/work,
+// the kernel and the standard library.
 //
 // # Inputs
 //
@@ -43,7 +43,8 @@
 //     sessions; and Replicas, the ReplicaIndex. The repair worker also takes
 //     Blobs, the BlobIndex, and Leases, a work.LeaseStore, with RepairLease,
 //     the batch, attempt and backoff settings, and OnRepair, which receives
-//     each pass.
+//     each pass. Log receives the straggler records the mirror could not
+//     write.
 //   - Through the blob.Store and blob.Signer methods: uploads, appended over
 //     one or more requests, and the SHA-256 of a stored blob for Open, Stat,
 //     Exists, Delete and SignURL.
@@ -111,13 +112,16 @@
 // and 146). P7: SHA-512 among the digests that uploads record and repair
 // checks (issue 296, pull request 298). Moved here in P9d: the index ports,
 // with the replica rows beside them, and leases from platform/work.
+// Stragglers record their outcome outside the caller's transaction, which
+// has ended by then, and log a record they cannot write (issue 2068).
 //
 // # Testing
 //
 //   - mirror_test.go: the blobtest contract on three fakes, on file systems
 //     with a fake, with a redundancy of two of three and with durable
 //     sessions; a member down at append or failing at commit, a missed
-//     quorum, stragglers and the deletes and WaitIdle that wait for them, a
+//     quorum, stragglers, a straggler record that fails and is logged, and
+//     the deletes and WaitIdle that wait for them, a
 //     cancelled commit; read failover, also after an early EOF, the breaker
 //     and a delete with a member down; signing; New's validation, chunk
 //     sizes and their alignment with part sizes, placement, resumes that

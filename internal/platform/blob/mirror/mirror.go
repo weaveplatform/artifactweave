@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"regexp"
 	"slices"
@@ -134,6 +135,9 @@ type Options struct {
 	// OnRepair, when set, receives every pass RunRepair makes, so the server
 	// can log or count them.
 	OnRepair func(RepairReport, error)
+	// Log receives the replica records a background straggler could not
+	// write; nil discards them.
+	Log *slog.Logger
 }
 
 // Store is a blob.Store over several member stores.
@@ -150,6 +154,7 @@ type Store struct {
 	threshold     int
 	cooldown      time.Duration
 	now           func() time.Time
+	log           *slog.Logger
 	// next rotates placement among members outside the instance's zone.
 	next atomic.Uint64
 	// inflight counts background commits per digest, so Delete waits for
@@ -248,6 +253,7 @@ func New(o Options) (*Store, error) {
 		threshold: cmp.Or(o.BreakerThreshold, DefaultBreakerThreshold),
 		cooldown:  cmp.Or(o.BreakerCooldown, DefaultBreakerCooldown),
 		now:       o.Now,
+		log:       cmp.Or(o.Log, slog.New(slog.DiscardHandler)),
 		repair: repairState{
 			blobs: o.Blobs, leases: o.Leases, onRepair: o.OnRepair,
 			lease:       cmp.Or(o.RepairLease, defaultRepairLease),
