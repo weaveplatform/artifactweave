@@ -23,7 +23,9 @@
 // selects (SelectEntries, SelectItems): an unselected type or a filtered
 // group or permission name goes as a withheld entry that keeps the sequence
 // and says nothing, and a reference to a group the target does not receive
-// is dropped from a user, permission or project. It pauses a target silent
+// is dropped from a user or project; a permission goes whole, so a target
+// that holds no group of a name it grants holds it pending (decision 0025,
+// #2052). It pauses a target silent
 // beyond the stale window (two peer probe intervals) until a full
 // broadcast's snapshot resumes it (SnapshotTaken). Its snapshot starts
 // with the target's selection, then every entity in apply order.
