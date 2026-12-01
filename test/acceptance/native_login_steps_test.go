@@ -540,6 +540,11 @@ func (w *world) nativeTokenPermissions() error {
 	return nil
 }
 
+// terraformListenerClosed holds the Node fetch (undici) error codes for a
+// connection the peer closed mid-request; ECONNREFUSED is deliberately absent
+// because a listener that was never reached cannot have received the code.
+var terraformListenerClosed = map[string]bool{"UND_ERR_SOCKET": true, "ECONNRESET": true, "EPIPE": true}
+
 var terraformAuthorization = regexp.MustCompile(`https://[^\s]+/ui/terraform/oauth2/authorize\?[^\s]+`)
 
 // Terraform runs in a disposable pinned Node client container with its default
@@ -568,7 +573,7 @@ func (w *world) nativeTerraformLogin() error {
 	}
 	host := strings.TrimPrefix(f.front.URL, "https://")
 	configuration := fmt.Sprintf("terraform {\n backend \"remote\" {\n hostname = %q\n organization = \"native-state\"\n workspaces { name = \"native\" }\n }\n}\n", host)
-	for name, content := range map[string]string{"native.tf": configuration, "terraform-native.rc": "", "native-callback.js": `let input='';process.stdin.on('data',b=>input+=b);process.stdin.on('end',async()=>{try{const r=await fetch(JSON.parse(input).url,{redirect:'manual'});process.stdout.write(String(r.status));await r.arrayBuffer()}catch(e){console.error('callback failed');process.exitCode=1}});`} {
+	for name, content := range map[string]string{"native.tf": configuration, "terraform-native.rc": "", "native-callback.js": `let input='';process.stdin.on('data',b=>input+=b);process.stdin.on('end',async()=>{const out={status:0,error:''};try{const r=await fetch(JSON.parse(input).url,{redirect:'manual'});out.status=r.status;await r.arrayBuffer()}catch(e){out.error=String(e?.cause?.code||e?.code||e?.name||e)}process.stdout.write(JSON.stringify(out))});`} {
 		if err := os.WriteFile(filepath.Join(w.dir, name), []byte(content), 0o600); err != nil {
 			return err
 		}
@@ -646,7 +651,7 @@ TF_CLI_CONFIG_FILE=/root/.terraform.d/credentials.tfrc.json /clients/terraform i
 	if q.Get("code_challenge_method") != "S256" || len(q.Get("code_challenge")) != 43 || q.Get("state") == "" || q.Get("client_id") != "terraform-cli" {
 		return fmt.Errorf("pinned Terraform omitted PKCE/state/client bindings")
 	}
-	callback := func(ctx context.Context, target string, want string) error {
+	callback := func(ctx context.Context, target string, want int, cutByShutdown bool) error {
 		payload, err := json.Marshal(map[string]string{"url": target})
 		if err != nil {
 			return err
@@ -654,23 +659,45 @@ TF_CLI_CONFIG_FILE=/root/.terraform.d/credentials.tfrc.json /clients/terraform i
 		call := exec.CommandContext(ctx, "docker", "exec", "-i", name, "node", "/work/native-callback.js")
 		call.Stdin = bytes.NewReader(payload)
 		out, err := call.CombinedOutput()
-		if err != nil || string(out) != want {
-			return fmt.Errorf("actual Terraform callback=%s want=%s: %w", out, want, err)
+		if err != nil {
+			return fmt.Errorf("actual Terraform callback runner: %w: %s", err, out)
 		}
-		return nil
+		var answer struct {
+			Status int    `json:"status"`
+			Error  string `json:"error"`
+		}
+		if err := json.Unmarshal(out, &answer); err != nil {
+			return fmt.Errorf("actual Terraform callback answer %q: %w", out, err)
+		}
+		if answer.Error == "" && answer.Status == want {
+			return nil
+		}
+		// Terraform 1.17.1's handler (internal/command/login.go) hands the code
+		// to an unbuffered channel before it writes the 200, and the receiver
+		// calls server.Close at once, which closes active connections. The
+		// success page can therefore lose the race and the socket drops.
+		// Only a dropped connection is excused, only on the valid callback:
+		// the caller still proves the exchange through exactly one token
+		// exchange, the persisted credential and the protected init. A
+		// refused connection or any other status still fails.
+		if cutByShutdown && (answer.Status == 0 || answer.Status == want) && terraformListenerClosed[answer.Error] {
+			return nil
+		}
+		return fmt.Errorf("actual Terraform callback status=%d error=%q want=%d", answer.Status, answer.Error, want)
 	}
 	// These are requests to the actual running CLI listener, not a fake OAuth
-	// server. Neither malformed callback may produce a token exchange.
-	if err := callback(ctx, q.Get("redirect_uri")+"?state=wrong&code=fake", "400"); err != nil {
+	// server. Neither malformed callback may produce a token exchange, and
+	// both must answer 400 over an intact connection.
+	if err := callback(ctx, q.Get("redirect_uri")+"?state=wrong&code=fake", 400, false); err != nil {
 		return err
 	}
-	if err := callback(ctx, q.Get("redirect_uri")+"?state="+url.QueryEscape(q.Get("state")), "400"); err != nil {
+	if err := callback(ctx, q.Get("redirect_uri")+"?state="+url.QueryEscape(q.Get("state")), 400, false); err != nil {
 		return err
 	}
 	if f.exchanges.Load() != 0 {
 		return fmt.Errorf("malformed callback exchanged a token")
 	}
-	f.callback = func(ctx context.Context, target string) error { return callback(ctx, target, "200") }
+	f.callback = func(ctx context.Context, target string) error { return callback(ctx, target, 200, true) }
 	if err := f.approve(ctx, authz); err != nil {
 		return err
 	}
