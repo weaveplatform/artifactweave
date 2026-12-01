@@ -47,7 +47,14 @@ func (e *Engine) referenced(ctx context.Context, caller model.Peer, sha256 strin
 			return false, fmt.Errorf("%s streams: %w", k.Name(), err)
 		}
 		for _, stream := range streams {
-			if _, err := e.authorize(ctx, caller, stream, Send); errors.Is(err, ErrNoStream) {
+			// A stream this instance does not send caller refers it to
+			// nothing, whether caller is no subscriber or the kind refuses
+			// this direction: an Access Federation target receives the
+			// access stream from its source, which it may also federate
+			// repositories with. Taking the refusal for an answer would
+			// stop the walk at the access kind, which sorts first, and
+			// refuse the source every repository's content (#2013).
+			if _, err := e.authorize(ctx, caller, stream, Send); errors.Is(err, ErrNoStream) || errors.Is(err, ErrRefused) {
 				continue
 			} else if err != nil {
 				return false, err

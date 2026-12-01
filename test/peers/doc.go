@@ -43,7 +43,14 @@
 //     target operations that drive it (access_federation_api_test.go), pfed follower JPDs added, renewed
 //     and removed with only their platform-federation trust
 //     (pfed_followers_test.go), pfed federations of a real follower, which
-//     it leaves when removed or unpaired (pfed_federations_test.go), federated members and
+//     it leaves when removed or unpaired (pfed_federations_test.go), P14's
+//     exit criteria qualified together on three instances, one named
+//     subtest each (platform_federation_test.go): pfed followers and
+//     federations, Grid JPDs and topology sites, Access Federation targets
+//     registered through the REST operations, the six entity types
+//     converging, filters, a federated token, Grid monitoring per site, a
+//     topology-linked repository and a stale target's full broadcast;
+//     federated members and
 //     configuration sync (federated_test.go), change propagation
 //     (federated_sync_test.go): convergence of every kind of change, the
 //     conflict rule, catch-up after a partition, a disabled member, and
@@ -87,5 +94,6 @@
 // job; issue 1946 gave each instance one ingress address and moved PEER-02's
 // pairing scenarios here; FED-01 (issue 1930), FED-02 (issue 1931), issue
 // 1949 and FED-04 (issue 1932) added theirs. The other peer and federation
-// scenarios come with their tickets.
+// scenarios come with their tickets. P14 QUA-01 (issue 2013) added the
+// integrated platform federation scenarios.
 package peers

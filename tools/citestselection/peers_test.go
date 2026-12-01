@@ -6,7 +6,8 @@ import (
 )
 
 // TestUnitPeersLaneFollowsPeerAndFederationChanges: acceptance-peers runs on
-// every full run and on any change to the harness or the federation module;
+// every full run and on any change to the harness, the federation module or
+// the access module;
 // a change elsewhere, or to documentation alone, leaves it out. A peer root
 // also selects full, so the lane's coverage never joins a format run's
 // affected-coverage count.
@@ -20,6 +21,8 @@ func TestUnitPeersLaneFollowsPeerAndFederationChanges(t *testing.T) {
 		{"new scenario", []change{{status: "A", path: "test/peers/pairing_test.go"}}, true},
 		{"federation module", []change{{status: "M", path: "internal/federation/core/stream.go"}}, true},
 		{"federation server suite", []change{{status: "M", path: "test/server/federation/push_test.go"}}, true},
+		{"access module", []change{{status: "M", path: "internal/access/bind_identity_federation.go"}}, true},
+		{"access adapter only", []change{{status: "M", path: "internal/access/adapters/sql/identity.go"}}, true},
 		{"moved out of the harness", []change{{status: "R100", old: "test/peers/old.go", path: "test/support/new.go"}}, true},
 		{"harness guide only", []change{{status: "M", path: "test/peers/README.md"}}, false},
 		{"one format", []change{{status: "M", path: "internal/artifacts/ecosystem/npm/http/routes.go"}}, false},
@@ -47,6 +50,32 @@ func TestUnitPeersLaneFollowsPeerAndFederationChanges(t *testing.T) {
 	for _, p := range []plan{forceFull(plan{}), selectPlan("", "", false), selectPlan("", "", true)} {
 		if !p.peersLane() || p.peersReason() != "full qualification" {
 			t.Errorf("%s run (%s) left acceptance-peers out", p.profile, p.reason)
+		}
+	}
+}
+
+// TestUnitPeersLaneKeepsAccessChangesOnANarrowProfile: an access module
+// change selects full today, which hides whether the peer rule itself
+// routes it. Under a profile narrower than full, as a format run's, an
+// access change still selects the lane and a change elsewhere does not, so
+// the Access Federation scenarios keep running if the format selector
+// ever maps internal/access/.
+func TestUnitPeersLaneKeepsAccessChangesOnANarrowProfile(t *testing.T) {
+	for _, tc := range []struct {
+		path string
+		want bool
+	}{
+		{"internal/access/bind_identity_federation.go", true},
+		{"internal/access/adapters/sql/identity.go", true},
+		{"internal/accessibility/notes.go", false},
+		{"internal/artifacts/ecosystem/npm/http/routes.go", false},
+	} {
+		p := plan{profile: "npm", changes: []change{{status: "M", path: tc.path}}}
+		if got := p.peersLane(); got != tc.want {
+			t.Errorf("%s on a narrow profile: peers lane %t, want %t", tc.path, got, tc.want)
+		}
+		if tc.want && p.peersReason() != "multi-instance harness, federation or access module changed" {
+			t.Errorf("%s: reason %q", tc.path, p.peersReason())
 		}
 	}
 }
