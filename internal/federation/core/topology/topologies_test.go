@@ -420,6 +420,38 @@ func TestUnitTopologyUpdate(t *testing.T) {
 	}(), kernel.ErrInvalid)
 }
 
+// TestUnitTopologyUpdateFollows runs Follow once the update is stored, so
+// linked repositories read the new sites, and answers its refusal.
+func TestUnitTopologyUpdateFollows(t *testing.T) {
+	g := newGrid()
+	ctx := t.Context()
+	if _, err := g.svc().CreateTopology(ctx, topology.TopologyInput{Name: "grid", Sites: []string{localID, "Berlin"}}); err != nil {
+		t.Fatal(err)
+	}
+	var seen []int
+	s := g.svc()
+	s.Follow = func(ctx context.Context, key string) error {
+		stored, err := g.platform.Topology(ctx, key)
+		if err != nil {
+			return err
+		}
+		seen = append(seen, len(stored.Sites))
+		return nil
+	}
+	list := []string{localID, "Berlin", "Cardiff"}
+	if _, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list}, false); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(seen, []int{3}) {
+		t.Fatalf("followed %v", seen)
+	}
+	refused := &topology.Error{Kind: kernel.ErrInvalid, Message: "repository cannot follow"}
+	s.Follow = func(context.Context, string) error { return refused }
+	if _, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{}, false); !errors.Is(err, refused) {
+		t.Fatalf("refusal: %v", err)
+	}
+}
+
 // TestUnitTopologyPendingRemovalOfUnpairedSite completes a pending removal
 // whose peer was unpaired since: nothing is left to remove it from.
 func TestUnitTopologyPendingRemovalOfUnpairedSite(t *testing.T) {

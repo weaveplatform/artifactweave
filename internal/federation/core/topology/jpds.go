@@ -49,6 +49,10 @@ type Service struct {
 	// Linked returns the keys of the repositories whose gridTopologyId is
 	// key, which keep the topology from being deleted; nil links none.
 	Linked func(ctx context.Context, key string) ([]string, error)
+	// Follow runs in an update's transaction once the topology is stored,
+	// so the repositories linking key take its sites as members at once;
+	// its refusal, a *Error, rolls the update back. nil follows nothing.
+	Follow func(ctx context.Context, key string) error
 }
 
 var _ api.Topology = Service{}
