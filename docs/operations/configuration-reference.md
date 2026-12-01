@@ -183,8 +183,10 @@ where the headroom covers CLI runs, monitoring and interactive sessions. The def
 of 25 lets three replicas share a default server (75 of 97) with 22 to spare; with
 more replicas, lower `max_open_conns` or raise the server's `max_connections`. A
 process needs fewer connections than its `api.max_concurrent` request permits: most
-requests hold a connection for one statement or one short transaction, and a request
-that finds the pool busy waits for a connection rather than failing. `max_idle_conns`
+requests hold a connection for one statement or one short transaction, a running
+`work.workers` item can hold two (its transaction and its lease heartbeat), and a
+request that finds the pool busy waits for a connection rather than failing. Keep
+`max_open_conns` above twice `work.workers`. `max_idle_conns`
 defaults to the same 25, so a steady load reuses its connections instead of
 reconnecting for every burst, and `conn_max_idle_time` returns a quiet replica's
 connections to the server after five minutes ([#2061](https://github.com/weaveplatform/artifactweave/issues/2061)).
