@@ -4,31 +4,40 @@ Checked against: Artifactory 7.161.32 and the [7.161.26 source](../40-federated-
 
 Status: Accepted (2026-11-30)
 
-Implementation status (2026-11-30): **planned P14**, tasks AFED-01–04, TOPO-01–06 and
-QUA-01–02 in the [plan](../../implementation/plan.md#p14-platform-federation-and-topology).
-TOPO-01 ([#2005](https://github.com/weaveplatform/artifactweave/issues/2005)) is
-implemented: the JPD view in `federation/core/topology`, its `federation/api` `Topology`
-read contract and `GET /grid/api/v1/jpds`. TOPO-02
-([#2008](https://github.com/weaveplatform/artifactweave/issues/2008)) is implemented: pfed's
-follower JPDs under `/pfed/api/v1/jpd`. TOPO-03
-([#2009](https://github.com/weaveplatform/artifactweave/issues/2009)) is implemented as a
-partial foundation: pfed's federations under `/pfed/api/v1/federations` are stored and
-returned as configuration, and P27 moves the Curation data they name. TOPO-04
-([#2010](https://github.com/weaveplatform/artifactweave/issues/2010)) is implemented: the
-five `/grid/api/v1/topology` operations, the topologies and their site statuses in the
-same `Topology` contract (`GridTopologies`, `GridTopology`, `SiteStatusOf`), and the
-delete guard over repositories' `gridTopologyId`. TOPO-06
-([#2012](https://github.com/weaveplatform/artifactweave/issues/2012)) is implemented: an
-unknown `gridTopologyId` is refused on save, and a linked federated repository takes its
-members from the topology's sites and follows their changes. AFED-01, AFED-03 and AFED-04
-([#2007](https://github.com/weaveplatform/artifactweave/issues/2007)) are implemented: the
-access stream below and the seven `/access/api/v1/system/federation` operations over its
-target service. The rest of the decision below describes
-intended behavior; its generated API stubs and storage models do not implement it.
-P27 owns Curation data synchronization; P26 OneModel queries; P37/P40 vendor
-interoperability and external estate integration. [0042](0042-capability-scope-and-supersession.md)
-replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
-availability.
+Implementation status (2026-12-01): **features delivered; P14 qualified on merged main**
+`689f7bd1` ([P14 qualification record](../../implementation/plan.md#p14-qualification-record)),
+tasks AFED-01–04, TOPO-01–06 and QUA-01–02 in the
+[plan](../../implementation/plan.md#p14-platform-federation-and-topology).
+AFED-01 ([#2003](https://github.com/weaveplatform/artifactweave/issues/2003)): the access
+module publishes identity changes inside each write's transaction and applies them with
+the source as authority. AFED-02 ([#2004](https://github.com/weaveplatform/artifactweave/issues/2004)):
+`access-federation` and `platform-federation` pairing, with the source's public token keys
+shared at pairing and re-shared on rotation. AFED-03
+([#2006](https://github.com/weaveplatform/artifactweave/issues/2006)): the `access` stream
+below. AFED-04 ([#2007](https://github.com/weaveplatform/artifactweave/issues/2007)): the
+seven `/access/api/v1/system/federation` operations over its target service. TOPO-01
+([#2005](https://github.com/weaveplatform/artifactweave/issues/2005)): the JPD view in
+`federation/core/topology`, its `federation/api` `Topology` read contract and
+`GET /grid/api/v1/jpds`. TOPO-02
+([#2008](https://github.com/weaveplatform/artifactweave/issues/2008)): pfed's follower JPDs
+under `/pfed/api/v1/jpd`. TOPO-03
+([#2009](https://github.com/weaveplatform/artifactweave/issues/2009)), a partial foundation:
+pfed's federations under `/pfed/api/v1/federations` are stored and returned as
+configuration, and P27 moves the Curation data they name. TOPO-04
+([#2010](https://github.com/weaveplatform/artifactweave/issues/2010)): the five
+`/grid/api/v1/topology` operations, the topologies and their site statuses in the same
+`Topology` contract (`GridTopologies`, `GridTopology`, `SiteStatusOf`), and the delete
+guard over repositories' `gridTopologyId`. TOPO-05
+([#2011](https://github.com/weaveplatform/artifactweave/issues/2011)): Grid monitoring from
+the `access` stream cursors. TOPO-06
+([#2012](https://github.com/weaveplatform/artifactweave/issues/2012)): an unknown
+`gridTopologyId` is refused on save, and a linked federated repository takes its members
+from the topology's sites and follows their changes. QUA-01
+([#2013](https://github.com/weaveplatform/artifactweave/issues/2013)) proves the
+Verification below across three instances. P27 owns Curation data synchronization; P26
+OneModel queries; P37/P40 vendor interoperability and external estate integration.
+[0042](0042-capability-scope-and-supersession.md) replaces permanent scope cuts;
+[research 10](../10-scope-and-tiers.md) records current availability.
 
 ## Context
 
