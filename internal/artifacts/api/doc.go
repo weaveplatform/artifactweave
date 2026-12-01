@@ -69,6 +69,11 @@
 //   - FederatedItems: another member's change applied to a federated
 //     repository in the caller's transaction, with the format's hooks and
 //     without being reported back to the ItemFeed.
+//   - BundleItems, with BundlePut: release bundle content placed or removed
+//     by SHA-256 for signing and distribution, as an ordinary local change
+//     under the bundle-write marker, in the caller's transaction and
+//     without a caller permission check (its callers authorise the bundle
+//     operation first).
 //   - StoragePolicies, with StoragePolicy, StoragePolicyChange,
 //     StoragePolicyResult and StoragePolicyInvalid: the garbage collection
 //     schedule and trash can policy that the configuration descriptor's
@@ -130,7 +135,8 @@
 // fact values, independently of vendor webhook envelopes.
 // P11 ItemRemoval supplies retention's guarded deletion boundary; retention
 // retains policy interpretation, run state and reporting. ItemFeed and
-// FederatedItems implemented P13 (FED-02, issue #1931).
+// FederatedItems implemented P13 (FED-02, issue #1931). BundleItems
+// implemented P15 (RB-04, issue #2083).
 //
 // # Testing
 //

@@ -1088,7 +1088,7 @@
       "classes": "LF",
       "client": "JFrog release bundles",
       "operations": "P15/P24 release bundle workflows",
-      "route": "/artifactory/{repo-key}/{path} (currently generic item routing)",
+      "route": "/artifactory/{repo-key}/{path} (item reads; writes only through release bundle signing and distribution)",
       "metadata": "release bundle metadata",
       "lifecycle": "see evidence or owner",
       "status": "planned",

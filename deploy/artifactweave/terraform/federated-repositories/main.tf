@@ -436,6 +436,23 @@ resource "artifactory_federated_pypi_repository" "this" {
   }
 }
 
+# The provider refuses a releasebundles key that does not end in
+# release-bundles-v2 (VerifyReleasebundlesKey).
+resource "artifactory_federated_releasebundles_repository" "this" {
+  key               = "${var.name_prefix}-release-bundles-v2"
+  description       = var.description
+  cleanup_on_delete = true
+
+  dynamic "member" {
+    for_each = var.member_urls
+    content {
+      url          = "${member.value}/artifactory/${var.name_prefix}-release-bundles-v2"
+      enabled      = true
+      access_token = lookup(var.member_access_tokens, member.value, null)
+    }
+  }
+}
+
 resource "artifactory_federated_rpm_repository" "this" {
   key               = "${var.name_prefix}-rpm"
   description       = var.description

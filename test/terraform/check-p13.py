@@ -14,11 +14,10 @@ from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 SCENARIO = "deploy/artifactweave/terraform/federated-repositories"
-NAMES = "alpine ansible bower cargo chef cocoapods composer conan conda cran debian docker docker_v2 gems generic gitlfs go gradle helm helmoci huggingfaceml ivy maven npm nuget oci opkg puppet pypi rpm sbt swift terraform_module terraform_provider vagrant".split()
+NAMES = "alpine ansible bower cargo chef cocoapods composer conan conda cran debian docker docker_v2 gems generic gitlfs go gradle helm helmoci huggingfaceml ivy maven npm nuget oci opkg puppet pypi releasebundles rpm sbt swift terraform_module terraform_provider vagrant".split()
 RESOURCES = ["artifactory_federated_" + name + "_repository" for name in NAMES]
 EXCLUDED = {
     "artifactory_federated_docker_v1_repository": "Docker Registry V1 is superseded; no V1 protocol is served",
-    "artifactory_federated_releasebundles_repository": "No local releasebundles implementation before P15",
     "terraformbackend": "Excluded by 7.161.26; no federated provider resource",
 }
 STEPS = ["apply-1", "plan-1", "read-1", "apply-2", "plan-2", "read-2", "destroy", "deleted"]
@@ -77,8 +76,13 @@ def setup(directory):
     print("Federated provider fixture: three owned members paired")
 
 
+# The provider requires a releasebundles key ending in release-bundles-v2
+# (12.11.14 VerifyReleasebundlesKey).
+KEY_SUFFIX = {"releasebundles": "release-bundles-v2"}
+
+
 def key(name):
-    return os.environ.get("TF_VAR_name_prefix", "fed") + "-" + name.replace("_", "-")
+    return os.environ.get("TF_VAR_name_prefix", "fed") + "-" + KEY_SUFFIX.get(name, name.replace("_", "-"))
 
 
 def record(step):
@@ -134,7 +138,7 @@ def check(revision):
     assert not pending, f"{len(pending)} federated member readbacks did not converge"
     sync_calls(revision)
     record("read-" + str(revision))
-    print(f"Federated provider revision {revision}: 35 resources read on three members; all configSync calls succeeded")
+    print(f"Federated provider revision {revision}: 36 resources read on three members; all configSync calls succeeded")
 
 
 def deleted():
@@ -144,7 +148,7 @@ def deleted():
         keys = {row["key"] for row in remaining}
         assert not keys.intersection({key(name) for name in NAMES}), "cleanup_on_delete left a member repository"
     record("deleted")
-    print("Federated provider cleanup_on_delete: all 35 resources absent from all three members")
+    print("Federated provider cleanup_on_delete: all 36 resources absent from all three members")
 
 
 def unpaired(log, state):
@@ -163,12 +167,12 @@ def unpaired(log, state):
 def inventory(root):
     fixture = root / SCENARIO
     declared = set(re.findall(r'^resource "([^"]+)"', (fixture / "main.tf").read_text(), re.M))
-    assert declared == set(RESOURCES) and len(RESOURCES) == 35
+    assert declared == set(RESOURCES) and len(RESOURCES) == 36
     assert SCENARIO in (root / "Makefile").read_text(), "federated scenario omitted from the required provider lane"
     assert 'deploy/artifactweave/terraform/federated-repositories) apply_federated_repositories ;;' in (root / "test/terraform/run.sh").read_text()
     assert 'version = "12.11.14"' in (fixture / "versions.tf").read_text()
     assert 'version     = "12.11.14"' in (fixture / ".terraform.lock.hcl").read_text()
-    print("Federated provider inventory: 35 pinned resources and three explicit exclusions")
+    print("Federated provider inventory: 36 pinned resources and two explicit exclusions")
 
 
 def complete(root, mirror, work, coverage, scenarios):
@@ -191,8 +195,8 @@ def complete(root, mirror, work, coverage, scenarios):
         "terraform_version": os.environ["TERRAFORM_CLI_VERSION"],
         "provider_version": "12.11.14",
         "member_count": 3,
-        "successful_config_sync_calls": 70,
-        "created_resources": 35, "updated_resources": 35, "destroyed_resources": 35,
+        "successful_config_sync_calls": 72,
+        "created_resources": 36, "updated_resources": 36, "destroyed_resources": 36,
         "empty_refreshed_plans": 2,
         "resources": {resource: {"steps": recorded[resource], "member_readbacks": 3, "config_sync_statuses": [200, 200]} for resource in RESOURCES},
         "exclusions": EXCLUDED,
@@ -208,7 +212,7 @@ def complete(root, mirror, work, coverage, scenarios):
         assert value not in serialized, "credential in public provider evidence"
     coverage.mkdir(parents=True, exist_ok=True)
     (coverage / "p13-provider-evidence.json").write_text(serialized)
-    print("Federated provider qualification: all 35 resources, three members and unpaired control PASS")
+    print("Federated provider qualification: all 36 resources, three members and unpaired control PASS")
 
 
 if __name__ == "__main__":

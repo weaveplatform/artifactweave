@@ -91,7 +91,8 @@
 //
 // # Status
 //
-// Implemented P3 to P9c. Moved here in P9d.
+// Implemented P3 to P9c. Moved here in P9d. P15 RB-04 protects the release
+// bundles system repository (#2083).
 //
 // # Testing
 //

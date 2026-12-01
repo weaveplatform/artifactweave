@@ -1,0 +1,81 @@
+package artifacts
+
+import (
+	"errors"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
+)
+
+// The module binds BundleItems over its item service and its formats: a
+// put lands in a releasebundles repository, which refuses a client, and in
+// an ordinary local one; a missing repository is not found.
+func TestUnitBundleItems(t *testing.T) {
+	ctx := t.Context()
+	st := inmem.New()
+	blobs, err := fs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(Deps{Store: st, Blobs: blobs, Access: accesstest.Over(t, st).API(), Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []repo.Config{
+		{Key: "release-bundles", Class: repo.Local, PackageType: repo.ReleaseBundles},
+		{Key: "libs", Class: repo.Local, PackageType: repo.Generic},
+	} {
+		if err := st.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rb, err := st.Repos().Get(ctx, "release-bundles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	libs, err := st.Repos().Get(ctx, "libs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, err := m.items.Deploy(ctx, item.Deploy{
+		Target: item.Target{Repo: libs, Path: "held.bin"}, Body: strings.NewReader("held"), By: "alice",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bi := m.API().BundleItems
+	for _, key := range []string{"release-bundles", "libs"} {
+		if err := bi.Put(ctx, artifactsapi.BundlePut{
+			Repository: key, Path: "app/1/a.bin", SHA256: held.Actual.SHA256,
+			Properties: map[string][]string{"k": {"v"}},
+		}); err != nil {
+			t.Fatalf("put into %s: %v", key, err)
+		}
+		if _, err := st.Items().Get(ctx, key, false, "app/1/a.bin"); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+	}
+	if _, err := m.items.Delete(ctx, item.Target{Repo: rb, Path: "app/1/a.bin"}, "alice"); err == nil {
+		t.Fatal("a client's delete from release-bundles went through")
+	}
+	if err := bi.Delete(ctx, "release-bundles", "app/1/a.bin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Items().Get(ctx, "release-bundles", false, "app/1/a.bin"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("after the delete: %v", err)
+	}
+	if err := bi.Put(ctx, artifactsapi.BundlePut{Repository: "missing", Path: "a", SHA256: held.Actual.SHA256}); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("put into a missing repository: %v", err)
+	}
+	if err := bi.Delete(ctx, "missing", "a"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("delete from a missing repository: %v", err)
+	}
+}

@@ -181,7 +181,7 @@ usage report (`POST /artifactory/api/system/usage`) for each of its 102 resource
 those are ordinary requests ([decision 0043](../../docs/research/decisions/0043-api-reliability.md#classes-moved-since)),
 so the run keeps the default request rates.
 
-The `federated-repositories` reference qualifies 35 pinned provider resources on three
+The `federated-repositories` reference qualifies 36 pinned provider resources on three
 owned instances. `federated-driver.sh` starts two additional children with the same connection
 ownership forwarders, pairs all members, and keeps each child's coverage separate until it
 has exited. Cleanup merges those counters and propagates child or collection failures.
