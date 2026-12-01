@@ -151,10 +151,13 @@ func (t blobTier) openMirror(
 				t.section,
 			)
 		}
-		label := t.section + "." + name
-		sessions := session.InUploads(st.Uploads(), sc.Backend+":"+label)
+		// A member's sessions are saved in the mirror's own session, never
+		// in the uploads table by themselves: a member still committing
+		// after the quorum outlives the caller's metadata transaction
+		// (decision 0028, issue 2069).
 		s, err := openBackend(
-			ctx, t.section+".stores."+name, sc.BlobBackend, sessions, t.memberRoot(name, sc),
+			ctx, t.section+".stores."+name, sc.BlobBackend, mirror.MemberSessions(),
+			t.memberRoot(name, sc),
 		)
 		if err != nil {
 			return nil, err

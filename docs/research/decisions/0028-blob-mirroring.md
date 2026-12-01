@@ -56,6 +56,45 @@ The server refuses to start unless W <= R <= M.
 - A retried commit after a partial success treats "session gone, blob present" as
   committed.
 
+**Member sessions.**
+- A member's own upload session (s3, gcs and azure keep one; `fs` keeps its state on
+  disk) is never written to the metadata store by itself. The composition root builds
+  each object-store member with `mirror.MemberSessions()`. The member's session then
+  lives in the memory of the mirror upload that calls it, and the mirror saves it inside
+  its own session (`mirror:<tier>` in the `uploads` table) wherever it saves that: at
+  begin, after every append and after a commit that missed the quorum.
+- An upload still resumes in a later request or another process. The resumed mirror
+  session hands each member back its saved session.
+- Why: a blob upload can run inside a metadata transaction, and members still committing
+  after the quorum (stragglers) outlive it. With their sessions in the `uploads` table,
+  every session read or write a straggler made after the commit joined a finished
+  transaction and failed with `sql.ErrTxDone`. A member that had stored the blob was then
+  recorded pending and copied again by repair (#2069).
+- The mirror's own session stays in the caller's transaction. Only the caller's
+  goroutine touches it, and it is forgotten before the commit returns.
+- A process that dies while a straggler runs leaves the same thing as before: the
+  member's partial upload is removed by the object store's lifecycle rule, and repair
+  fills the copy.
+- A repair copy is one upload of its own and keeps its member session for that call
+  only.
+- *Rejected: member sessions on the pool from `BeginUpload` on.* On PostgreSQL, rows the
+  caller's transaction has not committed are invisible to the pool. On SQLite, a pool
+  write would wait for the single writer, which the caller holds while it waits for the
+  quorum, until `busy_timeout` ends it. Making that safe would need a second database
+  for sessions.
+- *Rejected: no blob uploads inside a metadata transaction.* Several callers upload
+  inside one:
+  - build-info documents (`build.writeDocument` through `item.Deploy` in `build.tx`);
+  - NuGet symbol work (`env.Derive` inside `symbolWork`'s transaction);
+  - Hugging Face commits and Xet shards (`StoreOnce` and `Store` inside `publishCommit`
+    and `xetUploadShard`).
+
+  Moving every one of them out is a change to each kind's publication boundary. It would
+  also leave the rule unenforced for the next caller.
+- *Rejected: process memory only, outside the mirror's session.* A multi-request upload,
+  such as a Docker chunked upload or a CLI multipart upload, could then not resume in
+  another process. Abandoned uploads would also stay in memory.
+
 **Reads.**
 - `Stat` and `Open` consult the index, then try members in read order: this zone first,
   then healthy members by observed latency.
@@ -189,6 +228,9 @@ never decide from it alone.
   - a retried partial commit;
   - the breaker opening and half-opening;
   - a deferred delete racing a re-upload.
+- The artifacts store contract commits a mirrored upload inside a transaction on the
+  in-memory, SQLite and PostgreSQL stores, with a member that keeps an upload session and
+  finishes after the commit. The member must be recorded present (#2068, #2069).
 - On Linux CI, a three-member mirror of MinIO, fake-gcs-server and Azurite: it uploads
   with a member stopped, repairs after a restart, and fails over on read.
 

@@ -38,9 +38,13 @@
 //   - A Store to persist through: InUploads over an UploadStore, the
 //     metadata store's uploads, and a backend name for the store instance
 //     (the composition root uses "<backend>:<tier>", such as "s3:blob" or
-//     "gcs:cold_blob", "<backend>:<tier>.<member>" for a mirror member and
-//     "mirror:<tier>" for the mirror); or NewMemory, which keeps sessions in
-//     process memory for tests and embedders without a metadata store.
+//     "gcs:cold_blob", and "mirror:<tier>" for the mirror); NewMemory, which
+//     keeps sessions in process memory for tests and embedders without a
+//     metadata store; or, for a mirror member, platform/blob/mirror's
+//     MemberSessions, which keeps them inside the mirror's own session so
+//     that a member still committing after the quorum never reaches the
+//     metadata store through a transaction that has ended (decision 0028,
+//     issue 2069).
 //
 // # Outputs
 //

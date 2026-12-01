@@ -45,6 +45,8 @@
 //     the batch, attempt and backoff settings, and OnRepair, which receives
 //     each pass. Log receives the straggler records the mirror could not
 //     write.
+//   - From a member's s3, gcs or azure store, built with MemberSessions: the
+//     member's own session state, which the mirror keeps for it.
 //   - Through the blob.Store and blob.Signer methods: uploads, appended over
 //     one or more requests, and the SHA-256 of a stored blob for Open, Stat,
 //     Exists, Delete and SignURL.
@@ -54,7 +56,9 @@
 //
 //   - Store, from New: a blob.Store and blob.Signer over the members, with
 //     Repair, RunRepair, Status and WaitIdle; Member, Options and the
-//     defaults; the sentinels ErrConfig, ErrQuorum and ErrSeek.
+//     defaults; the sentinels ErrConfig, ErrQuorum, ErrSeek and ErrNoUpload.
+//   - MemberSessions, the session.Store to build a member's object store
+//     with.
 //   - The ports: BlobIndex, the one Get the repair worker calls, and
 //     ReplicaIndex, the eight replica methods the mirror calls, without Get.
 //   - The replica rows: BlobReplica, ReplicaState with ReplicaPresent,
@@ -77,6 +81,12 @@
 //   - A repair pass holds the lease that RepairLease names, so two mirrors
 //     sharing a lease store, such as the hot and cold tiers, need different
 //     names, or each pass of one skips the other.
+//   - A member built with MemberSessions keeps its session in the memory of
+//     the mirror upload that calls it, and the mirror saves it inside its
+//     own session, so it never reaches the metadata store by itself: a
+//     member still committing after the quorum outlives the caller's
+//     metadata transaction, and the mirror's saved session still resumes in
+//     a later request or another process (decision 0028, "Member sessions").
 //
 // # References
 //
@@ -114,6 +124,8 @@
 // with the replica rows beside them, and leases from platform/work.
 // Stragglers record their outcome outside the caller's transaction, which
 // has ended by then, and log a record they cannot write (issue 2068).
+// Members keep their sessions inside the mirror's (MemberSessions), so a
+// straggler's session calls no longer join that transaction (issue 2069).
 //
 // # Testing
 //
@@ -133,10 +145,15 @@
 //     member that takes no new copies, skipping deleted and uncopied blobs,
 //     the lease and its name, RunRepair, errors, batches, and a pass that
 //     stops when its lease is taken over.
+//   - sessions_test.go: the contract, resumes included, over members whose
+//     sessions the mirror keeps; the uploads table holding the mirror's
+//     session alone with both members' inside, and a resume that continues
+//     on them; a repair copy to such a member; MemberSessions used outside
+//     an upload.
 //   - status_test.go: TestUnitStatus and TestUnitStatusErrors.
 //   - crosscloud_test.go: TestAccCrossCloud runs the contract and member
 //     outages over S3 on MinIO, GCS on fake-gcs-server and Azure on
-//     Azurite. It needs Docker and skips without it; CI runs it in the Linux
+//     Azurite, each member keeping its sessions in MemberSessions. It needs Docker and skips without it; CI runs it in the Linux
 //     unit job.
 //
 // The tests are external (package mirror_test), and export_test.go opens

@@ -52,7 +52,7 @@
 //     DefaultPartSize when zero, a multiple of 256 KiB and at least 1 MiB; the
 //     session.Store that keeps sessions between requests (the composition
 //     root passes session.InUploads under "gcs:<tier>", such as
-//     "gcs:cold_blob", or "gcs:<tier>.<member>" for a mirror member);
+//     "gcs:cold_blob", or mirror.MemberSessions for a mirror member);
 //     Presign and SignsOverNetwork, which the composition root sets from
 //     CanSign and SignsOverNetwork; and a cdn.Signer, such as a cdn.CloudCDN,
 //     with which the store signs CDN URLs.

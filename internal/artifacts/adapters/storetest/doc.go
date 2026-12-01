@@ -43,10 +43,11 @@
 //     beside Run.
 //   - The subtests, one per concern, each on a store of its own: Blobs,
 //     ColdBlobs, BlobDeletion, ColdBlobDeletion, BlobTiersSeparate,
-//     Replicas, ReplicaTiersSeparate, MirrorStragglerPresent and
-//     MirrorStragglerFailed (a mirror member that finishes after the
-//     transaction its upload ran in still reaches the replica index,
-//     #2068), Repos, Items, ItemCreate, ColonPaths,
+//     Replicas, ReplicaTiersSeparate, MirrorStragglerPresent,
+//     MirrorStragglerFailed and MirrorStragglerSessions (a mirror member that
+//     finishes after the transaction its upload ran in still reaches the
+//     replica index, #2068, also when it keeps an upload session as the
+//     object stores do, #2069), Repos, Items, ItemCreate, ColonPaths,
 //     ItemProperties, RepositoryRoot, ItemStats, ItemSearch, ItemsByFullPath
 //     (a folder's descendants in full path byte order, the storage file
 //     list's, #1409),

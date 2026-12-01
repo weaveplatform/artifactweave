@@ -55,7 +55,7 @@
 //     concurrency, DefaultConcurrency when zero; the session.Store that keeps
 //     sessions between requests (the composition root passes
 //     session.InUploads under "azure:<tier>", such as "azure:blob", or
-//     "azure:<tier>.<member>" for a mirror member); Presign, which the
+//     mirror.MemberSessions for a mirror member); Presign, which the
 //     composition root sets from CanSign; a cdn.FrontDoor, with which a store
 //     that signs also signs CDN URLs; and the clock CDN windows are cut from.
 //   - What platform/blob's Store and Upload take: upload options, the bytes

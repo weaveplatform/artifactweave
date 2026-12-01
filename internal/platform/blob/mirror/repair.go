@@ -308,6 +308,9 @@ func (s *Store) copyFrom(ctx context.Context, src, dst *member, want blob.Digest
 		want.MD5 = info.Digests.MD5
 	}
 	start = s.now()
+	// The copy is one upload of its own, so its member session lives only
+	// for this call.
+	ctx = newHeld().with(ctx)
 	up, err := dst.Store.BeginUpload(ctx, blob.WithExpectedSHA256(want.SHA256))
 	if err == nil {
 		if _, err = up.Append(ctx, rc); err == nil {

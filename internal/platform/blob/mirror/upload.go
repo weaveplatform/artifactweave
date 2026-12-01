@@ -3,6 +3,7 @@ package mirror
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -38,6 +39,9 @@ type target struct {
 	Upload string `json:"upload,omitempty"`
 	State  string `json:"state"`
 	Error  string `json:"error,omitempty"`
+	// Session is the member's own upload session while it is active, when
+	// its store keeps it in MemberSessions.
+	Session json.RawMessage `json:"session,omitempty"`
 }
 
 type digests struct {
@@ -52,6 +56,10 @@ type upload struct {
 	ss *session.Session[mirrorState]
 	// children holds the member upload of every active target.
 	children map[string]blob.Upload
+	// held keeps the members' own sessions (MemberSessions) for as long as
+	// this upload runs, stragglers included; save writes them with the
+	// mirror's session.
+	held *held
 }
 
 // BeginUpload starts a session on the members placement chooses.
@@ -60,7 +68,8 @@ func (s *Store) BeginUpload(ctx context.Context, opts ...blob.UploadOption) (blo
 	if err != nil {
 		return nil, fmt.Errorf("blob/mirror: %w", err)
 	}
-	u := &upload{s: s, ss: ss, children: map[string]blob.Upload{}}
+	u := &upload{s: s, ss: ss, children: map[string]blob.Upload{}, held: newHeld()}
+	ctx = u.held.with(ctx)
 	targets, deferred := s.place()
 	ups, errs := parallel(len(targets), func(i int) (blob.Upload, error) {
 		start := s.now()
@@ -89,9 +98,9 @@ func (s *Store) BeginUpload(ctx context.Context, opts ...blob.UploadOption) (blo
 		return nil, fmt.Errorf("%w: %d of %d members began the upload: %w",
 			ErrQuorum, len(u.children), s.quorum, errors.Join(failures...))
 	}
-	if err := ss.Save(ctx); err != nil {
+	if err := u.save(ctx); err != nil {
 		_ = u.abortChildren(ctx)
-		return nil, fmt.Errorf("blob/mirror: %w", err)
+		return nil, err
 	}
 	return u, nil
 }
@@ -103,8 +112,14 @@ func (s *Store) ResumeUpload(ctx context.Context, id string) (blob.Upload, error
 	if err != nil {
 		return nil, fmt.Errorf("blob/mirror: %w", err)
 	}
-	u := &upload{s: s, ss: ss, children: map[string]blob.Upload{}}
+	u := &upload{s: s, ss: ss, children: map[string]blob.Upload{}, held: newHeld()}
+	ctx = u.held.with(ctx)
 	active := u.indexes(targetActive)
+	for _, i := range active {
+		if t := ss.Data.Targets[i]; t.Session != nil {
+			u.held.put(t.Upload, t.Session)
+		}
+	}
 	ups, errs := parallel(len(active), func(j int) (blob.Upload, error) {
 		t := ss.Data.Targets[active[j]]
 		m := s.byName[t.Member]
@@ -131,8 +146,8 @@ func (s *Store) ResumeUpload(ctx context.Context, id string) (blob.Upload, error
 		}
 	}
 	if changed {
-		if err := ss.Save(ctx); err != nil {
-			return nil, fmt.Errorf("blob/mirror: %w", err)
+		if err := u.save(ctx); err != nil {
+			return nil, err
 		}
 	}
 	return u, nil
@@ -180,6 +195,7 @@ func (u *upload) Append(ctx context.Context, r io.Reader) (int64, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, fmt.Errorf("blob/mirror: append: %w", err)
 	}
+	ctx = u.held.with(ctx)
 	if err := u.ss.Live(ctx); err != nil {
 		return 0, fmt.Errorf("blob/mirror: %w", err)
 	}
@@ -246,7 +262,16 @@ func (u *upload) fanOut(ctx context.Context, chunk []byte) error {
 	return nil
 }
 
+// save saves the mirror's session with the session of every active member
+// that keeps its own in MemberSessions.
 func (u *upload) save(ctx context.Context) error {
+	for i := range u.ss.Data.Targets {
+		t := &u.ss.Data.Targets[i]
+		t.Session = nil
+		if t.State == targetActive {
+			t.Session = u.held.state(t.Upload)
+		}
+	}
 	if err := u.ss.Save(ctx); err != nil {
 		return fmt.Errorf("blob/mirror: %w", err)
 	}
@@ -284,6 +309,9 @@ func (u *upload) Commit(ctx context.Context, want blob.Digests) (blob.Info, erro
 	if err := blob.ValidateDigests(want); err != nil {
 		return blob.Info{}, err //nolint:wrapcheck // already a blob sentinel
 	}
+	// The member commits keep held through the context, including those
+	// still running after this returns (issue 2069).
+	ctx = u.held.with(ctx)
 	if err := u.ss.Live(ctx); err != nil {
 		return blob.Info{}, fmt.Errorf("blob/mirror: %w", err)
 	}
@@ -551,6 +579,7 @@ func (s *Store) finishStragglers(
 
 // Abort aborts every active member's upload and forgets the session.
 func (u *upload) Abort(ctx context.Context) error {
+	ctx = u.held.with(ctx)
 	err := u.abortChildren(ctx)
 	if ferr := u.ss.Forget(ctx); ferr != nil {
 		err = errors.Join(err, fmt.Errorf("blob/mirror: %w", ferr))

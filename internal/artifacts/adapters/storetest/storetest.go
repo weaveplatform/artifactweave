@@ -13,7 +13,7 @@ type Factory func(t *testing.T) port.Store
 // Run runs the artifacts contract on stores from newStore, one subtest per
 // concern, each on a store of its own: Blobs, ColdBlobs, BlobDeletion,
 // ColdBlobDeletion, BlobTiersSeparate, Replicas, ReplicaTiersSeparate,
-// MirrorStragglerPresent, MirrorStragglerFailed, Repos,
+// MirrorStragglerPresent, MirrorStragglerFailed, MirrorStragglerSessions, Repos,
 // Items, ItemCreate, ColonPaths, ItemProperties, RepositoryRoot, ItemStats,
 // ItemSearch, ItemsByFullPath, LongPropertyValues, LongPropertyKeys, Trash,
 // TrashByPath, Packages,

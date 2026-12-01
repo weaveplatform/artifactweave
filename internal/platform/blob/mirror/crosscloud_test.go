@@ -202,8 +202,9 @@ type rig struct {
 }
 
 // mirror builds a mirror on a fresh bucket or container in every cloud, with
-// every session, replica record, blob row and lease in one in-memory
-// metadata store, as one server's database would hold them.
+// the mirror's sessions (each holding its members' own, as the server keeps
+// them), replica records, blob rows and leases in one in-memory metadata
+// store, as one server's database would hold them.
 func (c *clouds) mirror(t *testing.T) *rig {
 	t.Helper()
 	ctx := context.Background()
@@ -218,7 +219,7 @@ func (c *clouds) mirror(t *testing.T) *rig {
 	}
 	s3st, err := s3.New(c.s3, s3.Options{
 		Bucket: name, Prefix: "art", PartSize: s3Part, Presign: c.presign,
-		Sessions: session.InUploads(r.db.Uploads(), "s3:aws"),
+		Sessions: mirror.MemberSessions(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +237,7 @@ func (c *clouds) mirror(t *testing.T) *rig {
 	}
 	gcsst, err := gcs.New(gapi, gcs.Options{
 		Prefix: "art", PartSize: gcsPart, Presign: true,
-		Sessions: session.InUploads(r.db.Uploads(), "gcs:gcp"),
+		Sessions: mirror.MemberSessions(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -258,7 +259,7 @@ func (c *clouds) mirror(t *testing.T) *rig {
 	}
 	azst, err := azure.New(aapi, azure.Options{
 		Prefix: "art", PartSize: azurePart, CopyRangeSize: 300 << 10, Concurrency: 4,
-		Sessions: session.InUploads(r.db.Uploads(), "azure:az"), Presign: true,
+		Sessions: mirror.MemberSessions(), Presign: true,
 	})
 	if err != nil {
 		t.Fatal(err)
