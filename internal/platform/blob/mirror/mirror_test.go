@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -368,6 +370,43 @@ func TestUnitWaitIdle(t *testing.T) {
 		}
 		if got := states(t, r, sha)["m2"]; got != mirror.ReplicaPresent {
 			t.Fatalf("WaitIdle returned before the straggler was recorded: %v", got)
+		}
+	})
+}
+
+// refusingReplicas refuses to record m2 present.
+type refusingReplicas struct{ replicaIndex }
+
+func (r refusingReplicas) Put(ctx context.Context, v mirror.BlobReplica) error {
+	if v.Member == "m2" && v.State == mirror.ReplicaPresent {
+		return errors.New("replica index unavailable")
+	}
+	return r.replicaIndex.Put(ctx, v) //nolint:wrapcheck // test double
+}
+
+// TestUnitStragglerRecordFailureIsLogged: a straggler whose record cannot be
+// written stays pending, and the mirror logs why rather than dropping the
+// error (issue 2068).
+func TestUnitStragglerRecordFailureIsLogged(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, ms := fakes(3, false)
+		var logged bytes.Buffer
+		s, r := newMirror(t, ms, func(o *mirror.Options) {
+			o.Replicas = refusingReplicas{o.Replicas.(replicaIndex)}
+			o.Log = slog.New(slog.NewTextHandler(&logged, nil))
+		})
+		f[2].slow("commit", 10*time.Second)
+		sha := put(t, s, blobtest.Content(16, 64)).Digests.SHA256
+		if err := s.WaitIdle(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := states(t, r, sha)["m2"]; got != mirror.ReplicaPending {
+			t.Fatalf("a straggler whose record failed must stay pending: %v", got)
+		}
+		for _, want := range []string{"level=WARN", "member=m2", "state=present", "replica index unavailable"} {
+			if !strings.Contains(logged.String(), want) {
+				t.Fatalf("the failed record is not logged with %q: %s", want, logged.String())
+			}
 		}
 	})
 }

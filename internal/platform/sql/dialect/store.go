@@ -50,6 +50,10 @@ func NewWithMiddleware(db *sql.DB, d Dialect, keys *crypt.Keyring, middleware pl
 
 type middlewareKey struct{ store *Store }
 
+// TransactionScoped lets platformtx.WithoutTx hide the root's middleware
+// marker with the transaction it admitted.
+func (middlewareKey) TransactionScoped() {}
+
 // DB returns the pool, for tests and the migrate command.
 func (s *Store) DB() *sql.DB { return s.db }
 

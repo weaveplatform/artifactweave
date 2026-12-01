@@ -25,6 +25,7 @@ func runReplicas(t *testing.T, newStore Factory) {
 		_, err := s.ColdReplicas().Get(ctx, replica(1, "aws", "", 0).SHA256, "aws")
 		storekit.WantErr(t, err, kernel.ErrNotFound)
 	})
+	runMirrorStragglers(t, newStore)
 }
 
 // replica builds the record of fixture blob i on member, updated at minute m.
