@@ -150,8 +150,11 @@ func (s *Service) Rotate(ctx context.Context) error {
 }
 
 func (s *Service) rotate(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.rotateMu.Lock()
+	defer s.rotateMu.Unlock()
+	// Retire what this instance verifies with now: a key another instance
+	// created since the last reload is not retired, as before (#2061).
+	public := s.current().public
 	until, err := s.latestExpiry(ctx)
 	if err != nil {
 		return err
@@ -163,7 +166,7 @@ func (s *Service) rotate(ctx context.Context) error {
 	if state.Retired == nil {
 		state.Retired = map[string]time.Time{}
 	}
-	for kid := range s.keys.public {
+	for kid := range public {
 		if _, retired := state.Retired[kid]; !retired {
 			state.Retired[kid] = until
 		}

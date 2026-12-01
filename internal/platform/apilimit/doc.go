@@ -117,8 +117,8 @@
 //
 // The tests build their services over the platform's in-memory store, whose
 // budgets are ProcessBudgets. The platform's request budget contract (the
-// RequestBudgets, RequestBudgetBesideWriter and RequestBudgetBoundedPruning
-// subtests of platform/store/storetest) runs on
+// RequestBudgets, RequestBudgetBesideWriter, RequestBudgetUnderLoad and
+// RequestBudgetBoundedPruning subtests of platform/store/storetest) runs on
 // the platform's in-memory and SQLite stores and on the metadata store's
 // in-memory, SQLite and PostgreSQL stores, the router's request limit tests
 // (app/limits_test.go) run against this package.

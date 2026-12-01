@@ -36,7 +36,7 @@
 //
 // # Outputs
 //
-//   - Store and New. The unit of work: Tx, Detached, AfterCommit and InTx. Statements:
+//   - Store and New. The unit of work: Tx, AfterCommit and InTx. Statements:
 //     Q, Exec, ExecOne, InsertID, Exists, Rows, Wrap and LockClause. Wrap
 //     marks a driver error that is no verdict and no ended context as
 //     kernel.ErrStore, the store's own failure, and keeps its text
@@ -63,11 +63,6 @@
 //     work after binding and before finalizers. A configured store refuses a
 //     join whose root used another uninstrumented wrapper of its pool, so
 //     transaction-wide publication invariants cannot be silently bypassed.
-//   - Detached runs a root transaction of its own that joins nothing the
-//     context carries and runs no middleware, for bookkeeping that must
-//     neither wait for the caller's guards nor roll back with its work: the
-//     PostgreSQL request budget charge (issue 2045). A Tx inside it on a
-//     configured store is refused with platformtx.ErrMiddleware.
 //   - The unit of work is keyed to one *sql.DB. A context carries at most one
 //     transaction, and only stores over its pool join it, so every module
 //     store is built over the same Store: a store over another pool writes
@@ -167,8 +162,10 @@
 // module registers its sealed columns (issue 993). Each module registers its
 // own migration stream, which replaces the global history, and the migrator
 // records the streams by module and refuses an older history (issue 994).
-// Detached lets the request budget charge leave the root middleware (issue
-// 2045).
+// Detached let the request budget charge leave the root middleware (issue
+// 2045), until the charge became one statement on the pool (issue 2060),
+// which removed it. LoadMigrations keeps a $$-quoted function body whole
+// (issue 2060).
 //
 // # Testing
 //
@@ -184,9 +181,6 @@
 //   - TestAccTxDroppedInnerErrorFailsOuter covers the nested case that the
 //     contract suite leaves out, and TestAccTxJoinsTheTransactionOfItsPool
 //     the pool the unit of work is keyed to.
-//     TestAccDetachedLeavesCallerTransactionAndMiddleware: Detached commits
-//     apart from the caller's rollback, without the middleware, and refuses
-//     a Tx inside it.
 //   - TestAccMigratorStopsAtAFailingStep,
 //     TestAccMigratorRecordsEachStepInItsTransaction,
 //     TestAccMigratorReportsAnUnreadableVersionTable,

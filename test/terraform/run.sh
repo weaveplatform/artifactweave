@@ -151,8 +151,12 @@ platform="$(go env GOOS)_$(go env GOARCH)"
 # The zip has one source (#1341). JFrog publishes its providers only as
 # GitHub release assets, and the download APIs of registry.terraform.io and
 # registry.opentofu.org both point at that same asset, so no second host
-# serves the bytes. When GitHub is down the job fails, which the maintainer
-# accepts (#1322).
+# serves the bytes. That one source is retried on any failure instead
+# (#2063), through fetch-pinned.sh, since GitHub answers a passing fault with
+# codes such as 618 that a plain curl --retry passes over. When GitHub stays
+# down the job fails, which the maintainer accepts (#1322). The zip lands
+# under its own name only once its digest checks, so a run cut short never
+# leaves a partial zip that the next run would take as fetched.
 mirror_provider() {
 	local name=$1 version=$2 sum dir zip
 	sum=$(provider_sha256 "$name" "$platform")
@@ -161,9 +165,8 @@ mirror_provider() {
 	zip="terraform-provider-${name}_${version}_${platform}.zip"
 	mkdir -p "$dir"
 	if [ ! -f "$dir/$zip" ]; then
-		curl -fsSL -o "$dir/$zip.part" \
-			"https://github.com/jfrog/terraform-provider-${name}/releases/download/v${version}/${zip}"
-		echo "$sum  $dir/$zip.part" | (sha256sum -c - 2>/dev/null || shasum -a 256 -c -) >/dev/null
+		"$root/test/acceptance/clients/fetch-pinned.sh" "$sum" "$dir/$zip.part" \
+			"https://github.com/jfrog/terraform-provider-${name}/releases/download/v${version}/${zip}" >/dev/null
 		mv "$dir/$zip.part" "$dir/$zip"
 	fi
 }

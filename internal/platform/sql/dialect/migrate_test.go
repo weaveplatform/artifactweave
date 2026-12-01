@@ -42,13 +42,15 @@ func wantMigrationError(t *testing.T, call string, err error, prefix string) {
 
 // Only NNNN_name.sql files at the top of the directory are migrations, and
 // they sort by version, not by name. Comment and blank lines are dropped, a
-// statement ends at a semicolon that ends a line, and the last statement of a
-// section may leave it out.
+// statement ends at a semicolon that ends a line outside a $$-quoted body,
+// and the last statement of a section may leave it out.
 func TestUnitLoadMigrationsReadsSections(t *testing.T) {
 	got, err := dialect.LoadMigrations(fstest.MapFS{
 		"0010_b.sql": file("-- before any section\n-- +up\nCREATE TABLE b (\n\tx INTEGER\n);\n\n" +
 			"-- a comment\nINSERT INTO b (x) VALUES (1)\n-- +down\nDROP TABLE b;\n"),
-		"2_a.sql":        file("-- +up\nCREATE TABLE a (x INTEGER);\n"),
+		"2_a.sql": file("-- +up\nCREATE TABLE a (x INTEGER);\n"),
+		"0011_f.sql": file("-- +up\nCREATE FUNCTION f() RETURNS INTEGER LANGUAGE plpgsql AS $$\nBEGIN\n" +
+			"\tRETURN 1;\nEND\n$$;\nSELECT f();\n"),
 		"README.md":      file("not a migration"),
 		"old/0001_z.sql": file("-- +up\nSELECT 1;\n"),
 	})
@@ -61,6 +63,13 @@ func TestUnitLoadMigrationsReadsSections(t *testing.T) {
 			Version: 10, Name: "b",
 			Up:   []string{"CREATE TABLE b (\n\tx INTEGER\n)", "INSERT INTO b (x) VALUES (1)"},
 			Down: []string{"DROP TABLE b"},
+		},
+		{
+			Version: 11, Name: "f",
+			Up: []string{
+				"CREATE FUNCTION f() RETURNS INTEGER LANGUAGE plpgsql AS $$\nBEGIN\n\tRETURN 1;\nEND\n$$",
+				"SELECT f()",
+			},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
