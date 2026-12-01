@@ -9,6 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl libgtk-3-0 libxtst6 \
     && rm -rf /var/lib/apt/lists/*
 
+# download.jetbrains.com is the archives' one source, so fetch-pinned goes
+# through it in spaced rounds, which outlast a passing fault (#2110).
+COPY fetch-pinned.sh /usr/local/bin/fetch-pinned
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
       amd64) archive=idea-2026.2.4.tar.gz; \
@@ -17,8 +20,7 @@ RUN case "$TARGETARCH" in \
         sha256=158b97dfbc3a88075fa14fcf5f9f2c17b339f4527e4245b3a33caf18050c2ae2 ;; \
       *) exit 1 ;; \
     esac \
-    && curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 15 "https://download.jetbrains.com/idea/$archive" -o /tmp/idea.tar.gz \
-    && echo "$sha256  /tmp/idea.tar.gz" | sha256sum -c - \
+    && FETCH_PINNED_ROUNDS=3 fetch-pinned "$sha256" /tmp/idea.tar.gz "https://download.jetbrains.com/idea/$archive" \
     && mkdir -p /opt/idea \
     && tar -xzf /tmp/idea.tar.gz -C /opt/idea --strip-components=1 \
     && rm /tmp/idea.tar.gz
