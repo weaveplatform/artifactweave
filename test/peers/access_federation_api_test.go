@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/test/peers"
 )
 
@@ -25,8 +26,9 @@ const accessFeds = "/access/api/v1/system/federation"
 // REST operations alone, across two instances paired for
 // access-federation: A validates and registers B by its Access URL, and
 // users, groups, permissions, tokens and projects made on A arrive on B; a
-// full broadcast answers 304 once B is current, and starts (204 or 202) for a
-// target paused by a partition, which then has what it missed; and
+// full broadcast answers 304 once B is current; a target paused by a
+// partition stays paused after the heal until a full broadcast asks it
+// (204, or 202 while it cannot be reached), and then has what it missed; and
 // force_override, given at registration and never answered, makes the
 // registration's broadcast replace B's own entity of the same name.
 func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
@@ -34,6 +36,7 @@ func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
 	w := &accessWorld{t: t, c: c, a: c.Instances[0], b: c.Instances[1]}
 	bURL := w.b.URL + "/access"
 	bID := w.b.Identity(t).InstanceID
+	w.aid = w.a.Identity(t).InstanceID
 
 	// Before pairing, B is no peer of A's.
 	w.must(w.a, http.MethodPost, accessFeds+"/validate_server", `{"url":"`+bURL+`"}`, http.StatusBadRequest)
@@ -89,13 +92,20 @@ func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
 	if !strings.Contains(patched, `"exclude_patterns":["p9*"]`) {
 		t.Errorf("patched: %s", patched)
 	}
-	eventually(t, w.a, "the new selection's broadcast sent", func() (bool, string) {
+	// The new selection is not current until B takes its snapshot.
+	eventually(t, w.a, "the new selection's snapshot taken", func() (bool, string) {
 		got := broadcast()
 		return got == http.StatusNotModified, http.StatusText(got)
 	})
+	// A broadcast answered 204 while waiting asked B for one more snapshot;
+	// once B has taken it, nothing but a full broadcast resumes a pause.
+	eventually(t, w.b, "B's snapshots of A's access stream taken", func() (bool, string) {
+		return !w.b.Queued(t, streamsync.FullSyncKind, w.aid+" "+model.AccessStream), "queued"
+	})
 
-	// B cut off beyond the stale window is paused; a full broadcast asks
-	// it at once (204) and it gets what it missed.
+	// B cut off beyond the stale window is paused and stays paused once the
+	// partition heals; a full broadcast then asks it (204, or 202 if B
+	// cannot be reached yet) and it gets what it missed.
 	targets := w.a.AccessFederation(t)
 	paused := func() bool {
 		tg, err := targets.Get(t.Context(), "b")
@@ -110,9 +120,12 @@ func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
 	eventually(t, w.a, "target b paused", func() (bool, string) { return paused(), "active" })
 	c.Heal(0, 1)
 	awaitPeer(t, w.a, bID, "ONLINE", hasStatus(model.PeerOnline))
-	// 204 when this request asks B; 202 when the engine's own resync after
-	// the heal got there first and delivery is still in flight, which the
-	// scenario cannot order. Either way B ends with what it missed.
+	if !paused() {
+		t.Fatal("target b resumed without a full broadcast")
+	}
+	if got := status(t, w.b, "/access/api/v2/groups/late"); got != http.StatusNotFound {
+		t.Fatalf("paused B received A's change: %d", got)
+	}
 	if got := broadcast(); got != http.StatusNoContent && got != http.StatusAccepted {
 		t.Fatalf("full broadcast to the paused target: %d, want 204 or 202", got)
 	}

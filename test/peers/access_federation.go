@@ -1,10 +1,13 @@
 package peers
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // AccessFederation is the instance's Access Federation target service over
@@ -15,6 +18,20 @@ import (
 func (in *Instance) AccessFederation(t testing.TB) *accessfed.Targets {
 	t.Helper()
 	return &accessfed.Targets{Store: in.openStore(t)}
+}
+
+// Queued reports whether the instance holds work of kind and key that is
+// still to run, pending or leased; parked or finished work is not.
+func (in *Instance) Queued(t testing.TB, kind, key string) bool {
+	t.Helper()
+	it, err := in.openStore(t).WorkQueue().Get(t.Context(), kind, key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return false
+	case err != nil:
+		t.Fatal(err)
+	}
+	return it.State != work.WorkParked
 }
 
 // AccessStreamHead is the last sequence the instance appended to its access

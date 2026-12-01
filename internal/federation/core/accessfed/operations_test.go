@@ -72,7 +72,26 @@ func TestUnitAccessTargetsPatch(t *testing.T) {
 	if _, err := src.store.WorkQueue().Get(ctx, accessfed.BroadcastKind, "dr"); err != nil {
 		t.Errorf("a new selection queued no broadcast: %v", err)
 	}
+	// Until the target takes the new selection's snapshot it is not
+	// current, even once the queued request is sent and accepted.
+	if !src.target("dr").BroadcastAt.IsZero() {
+		t.Error("the old selection's broadcast still counts")
+	}
+	if out, err := src.targets.Broadcast(ctx, "dr"); err != nil || out != accessfed.BroadcastQueued {
+		t.Errorf("broadcast before the new snapshot = %v, %v; want queued", out, err)
+	}
 	w.settle(t)
+	if src.target("dr").BroadcastAt.IsZero() {
+		t.Error("the new selection's snapshot was not recorded")
+	}
+	if out, err := src.targets.Broadcast(ctx, "dr"); err != nil || out != accessfed.BroadcastCurrent {
+		t.Errorf("broadcast after the new snapshot = %v, %v; want current", out, err)
+	}
+	// A patch that changes nothing in the selection keeps the broadcast.
+	same := groups
+	if got, err := src.targets.Patch(ctx, "dr", accessfed.Patch{Entities: &same}); err != nil || got.BroadcastAt.IsZero() {
+		t.Errorf("an unchanged selection = %+v, %v", got, err)
+	}
 
 	off, none := false, model.PatternFilter{}
 	if got, err = src.targets.Patch(ctx, "dr", accessfed.Patch{Active: &off, GroupFilters: &none}); err != nil ||

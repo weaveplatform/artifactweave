@@ -61,7 +61,8 @@ receives, and `force_override` makes every full broadcast to that target, the fi
 registration included, replace conflicting local entities; events never override.
 `full_broadcast` answers 202 when it queues a snapshot behind delivery already in flight,
 204 when it sends the snapshot, and 304 when the target's cursor already acknowledges the
-source's head or, 7.x's "not eligible", when the target is inactive or selects no entity
+source's head and it has taken a snapshot of its current selection (a change of entities,
+filters or override needs a new one) or, 7.x's "not eligible", when the target is inactive or selects no entity
 type; `validate_server` checks reachability and pairing (204). A target is registered,
 validated and reported by its peer's Access URL, `<base>/access`; the bare base URL is
 accepted for the same peer. `force_override` is set at registration and never answered;

@@ -194,9 +194,11 @@ func (s Targets) Register(ctx context.Context, t model.AccessFederationTarget) (
 
 // Update replaces what t.Name's target selects, whether it is active and
 // its force_override. The peer cannot change (kernel.ErrInvalid); the
-// pause and broadcast fields stay as they are. A change of selection or
-// override on an active target queues a full broadcast, so the target gets
-// what it newly selects; entities it no longer selects stay on it.
+// pause stays as it is. A change of selection or override clears the last
+// broadcast, so the target is not current until it takes the new
+// selection's snapshot, and on an active target queues a full broadcast,
+// so the target gets what it newly selects; entities it no longer selects
+// stay on it.
 // Reactivation sends what the target missed from its position.
 // kernel.ErrNotFound when there is no such target.
 func (s Targets) Update(ctx context.Context, t model.AccessFederationTarget) (model.AccessFederationTarget, error) {
@@ -224,6 +226,12 @@ func (s Targets) update(ctx context.Context, cur, t model.AccessFederationTarget
 		return model.AccessFederationTarget{}, fmt.Errorf("a target's peer cannot change: %w", kernel.ErrInvalid)
 	}
 	t.Created, t.PausedAt, t.BroadcastAt = cur.Created, cur.PausedAt, cur.BroadcastAt
+	if !sameSelection(cur, t) {
+		// The last broadcast was of the old selection. Kept, a full
+		// broadcast would answer current as soon as the target accepted
+		// the new one's request, before it took that snapshot.
+		t.BroadcastAt = time.Time{}
+	}
 	if err := s.Store.Platform().PutAccessTarget(ctx, t); err != nil {
 		return model.AccessFederationTarget{}, fmt.Errorf("update access federation target %s: %w", t.Name, err)
 	}
