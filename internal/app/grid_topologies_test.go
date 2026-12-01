@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -213,6 +214,42 @@ func testGridTopologies(t *testing.T, backend string) {
 	if status, body := call(http.MethodGet, "/artifactory/api/repositories/fed-eu", ""); status != http.StatusOK ||
 		!strings.Contains(body, `"gridTopologyId":"eu-grid"`) {
 		t.Errorf("linked repository read: %d %s", status, body)
+	}
+
+	// Its members are the topology's sites other than this instance (#2012),
+	// and follow a site's removal.
+	members := func(want ...string) {
+		t.Helper()
+		status, body := call(http.MethodGet, "/artifactory/api/repositories/fed-eu", "")
+		var got struct {
+			Members []struct {
+				URL string `json:"url"`
+			} `json:"members"`
+		}
+		if status != http.StatusOK || json.Unmarshal([]byte(body), &got) != nil {
+			t.Fatalf("read fed-eu: %d %s", status, body)
+		}
+		urls := make([]string, 0, len(got.Members))
+		for _, m := range got.Members {
+			urls = append(urls, m.URL)
+		}
+		if !slices.Equal(urls, want) {
+			t.Errorf("fed-eu members %v, want %v", urls, want)
+		}
+	}
+	self := "https://local.example/artifactory/fed-eu"
+	members("https://berlin.example/artifactory/fed-eu", "https://dublin.example/artifactory/fed-eu", self)
+	topology(http.MethodPatch, "/grid/api/v1/topology/eu-grid",
+		`{"sites":[{"site_name":"Berlin"},{"site_name":"`+local+`"}]}`, http.StatusOK)
+	members("https://berlin.example/artifactory/fed-eu", self)
+
+	// A link to no topology is refused on any class.
+	for _, rclass := range []string{"federated", "local"} {
+		if status, body := call(http.MethodPut, "/artifactory/api/repositories/"+rclass+"-nowhere",
+			`{"rclass":"`+rclass+`","packageType":"generic","gridTopologyId":"nowhere"}`); status != http.StatusBadRequest ||
+			!strings.Contains(body, "Grid topology 'nowhere' does not exist") {
+			t.Errorf("%s linking an unknown topology: %d %s", rclass, status, body)
+		}
 	}
 	if status, body := call(http.MethodDelete, "/grid/api/v1/topology/eu-grid", ""); status != http.StatusConflict ||
 		!strings.Contains(body, "fed-eu") {

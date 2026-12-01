@@ -11,8 +11,10 @@
 // The peer records, whose last signed exchange and protocol version give
 // each peer its status (decision 0025, "JPD means peer"), this instance's
 // identity and pairing base URL, the pairing service's stale window, the
-// administrator check, the stored topologies, and the repositories that
-// link a topology (Linked, read by the module through artifacts/api).
+// administrator check, the stored topologies, the repositories that link a
+// topology (Linked, read by the module through artifacts/api), and Follow,
+// which gives those repositories the sites of an updated topology as
+// members.
 //
 // # Outputs
 //
@@ -35,7 +37,9 @@
 // operations to an administrator with the 7.x name, key and site rules
 // (Key derives a key), one topology at most, Pending Removal for a forced
 // removal of a disconnected site until a later update finds it reachable,
-// and no delete while a repository links the topology. A refusal is an
+// linked federated repositories following each update's sites in its
+// transaction (Follow), and no delete while a repository links the
+// topology. A refusal is an
 // *Error whose Kind is kernel.ErrInvalid (with a Detail per failing site),
 // kernel.ErrNotFound or kernel.ErrConflict.
 //
@@ -67,6 +71,7 @@
 //
 // The JPD view is implemented by P14 TOPO-01 (#2005), the follower reads
 // by TOPO-02 (#2008), pfed federations by TOPO-03 (#2009), as
-// configuration only until P27, and Grid topologies by TOPO-04 (#2010).
-// Monitoring remains with TOPO-05.
+// configuration only until P27, Grid topologies by TOPO-04 (#2010) and the
+// members of topology-linked repositories by TOPO-06 (#2012). Monitoring
+// remains with TOPO-05.
 package topology
