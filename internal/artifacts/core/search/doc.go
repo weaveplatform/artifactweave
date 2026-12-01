@@ -7,13 +7,19 @@
 // aql.Query, so the searches compile to each store's dialect as AQL does.
 // For those three layout searches it also discovers what the remote
 // repositories' upstreams hold beyond their caches (UpstreamSearch), from
-// authoritative Maven metadata or bounded folder listings.
+// authoritative Maven metadata or bounded folder listings. It also holds the
+// find path of POST /api/search/aql (AQLFind), which release bundle queries
+// share (BundleQuery).
 //
 // # Role
 //
 // artifacts module, core layer: the GET searches' query building, scoping,
 // paging, permission filtering and layout and version search, and the
-// upstream search of the layout searches. The HTTP adapter keeps parameter
+// upstream search of the layout searches, and the AQL find path: repository
+// resolution, the non-admin restrictions, the scan factor, the cap and the
+// read and pattern filter. The AQL handler keeps the anonymous refusal,
+// parsing of the body, the actions, the virtual repositories, nesting and
+// rendering. The HTTP adapter keeps parameter
 // binding, response rendering, the caller's access, the error labels'
 // logging and the upstream search's route and disclosure policy; it hands
 // this package what it knows through Access, Upstream, Routes,
@@ -45,6 +51,16 @@
 //   - UpstreamSearch, from NewUpstreamSearch: the upstreams' files (Gavc)
 //     and versions (Versions), and Revalidate, the fence before the search
 //     answers.
+//   - AQLFind, whose Scope resolves and restricts an AQL items query and
+//     whose Find runs it, returning AQLFound (the rows, the repositories,
+//     whether the cap trimmed them) or an AQLFindError naming the step;
+//     ReadableHits, the read and pattern filter, which the AQL actions and
+//     nesting share; AQLMessage, the client text of a parse error.
+//   - BundleQuery, whose Files resolves a release bundle's items.find text
+//     into the files the caller may read, by repository and path, with
+//     every property, refusing every other form, the cap and the timeout
+//     with errors wrapping kernel.ErrInvalid or context.DeadlineExceeded.
+//     The module's BundleQueries binding (artifacts/api) is over it.
 //   - RepoConfigs, the repositories by key, which the AQL handlers read too,
 //     and InvalidSearchMetadata, the 502 that the adapter's routes answer
 //     too.
@@ -96,10 +112,18 @@
 // Implemented P5 (the GET searches, their limits and the layout searches)
 // and P9 (the upstream search, #213), as the server root's search handlers.
 // Added in P9d, which cut the logic out of the handlers into this package.
+// P15 RB-02 (#2082) moved the AQL find path here (AQLFind) and added
+// BundleQuery; the endpoint's answers did not change.
 //
 // # Testing
 //
-// TestAccUnder checks the path narrowing of the layout searches. The search
+// TestAccUnder checks the path narrowing of the layout searches. The
+// TestUnitBundleQuery*, TestUnitAQLFind* and TestUnitReadableHits tests run
+// the find path and bundle queries over the in-memory store: administrator,
+// permitted, denied, patterns, folders, properties, cap, timeout, refused
+// forms, anonymous and each step's failure. TestAccBundleQueriesMatchAQL
+// (test/server/artifacts) compares Resolve with the endpoint on SQLite and
+// PostgreSQL. The search
 // suites under test/server/artifacts drive the searches over HTTP, through
 // the adapter and this package: the store and layout failures whose labels
 // SearchRun.Internal carries, and the upstream searches against fake
