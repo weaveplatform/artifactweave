@@ -51,16 +51,21 @@ func TestUnitOpenDBRejectsAMalformedDSN(t *testing.T) {
 }
 
 // OpenDB does not connect, so the pool's settings are read without a
-// server: the size through Stats, and the lifetime, which database/sql
-// exposes no getter for, from the pool's field. Observing the lifetime
-// instead needs a connection to recycle, which these tests do not start.
+// server: the size through Stats, and the idle count, lifetime and idle
+// time, which database/sql exposes no getters for, from the pool's fields.
+// Observing them instead needs connections to keep and recycle, which these
+// tests do not start. A zero idle count stores nothing, which database/sql
+// reads as its default of two; SetMaxIdleConns(0) would store -1, none.
 func TestUnitOpenDBSetsThePool(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		o    postgres.Options
 	}{
 		{"database/sql defaults", postgres.Options{}},
-		{"set", postgres.Options{MaxOpenConns: 8, ConnMaxLifetime: time.Minute}},
+		{"set", postgres.Options{
+			MaxOpenConns: 8, MaxIdleConns: 6, ConnMaxLifetime: time.Minute,
+			ConnMaxIdleTime: 30 * time.Second,
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			db, err := postgres.OpenDB("postgres://aw@127.0.0.1:1/aw?connect_timeout=2", c.o)
@@ -75,19 +80,26 @@ func TestUnitOpenDBSetsThePool(t *testing.T) {
 			if stats.OpenConnections != 0 {
 				t.Errorf("OpenDB opened %d connections, want none", stats.OpenConnections)
 			}
-			if got := maxLifetime(t, db); got != c.o.ConnMaxLifetime {
+			if got := poolField(t, db, "maxIdleCount"); got != int64(c.o.MaxIdleConns) {
+				t.Errorf("idle connections = %d, want %d", got, c.o.MaxIdleConns)
+			}
+			if got := time.Duration(poolField(t, db, "maxLifetime")); got != c.o.ConnMaxLifetime {
 				t.Errorf("connection lifetime = %v, want %v", got, c.o.ConnMaxLifetime)
+			}
+			if got := time.Duration(poolField(t, db, "maxIdleTime")); got != c.o.ConnMaxIdleTime {
+				t.Errorf("connection idle time = %v, want %v", got, c.o.ConnMaxIdleTime)
 			}
 		})
 	}
 }
 
-// maxLifetime reads the lifetime that SetConnMaxLifetime stored in db.
-func maxLifetime(t *testing.T, db *sql.DB) time.Duration {
+// poolField reads the integer or duration field name of db, where a
+// setter stored it.
+func poolField(t *testing.T, db *sql.DB, name string) int64 {
 	t.Helper()
-	f := reflect.ValueOf(db).Elem().FieldByName("maxLifetime")
-	if f.Kind() != reflect.Int64 {
-		t.Fatalf("sql.DB has no maxLifetime duration field (%v); read it another way", f.Kind())
+	f := reflect.ValueOf(db).Elem().FieldByName(name)
+	if f.Kind() != reflect.Int64 && f.Kind() != reflect.Int {
+		t.Fatalf("sql.DB has no integer field %s (%v); read it another way", name, f.Kind())
 	}
-	return time.Duration(f.Int())
+	return f.Int()
 }
