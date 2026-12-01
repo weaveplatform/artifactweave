@@ -2,7 +2,7 @@
   "schema": 1,
   "type": "sbt",
   "name": "sbt artifacts",
-  "client": "sbt 2.0.12; Eclipse Temurin 26",
+  "client": "sbt 2.0.12; Eclipse Temurin 27",
   "version_sources": [
     "test/acceptance/clients/sbt.Dockerfile"
   ],

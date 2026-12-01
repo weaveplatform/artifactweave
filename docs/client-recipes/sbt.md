@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **sbt 2.0.12; Eclipse Temurin 26**. Registered classes: **local, remote, virtual, federated**.
+Client: **sbt 2.0.12; Eclipse Temurin 27**. Registered classes: **local, remote, virtual, federated**.
 
 Endpoint: `${AW_URL}/artifactory/${AW_REPO}/`
 
