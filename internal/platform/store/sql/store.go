@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
 	"github.com/weaveplatform/artifactweave/internal/platform/store/sql/migrations"
@@ -15,13 +16,22 @@ import (
 type Store struct {
 	*dialect.Store
 	watches []configdoc.Watch
+	budgets apilimit.RequestBudgetStore
 }
 
 // New returns the platform's stores over db, which must hold the platform
 // stream's tables. Its config store calls watches as configdoc.Watch
-// describes.
+// describes. On SQLite, which one process opens (decision 0004), the
+// request budgets are counted in this process's memory; on PostgreSQL,
+// which replicas share, in the database.
 func New(db *dialect.Store, watches ...configdoc.Watch) *Store {
-	return &Store{Store: db, watches: slices.Clone(watches)}
+	s := &Store{Store: db, watches: slices.Clone(watches)}
+	if db.Dialect().Name == "sqlite" {
+		s.budgets = apilimit.NewProcessBudgets()
+	} else {
+		s.budgets = requestBudgets{s}
+	}
+	return s
 }
 
 // Module registers the platform with the SQL layer: its migration stream,

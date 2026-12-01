@@ -1,8 +1,9 @@
 // Package apilimit combines shared request budgets with bounded local work.
 //
 // Admission has two halves. Request budgets are fixed one-minute windows
-// counted in the metadata store, so replicas that share it share the rates,
-// and a request charges all of its budgets or none. Concurrency permits bound
+// counted through the metadata store, so replicas that share it share the
+// rates, and a request charges all of its budgets or none. A store that one
+// process opens counts them in that process's memory with ProcessBudgets. Concurrency permits bound
 // the work in one process, without a waiting queue: a request that finds no
 // free permit is refused at once.
 //
@@ -48,13 +49,20 @@
 //     boundary turns into rate limit headers; Scope; the sentinels ErrInvalid
 //     and ErrBusy.
 //   - The port: RequestBudgetStore, with RequestBudget, BudgetRequest and its
-//     Validate, BudgetBalance, BudgetDecision and ErrBudgetCapacity.
+//     Validate, BudgetBalance, BudgetDecision and ErrBudgetCapacity; and
+//     ProcessBudgets with NewProcessBudgets, the port in process memory,
+//     which the SQLite and in-memory stores return.
 //
 // # Invariants
 //
 //   - Backend errors never grant admission, and there is no per-process
 //     fallback: a budget store that fails or misses BudgetTimeout refuses the
-//     request.
+//     request. ProcessBudgets is not a fallback: a store returns it only when
+//     no other process can open the same metadata (SQLite, decision 0004, and
+//     the in-memory stores), so its counters are the only ones there are.
+//   - A charge is its own unit of work on every store: it waits for no
+//     transaction the caller holds, and the caller's rollback does not refund
+//     it (issue 2045).
 //   - A refusal charges none of the budgets, so a rejected request uses up no
 //     other principal's allowance.
 //   - Budget keys are SHA-256 digests of server-owned policy names and
@@ -82,6 +90,7 @@
 //     PLT (https://github.com/weaveplatform/artifactweave/issues/938).
 //   - https://github.com/weaveplatform/artifactweave/issues/890
 //   - https://github.com/weaveplatform/artifactweave/issues/987
+//   - https://github.com/weaveplatform/artifactweave/issues/2045
 //
 // # Status
 //
@@ -89,7 +98,9 @@
 // in v0.2.0, the P9c release: request budgets shared through the metadata
 // store, which declared the port; per-process and expensive permits without
 // a waiting queue; and the recovery reserve. Moved here in P9d: New takes
-// Store, and the port and its values are declared here.
+// Store, and the port and its values are declared here. Issue 2045:
+// ProcessBudgets, because charging SQLite's counters took its one writer on
+// every request and refused requests with 503 under load.
 //
 // # Testing
 //
@@ -104,9 +115,10 @@
 //   - recovery_test.go: TestUnitRecoveryReservedAllowance (two concurrent
 //     requests and sixty a minute, the window reset and a canceled context).
 //
-// The tests build their services over the platform's in-memory store. The
-// platform's request budget contract (the RequestBudgets and
-// RequestBudgetBoundedPruning subtests of platform/store/storetest) runs on
+// The tests build their services over the platform's in-memory store, whose
+// budgets are ProcessBudgets. The platform's request budget contract (the
+// RequestBudgets, RequestBudgetBesideWriter and RequestBudgetBoundedPruning
+// subtests of platform/store/storetest) runs on
 // the platform's in-memory and SQLite stores and on the metadata store's
 // in-memory, SQLite and PostgreSQL stores, the router's request limit tests
 // (app/limits_test.go) run against this package.

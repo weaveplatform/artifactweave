@@ -11,8 +11,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
 )
 
-// RequestBudgets returns the request budget store (decision 0043).
-func (s *Store) RequestBudgets() apilimit.RequestBudgetStore { return requestBudgets{s} }
+// RequestBudgets returns the request budget store (decision 0043): the
+// counters in this process's memory on SQLite, the request_budgets table on
+// PostgreSQL (New).
+func (s *Store) RequestBudgets() apilimit.RequestBudgetStore { return s.budgets }
 
 type (
 	requestBudgets struct{ s *Store }
@@ -31,7 +33,10 @@ func (b requestBudgets) Take(
 	if err := r.Validate(); err != nil {
 		return out, fmt.Errorf("request budget: %w", err)
 	}
-	err := b.s.Tx(ctx, func(ctx context.Context) error {
+	// Detached: a charge must not queue behind the project authority guard
+	// that every root transaction holds, nor be refunded by a caller's
+	// rollback. It touches only the budget tables, which nothing else locks.
+	err := b.s.Detached(ctx, func(ctx context.Context) error {
 		// One permanent guard serializes multi-counter admission and the table
 		// capacity check. No user-controlled lock rows or pending claims exist.
 		var guard int

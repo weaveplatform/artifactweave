@@ -83,3 +83,39 @@ func TestAccMiddlewareRejectsUninstrumentedRoot(t *testing.T) {
 		t.Fatal("uninstrumented publication committed", err, calls)
 	}
 }
+
+func TestAccDetachedLeavesCallerTransactionAndMiddleware(t *testing.T) {
+	db := openSQLite(t)
+	mustExec(t, db, itemsTable)
+	calls := 0
+	s := dialect.NewWithMiddleware(db, sqliteDialect, nil, func(ctx context.Context, next func(context.Context) error) error {
+		calls++
+		return next(ctx)
+	})
+	rollback := errors.New("the caller rolls back")
+	var nested error
+	err := s.Tx(t.Context(), func(ctx context.Context) error {
+		if err := s.Detached(ctx, func(ctx context.Context) error {
+			if !s.InTx(ctx) {
+				t.Error("detached work runs outside a transaction")
+			}
+			insert(ctx, t, s, "budget")
+			return nil
+		}); err != nil {
+			return err //nolint:wrapcheck // the test matches it as it is
+		}
+		nested = s.Detached(ctx, func(ctx context.Context) error {
+			return s.Tx(ctx, func(ctx context.Context) error { insert(ctx, t, s, "unguarded"); return nil })
+		})
+		return rollback
+	})
+	if !errors.Is(err, rollback) || calls != 1 {
+		t.Fatal("the caller's transaction did not run once under its middleware", err, calls)
+	}
+	if !errors.Is(nested, platformtx.ErrMiddleware) {
+		t.Fatal("a Tx inside detached work ran without the middleware", nested)
+	}
+	if count(t, db, "items") != 1 {
+		t.Fatal("detached work did not commit apart from the caller's rollback")
+	}
+}

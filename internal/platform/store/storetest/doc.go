@@ -32,8 +32,9 @@
 //     OutboxConcurrent, PeerCursors, AppliedMarkers, FailedFetches,
 //     Uploads, Replays, ReplayRollback, ReplayInProgressCancellation,
 //     KeyedReplays, KeyedReplayPrune, KeyedReplayRollback,
-//     KeyedReplayNested, KeyedReplayCancellation, RequestBudgets and
-//     RequestBudgetBoundedPruning; and, from Run only, ConfigWatches.
+//     KeyedReplayNested, KeyedReplayCancellation, RequestBudgets,
+//     RequestBudgetBesideWriter and RequestBudgetBoundedPruning; and, from
+//     Run only, ConfigWatches.
 //
 // # Invariants
 //
@@ -80,7 +81,9 @@
 // replay and request budget cases (issue 890, pull request 905). Moved here
 // in P9d, which added Store, Factory, Run, RunWithoutWatches and
 // ConfigWatches. IDEM-01 (issue 1406): the Keyed cases, which run
-// idempotency.Replay over the store's receipts and unit of work.
+// idempotency.Replay over the store's receipts and unit of work. Issue 2045:
+// RequestBudgetBesideWriter, and a charge that a caller's rollback no longer
+// refunds.
 //
 // # Testing
 //

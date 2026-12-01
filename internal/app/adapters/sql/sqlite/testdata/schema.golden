@@ -88,7 +88,6 @@ index repositories_package_type repositories CREATE INDEX repositories_package_t
 index repositories_project repositories CREATE INDEX repositories_project ON repositories(project_key,key)
 index repository_keypairs_name repository_keypairs CREATE INDEX repository_keypairs_name ON repository_keypairs(keypair_name,repo_key)
 index repository_members_member repository_members CREATE INDEX repository_members_member ON repository_members(member_key,virtual_key)
-index request_budgets_expiry request_budgets CREATE INDEX request_budgets_expiry ON request_budgets(resets_at,key_hash)
 index schedules_due schedules CREATE INDEX schedules_due ON schedules(enabled,next_fire,kind,key)
 index sqlite_autoindex_access_federation_held_1 access_federation_held
 index sqlite_autoindex_access_federation_sources_1 access_federation_sources
@@ -179,8 +178,6 @@ index sqlite_autoindex_repository_header_secrets_1 repository_header_secrets
 index sqlite_autoindex_repository_keypairs_1 repository_keypairs
 index sqlite_autoindex_repository_members_1 repository_members
 index sqlite_autoindex_repository_secrets_1 repository_secrets
-index sqlite_autoindex_request_budget_guard_1 request_budget_guard
-index sqlite_autoindex_request_budgets_1 request_budgets
 index sqlite_autoindex_roles_1 roles
 index sqlite_autoindex_schedules_1 schedules
 index sqlite_autoindex_settings_1 settings
@@ -323,8 +320,6 @@ table repository_header_secrets repository_header_secrets CREATE TABLE repositor
 table repository_keypairs repository_keypairs CREATE TABLE repository_keypairs(repo_key TEXT NOT NULL REFERENCES repositories(key)ON DELETE CASCADE,role TEXT NOT NULL,keypair_name TEXT NOT NULL,PRIMARY KEY(repo_key,role))
 table repository_members repository_members CREATE TABLE repository_members(virtual_key TEXT NOT NULL REFERENCES repositories(key)ON DELETE CASCADE,member_key TEXT NOT NULL,position INTEGER NOT NULL,PRIMARY KEY(virtual_key,position))
 table repository_secrets repository_secrets CREATE TABLE repository_secrets(repo_key TEXT PRIMARY KEY REFERENCES repositories(key)ON DELETE CASCADE,password BLOB NOT NULL)
-table request_budget_guard request_budget_guard CREATE TABLE request_budget_guard(id BIGINT PRIMARY KEY CHECK(id = 1))
-table request_budgets request_budgets CREATE TABLE request_budgets(key_hash TEXT PRIMARY KEY,used BIGINT NOT NULL CHECK(used >= 0),resets_at BIGINT NOT NULL)
 table roles roles CREATE TABLE roles(project_key TEXT NOT NULL DEFAULT '',name TEXT NOT NULL,type TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',environments TEXT,actions TEXT,PRIMARY KEY(project_key,name))
 table schedules schedules CREATE TABLE schedules(kind TEXT NOT NULL,key TEXT NOT NULL,revision TEXT NOT NULL,expression TEXT NOT NULL,timezone TEXT NOT NULL,enabled BOOLEAN NOT NULL,next_fire BIGINT,PRIMARY KEY(kind,key))
 table settings settings CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)
@@ -352,4 +347,3 @@ table worker_secrets worker_secrets CREATE TABLE worker_secrets(worker_key TEXT 
 table worker_state worker_state CREATE TABLE worker_state(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,key TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(worker_key,key))
 table workers workers CREATE TABLE workers(key TEXT PRIMARY KEY,action TEXT NOT NULL,enabled BOOLEAN NOT NULL DEFAULT FALSE,debug BOOLEAN NOT NULL DEFAULT FALSE,shared BOOLEAN NOT NULL DEFAULT FALSE,project_key TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',program_hash TEXT NOT NULL DEFAULT '',failures INTEGER NOT NULL DEFAULT 0,blocked_until BIGINT,created_at BIGINT,updated_at BIGINT,filter_doc TEXT)
 rows project_authority_guard 1
-rows request_budget_guard 1

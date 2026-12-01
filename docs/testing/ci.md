@@ -378,13 +378,14 @@ Terraform federated scenario that reuses them (QUA-02):
   container of its own (`containertest.RunPostgres`, pinned by digest with
   mirror.gcr.io as its second source) and gives each instance a database of its
   own on it.
-- **SQLite admission.** These private multi-process SQLite fixtures set
-  `api.budget_timeout` to five seconds so race/coverage instrumentation can
-  tolerate finite metadata writer contention
-  ([#1974](https://github.com/weaveplatform/artifactweave/issues/1974)). The
-  production default remains 500ms, PostgreSQL keeps that default, and a
-  backend held beyond the fixture deadline still answers 503. This setting
-  changes neither response assertions nor retry behavior.
+- **SQLite admission.** The fixtures run with the production admission
+  defaults. They once set `api.budget_timeout` to five seconds
+  ([#1974](https://github.com/weaveplatform/artifactweave/issues/1974)),
+  because each request's budget charge waited for SQLite's one writer; SQLite
+  now counts budgets in process memory
+  ([#2045](https://github.com/weaveplatform/artifactweave/issues/2045)), and
+  `TestAccPeerFixtureAdmissionWithMetadataWriter` shows a request admitted
+  behind a writer held for six seconds.
 - **Identity.** Each instance creates its own instance identity on its first
   start, so `GET /api/system/service_id` differs between them; each seeds
   `admin` with a password of its own.
