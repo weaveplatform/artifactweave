@@ -108,9 +108,9 @@ inactive target's undelivered entries are kept within retention and sent on reac
 and `Selector` (each target's view of an entry or snapshot item). An entry a target does
 not select, by type or by a filtered group or permission name, is sent as a
 `stream.withheld` entry that keeps the sequence and carries nothing; a reference to a group
-the target does not receive is dropped from a user's memberships, a permission's group
-grants and a project's group members, matching the spec's "users replicated with only the
-memberships of groups that pass". A target applies events without override; a change
+the target does not receive is dropped from a user's memberships and a project's group
+members, matching the spec's "users replicated with only the memberships of groups that
+pass". A permission is sent whole (below). A target applies events without override; a change
 naming a missing entity is held (pending) and retried when a later change lands; a
 conflict with the target's own entity is held as a conflict, logged and kept out. Every
 full sync of the stream is authoritative on the target: it applies the snapshot (with
@@ -143,6 +143,27 @@ target is overwritten by the source's
 ([configure synchronization](https://docs.jfrog.com/administration/docs/configure-synchronization-in-access-federation.md),
 [RTFACT-29727](https://jfrog.atlassian.net/browse/RTFACT-29727)), so an administrator's
 edit to a seed still travels. P19 compares a live pair.
+
+**Permissions travel whole past a group filter** (#2052). A target's `group_filters`
+limits which groups it receives, but a permission it receives keeps every grant, including
+grants to groups the filter keeps out. The target applies it when it holds a group of each
+name it grants, its own included, and otherwise holds it pending until it does, with or
+without `force_override`. 7.x documents that "the permission will fail to federate to the
+target node due to the missing user or group" when "a user or group associated with a
+permission on the source node is not defined on the target node", and that a synchronized
+permission brings its users and groups with it
+([configure synchronization](https://docs.jfrog.com/administration/docs/configure-synchronization-in-access-federation.md));
+it documents no narrowed permission. Sent without those grants, a permission differed from
+the target's own of the same name, so every target filtering out `readers` held the
+source's `Anything` as a conflict that never cleared, and `force_override` replaced the
+target's `Anything` with one that dropped its own `readers` grant. Two parts are
+**[I]** (#216): 7.x's REST API has `group_filters` but its docs give it no semantics, so
+the filter here keeps the group itself out rather than bringing it along as the implicit
+synchronization of a permission's groups would; and a permission held for a missing group
+applies once the group arrives from the source, or at the next change or broadcast from it
+after the target creates the group itself, where 7.x's retry is not documented. A user's
+memberships and a project's group members are still narrowed: the spec documents the first,
+and projects are artifactweave's extension (DV-211). P19 compares a live pair.
 A target unseen for two peer probe intervals (no status answer, acknowledged push or
 broadcast) is paused, and stays paused until a full broadcast's snapshot is taken.
 `full_broadcast` answers queued when a broadcast is queued or delivery to an unpaused

@@ -133,7 +133,8 @@ func TestUnitAccessStreamWithholdsUnselectedTypesAndFilteredNames(t *testing.T) 
 	w.settle(t)
 	for _, c := range []accessapi.IdentityChange{
 		group("dev-a"), group("ops"), user("ana", "dev-a", "ops"), token("tok-1", "ana"),
-		permission("p1", "dev-a", "ops"), permission("secret-p"), project("proj", "dev-a", "ops"),
+		permission("p1", "dev-a", "ops"), permission("p2", "dev-a"), permission("secret-p"),
+		project("proj", "dev-a", "ops"),
 	} {
 		src.write(c)
 	}
@@ -144,23 +145,21 @@ func TestUnitAccessStreamWithholdsUnselectedTypesAndFilteredNames(t *testing.T) 
 	if got := dst.identity.has(accessapi.IdentityTokens); len(got) != 0 {
 		t.Errorf("tokens = %v, want none: the type is not selected", got)
 	}
-	if got := keys(dst.identity.has(accessapi.IdentityPermissions)); !slices.Equal(got, []string{"p1"}) {
-		t.Errorf("permissions = %v, want [p1]", got)
+	// p1 also grants ops, which the target neither receives nor holds: it
+	// fails to federate (held pending) rather than arriving narrowed (#2052).
+	if got := keys(dst.identity.has(accessapi.IdentityPermissions)); !slices.Equal(got, []string{"p2"}) {
+		t.Errorf("permissions = %v, want [p2]", got)
 	}
 	u, _ := dst.identity.get(accessapi.IdentityUsers, "ana")
 	if u.Payload.User == nil || !slices.Equal(u.Payload.User.Groups, []string{"dev-a"}) {
 		t.Errorf("ana = %+v, want only dev-a's membership", u.Payload.User)
 	}
-	p, _ := dst.identity.get(accessapi.IdentityPermissions, "p1")
-	if g := p.Payload.Permission.Resources["repo"].Actions.Groups; len(g) != 1 || g["dev-a"] == 0 {
-		t.Errorf("p1 group grants = %v, want only dev-a", g)
-	}
 	proj, _ := dst.identity.get(accessapi.IdentityProjects, "proj")
 	if m := proj.Payload.Project.Members; len(m) != 1 || m[0].Name != "dev-a" {
 		t.Errorf("proj members = %+v, want only dev-a", m)
 	}
-	if h := dst.held(src.id); len(h) != 0 {
-		t.Errorf("held = %+v, want none", h)
+	if h := dst.held(src.id); len(h) != 1 || h[0].Key != "p1" || h[0].Reason != model.HoldPending {
+		t.Errorf("held = %+v, want p1 pending on ops", h)
 	}
 
 	// A full broadcast sends the same selection.
@@ -177,6 +176,65 @@ func TestUnitAccessStreamWithholdsUnselectedTypesAndFilteredNames(t *testing.T) 
 	}
 	if got := dst.identity.has(accessapi.IdentityTokens); len(got) != 0 {
 		t.Errorf("tokens after a broadcast = %v, want none", got)
+	}
+}
+
+func TestUnitAccessStreamSendsPermissionsWholePastAGroupFilter(t *testing.T) {
+	w, src, dst := twoNodes(t)
+	// Each instance seeds readers and an Anything granting it (authn.seed).
+	for _, n := range []*node{src, dst} {
+		n.write(group("readers"))
+		n.write(permission("Anything", "readers"))
+	}
+	src.write(group("dev-a"))
+	src.write(group("ops"))
+	src.write(permission("p1", "dev-a", "readers"))
+	// The target has no ops of its own: ops-p fails to federate there.
+	src.write(permission("ops-p", "ops"))
+	src.register(model.AccessFederationTarget{
+		Name: "edge", PeerInstanceID: dst.id, Active: true,
+		Entities:     []model.FederatedEntity{model.EntityGroups, model.EntityPermissions},
+		GroupFilters: model.PatternFilter{Include: []string{"dev*"}},
+	})
+	w.settle(t)
+
+	// readers is filtered out but the target holds its own: Anything equals
+	// the target's and p1 applies naming it, as 7.x federates a permission
+	// whose groups the target defines.
+	if h := dst.held(src.id); len(h) != 1 || h[0].Key != "ops-p" || h[0].Reason != model.HoldPending {
+		t.Errorf("held = %+v, want only ops-p pending: sent narrowed, Anything was a conflict (#2052)", h)
+	}
+	if got := dst.identity.has(accessapi.IdentityPermissions); got["Anything"] != "" || got["p1"] != src.id {
+		t.Errorf("permissions = %v, want Anything the target's own and p1 the source's", got)
+	}
+	p1, _ := dst.identity.get(accessapi.IdentityPermissions, "p1")
+	if g := p1.Payload.Permission.Resources["repo"].Actions.Groups; len(g) != 2 {
+		t.Errorf("p1 group grants = %v, want dev-a and readers", g)
+	}
+	if got := dst.identity.has(accessapi.IdentityGroups); len(got) != 2 || got["readers"] != "" || got["dev-a"] != src.id {
+		t.Errorf("groups = %v, want dev-a the source's and readers the target's own: the filter keeps A's out", got)
+	}
+
+	// force_override replaces Anything with the source's whole one, so the
+	// target's readers grant survives; narrowed, it was dropped.
+	tg := src.target("edge")
+	tg.ForceOverride = true
+	if _, err := src.targets.Update(t.Context(), tg); err != nil {
+		t.Fatal(err)
+	}
+	w.settle(t)
+	if got := dst.identity.has(accessapi.IdentityPermissions); got["Anything"] != src.id {
+		t.Errorf("Anything origin after force_override = %q, want the source", got["Anything"])
+	}
+	anything, _ := dst.identity.get(accessapi.IdentityPermissions, "Anything")
+	if g := anything.Payload.Permission.Resources["repo"].Actions.Groups; len(g) != 1 || g["readers"] == 0 {
+		t.Errorf("Anything group grants after force_override = %v, want readers kept", g)
+	}
+	if got := dst.identity.has(accessapi.IdentityGroups); got["readers"] != "" {
+		t.Errorf("readers origin after force_override = %q, want the target's own", got["readers"])
+	}
+	if h := dst.held(src.id); len(h) != 1 || h[0].Key != "ops-p" || h[0].Reason != model.HoldPending || !h[0].Override {
+		t.Errorf("held after force_override = %+v, want ops-p still pending, to override", h)
 	}
 }
 

@@ -588,7 +588,7 @@ type FederationTarget struct {
 	// Entities Optional within this object. The identity entity types replicated to the target: any of users, groups, permissions, tokens, projects (with their roles, environments and members) and environments (global roles and environments).
 	Entities *[]FederationTargetEntities `json:"entities,omitempty"`
 
-	// GroupFilters Optional within this object. Limits which groups, by name, are replicated. Users are replicated with only the memberships of groups that pass this filter.
+	// GroupFilters Optional within this object. Limits which groups, by name, are replicated. Users are replicated with only the memberships of groups that pass this filter. Permissions are replicated with all their grants, so a permission granting a group that does not pass fails to federate until the target holds a group of that name.
 	GroupFilters *PatternFilter `json:"group_filters,omitempty"`
 
 	// Name Optional within this object. Server-owned on update. The unique name of the target, fixed at registration and used as {serverName} in the item paths.
