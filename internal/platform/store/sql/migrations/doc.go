@@ -35,8 +35,9 @@
 //     the last two, and no other stream creates or references them:
 //     settings, leases, work_items, config_documents, config_secrets, instance,
 //     outbox_sequences, outbox, peer_cursors, applied_markers,
-//     failed_blob_fetches, uploads, api_replays, request_budget_guard and
-//     request_budgets.
+//     failed_blob_fetches, uploads, api_replays, request_budget_capacity and
+//     request_budgets. On PostgreSQL it also owns the function
+//     request_budget_take.
 //
 // # References
 //
@@ -60,6 +61,9 @@
 // the highest sequence sent to a peer (P14 TOPO-05, issue 2011). 0005, on
 // SQLite only, drops request_budget_guard and request_budgets, which SQLite
 // no longer uses: it counts request budgets in process memory (issue 2045).
+// 0006, on PostgreSQL only, replaces request_budget_guard with
+// request_budget_capacity and adds request_budget_take, which charges a
+// request's budgets in one statement (issue 2060).
 //
 // # Testing
 //

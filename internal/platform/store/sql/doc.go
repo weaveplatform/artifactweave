@@ -64,12 +64,14 @@
 //     budgets are apilimit.ProcessBudgets, counters in this process's memory,
 //     and its 0005 migration drops their tables: a charge per request took
 //     the one writer and starved it under load (issue 2045). On PostgreSQL,
-//     which replicas share, they are charged in a transaction of their own
-//     (dialect.Store.Detached), outside the root middleware's project
-//     authority guard, under the lock of the one row of
-//     request_budget_guard, which the platform stream's baseline seeds, so
-//     the counters of one request and the table's capacity are checked
-//     together.
+//     which replicas share, a charge is one call of the function
+//     request_budget_take, which the stream's 0006 migration creates, on the
+//     pool: its own implicit transaction, outside the root middleware's
+//     project authority guard. The function locks the charged counters in
+//     key order, checks and charges all or none, and locks the one row of
+//     request_budget_capacity, which counts the counters, last and only when
+//     it creates or prunes one. It commits without waiting for the WAL flush
+//     (issue 2060).
 //
 //   - The SQL text, the table names and the error texts are those the
 //     metadata store's SQL store used before the platform owned them.
@@ -113,7 +115,9 @@
 // New and Module, with the watches in place of the layout fence.
 //
 // Issue 2045 moves SQLite's request budgets into process memory and takes
-// PostgreSQL's out of the root middleware.
+// PostgreSQL's out of the root middleware. Issue 2060 charges PostgreSQL's in
+// one statement that locks only the charged counters, in place of a
+// transaction under one guard row.
 //
 // P11 EVT-01 adds module-event consumers, compare-and-advance acknowledgements
 // and a retained floor, without changing peer cursors or applied markers.

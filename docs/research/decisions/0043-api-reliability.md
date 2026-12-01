@@ -718,13 +718,65 @@ Rates use fixed UTC minute windows, counted where every process that serves the
 metadata database can see them. All requested counters are charged or none are.
 Rejected principal/resource requests cannot consume another counter's allowance.
 On PostgreSQL, which replicas share, the counters are rows of the metadata
-database and one guard row serializes the short accounting transaction. That
-transaction is its own: it runs outside the store's root middleware, so it does
-not queue for the project authority guard that every other root transaction
-holds until it commits, and a caller's rollback does not refund it. The guard row
-is a deliberate coordination bottleneck, not a claim of unlimited request
-throughput. Replicas must share the same policy, database and synchronized
-clocks. An old window cannot reset a newer stored counter.
+database, and a charge is one statement: a call of the platform stream's
+`request_budget_take` function on the pool. The statement is its own implicit
+transaction. It runs outside the store's root middleware, so it does not queue
+for the project authority guard that every other root transaction holds until it
+commits, and a caller's rollback does not refund it. The function locks the
+counters it charges in key order, so two charges cannot deadlock. It then
+checks every counter and charges all or none. Last, and only when it creates or
+prunes a counter, it locks the one row of `request_budget_capacity`, which
+counts the counters for the capacity check. Replicas must share the same policy,
+database and synchronized clocks. An old window cannot reset a newer stored
+counter.
+
+Until #2060 one guard row serialized every charge of every replica, and the
+charge took it from the client: lock the guard, prune, read each counter, count
+the table for a new key, write each counter, commit. That is seven or more
+round trips with the lock held. On a loaded host the client is not scheduled
+promptly between them, so each charge held the guard for the client's
+scheduling delays and every other charge queued behind it. The PostgreSQL peers
+scenarios of a loaded local gate then answered 503 with `lock request budgets:
+timeout` and `commit: timeout`. Measured with 64 concurrent charges on the
+platform store, a held unrelated transaction and four background writers,
+97% of a charge's time was waiting for the guard (mean 61 ms), against 0.8 ms of
+queries and 0.13 ms of commit. A charge held the guard for about a millisecond
+even unloaded, so throughput stopped at about 1,000 to 1,300 charges a second
+and the queue grew with concurrency. With 16 concurrent charges while every
+processor of the client process spins, 15 of 16 missed the 500 ms deadline.
+
+The single statement holds a counter's lock only while the server runs the
+function and commits. No client round trip and no client scheduling delay sits
+inside it. Unloaded, the same 128-worker run went from 1,300 to 6,100 charges a
+second (p99 from 290 ms to 70 ms). The spinning-client case went from 15 of 16
+refused to all 16 admitted within 220 ms (`RequestBudgetUnderLoad`). The
+function also sets `synchronous_commit` off for its own transaction, so a
+charge does not hold its counters while the WAL flushes. A server crash can then
+lose the last few hundred milliseconds of charges. That undercounts a window by
+those requests and never refuses one, the same bound the SQLite restart accepts.
+The budget rows are not referenced by anything else, so no other data depends on
+a lost charge. Unloaded, async commit added about 10% throughput. Its value is
+on a server whose disk is busy, where the flush is the slow part.
+
+The global allowance remains one counter that every ordinary request charges, so
+its row is still a point where charges wait for each other. That is the price of
+an exact shared limit. The hold is now the function's execution, tens of
+microseconds, and the measured ceiling is several times the default global rate
+of 60000 a minute (1,000 a second). One case still degrades: a long transaction
+elsewhere on the server keeps every version of the hot row alive, so each charge
+walks a longer chain. With 128 workers and a held five-second transaction the
+measured rate fell to 2,300 a second (p99 196 ms), and one of 11,536 charges
+missed the deadline; the old guard design under the same hold managed 1,150 a
+second with three misses. Sharding the global counter into slots, each holding a
+fixed share of the limit and taken with `SKIP LOCKED`, would spread that row. It
+was not adopted here. It needs a blocking pass over every slot to refuse
+exactly. The remaining allowance in the `RateLimit` header becomes a sum read
+without locks. Capacity must count slots that expire at different times. Those
+costs outweigh a limit that the default policy does not reach. A deployment
+that needs more than a few thousand admissions a second should revisit it.
+Batching charges in each replica was rejected for the reason given below for
+SQLite, and leasing allowance to replicas because one replica's leased but unused
+allowance would refuse another replica's requests below the limit.
 
 SQLite and the in-memory store are opened by one process
 ([decision 0004](0004-storage-sql-metadata-and-blobs.md#constraints)), so their
@@ -831,7 +883,11 @@ capacity planning; there is no automatic evidence deletion.
   cancellation, concurrent callers, a charge that a caller's rollback does not
   refund, and sixteen charges inside the 500 ms deadline while a write
   transaction holds SQLite's writer or PostgreSQL's project authority guard
-  (`RequestBudgetBesideWriter`, #2045), on every backend.
+  (`RequestBudgetBesideWriter`, #2045), on every backend. Sixteen concurrent
+  charges of the shared global budget each finish inside the deadline while
+  every processor of the test process spins and a write transaction stays open
+  (`RequestBudgetUnderLoad`, #2060). The case fails on the guard-row design, where
+  15 of 16 PostgreSQL charges timed out.
 - Admission tests cover shared service instances, principal/resource isolation,
   429 metadata, backend failure and cancellation without leaked permits.
 - Restriction tests cover audited concurrent updates, rollback, deletion/recreation,

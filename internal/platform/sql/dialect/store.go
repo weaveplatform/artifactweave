@@ -85,24 +85,6 @@ func (s *Store) Tx(ctx context.Context, fn func(context.Context) error) error {
 	})
 }
 
-// Detached runs fn in a new root transaction on the store's pool, as Tx
-// does, except that it never joins the transaction ctx carries and runs
-// without the store's middleware. It is for bookkeeping that must not wait
-// for, or be undone with, the caller's work: the middleware of the
-// composite store locks the project authority guard, which every root
-// transaction holds until it commits, so a request budget charged through
-// Tx waited behind any long write (issue 2045). fn must touch only tables
-// that no middleware guards; a Tx inside fn fails with
-// platformtx.ErrMiddleware rather than run unguarded work. While the
-// caller's transaction stays open, Detached needs a second connection.
-func (s *Store) Detached(ctx context.Context, fn func(context.Context) error) error {
-	ctx = context.WithValue(ctx, unitKey{}, (*unit)(nil))
-	if s.middleware != nil {
-		ctx = context.WithValue(ctx, middlewareKey{s}, false)
-	}
-	return runTx(ctx, s.db, s.d, fn)
-}
-
 // AfterCommit queues fn until the transaction ctx carries commits, and runs
 // it at once outside a transaction. Queued functions run in order after the
 // commit, and never after a rollback or a failed commit.
