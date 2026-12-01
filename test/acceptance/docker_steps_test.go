@@ -76,19 +76,18 @@ func (w *world) pushReusedLayer(name string) error {
 	if digest == "" {
 		return fmt.Errorf("no layer digest was kept as %q", name)
 	}
-	if err := w.awaitLoggedSoFar(); err != nil {
-		return err
-	}
-	for line := range strings.Lines(w.stderr.String()[w.commandLog:]) {
-		var rec struct {
-			Msg, Method, Path string
-			Status            int
+	return w.auditLog(func(log string) error {
+		for line := range strings.Lines(log) {
+			var rec struct {
+				Msg, Method, Path string
+				Status            int
+			}
+			if json.Unmarshal([]byte(line), &rec) == nil && rec.Msg == "request" && rec.Method == "HEAD" && rec.Status == 200 && strings.HasSuffix(rec.Path, "/blobs/"+digest) {
+				return nil
+			}
 		}
-		if json.Unmarshal([]byte(line), &rec) == nil && rec.Msg == "request" && rec.Method == "HEAD" && rec.Status == 200 && strings.HasSuffix(rec.Path, "/blobs/"+digest) {
-			return nil
-		}
-	}
-	return fmt.Errorf("push did not reuse layer %s through a successful blob HEAD", digest)
+		return fmt.Errorf("push did not reuse layer %s through a successful blob HEAD", digest)
+	})
 }
 
 // jfRunsHelm puts the pinned helm first on the JFrog CLI's PATH, since jf
@@ -252,11 +251,15 @@ func (w *world) anonymousRegistryCredentials() error {
 }
 
 func (w *world) anonymousRegistryPull() error {
-	if err := w.awaitLoggedSoFar(); err != nil {
-		return err
-	}
+	return w.auditLog(anonymousPullRoutes)
+}
+
+// anonymousPullRoutes fails unless log, the server's log since the pull
+// started, shows a successful token, manifest and blob request, and every
+// request for the public image ran as anonymous.
+func anonymousPullRoutes(log string) error {
 	var token, manifest, blob bool
-	for line := range strings.Lines(w.stderr.String()[w.commandLog:]) {
+	for line := range strings.Lines(log) {
 		var rec struct {
 			Msg, Method, Path, User string
 			Status                  int
