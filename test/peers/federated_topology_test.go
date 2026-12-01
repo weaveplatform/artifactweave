@@ -32,9 +32,6 @@ func testFederatedTopologyMembers(t *testing.T, driver peers.Driver) {
 	pair(t, a, b)
 	pair(t, a, cc)
 	pair(t, b, cc)
-	awaitJPDs(t, a, "every JPD ONLINE", map[string]jpdStatus{
-		aID: {code: "ONLINE", local: true}, bID: {code: "ONLINE"}, cID: {code: "ONLINE"},
-	})
 	site := func(id string) string { return `{"site_name":"` + id + `"}` }
 	sites := func(ids ...string) string {
 		out := make([]string, 0, len(ids))
@@ -43,7 +40,8 @@ func testFederatedTopologyMembers(t *testing.T, driver peers.Driver) {
 		}
 		return strings.Join(out, ",")
 	}
-	gridSites(t, a, http.MethodPost, "/grid/api/v1/topology", `{"name":"Members","sites":[`+sites(aID, bID)+`]}`, http.StatusCreated)
+	changeTopology(t, a, http.MethodPost, "/grid/api/v1/topology", `{"name":"Members","sites":[`+sites(aID, bID)+`]}`,
+		http.StatusCreated, aID, bID)
 
 	if status, body := a.Do(t, http.MethodPut, "/artifactory/api/repositories/fed-nowhere",
 		`{"rclass":"federated","packageType":"generic","gridTopologyId":"nowhere"}`); status != http.StatusBadRequest ||
@@ -83,7 +81,8 @@ func testFederatedTopologyMembers(t *testing.T, driver peers.Driver) {
 	}
 
 	// C joins the topology and so the federation.
-	gridSites(t, a, http.MethodPatch, "/grid/api/v1/topology/members", `{"sites":[`+sites(aID, bID, cID)+`]}`, http.StatusOK)
+	changeTopology(t, a, http.MethodPatch, "/grid/api/v1/topology/members", `{"sites":[`+sites(aID, bID, cID)+`]}`,
+		http.StatusOK, aID, bID, cID)
 	all := []*peers.Instance{a, b, cc}
 	for _, in := range all {
 		await(t, in, "fed", "the three sites as members", exactly(a, b, cc))
@@ -93,8 +92,10 @@ func testFederatedTopologyMembers(t *testing.T, driver peers.Driver) {
 	awaitFile(t, all, "fed/three.txt", "three")
 	awaitFile(t, all, "fed/four.txt", "four")
 
-	// B leaves the topology and so the federation.
-	gridSites(t, a, http.MethodPatch, "/grid/api/v1/topology/members", `{"sites":[`+sites(aID, cID)+`]}`, http.StatusOK)
+	// B leaves the topology and so the federation. An unforced removal
+	// needs B answering too, so B is live alongside the remaining sites.
+	changeTopology(t, a, http.MethodPatch, "/grid/api/v1/topology/members", `{"sites":[`+sites(aID, cID)+`]}`,
+		http.StatusOK, aID, bID, cID)
 	for _, in := range []*peers.Instance{a, cc} {
 		await(t, in, "fed", "the sites A and C as members", exactly(a, cc))
 	}
