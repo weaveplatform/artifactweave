@@ -1635,7 +1635,7 @@ Release bundles v1 (0023):
 
 Distribution to edges (0023, 0021):
 - DIST-01: `distribution` pairing on peer protocol 1.2, with the edge reporting its role, site name, city and country code, and `distribution.edge_role`.
-- DIST-02: an edge refuses ordinary writes and accepts distribution content.
+- DIST-02: an edge follows JFrog Edge's restrictions: no federated repositories, Smart Remote only, no replication, the `artifactory-edge-uploads` repository as the only place for direct uploads, other local repositories read-only, and distribution content accepted.
 - DIST-03: the edge's receive service: staging until the stream completes, verification against the edge's trusted keys, placement at the target paths, missing repositories created on request, and the received record.
 - DIST-04: the `distribution` stream kind, one stream per tracker and edge, with its priority order.
 - DIST-05: distribute by rules: trackers and jobs, 200 on a dry run and 202 otherwise, priority, abort, `edge_nodes`, and the four status reads in the union shape, seven operations in all.
@@ -1655,7 +1655,7 @@ Qualification:
 - `jf ds rbc`, `rbu` and `rbs` create, update and sign a bundle; the signed manifest's SHA-256 is returned and the artifacts are stored in the storing repository.
 - `jf ds rbd --sync` distributes it to an edge peer chosen by rules; the edge verifies the signature against its trusted keys and serves the artifacts at their target paths; a manifest altered in transit fails on the edge and the tracker reports `Failed`.
 - `jf ds rbdel` removes the bundle from the edge and the source.
-- An edge refuses an ordinary deploy.
+- An edge refuses a deploy to an ordinary local repository, a federated repository, a remote that is not smart and a replication, and accepts a direct upload only in `artifactory-edge-uploads`.
 - Bundle retention removes expired versions and honours keep marks.
 - `artifactory_distribution_public_key` and `artifactory_federated_releasebundles_repository` apply, plan clean and destroy.
 - The 16 retained Distribution operations answer 501 in the Distribution envelope with their receiving phases.

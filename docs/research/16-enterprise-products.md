@@ -117,6 +117,12 @@ with `metrics`, and `trigger_xray_scan`).
   belongs to P26. They currently return 501, as do the unimplemented v1 Distribution
   operations ([0023](decisions/0023-release-bundles-and-distribution.md)). Access v2
   stages/lifecycle routes are absent (404), not part of the Lifecycle prefix stub.
+- An Artifactory Edge takes direct uploads only in its generic `artifactory-edge-uploads`
+  repository, keeps its other repositories read-only, allows only Smart Remote
+  repositories, and has no replication and no federated repositories
+  ([Artifactory Edge](https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md)).
+  P15's edge role, `distribution.edge_role`, follows those restrictions
+  ([0023](decisions/0023-release-bundles-and-distribution.md#decision)).
 - P15 researches the 7.x meaning of the bundle-delete `archive` flag, then implements
   the intended effect or records a deviation with its P16 dependency (RET-02);
   acceptance alone cannot close it. P15 plans imports from `distribution.import_dir`

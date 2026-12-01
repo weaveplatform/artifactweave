@@ -125,40 +125,43 @@ at each status read; no administrator on the source can make a peer an edge. Rep
 the location from the edge is artifactweave's own design: in JFrog these are attributes
 of the JPD's registration **[I]**.
 
-An edge refuses, in local and federated repositories:
+An edge follows the restrictions of JFrog's Artifactory Edge, as its documentation
+([Artifactory Edge](https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md)),
+its knowledge base ([KB] [replication on Edge](https://jfrog.com/help/r/artifactory-replications-in-artifactory-edge))
+and the 7.161.26 source state them. File names below are in that archive.
 
-- a client deploy, in every form a package protocol or the generic `PUT` offers,
-- a deploy by checksum,
-- copy and move into the repository,
-- property writes.
+| Rule | What an edge does | Source |
+|---|---|---|
+| Uploads repository | Creates the generic local repository `artifactory-edge-uploads` when it is absent, at start and before any repository configuration is saved. If the key is taken by a repository that is not a generic local one, it logs a warning and creates nothing. Deleting it answers 403 `Cannot delete the edge uploads repository` | [S] `RepositoryServiceImpl.java:3947-3990`, `EdgeUploadReposConfigInterceptor.java:76-89`, `SystemRepos.java:37`; docs: "automatically created and cannot be removed" |
+| Direct uploads | Accepts a client's direct upload only in `artifactory-edge-uploads` | Docs: "Direct upload is limited to generic artifacts via the UI or REST API, and only to the `artifactory-edge-uploads` repository" |
+| Other local repositories | They can be defined and read, and are read-only to clients: deploy, deploy by checksum, copy and move into them, property writes and deletes are refused | Docs: "All other repositories you define on an Artifactory Edge are read-only". The docs do not list the operations, so reading "read-only" as every client write is **[I]**, and so are the refusal's status and envelope: 403 in the Artifactory envelope |
+| Distribution content | Writes whose origin is a distribution pass, into any repository the bundle names | Docs: "Upload from a source Artifactory instance during a Distribution transaction" |
+| Remote repositories | Only Smart Remote repositories. Creating a remote that is not smart, or updating one into that, answers 400 with the kind's message, `Only smart remote repositories are supported with Artifactory Edge license` for an ordinary upstream. A Smart Remote's cache writes pass | [S] `CreateRepoConfigHelper.java:301-306`, `UpdateRepoConfigHelper.java:194-199`, `UpstreamRepoKind.java:7-13`; docs: "Normal remote repositories that are not Smart Remote repositories are not supported". Those helpers are the UI's; that `PUT /api/repositories/{key}` answers the same is **[I]** |
+| Replication | Creating or updating a replication is refused, and no replication runs, push or pull. A push from another instance into an edge is a client write and is refused as one | [S] `EdgeSmartRepoAddon.java:19-23` ("On Edge instances ... replication is not allowed"), called by `CreateReplicationService.java:83` and `UpdateReplicationService.java:84`; `ReplicationAddon.java:48` is `@EdgeBlockedAddon`; [KB]: "Pull replication is not supported at all", "Normal push replication directly from a local repository is not supported". The implementation that refuses is closed, so the 400 is **[I]** |
+| Federated repositories | None: creating one is refused, and `POST /api/federation/reconnect` answers 400 `Federation is not allowed in this Artifactory instance` | Docs: "Edge nodes do not support Replication, Federated Repositories, Builds, JFrog Xray integration, Projects"; [S] `FederatedRepoResource.java:698-701` for `reconnect`. The create path's check is not in the archive, so its 400 with the same message is **[I]** |
 
-It lets through:
+Turning `distribution.edge_role` on for an instance that already holds what an edge
+may not have never stops it from starting. The sources show JFrog leaving such
+configuration in place and blocking its use, and artifactweave does the same:
 
-- writes whose origin is a distribution, which is how bundle content arrives,
-- federation applies, so a federated repository on an edge still converges,
-- remote cache writes, so a remote repository on an edge still fills its cache.
+- **A remote that is not smart** stays defined. Each request through it is refused with
+  403 and the kind's message; while the upstream is not responding the request goes on
+  as before ([S] `HttpRepo.java:806-820`).
+- **A replication** stays stored and does not run ([S] `ReplicationAddon.java:48`).
+- **A federated repository** stays defined and readable, is read-only like any other
+  local repository, and neither sends nor applies changes; the instance logs each one at
+  start. No source covers this case, so it is **[I]**. It is the conservative choice of
+  the two: it loses no data and follows what the sources show for remotes and
+  replications, where refusing to start would turn a setting into an outage.
+- **Content already in local repositories** stays readable.
 
-The check sits in the item service, which every write passes with its origin, not in
-each handler. A refusal answers 403 in the Artifactory envelope **[I]**: the code that
-refuses a deploy on an Artifactory Edge is not in the 7.161.26 OSS archive, and JFrog
-documents the rule without its response.
-
-JFrog documents an Edge as an edition on which "all other repositories you define on an
-Artifactory Edge are read-only", direct upload is "limited to generic artifacts via the
-UI or REST API, and only to the `artifactory-edge-uploads` repository", remote
-repositories must be Smart Remote repositories, and replication, federated repositories,
-builds, Xray and projects are absent
-([Artifactory Edge](https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md);
-[KB] [replication on Edge](https://jfrog.com/help/r/artifactory-replications-in-artifactory-edge)).
-The source agrees: an Edge licence creates the generic local `artifactory-edge-uploads`
-([S] `RepositoryServiceImpl.java:3956`, `SystemRepos.java:37`), treats every remote as
-smart ([S] `EdgeSmartRepoAddon.java:11`), blocks replication, cleanup, retention and
-archive policies and Xray ([S] `EdgeBlockedAddon.java:35` and the addons it marks), and
-answers federation's `reconnect` with 400 ([S] `FederatedRepoResource.java:698`).
-artifactweave's edge role is a setting on a full instance, not an edition: it gates
-ordinary writes only, keeps federation and ordinary remotes working, and has no
-`artifactory-edge-uploads` exception
-([DV-212](../../implementation/deviations.md#hosting)).
+JFrog also requires a Smart Remote's upstream to hold an Edge or Enterprise+ licence
+([S] `ResearchServiceImpl.java:561-568`); artifactweave has no licence tiers (DV-007), so
+any Smart Remote upstream qualifies. An Artifactory Edge is an edition that also lacks
+builds, Xray, projects, cleanup, retention and archive policies, filestore sharding and
+user plugins ([S] `EdgeBlockedAddon.java:35` and the addons it marks; docs, as above).
+artifactweave's edge role restricts only what the table lists and leaves those features
+as they are ([DV-212](../../implementation/deviations.md#hosting)).
 
 **Distribution.** `distribute` creates a tracker (int64 id) and one job per selected
 target, and answers `{"id": <tracker>}`, the one field the client reads ([S]
@@ -283,9 +286,11 @@ federation and the bundle rules in releases follows the split P14 made for ident
 module owns delivery, the other owns meaning, and neither imports the other's core
 ([0044](0044-modular-monolith-migration.md)). The edge role is read from the edge's own
 configuration because a role a remote administrator could set would let a source turn a
-peer read-only. It is a setting on a full instance, where JFrog's Edge is a licence
-edition with features removed, because artifactweave has no editions (DV-007); what
-that changes for a client is [DV-212](../../implementation/deviations.md#hosting).
+peer read-only. The edge's restrictions are JFrog Edge's, so that a pipeline written for
+one meets the same refusals on the other and `artifactory-edge-uploads` is where it
+expects. The role stays a setting, where JFrog's Edge is a licence edition, because
+artifactweave has no editions (DV-007); the features an Edge edition lacks beyond those
+restrictions are left alone ([DV-212](../../implementation/deviations.md#hosting)).
 
 Alternatives considered:
 
@@ -307,8 +312,11 @@ Alternatives considered:
   inferred is marked **[I]**, logged on #216, and compared by P19.
 - P15 supports artifactweave edges. P37 owns the transfer/signature/trust
   contracts and acceptance needed for real JFrog Edge interoperability.
-- The edge role departs from JFrog's Edge edition where DV-212 says so; a script that
-  uploads to `artifactory-edge-uploads` on an edge is refused like any other deploy.
+- The edge role follows JFrog Edge's documented and source-visible restrictions. The
+  responses the sources do not show (the read-only refusal, a refused replication and a
+  refused federated repository) and the treatment of federated repositories that exist
+  when the role is turned on are **[I]**. Builds, projects and the other features an
+  Edge edition lacks stay available (DV-212).
 - `distribution` pairing needs peer protocol 1.2 on both sides; a 1.1 peer is refused as
   0021 refuses a 1.0 peer for the P14 use cases.
 - Release bundles v2 and their distribution operations remain unimplemented until P24;
@@ -322,7 +330,9 @@ Alternatives considered:
   `rbc`, `rbu` and `rbs` create, update and sign; `rbd --sync` distributes by rules and the
   edge verifies the signature and serves the artifacts at their target paths; a manifest
   altered in transit fails on the edge and the tracker reads `Failed`; `rbdel` removes
-  the bundle from the edge and the source; an edge refuses an ordinary deploy.
+  the bundle from the edge and the source; an edge refuses a deploy to an ordinary local
+  repository, a federated repository, a remote that is not smart and a replication, and
+  accepts a direct upload only in `artifactory-edge-uploads`.
 - Retention v1 tests over synthetic bundle histories, including keep marks.
 - Terraform: `artifactory_distribution_public_key` and
   `artifactory_federated_releasebundles_repository` apply, plan clean and destroy. The
