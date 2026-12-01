@@ -204,21 +204,17 @@ func testRequestBudgetBesideWriter(t *testing.T, s Store) {
 // must finish within the default budget deadline. On PostgreSQL a charge used
 // to hold one guard row across seven statements and its commit, so a client
 // that the scheduler delayed between two statements kept every other charge
-// waiting: 15 of the 16 missed the deadline (issue 2060).
+// waiting: 13 to 15 of the 16 missed the deadline (issue 2060).
 func testRequestBudgetUnderLoad(t *testing.T, s Store) {
 	ctx := t.Context()
 	release := holdWriter(t, s)
 	// A spinner yields only when the scheduler preempts it, about every 10ms,
 	// so each wake-up of a charge waits about that long for a processor.
-	spin := make(chan struct{})
+	var stop atomic.Bool
 	var spinners sync.WaitGroup
 	for range runtime.GOMAXPROCS(0) {
 		spinners.Go(func() {
-			for {
-				select {
-				case <-spin:
-					return
-				}
+			for !stop.Load() {
 			}
 		})
 	}
@@ -249,7 +245,7 @@ func testRequestBudgetUnderLoad(t *testing.T, s Store) {
 		})
 	}
 	wg.Wait()
-	close(spin)
+	stop.Store(true)
 	spinners.Wait()
 	release()
 	t.Logf("slowest of 16 charges under load: %v", slowest)

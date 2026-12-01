@@ -743,13 +743,13 @@ platform store, a held unrelated transaction and four background writers,
 queries and 0.13 ms of commit. A charge held the guard for about a millisecond
 even unloaded, so throughput stopped at about 1,000 to 1,300 charges a second
 and the queue grew with concurrency. With 16 concurrent charges while every
-processor of the client process spins, 15 of 16 missed the 500 ms deadline.
+processor of the client process spins, 13 to 15 of 16 missed the 500 ms deadline.
 
 The single statement holds a counter's lock only while the server runs the
 function and commits. No client round trip and no client scheduling delay sits
 inside it. Unloaded, the same 128-worker run went from 1,300 to 6,100 charges a
-second (p99 from 290 ms to 70 ms). The spinning-client case went from 15 of 16
-refused to all 16 admitted within 220 ms (`RequestBudgetUnderLoad`). The
+second (p99 from 290 ms to 70 ms). The spinning-client case went from 13 to 15 of 16
+refused to all 16 admitted within 175 ms (`RequestBudgetUnderLoad`). The
 function also sets `synchronous_commit` off for its own transaction, so a
 charge does not hold its counters while the WAL flushes. A server crash can then
 lose the last few hundred milliseconds of charges. That undercounts a window by
@@ -887,7 +887,7 @@ capacity planning; there is no automatic evidence deletion.
   charges of the shared global budget each finish inside the deadline while
   every processor of the test process spins and a write transaction stays open
   (`RequestBudgetUnderLoad`, #2060). The case fails on the guard-row design, where
-  15 of 16 PostgreSQL charges timed out.
+  13 to 15 of 16 PostgreSQL charges timed out.
 - Admission tests cover shared service instances, principal/resource isolation,
   429 metadata, backend failure and cancellation without leaked permits.
 - Restriction tests cover audited concurrent updates, rollback, deletion/recreation,
