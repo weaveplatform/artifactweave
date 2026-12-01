@@ -181,6 +181,9 @@
 //   - TestAccTxDroppedInnerErrorFailsOuter covers the nested case that the
 //     contract suite leaves out, and TestAccTxJoinsTheTransactionOfItsPool
 //     the pool the unit of work is keyed to.
+//     TestAccWithoutTxLeavesACommittedTransaction: a context kept past its
+//     transaction fails with sql.ErrTxDone, and platformtx.WithoutTx gives
+//     it the pool and a new root under the middleware.
 //   - TestAccMigratorStopsAtAFailingStep,
 //     TestAccMigratorRecordsEachStepInItsTransaction,
 //     TestAccMigratorReportsAnUnreadableVersionTable,

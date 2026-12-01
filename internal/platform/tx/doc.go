@@ -33,6 +33,10 @@
 //   - Runner, with Tx and AfterCommit.
 //   - BeforeCommit and Finalizers: ordered required work after business
 //     mutations finish, inside the same transaction and before commit.
+//   - WithoutTx and ScopedKey: a context without the transaction it carries,
+//     for work that outlives that transaction, such as a goroutine recording
+//     an outcome after its caller returned (issue 2068). Each backend marks
+//     its transaction keys with ScopedKey.
 //   - CheckPublication: settle current local changes while commit facts can
 //     still be registered. A nested join restores its owner's check; an inner
 //     independent transaction cannot replace it. No configured check is a no-op.
@@ -96,6 +100,7 @@
 //
 // # Testing
 //
+// detach_test.go covers what WithoutTx hides and keeps.
 // beforecommit_test.go covers queue order, failure, panic cleanup, closed
 // contexts and rejected reentrant registration. The shared platform store
 // contract proves business and event rollback on memory/SQLite/PostgreSQL.

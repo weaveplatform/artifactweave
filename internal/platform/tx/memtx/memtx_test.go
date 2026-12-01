@@ -703,3 +703,36 @@ func TestUnitKeyStringsAndCompareKey(t *testing.T) {
 		t.Errorf("CompareKey(non-integer) = %v; want the invalid cursor error", err)
 	}
 }
+
+// A context kept past its Tx still reads as inside it, so Do with it skips
+// the gate and races whoever holds it. platformtx.WithoutTx makes Do wait for
+// the gate again (issue 2068).
+func TestUnitWithoutTxWaitsForTheGate(t *testing.T) {
+	s := memtx.New()
+	var kept context.Context
+	if err := s.Tx(t.Context(), func(ctx context.Context) error { kept = ctx; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if !s.InTx(kept) {
+		t.Fatal("a context kept past its Tx no longer reads as inside it; this test is moot")
+	}
+	detached := platformtx.WithoutTx(kept)
+	if s.InTx(detached) {
+		t.Fatal("a detached context is inside the committed Tx")
+	}
+	held, release := make(chan struct{}), make(chan struct{})
+	done := make(chan error)
+	go func() {
+		done <- s.Tx(t.Context(), func(context.Context) error { close(held); <-release; return nil })
+	}()
+	<-held
+	short, cancel := context.WithTimeout(detached, 20*time.Millisecond)
+	defer cancel()
+	if err := s.Do(short, func() error { return nil }); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Do with a detached context while another Tx holds the gate = %v; want it to wait", err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
