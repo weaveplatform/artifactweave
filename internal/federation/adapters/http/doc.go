@@ -94,6 +94,7 @@
 // Receiving-only member enforcement and connectionStates are FED-03 (#1933).
 // GridAPI serves GET /grid/api/v1/jpds over the topology JPD view (P14
 // TOPO-01, #2005); the other Grid operations keep their generated 501.
-// PfedAPI serves the five follower JPD operations (P14 TOPO-02, #2008);
-// the pfed federation operations keep their generated 501.
+// PfedAPI serves the five follower JPD operations (P14 TOPO-02, #2008)
+// and the four federation operations over topology.Federations (TOPO-03,
+// #2009), which store federations as configuration only.
 package federationhttp

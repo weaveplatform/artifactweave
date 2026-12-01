@@ -150,11 +150,13 @@ type Remote interface {
 }
 
 // Store is what pairing reads and writes: the peer records and nonces, the
-// outbox cursors and full-sync flags a removed peer leaves, and this
-// instance's identity, in one unit of work.
+// outbox cursors and full-sync flags a removed peer leaves, the platform
+// federations a removed follower leaves, and this instance's identity, in
+// one unit of work.
 type Store interface {
 	tx.Runner
 	Peers() port.PeerStore
+	Platform() port.PlatformStore
 	Outbox() outbox.OutboxStore
 	Resyncs() port.StreamResyncStore
 	Instance() instance.InstanceStore
@@ -683,9 +685,13 @@ func (s Service) Drop(ctx context.Context, instanceID string, use model.UseCase)
 			return nil
 		}
 		p.UseCases = slices.DeleteFunc(p.UseCases, func(u model.UseCase) bool { return u == use })
-		if use == model.UsePlatformFederation {
+		if use == model.UsePlatformFederation && p.FollowerID != "" {
 			// A follower is a platform-federation peer; without the use
-			// case it is none, and its id is free for another.
+			// case it is none, its id is free for another, and no
+			// federation may go on naming it.
+			if err := s.forgetFollower(ctx, p.FollowerID); err != nil {
+				return err
+			}
 			p.FollowerID = ""
 		}
 		if use == model.UseAccessFederation && s.Keys != nil {

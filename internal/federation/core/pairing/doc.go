@@ -28,7 +28,8 @@
 //   - For access-federation, the access module's token keys (TokenKeys);
 //     for ShareTokenKeys, the KeyRemote transport; for ReceiveTokenKeys, a
 //     verified peer's record and its keys.
-//   - The store (peers, pairing nonces, outbox cursors, instance identity),
+//   - The store (peers, pairing nonces, outbox cursors, platform
+//     federations, instance identity),
 //     the Remote transport, the administrator check, a clock and a random
 //     source.
 //
@@ -110,7 +111,8 @@
 //
 // Implemented P13 (PEER-02); liveness P13 (#1949); access-federation and
 // platform-federation pairing with token key sharing P14 (AFED-02, #2004);
-// pfed follower JPDs P14 (TOPO-02, #2008).
+// pfed follower JPDs P14 (TOPO-02, #2008); a removed follower leaves every
+// platform federation that named it (TOPO-03, #2009).
 //
 // # Testing
 //
@@ -142,4 +144,7 @@
 //     refusals; TestUnitAddFollowerRaces leaves no trust when an id is
 //     taken or a follower removed while it is called;
 //     TestUnitFollowerRefusals refuses callers and store faults.
+//   - federations_test.go: TestUnitRemovedFollowerLeavesFederations takes
+//     a follower removed through pfed, or unpaired by the follower, out of
+//     every federation that named it, and a store fault removes nothing.
 package pairing

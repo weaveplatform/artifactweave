@@ -50,8 +50,8 @@
 //   - FederationStore: SetMembers, Members and MembersWithPeer;
 //     CreateFullSync, FullSync, UpdateFullSync and FullSyncs.
 //   - PlatformStore: PutAccessTarget, AccessTarget, AccessTargets and
-//     DeleteAccessTarget; PutFederation, Federation, Federations and
-//     DeleteFederation; PutTopology, Topology, Topologies and DeleteTopology.
+//     DeleteAccessTarget; PutFederation (a federation name is unique),
+//     Federation, Federations and DeleteFederation; PutTopology, Topology, Topologies and DeleteTopology.
 //   - PeerFilter.
 //   - Store: shared transactions, Replications, PushProgress, PullProgress, Peers,
 //     RequestNonces, Federation and Platform. ConfigurationStore remains independent of execution.

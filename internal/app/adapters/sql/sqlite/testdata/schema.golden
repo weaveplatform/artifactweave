@@ -67,6 +67,7 @@ index peer_use_cases_use_case peer_use_cases CREATE INDEX peer_use_cases_use_cas
 index peers_follower_id peers CREATE UNIQUE INDEX peers_follower_id ON peers(follower_id)WHERE follower_id <> ''
 index permission_grants_principal permission_grants CREATE INDEX permission_grants_principal ON permission_grants(principal_type,principal_name)
 index permission_targets_target permission_targets CREATE INDEX permission_targets_target ON permission_targets(target)
+index platform_federations_name platform_federations CREATE UNIQUE INDEX platform_federations_name ON platform_federations(name)
 index project_repositories_project project_repositories CREATE INDEX project_repositories_project ON project_repositories(project_key,repo_key)
 index project_repository_shares_project project_repository_shares CREATE INDEX project_repository_shares_project ON project_repository_shares(project_key,repo_key)
 index projects_by_name projects CREATE INDEX projects_by_name ON projects(display_name,key)

@@ -249,7 +249,7 @@ type ClientInterface interface {
 
 	// CreateFederationWithBody Create a platform federation
 	//
-	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -258,7 +258,7 @@ type ClientInterface interface {
 
 	// CreateFederation Create a platform federation
 	//
-	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -274,7 +274,7 @@ type ClientInterface interface {
 
 	// GetFederation Get a platform federation
 	//
-	// Returns one federation with its connection group and entity types. Administrators only.
+	// Returns one federation with its connection group and entity types. A follower removed since the federation was created no longer appears in its group. The entity types are configuration only; synchronising their Curation data is not implemented until P27. Administrators only.
 	//
 	// Corresponds with GET /api/v1/federations/{id} (the `GetFederation` operationId).
 	GetFederation(ctx context.Context, id FederationId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -356,7 +356,7 @@ func (c *Client) ListFederations(ctx context.Context, reqEditors ...RequestEdito
 
 // CreateFederationWithBody Create a platform federation
 //
-// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -375,7 +375,7 @@ func (c *Client) CreateFederationWithBody(ctx context.Context, contentType strin
 
 // CreateFederation Create a platform federation
 //
-// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -411,7 +411,7 @@ func (c *Client) DeleteFederation(ctx context.Context, id FederationId, reqEdito
 
 // GetFederation Get a platform federation
 //
-// Returns one federation with its connection group and entity types. Administrators only.
+// Returns one federation with its connection group and entity types. A follower removed since the federation was created no longer appears in its group. The entity types are configuration only; synchronising their Curation data is not implemented until P27. Administrators only.
 //
 // Corresponds with GET /api/v1/federations/{id} (the `GetFederation` operationId).
 func (c *Client) GetFederation(ctx context.Context, id FederationId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -925,7 +925,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateFederationWithBodyWithResponse Create a platform federation
 	//
-	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -934,7 +934,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateFederationWithResponse Create a platform federation
 	//
-	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+	// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -952,7 +952,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetFederationWithResponse Get a platform federation
 	//
-	// Returns one federation with its connection group and entity types. Administrators only.
+	// Returns one federation with its connection group and entity types. A follower removed since the federation was created no longer appears in its group. The entity types are configuration only; synchronising their Curation data is not implemented until P27. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1935,7 +1935,7 @@ func (c *ClientWithResponses) ListFederationsWithResponse(ctx context.Context, r
 
 // CreateFederationWithBodyWithResponse Create a platform federation
 //
-// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -1950,7 +1950,7 @@ func (c *ClientWithResponses) CreateFederationWithBodyWithResponse(ctx context.C
 
 // CreateFederationWithResponse Create a platform federation
 //
-// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded, but its entity types carry no data to synchronise. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
+// Defines a federation on this controller that groups previously added follower instances. Every follower id in the connection group must already exist (POST /pfed/api/v1/jpd). The federation and its membership are recorded as configuration only; synchronising the Curation data its entity types name is not implemented until P27. Identity replication between peers is configured through /access/api/v1/system/federation instead. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -1980,7 +1980,7 @@ func (c *ClientWithResponses) DeleteFederationWithResponse(ctx context.Context, 
 
 // GetFederationWithResponse Get a platform federation
 //
-// Returns one federation with its connection group and entity types. Administrators only.
+// Returns one federation with its connection group and entity types. A follower removed since the federation was created no longer appears in its group. The entity types are configuration only; synchronising their Curation data is not implemented until P27. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
