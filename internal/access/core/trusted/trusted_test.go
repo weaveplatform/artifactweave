@@ -11,6 +11,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"math/big"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -401,8 +402,70 @@ func TestUnitServiceVerify(t *testing.T) {
 	expired := sign(t, expiring, message, created.Add(time.Minute))
 	s.now = func() time.Time { return created.Add(3 * time.Hour) }
 	_, err = s.Verify(ctx, message, expired)
-	wantInvalid(t, err, "expired", "")
+	wantInvalid(t, err, "The signing key has expired", "")
 
 	_, err = s.Verify(ctx, message, []byte("not a signature"))
 	wantInvalid(t, err, "does not verify", "not a signature")
+}
+
+// TestUnitServiceVerifyReasons: an expired signature and a revoked key are
+// named, and a stored key that no longer parses trusts nothing instead of
+// failing every verification.
+func TestUnitServiceVerifyReasons(t *testing.T) {
+	ctx := context.Background()
+	message := []byte("manifest")
+	s, keys := service(t)
+	if err := keys.CreateTrustedKey(ctx, model.TrustedKey{
+		Kid: "broken", Alias: "broken",
+		PublicKey: "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nAAAA\n-----END PGP PUBLIC KEY BLOCK-----\n",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.Verify(ctx, message, nil)
+	wantInvalid(t, err, "No trusted OpenPGP key", "")
+
+	signer := entity(t, "signer", 0)
+	if _, err := s.Add(ctx, "signer", publicKey(t, signer)); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := openpgp.ArmoredDetachSign(&out, signer, bytes.NewReader(message), &packet.Config{
+		Time: func() time.Time { return created }, SigLifetimeSecs: 60,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Verify(ctx, message, out.Bytes())
+	wantInvalid(t, err, "The signature has expired", "")
+
+	revoked := entity(t, "revoked", 0)
+	signature := sign(t, revoked, message, created.Add(time.Minute))
+	if err := revoked.RevokeKey(packet.KeyCompromised, "", &packet.Config{
+		Time: func() time.Time { return created.Add(2 * time.Minute) },
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Add(ctx, "revoked", publicKey(t, revoked)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Verify(ctx, message, signature)
+	wantInvalid(t, err, "revoked", "")
+}
+
+// TestUnitParseCertificate: an RSA certificate passes CheckPublic but is not
+// a public key, so it is refused.
+func TestUnitParseCertificate(t *testing.T) {
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: created, NotAfter: created.Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &k.PublicKey, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = parse(string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})))
+	wantInvalid(t, err, "must be an OpenPGP or RSA public key", "")
+	if got := (Invalid{Reason: "why"}).Error(); got != "why" {
+		t.Fatalf("Error() = %q", got)
+	}
 }

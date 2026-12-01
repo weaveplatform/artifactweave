@@ -71,11 +71,14 @@
 //
 // # Testing
 //
-//   - TestUnitParse: derived fields of an OpenPGP key with and without
-//     expiry and of an RSA key; refusal of private, truncated, multi-key and
-//     empty input without echoing it.
-//   - TestUnitServiceAdd, TestUnitServiceEnsure, TestUnitServiceDelete:
-//     storage, conflicts and idempotence over the in-memory store.
-//   - TestUnitServiceVerify: good, altered, untrusted, expired and
-//     no-key cases.
+//   - TestUnitParse, TestUnitParseCertificate, TestUnitInvalid: derived
+//     fields of an OpenPGP key with and without expiry and of an RSA key;
+//     refusal of private, truncated, multi-key, certificate and empty input
+//     without echoing it.
+//   - TestUnitServiceAdd, TestUnitServiceEnsure, TestUnitServiceEnsureRace,
+//     TestUnitServiceEnsureStoreFailure, TestUnitServiceDelete: storage,
+//     conflicts, idempotence and a concurrent Ensure of the same alias over
+//     the in-memory store.
+//   - TestUnitServiceVerify, TestUnitServiceVerifyReasons: good, altered,
+//     untrusted, expired-key, expired-signature, revoked and no-key cases.
 package trusted
