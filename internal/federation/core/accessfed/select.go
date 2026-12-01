@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -61,10 +60,18 @@ func (s selector) admits(e accessapi.IdentityEntity, key string) bool {
 func (s selector) receivesGroup(name string) bool { return s.admits(accessapi.IdentityGroups, name) }
 
 // narrow drops from c's payload the references to groups the target does
-// not receive: a user's memberships, a permission's group grants and a
-// project's group members. A group name reaches a target only with its
-// group, and a reference to a group the target never gets would hold the
-// change there for good.
+// not receive: a user's memberships and a project's group members. A group
+// name reaches a target only with its group, and a reference to a group the
+// target never gets would hold the change there for good.
+//
+// A permission is sent whole (#2052). 7.x says a permission naming a group
+// the target does not define "will fail to federate", not that it arrives
+// without that grant, so the target applies it when it holds every group it
+// names, its own included, and otherwise holds it pending. Narrowed, it
+// differed from the target's own permission of that name (every instance
+// seeds Anything granting its own readers), so a target held a conflict
+// that never cleared, and force_override replaced that permission with one
+// that dropped the target's own grants.
 func (s selector) narrow(c accessapi.IdentityChange) accessapi.IdentityChange {
 	p := c.Payload
 	switch {
@@ -75,22 +82,6 @@ func (s selector) narrow(c accessapi.IdentityChange) accessapi.IdentityChange {
 			u.Groups = nil
 		}
 		p.User = &u
-	case p.Permission != nil:
-		perm := *p.Permission
-		perm.Resources = maps.Clone(perm.Resources)
-		for rt, r := range perm.Resources {
-			if len(r.Actions.Groups) == 0 {
-				continue
-			}
-			groups := maps.Clone(r.Actions.Groups)
-			maps.DeleteFunc(groups, func(g string, _ accessapi.Actions) bool { return !s.receivesGroup(g) })
-			if len(groups) == 0 {
-				groups = nil
-			}
-			r.Actions.Groups = groups
-			perm.Resources[rt] = r
-		}
-		p.Permission = &perm
 	case p.Project != nil:
 		proj := *p.Project
 		proj.Members = slices.DeleteFunc(slices.Clone(proj.Members), func(m accessapi.FederatedMember) bool {

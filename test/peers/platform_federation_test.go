@@ -247,6 +247,14 @@ func (p *platform) filters(t *testing.T) {
 	if _, body := p.x.Do(t, http.MethodGet, "/access/api/v1/environments", ""); strings.Contains(body, `"STAGE"`) {
 		t.Errorf("C, which selects no environments, holds A's: %s", body)
 	}
+	// C's group filter keeps out A's readers, but A's seeded Anything is
+	// sent whole and names C's own readers: equal but for its times, it is
+	// no conflict (#2052).
+	for _, h := range p.x.HeldIdentityChanges(t, p.aID) {
+		if h.Entity == "permissions" {
+			t.Errorf("C holds A's permission %q (%s)", h.Key, h.Reason)
+		}
+	}
 	// Nothing applied was echoed back onto a target's own stream.
 	for _, in := range []*peers.Instance{p.b, p.x} {
 		if head := in.AccessStreamHead(t); head != 0 {
