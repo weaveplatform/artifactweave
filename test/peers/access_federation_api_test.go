@@ -25,7 +25,7 @@ const accessFeds = "/access/api/v1/system/federation"
 // REST operations alone, across two instances paired for
 // access-federation: A validates and registers B by its Access URL, and
 // users, groups, permissions, tokens and projects made on A arrive on B; a
-// full broadcast answers 304 once B is current, and 204 when it asks a
+// full broadcast answers 304 once B is current, and starts (204 or 202) for a
 // target paused by a partition, which then has what it missed; and
 // force_override, given at registration and never answered, makes the
 // registration's broadcast replace B's own entity of the same name.
@@ -110,8 +110,11 @@ func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
 	eventually(t, w.a, "target b paused", func() (bool, string) { return paused(), "active" })
 	c.Heal(0, 1)
 	awaitPeer(t, w.a, bID, "ONLINE", hasStatus(model.PeerOnline))
-	if got := broadcast(); got != http.StatusNoContent {
-		t.Fatalf("full broadcast to the paused target: %d, want 204", got)
+	// 204 when this request asks B; 202 when the engine's own resync after
+	// the heal got there first and delivery is still in flight, which the
+	// scenario cannot order. Either way B ends with what it missed.
+	if got := broadcast(); got != http.StatusNoContent && got != http.StatusAccepted {
+		t.Fatalf("full broadcast to the paused target: %d, want 204 or 202", got)
 	}
 	w.await(w.b, "/access/api/v2/groups/late", http.StatusOK)
 	eventually(t, w.a, "target b resumed", func() (bool, string) { return !paused(), "paused" })
