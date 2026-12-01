@@ -35,8 +35,10 @@ SDK offer.
   - the size and the declared digest;
   - a backend-specific JSON state document.
 - Sessions are stored in the metadata store's `uploads` table under a per-instance
-  backend name (`<backend>:<store name>`), so several stores of one kind (a mirror, or a
-  hot and a cold tier) never share or misattribute sessions.
+  backend name (`<backend>:<store name>`), so several stores of one kind (a hot and a
+  cold tier) never share or misattribute sessions. A mirror member's session is kept
+  inside the mirror's own session instead ([0028](0028-blob-mirroring.md), "Member
+  sessions").
 
 **`gcs`: compose of temporary part objects.**
 - **Layout:** blobs at `<prefix>sha256/<ab>/<hex>`; parts and folds under
