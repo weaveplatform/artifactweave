@@ -2,7 +2,7 @@
   "schema": 1,
   "type": "cocoapods",
   "name": "CocoaPods CDN",
-  "client": "CocoaPods 1.17.0; Ruby 4.0.9",
+  "client": "CocoaPods 1.17.0; Ruby 4.0.10",
   "version_sources": [
     "test/acceptance/clients/cocoapods.Dockerfile"
   ],

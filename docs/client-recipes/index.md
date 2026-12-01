@@ -14,15 +14,15 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Bazel Bzlmod registries](bazelmodules.md) | Bazel from the pinned linux/amd64 image (runtime version recorded by native CI) | local, federated | local, remote, virtual, federated |
 | [Bower with Artifactory resolver](bower.md) | Bower 1.8.14; bower-art-resolver 2.0.10; Node 26.13.1 | local, federated | local, remote, virtual, federated |
 | [Cargo sparse registry](cargo.md) | Cargo/Rust 1.100.0 | local, federated | local, remote, federated |
-| [Chef cookbooks](chef.md) | Chef 19.4.46, Knife 19.0.134, knife-art 1.0.2 (Ruby 4.0.9) | local, federated | local, remote, virtual, federated |
-| [CocoaPods CDN](cocoapods.md) | CocoaPods 1.17.0; Ruby 4.0.9 | local, federated | local, remote, virtual, federated |
+| [Chef cookbooks](chef.md) | Chef 19.4.46, Knife 19.0.134, knife-art 1.0.2 (Ruby 4.0.10) | local, federated | local, remote, virtual, federated |
+| [CocoaPods CDN](cocoapods.md) | CocoaPods 1.17.0; Ruby 4.0.10 | local, federated | local, remote, virtual, federated |
 | [Composer](composer.md) | Composer 2.11.1; Composer 1.10.28 local compatibility | local, federated | local, remote, virtual, federated |
 | [Conan revisions](conan.md) | Conan 2.34.0 primary; Conan 1.66.0 legacy | local, virtual, federated | local, remote, virtual, federated |
 | [Conda channels with micromamba](conda.md) | micromamba 2.10.0 (Conda package protocol) | local, federated | local, remote, virtual, federated |
 | [CRAN source repositories](cran.md) | R 4.6.2 | local, federated | local, remote, virtual, federated |
 | [Debian APT](debian.md) | APT bundled with Ubuntu 26.10 (immutable image) | local, federated | local, remote, virtual, federated |
 | [Docker images](docker.md) | Docker CLI/daemon supplied by the CI runner; crane 0.22.1 | local, virtual, federated | local, remote, virtual, federated |
-| [RubyGems and Bundler](gems.md) | RubyGems 4.0.23 and Bundler 4.0.23 on Ruby 4.0.9 | local, federated | local, remote, virtual, federated |
+| [RubyGems and Bundler](gems.md) | RubyGems 4.0.23 and Bundler 4.0.23 on Ruby 4.0.10 | local, federated | local, remote, virtual, federated |
 | [Generic files](generic.md) | JFrog CLI 2.131.0 | local, federated | local, remote, virtual, federated |
 | [Git LFS](gitlfs.md) | Git LFS 3.8.1 | local, federated | local, remote, virtual, federated |
 | [Go modules](go.md) | Go 1.27 (module toolchain); JFrog CLI 2.131.0 | local, virtual | local, virtual |
@@ -47,7 +47,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Puppet Forge modules](puppet.md) | Puppet 8.10.0 on Ruby 3.3.13 | local, federated | local, remote, virtual, federated |
 | [Python simple index](pypi.md) | Python 3.15.2; pip 26.3; Twine 7.0.0; uv 0.13.7; Poetry 2.5.1 | local, virtual | local, remote, virtual |
 | [RPM / DNF](rpm.md) | DNF and RPM bundled with Fedora 45 (immutable image) | local, federated | local, remote, virtual, federated |
-| [sbt artifacts](sbt.md) | sbt 2.0.12; Eclipse Temurin 26 | local, virtual, federated | local, remote, virtual, federated |
+| [sbt artifacts](sbt.md) | sbt 2.0.12; Eclipse Temurin 27 | local, virtual, federated | local, remote, virtual, federated |
 | [Agent skills](skills.md) | JFrog CLI 2.131.0 | local | local |
 | [Swift Package Registry](swift.md) | Swift/SwiftPM 6.4.3 pinned Linux client | local, virtual, federated | local, remote, virtual, federated |
 | [Terraform module and provider registries](terraform.md) | Terraform 1.17.1; OpenTofu 1.13.9 (module getters); JFrog CLI 2.131.0 | local, federated, virtual | local, remote, virtual, federated |

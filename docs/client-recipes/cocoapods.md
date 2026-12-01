@@ -4,7 +4,7 @@
 
 Read the [common setup and credential rules](README.md) first. [All recipes](index.md).
 
-Client: **CocoaPods 1.17.0; Ruby 4.0.9**. Registered classes: **local, remote, virtual, federated**.
+Client: **CocoaPods 1.17.0; Ruby 4.0.10**. Registered classes: **local, remote, virtual, federated**.
 
 Endpoint: `${AW_URL}/artifactory/api/pods/${AW_REPO}`
 
