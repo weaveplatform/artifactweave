@@ -53,9 +53,9 @@ type Migration struct {
 }
 
 // LoadMigrations parses every NNNN_name.sql file at the top of fsys, sorted
-// by version. A statement ends with a semicolon at the end of a line, the
-// last one of a section may leave it out, and comment and blank lines are
-// dropped. It fails with ErrMigration for a directory or file it cannot read,
+// by version. A statement ends with a semicolon at the end of a line
+// outside a $$-quoted body, such as a PostgreSQL function's; the last one of
+// a section may leave it out, and comment and blank lines are dropped. It fails with ErrMigration for a directory or file it cannot read,
 // a malformed file name, a version below 1, a version defined twice and a
 // file with no up statements.
 func LoadMigrations(fsys fs.FS) ([]Migration, error) {
@@ -133,10 +133,13 @@ func parseMigration(fsys fs.FS, name string) (Migration, error) {
 }
 
 // splitStatements splits on semicolons at line ends and drops comment-only
-// lines, so each statement runs on its own.
+// lines, so each statement runs on its own. A semicolon inside a $$-quoted
+// body, such as a PostgreSQL function's, ends no statement: the body's
+// statements are the function's, not the migration's.
 func splitStatements(text string) []string {
 	var out []string
 	var sb strings.Builder
+	quoted := false
 	for line := range strings.SplitSeq(text, "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" || strings.HasPrefix(trimmed, "--") {
@@ -144,7 +147,10 @@ func splitStatements(text string) []string {
 		}
 		sb.WriteString(line)
 		sb.WriteByte('\n')
-		if strings.HasSuffix(trimmed, ";") {
+		if strings.Count(line, "$$")%2 == 1 {
+			quoted = !quoted
+		}
+		if !quoted && strings.HasSuffix(trimmed, ";") {
 			out = append(out, strings.TrimSuffix(strings.TrimSpace(sb.String()), ";"))
 			sb.Reset()
 		}

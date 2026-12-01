@@ -1155,11 +1155,13 @@ column repository_secrets.password bytea NOT NULL
 constraint repository_secrets.repository_secrets_pkey PRIMARY KEY (repo_key)
 constraint repository_secrets.repository_secrets_repo_key_fkey FOREIGN KEY (repo_key) REFERENCES repositories(key) ON DELETE CASCADE
 index repository_secrets.repository_secrets_pkey CREATE UNIQUE INDEX repository_secrets_pkey ON repository_secrets USING btree (repo_key)
-table request_budget_guard
-column request_budget_guard.id bigint NOT NULL
-constraint request_budget_guard.request_budget_guard_id_check CHECK ((id = 1))
-constraint request_budget_guard.request_budget_guard_pkey PRIMARY KEY (id)
-index request_budget_guard.request_budget_guard_pkey CREATE UNIQUE INDEX request_budget_guard_pkey ON request_budget_guard USING btree (id)
+table request_budget_capacity
+column request_budget_capacity.id bigint NOT NULL
+column request_budget_capacity.counters bigint NOT NULL
+constraint request_budget_capacity.request_budget_capacity_counters_check CHECK ((counters >= 0))
+constraint request_budget_capacity.request_budget_capacity_id_check CHECK ((id = 1))
+constraint request_budget_capacity.request_budget_capacity_pkey PRIMARY KEY (id)
+index request_budget_capacity.request_budget_capacity_pkey CREATE UNIQUE INDEX request_budget_capacity_pkey ON request_budget_capacity USING btree (id)
 table request_budgets
 column request_budgets.key_hash text COLLATE "C" NOT NULL
 column request_budgets.used bigint NOT NULL
@@ -1477,4 +1479,4 @@ constraint workers.workers_pkey PRIMARY KEY (key)
 index workers.workers_action CREATE INDEX workers_action ON workers USING btree (action, key)
 index workers.workers_pkey CREATE UNIQUE INDEX workers_pkey ON workers USING btree (key)
 rows project_authority_guard 1
-rows request_budget_guard 1
+rows request_budget_capacity 1

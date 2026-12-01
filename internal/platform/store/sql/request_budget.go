@@ -2,13 +2,11 @@ package sql
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
-	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
 )
 
 // RequestBudgets returns the request budget store (decision 0043): the
@@ -16,127 +14,72 @@ import (
 // PostgreSQL (New).
 func (s *Store) RequestBudgets() apilimit.RequestBudgetStore { return s.budgets }
 
-type (
-	requestBudgets struct{ s *Store }
-	budgetWindow   struct {
-		used  int64
-		reset int64
-	}
-)
+type requestBudgets struct{ s *Store }
 
+// Take charges r with one call of request_budget_take, the platform stream's
+// PostgreSQL function, on the pool itself. The statement is its own implicit
+// transaction: it joins nothing the caller's context carries, so it neither
+// waits for the project authority guard that root transactions hold nor is
+// refunded by a caller's rollback, and the counters it locks are released on
+// the server when it ends. A charge that took them over several round trips
+// from here held them while this process waited to be scheduled, and on a
+// loaded host every other charge queued behind it past the deadline (issue
+// 2060).
 func (b requestBudgets) Take(
 	ctx context.Context,
 	r apilimit.BudgetRequest,
 ) (apilimit.BudgetDecision, error) {
 	var out apilimit.BudgetDecision
-	var full bool
 	if err := r.Validate(); err != nil {
 		return out, fmt.Errorf("request budget: %w", err)
 	}
-	// Detached: a charge must not queue behind the project authority guard
-	// that every root transaction holds, nor be refunded by a caller's
-	// rollback. It touches only the budget tables, which nothing else locks.
-	err := b.s.Detached(ctx, func(ctx context.Context) error {
-		// One permanent guard serializes multi-counter admission and the table
-		// capacity check. No user-controlled lock rows or pending claims exist.
-		var guard int
-		if err := b.s.Q(ctx).
-			QueryRowContext(ctx, "SELECT id FROM request_budget_guard WHERE id = 1 "+b.s.Dialect().ForUpdate).
-			Scan(&guard); err != nil {
-			return b.s.Wrap("lock request budgets", err)
-		}
-		if _, err := b.s.Exec(
-			ctx,
-			"prune request budgets",
-			"DELETE FROM request_budgets WHERE key_hash IN (SELECT key_hash FROM request_budgets WHERE resets_at <= ? ORDER BY resets_at, key_hash LIMIT 128)",
-			r.Now.UnixMicro(),
-		); err != nil {
-			return err
-		}
+	keys := make([]string, len(r.Budgets))
+	limits := make([]int64, len(r.Budgets))
+	resets := make([]int64, len(r.Budgets))
+	for i, budget := range r.Budgets {
+		keys[i], limits[i], resets[i] = budget.Key, budget.Limit, budget.Reset.UnixMicro()
+	}
+	outcome, balances, err := b.take(ctx, keys, limits, resets, r)
+	if err != nil {
+		return apilimit.BudgetDecision{}, err
+	}
+	out.Balances = balances
+	switch outcome {
+	case "allowed":
 		out.Allowed = true
-		out.Balances = make([]apilimit.BudgetBalance, len(r.Budgets))
-		windows := make([]budgetWindow, len(r.Budgets))
-		newKeys := 0
-		for i, budget := range r.Budgets {
-			v, exists, err := b.get(ctx, budget.Key)
-			if err != nil {
-				return err
-			}
-			if !exists {
-				newKeys++
-			}
-			if !exists || v.reset <= r.Now.UnixMicro() {
-				v = budgetWindow{reset: budget.Reset.UnixMicro()}
-			}
-			windows[i] = v
-			remaining := max(0, budget.Limit-v.used)
-			out.Balances[i] = apilimit.BudgetBalance{
-				Remaining: remaining,
-				Reset:     time.UnixMicro(v.reset).UTC(),
-			}
-			out.Allowed = out.Allowed && remaining > 0
-		}
-		if !out.Allowed {
-			return nil
-		}
-		if err := b.capacity(ctx, newKeys, r.MaxKeys); err != nil {
-			if errors.Is(err, apilimit.ErrBudgetCapacity) {
-				full = true
-				return nil
-			}
-			return err
-		}
-		for i, budget := range r.Budgets {
-			if _, err := b.s.Exec(
-				ctx,
-				"charge request budget",
-				dialect.Upsert(
-					"request_budgets",
-					[]string{"key_hash", "used", "resets_at"},
-					[]string{"key_hash"},
-				),
-				budget.Key,
-				windows[i].used+1,
-				windows[i].reset,
-			); err != nil {
-				return err
-			}
+		for i := range out.Balances {
 			out.Balances[i].Remaining--
 		}
-		return nil
-	})
-	if err == nil && full {
-		err = apilimit.ErrBudgetCapacity
+	case "full":
+		return out, apilimit.ErrBudgetCapacity
 	}
+	return out, nil
+}
+
+func (b requestBudgets) take(
+	ctx context.Context, keys []string, limits, resets []int64, r apilimit.BudgetRequest,
+) (string, []apilimit.BudgetBalance, error) {
+	rows, err := b.s.DB().QueryContext(ctx,
+		"SELECT outcome, used_before, window_end FROM request_budget_take($1, $2, $3, $4, $5)",
+		keys, limits, resets, r.Now.UnixMicro(), r.MaxKeys)
 	if err != nil {
-		out.Allowed = false
+		return "", nil, b.s.Wrap("charge request budget", errors.Join(err, ctx.Err()))
 	}
-	return out, err
-}
-
-func (b requestBudgets) get(ctx context.Context, key string) (budgetWindow, bool, error) {
-	var v budgetWindow
-	err := b.s.Q(ctx).
-		QueryRowContext(ctx, b.s.Dialect().Rebind("SELECT used, resets_at FROM request_budgets WHERE key_hash = ?"), key).
-		Scan(&v.used, &v.reset)
-	if errors.Is(err, sql.ErrNoRows) {
-		return v, false, nil
+	defer func() { _ = rows.Close() }()
+	var outcome string
+	balances := make([]apilimit.BudgetBalance, 0, len(keys))
+	for rows.Next() {
+		var used, reset int64
+		if err := rows.Scan(&outcome, &used, &reset); err != nil {
+			return "", nil, b.s.Wrap("charge request budget", err)
+		}
+		balances = append(balances, apilimit.BudgetBalance{
+			Remaining: max(0, limits[len(balances)]-used),
+			Reset:     time.UnixMicro(reset).UTC(),
+		})
 	}
-	return v, err == nil, b.s.Wrap("read request budget", err)
-}
-
-func (b requestBudgets) capacity(ctx context.Context, newKeys, maxKeys int) error {
-	if newKeys == 0 {
-		return nil
+	if err := rows.Err(); err != nil {
+		return "", nil, b.s.Wrap("charge request budget", errors.Join(err, ctx.Err()))
 	}
-	var count int
-	if err := b.s.Q(ctx).
-		QueryRowContext(ctx, "SELECT COUNT(*) FROM request_budgets").
-		Scan(&count); err != nil {
-		return b.s.Wrap("count request budgets", err)
-	}
-	if count+newKeys > maxKeys {
-		return apilimit.ErrBudgetCapacity
-	}
-	return nil
+	return outcome, balances, nil
 }
