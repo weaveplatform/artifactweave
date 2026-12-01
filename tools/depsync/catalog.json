@@ -749,6 +749,11 @@
       "count": 2
     },
     {
+      "path": "test/acceptance/clients/git-lfs.Dockerfile",
+      "pattern": "(/github-release/git-lfs/git-lfs/v)[0-9]+(?:\\.[0-9]+)*(/)",
+      "replacement": "\\g<1>{{git-lfs}}\\g<2>"
+    },
+    {
       "path": "test/acceptance/clients/luarocks.Dockerfile",
       "pattern": "(lua-)[0-9]+(?:\\.[0-9]+)*",
       "replacement": "\\g<1>{{lua}}",
