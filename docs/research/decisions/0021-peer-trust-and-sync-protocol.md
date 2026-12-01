@@ -138,8 +138,14 @@ each carry the sender's current and still-valid retired token keys (`kid`, RS256
 PEM, validity), which the receiver stores under their own alias, never signs with, and
 uses only for tokens whose record came from that peer
 ([0025](0025-platform-federation-and-topology.md)); a rotation re-shares them through
-`PUT /token-keys`, and cancelling the use case drops them. `distribution` keeps today's
-answer (501) until P15 implements it. `mission-control` and `bridge` answer 501 and
+`PUT /token-keys`, and cancelling the use case drops them. P15
+([#2084](https://github.com/weaveplatform/artifactweave/issues/2084)) adds `distribution`
+on both endpoints, which needs peer protocol 1.2 and is refused to a 1.1 peer the same way.
+Its pairing request and answer, and every signed status read between the two, carry the
+sender's report of its own `distribution.edge_role`, `site_name` (by default its instance
+id), `city_name` and `country_code`; the receiver records it on its peer record, a status
+read only when it changed, and no operation sets it there
+([0023](0023-release-bundles-and-distribution.md), "Edge role"). `mission-control` and `bridge` answer 501 and
 `artifactory-cold`/`artifactory-cold/<namespace>` answer 404 `{"message":"Unknown use case"}`,
 because P16 first uses an internal tier ([0024](0024-cold-storage-tier.md)). These are planned
 transitional responses: P40 implements the Mission Control/bridge pairing contracts, and
@@ -213,7 +219,7 @@ As implemented (PEER-03, `internal/federation/core/peer` and
   connection failure, a timeout or 429, 502, 503 or 504, signing each attempt afresh.
 
 **Wire contract.** `api/src/peer/` specifies the peer API in its own OpenAPI document,
-version 1.1, served under `/artifactweave/peer/v1` and generated like the JFrog-facing
+version 1.2, served under `/artifactweave/peer/v1` and generated like the JFrog-facing
 services into `internal/platform/gen/peer` and `pkg/client/peer`. It has no JFrog
 counterpart, so its `info` carries `x-artifactweave-extension` and the parity oracle
 leaves it out. Its operations:
@@ -229,7 +235,8 @@ leaves it out. Its operations:
 | `POST /streams/{stream}/resync` | Ask the receiver to start a full sync of the stream from the caller, `{forced}`; 204 once started, or when one is already running, which `forced` makes forced. The caller's operator ran `fullSync` or `forceFullSync` ([0022](0022-federated-repositories.md)). |
 | `GET /blobs/{sha256}` | Pull one blob. |
 | `PUT /repositories/{repoKey}` | configSync ([0022](0022-federated-repositories.md)): the member creates or updates its copy. |
-| `GET /status` | The signed liveness and version read behind a peer's status and clock skew. |
+| `GET /status` | The signed liveness and version read behind a peer's status and clock skew. 1.2: a caller holding `distribution` sends its report of its distribution settings in the signed query, and the answer carries the receiver's. |
+
 | `POST /repositories/{repoKey}/downloads` | FED-07 read-only observation of at most 64 logical versions. Current reciprocal membership and package type bind the fresh challenge and signed answer to repository lifetime, grant generation and recorded downloads; unavailable evidence retains content. |
 
 | `POST /repositories/{repoKey}/cleanup-exclusions` | Prepare an exact durable participant barrier, query its coordinator outcome, or release after an irreversible abort/applied committed watermark. Idempotent for the exact operation binding; unavailable or ambiguous peers retain exclusion. |

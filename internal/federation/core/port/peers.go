@@ -36,6 +36,11 @@ type PeerStore interface {
 	// such peer. A status read never rewrites what pairing or an
 	// administrator set on the record, the key among them.
 	SetLiveness(ctx context.Context, instanceID string, l model.Liveness) error
+	// SetDistributionSite records s, the peer's own report of its
+	// distribution settings, on the peer as model.Peer.WithSite does,
+	// leaving the rest of its record as it is; kernel.ErrNotFound when
+	// there is no such peer.
+	SetDistributionSite(ctx context.Context, instanceID string, s model.DistributionSite) error
 
 	// AddNonce stores an issued pairing nonce; kernel.ErrConflict when its
 	// hash exists.

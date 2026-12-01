@@ -37,11 +37,11 @@ func TestUnitStatusOverSignedTransport(t *testing.T) {
 	remote := peeradapter.StatusRemote{Factory: b.remote.Factory}
 	recordOfA := b.peers(t)[0]
 	before := time.Now()
-	st, err := remote.Status(t.Context(), recordOfA)
+	st, err := remote.Status(t.Context(), recordOfA, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.InstanceID != a.id(t).InstanceID || st.ProtocolVersion != "1.1" || st.Version != "1.2.3" ||
+	if st.InstanceID != a.id(t).InstanceID || st.ProtocolVersion != "1.2" || st.Version != "1.2.3" ||
 		st.Time.Before(before.Add(-time.Second)) || !slices.Equal(st.UseCases, []model.UseCase{model.UseFederatedRepo}) {
 		t.Fatalf("status %+v", st)
 	}
@@ -59,14 +59,14 @@ func TestUnitStatusOverSignedTransport(t *testing.T) {
 	other := newNode(t)
 	forged := recordOfA
 	forged.PublicKey = other.id(t).PublicKey
-	if _, err := remote.Status(t.Context(), forged); !errors.Is(err, pairing.ErrUnverified) {
+	if _, err := remote.Status(t.Context(), forged, nil); !errors.Is(err, pairing.ErrUnverified) {
 		t.Fatalf("an answer the recorded key does not verify: %v", err)
 	}
 	// A no longer holds B: its refusal is unsigned, and the trust is gone.
 	if err := a.svc.Drop(t.Context(), b.id(t).InstanceID, model.UseFederatedRepo); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := remote.Status(t.Context(), recordOfA); !errors.Is(err, pairing.ErrUnverified) {
+	if _, err := remote.Status(t.Context(), recordOfA, nil); !errors.Is(err, pairing.ErrUnverified) {
 		t.Fatalf("a peer that refuses this instance: %v", err)
 	}
 }
@@ -83,19 +83,19 @@ func TestUnitStatusRemoteErrors(t *testing.T) {
 	connect(t, b, &instanceNode{srv: closed}, &instanceNode{srv: gateway}, &instanceNode{srv: failing.srv})
 	remote := peeradapter.StatusRemote{Factory: b.remote.Factory}
 	var status *pairing.StatusError
-	if _, err := remote.Status(t.Context(), model.Peer{BaseURL: closed.URL, PublicKey: b.id(t).PublicKey}); !errors.Is(err, pairing.ErrUnreachable) {
+	if _, err := remote.Status(t.Context(), model.Peer{BaseURL: closed.URL, PublicKey: b.id(t).PublicKey}, nil); !errors.Is(err, pairing.ErrUnreachable) {
 		t.Fatalf("closed listener: %v", err)
 	}
-	if _, err := remote.Status(t.Context(), model.Peer{BaseURL: "ftp://peer.example"}); !errors.Is(err, pairing.ErrUnreachable) {
+	if _, err := remote.Status(t.Context(), model.Peer{BaseURL: "ftp://peer.example"}, nil); !errors.Is(err, pairing.ErrUnreachable) {
 		t.Fatalf("unusable base URL: %v", err)
 	}
 	// An intermediary's error is only its status.
-	if _, err := remote.Status(t.Context(), model.Peer{BaseURL: gateway.URL, PublicKey: b.id(t).PublicKey}); !errors.As(err, &status) || status.Status != 502 {
+	if _, err := remote.Status(t.Context(), model.Peer{BaseURL: gateway.URL, PublicKey: b.id(t).PublicKey}, nil); !errors.As(err, &status) || status.Status != 502 {
 		t.Fatalf("an intermediary's 502: %v", err)
 	}
 	// A verified answer that is not 200.
 	peer := model.Peer{InstanceID: failing.id.InstanceID, BaseURL: failing.srv.URL, PublicKey: failing.id.PublicKey}
-	if _, err := remote.Status(t.Context(), peer); !errors.As(err, &status) || status.Status != 500 {
+	if _, err := remote.Status(t.Context(), peer, nil); !errors.As(err, &status) || status.Status != 500 {
 		t.Fatalf("a signed 500: %v", err)
 	}
 }
@@ -114,7 +114,7 @@ func TestUnitStatusServerRefusals(t *testing.T) {
 // failingStatus is a status service whose store fails.
 type failingStatus struct{}
 
-func (failingStatus) Describe(context.Context, model.Peer, string) (pairing.PeerStatus, error) {
+func (failingStatus) Describe(context.Context, model.Peer, *model.DistributionSite, string) (pairing.PeerStatus, error) {
 	return pairing.PeerStatus{}, kernel.ErrStore
 }
 

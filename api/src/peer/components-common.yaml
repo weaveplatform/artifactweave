@@ -107,13 +107,44 @@ components:
         A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and
         `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming
         instance and accepts none from it; since 1.1, `access-federation` for Access Federation, whose pairing
-        exchanges both instances' public token keys, and `platform-federation` for platform federation followers.
-        Later minor versions add use cases.
+        exchanges both instances' public token keys, and `platform-federation` for platform federation followers;
+        since 1.2, `distribution` for release bundle distribution, whose pairing and status reads carry each
+        instance's DistributionSite. Later minor versions add use cases.
       enum:
         - federated-repo/*
         - federated-repo/r
         - access-federation
         - platform-federation
+        - distribution
+    DistributionSite:
+      type: object
+      description: >-
+        What the sending instance reports of its own distribution settings to an instance it holds `distribution`
+        with: whether it is an edge, and its site name and location. The sender's configuration is the authority;
+        the receiver records the report on its peer record and offers no way to set it. Since 1.2.
+      required: [edge_role, site_name]
+      properties:
+        edge_role:
+          type: boolean
+          description: Required within this object. The sender's `distribution.edge_role`, true for an edge.
+        site_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            Required within this object. The sender's `distribution.site_name`, its instance id when that is not
+            set. Distribution rules match it with `site_name`.
+        city_name:
+          type: string
+          maxLength: 255
+          description: Optional within this object. The sender's `distribution.city_name`; absent or empty when not set.
+        country_code:
+          type: string
+          pattern: '^([A-Z]{2})?$'
+          description: >-
+            Optional within this object. The sender's `distribution.country_code`, an assigned ISO 3166-1 alpha-2 code
+            in upper case; absent or empty when not set.
+
     TokenKey:
       type: object
       description: >-

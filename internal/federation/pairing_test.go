@@ -133,7 +133,7 @@ func TestUnitPairingNoncePruning(t *testing.T) {
 // clock, and counts them.
 type probeRemote struct{ reads int }
 
-func (r *probeRemote) Status(context.Context, model.Peer) (pairing.PeerStatus, error) {
+func (r *probeRemote) Status(context.Context, model.Peer, *model.DistributionSite) (pairing.PeerStatus, error) {
 	r.reads++
 	return pairing.PeerStatus{Time: time.Now()}, nil
 }

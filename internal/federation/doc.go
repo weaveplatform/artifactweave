@@ -101,5 +101,7 @@
 // Pairing is implemented P13 (PEER-02, #1926); stream delivery P13 (PEER-04,
 // #1928); federated repository change propagation P13 (FED-02, #1931);
 // peer liveness P13 (#1949); access-federation and platform-federation
-// pairing with token key sharing P14 (AFED-02, #2004).
+// pairing with token key sharing P14 (AFED-02, #2004); distribution pairing
+// with the edge's report of its role and location, and DistributionPeers,
+// P15 (DIST-01, #2084).
 package federation

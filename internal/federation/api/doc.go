@@ -1,5 +1,6 @@
 // Package api publishes federation's cross-module contracts: cleanup
-// observation and the topology read of the JPDs. Other peer, repository and
+// observation, the topology read of the JPDs and the distribution edges
+// (DistributionPeers, distribution.go). Other peer, repository and
 // replication contracts remain planned.
 //
 // # Role
@@ -49,6 +50,7 @@
 // # Status
 //
 // Cleanup is implemented by P13 FED-07 and Topology by P14 TOPO-01 (#2005)
-// and TOPO-04 (#2010).
+// and TOPO-04 (#2010), DistributionPeers and the DistributionSite report by
+// P15 DIST-01 (#2084).
 // Other contracts remain with P13/P14/P37.
 package api

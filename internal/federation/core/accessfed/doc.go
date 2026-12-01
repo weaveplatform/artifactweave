@@ -70,6 +70,7 @@
 //
 // The access stream and the target service implemented (AFED-03, issue
 // #2006); the Access Federation REST operations call it (AFED-04, #2007).
+// Validate's status read sends no distribution report (DIST-01, #2084).
 //
 // # Testing
 //

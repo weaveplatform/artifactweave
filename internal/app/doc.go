@@ -134,7 +134,8 @@
 // brought the router here: router.go builds it and limits.go holds the
 // request limits. IDEM-01 added keyed.go, the shared replay that wraps every
 // generated server's keyed operations, with each module's bindings, and the
-// Idempotency-Key gate over the operation table.
+// Idempotency-Key gate over the operation table. DIST-01 (#2084) passes the
+// distribution section to the federation module.
 //
 // # Testing
 //
