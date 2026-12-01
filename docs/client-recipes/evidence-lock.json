@@ -56,7 +56,7 @@
   "test/acceptance/clients/python.Dockerfile": "4f4c4c132b0fc289a13aa84a1100f443db279908902b7ad74ea0a908a3e25519",
   "test/acceptance/clients/r.Dockerfile": "25a5ec1c80d0ae206d6d9bcaeffb23c54ad921ebd97e12cc91043fa6df1b0c17",
   "test/acceptance/clients/ruby.Dockerfile": "356a7632a4d5e0fd21578e18b4975f3b90e928ef5a0045a2cdd5a9f61f570ad3",
-  "test/acceptance/clients/sbt.Dockerfile": "fa148a39a91f55877f8e663ee4be48d5ce91f4d7d1019b278338237d0f899b8d",
+  "test/acceptance/clients/sbt.Dockerfile": "54e42ab3763c6264a1eb8abc13e0e5cc87a5d34a2cb60c6549ad7eca23589c63",
   "test/acceptance/clients/swift.Dockerfile": "d6aaec216887a08977f61fa991a53a9310edee06bc631412aa67c4fd39d7a1b9",
   "test/acceptance/clients/vagrant.Dockerfile": "e52622f597decde310b820c0d002ea02a0f51d7d3a17cd58af560e5a9ff92d65",
   "test/acceptance/clients/vscode-install.sh": "1a2d9c839a0d5f76507ac3c9e2753eb1813d8fb6c811787a1e7c775ae46649b8",
