@@ -1,4 +1,4 @@
-# Client pins: RubyGems 4.0.23 and Bundler 4.0.23 on Ruby 4.0.9.
+# Client pins: RubyGems 4.0.23 and Bundler 4.0.23 on Ruby 4.0.10.
 FROM ruby:4.0.10-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df
 RUN cd /tmp \
  && gem fetch rubygems-update -v 4.0.23 \

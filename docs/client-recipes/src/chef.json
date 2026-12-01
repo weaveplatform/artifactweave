@@ -2,7 +2,7 @@
   "schema": 1,
   "type": "chef",
   "name": "Chef cookbooks",
-  "client": "Chef 19.4.46, Knife 19.0.134, knife-art 1.0.2 (Ruby 4.0.9)",
+  "client": "Chef 19.4.46, Knife 19.0.134, knife-art 1.0.2 (Ruby 4.0.10)",
   "version_sources": [
     "test/acceptance/clients/chef.Dockerfile"
   ],
