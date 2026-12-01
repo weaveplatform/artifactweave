@@ -1209,11 +1209,36 @@ func (w *world) answeredNo500() error {
 	)
 }
 
+// auditLog runs audit over the server's log since the last command until it
+// passes, and returns its last error once auditLogWait has passed. AccessLog
+// writes a request's line only when its handler returns, and a handler can
+// still be working after its client holds every byte: ServeResult records a
+// remote download's use in the store after the body, so the client can exit
+// and a later ping be logged before that download's line (#2035). No ping
+// proves such a handler done; its own line does. Audits that require a
+// request use this; one that requires an absence, such as answeredNo500,
+// cannot be retried into passing and keeps awaitLoggedSoFar.
+func (w *world) auditLog(audit func(log string) error) error {
+	deadline := time.Now().Add(auditLogWait)
+	for {
+		err := audit(w.stderr.String()[w.commandLog:])
+		if err == nil || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// auditLogWait bounds auditLog. Only a failing audit waits it out; a passing
+// one returns as soon as the line it needs is logged.
+const auditLogWait = 15 * time.Second
+
 // awaitLoggedSoFar returns once every request answered so far is in the
 // server's log. An access line reaches w.stderr through exec's copying
 // goroutine after the response it records, so the client's last request can
 // trail the client's exit. A ping sent now is answered after the client's
-// requests, so once the ping's line is in the log, theirs are too.
+// requests, so once the ping's line is in the log, theirs are too, unless a
+// handler is still running after its response, which only auditLog waits for.
 func (w *world) awaitLoggedSoFar() error {
 	id := "after-command-" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	req, err := http.NewRequestWithContext(
