@@ -452,7 +452,13 @@ func OpenStore(
 		o.Capacity = storageCapacity(cfg)
 	}
 	if cfg.Database.Driver == "postgres" {
-		s, err := postgres.Open(ctx, cfg.Database.DSN, postgres.Options{Options: o})
+		s, err := postgres.Open(ctx, cfg.Database.DSN, postgres.Options{
+			Options:         o,
+			MaxOpenConns:    cfg.Database.MaxOpenConns,
+			MaxIdleConns:    cfg.Database.MaxIdleConns,
+			ConnMaxLifetime: cfg.Database.ConnMaxLifetime,
+			ConnMaxIdleTime: cfg.Database.ConnMaxIdleTime,
+		})
 		if err != nil {
 			return nil, fmt.Errorf("open store: %w", err)
 		}

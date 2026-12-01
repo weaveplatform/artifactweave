@@ -33,7 +33,8 @@
 //     Uploads, Replays, ReplayRollback, ReplayInProgressCancellation,
 //     KeyedReplays, KeyedReplayPrune, KeyedReplayRollback,
 //     KeyedReplayNested, KeyedReplayCancellation, RequestBudgets,
-//     RequestBudgetBesideWriter and RequestBudgetBoundedPruning; and, from
+//     RequestBudgetBesideWriter, RequestBudgetUnderLoad and
+//     RequestBudgetBoundedPruning; and, from
 //     Run only, ConfigWatches.
 //
 // # Invariants
@@ -83,7 +84,7 @@
 // ConfigWatches. IDEM-01 (issue 1406): the Keyed cases, which run
 // idempotency.Replay over the store's receipts and unit of work. Issue 2045:
 // RequestBudgetBesideWriter, and a charge that a caller's rollback no longer
-// refunds.
+// refunds. Issue 2060: RequestBudgetUnderLoad.
 //
 // # Testing
 //

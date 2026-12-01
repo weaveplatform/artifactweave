@@ -7,10 +7,13 @@
 # host being down does not fail a CI build (#1321, #1322). The digest is
 # checked for whichever source answers, so a second source can never change
 # what runs, and a source that answers with other bytes is passed over like
-# one that does not answer. There is no loop over a host that is down: curl
-# retries only a passing fault, and the stall limit moves a host that accepts
-# the connection but sends nothing on to the next source. When every source
-# is down the build fails, which the maintainer accepts.
+# one that does not answer. Each source is retried on any failure, four times
+# three seconds apart, before the next is tried: GitHub answers a passing
+# fault with codes such as 618, which plain --retry (timeouts, 408, 429 and
+# 5xx only) never retries (#2063). The bound keeps a host that is down to
+# about a quarter of a minute, and the stall limit ends each try on a host
+# that accepts the connection but sends nothing. When every source is down
+# the build fails, which the maintainer accepts.
 #
 # A SOURCE is a URL, or "URL via HOST": the same URL fetched through HOST,
 # which curl connects to while it still sends, and checks the certificate
@@ -52,7 +55,7 @@ for source; do
 		host=${host%%[/:?#]*}
 		route=$host::${source##* via }:
 	fi
-	if curl -fsSL --connect-timeout 15 --retry 3 --retry-delay 2 \
+	if curl -fsSL --connect-timeout 15 --retry 4 --retry-all-errors --retry-delay 3 \
 		--speed-limit 1024 --speed-time 30 ${route:+--connect-to "$route"} \
 		-o "$file" "$url" &&
 		echo "$digest  $file" | "$check" -c -; then

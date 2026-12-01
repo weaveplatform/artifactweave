@@ -106,8 +106,8 @@ fetch_sums() {
 	local name=$1 version=$2 dir=$3 base sums
 	base="https://github.com/jfrog/terraform-provider-$name/releases/download/v$version"
 	sums="terraform-provider-${name}_${version}_SHA256SUMS"
-	curl -fsSL -o "$dir/$sums" "$base/$sums"
-	curl -fsSL -o "$dir/$sums.sig" "$base/$sums.sig"
+	curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 15 -o "$dir/$sums" "$base/$sums"
+	curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 15 -o "$dir/$sums.sig" "$base/$sums.sig"
 	verify_sums "$dir/$sums" "$dir/$sums.sig" ||
 		die "the signature on $sums does not check against key $JFROG_SIGNING_FINGERPRINT"
 }
@@ -216,7 +216,7 @@ update() {
 		for p in $PLATFORMS; do
 			zip="terraform-provider-${name}_${to}_$p.zip"
 			url="https://github.com/jfrog/terraform-provider-$name/releases/download/v$to/$zip"
-			curl -fsSL -o "$mirror/$name/$zip" "$url"
+			curl -fsSL --retry 4 --retry-all-errors --retry-delay 3 --connect-timeout 15 -o "$mirror/$name/$zip" "$url"
 			echo "$(sum_for "$sums" "$name" "$to" "$p")  $mirror/$name/$zip" |
 				(sha256sum -c - 2>/dev/null || shasum -a 256 -c -) >/dev/null ||
 				die "$zip does not match its signed SHA256SUMS"

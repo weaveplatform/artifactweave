@@ -3,9 +3,11 @@ package storetest
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
@@ -108,6 +110,9 @@ func runRequestBudgets(t *testing.T, factory func(*testing.T) Store) {
 	t.Run("RequestBudgetBesideWriter", func(t *testing.T) {
 		testRequestBudgetBesideWriter(t, factory(t))
 	})
+	t.Run("RequestBudgetUnderLoad", func(t *testing.T) {
+		testRequestBudgetUnderLoad(t, factory(t))
+	})
 	t.Run("RequestBudgetBoundedPruning", func(t *testing.T) {
 		s := factory(t)
 		r := apilimit.BudgetRequest{Now: storekit.Base, MaxKeys: 256}
@@ -134,14 +139,12 @@ func runRequestBudgets(t *testing.T, factory func(*testing.T) Store) {
 	})
 }
 
-// testRequestBudgetBesideWriter holds a write transaction open past the
-// default budget deadline while sixteen requests charge their budgets. On
-// SQLite each charge used to wait for the one writer, and on PostgreSQL for
-// the project authority guard that every root transaction of the composite
-// store holds, so a long write refused every request with 503 (issue 2045).
-func testRequestBudgetBesideWriter(t *testing.T, s Store) {
+// holdWriter opens a write transaction on s that stays open until the
+// returned function releases it, which then fails t if the write failed.
+func holdWriter(t *testing.T, s Store) (release func()) {
+	t.Helper()
 	ctx := t.Context()
-	holding, release := make(chan struct{}), make(chan struct{})
+	holding, done := make(chan struct{}), make(chan struct{})
 	writer := make(chan error, 1)
 	go func() {
 		writer <- s.Tx(ctx, func(ctx context.Context) error {
@@ -149,7 +152,7 @@ func testRequestBudgetBesideWriter(t *testing.T, s Store) {
 				return err //nolint:wrapcheck // Must reports it
 			}
 			close(holding)
-			<-release
+			<-done
 			return nil
 		})
 	}()
@@ -158,6 +161,20 @@ func testRequestBudgetBesideWriter(t *testing.T, s Store) {
 	case err := <-writer:
 		t.Fatalf("writer ended before holding its transaction: %v", err)
 	}
+	return func() {
+		close(done)
+		storekit.Must(t, <-writer)
+	}
+}
+
+// testRequestBudgetBesideWriter holds a write transaction open past the
+// default budget deadline while sixteen requests charge their budgets. On
+// SQLite each charge used to wait for the one writer, and on PostgreSQL for
+// the project authority guard that every root transaction of the composite
+// store holds, so a long write refused every request with 503 (issue 2045).
+func testRequestBudgetBesideWriter(t *testing.T, s Store) {
+	ctx := t.Context()
+	release := holdWriter(t, s)
 	deadline := apilimit.Default().BudgetTimeout
 	var wg sync.WaitGroup
 	for i := range 16 {
@@ -178,6 +195,64 @@ func testRequestBudgetBesideWriter(t *testing.T, s Store) {
 		})
 	}
 	wg.Wait()
-	close(release)
-	storekit.Must(t, <-writer)
+	release()
+}
+
+// testRequestBudgetUnderLoad charges the shared global budget from sixteen
+// requests at once while every processor of this process spins, as on a
+// loaded host, and an unrelated write transaction stays open. Each charge
+// must finish within the default budget deadline. On PostgreSQL a charge used
+// to hold one guard row across seven statements and its commit, so a client
+// that the scheduler delayed between two statements kept every other charge
+// waiting: 13 to 15 of the 16 missed the deadline (issue 2060).
+func testRequestBudgetUnderLoad(t *testing.T, s Store) {
+	ctx := t.Context()
+	release := holdWriter(t, s)
+	// A spinner yields only when the scheduler preempts it, about every 10ms,
+	// so each wake-up of a charge waits about that long for a processor.
+	var stop atomic.Bool
+	var spinners sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		spinners.Go(func() {
+			for !stop.Load() {
+			}
+		})
+	}
+	deadline := apilimit.Default().BudgetTimeout
+	var mu sync.Mutex
+	var slowest time.Duration
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(ctx, deadline)
+			defer cancel()
+			start := time.Now()
+			out, err := s.RequestBudgets().Take(ctx, apilimit.BudgetRequest{
+				Now:     storekit.Base,
+				MaxKeys: 16,
+				Budgets: []apilimit.RequestBudget{
+					requestBudget("global", 1000),
+					requestBudget(fmt.Sprintf("principal-%d", i%8), 1000),
+				},
+			})
+			took := time.Since(start)
+			mu.Lock()
+			slowest = max(slowest, took)
+			mu.Unlock()
+			if err != nil || !out.Allowed {
+				t.Errorf("charge %d under load after %v: %+v, %v", i, took, out, err)
+			}
+		})
+	}
+	wg.Wait()
+	stop.Store(true)
+	spinners.Wait()
+	release()
+	t.Logf("slowest of 16 charges under load: %v", slowest)
+	out := storekit.Get[apilimit.BudgetDecision](t)(s.RequestBudgets().Take(ctx, apilimit.BudgetRequest{
+		Now: storekit.Base, MaxKeys: 16, Budgets: []apilimit.RequestBudget{requestBudget("global", 1000)},
+	}))
+	if out.Balances[0].Remaining != 1000-17 {
+		t.Fatalf("16 concurrent charges left the global budget at %+v", out)
+	}
 }

@@ -84,7 +84,9 @@ esac
 # checks its pinned SHA-256 and unpacks it there.
 #
 # Each archive has one source, because none of these projects publishes it
-# anywhere else (#1341), so a source that is down fails the job, which the
+# anywhere else (#1341). fetch-pinned.sh retries it on any failure, as GitHub
+# answers a passing fault with codes such as 618 that a plain curl --retry
+# passes over (#2063); a source that stays down fails the job, which the
 # maintainer accepts (#1322). releases.hashicorp.com is the only first-party
 # host of the Terraform zip: the hashicorp/terraform GitHub release has no
 # assets, and HashiCorp's apt and yum repositories hold .deb and .rpm
@@ -92,9 +94,9 @@ esac
 # zip, but no HashiCorp page names them, so they are not used, as for the
 # workflows' Terraform step (#1335). tflint, Trivy and terraform-docs publish
 # their archives only as GitHub release assets, and get.trivy.dev only
-# redirects to Trivy's. Where a second host serves the same bytes, the
-# pattern is test/acceptance/clients/fetch-pinned.sh's: try each in turn and
-# keep the first whose SHA-256 matches.
+# redirects to Trivy's. Where a second host comes to serve the same bytes, it
+# goes after the first in the fetch-pinned.sh call, which keeps the first
+# whose SHA-256 matches.
 fetch() {
 	local name=$1 version=$2 url=$3 dir sum
 	dir=$tools/$name-$version
@@ -105,8 +107,7 @@ fetch() {
 		exit 1
 	}
 	mkdir -p "$dir.part"
-	curl -fsSL -o "$dir.part/download" "$url"
-	echo "$sum  $dir.part/download" | (sha256sum -c - 2>/dev/null || shasum -a 256 -c -) >/dev/null
+	"$root/test/acceptance/clients/fetch-pinned.sh" "$sum" "$dir.part/download" "$url" >/dev/null
 	case $url in
 	*.zip) unzip -q -o "$dir.part/download" -d "$dir.part" ;;
 	*) tar -xzf "$dir.part/download" -C "$dir.part" ;;
