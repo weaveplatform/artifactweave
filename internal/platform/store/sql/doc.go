@@ -41,7 +41,8 @@
 //     the unit of work that the caller's context carries, whichever
 //     module's store began it (decision 0044, "Persistence"): an outbox
 //     entry commits with the change it records, and a replay receipt with
-//     its effect.
+//     its effect. The request budgets are the exception: a charge is its
+//     own unit of work.
 //
 //   - The config store runs the watches of a document's kind inside the
 //     write's transaction, in the order given: after a Put that creates the
@@ -59,7 +60,13 @@
 //     appenders never share a number and a rolled-back append gives its
 //     number back (decision 0021).
 //
-//   - Request budgets are charged under the lock of the one row of
+//   - On SQLite, which one process opens (decision 0004), the request
+//     budgets are apilimit.ProcessBudgets, counters in this process's memory,
+//     and its 0005 migration drops their tables: a charge per request took
+//     the one writer and starved it under load (issue 2045). On PostgreSQL,
+//     which replicas share, they are charged in a transaction of their own
+//     (dialect.Store.Detached), outside the root middleware's project
+//     authority guard, under the lock of the one row of
 //     request_budget_guard, which the platform stream's baseline seeds, so
 //     the counters of one request and the table's capacity are checked
 //     together.
@@ -104,6 +111,9 @@
 // that use the layout (pull request 680). P9c: the replay and request budget
 // stores (issue 890, pull request 905). Moved here in P9d, which added Store,
 // New and Module, with the watches in place of the layout fence.
+//
+// Issue 2045 moves SQLite's request budgets into process memory and takes
+// PostgreSQL's out of the root middleware.
 //
 // P11 EVT-01 adds module-event consumers, compare-and-advance acknowledgements
 // and a retained floor, without changing peer cursors or applied markers.

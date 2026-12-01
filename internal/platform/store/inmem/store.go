@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -16,12 +17,13 @@ import (
 type Store struct {
 	*memtx.Store
 	watches []configdoc.Watch
+	budgets *apilimit.ProcessBudgets
 }
 
 // New returns the platform's stores over db. Its config store calls
 // watches as configdoc.Watch describes.
 func New(db *memtx.Store, watches ...configdoc.Watch) *Store {
-	return &Store{Store: db, watches: slices.Clone(watches)}
+	return &Store{Store: db, watches: slices.Clone(watches), budgets: apilimit.NewProcessBudgets()}
 }
 
 // notify runs the watches of kind for key.

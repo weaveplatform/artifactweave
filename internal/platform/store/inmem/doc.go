@@ -36,7 +36,9 @@
 //   - The rows live in tables of the shared memtx.Store under the SQL
 //     tables' names, so every call joins the transaction that the caller's
 //     context carries, whichever module's store began it, and the tables
-//     are the same whichever store reaches them.
+//     are the same whichever store reaches them. The request budgets are
+//     the exception: they are apilimit.ProcessBudgets, held by Store, whose
+//     charge is its own unit of work, as on the SQL stores (issue 2045).
 //
 //   - The config store runs the watches of a document's kind inside the
 //     write's transaction, in the order given, at the points the SQL store
@@ -89,6 +91,9 @@
 // P9c: the replay and request budget stores (issue 890, pull request 905).
 // Moved here in P9d, which added Store and New, with the watches in place of
 // the layout fence.
+//
+// Issue 2045 moves the request budgets out of memtx into
+// apilimit.ProcessBudgets.
 //
 // P11 EVT-01 adds module-event consumers, compare-and-advance acknowledgements
 // and a retained floor, without changing peer cursors or applied markers.

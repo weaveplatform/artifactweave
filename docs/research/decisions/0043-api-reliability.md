@@ -714,21 +714,44 @@ limiter does not pretend that cancellation has killed a goroutine. Existing
 durable background jobs retain their own worker/concurrency limits: an HTTP
 permit is not held for the lifetime of a queued job.
 
-Rates use fixed UTC minute windows in the metadata database. All requested
-counters are charged or none are. Rejected principal/resource requests cannot
-consume another counter's allowance. PostgreSQL serializes the short accounting
-transaction with one guard row; SQLite uses its writer transaction. This is a
-deliberate coordination bottleneck, not a claim of unlimited request throughput.
-Replicas must share the same policy, database and synchronized clocks. An old
-window cannot reset a newer stored counter. The in-memory store shares rates only
-among services using that store instance. Concurrency limits are per process and
+Rates use fixed UTC minute windows, counted where every process that serves the
+metadata database can see them. All requested counters are charged or none are.
+Rejected principal/resource requests cannot consume another counter's allowance.
+On PostgreSQL, which replicas share, the counters are rows of the metadata
+database and one guard row serializes the short accounting transaction. That
+transaction is its own: it runs outside the store's root middleware, so it does
+not queue for the project authority guard that every other root transaction
+holds until it commits, and a caller's rollback does not refund it. The guard row
+is a deliberate coordination bottleneck, not a claim of unlimited request
+throughput. Replicas must share the same policy, database and synchronized
+clocks. An old window cannot reset a newer stored counter.
+
+SQLite and the in-memory store are opened by one process
+([decision 0004](0004-storage-sql-metadata-and-blobs.md#constraints)), so their
+counters live in that process's memory, which is then the only place they could
+be shared. Until #2045 SQLite kept them in the database too, and every request
+took SQLite's one writer twice, once for authentication and once for admission.
+On a loaded runner those charges were 95% of the write transactions, and
+SQLite's lock waits are not first come, first served: with 32 concurrent
+requests and no other writer, 11% of charges missed the 500 ms deadline and
+answered 503, and a stream or work-queue transaction waited behind them. The
+counters in memory charge in microseconds and never wait for the writer. Their
+cost is that a restart forgets the current window, so a process restarted within
+a minute can admit up to one more minute's allowance; the window is at most a
+minute and a restart already drops every permit, so that bound was accepted
+rather than writing a checkpoint. Batching the charges into periodic writes was
+rejected: it would still take the writer, and it gives up the all-or-none charge
+that a refused request depends on. Concurrency limits are per process and
 therefore multiply with replicas. Fixed windows allow a burst across a boundary.
 
 Counter keys are hashed and capped at 16384 by default (maximum 65536). Each
-transaction prunes at most 128 expired rows; capacity failures preserve cleanup
+charge prunes at most 128 expired counters; capacity failures preserve cleanup
 but charge nothing. Admission storage has a 500 ms deadline. Storage errors,
-capacity exhaustion and deadline expiry fail closed with 503 and `Retry-After: 1`.
-There is no local fallback that silently gives each replica a fresh shared quota.
+capacity exhaustion and deadline expiry fail closed with 503 and `Retry-After: 1`;
+on SQLite only capacity exhaustion remains, since the counters are in memory.
+There is no local fallback that silently gives each replica a fresh shared quota:
+a PostgreSQL deployment never counts in memory, and SQLite's memory counters are
+its only counters, not a fallback for a failing database.
 
 Rate rejections return 429 and the ceiling of the remaining blocked window in
 `Retry-After`. Responses after principal admission expose only the caller's
@@ -805,7 +828,10 @@ capacity planning; there is no automatic evidence deletion.
   direct/inherited grants, permission changes and deleted cursor rows; SQL tests
   cover large pages, query plans and migration/backfill restart.
 - Request-budget contracts cover all-or-none charging, capacity cleanup,
-  cancellation, concurrent callers and transaction rollback on every backend.
+  cancellation, concurrent callers, a charge that a caller's rollback does not
+  refund, and sixteen charges inside the 500 ms deadline while a write
+  transaction holds SQLite's writer or PostgreSQL's project authority guard
+  (`RequestBudgetBesideWriter`, #2045), on every backend.
 - Admission tests cover shared service instances, principal/resource isolation,
   429 metadata, backend failure and cancellation without leaked permits.
 - Restriction tests cover audited concurrent updates, rollback, deletion/recreation,

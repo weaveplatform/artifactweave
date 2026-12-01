@@ -69,9 +69,11 @@ func runRequestBudgets(t *testing.T, factory func(*testing.T) Store) {
 			storekit.WantErr(t, err, kernel.ErrConflict)
 			return nil
 		}())
+		// A charge is its own unit of work: it neither waits for the caller's
+		// transaction nor is refunded by its rollback (issue 2045).
 		out = storekit.Get[apilimit.BudgetDecision](t)(s.RequestBudgets().Take(ctx, r))
-		if out.Balances[0].Remaining != 5 {
-			t.Fatalf("rolled-back admission survived: %+v", out)
+		if out.Balances[0].Remaining != 4 {
+			t.Fatalf("a caller's rollback refunded an admission: %+v", out)
 		}
 		r.Now, r.Budgets[0].Reset = storekit.At(1), storekit.At(2)
 		out = storekit.Get[apilimit.BudgetDecision](t)(s.RequestBudgets().Take(ctx, r))
@@ -103,6 +105,9 @@ func runRequestBudgets(t *testing.T, factory func(*testing.T) Store) {
 			storekit.WantErr(t, err, kernel.ErrInvalid)
 		}
 	})
+	t.Run("RequestBudgetBesideWriter", func(t *testing.T) {
+		testRequestBudgetBesideWriter(t, factory(t))
+	})
 	t.Run("RequestBudgetBoundedPruning", func(t *testing.T) {
 		s := factory(t)
 		r := apilimit.BudgetRequest{Now: storekit.Base, MaxKeys: 256}
@@ -127,4 +132,52 @@ func runRequestBudgets(t *testing.T, factory func(*testing.T) Store) {
 			t.Fatal("capacity failure rolled back bounded cleanup")
 		}
 	})
+}
+
+// testRequestBudgetBesideWriter holds a write transaction open past the
+// default budget deadline while sixteen requests charge their budgets. On
+// SQLite each charge used to wait for the one writer, and on PostgreSQL for
+// the project authority guard that every root transaction of the composite
+// store holds, so a long write refused every request with 503 (issue 2045).
+func testRequestBudgetBesideWriter(t *testing.T, s Store) {
+	ctx := t.Context()
+	holding, release := make(chan struct{}), make(chan struct{})
+	writer := make(chan error, 1)
+	go func() {
+		writer <- s.Tx(ctx, func(ctx context.Context) error {
+			if err := s.WorkQueue().Enqueue(ctx, "maven", "held", nil, storekit.Base); err != nil {
+				return err //nolint:wrapcheck // Must reports it
+			}
+			close(holding)
+			<-release
+			return nil
+		})
+	}()
+	select {
+	case <-holding:
+	case err := <-writer:
+		t.Fatalf("writer ended before holding its transaction: %v", err)
+	}
+	deadline := apilimit.Default().BudgetTimeout
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Go(func() {
+			ctx, cancel := context.WithTimeout(ctx, deadline)
+			defer cancel()
+			out, err := s.RequestBudgets().Take(ctx, apilimit.BudgetRequest{
+				Now:     storekit.Base,
+				MaxKeys: 16,
+				Budgets: []apilimit.RequestBudget{
+					requestBudget("global", 100),
+					requestBudget(fmt.Sprintf("principal-%d", i%4), 100),
+				},
+			})
+			if err != nil || !out.Allowed {
+				t.Errorf("charge beside an open write transaction: %+v, %v", out, err)
+			}
+		})
+	}
+	wg.Wait()
+	close(release)
+	storekit.Must(t, <-writer)
 }
