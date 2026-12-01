@@ -47,6 +47,10 @@ artifactweave has three configuration layers (decision
 | `compat.artifactory_version` | | `ARTIFACTWEAVE_COMPAT_ARTIFACTORY_VERSION` | `7.155.0` | Version string reported to clients (decision 0005) |
 | `database.driver` | | `ARTIFACTWEAVE_DATABASE_DRIVER` | `sqlite` | `sqlite` or `postgres` |
 | `database.dsn` | | `ARTIFACTWEAVE_DATABASE_DSN` | `<data_dir>/artifactweave.db` | SQLite file path (an optional `file:` prefix is ignored) or PostgreSQL connection URL |
+| `database.max_open_conns` | | `ARTIFACTWEAVE_DATABASE_MAX_OPEN_CONNS` | `25` | Most PostgreSQL connections one process opens; at least 1. Past it a statement waits for a connection within its request's deadline instead of opening one the server refuses. See [Sizing the PostgreSQL pool](#sizing-the-postgresql-pool). SQLite ignores it |
+| `database.max_idle_conns` | | `ARTIFACTWEAVE_DATABASE_MAX_IDLE_CONNS` | `25` | Idle PostgreSQL connections kept open for reuse; at least 1. A value above `max_open_conns` is lowered to it. SQLite ignores it |
+| `database.conn_max_lifetime` | | `ARTIFACTWEAVE_DATABASE_CONN_MAX_LIFETIME` | `0s` (keep) | Closes a PostgreSQL connection this old when it is next returned to the pool, for example behind a pooler or a failover DNS name; not negative. SQLite ignores it |
+| `database.conn_max_idle_time` | | `ARTIFACTWEAVE_DATABASE_CONN_MAX_IDLE_TIME` | `5m` | Closes a PostgreSQL connection idle this long, so a quiet replica hands its connections back to the server; `0s` keeps them; not negative. SQLite ignores it |
 | `blob.backend` | | `ARTIFACTWEAVE_BLOB_BACKEND` | `fs` | `fs`, `s3`, `gcs`, `azure` or `mirror` (decisions [0027](../research/decisions/0027-cloud-blob-backends.md) and [0028](../research/decisions/0028-blob-mirroring.md)) |
 | `blob.fs.root` | | `ARTIFACTWEAVE_BLOB_FS_ROOT` | `<data_dir>/blobs` | Local blob directory |
 | `blob.s3.bucket`, `prefix`, `endpoint`, `region`, `path_style` | | `ARTIFACTWEAVE_BLOB_S3_*`; credentials `AWS_*` | | S3-compatible store; `bucket` required |
@@ -165,6 +169,27 @@ or truncated filename. The corrected driver selects the literal configured file.
 Check and back up the existing database before deciding how to recover that data;
 no automatic move or copy is performed, because multiple configured names may
 have shared one file. Normal schema migrations are unchanged.
+
+### Sizing the PostgreSQL pool
+
+Every process (each replica, and each `artifactweave migrate` or `keys rotate` run)
+opens its own pool of at most `database.max_open_conns` connections. PostgreSQL
+refuses connections past its `max_connections` (default 100, of which
+`superuser_reserved_connections`, default 3, are kept for superusers), so keep
+
+`replicas × database.max_open_conns + headroom ≤ max_connections − superuser_reserved_connections`
+
+where the headroom covers CLI runs, monitoring and interactive sessions. The default
+of 25 lets three replicas share a default server (75 of 97) with 22 to spare; with
+more replicas, lower `max_open_conns` or raise the server's `max_connections`. A
+process needs fewer connections than its `api.max_concurrent` request permits: most
+requests hold a connection for one statement or one short transaction, a running
+`work.workers` item can hold two (its transaction and its lease heartbeat), and a
+request that finds the pool busy waits for a connection rather than failing. Keep
+`max_open_conns` above twice `work.workers`. `max_idle_conns`
+defaults to the same 25, so a steady load reuses its connections instead of
+reconnecting for every burst, and `conn_max_idle_time` returns a quiet replica's
+connections to the server after five minutes ([#2061](https://github.com/weaveplatform/artifactweave/issues/2061)).
 
 ## Request cancellation diagnostics
 

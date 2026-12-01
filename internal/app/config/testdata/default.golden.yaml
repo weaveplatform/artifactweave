@@ -6,6 +6,10 @@ compat:
 database:
     driver: sqlite
     dsn: ""
+    max_open_conns: 25
+    max_idle_conns: 25
+    conn_max_lifetime: 0s
+    conn_max_idle_time: 5m0s
 blob:
     backend: fs
     fs:

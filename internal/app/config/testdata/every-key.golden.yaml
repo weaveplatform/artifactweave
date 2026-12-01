@@ -6,6 +6,10 @@ compat:
 database:
     driver: postgres
     dsn: postgres://u:redacted@db/aw
+    max_open_conns: 12
+    max_idle_conns: 6
+    conn_max_lifetime: 1h0m0s
+    conn_max_idle_time: 1m30s
 blob:
     backend: s3
     fs:

@@ -15,8 +15,13 @@ type Options struct {
 	appsql.Options
 	// MaxOpenConns bounds the pool; 0 keeps the database/sql default.
 	MaxOpenConns int
+	// MaxIdleConns is how many idle connections the pool keeps; 0 keeps
+	// the database/sql default of two.
+	MaxIdleConns int
 	// ConnMaxLifetime recycles connections; 0 keeps them.
 	ConnMaxLifetime time.Duration
+	// ConnMaxIdleTime closes a connection idle that long; 0 keeps it.
+	ConnMaxIdleTime time.Duration
 }
 
 // Open opens the composite store on the PostgreSQL database that dsn names:
@@ -27,7 +32,9 @@ type Options struct {
 func Open(ctx context.Context, dsn string, o Options) (*appsql.Store, error) {
 	db, err := pgdrv.OpenDB(dsn, pgdrv.Options{
 		MaxOpenConns:    o.MaxOpenConns,
+		MaxIdleConns:    o.MaxIdleConns,
 		ConnMaxLifetime: o.ConnMaxLifetime,
+		ConnMaxIdleTime: o.ConnMaxIdleTime,
 	})
 	if err != nil {
 		return nil, err

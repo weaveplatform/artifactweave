@@ -93,8 +93,21 @@ type Service struct {
 	bits   int
 	issuer string
 
+	// mu guards keys and the load sequence numbers, and is never held
+	// across a store call: Issue takes it inside transactions that hold a
+	// pool connection and the project authority guard, so a holder waiting
+	// for a connection of a bounded pool would stall every such
+	// transaction, and them it (#2061).
 	mu   sync.Mutex
 	keys keyset
+	// loads numbers each load as it starts, and installed is the number
+	// of the load whose keys are in keys, so a load that started earlier
+	// never replaces the keys of one that started later.
+	loads, installed uint64
+
+	// rotateMu keeps two rotations from retiring each other's new key.
+	// Only Rotate takes it, never inside a transaction.
+	rotateMu sync.Mutex
 
 	// hooksMu guards rotated, the OnRotate callbacks; apart from mu so a
 	// callback that verifies or issues a token cannot deadlock a rotation.
@@ -117,12 +130,10 @@ func New(ctx context.Context, st Store, o Options) (*Service, error) {
 		st: st, now: o.Now, bits: cmp.Or(o.KeyBits, DefaultKeyBits),
 		issuer: "jfac@" + strings.TrimPrefix(id.InstanceID, "jfrt@"),
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if err := s.reload(ctx); err != nil {
 		return nil, err
 	}
-	if s.keys.active == "" {
+	if s.current().active == "" {
 		if err := s.createKey(ctx); err != nil {
 			return nil, err
 		}
@@ -136,13 +147,30 @@ func New(ctx context.Context, st Store, o Options) (*Service, error) {
 // Issuer is this instance's Access service id, the iss of its tokens.
 func (s *Service) Issuer() string { return s.issuer }
 
+// reload reads the keys from the store without holding mu, and installs
+// them unless a load that started later already has.
 func (s *Service) reload(ctx context.Context) error {
+	s.mu.Lock()
+	s.loads++
+	seq := s.loads
+	s.mu.Unlock()
 	ks, err := s.load(ctx)
 	if err != nil {
 		return err
 	}
-	s.keys = ks
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if seq > s.installed {
+		s.keys, s.installed = ks, seq
+	}
 	return nil
+}
+
+// current is the installed keyset.
+func (s *Service) current() keyset {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.keys
 }
 
 // Request asks for a token for a user.
@@ -262,9 +290,7 @@ func (s *Service) Issue(ctx context.Context, r Request) (Issued, error) {
 		rec.ExpiresAt = now.Add(expiresIn)
 	}
 	out := Issued{Record: rec, ExpiresIn: int64(expiresIn / time.Second)}
-	s.mu.Lock()
-	keys := s.keys
-	s.mu.Unlock()
+	keys := s.current()
 	c := claims{
 		Ver: "2", Sub: rec.Subject, Scp: scope.String(), Aud: rec.Audience, Iss: s.issuer,
 		Iat: now.Unix(), Jti: rec.ID,
@@ -355,9 +381,7 @@ func (s *Service) IssueRegistry(_ context.Context, r RegistryRequest) (Issued, e
 		Registry:  &access,
 		Parent:    r.Parent,
 	}
-	s.mu.Lock()
-	keys := s.keys
-	s.mu.Unlock()
+	keys := s.current()
 	raw, err := sign(keys.priv, keys.active, claims{
 		Ver: "2", Sub: rec.Subject, Scp: rec.Scope.String(), Aud: rec.Audience, Iss: s.issuer,
 		Iat: now.Unix(), Exp: rec.ExpiresAt.Unix(), Jti: rec.ID, Registry: &access,
@@ -570,15 +594,13 @@ func knownIdentity(id kernel.TokenIdentity) bool {
 // publicKey returns the key with kid, reloading once when it is unknown,
 // because another instance may have rotated.
 func (s *Service) publicKey(ctx context.Context, kid string) (*rsa.PublicKey, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if k, ok := s.keys.public[kid]; ok {
+	if k, ok := s.current().public[kid]; ok {
 		return k, nil
 	}
 	if err := s.reload(ctx); err != nil {
 		return nil, err
 	}
-	if k, ok := s.keys.public[kid]; ok {
+	if k, ok := s.current().public[kid]; ok {
 		return k, nil
 	}
 	return nil, fmt.Errorf("%w: unknown key", authn.ErrInvalidToken)

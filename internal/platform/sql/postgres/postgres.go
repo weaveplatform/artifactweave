@@ -40,12 +40,23 @@ func IsUniqueViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation
 }
 
-// Options configures OpenDB.
+// Options configures OpenDB. Each zero value keeps the database/sql
+// default, so a test pool opened with Options{} behaves as it always has;
+// the server's own pool takes its bounds from the database section of the
+// application configuration (#2061).
 type Options struct {
-	// MaxOpenConns bounds the pool; 0 keeps the database/sql default.
+	// MaxOpenConns bounds the pool; 0 keeps the database/sql default, no
+	// bound. A caller past the bound waits for a connection to come back
+	// rather than opening one the server may refuse.
 	MaxOpenConns int
+	// MaxIdleConns is how many idle connections the pool keeps; 0 keeps
+	// the database/sql default of two. database/sql lowers it to
+	// MaxOpenConns when that is smaller.
+	MaxIdleConns int
 	// ConnMaxLifetime recycles connections; 0 keeps them.
 	ConnMaxLifetime time.Duration
+	// ConnMaxIdleTime closes a connection idle that long; 0 keeps it.
+	ConnMaxIdleTime time.Duration
 }
 
 // OpenDB returns a pool over the PostgreSQL database that dsn names, through
@@ -65,6 +76,12 @@ func OpenDB(dsn string, o Options) (*sql.DB, error) {
 	}
 	db := stdlib.OpenDB(*cfg)
 	db.SetMaxOpenConns(o.MaxOpenConns)
+	if o.MaxIdleConns != 0 {
+		// SetMaxIdleConns(0) would keep no idle connection at all, not
+		// the default of two that Options{} promises.
+		db.SetMaxIdleConns(o.MaxIdleConns)
+	}
 	db.SetConnMaxLifetime(o.ConnMaxLifetime)
+	db.SetConnMaxIdleTime(o.ConnMaxIdleTime)
 	return db, nil
 }
