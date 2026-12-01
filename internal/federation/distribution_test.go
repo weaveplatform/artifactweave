@@ -63,6 +63,12 @@ func TestUnitDistributionPeers(t *testing.T) {
 	}) {
 		t.Fatalf("Self = %+v, %v", self, err)
 	}
+	// The local JPD carries the same name and location (#2111).
+	local, err := m.Topology().JPD(t.Context(), id.InstanceID)
+	if err != nil || local.Name != self.SiteName ||
+		local.Location != (api.JPDLocation{CityName: self.CityName, CountryCode: self.CountryCode}) {
+		t.Fatalf("local JPD = %+v, %v, want Self's site %+v", local, err, self)
+	}
 
 	// A store without peer records has no listing.
 	bare, err := federation.New(federation.Deps{Store: struct{ federation.Store }{store}})

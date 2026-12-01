@@ -260,6 +260,30 @@ func TestUnitTopologyCreateValidation(t *testing.T) {
 	}
 }
 
+// TestUnitTopologyLocalSiteTakesDistributionSite names the local site by
+// its distribution site name and gives it the configured location (#2111),
+// in the topology and in a refusal's source site name.
+func TestUnitTopologyLocalSiteTakesDistributionSite(t *testing.T) {
+	g := newGrid()
+	svc := g.svc()
+	svc.Site = api.DistributionSite{SiteName: "edge-pt", CityName: "Lisbon", CountryCode: "PT"}
+	got, err := svc.CreateTopology(t.Context(), topology.TopologyInput{Name: "EU", Sites: []string{"edge-pt", dublinID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := api.GridSite{
+		Name: "edge-pt", JPDID: localID, Local: true, Status: api.SiteConnected,
+		Location: api.JPDLocation{CityName: "Lisbon", CountryCode: "PT"},
+	}
+	if !slices.Contains(got.Sites, local) {
+		t.Errorf("sites %+v, want %+v among them", got.Sites, local)
+	}
+	_, err = svc.CreateTopology(t.Context(), topology.TopologyInput{Name: "US", Sites: []string{"Berlin", dublinID}})
+	if r := refusal(t, err, kernel.ErrInvalid); len(r.Details) == 0 || r.Details[0].SourceSiteName != "edge-pt" {
+		t.Errorf("refusal details %+v, want the source named edge-pt", r.Details)
+	}
+}
+
 // TestUnitTopologySiteStatus derives each site's status from its JPD's as
 // the peers change: Connected, Partially Connected, Disconnected for an
 // offline, unauthorised or unpaired peer, and Connected again on recovery.
