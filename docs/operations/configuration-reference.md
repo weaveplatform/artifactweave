@@ -220,7 +220,9 @@ current persistent work queue uses `work.*`, not `workers.*`.
 | Planned key | Planned default | Intended meaning |
 |---|---|---|
 | `distribution.import_dir` | `<data_dir>/import` | Release bundle import directory: `POST /distribution/api/release/import` and `/artifactory/api/release/import` read archives by file name from here and never outside it (decision 0023) |
-| `distribution.edge_role` | `false` | Makes the instance an edge: ordinary deploys are refused and content arrives only through distribution (decision 0023) |
+| `distribution.edge_role` | `false` | Makes the instance an edge. This setting is the authority: the instance reports it to a source at `distribution` pairing, and a source cannot set it. An edge refuses client deploys, deploys by checksum, copy, move and property writes in local and federated repositories; distribution content, federation applies and remote cache writes still arrive ([decision 0023](../research/decisions/0023-release-bundles-and-distribution.md#decision), DV-212) |
+| `distribution.site_name` | the instance id | The site name this instance reports at `distribution` pairing; distribution rules match it with `site_name` (decision 0023) |
+| `distribution.city_name`, `distribution.country_code` | unset | The city and the ISO 3166-1 alpha-2 country code this instance reports at `distribution` pairing; distribution rules match them with `city_name` and `country_codes` (decision 0023) |
 | `workers.timeout` | `20s` | Overall wall-clock limit per worker execution (decision 0026) |
 | `workers.call_timeout` | `5s` | Wall-clock limit per call into the worker |
 | `workers.memory_limit` | `64MiB` | Heap a single execution may allocate; the helper is interrupted above it and killed at twice it |
