@@ -46,7 +46,14 @@ func Default() Options {
 		// Management writes share this budget. Allow ordinary provider batches
 		// (including ten parallel Terraform operations) without removing the
 		// tighter rate or reserving every expensive permit for one principal.
-		ExpensivePerMinute: 6000, ExpensivePrincipalPerMinute: 600,
+		// The per-principal rate is measured, not guessed (#2043): the
+		// Terraform job's admin makes 766 expensive requests over its 16
+		// scenarios in about 70 s, and a fixed UTC minute can hold nearly
+		// all of them, so 600 refused the federated syncs at its end. 1500
+		// keeps that whole run inside one window with about twice the margin
+		// and stays four times tighter than PrincipalPerMinute. 7.x sets no
+		// default limit on these requests at all.
+		ExpensivePerMinute: 6000, ExpensivePrincipalPerMinute: 1500,
 		MaxConcurrent: 128, ExpensiveConcurrent: 32, ExpensivePrincipalConcurrent: 16,
 		MaxKeys: 16384, BudgetTimeout: 500 * time.Millisecond, ExpensiveTimeout: 2 * time.Minute,
 	}

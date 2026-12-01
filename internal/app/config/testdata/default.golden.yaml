@@ -197,7 +197,7 @@ api:
     project_per_minute: 12000
     repository_per_minute: 12000
     expensive_per_minute: 6000
-    expensive_principal_per_minute: 600
+    expensive_principal_per_minute: 1500
     max_concurrent: 128
     expensive_concurrent: 32
     expensive_principal_concurrent: 16

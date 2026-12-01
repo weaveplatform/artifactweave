@@ -684,12 +684,29 @@ which admission reads from the generated operation table
 ([Cost classes](#cost-classes-and-how-admission-finds-them));
 `expensiveRequest` in `internal/app/limits.go` decides it from the method and path
 only for a request no spec operation addresses. They have
-shared limits of 6000 requests per minute globally and 600 per principal, plus
+shared limits of 6000 requests per minute globally and 1500 per principal, plus
 32 concurrent requests per process and 16 per principal. These defaults allow
 normal provider provisioning batches, including Terraform's ten concurrent
-operations, while keeping expensive rates ten times tighter than ordinary
-rates and reserving half the expensive permits for other principals. All of
-these limits remain configurable; deployments can tighten them for their load.
+operations, while keeping a principal's expensive rate four times tighter than
+its ordinary rate and reserving half the expensive permits for other
+principals. All of these limits remain configurable; deployments can tighten
+them for their load.
+
+The per-principal expensive rate was 600 until #2043. The Terraform provider
+job, one admin applying, planning and destroying 16 scenarios with JFrog's
+providers, makes 766 expensive requests in about 70 seconds: repository
+creates, updates and deletes, event subscription and Access writes,
+configuration patches, and the 70 federated member configuration syncs the
+provider sends after each federated create and update. A fixed UTC minute
+can hold nearly all of them, and on a fast runner the minute that ended the
+run refused its last six syncs. 1500 holds the whole run in one window with
+about twice the margin. Charging the syncs as ordinary was rejected: they
+queue a configuration send to every member, which is the work the expensive
+class bounds, and without them the run still makes 696 expensive requests,
+past 600. 7.x sets no default limit on any of these requests
+([7.x evidence](../api-reliability/README.md#7x-evidence-for-the-operation-rules)),
+so the tighter expensive rate stays an artifactweave extension that must not
+refuse what a JFrog client's ordinary batch sends.
 A request context
 gets a two-minute deadline. There is no admission waiting queue. Permits remain
 occupied until handlers actually return, including after cancellation; the
