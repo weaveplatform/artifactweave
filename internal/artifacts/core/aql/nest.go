@@ -71,10 +71,10 @@ type relInclude struct {
 // from, which is then the primary domain's own.
 func relatedInclude(name string, from rel) (ri relInclude, related bool, err error) {
 	segs := strings.Split(name, ".")
-	to, i := from, 0
+	to, i, table := from, 0, steps(from)
 	for ; i < len(segs); i++ {
 		next, ok := relNames[segs[i]]
-		if !ok || !slices.Contains(relSteps[to], next) {
+		if !ok || !slices.Contains(table[to], next) {
 			break
 		}
 		to = next
@@ -245,17 +245,33 @@ type relRow struct {
 }
 
 // relGroupKeys are the keys Artifactory nests each domain's rows under
-// (AqlRestResult.Row).
+// (AqlRestResult.Row). The release domains' are 6.20's, the only source
+// that shows one ("releaseBundles" and "releaseBundleFiles"); the 7.x
+// reference shows no nested release row.
 var relGroupKeys = map[rel]string{
 	relItem: "items", relArtifact: "artifacts", relDependency: "dependencies",
 	relModule: "modules", relBuild: "builds", relPromotion: "build.promotions",
+	relRelease: "releaseBundles", relReleaseArtifact: "releaseBundleFiles",
 }
 
 // relFieldPrefixes are what precedes a field's name in a nested row of
-// each domain (AqlRestResult.Row's JSON names).
+// each domain, and in a found row of a domain other than items
+// (AqlRestResult.Row's JSON names).
 var relFieldPrefixes = map[rel]string{
 	relItem: "", relArtifact: "artifact.", relDependency: "dependency.", relModule: "module.",
-	relBuild: "build.", relPromotion: "build.promotion.",
+	relBuild: "build.", relPromotion: "build.promotion.", relRelease: "release.",
+	relReleaseArtifact: "release_artifact.",
+}
+
+// renderKey is the JSON name field f of a row of r renders under. A
+// release artifact's path renders as "release_artifact.repo_path", as 6.20
+// names it (AqlRestResult.Row's releaseBundleFileRepoPath), although
+// criteria, includes and sorts call the field path.
+func renderKey(r rel, f string) string {
+	if r == relReleaseArtifact && f == "path" {
+		return relFieldPrefixes[r] + "repo_path"
+	}
+	return relFieldPrefixes[r] + f
 }
 
 // propGroupKeys and propFieldPrefixes are the key a row's properties nest
@@ -288,6 +304,8 @@ func renderOrder(r rel) []string {
 		return buildFieldOrder
 	case relPromotion:
 		return promotionFieldOrder
+	case relRelease:
+		return releaseFieldOrder
 	}
 	out := make([]string, 0, len(relFields[r]))
 	for f := range relFields[r] {
@@ -666,6 +684,10 @@ func (x *nester) visible(r *row) bool {
 // or a build file its place in its run.
 func identity(r *row) string {
 	switch r.rel {
+	case relRelease:
+		return "r" + r.release.Name + "\x00" + r.release.Version
+	case relReleaseArtifact:
+		return "a" + r.release.Name + "\x00" + r.release.Version + "\x00" + strconv.Itoa(r.art)
 	case relItem:
 		return "i" + strconv.FormatInt(r.hit.Item.ID, 10)
 	case relBuild:
@@ -712,9 +734,12 @@ func relValue(r *row, f string) (any, bool) {
 		return s, s != "" || f == string(FieldRepo) || f == string(FieldPath) ||
 			f == string(FieldName)
 	}
-	if k, _ := r.rel.fieldKind(f); k == kindTime {
+	switch k, _ := r.rel.fieldKind(f); k {
+	case kindTime:
 		t := r.time(f)
 		return t.UTC().Format(timeFormat), !t.IsZero()
+	case kindNumber:
+		return r.number(f), true
 	}
 	s := r.text(f)
 	return s, s != ""
@@ -728,6 +753,10 @@ func (x *nester) load(parents []*row, to rel) error {
 	}
 	from := parents[0].rel
 	switch {
+	case from.isRelease() || to.isRelease():
+		// LoadReleases read the versions, their artifacts and the items
+		// they hold before the query ran.
+		return nil
 	case from == relItem:
 		return x.loadFiles(parents, to == relDependency)
 	case to == relItem:

@@ -344,7 +344,11 @@ func (s ArtifactoryAPI) dispatchAlternateAQL(
 		s.searchTransitiveAQL(w, r, st, p, q)
 		return true
 	}
-	if q.Domain != aql.DomainItems {
+	switch {
+	case q.Domain.Releases():
+		s.searchReleasesAQL(w, r, st, p, q)
+		return true
+	case q.Domain != aql.DomainItems:
 		s.searchBuildsAQL(w, r, st, p, q)
 		return true
 	}

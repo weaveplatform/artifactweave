@@ -101,6 +101,33 @@ Feature: Release bundle v1 versions
     When I GET "/artifactory/rb-local/app/a.jar" as admin
     Then the response status is 200
 
+  # AQL's releases and release_artifacts domains answer an administrator
+  # over the versions this instance holds (#2090): a stored source version
+  # with its status and type, and its artifacts at their stored copies, with
+  # the items they are.
+  Scenario: AQL finds a version jf ds rbc --sign created
+    Given I upload a generated GPG signing key "rb-key" locked with passphrase "rb-acc-pass" as admin
+    When I run jf "ds rbc app 3.0 rb-local/app/(*).jar --target prod/{1}.jar --sign --passphrase rb-acc-pass --url {platform}/distribution/ --user admin --password {password}"
+    Then the command succeeds
+    And within 30 seconds the body of GET "/distribution/api/v1/release_bundle/app/3.0" as admin contains "STORED"
+    When I POST "/artifactory/api/search/aql" as admin with body:
+      """
+      releases.find({"name":"app","version":"3.0"}).include("version","status","type")
+      """
+    Then the response status is 200
+    And the JSON field "results" has 1 entries
+    And the response body contains "COMPLETE"
+    And the response body contains "SOURCE"
+    When I POST "/artifactory/api/search/aql" as admin with body:
+      """
+      release_artifacts.find({"release.name":"app"}).include("path","item.name")
+      """
+    Then the response status is 200
+    And the JSON field "results" has 2 entries
+    And the response body contains "release-bundles/app/3.0/prod/a.jar"
+    And the response body contains "release-bundles/app/3.0/prod/b.jar"
+    And the server answered no request with 500 since the last command
+
   # jf ds rbc --sign sets sign_immediately and reads the same header.
   Scenario: jf ds rbc --sign creates a signed version
     Given I upload a generated GPG signing key "rb-key" locked with passphrase "rb-acc-pass" as admin

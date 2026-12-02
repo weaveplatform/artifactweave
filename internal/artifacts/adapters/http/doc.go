@@ -38,8 +38,9 @@
 //     the overlays and the private predicate) and the handlers' own: the
 //     remote connection pools, the remote status diagnostics, the garbage
 //     collector, the multipart upload service, the blob mirrors and
-//     location, the AQL and search limits, and the build, folder download,
-//     Hugging Face and npm settings.
+//     location, the AQL and search limits, the releases module's
+//     BundleReader for the AQL release domains, and the build, folder
+//     download, Hugging Face and npm settings.
 //   - The request's principal and decider in its context, which the
 //     authentication middleware put there, and the raw query and body that
 //     the router's request details keep for the operations that read them
@@ -129,7 +130,9 @@
 // resolution, restrictions, scan factor, cap and read filter) to
 // artifacts/core/search's AQLFind; searchAQL keeps the anonymous refusal,
 // parsing, the actions, virtual repositories, nesting and rendering, and
-// its answers did not change.
+// its answers did not change. P15 RB-08 (#2090) answers the releases and
+// release_artifacts domains for an administrator over Deps.Releases
+// (aql_releases.go).
 //
 // # Testing
 //
@@ -144,7 +147,8 @@
 // repository operations, the build actions' replay bindings and keyed
 // appends, deletes and promotions through the shared replay, the
 // transitive AQL peer rows and
-// bounds, the AQL timeouts behind a router of the item routes alone, and
+// bounds, the AQL timeouts and the AQL release domains behind a router of
+// the item routes alone, and
 // the upstream search disclosures. The route suites under
 // test/server/artifacts reach the rest through the router.
 package artifactshttp

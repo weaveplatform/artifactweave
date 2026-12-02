@@ -38,6 +38,7 @@ import (
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
@@ -49,6 +50,8 @@ type Config struct {
 	Access accessapi.API
 	AQL    AQLLimits
 	GC     *gc.Collector
+	// Releases is the AQL release domains' reader; nil refuses them.
+	Releases releasesapi.BundleReader
 }
 
 // serverStore is the store the router's worlds hold: the partial's, and the
@@ -67,8 +70,9 @@ func newArtifactoryAPI(c Config) ArtifactoryAPI {
 		Deps: itemkit.Deps{
 			Blobs: c.Blobs, Access: c.Access, Private: PrivateItem,
 		},
-		AQL: c.AQL,
-		GC:  c.GC,
+		AQL:      c.AQL,
+		GC:       c.GC,
+		Releases: c.Releases,
 	})
 }
 
@@ -294,7 +298,7 @@ func buildsAQLWorld(t *testing.T, tune ...func(*Config)) (http.Handler, *accesst
 }
 
 // faultyStore fails the repository reads named in fail with errBoom: every
-// Get under "get", or one key's under "get:<key>".
+// Get under "get", or one key's under "get:<key>", and List under "list".
 type faultyStore struct {
 	*inmem.Store
 	fail map[string]bool
@@ -314,6 +318,13 @@ func (f faultyRepos) Get(ctx context.Context, key string) (repo.Config, error) {
 		return repo.Config{}, errBoom
 	}
 	return f.RepoStore.Get(ctx, key) //nolint:wrapcheck // test double
+}
+
+func (f faultyRepos) List(ctx context.Context, filter port.RepoFilter) ([]repo.Config, error) {
+	if f.fail["list"] {
+		return nil, errBoom
+	}
+	return f.RepoStore.List(ctx, filter) //nolint:wrapcheck // test double
 }
 
 // buildSearchFaults fails the item store's checksum search with errBoom

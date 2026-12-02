@@ -15,8 +15,9 @@ versions) are specialisations of the same queries. The metadata lives in SQLite 
 PostgreSQL. [Research 22](../22-aql-searches-build-info.md) holds the facts this record
 relies on.
 
-Current domain refusals below are implementation boundaries. P15 owns release domains;
-P28 owns `item.infos` and remaining archive/search/index capabilities; P34 owns the
+Current domain refusals below are implementation boundaries. P15 serves the release
+domains ([#2090](https://github.com/weaveplatform/artifactweave/issues/2090)); P28 owns
+`item.infos` and remaining archive/search/index capabilities; P34 owns the
 MySQL dialect. The [capability roadmap](../../implementation/capability-roadmap.md)
 requires a named replacement before excluding a deprecated interface, including archive
 queries. P19/P41 retain the live-comparison obligations.
@@ -48,9 +49,47 @@ compiler to SQL per dialect.
 - **Builds and promotions rows** render `build.<field>` and `build.promotion.<field>` in
   alphabetical order, leaving out empty values; every field is a default. A build's `repo`
   is its project's build-info repository.
-- **`releases` and `release_artifacts`** depend on release bundles v1
-  ([0023](0023-release-bundles-and-distribution.md)). Until that product serves them, they
-  answer 400 naming the domain as unsupported.
+- **`releases` and `release_artifacts`** are served over the release bundle v1 versions
+  this instance holds ([0023](0023-release-bundles-and-distribution.md), "Storing
+  repository and search"; [#2090](https://github.com/weaveplatform/artifactweave/issues/2090)):
+  the versions the Artifactory bundle view lists, signed and stored source versions and
+  received ones. An OPEN version exists only on Distribution's side, as on JFrog's, and is
+  not listed.
+  - The fields are the reference's ([aql-entities-fields-reference](https://docs.jfrog.com/artifactory/docs/aql-entities-fields-reference.md),
+    "Release Domain Fields" and "Release Artifact Fields"): `name`, `version`, `status`,
+    `created`, `signature`, `type`, `storing_repo`, `keep` and `source_service_id`, and
+    `path`. `status` is the view's (`COMPLETE`, `IN_PROGRESS`, `FAILED`), which is what
+    Artifactory's AQL reads from its `artifact_bundles` table (6.20
+    `BundleTransactionStatus`); `type` is `SOURCE` or `TARGET` (6.20 `BundleType`);
+    `keep` is 1 for a version retention keeps; `source_service_id` is a received
+    version's source instance. `created` compares as a time, as 6.20 types it.
+  - A release artifact's `path` is the `<repo>/<path>` this instance holds it at: the
+    stored copy, `<storing repo>/<name>/<version>/<target path>`, for a source version,
+    and its target path for a received one.
+  - Relation paths step from a version to its artifacts (`release_artifact`), from an
+    artifact to its version (`release`) and to the item at its path (`item`), and from
+    that item back to the artifacts at its path, as 6.20's `AqlTableGraph` links
+    `artifact_bundles`, `bundle_files` and `nodes`. An item reached that way steps no
+    further. An items query reaches no release row: its relation paths keep the build
+    domains, and `release_artifact` there answers the same 400 as before.
+  - Rows render as builds rows do, `release.<field>` in alphabetical order with every
+    field a default, except that a release artifact's `path` renders as
+    `release_artifact.repo_path` and nested rows group under `releaseBundles` and
+    `releaseBundleFiles`, which are 6.20's `AqlRestResult.Row` names (the 7.x reference
+    shows no release row).
+  - Criteria, `.include`, `.sort`, `.offset`, `.limit` and the result cap work as for
+    builds. Without a sort, versions order by `created`, `name` and `version`, and a
+    version's artifacts by path.
+  - Only an administrator may query them, since bundle administration is an
+    administrator's in P15 (0023): anyone else gets 403 "AQL release domains need an
+    administrator", and an anonymous caller the AQL 403. Items a release artifact reaches
+    keep the item read filter of nested rows.
+  - The artifacts module reads them through `releases/api.BundleReader`, which app binds
+    to `releases.BundlesOf` over the store, because the artifacts module is built before
+    the releases module. They are evaluated in memory, as `SelectBuilds` evaluates
+    builds, over every version read in windows; the result cap trims what is returned,
+    not what is read. A server built without the reader answers both domains the 400 it
+    gave before they were served.
 - **`item.infos`** is a documented primary domain, `item.infos.find(...)`
   ([aql-entities-fields-reference](https://docs.jfrog.com/artifactory/docs/aql-entities-fields-reference.md),
   "Item Info Domain Fields"). It answers the same 400 naming the domain, because the item
@@ -652,7 +691,7 @@ live Artifactory ([#216](https://github.com/weaveplatform/artifactweave/issues/2
 
 - The `builds` domain depends on build-info ([0014](0014-build-info.md)).
 - Sorting on secondary-domain fields is not supported, as in Artifactory.
-- `item.infos`, `releases` and `release_artifacts` are not served (**Domains**).
+- `item.infos` is not served (**Domains**).
 - No JFrog page shows how `$ne`, `$match` and `$nmatch` treat a remote or virtual key.
   They are defined above as the complements of `$eq` and `$match` over the expanded
   locations, which is to verify against a live Artifactory.
@@ -700,6 +739,12 @@ live Artifactory ([#216](https://github.com/weaveplatform/artifactweave/issues/2
   `internal/artifacts/core/aql` tests pin the nesting, the criteria it shares, the
   folding, the key filter, visibility and the budget, and server tests the properties
   and statistics a non-admin and a build-scoped token see.
+- Parser and evaluator tests for the `releases` and `release_artifacts` domains over a
+  fake reader (fields, criteria, relation paths, includes, sorts and windows), server
+  tests for the administrator gate, the 400s and the cap, storetest-backed tests of
+  `releases.BundlesOf` on SQLite and PostgreSQL, an `internal/app` test that queries a
+  version created and signed through the version service, and an acceptance scenario
+  that queries a version `jf ds rbc --sign` created.
 - Parser tests for the criteria list, the relative-time units and `item.infos`; server
   tests for the 408 on either timeout, the length message and the nested rows a
   non-admin sees.

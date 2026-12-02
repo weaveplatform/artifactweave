@@ -266,18 +266,20 @@ func (p *parser) object(depth int) (value, error) {
 // of who changed an item's properties or of their checksum, so it is not
 // served.
 var otherDomains = []string{
-	"entries", "archive", "property", "releases", "item.infos",
-	"release_artifacts", "promotions", "modules", "dependencies", "artifacts",
+	"entries", "archive", "property", "item.infos",
+	"promotions", "modules", "dependencies", "artifacts",
 }
 
 // methods maps each served domain's methods to what they do. The
 // properties domain is served for its update action only: it selects items
 // by their "item.<field>" criteria.
 var methods = map[string]map[string]Action{
-	"items":            {"find": Find, "delete": DeleteItems},
-	"properties":       {"update": UpdateProperties},
-	"builds":           {"find": Find},
-	"build.promotions": {"find": Find},
+	"items":             {"find": Find, "delete": DeleteItems},
+	"properties":        {"update": UpdateProperties},
+	"builds":            {"find": Find},
+	"build.promotions":  {"find": Find},
+	"releases":          {"find": Find},
+	"release_artifacts": {"find": Find},
 }
 
 // domains maps each served domain to what its queries find; the actions
@@ -285,6 +287,19 @@ var methods = map[string]map[string]Action{
 var domains = map[string]Domain{
 	"items": DomainItems, "properties": DomainItems,
 	"builds": DomainBuilds, "build.promotions": DomainPromotions,
+	"releases": DomainReleases, "release_artifacts": DomainReleaseArtifacts,
+}
+
+// UnsupportedDomain is the refusal of a primary domain this server does not
+// serve, and of a release domain when it is built without the releases
+// module's reader. Its text predates the release domains and is kept, so
+// the answer of a domain that stays unsupported does not change.
+func UnsupportedDomain(domain string) error {
+	return fmt.Errorf(
+		"%w: the %s domain (items, builds, build.promotions and properties.update are served)",
+		ErrUnsupported,
+		domain,
+	)
 }
 
 // String is the action as a query spells it.
@@ -298,8 +313,8 @@ func (a Action) String() string {
 	return "items.find"
 }
 
-// Parse parses an items, builds or build.promotions query, items.delete or
-// properties.update. Errors wrap ErrEmpty, ErrSyntax, ErrUnsupported,
+// Parse parses an items, builds, build.promotions, releases or
+// release_artifacts query, items.delete or properties.update. Errors wrap ErrEmpty, ErrSyntax, ErrUnsupported,
 // ErrInvalid or ErrTooLong.
 //
 //nolint:gocyclo // One pass in grammar order, so each error is raised where the text breaks the grammar.
@@ -324,11 +339,7 @@ func Parse(src string) (*Query, error) {
 	served, ok := methods[domain]
 	if !ok {
 		if slices.Contains(otherDomains, domain) {
-			return nil, fmt.Errorf(
-				"%w: the %s domain (items, builds, build.promotions and properties.update are served)",
-				ErrUnsupported,
-				domain,
-			)
+			return nil, UnsupportedDomain(domain)
 		}
 		return nil, syntaxErrf(p.tok.pos, "unknown domain %q", domain)
 	}
@@ -692,7 +703,7 @@ func boolArg(args []value) (b, ok bool) {
 // that is an item field, "*", virtual_repos, the property secondary domain
 // ("property", "property.*", "property.key", "property.value", "@", "@*" or
 // "@<key>"), or the stat domain ("stat", "stat.*" or "stat.<field>"). For
-// builds and build.promotions it is a field of the domain or "*". Related
+// the other domains it is a field of the domain or "*". Related
 // domains, and a run's own properties, are relatedInclude's.
 func includable(name string, d Domain) bool {
 	if d != DomainItems {

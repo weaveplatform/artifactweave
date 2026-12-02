@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 // ArtifactoryAPI is the artifacts module's partial strict server: the
@@ -84,6 +85,10 @@ type Deps struct {
 	// AQL bounds AQL searches; the zero value has no cap. Its MaxResults
 	// caps the GET searches too.
 	AQL AQLLimits
+	// Releases reads the release bundle versions the AQL releases and
+	// release_artifacts domains answer over; nil refuses those domains with
+	// 400, as before they were served.
+	Releases releasesapi.BundleReader
 	// Search limits what the GET searches return; the zero value limits
 	// nothing.
 	Search SearchLimits

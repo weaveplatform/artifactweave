@@ -8,7 +8,10 @@
 // build.promotions domains are served too, and every domain reaches the
 // others through relation paths such as artifact.module.build.name (see
 // Joined), which is how the JFrog CLI finds a build's files; an include
-// may name those domains' fields too, which Nest fills in (nest.go). It
+// may name those domains' fields too, which Nest fills in (nest.go). The
+// releases and release_artifacts domains are read from the releases module
+// and evaluated in memory (releases.go), reaching each other and the items
+// release artifacts are. It
 // also parses the two actions, items.delete and properties.update
 // (research 22 §1.5), whose criteria select items the same way; the server
 // carries them out. Every repository's root is an items row (Roots).
@@ -29,8 +32,9 @@
 // reference evaluator shares, so a separate package would have to export
 // that plan for a single caller (decision 0044, "Artifacts and remote").
 // The package imports only the standard library, the shared item and
-// build values, and the virtual member walk (core/virtual), through which a
-// virtual repository's key stands for its members. It never reaches the
+// build values, the virtual member walk (core/virtual), through which a
+// virtual repository's key stands for its members, and the releases
+// module's published BundleReader (releases/api). It never reaches the
 // module's adapters or an ecosystem http package (decision 0044, dependency
 // rule 8), and never the store, which imports this package for the
 // signatures of its searches: that is why AQLSource takes the two lookups
@@ -53,6 +57,10 @@
 //   - For an include of related domains, a Source of the rows it reaches:
 //     AQLSource over a store's build-run lookups and item search, or a
 //     Corpus. Nesting says what the caller may see.
+//   - For the releases and release_artifacts domains, a
+//     releasesapi.BundleReader of the release bundle versions this instance
+//     holds, and an ItemSearch for the items their artifacts are, which
+//     LoadReleases reads into a Corpus.
 //
 // # Outputs
 //
@@ -64,10 +72,12 @@
 //   - SQL for SQLite or PostgreSQL (Compile and Compiled): the WHERE clause,
 //     then the ORDER BY, LIMIT and OFFSET, with every value bound.
 //   - The reference rows: Match, Compare, Select, SelectItems and
-//     SelectBuilds, which every store's search must equal row for row.
-//   - The response body: Response and BuildResponse render the rows in
-//     Artifactory's shape, with the rows of related domains that Nest and
-//     NestBuilds load (Related).
+//     SelectBuilds, which every store's search must equal row for row, and
+//     SelectReleases, the only evaluation of the release domains.
+//   - The response body: Response, BuildResponse and ReleaseResponse render
+//     the rows in Artifactory's shape, with the rows of related domains that
+//     Nest, NestBuilds and NestReleases load (Related). UnsupportedDomain is
+//     the refusal of a domain that is not served.
 //   - The transitive search of a Smart Remote: TransitiveTarget checks a
 //     query's shape, and PeerQuery writes the query it sends upstream.
 //
@@ -101,6 +111,8 @@
 //     (the shared cases on the reference evaluator and every store).
 //   - Decision 0014: docs/research/decisions/0014-build-info.md, lines 13
 //     and 102 (the builds domain, and runs joined to items by checksum).
+//   - Decision 0023: docs/research/decisions/0023-release-bundles-and-distribution.md,
+//     "Storing repository and search" (the release domains).
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Artifacts and remote" (no aqlsql), "Names the migration introduces"
 //     (BuildRuns and ItemSearch) and "Dependency rules".
@@ -124,7 +136,8 @@
 // messages to 7.x's and added the includes of related domains (issue 410),
 // of their properties and statistics (issue 494) and of every property
 // (issue 506). P9 added the transitive search of a Smart Remote (issue
-// 636). Moved here in P9d. Roadmap: the local search logic that runs these
+// 636). Moved here in P9d. P15 added the releases and release_artifacts
+// domains (https://github.com/weaveplatform/artifactweave/issues/2090). Roadmap: the local search logic that runs these
 // queries moves to artifacts/core/search
 // (https://github.com/weaveplatform/artifactweave/issues/1079).
 //
@@ -154,4 +167,9 @@
 //     TestUnitRelatedPropertyIncludes: the includes of related domains.
 //   - TestUnitTransitiveTargetRequiresEveryAlternative and
 //     TestUnitPeerQueryPreservesCriteria: the transitive search.
+//   - TestUnitReleaseDomainsParse, TestUnitReleaseDomainsParseErrors,
+//     TestUnitReleasesFind, TestUnitSelectReleases,
+//     TestUnitLoadReleasesReadsOnlyWhatTheQueryReaches,
+//     TestUnitNestReleases and TestUnitReleaseItemAt: the release domains
+//     over a fake reader.
 package aql

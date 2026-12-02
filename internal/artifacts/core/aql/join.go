@@ -18,7 +18,11 @@ type Corpus struct {
 	Items      []Hit
 	Builds     []model.Build
 	Promotions []model.BuildPromotion
-	idx        *corpusIndex
+	// releases are the release bundle versions a releases or
+	// release_artifacts query reads (LoadReleases), with their artifacts
+	// when the query reaches them.
+	releases []*releaseRec
+	idx      *corpusIndex
 }
 
 // BuildHit is one row a builds or build.promotions query found: the run,
@@ -35,18 +39,26 @@ type corpusIndex struct {
 	dependencies map[string][]*row
 	builds       map[int64]*model.Build
 	promotions   map[int64][]*row
+	// itemsAt and releaseArtifactsAt index items and release artifacts by
+	// their <repo>/<path>, which is how a release artifact joins the item
+	// it names (Artifactory links bundle_files.node_id to the node).
+	itemsAt            map[string][]*row
+	releaseArtifactsAt map[string][]*row
 }
 
 // row is one row of a domain: an item, a run, a promotion, one module of a
-// run, or one file of a module. A nil *row is the null row an outer join
-// gives a path that reaches nothing.
+// run, one file of a module, a release bundle version or one of its
+// artifacts. A nil *row is the null row an outer join gives a path that
+// reaches nothing.
 type row struct {
-	rel    rel
-	hit    *Hit
-	build  *model.Build
-	module int
-	file   *model.BuildFile
-	promo  *model.BuildPromotion
+	rel     rel
+	hit     *Hit
+	build   *model.Build
+	module  int
+	file    *model.BuildFile
+	promo   *model.BuildPromotion
+	release *releaseRec
+	art     int // the index of a release artifact in release.artifacts
 }
 
 func (c *Corpus) index() *corpusIndex {
@@ -56,12 +68,22 @@ func (c *Corpus) index() *corpusIndex {
 	x := &corpusIndex{
 		items: map[string][]*row{}, artifacts: map[string][]*row{},
 		dependencies: map[string][]*row{}, builds: map[int64]*model.Build{},
-		promotions: map[int64][]*row{},
+		promotions: map[int64][]*row{}, itemsAt: map[string][]*row{},
+		releaseArtifactsAt: map[string][]*row{},
 	}
 	for i := range c.Items {
 		h := &c.Items[i]
 		if sha1 := h.Item.Actual.SHA1; sha1 != "" {
 			x.items[sha1] = append(x.items[sha1], &row{rel: relItem, hit: h})
+		}
+		if at, ok := itemAt(h.Item); ok {
+			x.itemsAt[at] = append(x.itemsAt[at], &row{rel: relItem, hit: h})
+		}
+	}
+	for _, rec := range c.releases {
+		for _, r := range rec.artifactRows() {
+			at := rec.artifacts[r.art].Path
+			x.releaseArtifactsAt[at] = append(x.releaseArtifactsAt[at], r)
 		}
 	}
 	for i := range c.Builds {
@@ -103,6 +125,17 @@ func files(b *model.Build, m int, r rel, fn func(*row)) {
 func (c *Corpus) related(r *row, to rel) []*row {
 	x := c.index()
 	switch {
+	case r.rel == relRelease:
+		return r.release.artifactRows()
+	case r.rel == relReleaseArtifact && to == relRelease:
+		return []*row{{rel: relRelease, release: r.release}}
+	case r.rel == relReleaseArtifact:
+		return x.itemsAt[r.release.artifacts[r.art].Path]
+	case to == relReleaseArtifact:
+		if at, ok := itemAt(r.hit.Item); ok {
+			return x.releaseArtifactsAt[at]
+		}
+		return nil
 	case r.rel == relItem:
 		sha1 := r.hit.Item.Actual.SHA1
 		if sha1 == "" {
@@ -141,9 +174,13 @@ func (c *Corpus) related(r *row, to rel) []*row {
 	return []*row{{rel: relBuild, build: r.build}}
 }
 
-// text is a text field of a build-domain row.
+// text is a text field of a row of a domain other than items.
 func (r *row) text(f string) string {
 	switch r.rel {
+	case relRelease:
+		return releaseText(r.release, f)
+	case relReleaseArtifact:
+		return r.release.artifacts[r.art].Path
 	case relBuild:
 		return buildText(r.build, f)
 	case relPromotion:
@@ -197,11 +234,13 @@ func promotionText(p *model.BuildPromotion, f string) string {
 	return p.CIUser
 }
 
-// time is a time field of a run or a promotion, truncated to the
-// microseconds the SQL stores keep; zero is SQL NULL.
+// time is a time field of a run, a promotion or a release, truncated to
+// the microseconds the SQL stores keep; zero is SQL NULL.
 func (r *row) time(f string) time.Time {
 	var t time.Time
 	switch {
+	case r.rel == relRelease:
+		t = r.release.Created
 	case r.rel == relPromotion:
 		t = r.promo.Created
 	case f == "created":
@@ -217,14 +256,21 @@ func (r *row) time(f string) time.Time {
 	return micro(t)
 }
 
+// number is a number field of a row of a domain other than items: a
+// release's keep, the only one.
+func (r *row) number(string) int64 { return r.release.Keep }
+
 func (r *row) properties() model.Properties {
 	switch r.rel {
 	case relItem:
 		return r.hit.Properties
 	case relBuild:
 		return r.build.Properties
+	case relModule:
+		return r.build.Modules[r.module].Properties
 	}
-	return r.build.Modules[r.module].Properties
+	// Release rows have none (hasProperties).
+	return nil
 }
 
 // match compares the field on r.
@@ -235,6 +281,9 @@ func (c *PathCriterion) match(r *row, now time.Time) bool {
 			Span: c.Span,
 		}
 		return fc.match(r.hit.Item, now)
+	}
+	if c.kind == kindNumber {
+		return compareOp(c.Op, cmp.Compare(r.number(c.Field), c.Number))
 	}
 	if c.kind == kindTime {
 		t := r.time(c.Field)
@@ -530,22 +579,8 @@ func hitRow(h *BuildHit) *row {
 // SQL ORDER BY does. A missing time sorts first ascending and last
 // descending.
 func (q *Query) compareBuildHits(a, b BuildHit) int {
-	ra, rb := hitRow(&a), hitRow(&b)
-	if q.Sort != nil {
-		for _, f := range q.Sort.Fields {
-			var c int
-			if k, _ := ra.rel.fieldKind(string(f)); k == kindTime {
-				c = ra.time(string(f)).Compare(rb.time(string(f)))
-			} else {
-				c = strings.Compare(ra.text(string(f)), rb.text(string(f)))
-			}
-			if q.Sort.Desc {
-				c = -c
-			}
-			if c != 0 {
-				return c
-			}
-		}
+	if c := q.compareSorted(hitRow(&a), hitRow(&b)); c != 0 {
+		return c
 	}
 	if a.Promotion != nil && b.Promotion != nil {
 		return cmp.Compare(a.Promotion.ID, b.Promotion.ID)
@@ -553,13 +588,45 @@ func (q *Query) compareBuildHits(a, b BuildHit) int {
 	return cmp.Compare(a.Build.ID, b.Build.ID)
 }
 
-// domainFields returns the fields builds and build.promotions rows carry,
-// in render order: the included ones, or all of them, which is
-// Artifactory's default for these domains.
+// compareSorted orders two found rows of one domain other than items by
+// the query's sort fields alone; 0 leaves them to the domain's own order.
+func (q *Query) compareSorted(ra, rb *row) int {
+	if q.Sort == nil {
+		return 0
+	}
+	for _, f := range q.Sort.Fields {
+		var c int
+		switch k, _ := ra.rel.fieldKind(string(f)); k {
+		case kindTime:
+			c = ra.time(string(f)).Compare(rb.time(string(f)))
+		case kindNumber:
+			c = cmp.Compare(ra.number(string(f)), rb.number(string(f)))
+		default:
+			c = strings.Compare(ra.text(string(f)), rb.text(string(f)))
+		}
+		if q.Sort.Desc {
+			c = -c
+		}
+		if c != 0 {
+			return c
+		}
+	}
+	return 0
+}
+
+// domainFields returns the fields the rows of a domain other than items
+// carry, in render order: the included ones, or all of them, which is
+// Artifactory's default for these domains (6.20 marks every release field
+// a default one, AqlPhysicalFieldEnum).
 func (q *Query) domainFields() []Field {
 	order := buildFieldOrder
-	if q.Domain == DomainPromotions {
+	switch q.Domain {
+	case DomainPromotions:
 		order = promotionFieldOrder
+	case DomainReleases:
+		order = releaseFieldOrder
+	case DomainReleaseArtifacts:
+		order = releaseArtifactFieldOrder
 	}
 	var out []Field
 	for _, f := range order {
