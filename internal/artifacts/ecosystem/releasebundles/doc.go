@@ -1,40 +1,70 @@
-// Package releasebundles will hold the storage rules of the releasebundles
-// repository type.
+// Package releasebundles holds the storage rules of the releasebundles
+// repository type: generic content that only release bundle signing and
+// distribution write. A client reads and downloads what such a repository
+// holds as from any local repository, and every write it attempts is
+// refused.
 //
 // # Role
 //
-// artifacts module, ecosystem layer: one slice per package type. The releases
-// module writes into this repository type only through artifacts/api.Items.
+// artifacts module, ecosystem layer: one slice per package type. Its
+// Handler plugs into the item service through the format hooks (decision
+// 0032). The releases module writes into this repository type only through
+// artifacts/api.BundleItems, whose binding marks each write.
 //
 // # Inputs
 //
-// None yet. Planned: the deploys that the releases module makes through
-// artifacts/api.Items when it stores a bundle (decision 0023).
+//   - Driving: the format registry (artifacts/ecosystem), which hands the
+//     item service's hooks for releasebundles repositories to Handler.
+//   - Driven: the bundle-write marker (artifacts/core/events.IsBundleWrite,
+//     set by the artifacts/api.BundleItems binding) and the federation
+//     marker (IsRemote, set while a member's change is applied); and the
+//     generic deploy policy (artifacts/ecosystem/generic), which Handler
+//     embeds and applies to the writes it admits.
+//   - Settings: none.
 //
 // # Outputs
 //
-// None yet. Planned: the format rules of the releasebundles package type,
-// registered in the ecosystem registry like every other slice (target layout,
-// lines 237-238 and 387).
+//   - Serves: whether a package type is releasebundles.
+//   - Handler: the hooks that refuse a client's file write (Admit: a
+//     deploy, a checksum deploy or sidecar, a copy or move landing), folder
+//     create (AdmitFolder), property change (AdmitAnnotation) and file
+//     delete, so a move out too (Deleting), each with Refusal's 403 and
+//     Message. It keeps no package index.
+//
+// # Invariants
+//
+//   - Only a write marked by BundleItems, or a delete that a federated
+//     member's change repeats, passes the hooks; no client route carries
+//     either marker.
+//   - Reads, listings, storage information and downloads are the generic
+//     format's, so stored bundle content is readable by whoever may read
+//     the repository.
+//   - A delete is refused before anything is removed: Deleting runs inside
+//     the delete's transaction ahead of the removal.
 //
 // # References
 //
+//   - Decision 0023:
+//     docs/research/decisions/0023-release-bundles-and-distribution.md
+//     ("Storing repository and search").
+//   - Decision 0032: docs/research/decisions/0032-package-format-handlers.md
+//     (the format hooks).
+//   - Decision 0022: docs/research/decisions/0022-federated-repositories.md
+//     (a federated repository's changes, which bundle writes are).
 //   - Target layout:
 //     docs/research/architecture-options/5-modular-monolith.md, "Full package
 //     tree", lines 237-238 and 387.
-//   - Plan:
-//     docs/implementation/plan.md#p15-release-bundles-v1-and-distribution.
-//   - Context map: the artifacts row, restated in the module root's doc.go;
-//     https://github.com/weaveplatform/artifactweave/issues/958 holds the
-//     map.
-//   - Decision 0023:
-//     docs/research/decisions/0023-release-bundles-and-distribution.md.
-//   - Decision 0032: docs/research/decisions/0032-package-format-handlers.md.
-//   - Decision 0044:
-//     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//   - Plan: docs/implementation/plan.md#p15-release-bundles-v1-and-distribution;
+//     https://github.com/weaveplatform/artifactweave/issues/2083 (RB-04).
 //
 // # Status
 //
-// Placeholder: implemented by P15.
+// Implemented P15 (RB-04). The refusal's status and text are [I], logged on
+// #216 for the P19 capture.
+//
+// # Testing
+//
+//   - releasebundles_test.go: every client write refused through the item
+//     service with and without the markers, reads unchanged, and the
+//     hooks' answers to a federated delete.
 package releasebundles

@@ -250,6 +250,7 @@ The first start against an empty store creates the principals Artifactory ships,
 | `Anything` | Permission: `readers` may read every repository |
 | `Any Remote` | Permission on every remote repository that grants no one, as Artifactory ships it since 7.84.3 ([permissions](https://docs.jfrog.com/administration/docs/permissions)). Add users or groups to it, or write a permission of its own, to let them read remote repositories |
 | `artifactory-build-info` | Local repository for build-info |
+| `release-bundles` | Local `releasebundles` repository where release bundle signing stores a bundle's artifacts. Only signing and distribution write to it: a client's deploy, copy or move into it, folder create, property change or delete answers 403, and it cannot be deleted ([decision 0023](../research/decisions/0023-release-bundles-and-distribution.md#decision)) |
 
 Later starts recreate none of them, so a principal an administrator removed stays removed.
 Changing `bootstrap.admin_password` after the first start has no effect.

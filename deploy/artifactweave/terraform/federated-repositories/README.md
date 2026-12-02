@@ -1,6 +1,6 @@
 # federated-repositories: three-member repository configuration
 
-Manage all 35 implemented federated repository resource types with the pinned
+Manage all 36 implemented federated repository resource types with the pinned
 `jfrog/artifactory` 12.11.14 provider. The resource inventory and provider mappings are
 recorded in [research 40](../../../../docs/research/40-federated-repositories-7x.md#9-terraform-exit-set).
 See [Managing artifactweave with Terraform](../../README.md) for authentication.
@@ -8,9 +8,10 @@ See [Managing artifactweave with Terraform](../../README.md) for authentication.
 ## What it configures
 
 One three-member repository for each implemented `artifactory_federated_*_repository`
-resource: 35 provider resources over 34 package types. `docker` and `docker_v2` both use
+resource: 36 provider resources over 35 package types. `docker` and `docker_v2` both use
 Docker V2. Terraform module and provider repositories remain distinct resources.
-Docker V1 is superseded; releasebundles has no local implementation before P15;
+The provider requires a `releasebundles` key ending in `release-bundles-v2`, so that
+repository is `<name_prefix>-release-bundles-v2`. Docker V1 is superseded;
 terraformbackend has no federated provider resource and is excluded by Artifactory 7.161.26.
 
 ## Prerequisites
@@ -67,8 +68,8 @@ empty plans, reads every resource on all three members, and requires every provi
 400 naming the URL and `federated-repo/*`, and leave neither state nor repository nor a
 `configSync` call. Destroy must leave all three members empty of the fixture resources.
 
-`cover/terraform/p13-provider-evidence.json` contains sanitized provenance, all 35 resource
-outcomes and the three exclusions. Private state, member credentials and runtime logs stay
+`cover/terraform/p13-provider-evidence.json` contains sanitized provenance, all 36 resource
+outcomes and the two exclusions. Private state, member credentials and runtime logs stay
 in the fixture workspace. This qualifies configuration management; native content delivery
 has its own acceptance scenarios.
 
@@ -127,6 +128,7 @@ No modules.
 | [artifactory_federated_opkg_repository.this](https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_opkg_repository) | resource |
 | [artifactory_federated_puppet_repository.this](https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_puppet_repository) | resource |
 | [artifactory_federated_pypi_repository.this](https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_pypi_repository) | resource |
+| [artifactory_federated_releasebundles_repository.this](https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_releasebundles_repository) | resource |
 | [artifactory_federated_rpm_repository.this](https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_rpm_repository) | resource |
 | [artifactory_federated_sbt_repository.this](https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_sbt_repository) | resource |
 | [artifactory_federated_swift_repository.this](https://registry.terraform.io/providers/jfrog/artifactory/12.11.14/docs/resources/federated_swift_repository) | resource |

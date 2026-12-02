@@ -13,12 +13,12 @@
 // Authenticator call it; other modules reach it only through access/api.
 // It also evaluates a request's permissions once (Authorize), carries the
 // principal and its decider in the context (WithAuthorized, DeciderFrom),
-// and seeds the users, group, permissions and build-info repository a
-// fresh instance starts with. The package imports the standard library,
+// and seeds the users, group, permissions and system repositories
+// (build-info and release bundles) a fresh instance starts with. The package imports the standard library,
 // golang.org/x/crypto/argon2, the kernel, platform/settings, platform/tx
 // (the seed's transaction) and platform/httpkit/apierror, the module's api,
 // core/authz, core/model and core/port, and artifacts/api for the
-// Repositories through which the seed creates the build-info repository.
+// Repositories through which the seed creates the system repositories.
 //
 // # Inputs
 //
@@ -52,8 +52,8 @@
 //     DeciderFrom reads back.
 //   - Password hashes (HashPassword, HashPasswordWith) and their check
 //     (CheckPassword), and the stored policies with their defaults.
-//   - The built-in principals, the build-info repository and the seed
-//     marker, written in one transaction (Seed).
+//   - The built-in principals, the build-info and release-bundles
+//     repositories and the seed marker, written in one transaction (Seed).
 //
 // # Invariants
 //
@@ -140,7 +140,8 @@
 // directory logins (LDAP-02, #1833), then internal password login as 7.x's
 // "Disable Internal Password Login" beside directories and the password
 // encryption policy (CFG-04, #1828), then the LDAP group memberships a fresh
-// directory login publishes (LDAP-03, #1834).
+// directory login publishes (LDAP-03, #1834). P15 seeds the release-bundles
+// system repository (RB-04, #2083).
 //
 // # Testing
 //

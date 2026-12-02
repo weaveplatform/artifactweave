@@ -67,7 +67,7 @@ func pagingWorld(t *testing.T, anonymous bool) *itemWorld {
 
 var everyRepository = []string{
 	"a-local", "artifactory-build-info", "b-proj-local", "c-proj-npm", "libs-local", "loop",
-	"other-local", "redirect-local", "server-local", "up", "virt", "virt-nodeploy",
+	"other-local", "redirect-local", "release-bundles", "server-local", "up", "virt", "virt-nodeploy",
 }
 
 // TestAccRepositoriesPageTheList: limit=2&offset=1 answers the second and
@@ -87,7 +87,7 @@ func TestAccRepositoriesPageTheList(t *testing.T) {
 	}
 	if got := listOf(t, rec); !got.equal(pagedList{
 		status: 200, keys: []string{"artifactory-build-info", "b-proj-local"},
-		total: "12", offset: "1", limit: "2",
+		total: "13", offset: "1", limit: "2",
 	}) {
 		t.Fatalf("limit=2&offset=1 headers: %+v", got)
 	}
@@ -99,21 +99,21 @@ func TestAccRepositoriesPageTheList(t *testing.T) {
 		{"", pagedList{status: 200, keys: everyRepository}},
 		// offset defaults to 0 when limit is sent.
 		{"?limit=2", pagedList{
-			status: 200, keys: everyRepository[:2], total: "12", offset: "0", limit: "2",
+			status: 200, keys: everyRepository[:2], total: "13", offset: "0", limit: "2",
 		}},
 		{"?limit=2&offset=0", pagedList{
-			status: 200, keys: everyRepository[:2], total: "12", offset: "0", limit: "2",
+			status: 200, keys: everyRepository[:2], total: "13", offset: "0", limit: "2",
 		}},
 		// The last page is short, and X-Result-Limit stays the limit asked.
 		{"?limit=5&offset=10", pagedList{
-			status: 200, keys: everyRepository[10:], total: "12", offset: "10", limit: "5",
+			status: 200, keys: everyRepository[10:], total: "13", offset: "10", limit: "5",
 		}},
 		{"?limit=1000", pagedList{
-			status: 200, keys: everyRepository, total: "12", offset: "0", limit: "1000",
+			status: 200, keys: everyRepository, total: "13", offset: "0", limit: "1000",
 		}},
 		// An offset past the end is an empty page, not an error.
 		{"?limit=2&offset=100", pagedList{
-			status: 200, keys: []string{}, total: "12", offset: "100", limit: "2",
+			status: 200, keys: []string{}, total: "13", offset: "100", limit: "2",
 		}},
 	} {
 		rec := w.do(http.MethodGet, "/artifactory/api/repositories"+c.query, "admin", "")
@@ -185,7 +185,7 @@ func TestAccRepositoriesPageCountsWhatTheCallerSees(t *testing.T) {
 		want      pagedList
 	}{
 		{"reader", "?limit=2&offset=1", pagedList{
-			status: 200, keys: everyRepository[1:3], total: "12", offset: "1", limit: "2",
+			status: 200, keys: everyRepository[1:3], total: "13", offset: "1", limit: "2",
 		}},
 		// deployer may read libs-local alone.
 		{"deployer", "?limit=1", pagedList{
@@ -205,7 +205,7 @@ func TestAccRepositoriesPageCountsWhatTheCallerSees(t *testing.T) {
 		{"", "", pagedList{status: 200, keys: []string{"up"}}},
 		{"admin", "?type=local&limit=2&offset=1", pagedList{
 			status: 200, keys: []string{"artifactory-build-info", "b-proj-local"},
-			total: "8", offset: "1", limit: "2",
+			total: "9", offset: "1", limit: "2",
 		}},
 		{"admin", "?packageType=npm&limit=5", pagedList{
 			status: 200, keys: []string{"c-proj-npm"}, total: "1", offset: "0", limit: "5",
@@ -232,7 +232,7 @@ func TestAccRepositoriesPageCountsWhatTheCallerSees(t *testing.T) {
 		"Accept", mediaDetails)
 	if got := listOf(t, rec); rec.Header().Get("Content-Type") != mediaDetails ||
 		!got.equal(pagedList{
-			status: 200, keys: everyRepository[1:3], total: "12", offset: "1", limit: "2",
+			status: 200, keys: everyRepository[1:3], total: "13", offset: "1", limit: "2",
 		}) {
 		t.Fatalf("vendor list: %s %+v", rec.Header().Get("Content-Type"), got)
 	}

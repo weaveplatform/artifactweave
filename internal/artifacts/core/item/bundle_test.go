@@ -1,0 +1,225 @@
+package item
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+)
+
+// markedOnly is a format that admits only bundle writes, as releasebundles
+// does, recording that the hooks saw the marker.
+type markedOnly struct {
+	generic.Handler
+	saw *[]string
+}
+
+func (m markedOnly) Admit(ctx context.Context, _ format.Env, _ repo.Config, w format.Write) (format.Write, error) {
+	if !artifactevents.IsBundleWrite(ctx) {
+		return w, format.Rejectf(403, "unmarked")
+	}
+	*m.saw = append(*m.saw, "admit "+w.Path)
+	return w, nil
+}
+
+func (m markedOnly) Deleting(ctx context.Context, _ format.Env, _ repo.Config, it model.Item) error {
+	if !artifactevents.IsBundleWrite(ctx) {
+		return format.Rejectf(403, "unmarked")
+	}
+	*m.saw = append(*m.saw, "deleting "+it.FullPath())
+	return nil
+}
+
+// bundleWorld is the item world with a held blob ("held"), a feed, and the
+// libs repository served by markedOnly.
+func bundleWorld(t *testing.T) (*world, *recordingFeed, *[]string, model.Item) {
+	t.Helper()
+	w, f := feedWorld(t)
+	held, err := w.deploy("held.txt", "held", kernel.Checksums{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.heard()
+	saw := &[]string{}
+	w.svc.Formats = func(repo.PackageType) format.Handler { return markedOnly{saw: saw} }
+	return w, f, saw, held
+}
+
+// PutBundle stores a file from a held blob under the marker, with its
+// properties as the whole set, reported to the feed and the events as a
+// local change; DeleteBundle removes it the same way.
+func TestUnitPutBundle(t *testing.T) {
+	ctx := t.Context()
+	w, f, saw, held := bundleWorld(t)
+	read := watchEvents(t, w)
+	sha := held.Actual.SHA256
+	it, err := w.svc.PutBundle(ctx, BundlePut{
+		Repo: w.loc, Path: "/bundles/app/1/a.txt", SHA256: sha, Properties: model.Properties{"a": {"1"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it.FullPath() != "bundles/app/1/a.txt" || it.Actual != held.Actual || it.Size != held.Size {
+		t.Fatalf("stored %+v", it)
+	}
+	if !slices.Equal(*saw, []string{"admit bundles/app/1/a.txt"}) {
+		t.Fatalf("hooks saw %q", *saw)
+	}
+	if got := w.props("bundles/app/1/a.txt"); len(got) != 1 || !slices.Equal(got["a"], []string{"1"}) {
+		t.Fatalf("properties %v", got)
+	}
+	if len(f.got) != 1 || f.got[0].Operation != artapi.ItemCreate || !slices.Equal(f.got[0].Properties["a"], []string{"1"}) {
+		t.Fatalf("fed %+v", f.got)
+	}
+	wantHeard(t, f, "put bundles/app/1/a.txt")
+	topics := func() []string {
+		var out []string
+		for _, e := range read() {
+			out = append(out, e.Topic)
+		}
+		return out
+	}
+	if got := topics(); !slices.Contains(got, artapi.ArtifactDeployed) {
+		t.Fatalf("events %q", got)
+	}
+
+	// Another put replaces the file's properties with its own, none clears.
+	it, err = w.svc.PutBundle(ctx, BundlePut{
+		Repo: w.loc, Path: "bundles/app/1/a.txt", SHA256: sha, Properties: model.Properties{"b": {"2"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := w.props("bundles/app/1/a.txt"); len(got) != 1 || !slices.Equal(got["b"], []string{"2"}) {
+		t.Fatalf("replaced properties %v", got)
+	}
+	if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: "bundles/app/1/a.txt", SHA256: sha}); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.props("bundles/app/1/a.txt"); len(got) != 0 {
+		t.Fatalf("cleared properties %v", got)
+	}
+	wantHeard(t, f, "put bundles/app/1/a.txt", "put bundles/app/1/a.txt")
+
+	// A client's delete is the format's to refuse; the bundle's passes.
+	if _, err := w.svc.Delete(ctx, Target{Repo: w.loc, Path: "bundles/app/1/a.txt"}, "alice"); err == nil {
+		t.Fatal("the format did not see an unmarked delete")
+	}
+	*saw = nil
+	if err := w.svc.DeleteBundle(ctx, w.loc, "bundles/app/1/a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := w.get(w.loc, "bundles/app/1/a.txt"); ok {
+		t.Fatal("DeleteBundle left the file")
+	}
+	if !slices.Equal(*saw, []string{"deleting bundles/app/1/a.txt"}) {
+		t.Fatalf("hooks saw %q", *saw)
+	}
+	wantHeard(t, f, "delete bundles/app/1/a.txt")
+	if got := topics(); !slices.Contains(got, artapi.ArtifactDeleted) {
+		t.Fatalf("events %q", got)
+	}
+	// Nothing at the path is no error; a folder there is a conflict.
+	if err := w.svc.DeleteBundle(ctx, w.loc, "bundles/app/1/a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.DeleteBundle(ctx, w.loc, "bundles/app"); !errors.Is(err, kernel.ErrConflict) {
+		t.Fatalf("delete of a folder: %v", err)
+	}
+}
+
+// PutBundle's and DeleteBundle's documented errors.
+func TestUnitBundleErrors(t *testing.T) {
+	ctx := t.Context()
+	w, _, _, held := bundleWorld(t)
+	sha := held.Actual.SHA256
+	if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: "x/y.txt", SHA256: sha}); err != nil {
+		t.Fatal(err)
+	}
+	remote := *repo.Defaults(&repo.Config{Key: "rem", Class: repo.Remote, URL: "https://example.com"})
+	for name, c := range map[string]struct {
+		p    BundlePut
+		want []error
+	}{
+		"no blob": {
+			BundlePut{Repo: w.loc, Path: "a.txt", SHA256: sums("missing").SHA256},
+			[]error{kernel.ErrInvalid, ErrNoBlob},
+		},
+		"no SHA-256":    {BundlePut{Repo: w.loc, Path: "a.txt"}, []error{kernel.ErrInvalid}},
+		"bad SHA-256":   {BundlePut{Repo: w.loc, Path: "a.txt", SHA256: "zz"}, []error{kernel.ErrInvalid, ErrBadChecksum}},
+		"bad path":      {BundlePut{Repo: w.loc, Path: "a/../b", SHA256: sha}, []error{kernel.ErrInvalid, kernel.ErrInvalidItemPath}},
+		"root":          {BundlePut{Repo: w.loc, Path: "/", SHA256: sha}, []error{kernel.ErrInvalid}},
+		"folder in way": {BundlePut{Repo: w.loc, Path: "x", SHA256: sha}, []error{kernel.ErrConflict, ErrConflict}},
+		"file in way":   {BundlePut{Repo: w.loc, Path: "x/y.txt/z", SHA256: sha}, []error{kernel.ErrConflict}},
+		"remote":        {BundlePut{Repo: remote, Path: "a.txt", SHA256: sha}, []error{kernel.ErrInvalid}},
+	} {
+		_, err := w.svc.PutBundle(ctx, c.p)
+		for _, want := range c.want {
+			if !errors.Is(err, want) {
+				t.Errorf("%s: %v, want %v", name, err, want)
+			}
+		}
+	}
+	if err := w.svc.DeleteBundle(ctx, remote, "a.txt"); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("delete from a remote: %v", err)
+	}
+	if err := w.svc.DeleteBundle(ctx, w.loc, "/"); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("delete of the root: %v", err)
+	}
+	// A format's own refusal comes back as the format made it.
+	w.svc.Formats = func(repo.PackageType) format.Handler { return generic.Handler{} }
+	blackedOut := true
+	w.loc.BlackedOut = &blackedOut
+	_, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: "a.txt", SHA256: sha})
+	var r *format.RejectionError
+	if !errors.As(err, &r) {
+		t.Fatalf("a blacked-out repository: %v", err)
+	}
+}
+
+// Both join the caller's transaction: a rollback leaves nothing, and
+// reports nothing to the feed.
+func TestUnitBundleWritesRollBack(t *testing.T) {
+	ctx := t.Context()
+	w, f, _, held := bundleWorld(t)
+	boom := errors.New("boom")
+	err := w.db.Tx(ctx, func(ctx context.Context) error {
+		if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: "r/a.txt", SHA256: held.Actual.SHA256}); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+	if _, ok := w.get(w.loc, "r/a.txt"); ok {
+		t.Fatal("a rolled-back put left the file")
+	}
+	if _, ok := w.get(w.loc, "r"); ok {
+		t.Fatal("a rolled-back put left its folder")
+	}
+	if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: "r/a.txt", SHA256: held.Actual.SHA256}); err != nil {
+		t.Fatal(err)
+	}
+	f.heard()
+	err = w.db.Tx(ctx, func(ctx context.Context) error {
+		if err := w.svc.DeleteBundle(ctx, w.loc, "r/a.txt"); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatal(err)
+	}
+	if _, ok := w.get(w.loc, "r/a.txt"); !ok {
+		t.Fatal("a rolled-back delete removed the file")
+	}
+}

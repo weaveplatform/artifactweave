@@ -16,6 +16,9 @@ type API struct {
 	// FederatedItems applies other members' changes to federated
 	// repositories, which the federation module's repo:<key> streams carry.
 	FederatedItems FederatedItems
+	// BundleItems places and removes release bundle content, for the
+	// releases module's signing and distribution.
+	BundleItems BundleItems
 	// BundleQueries resolves release bundle queries through AQL as the
 	// caller, which the releases module freezes into a bundle.
 	BundleQueries BundleQueries

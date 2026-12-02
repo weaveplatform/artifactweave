@@ -531,8 +531,9 @@ class P13LedgerTest(unittest.TestCase):
         self.complete()
         serialized = (self.work / "cover/p13-provider-evidence.json").read_text()
         evidence = json.loads(serialized)
-        self.assertEqual(len(evidence["resources"]), 35)
-        self.assertEqual(len(evidence["exclusions"]), 3)
+        self.assertEqual(len(evidence["resources"]), 36)
+        self.assertEqual(len(evidence["exclusions"]), 2)
+        self.assertEqual(evidence["successful_config_sync_calls"], 72)
         for resource in evidence["resources"].values():
             self.assertEqual(resource, {"steps": self.p13.STEPS, "member_readbacks": 3, "config_sync_statuses": [200, 200]})
         for entry in self.entries:
@@ -556,6 +557,7 @@ class P13LedgerTest(unittest.TestCase):
         self.assertFalse((self.work / "cover/p13-provider-evidence.json").exists())
 
     def test_provider_config_sync_warning_or_skipped_call_fails(self):
+        self.assertEqual(self.p13.key("releasebundles"), "fed-release-bundles-v2")
         rows = [{"method": "POST", "path": "/artifactory/api/federation/configSync/" + self.p13.key(name), "status": 200}
                 for name in self.p13.NAMES]
         def write():

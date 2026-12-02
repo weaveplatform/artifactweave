@@ -30,8 +30,10 @@
 //     reads, named as that code names it, and the formats' settings.
 //   - Module, built by New: API, the module's artifacts/api surface
 //     (Repositories, Layouts and StoragePolicies, the gcConfig and
-//     trashcanConfig policy, and BundleQueries, release bundle queries over
-//     the AQL settings); RegisterWork, which registers the item
+//     trashcanConfig policy; FederatedItems and BundleItems, bound over the
+//     module's item service in federated.go and bundle_items.go; and
+//     BundleQueries, release bundle queries over the AQL settings);
+//     RegisterWork, which registers the item
 //     service's derived work and cache maintenance with the work queue and
 //     creates the collector's default Quartz schedule; OpenRemoteSources,
 //     which opens the remote policies, the Maven eager-companion queue and
@@ -107,7 +109,8 @@
 // wiring and the garbage collection loop moved from app. P12 CFG-05 replaced
 // the loop's fixed interval with the shared Quartz scheduler. The module's routes
 // stay in the server; the multipart upload service and the garbage
-// collector stay built by app. P15 RB-02 (#2082) binds BundleQueries.
+// collector stay built by app. P15 RB-02 (#2082) binds BundleQueries, and
+// RB-04 (#2083) binds BundleItems, the release bundle content writes.
 //
 // # Testing
 //
@@ -127,6 +130,8 @@
 //     key and its lease as they were, and the remote reads' fences refusing
 //     a read that no longer stands and answering a statement the store
 //     failed to run as the server's fault.
+//   - TestUnitFederatedItems and TestUnitBundleItems: the two item-write
+//     contracts over the module's item service and formats.
 //   - app's tests start the module through OpenRuntime, and the remote
 //     suites under test/server/artifacts read remote content through it.
 package artifacts

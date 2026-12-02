@@ -25,19 +25,24 @@ func badRequestf(format string, a ...any) error {
 }
 
 // protected cannot be deleted: Artifactory's trash can and support
-// bundle repositories, and the built-in build-info repository, which the
+// bundle repositories, the built-in build-info repository, which the
 // repositories API cannot create again (its package type is in no allowed
-// list). jfrog-support-bundle is singular, as JFrog's reserved names list
-// and 7.x's own logs in its Jira (RTFACT-22258, RTFACT-21053) spell it; the
-// delete page's example key JFrog-Support-Bundles is the odd one out.
-var protected = []string{"auto-trashcan", "jfrog-support-bundle", accessapi.BuildInfoRepository}
+// list), and the release bundles repository, which it cannot create again
+// because its key is reserved. That the last answers 400, as the trash can
+// does, is [I]. jfrog-support-bundle is singular, as JFrog's reserved names
+// list and 7.x's own logs in its Jira (RTFACT-22258, RTFACT-21053) spell it;
+// the delete page's example key JFrog-Support-Bundles is the odd one out.
+var protected = []string{
+	"auto-trashcan", "jfrog-support-bundle", accessapi.BuildInfoRepository, accessapi.ReleaseBundlesRepository,
+}
 
 // Protected reports whether key names a repository that may not be deleted:
 // a blank key, or one of the protected keys in any case (auto-trashcan,
-// jfrog-support-bundle and the build-info repository). The first two are
-// Artifactory's own trash can and support bundle repositories, and the
-// repositories API could not create the build-info repository again,
-// because no allowed list holds its package type.
+// jfrog-support-bundle, the build-info repository and the release bundles
+// repository). The first two are Artifactory's own trash can and support
+// bundle repositories, and the repositories API could not create the last
+// two again: no allowed list holds build-info's package type, and the
+// release bundles key is reserved.
 func Protected(key string) bool {
 	return strings.TrimSpace(key) == "" ||
 		slices.ContainsFunc(

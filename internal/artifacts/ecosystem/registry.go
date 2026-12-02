@@ -36,6 +36,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pub"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/puppet"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pypi"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/releasebundles"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/rpm"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/skills"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/swift"
@@ -110,6 +111,7 @@ var handlers = []struct {
 	{pypi.Serves, func(s Settings) format.Handler { return pypi.Handler{Settings: s.PyPI} }},
 	{puppet.Serves, func(Settings) format.Handler { return puppet.Handler{} }},
 	{pub.Serves, func(Settings) format.Handler { return pub.Handler{} }},
+	{releasebundles.Serves, func(Settings) format.Handler { return releasebundles.Handler{} }},
 	{rpm.Serves, func(Settings) format.Handler { return rpm.Handler{} }},
 	{skills.Serves, func(Settings) format.Handler { return skills.Handler{} }},
 	{swift.Serves, func(Settings) format.Handler { return swift.Handler{} }},
