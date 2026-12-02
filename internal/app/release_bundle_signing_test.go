@@ -109,8 +109,10 @@ func (f failAfter) Enqueue(ctx context.Context, kind, key string, payload []byte
 // three parts. The signing record and its work item commit together and
 // roll back together. Once the work item runs the version reads STORED
 // and its artifacts and manifest are in release-bundles under
-// <name>/<version>/, still readable after the sources are deleted. No
-// answer, log line or work item carries the passphrase.
+// <name>/<version>/, still readable after the sources are deleted. Every
+// delete of a stored version, the view's, retention's and the two
+// Distribution deletes, removes that folder with the record and leaves the
+// sources. No answer, log line or work item carries the passphrase.
 func testReleaseBundleSigning(t *testing.T, backend string) {
 	const password = "rb-sign-password"
 	cfg := testConfig(t)
@@ -211,10 +213,7 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 	if digest == "" || digest != signing.Digest(canonical) {
 		t.Fatalf("X-Checksum-Sha256 = %q, want the canonical manifest's", digest)
 	}
-	it, err := rt.Store.WorkQueue().Get(ctx, bundlev1.StoreKind, "app/1.0")
-	if err != nil || string(it.Payload) != `{"name":"app","version":"1.0"}` {
-		t.Fatalf("work item = %+v, %v", it, err)
-	}
+	payloads := pendingStore(ctx, t, rt, "app", "1.0", nil)
 	if head := call(http.MethodHead, version, admin, "", http.StatusOK); head.Header.Get("X-Checksum-Sha256") != digest {
 		t.Fatalf("HEAD digest = %q", head.Header.Get("X-Checksum-Sha256"))
 	}
@@ -284,10 +283,7 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 		t.Fatalf("signed create = %+v, %v", b2, err)
 	}
 
-	it, err = rt.Store.WorkQueue().Get(ctx, bundlev1.StoreKind, "app/2.0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	payloads = pendingStore(ctx, t, rt, "app", "2.0", payloads)
 
 	// The Artifactory bundle view (RB-06) reads the stored version
 	// COMPLETE, with its manifest and the stored JWS.
@@ -335,6 +331,32 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 		t.Fatalf("the view's delete left the folder: %v", err)
 	}
 	call(http.MethodGet, "/artifactory/libs-local/app/c.jar", admin, "", http.StatusOK)
+
+	// The Distribution deletes (jf ds rbdel) remove a stored version's
+	// folder with its record: one version, then every version of a name,
+	// an OPEN one among them.
+	for _, v := range []string{"3.0", "4.0"} {
+		call(http.MethodPost, bundlesRoute, with(map[string]string{"X-GPG-PASSPHRASE": passphrase}),
+			strings.Replace(signedCreate, `"version":"2.0"`, `"version":"`+v+`"`, 1), http.StatusCreated)
+		if err := rt.Work.EnsureFresh(ctx, bundlev1.StoreKind, bundlev1.StoreKey("app", v)); err != nil {
+			t.Fatalf("storing %s = %v", v, err)
+		}
+		call(http.MethodGet, "/artifactory/release-bundles/app/"+v+"/prod/c.jar", admin, "", http.StatusOK)
+	}
+	call(http.MethodPost, bundlesRoute, admin, strings.Replace(create, `"version":"1.0"`, `"version":"5.0"`, 1), http.StatusCreated)
+	call(http.MethodDelete, bundlesRoute+"/app/3.0", admin, "", http.StatusNoContent)
+	if _, err := rt.Store.Items().Get(ctx, "release-bundles", false, "app/3.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the Distribution delete left the folder: %v", err)
+	}
+	call(http.MethodGet, "/artifactory/release-bundles/app/4.0/release-bundle.json", admin, "", http.StatusOK)
+	call(http.MethodDelete, bundlesRoute+"/app", admin, "", http.StatusNoContent)
+	if _, err := rt.Store.Items().Get(ctx, "release-bundles", false, "app/4.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the Distribution delete of every version left the folder: %v", err)
+	}
+	if _, err := rt.Store.Bundles().Get(ctx, "app", "5.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the Distribution delete of every version left the OPEN one: %v", err)
+	}
+	call(http.MethodGet, "/artifactory/libs-local/app/c.jar", admin, "", http.StatusOK)
 	for _, secret := range []string{passphrase, private} {
 		if strings.Contains(answers.String(), secret) || strings.Contains(jose.Body.String(), secret) {
 			t.Fatalf("an answer carries %.30q", secret)
@@ -342,13 +364,33 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 		if strings.Contains(logs.String(), secret) {
 			t.Fatalf("a log line carries %.30q", secret)
 		}
-		if strings.Contains(string(it.Payload), secret) {
-			t.Fatal("a work item carries the passphrase")
+		for _, p := range payloads {
+			if strings.Contains(p, secret) {
+				t.Fatal("a work item carries the passphrase")
+			}
 		}
 	}
 	if logs.Len() == 0 {
 		t.Fatal("no log lines to scan")
 	}
+}
+
+// pendingStore checks the store work item a sign of name/version enqueued
+// and returns seen with its payload added. The runtime's workers may have
+// run it, and a finished item is removed, before the test reads it: then
+// there is nothing left to check, and the version reaching STORED later
+// shows it was enqueued. bundlev1's TestUnitServiceSign pins the payload
+// exactly, so a passphrase in it fails there whichever way this race goes.
+func pendingStore(ctx context.Context, t *testing.T, rt *Runtime, name, version string, seen []string) []string {
+	t.Helper()
+	it, err := rt.Store.WorkQueue().Get(ctx, bundlev1.StoreKind, bundlev1.StoreKey(name, version))
+	if errors.Is(err, kernel.ErrNotFound) {
+		return seen
+	}
+	if want := `{"name":"` + name + `","version":"` + version + `"}`; err != nil || string(it.Payload) != want {
+		t.Fatalf("work item = %+v, %v", it, err)
+	}
+	return append(seen, string(it.Payload))
 }
 
 func readAll(t *testing.T, r *http.Response) string {

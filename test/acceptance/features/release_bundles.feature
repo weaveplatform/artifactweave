@@ -67,7 +67,8 @@ Feature: Release bundle v1 versions
   # jf ds rbs posts .../sign and needs 200 with X-Checksum-Sha256, which
   # --detailed-summary prints; the version is SIGNED at once and STORED
   # once its work item has copied it into release-bundles (decision 0023).
-  # The stored manifest's SHA-256 is the digest the client printed.
+  # The stored manifest's SHA-256 is the digest the client printed. jf ds
+  # rbdel then removes the stored copy with the version.
   Scenario: jf ds rbs signs a version and the server stores it
     Given I upload a generated GPG signing key "rb-key" locked with passphrase "rb-acc-pass" as admin
     When I run jf "ds rbc app 1.0 rb-local/app/(*).jar --target prod/{1}.jar --url {platform}/distribution/ --user admin --password {password}"
@@ -90,6 +91,15 @@ Feature: Release bundle v1 versions
     Then the command fails
     When I run jf "ds rbu app 1.0 rb-local/app/a.jar --url {platform}/distribution/ --user admin --password {password}"
     Then the command fails
+    # Deleting the stored version from Distribution removes its folder in
+    # release-bundles with it, and leaves its sources.
+    When I run jf "ds rbdel app 1.0 --delete-from-dist --quiet --url {platform}/distribution/ --user admin --password {password}"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    When I GET "/artifactory/api/storage/release-bundles/app/1.0" as admin
+    Then the response status is 404
+    When I GET "/artifactory/rb-local/app/a.jar" as admin
+    Then the response status is 200
 
   # jf ds rbc --sign sets sign_immediately and reads the same header.
   Scenario: jf ds rbc --sign creates a signed version

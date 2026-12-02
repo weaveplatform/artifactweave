@@ -2247,7 +2247,7 @@ type ClientInterface interface {
 
 	// DeleteReleaseBundleV1Version Delete a release bundle v1 version
 	//
-	// Deletes one version from this instance. The artifacts are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
+	// Deletes one version from this instance, with a signed version's stored copy, its folder in the storing repository. The artifacts it selected are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
 	//
 	// Corresponds with DELETE /api/v1/release_bundle/{release_bundle_name}/{release_bundle_version} (the `DeleteReleaseBundleV1Version` operationId).
 	DeleteReleaseBundleV1Version(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, params *DeleteReleaseBundleV1VersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3244,7 +3244,7 @@ func (c *Client) GetDistributionStatusDetailsByReleaseBundleV1Name(ctx context.C
 
 // DeleteReleaseBundleV1Version Delete a release bundle v1 version
 //
-// Deletes one version from this instance. The artifacts are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
+// Deletes one version from this instance, with a signed version's stored copy, its folder in the storing repository. The artifacts it selected are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
 //
 // Corresponds with DELETE /api/v1/release_bundle/{release_bundle_name}/{release_bundle_version} (the `DeleteReleaseBundleV1Version` operationId).
 func (c *Client) DeleteReleaseBundleV1Version(ctx context.Context, releaseBundleName ReleaseBundleNamePath, releaseBundleVersion ReleaseBundleVersionPath, params *DeleteReleaseBundleV1VersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7273,7 +7273,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteReleaseBundleV1VersionWithResponse Delete a release bundle v1 version
 	//
-	// Deletes one version from this instance. The artifacts are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
+	// Deletes one version from this instance, with a signed version's stored copy, its folder in the storing repository. The artifacts it selected are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13874,7 +13874,7 @@ func (c *ClientWithResponses) GetDistributionStatusDetailsByReleaseBundleV1NameW
 
 // DeleteReleaseBundleV1VersionWithResponse Delete a release bundle v1 version
 //
-// Deletes one version from this instance. The artifacts are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
+// Deletes one version from this instance, with a signed version's stored copy, its folder in the storing repository. The artifacts it selected are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.
 //
 // Returns a wrapper object for the known response body format(s).
 //

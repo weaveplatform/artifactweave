@@ -504,9 +504,9 @@ paths:
       x-pagination-next: none
   /api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}:
     delete:
-      description: Deletes one version from this instance. The artifacts are not deleted; they stay in their repositories
-        under their own retention. Copies already on edges are untouched; remove those with the edge delete operation
-        first.
+      description: Deletes one version from this instance, with a signed version's stored copy, its folder in the storing
+        repository. The artifacts it selected are not deleted; they stay in their repositories under their own
+        retention. Copies already on edges are untouched; remove those with the edge delete operation first.
       operationId: deleteReleaseBundleV1Version
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'

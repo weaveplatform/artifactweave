@@ -43,9 +43,9 @@ type Deps struct {
 	// module does.
 	BundleQueries artifactsapi.BundleQueries
 	// BundleItems removes a deleted source version's folder from its
-	// storing repository. Without it the Artifactory bundle view answers
-	// 501, as a router built without the module does. An edge also holds
-	// and places received content through it.
+	// storing repository, on every delete path. Without it the Artifactory
+	// bundle view answers 501, as a router built without the module does.
+	// An edge also holds and places received content through it.
 	BundleItems artifactsapi.BundleItems
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
@@ -183,7 +183,8 @@ func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 }
 
 // bundles is the version service, able to sign when the module holds the
-// keys, the repositories and the queue.
+// keys, the repositories and the queue, and to remove a deleted version's
+// stored folder when it holds BundleItems.
 func (m *Module) bundles() *bundlev1.Service {
 	svc := &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
 	// Each is set only when present: a nil pointer in an interface field
@@ -196,6 +197,9 @@ func (m *Module) bundles() *bundlev1.Service {
 	}
 	if m.deps.Work != nil {
 		svc.Work = m.deps.Work
+	}
+	if m.deps.BundleItems != nil {
+		svc.Items = m.deps.BundleItems
 	}
 	return svc
 }
