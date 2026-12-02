@@ -16,4 +16,7 @@ type API struct {
 	// FederatedItems applies other members' changes to federated
 	// repositories, which the federation module's repo:<key> streams carry.
 	FederatedItems FederatedItems
+	// BundleQueries resolves release bundle queries through AQL as the
+	// caller, which the releases module freezes into a bundle.
+	BundleQueries BundleQueries
 }

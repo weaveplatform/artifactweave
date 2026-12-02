@@ -30,7 +30,8 @@
 //     reads, named as that code names it, and the formats' settings.
 //   - Module, built by New: API, the module's artifacts/api surface
 //     (Repositories, Layouts and StoragePolicies, the gcConfig and
-//     trashcanConfig policy); RegisterWork, which registers the item
+//     trashcanConfig policy, and BundleQueries, release bundle queries over
+//     the AQL settings); RegisterWork, which registers the item
 //     service's derived work and cache maintenance with the work queue and
 //     creates the collector's default Quartz schedule; OpenRemoteSources,
 //     which opens the remote policies, the Maven eager-companion queue and
@@ -106,10 +107,12 @@
 // wiring and the garbage collection loop moved from app. P12 CFG-05 replaced
 // the loop's fixed interval with the shared Quartz scheduler. The module's routes
 // stay in the server; the multipart upload service and the garbage
-// collector stay built by app.
+// collector stay built by app. P15 RB-02 (#2082) binds BundleQueries.
 //
 // # Testing
 //
+//   - TestUnitBundleQueries: the binding's items, a missing caller and the
+//     settings' cap.
 //   - TestUnitNew: a store is required, New calls none of its methods, the
 //     API is bound and the keyring reaches the Terraform backend's settings.
 //   - TestAccLogGC, TestAccRemotePolicyKeyInitialization and

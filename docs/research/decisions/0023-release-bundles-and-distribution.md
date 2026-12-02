@@ -57,7 +57,9 @@ the creation spec (queries with AQL, path mappings, added properties and exclude
 patterns), the resolved artifact list (source path, target path, sha256, properties), the
 description, release notes, storing repository, state and audit fields. Creation resolves
 the queries through the AQL engine ([0012](0012-search-and-aql.md)) once, as the caller,
-so a bundle holds only what its author can read; the artifact list is then frozen.
+so a bundle holds only what its author can read; the artifact list is then frozen. Only
+`items.find` resolves a bundle; a query selecting more than the AQL cap fails rather than
+being trimmed **[I]**.
 `dry_run` resolves and returns the list without storing. Updates are allowed only before
 signing.
 

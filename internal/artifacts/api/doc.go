@@ -27,8 +27,9 @@
 // the store and access's Keys and Projects, and artifacts/core/layout's
 // Checker implements Layouts; pkgindex.NewReader supplies PackageIndex, and
 // removal.New supplies ItemRemoval over the normal item service and current access,
-// and gc.Policies supplies StoragePolicies over the trash can settings and the
-// collector's schedule.
+// gc.Policies supplies StoragePolicies over the trash can settings and the
+// collector's schedule, and the module binds BundleQueries over the store, the
+// access authorizer and the AQL settings.
 //
 // # Outputs
 //
@@ -69,6 +70,11 @@
 //   - FederatedItems: another member's change applied to a federated
 //     repository in the caller's transaction, with the format's hooks and
 //     without being reported back to the ItemFeed.
+//   - BundleQueries, with BundleItem: a release bundle's items.find query
+//     resolved as the caller in the context into the files it selects, with
+//     their checksums, sizes and properties, through the same find path as
+//     POST /api/search/aql, which the releases module freezes into a bundle.
+//     A query over the AQL cap fails rather than being trimmed.
 //   - StoragePolicies, with StoragePolicy, StoragePolicyChange,
 //     StoragePolicyResult and StoragePolicyInvalid: the garbage collection
 //     schedule and trash can policy that the configuration descriptor's
@@ -130,7 +136,9 @@
 // fact values, independently of vendor webhook envelopes.
 // P11 ItemRemoval supplies retention's guarded deletion boundary; retention
 // retains policy interpretation, run state and reporting. ItemFeed and
-// FederatedItems implemented P13 (FED-02, issue #1931).
+// FederatedItems implemented P13 (FED-02, issue #1931). BundleQueries
+// implemented P15 (RB-02, issue #2082) by internal/artifacts's binding over
+// core/search's BundleQuery.
 //
 // # Testing
 //
