@@ -1157,7 +1157,7 @@ paths:
       operationId: deleteAllReleaseBundleV1Versions
       parameters:
         - $ref: '#/components/parameters/releaseBundleNamePath'
-        - description: Optional query parameter. Asks for the versions to be archived instead of deleted permanently. artifactweave archives no release bundle version (DV-213), so `true` is refused with 400 and no version is deleted; `false`, or no value, deletes them.
+        - description: Optional query parameter. Asks for the versions to be archived instead of deleted permanently. No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and no version is deleted; `false`, or no value, deletes them.
           in: query
           name: archive
           schema:
@@ -1353,7 +1353,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/releaseBundleNamePath'
         - $ref: '#/components/parameters/releaseBundleVersionPath'
-        - description: Optional query parameter. Asks for the version to be archived instead of deleted permanently. artifactweave archives no release bundle version (DV-213), so `true` is refused with 400 and the version is not deleted; `false`, or no value, deletes it.
+        - description: Optional query parameter. Asks for the version to be archived instead of deleted permanently. No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and the version is not deleted; `false`, or no value, deletes it.
           in: query
           name: archive
           schema:
@@ -4090,7 +4090,7 @@ components:
       description: A release bundle v1 version, as create, sign, list and get return it. state and status both carry the version state.
       properties:
         archived:
-          description: Optional within this object. Whether the version is archived. Always false, as artifactweave archives no release bundle version (DV-213).
+          description: Optional within this object. Whether the version is archived. Always false, as no release bundle version is ever archived here (DV-213).
           type: boolean
         artifacts:
           description: Optional within this object. The artifacts the version pins.

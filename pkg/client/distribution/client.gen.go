@@ -1243,7 +1243,7 @@ type ReleaseBundleUpdateReleaseNotesSyntax string
 
 // ReleaseBundleV1Version A release bundle v1 version, as create, sign, list and get return it. state and status both carry the version state.
 type ReleaseBundleV1Version struct {
-	// Archived Optional within this object. Whether the version is archived. Always false, as artifactweave archives no release bundle version (DV-213).
+	// Archived Optional within this object. Whether the version is archived. Always false, as no release bundle version is ever archived here (DV-213).
 	Archived *bool `json:"archived,omitempty"`
 
 	// Artifacts Optional within this object. The artifacts the version pins.
@@ -1650,7 +1650,7 @@ type CreateReleaseBundleV1VersionParams struct {
 
 // DeleteAllReleaseBundleV1VersionsParams defines parameters for DeleteAllReleaseBundleV1Versions.
 type DeleteAllReleaseBundleV1VersionsParams struct {
-	// Archive Optional query parameter. Asks for the versions to be archived instead of deleted permanently. artifactweave archives no release bundle version (DV-213), so `true` is refused with 400 and no version is deleted; `false`, or no value, deletes them.
+	// Archive Optional query parameter. Asks for the versions to be archived instead of deleted permanently. No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and no version is deleted; `false`, or no value, deletes them.
 	Archive *bool `form:"archive,omitempty" json:"archive,omitempty"`
 }
 
@@ -1662,7 +1662,7 @@ type GetReleaseBundleV1VersionsByNameParams struct {
 
 // DeleteReleaseBundleV1VersionParams defines parameters for DeleteReleaseBundleV1Version.
 type DeleteReleaseBundleV1VersionParams struct {
-	// Archive Optional query parameter. Asks for the version to be archived instead of deleted permanently. artifactweave archives no release bundle version (DV-213), so `true` is refused with 400 and the version is not deleted; `false`, or no value, deletes it.
+	// Archive Optional query parameter. Asks for the version to be archived instead of deleted permanently. No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and the version is not deleted; `false`, or no value, deletes it.
 	Archive *bool `form:"archive,omitempty" json:"archive,omitempty"`
 }
 
