@@ -358,6 +358,7 @@
       "builds_routes_test.go",
       "builds_test.go",
       "builds_upload_test.go",
+      "bundle_queries_sql_test.go",
       "cache_maintenance_test.go",
       "checksum_files_test.go",
       "download_answers_test.go",
