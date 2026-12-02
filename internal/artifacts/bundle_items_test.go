@@ -78,6 +78,28 @@ func TestUnitBundleItems(t *testing.T) {
 	if err := bi.Delete(ctx, "missing", "a"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("delete from a missing repository: %v", err)
 	}
+	// Hold and Release count references on the content, as an edge's
+	// staging takes and drops them.
+	before, err := st.Blobs().Get(ctx, held.Actual.SHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := artifactsapi.BundleContent{SHA256: held.Actual.SHA256, Size: held.Size}
+	if err := bi.Hold(ctx, content); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := st.Blobs().Get(ctx, held.Actual.SHA256); b.Refs != before.Refs+1 {
+		t.Fatalf("refs after Hold = %d, want %d", b.Refs, before.Refs+1)
+	}
+	if err := bi.Release(ctx, held.Actual.SHA256); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := st.Blobs().Get(ctx, held.Actual.SHA256); b.Refs != before.Refs {
+		t.Fatalf("refs after Release = %d, want %d", b.Refs, before.Refs)
+	}
+	if err := bi.Hold(ctx, artifactsapi.BundleContent{}); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("Hold without a SHA-256: %v", err)
+	}
 	// Content no blob holds is ErrNoContent beside the refusal; given
 	// bytes are stored as they are.
 	gone := strings.Repeat("0", 64)

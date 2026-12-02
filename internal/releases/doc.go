@@ -14,13 +14,16 @@
 // answer 501) and BundleItems (without which the Artifactory bundle view
 // answers 501), the access module's BundleSigningKeys (without which the
 // keys/pgp operations answer 501) and TrustedKeys, the artifacts module's
-// Repositories and the work queue (without which a sign answers 501), the
-// instance's jfrt@<uuid> identity and a logger. New refuses only a nil store and does
-// no I/O.
+// Repositories and the work queue (without which a sign answers 501, and
+// which with BundleItems an edge needs to receive distributed versions),
+// the DistributionTransport (nil until DIST-04), the instance's jfrt@<uuid>
+// identity and a logger. New refuses only a nil store and does no I/O.
 //
 // # Outputs
 //
-//   - API: the module's releasesapi.API.
+//   - API: the module's releasesapi.API, whose Distribution is the edge's
+//     receiver (core/distribution) when its dependencies are given.
+//   - RegisterWork: the receiver's completion handler on the work queue.
 //   - Authoriser: the destination check for distribution and its deletion,
 //     over the access module's DestinationPermissions.
 //   - HTTP: the partial strict servers app composes into its router, the
@@ -63,7 +66,8 @@
 // (RB-01), the release bundle v1 versions (RB-03), the Distribution
 // permissions and tokens (RB-09), the signing keys with manifest signing
 // and verification (KEY-03), bundle retention v1 (RET-01), the Artifactory
-// bundle view (RB-06) and signing and storing versions (RB-05).
-// Distribution is implemented by later P15 tickets; release bundles v2 and
-// lifecycle by P24.
+// bundle view (RB-06), signing and storing versions (RB-05) and an edge's
+// receipt of distributed versions (DIST-03). Distribution from the source
+// is implemented by later P15 tickets; release bundles v2 and lifecycle by
+// P24.
 package releases

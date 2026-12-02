@@ -28,6 +28,9 @@
 //   - DistributionTracker with TrackerKind, DistributionJob, JobStatus with
 //     TrackerStatus, and DistributionTarget and DistributionRule with
 //     Matches and SelectTargets.
+//   - What an edge receives (receive.go): StagedBundle and StagedArtifact,
+//     a job's staging, and BundleReceipt, its outcome, with ImportStatus
+//     (research 17 §5's four values, with Valid).
 //
 // # Invariants
 //
@@ -66,7 +69,7 @@
 // uses them arrives with P15; RB-03 added BundleSpec's excluded property
 // patterns and ReleaseBundle's manifest, distributor, archive and source
 // fields; RET-01 gave the retention configuration its wire names and added
-// the rules and candidates.
+// the rules and candidates; DIST-03 (#2095) added the receive values.
 //
 // # Testing
 //

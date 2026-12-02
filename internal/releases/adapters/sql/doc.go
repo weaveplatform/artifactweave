@@ -24,8 +24,8 @@
 //
 // # Outputs
 //
-//   - Store, from New, with Bundles and Distribution, and the dialect
-//     store's Tx, AfterCommit and Close.
+//   - Store, from New, with Bundles, Distribution and Received, and the
+//     dialect store's Tx, AfterCommit and Close.
 //   - Module: the name releases and the stream migrations.FS.
 //
 // # Invariants
@@ -65,7 +65,9 @@
 // index for the newest-first lists (RB-03). Migration 0005 adds the
 // retention singleton, the audit's order_by indexes and, on PostgreSQL,
 // bytewise collation of the audit's sort columns; Candidates ranks versions
-// per bundle name with ROW_NUMBER (RET-01).
+// per bundle name with ROW_NUMBER (RET-01). Migration 0003, reserved for
+// DIST-03 (#2095) and landed after 0005, adds the receive store's staging
+// and receipt tables (receive.go).
 //
 // # Testing
 //
@@ -78,4 +80,7 @@
 //     size fails to read) and TestAccReleasesFailingStatements (a keep,
 //     export, tracker, job or artifact replace fails when its statement
 //     does, and the failed replace leaves the artifacts as they were).
+//   - receive_test.go: TestAccReceiveClosedDatabase,
+//     TestAccReceiveCorruptRows and TestAccReceiveFailingStatements, the
+//     same for the receive store.
 package sql
