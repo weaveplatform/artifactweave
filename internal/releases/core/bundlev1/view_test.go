@@ -234,6 +234,82 @@ func TestUnitViewDeleteFolderFailures(t *testing.T) {
 	}
 }
 
+// The Distribution deletes remove a signed source version's folder with
+// its record, as the view's delete does: Delete one version, DeleteAll
+// every signed source version of a name. An OPEN or received version has
+// no folder to remove. A kept version refused while retention is enabled
+// keeps its folder, and so do the versions DeleteAll would have taken with
+// it.
+func TestUnitServiceDeleteRemovesStored(t *testing.T) {
+	v, items, st := viewFixture(t)
+	ctx := t.Context()
+	svc := Service{Store: st, Items: items}
+	if err := svc.Delete(ctx, "app", "1", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(ctx, "app", "4", false); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(items.folders, []string{"rb/app/1"}) {
+		t.Fatalf("after Delete folders = %q", items.folders)
+	}
+	if err := st.Bundles().SetKeep(ctx, "app", "5", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(ctx, "app", "5", false); !errors.Is(err, ErrKept) {
+		t.Fatalf("a kept version: %v", err)
+	}
+	// The fake keeps what a rolled-back DeleteAll asked for; the store
+	// keeps every version, which is what the answer rests on.
+	items.folders = nil
+	if err := svc.DeleteAll(ctx, "app", false); !errors.Is(err, ErrKept) {
+		t.Fatalf("DeleteAll with a kept version: %v", err)
+	}
+	if _, err := st.Bundles().Get(ctx, "app", "2"); err != nil {
+		t.Fatalf("a refused DeleteAll removed app/2: %v", err)
+	}
+	if err := st.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	items.folders = nil
+	if err := svc.DeleteAll(ctx, "app", false); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(items.folders)
+	if !slices.Equal(items.folders, []string{"rb/app/2", "rb/app/3", "rb/app/5"}) {
+		t.Fatalf("after DeleteAll folders = %q", items.folders)
+	}
+	if _, err := v.Versions(ctx, "app"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("app versions remain: %v", err)
+	}
+	// Without Items the record goes and no folder is touched.
+	items.folders = nil
+	if err := (Service{Store: st}).Delete(ctx, "lib", "1", false); err != nil || len(items.folders) != 0 {
+		t.Fatalf("without Items = %v, folders %q", err, items.folders)
+	}
+}
+
+// A failing locked read or folder delete keeps the record.
+func TestUnitServiceDeleteStoredFailures(t *testing.T) {
+	_, items, st := viewFixture(t)
+	ctx := t.Context()
+	boom := errors.New("boom")
+	locked := Service{Store: failingStore{st, boom}, Items: items}
+	if err := locked.Delete(ctx, "app", "1", false); !errors.Is(err, boom) {
+		t.Fatalf("a failing locked read: %v", err)
+	}
+	items.err = boom
+	if err := (Service{Store: st, Items: items}).Delete(ctx, "app", "1", false); !errors.Is(err, boom) {
+		t.Fatalf("a failing folder delete: %v", err)
+	}
+	if _, err := st.Bundles().Get(ctx, "app", "1"); err != nil {
+		t.Fatalf("a failed delete removed the record: %v", err)
+	}
+}
+
 // failingStore fails its bundle reads with err.
 type failingStore struct {
 	port.Store
@@ -252,6 +328,10 @@ func (f failingBundles) List(context.Context, port.BundleFilter, port.BundlePage
 }
 
 func (f failingBundles) Get(context.Context, string, string) (model.ReleaseBundle, error) {
+	return model.ReleaseBundle{}, f.err
+}
+
+func (f failingBundles) GetForUpdate(context.Context, string, string) (model.ReleaseBundle, error) {
 	return model.ReleaseBundle{}, f.err
 }
 

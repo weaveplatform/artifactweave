@@ -109,8 +109,10 @@ func (f failAfter) Enqueue(ctx context.Context, kind, key string, payload []byte
 // three parts. The signing record and its work item commit together and
 // roll back together. Once the work item runs the version reads STORED
 // and its artifacts and manifest are in release-bundles under
-// <name>/<version>/, still readable after the sources are deleted. No
-// answer, log line or work item carries the passphrase.
+// <name>/<version>/, still readable after the sources are deleted. Every
+// delete of a stored version, the view's, retention's and the two
+// Distribution deletes, removes that folder with the record and leaves the
+// sources. No answer, log line or work item carries the passphrase.
 func testReleaseBundleSigning(t *testing.T, backend string) {
 	const password = "rb-sign-password"
 	cfg := testConfig(t)
@@ -333,6 +335,32 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 	}
 	if _, err := rt.Store.Items().Get(ctx, "release-bundles", false, "app/1.0"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("the view's delete left the folder: %v", err)
+	}
+	call(http.MethodGet, "/artifactory/libs-local/app/c.jar", admin, "", http.StatusOK)
+
+	// The Distribution deletes (jf ds rbdel) remove a stored version's
+	// folder with its record: one version, then every version of a name,
+	// an OPEN one among them.
+	for _, v := range []string{"3.0", "4.0"} {
+		call(http.MethodPost, bundlesRoute, with(map[string]string{"X-GPG-PASSPHRASE": passphrase}),
+			strings.Replace(signedCreate, `"version":"2.0"`, `"version":"`+v+`"`, 1), http.StatusCreated)
+		if err := rt.Work.EnsureFresh(ctx, bundlev1.StoreKind, bundlev1.StoreKey("app", v)); err != nil {
+			t.Fatalf("storing %s = %v", v, err)
+		}
+		call(http.MethodGet, "/artifactory/release-bundles/app/"+v+"/prod/c.jar", admin, "", http.StatusOK)
+	}
+	call(http.MethodPost, bundlesRoute, admin, strings.Replace(create, `"version":"1.0"`, `"version":"5.0"`, 1), http.StatusCreated)
+	call(http.MethodDelete, bundlesRoute+"/app/3.0", admin, "", http.StatusNoContent)
+	if _, err := rt.Store.Items().Get(ctx, "release-bundles", false, "app/3.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the Distribution delete left the folder: %v", err)
+	}
+	call(http.MethodGet, "/artifactory/release-bundles/app/4.0/release-bundle.json", admin, "", http.StatusOK)
+	call(http.MethodDelete, bundlesRoute+"/app", admin, "", http.StatusNoContent)
+	if _, err := rt.Store.Items().Get(ctx, "release-bundles", false, "app/4.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the Distribution delete of every version left the folder: %v", err)
+	}
+	if _, err := rt.Store.Bundles().Get(ctx, "app", "5.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the Distribution delete of every version left the OPEN one: %v", err)
 	}
 	call(http.MethodGet, "/artifactory/libs-local/app/c.jar", admin, "", http.StatusOK)
 	for _, secret := range []string{passphrase, private} {

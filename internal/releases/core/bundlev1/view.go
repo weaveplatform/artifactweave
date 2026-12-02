@@ -167,19 +167,17 @@ func (v View) Delete(ctx context.Context, name, version string) error {
 		if b.Origin != model.BundleSource || !visible(b) {
 			return fmt.Errorf("source release bundle %s/%s: %w", name, version, kernel.ErrNotFound)
 		}
-		if err := RemoveStored(ctx, v.Items, b); err != nil {
-			return err
-		}
-		return Service{Store: v.Store}.Delete(ctx, name, version, false)
+		return Service{Store: v.Store, Items: v.Items}.Delete(ctx, name, version, false)
 	})
 }
 
 // RemoveStored deletes, in ctx's transaction, the folder a signed source
 // version b fills in its storing repository: the signed manifest and the
 // copies Storer made, or the part of them a store still running has made.
-// An OPEN or received version has none here and is left alone. Every
-// delete of a signed source version calls it before the record goes, so
-// no content outlives the record that names it.
+// An OPEN or received version has none here and is left alone.
+// Service.Delete and DeleteAll, which every delete passes through, call
+// it under the version's lock before the record goes, so no content
+// outlives the record that names it.
 func RemoveStored(ctx context.Context, items artifactsapi.BundleItems, b model.ReleaseBundle) error {
 	if b.Origin != model.BundleSource || b.State == model.BundleOpen {
 		return nil

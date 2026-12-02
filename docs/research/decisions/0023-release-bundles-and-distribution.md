@@ -134,11 +134,32 @@ last transaction writes the canonical manifest as `release-bundle.json` and the 
 JWS as `release-bundle.json.jws` beside them and marks the version `STORED` (layout
 **[I]**). An artifact whose content was collected after the version froze its list leaves
 the version `SIGNED`, logs the artifact and parks the work item. Each batch re-reads the
-version under its lock, so a version deleted meanwhile stops the copy. The bundle view's
-delete and retention's delete remove a signed version's folder in its storing repository
-in the transaction that removes its record. The `jws` form is the
+version under its lock, so a version deleted meanwhile stops the copy. The `jws` form is the
 flattened JSON serialisation (RFC 7515 §7.2.2: `protected`, `payload`, `signature`) of
 the same JWS the `jose` form returns compact **[I]**.
+
+**Deleting a stored version.** Every delete of a signed source version removes its folder
+`<storing repository>/<name>/<version>/` under the version's lock, in the transaction
+that removes its record: Distribution's Delete Release Bundle V1 Version
+(`jf ds rbdel --delete-from-dist`), Delete All Release Bundle V1 Versions, the bundle
+view's delete and retention's. JFrog's Distribution delete removes the stored copy in
+the source Artifactory's `release-bundles` repository. The [KB] article
+["How to delete the release bundle along with artifacts from the release bundle repo"](https://jfrog.com/help/r/distribution-how-to-delete-the-release-bundle-along-with-artifacts-from-the-release-bundle-repo-via-ui-or-jfrog-cli)
+(modified 2025-07-22) removes a bundle from the release bundle repository with the
+"Delete also from JFrog Distribution" option or `jf ds rbdel --delete-from-dist=true`;
+"Otherwise, unwanted bundles will be present in the release bundle repo". [J]
+[RTFACT-18630](https://jfrog.atlassian.net/browse/RTFACT-18630) reports that "deleting a
+release bundle version from distribution ... removes the actual artifacts both from the
+source artifactory and from all destinations" and leaves only empty folders in
+`release-bundles`. [J] [RTFACT-17545](https://jfrog.atlassian.net/browse/RTFACT-17545)
+states that the deletion "should delete the entire release bundle (including folders)".
+Since 7.39.1 `releasebundle.cleanup.deleteEmptyFolder`, on by default, removes those
+folders too
+([Release Bundle (v1) Tasks](https://docs.jfrog.com/artifactory/docs/release-bundle-v1-tasks.md)).
+The empty-folder leftover is a known issue, not the intended behaviour, so the whole
+folder goes. No source names the delete of all versions, so its removing each signed
+version's folder as the one-version delete does is **[I]**. The pinned artifacts and the
+edges' copies stay.
 
 **Signing keys.** Bundle signing keys live in the access module, in their own table,
 `bundle_signing_keys`, with the private key and passphrase sealed
@@ -454,6 +475,9 @@ Alternatives considered:
   [0012](0012-search-and-aql.md), [0017](0017-sealed-columns-and-master-key.md),
   [0021](0021-peer-trust-and-sync-protocol.md), [0033](0033-persistent-work-queue.md),
   [0044](0044-modular-monolith-migration.md)
+- Deleting a stored version: [KB] <https://jfrog.com/help/r/distribution-how-to-delete-the-release-bundle-along-with-artifacts-from-the-release-bundle-repo-via-ui-or-jfrog-cli>,
+  [J] RTFACT-18630, RTFACT-17545 and RTFACT-26968,
+  <https://docs.jfrog.com/artifactory/docs/release-bundle-v1-tasks.md>
 - jfrog-client-go at `45c51cfca4f7`, which `jf` 2.131.0 pins: <https://github.com/jfrog/jfrog-client-go/tree/45c51cfca4f7/distribution/services>
 - Artifactory Edge: <https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md>
 - RFC 4880, OpenPGP: <https://www.rfc-editor.org/rfc/rfc4880>
