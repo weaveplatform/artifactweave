@@ -546,6 +546,35 @@ func (ks keys) CreateTrustedKey(ctx context.Context, k model.TrustedKey) error {
 	return err
 }
 
+func (ks keys) EnsureTrustedKey(ctx context.Context, k model.TrustedKey) (model.TrustedKey, bool, error) {
+	// DO NOTHING on the alias rather than a plain insert whose unique
+	// violation is caught: on PostgreSQL that violation aborts a caller's
+	// transaction, and the read after it fails (#2130). A conflicting
+	// insert still in flight makes this one wait for its commit, so the
+	// read below, a new statement at read committed, sees its row.
+	n, err := ks.s.Exec(
+		ctx,
+		"ensure trusted key "+k.Kid,
+		dialect.InsertIgnore("trusted_keys", strings.Split(trustedKeyCols, ", "), []string{"alias"}),
+		k.Kid,
+		dialect.NullString(k.Alias),
+		k.PublicKey,
+		k.Fingerprint,
+		dialect.Micros(k.IssuedOn),
+		k.IssuedBy,
+		dialect.Micros(k.ValidUntil),
+	)
+	if err != nil {
+		return model.TrustedKey{}, false, err
+	}
+	if n == 1 {
+		return k, true, nil
+	}
+	got, err := scanTrustedKey(ks.s.Q(ctx).QueryRowContext(ctx,
+		ks.s.Dialect().Rebind("SELECT "+trustedKeyCols+" FROM trusted_keys WHERE alias = ?"), k.Alias))
+	return got, false, ks.s.Wrap(fmt.Sprintf("get trusted key alias %q", k.Alias), err)
+}
+
 func (ks keys) TrustedKey(ctx context.Context, kid string) (model.TrustedKey, error) {
 	k, err := scanTrustedKey(ks.s.Q(ctx).QueryRowContext(ctx,
 		ks.s.Dialect().Rebind("SELECT "+trustedKeyCols+" FROM trusted_keys WHERE kid = ?"), kid))

@@ -47,14 +47,23 @@ func (s *Service) Add(ctx context.Context, alias, key string) (model.TrustedKey,
 }
 
 func (s *Service) create(ctx context.Context, alias string, k model.TrustedKey) (model.TrustedKey, error) {
+	k, err := s.withKid(alias, k)
+	if err != nil {
+		return model.TrustedKey{}, err
+	}
+	if err := s.keys.CreateTrustedKey(ctx, k); err != nil {
+		return model.TrustedKey{}, fmt.Errorf("store trusted key %q: %w", alias, err)
+	}
+	return k, nil
+}
+
+// withKid is k under alias with a new kid.
+func (s *Service) withKid(alias string, k model.TrustedKey) (model.TrustedKey, error) {
 	var id [16]byte
 	if _, err := io.ReadFull(s.rand, id[:]); err != nil {
 		return model.TrustedKey{}, fmt.Errorf("trusted key id: %w", err)
 	}
 	k.Kid, k.Alias = hex.EncodeToString(id[:]), alias
-	if err := s.keys.CreateTrustedKey(ctx, k); err != nil {
-		return model.TrustedKey{}, fmt.Errorf("store trusted key %q: %w", alias, err)
-	}
 	return k, nil
 }
 
@@ -70,42 +79,31 @@ func (s *Service) Ensure(ctx context.Context, alias, key string) (model.TrustedK
 	if err != nil {
 		return model.TrustedKey{}, false, err
 	}
-	// Two passes: a concurrent Ensure of the same alias can take it between
-	// the read and the create, and the second read then sees its key.
-	for range 2 {
-		existing, found, err := s.byAlias(ctx, alias)
-		if err != nil {
-			return model.TrustedKey{}, false, err
-		}
-		if found {
-			if existing.Fingerprint != k.Fingerprint {
-				return model.TrustedKey{}, false, fmt.Errorf(
-					"trusted key alias %q holds another key: %w", alias, kernel.ErrConflict)
-			}
-			return existing, false, nil
-		}
-		added, err := s.create(ctx, alias, k)
-		if err == nil {
-			return added, true, nil
-		}
-		if !errors.Is(err, kernel.ErrConflict) {
-			return model.TrustedKey{}, false, err
-		}
-	}
-	return model.TrustedKey{}, false, fmt.Errorf("trusted key alias %q: %w", alias, kernel.ErrConflict)
-}
-
-func (s *Service) byAlias(ctx context.Context, alias string) (model.TrustedKey, bool, error) {
-	keys, err := s.List(ctx)
+	k, err = s.withKid(alias, k)
 	if err != nil {
 		return model.TrustedKey{}, false, err
 	}
-	for _, k := range keys {
-		if k.Alias == alias {
-			return k, true, nil
+	// One store call that never fails on a taken alias, not a read then a
+	// create whose conflict is caught: inside a caller's PostgreSQL
+	// transaction a concurrent Ensure's unique violation would abort it and
+	// answer a store fault (#2130). Two passes cover the alias's key being
+	// removed between the store's insert and its read.
+	for range 2 {
+		stored, added, err := s.keys.EnsureTrustedKey(ctx, k)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			continue
+		case err != nil:
+			return model.TrustedKey{}, false, fmt.Errorf("store trusted key %q: %w", alias, err)
+		case added:
+			return stored, true, nil
+		case stored.Fingerprint != k.Fingerprint:
+			return model.TrustedKey{}, false, fmt.Errorf(
+				"trusted key alias %q holds another key: %w", alias, kernel.ErrConflict)
 		}
+		return stored, false, nil
 	}
-	return model.TrustedKey{}, false, nil
+	return model.TrustedKey{}, false, fmt.Errorf("trusted key alias %q: %w", alias, kernel.ErrConflict)
 }
 
 // List returns every trusted key ordered by kid.

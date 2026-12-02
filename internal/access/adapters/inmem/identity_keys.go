@@ -356,6 +356,28 @@ func (ks keys) CreateTrustedKey(ctx context.Context, k model.TrustedKey) error {
 	})
 }
 
+func (ks keys) EnsureTrustedKey(ctx context.Context, k model.TrustedKey) (model.TrustedKey, bool, error) {
+	out, added := k, false
+	err := ks.s.Do(ctx, func() error {
+		for _, other := range ks.trusted().Rows {
+			if other.Alias == k.Alias {
+				out = other
+				return nil
+			}
+		}
+		if ks.trusted().Has(k.Kid) {
+			return memtx.Conflict("trusted key", k.Kid)
+		}
+		ks.trusted().Put(k.Kid, k)
+		added = true
+		return nil
+	})
+	if err != nil {
+		return model.TrustedKey{}, false, err
+	}
+	return out, added, nil
+}
+
 func (ks keys) TrustedKey(ctx context.Context, kid string) (model.TrustedKey, error) {
 	return getKeyed(ks.s, ctx, ks.trusted, "trusted key", kid)
 }
