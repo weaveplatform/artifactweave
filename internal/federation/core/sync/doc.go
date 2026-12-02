@@ -106,7 +106,9 @@
 //     applies in one transaction with the run's position, after its blobs
 //     are fetched, so a run stopped by a restart resumes at the next page;
 //     the conflict rule decides each item, except that a forced run takes
-//     the snapshot's and discards items the snapshot lacks.
+//     the snapshot's and discards items the snapshot lacks. A request for a
+//     stream whose kind is a Selector replaces a run under way with one
+//     from a new snapshot, since the sender's selection may have changed.
 //
 // # References
 //
