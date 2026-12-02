@@ -52,7 +52,7 @@
   "test/acceptance/clients/node.Dockerfile": "ce6317a430f66f24d9a101107e24556cc7708110b6c131f9628f97df2d181981",
   "test/acceptance/clients/opkg.Dockerfile": "3f307e68e88c83d22e8bd2b997d2be664436fa593c8e89aaf8b04abe770d6a66",
   "test/acceptance/clients/p2.Dockerfile": "474b2f6f7ed53903db8901c0d31996db7e5cc91042cc105acf8448639b1ea5f9",
-  "test/acceptance/clients/puppet/Dockerfile": "fbfe1696cd406b1b497c7c04faac8d4790f87759affea71831e219aa963b7d99",
+  "test/acceptance/clients/puppet/Dockerfile": "fbaaf43334ba3f254fa4f88f6fe96bde9ee596fc64484931a32b0666414ee3da",
   "test/acceptance/clients/python.Dockerfile": "4f4c4c132b0fc289a13aa84a1100f443db279908902b7ad74ea0a908a3e25519",
   "test/acceptance/clients/r.Dockerfile": "25a5ec1c80d0ae206d6d9bcaeffb23c54ad921ebd97e12cc91043fa6df1b0c17",
   "test/acceptance/clients/ruby.Dockerfile": "356a7632a4d5e0fd21578e18b4975f3b90e928ef5a0045a2cdd5a9f61f570ad3",

@@ -1,4 +1,4 @@
-# Client pins: Puppet 8.10.0 on Ruby 3.3.13.
+# Client pins: Puppet 8.10.0 on Ruby 3.3.14.
 # Puppet 8.10.0, the newest Puppet gem, installs on Ruby 3.4 but cannot
 # extract a module archive there: Puppet::Util.safe_posix_fork closes every
 # descriptor it lists in /proc/self/fd, including the one its own Dir.foreach
