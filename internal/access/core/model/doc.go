@@ -46,7 +46,8 @@
 //   - Token, Revocable, Subject and ParseSubject with the sentinel
 //     ErrInvalidSubject, the token defaults and
 //     TokenPurposeEncryptedPassword.
-//   - TrustedKey and SigningKey.
+//   - TrustedKey; SigningKey, an access token signing key; and
+//     BundleSigningKey, a release bundle signing key, stored apart.
 //   - FoldUsername, SameUsername and FoldUsernames, the user name rule, and
 //     FoldUserGrants with Resource.FoldGrants and Permission.FoldGrants, its
 //     application to a permission's user grants.
@@ -104,7 +105,8 @@
 // environments (pull request 93) and the encrypted-password token purpose
 // (pull request 108), and AccessLockSettings came with the Access user lock
 // policy endpoints (pull request 242). Moved here in P9d. The user name rule
-// came with #1432.
+// came with #1432. P15 KEY-02 (#2085) adds BundleSigningKey and drops
+// SigningKey's unused IsDefault: a token key has no default flag.
 //
 // # Testing
 //
@@ -120,8 +122,8 @@
 //     management actions that must not become global or artifact grants.
 //   - model_test.go: TestUnitToken (Expired, Revocable, the default expiry
 //     and ParseSubject), TestUnitProject (ValidateProjectKey and
-//     ProjectRepoKey) and TestUnitSigningKeyJSON (a signing key's secrets
-//     stay out of its JSON).
+//     ProjectRepoKey) and TestUnitSigningKeyJSON (a token or bundle signing
+//     key's secrets stay out of its JSON).
 //   - username_test.go: TestUnitFoldUsername and TestUnitFoldGrants.
 //
 // The module's contract suite, internal/access/adapters/storetest.Run, stores

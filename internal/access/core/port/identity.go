@@ -176,8 +176,9 @@ const (
 )
 
 // KeyStore persists key material: repository key pairs, trusted CA
-// certificates, trusted release-bundle keys and Distribution signing keys.
-// Private keys and passphrases are sealed.
+// certificates, trusted release-bundle keys and access token signing keys.
+// Private keys and passphrases are sealed. Release bundle signing keys are
+// BundleKeyStore's.
 type KeyStore interface {
 	// CreateKeypair stores k; kernel.ErrConflict when the name exists.
 	CreateKeypair(ctx context.Context, k api.Keypair) error
@@ -216,15 +217,38 @@ type KeyStore interface {
 	// DeleteTrustedKey removes a trusted key.
 	DeleteTrustedKey(ctx context.Context, kid string) error
 
-	// PutSigningKey creates or replaces the signing key with k.Alias. A key
-	// stored with IsDefault clears the flag on every other key.
+	// PutSigningKey creates or replaces the token signing key with k.Alias.
 	PutSigningKey(ctx context.Context, k model.SigningKey) error
-	// SigningKey returns the signing key with alias.
+	// SigningKey returns the token signing key with alias.
 	SigningKey(ctx context.Context, alias string) (model.SigningKey, error)
-	// SigningKeys returns every signing key ordered by alias.
+	// SigningKeys returns every token signing key ordered by alias.
 	SigningKeys(ctx context.Context) ([]model.SigningKey, error)
-	// DefaultSigningKey returns the key marked IsDefault.
-	DefaultSigningKey(ctx context.Context) (model.SigningKey, error)
-	// DeleteSigningKey removes a signing key.
+	// DeleteSigningKey removes a token signing key.
 	DeleteSigningKey(ctx context.Context, alias string) error
+}
+
+// BundleKeyStore persists the release bundle signing keys (decision 0023)
+// in a table of their own, so the default flag is single among bundle keys
+// alone and never touches a token signing key. The private key and
+// passphrase are sealed.
+type BundleKeyStore interface {
+	// Create stores k as given; kernel.ErrConflict when the alias exists,
+	// or when k.IsDefault and another key is already the default.
+	Create(ctx context.Context, k model.BundleSigningKey) error
+	// Get returns the key with alias.
+	Get(ctx context.Context, alias string) (model.BundleSigningKey, error)
+	// List returns every key ordered by alias.
+	List(ctx context.Context) ([]model.BundleSigningKey, error)
+	// Default returns the default key; kernel.ErrNotFound when none is.
+	Default(ctx context.Context) (model.BundleSigningKey, error)
+	// SetDefault makes the key with alias the default and clears the flag
+	// on every other bundle key in the same transaction, in this store
+	// only; kernel.ErrNotFound when there is no such key.
+	SetDefault(ctx context.Context, alias string) error
+	// Rename moves the key at oldAlias to newAlias with its material and
+	// default flag; kernel.ErrNotFound when oldAlias is unknown and
+	// kernel.ErrConflict when newAlias is another key's.
+	Rename(ctx context.Context, oldAlias, newAlias string) error
+	// Delete removes the key with alias.
+	Delete(ctx context.Context, alias string) error
 }

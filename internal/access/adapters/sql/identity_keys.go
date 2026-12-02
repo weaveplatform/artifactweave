@@ -34,7 +34,7 @@ const (
 func (s *Store) Tokens() port.TokenStore { return tokens{s} }
 
 // Keys returns the key store: key pairs, certificates, trusted keys and
-// signing keys, with private keys and passphrases sealed (decision
+// token signing keys, with private keys and passphrases sealed (decision
 // 0017).
 func (s *Store) Keys() port.KeyStore { return keys{s} }
 
@@ -569,14 +569,14 @@ func (ks keys) DeleteTrustedKey(ctx context.Context, kid string) error {
 		"DELETE FROM trusted_keys WHERE kid = ?", kid)
 }
 
-const signingKeyCols = "alias, public_key, private_key, passphrase, is_default"
+const signingKeyCols = "alias, public_key, private_key, passphrase"
 
 func (ks keys) scanSigningKey(row interface{ Scan(...any) error }) (model.SigningKey, error) {
 	var (
 		k          model.SigningKey
 		priv, pass []byte
 	)
-	if err := row.Scan(&k.Alias, &k.PublicKey, &priv, &pass, &k.IsDefault); err != nil {
+	if err := row.Scan(&k.Alias, &k.PublicKey, &priv, &pass); err != nil {
 		return k, err //nolint:wrapcheck // wrapped by the caller
 	}
 	var err error
@@ -596,40 +596,18 @@ func (ks keys) PutSigningKey(ctx context.Context, k model.SigningKey) error {
 	if err != nil {
 		return err
 	}
-	return ks.s.Tx(ctx, func(ctx context.Context) error {
-		if k.IsDefault {
-			if _, err := ks.s.Exec(ctx, "clear default signing key",
-				"UPDATE signing_keys SET is_default = ? WHERE alias <> ? AND is_default = ?",
-				false, k.Alias, true); err != nil {
-				return err
-			}
-		}
-		_, err := ks.s.Exec(ctx, "put signing key "+k.Alias,
-			dialect.Upsert("signing_keys", strings.Split(signingKeyCols, ", "), []string{"alias"}),
-			k.Alias, k.PublicKey, priv, pass, k.IsDefault)
-		return err
-	})
-}
-
-func (ks keys) signingKey(
-	ctx context.Context,
-	op, where string,
-	arg any,
-) (model.SigningKey, error) {
-	k, err := ks.scanSigningKey(ks.s.Q(ctx).QueryRowContext(ctx,
-		ks.s.Dialect().
-			Rebind("SELECT "+signingKeyCols+" FROM signing_keys WHERE "+where+" ORDER BY alias LIMIT 1"),
-		arg),
-	)
-	return k, ks.s.Wrap(op, err)
+	_, err = ks.s.Exec(ctx, "put signing key "+k.Alias,
+		dialect.Upsert("signing_keys", strings.Split(signingKeyCols, ", "), []string{"alias"}),
+		k.Alias, k.PublicKey, priv, pass)
+	return err
 }
 
 func (ks keys) SigningKey(ctx context.Context, alias string) (model.SigningKey, error) {
-	return ks.signingKey(ctx, fmt.Sprintf("get signing key %q", alias), "alias = ?", alias)
-}
-
-func (ks keys) DefaultSigningKey(ctx context.Context) (model.SigningKey, error) {
-	return ks.signingKey(ctx, "get default signing key", "is_default = ?", true)
+	k, err := ks.scanSigningKey(ks.s.Q(ctx).QueryRowContext(ctx,
+		ks.s.Dialect().Rebind("SELECT "+signingKeyCols+" FROM signing_keys WHERE alias = ?"),
+		alias),
+	)
+	return k, ks.s.Wrap(fmt.Sprintf("get signing key %q", alias), err)
 }
 
 func (ks keys) SigningKeys(ctx context.Context) ([]model.SigningKey, error) {

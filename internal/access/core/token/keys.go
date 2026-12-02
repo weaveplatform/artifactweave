@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	// keyPrefix marks the KeyStore signing keys that sign access tokens; the
-	// store also holds release-bundle signing keys (decision 0023), whose
-	// IsDefault flag this package leaves alone.
+	// keyPrefix marks this instance's own access token keys among the
+	// KeyStore signing keys, which also hold the keys imported from
+	// federated peers (federatedPrefix). Release bundle signing keys live
+	// in BundleKeyStore (decision 0023), never here.
 	keyPrefix = "access-token-"
 	// stateSetting holds which access-token keys are retired and until when.
 	stateSetting = "token.signing_keys"

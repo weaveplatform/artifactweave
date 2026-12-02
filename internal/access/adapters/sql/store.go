@@ -70,6 +70,14 @@ var Module = dialect.Module{
 			Keys: []string{"alias"}, RowID: dialect.FirstKey,
 		},
 		{
+			Table: "bundle_signing_keys", Column: "private_key", Purpose: purposeBundlePrivate,
+			Keys: []string{"alias"}, RowID: dialect.FirstKey,
+		},
+		{
+			Table: "bundle_signing_keys", Column: "passphrase", Purpose: purposeBundlePassphrase,
+			Keys: []string{"alias"}, RowID: dialect.FirstKey,
+		},
+		{
 			Table: "certificates", Column: "private_key", Purpose: purposeCertificateKey,
 			Keys: []string{"alias"}, RowID: dialect.FirstKey,
 		},

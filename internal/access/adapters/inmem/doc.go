@@ -1,7 +1,8 @@
 // Package inmem is the in-memory implementation of the access module's
 // stores: users, groups and their memberships, permissions, tokens, key
-// pairs, certificates, trusted and signing keys, projects with their roles,
-// environments, members and repository assignments, and API restrictions.
+// pairs, certificates, trusted, token signing and bundle signing keys,
+// projects with their roles, environments, members and repository
+// assignments, and API restrictions.
 //
 // # Role
 //
@@ -29,7 +30,8 @@
 //
 //   - The rows live in tables of the shared memtx.Store under the SQL
 //     tables' names (users, user_groups, group_members, permissions, tokens,
-//     keypairs, certificates, trusted_keys, signing_keys, projects, roles,
+//     keypairs, certificates, trusted_keys, signing_keys,
+//     bundle_signing_keys, projects, roles,
 //     environments, project_members, project_repositories, api_restrictions
 //     and api_restriction_audit), so every call joins the transaction that
 //     the caller's context carries, whichever module's store began it. A
@@ -70,7 +72,8 @@
 // P14 AFED-01 (#2003) adds the origin store and reports every federable
 // write (port.IdentityChanged); deleting an entity drops its origin.
 // Identity writes outside a transaction open one when the store runs
-// inside a composite, so the composite's publisher hears them.
+// inside a composite, so the composite's publisher hears them. P15 KEY-02
+// (#2085) adds the bundle signing key store (identity_bundle_keys.go).
 //
 // # Testing
 //

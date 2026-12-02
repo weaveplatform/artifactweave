@@ -94,8 +94,10 @@ checksums) is signed with a detached OpenPGP signature using a signing key manag
 `bundle_signing_keys`, with the private key and passphrase sealed
 ([0017](0017-sealed-columns-and-master-key.md)). They are apart from the token signing
 keys: the two are different kinds of key (OpenPGP and RS256) with different rotation
-rules, and today's shared `signing_keys` table clears the default flag on every other row
-when one is made the default, so a bundle key made default would unseat the token key.
+rules, and the shared `signing_keys` table cleared the default flag on every other row
+when one was made the default, so a bundle key made default would have unseated the token
+key. KEY-02 (#2085) moved the flag to `bundle_signing_keys` and dropped it from
+`signing_keys`, whose token keys never used it.
 The releases module reaches them only through an `access/api` contract. Upload and alias
 rename each accept two forms: the wrapped form
 (`{key{...}, propagate_to_edge_nodes, fail_on_propagation_failure, set_as_default}`, and

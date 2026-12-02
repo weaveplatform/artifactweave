@@ -13,7 +13,8 @@ type Factory func(t *testing.T) port.Store
 // Run runs the access contract on stores from newStore, one subtest per
 // concern, each on a store of its own: IdentityPages, Users, UserLockout,
 // Groups, Memberships, Permissions, Tokens, Keypairs, Certificates,
-// TrustedKeys, SigningKeys, Projects, Roles, Environments, ProjectMembers,
+// TrustedKeys, SigningKeys, BundleSigningKeys, BundleKeysApartFromTokenKeys,
+// Projects, Roles, Environments, ProjectMembers,
 // Assignments, ProjectAuthorities, ProjectAuthoritySnapshots, APIRestrictions,
 // APIRestrictionConcurrentAudit, PermissionPages, IdentityOrigins and
 // IdentityChangeReports.

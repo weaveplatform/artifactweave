@@ -27,7 +27,7 @@ type Opener func(t *testing.T, keys *crypt.Keyring) *appsql.Store
 
 // sealedValues is the number of sealed values Rotation writes, one per
 // sealed column.
-const sealedValues = 13
+const sealedValues = 15
 
 // Rotation is decision 0017's rotation test over a populated store: every
 // sealed column gets a value under version 1, Reseal under versions 1 and 2
@@ -102,7 +102,11 @@ func populate(t *testing.T, s *appsql.Store) {
 	}))
 	check(s.Keys().PutSigningKey(ctx, accmodel.SigningKey{
 		Alias:      "sk",
-		PrivateKey: "sk-private", Passphrase: "sk-pass", IsDefault: true,
+		PrivateKey: "sk-private", Passphrase: "sk-pass",
+	}))
+	check(s.BundleKeys().Create(ctx, accmodel.BundleSigningKey{
+		Alias: "bk", PublicKey: "bk-public", Fingerprint: "bk-fp",
+		PrivateKey: "bk-private", Passphrase: "bk-pass", IsDefault: true,
 	}))
 	check(s.Keys().PutCertificate(ctx, api.Certificate{
 		Alias: "cert", PEM: "cert-pem", PrivateKey: "cert-private",
@@ -163,6 +167,8 @@ func verify(t *testing.T, s *appsql.Store) {
 	want("key pair passphrase", kp.Passphrase, "kp-pass", err)
 	sk, err := s.Keys().SigningKey(ctx, "sk")
 	want("signing key", sk.PrivateKey+"/"+sk.Passphrase, "sk-private/sk-pass", err)
+	bk, err := s.BundleKeys().Get(ctx, "bk")
+	want("bundle signing key", bk.PrivateKey+"/"+bk.Passphrase, "bk-private/bk-pass", err)
 	cert, err := s.Keys().Certificate(ctx, "cert")
 	want("certificate private key", cert.PrivateKey, "cert-private", err)
 	tok, err := s.Tokens().Get(ctx, "tok")

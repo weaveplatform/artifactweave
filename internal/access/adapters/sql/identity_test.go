@@ -29,7 +29,10 @@ func identityStore(t *testing.T) *accsql.Store {
 		s.Permissions().Create(ctx, permissionFixture("p")),
 		s.Tokens().Create(ctx, model.Token{ID: "t1", Scope: kernel.UserScope()}),
 		s.Keys().CreateKeypair(ctx, api.Keypair{Name: "kp", PrivateKey: "secret", Passphrase: "pass"}),
-		s.Keys().PutSigningKey(ctx, model.SigningKey{Alias: "sk", PrivateKey: "secret", IsDefault: true}),
+		s.Keys().PutSigningKey(ctx, model.SigningKey{Alias: "sk", PrivateKey: "secret"}),
+		s.BundleKeys().Create(ctx, model.BundleSigningKey{
+			Alias: "bk", PrivateKey: "bundle-secret", Passphrase: "bundle-pass", IsDefault: true,
+		}),
 		s.Keys().PutCertificate(ctx, api.Certificate{Alias: "cert", PEM: "pem", PrivateKey: "secret"}),
 	} {
 		if err != nil {
@@ -193,8 +196,29 @@ func TestAccIdentityFaults(t *testing.T) {
 			_, err := s.Keys().SigningKeys(ctx)
 			return err
 		}},
-		{"signing key clear default", []string{sqltest.FailTrigger("UPDATE", "signing_keys")}, func(s port.Store) error {
-			return s.Keys().PutSigningKey(ctx, model.SigningKey{Alias: "new", IsDefault: true})
+		{"bundle key moved to another row", []string{"UPDATE bundle_signing_keys SET alias = 'moved'"}, func(s port.Store) error {
+			_, err := s.BundleKeys().Get(ctx, "moved")
+			return err
+		}},
+		{"bundle key passphrase moved", []string{
+			"INSERT INTO bundle_signing_keys (alias, public_key, fingerprint, passphrase) " +
+				"SELECT 'other', '', '', passphrase FROM bundle_signing_keys",
+		}, func(s port.Store) error {
+			_, err := s.BundleKeys().Get(ctx, "other")
+			return err
+		}},
+		{"bundle key list unseal", []string{"UPDATE bundle_signing_keys SET alias = 'moved'"}, func(s port.Store) error {
+			_, err := s.BundleKeys().List(ctx)
+			return err
+		}},
+		{"bundle key clear default", []string{sqltest.FailTrigger("UPDATE", "bundle_signing_keys")}, func(s port.Store) error {
+			return s.BundleKeys().SetDefault(ctx, "bk")
+		}},
+		{"bundle key rename unseal", []string{"UPDATE bundle_signing_keys SET alias = 'moved'"}, func(s port.Store) error {
+			return s.BundleKeys().Rename(ctx, "moved", "again")
+		}},
+		{"bundle key rename update", []string{sqltest.FailTrigger("UPDATE", "bundle_signing_keys")}, func(s port.Store) error {
+			return s.BundleKeys().Rename(ctx, "bk", "again")
 		}},
 		{"certificate moved to another row", []string{"UPDATE certificates SET alias = 'moved'"}, func(s port.Store) error {
 			_, err := s.Keys().Certificate(ctx, "moved")
@@ -237,6 +261,8 @@ func TestAccSealedIdentityColumns(t *testing.T) {
 		"SELECT private_key FROM keypairs WHERE name = 'kp'",
 		"SELECT passphrase FROM keypairs WHERE name = 'kp'",
 		"SELECT private_key FROM signing_keys WHERE alias = 'sk'",
+		"SELECT private_key FROM bundle_signing_keys WHERE alias = 'bk'",
+		"SELECT passphrase FROM bundle_signing_keys WHERE alias = 'bk'",
 		"SELECT private_key FROM certificates WHERE alias = 'cert'",
 	} {
 		var raw []byte
@@ -250,5 +276,49 @@ func TestAccSealedIdentityColumns(t *testing.T) {
 	bare := accsql.New(dialect.New(s.DB(), s.Dialect(), nil))
 	if _, err := bare.Keys().Keypair(ctx, "kp"); !errors.Is(err, dialect.ErrNoKeyring) {
 		t.Fatalf("read without a keyring: %v", err)
+	}
+	if _, err := bare.BundleKeys().Get(ctx, "bk"); !errors.Is(err, dialect.ErrNoKeyring) {
+		t.Fatalf("bundle key read without a keyring: %v", err)
+	}
+}
+
+// TestAccBundleKeyRenameReseals: a renamed bundle key still unseals, because
+// the rename reseals its material under the new alias, and its old sealed
+// values are gone from the table.
+func TestAccBundleKeyRenameReseals(t *testing.T) {
+	ctx := context.Background()
+	s := identityStore(t)
+	var before []byte
+	if err := s.DB().QueryRowContext(ctx,
+		"SELECT private_key FROM bundle_signing_keys WHERE alias = 'bk'").Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.BundleKeys().Rename(ctx, "bk", "renamed"); err != nil {
+		t.Fatal(err)
+	}
+	k, err := s.BundleKeys().Get(ctx, "renamed")
+	if err != nil || k.PrivateKey != "bundle-secret" || k.Passphrase != "bundle-pass" || !k.IsDefault {
+		t.Fatalf("renamed key = %v, %v", k.IsDefault, err)
+	}
+	var after []byte
+	if err := s.DB().QueryRowContext(ctx,
+		"SELECT private_key FROM bundle_signing_keys WHERE alias = 'renamed'").Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if !crypt.IsSealed(after) || string(after) == string(before) {
+		t.Fatal("the rename did not reseal the private key under the new alias")
+	}
+}
+
+// TestAccBundleKeyOneDefault: the partial unique index refuses a second
+// default bundle key written past the store.
+func TestAccBundleKeyOneDefault(t *testing.T) {
+	ctx := context.Background()
+	s := identityStore(t)
+	sqltest.Exec(t, s.DB(),
+		"INSERT INTO bundle_signing_keys (alias, public_key, fingerprint) VALUES ('other', '', '')")
+	if _, err := s.DB().ExecContext(ctx,
+		"UPDATE bundle_signing_keys SET is_default = TRUE WHERE alias = 'other'"); err == nil {
+		t.Fatal("the database accepted a second default bundle key")
 	}
 }

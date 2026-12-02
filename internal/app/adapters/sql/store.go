@@ -277,6 +277,9 @@ func (s *Store) Tokens() accport.TokenStore { return s.access.Tokens() }
 // Keys is the access module's key store.
 func (s *Store) Keys() accport.KeyStore { return s.access.Keys() }
 
+// BundleKeys is the access module's release bundle signing key store.
+func (s *Store) BundleKeys() accport.BundleKeyStore { return s.access.BundleKeys() }
+
 // Projects is the access module's project store.
 func (s *Store) Projects() accport.ProjectStore { return s.access.Projects() }
 
