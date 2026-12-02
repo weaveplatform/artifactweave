@@ -36,7 +36,7 @@ func fxBundle(name, version string) model.ReleaseBundle {
 				{Key: "release", Values: []string{version}},
 			},
 			ExcludePropsPatterns: []string{"internal.*"},
-		}}},
+		}}, ExcludePropsPatterns: []string{"secret*"}},
 		ProjectKey: "",
 		Origin:     model.BundleSource,
 		Created:    storekit.At(1),
@@ -135,6 +135,11 @@ func testBundles(t *testing.T, s port.Store) {
 	signed.SigningKeyAlias = "release-key"
 	signed.Signature = []byte{0x00, 0x01, 0xfe, 0xff, '\n'}
 	signed.Description = "signed"
+	signed.ManifestSHA256 = fmt.Sprintf("%064x", 9)
+	signed.ManifestJWS = "eyJhbGciOiJSUzI1NiJ9.eyJuYW1lIjoiYXBwIn0.c2ln"
+	signed.DistributedBy = "deployer"
+	signed.Archived = true
+	signed.SourceArtifactoryID = "jfrt@01234567"
 	storekit.Must(t, bs.Update(ctx, signed))
 	storekit.Same(
 		t,
@@ -145,35 +150,46 @@ func testBundles(t *testing.T, s port.Store) {
 	storekit.WantErr(t, bs.ReplaceArtifacts(ctx, "app", "1.0", nil), kernel.ErrConflict)
 	storekit.WantErr(t, bs.Update(ctx, fxBundle("app", "9.9")), kernel.ErrNotFound)
 
-	// Listing pages in byte order of (name, version) with filters.
-	received := fxBundle("lib", "0.1")
+	// Listing is newest first by creation time, then by (name, version),
+	// paged by offset, with filters. app/1.0 was created at minute 1.
+	at := func(b model.ReleaseBundle, minute int) model.ReleaseBundle {
+		b.Created = storekit.At(minute)
+		return b
+	}
+	received := at(fxBundle("lib", "0.1"), 2)
 	received.Origin = model.BundleReceived
 	received.ProjectKey = "p1"
 	for _, v := range []model.ReleaseBundle{
-		fxBundle("app", "2.0"), fxBundle("app", "1.1"), received, fxBundle("Zed", "1"),
+		at(fxBundle("app", "2.0"), 3), at(fxBundle("app", "1.1"), 3), received, at(fxBundle("Zed", "1"), 4),
 	} {
 		storekit.Must(t, bs.Create(ctx, v, nil))
 	}
 	keys := func(f port.BundleFilter) []string {
-		bundles := storekit.Pages(t, 2, func(p kernel.Page) ([]model.ReleaseBundle, string, error) {
-			return bs.List(ctx, f, p)
-		})
-		out := make([]string, 0, len(bundles))
-		for _, v := range bundles {
-			out = append(out, v.Name+"/"+v.Version)
+		var out []string
+		for offset := 0; ; offset += 2 {
+			page, more, err := bs.List(ctx, f, port.BundlePage{Offset: offset, Limit: 2})
+			storekit.Must(t, err)
+			for _, v := range page {
+				out = append(out, v.Name+"/"+v.Version)
+			}
+			if !more {
+				return out
+			}
+			if len(page) != 2 {
+				t.Fatalf("List(%+v) at %d: a short page of %d says more follow", f, offset, len(page))
+			}
 		}
-		return out
 	}
 	storekit.Same(
 		t,
 		"List",
-		[]string{"Zed/1", "app/1.0", "app/1.1", "app/2.0", "lib/0.1"},
+		[]string{"Zed/1", "app/1.1", "app/2.0", "lib/0.1", "app/1.0"},
 		keys(port.BundleFilter{}),
 	)
 	storekit.Same(
 		t,
 		"List by name",
-		[]string{"app/1.0", "app/1.1", "app/2.0"},
+		[]string{"app/1.1", "app/2.0", "app/1.0"},
 		keys(port.BundleFilter{Name: "app"}),
 	)
 	storekit.Same(
@@ -188,14 +204,24 @@ func testBundles(t *testing.T, s port.Store) {
 		[]string{"lib/0.1"},
 		keys(port.BundleFilter{ProjectKey: "p1"}),
 	)
-	_, _, err = bs.List(
-		ctx,
-		port.BundleFilter{},
-		kernel.Page{After: kernel.Cursor("only-one-part")},
-	)
-	storekit.WantErr(t, err, kernel.ErrInvalidCursor)
-	_, _, err = bs.List(ctx, port.BundleFilter{}, kernel.Page{After: "%%%"})
-	storekit.WantErr(t, err, kernel.ErrInvalidCursor)
+	// The default window holds them all; one past the end is empty.
+	all, more, err := bs.List(ctx, port.BundleFilter{}, port.BundlePage{})
+	if err != nil || more || len(all) != 5 {
+		t.Fatalf("List with the default limit = %d versions, more %t, %v", len(all), more, err)
+	}
+	storekit.Same(t, "List returns whole records", signed, all[4])
+	past, more, err := bs.List(ctx, port.BundleFilter{}, port.BundlePage{Offset: 5})
+	if err != nil || more || len(past) != 0 {
+		t.Fatalf("List past the end = %v, more %t, %v", past, more, err)
+	}
+	_, _, err = bs.List(ctx, port.BundleFilter{}, port.BundlePage{Offset: -1})
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+
+	// Latest is the first of the name's newest-first list.
+	storekit.Same(t, "Latest", at(fxBundle("app", "1.1"), 3),
+		storekit.Get[model.ReleaseBundle](t)(bs.Latest(ctx, "app")))
+	_, err = bs.Latest(ctx, "none")
+	storekit.WantErr(t, err, kernel.ErrNotFound)
 
 	storekit.Must(t, bs.Delete(ctx, "app", "1.0"))
 	_, err = bs.Get(ctx, "app", "1.0")

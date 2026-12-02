@@ -1196,15 +1196,17 @@ func requestDetails(o detailOptions) func(http.Handler) http.Handler {
 
 // newDetailOptions returns requestDetails' options as the router composes
 // them, from the contributions beside each handler, access's through
-// DetailRules: the property and GAVC searches' raw queries, the policy body
+// DetailRules: the property and GAVC searches' and the release bundle lists' raw queries, the policy body
 // rewrite, and the raw bodies of repository updates, build-info publishes
 // and appends, permission creates, group updates and keyed requests, whose
 // exact bytes the replay's fingerprint digests.
 func newDetailOptions() detailOptions {
 	access := accesshttp.DetailRules()
 	return detailOptions{
-		SearchQuery: []func(*http.Request) bool{artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery},
-		Rewrite:     access.Rewrite,
+		SearchQuery: []func(*http.Request) bool{
+			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, releaseshttp.KeepsSearchQuery,
+		},
+		Rewrite: access.Rewrite,
 		RawBody: append(
 			[]func(*http.Request) bool{
 				artifactshttp.KeepsRepositoryBody,

@@ -5,9 +5,11 @@ import (
 	"log/slog"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -19,11 +21,15 @@ type Store interface {
 	Settings() settings.SettingsStore
 }
 
-// Deps supplies the module's store, current access and the instance's
-// identity.
+// Deps supplies the module's store, current access, the artifacts module's
+// bundle query resolution and the instance's identity.
 type Deps struct {
 	Store  Store
 	Access accessapi.API
+	// BundleQueries resolves a release bundle's AQL as its author. Without
+	// it the version operations answer 501, as a router built without the
+	// module does.
+	BundleQueries artifactsapi.BundleQueries
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
@@ -57,5 +63,9 @@ func (m *Module) API() releasesapi.API { return m.api }
 // and the Artifactory spec's release bundle operations.
 func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI) {
 	system := &distribution.System{Store: m.deps.Store, InstanceID: m.deps.InstanceID}
-	return &releaseshttp.DistributionAPI{System: system}, &releaseshttp.ReleaseBundlesAPI{}
+	dist := &releaseshttp.DistributionAPI{System: system}
+	if m.deps.BundleQueries != nil {
+		dist.Bundles = &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
+	}
+	return dist, &releaseshttp.ReleaseBundlesAPI{}
 }

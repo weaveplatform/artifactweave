@@ -1,6 +1,6 @@
-// Package bundlev1 will hold release bundles v1: creation from AQL queries,
-// the frozen artifact list, bundle states and storage in a releasebundles
-// repository.
+// Package bundlev1 manages release bundle v1 versions: creation and update
+// from AQL queries, the frozen artifact list, and the reads and deletes of
+// the Distribution API.
 //
 // # Role
 //
@@ -8,15 +8,27 @@
 //
 // # Inputs
 //
-// None yet. Planned: bundle creation specs (AQL queries, path mappings, added
-// properties and excluded property patterns), resolved once through the AQL
-// engine (decision 0023).
+// Service takes a version's content: description, release notes, storing
+// repository and spec (AQL queries with their path mappings, added
+// properties and excluded property patterns). Each query resolves once,
+// as the caller, through artifacts/api.BundleQueries, so a version holds
+// only what its author may read (decision 0023). Versions and their
+// artifacts are stored through the module's port.Store.
 //
 // # Outputs
 //
-// None yet. Planned: bundle versions with their states and retention, stored
-// through artifacts/api.Items in a releasebundles repository so that a bundle
-// survives the deletion of its sources (decision 0023; plan P15, task 1).
+//   - Service: Create (201, or a dry run that stores nothing), Update of an
+//     OPEN version, Get, Latest, List and ListByName newest first in pages
+//     of ListPage from an offset, Delete and DeleteAll. A conflicting
+//     version, a signed version's update, an empty query result and a
+//     clashing target path are refused before anything is stored.
+//   - MapPath, ExcludeProps, AddProps and Assemble: the spec's rules, which
+//     turn resolved items into the frozen artifact list sorted by target
+//     path. Mapping inputs are anchored regular expressions (RE2) and
+//     outputs expand $n Java-style; excluded property patterns are globs.
+//
+// Planned: signing and the stored manifest (RB-05), storage in a
+// releasebundles repository and retention (plan P15).
 //
 // # References
 //
@@ -31,10 +43,11 @@
 //   - Decision 0023:
 //     docs/research/decisions/0023-release-bundles-and-distribution.md.
 //   - Decision 0044:
-//     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//     docs/research/decisions/0044-modular-monolith-migration.md.
 //
 // # Status
 //
-// Placeholder: implemented by P15.
+// P15: the version operations (RB-03). Signing, the signed forms and
+// storage in a releasebundles repository are implemented by later P15
+// tickets.
 package bundlev1

@@ -57,9 +57,11 @@ type BundleQuery struct {
 }
 
 // BundleSpec is the creation spec, kept as a document so the bundle records
-// how it was built.
+// how it was built. ExcludePropsPatterns apply to every query's artifacts,
+// on top of each query's own.
 type BundleSpec struct {
-	Queries []BundleQuery `json:"queries"`
+	Queries              []BundleQuery `json:"queries"`
+	ExcludePropsPatterns []string      `json:"exclude_props_patterns,omitempty"`
 }
 
 // ReleaseNotes accompany a bundle version.
@@ -84,6 +86,16 @@ type ReleaseBundle struct {
 	SignedAt          time.Time
 	SigningKeyAlias   string
 	Signature         []byte
+	// ManifestSHA256 and ManifestJWS are the signed manifest's digest and
+	// its compact JWS, empty until the version is signed or received.
+	ManifestSHA256 string
+	ManifestJWS    string
+	// DistributedBy is the user who last distributed the version.
+	DistributedBy string
+	Archived      bool
+	// SourceArtifactoryID is the deprecated spec field, kept as sent; the
+	// queries always run on this instance.
+	SourceArtifactoryID string
 }
 
 // BundleArtifact is one frozen entry of a bundle's artifact list.

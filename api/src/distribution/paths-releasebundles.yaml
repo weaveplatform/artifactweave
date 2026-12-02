@@ -182,21 +182,35 @@ paths:
                     name:
                       description: Optional within this object. Name of the bundle.
                       type: string
-                    status:
+                    state:
                       description: Optional within this object. State of the version.
                       type: string
+                    status:
+                      description: Optional within this object. State of the version; the same value as state.
+                      type: string
+                      x-unverified: true
                     version:
                       description: Optional within this object. Version within the name.
                       type: string
                   type: object
                 type: array
-          description: One entry per version.
+          description: One entry per version, at most 100 from start_pos.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
       summary: List release bundle v1 versions
       tags:
       - release-bundles
@@ -213,7 +227,7 @@ paths:
         When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with
         the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version
         is returned without storing anything. A name and version pair is unique; creating an existing pair answers
-        400. The artifacts stay in their repositories.'
+        409. The artifacts stay in their repositories.'
       operationId: createReleaseBundleV1Version
       parameters:
       - description: Optional header parameter. Passphrase protecting the signing key's private part. Needed only
@@ -261,6 +275,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
         '409':
           content:
             application/json:
@@ -331,6 +352,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs. Distribution administration needs an
             administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No release bundle has that name.
       summary: Delete every version of a release bundle
       tags:
       - release-bundles
@@ -362,21 +389,35 @@ paths:
                       description: Optional within this object. When the version was created, RFC 3339.
                       format: date-time
                       type: string
-                    status:
+                    state:
                       description: Optional within this object. State of the version.
                       type: string
+                    status:
+                      description: Optional within this object. State of the version; the same value as state.
+                      type: string
+                      x-unverified: true
                     version:
                       description: Optional within this object. The version.
                       type: string
                   type: object
                 type: array
-          description: One entry per version.
+          description: One entry per version, at most 100 from start_pos.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           content:
             application/json:
@@ -413,6 +454,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           content:
             application/json:
@@ -484,6 +532,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs. Distribution administration needs an
             administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No such version.
       summary: Delete a release bundle v1 version
       tags:
       - release-bundles
@@ -548,6 +602,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           content:
             application/json:
@@ -577,6 +638,13 @@ paths:
                 type: string
         '401':
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           description: No such version, or it is not signed yet.
       summary: Get the checksum of a release bundle v1 version
@@ -630,6 +698,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No such version.
       summary: Update an unsigned release bundle v1 version
       tags:
       - release-bundles

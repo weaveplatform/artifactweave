@@ -9,8 +9,9 @@
 // # Inputs
 //
 // Deps, which app passes to New: the module's Store (the releases stores
-// and the instance settings), the access module's API, the instance's
-// jfrt@<uuid> identity and a logger. New refuses only a nil store and does
+// and the instance settings), the access module's API, the artifacts
+// module's BundleQueries (without which the version operations answer 501),
+// the instance's jfrt@<uuid> identity and a logger. New refuses only a nil store and does
 // no I/O.
 //
 // # Outputs
@@ -46,6 +47,6 @@
 // # Status
 //
 // P15: the module is assembled and serves the Distribution system operations
-// (RB-01). Bundles, signing and distribution are implemented by later P15
-// tickets; release bundles v2 and lifecycle by P24.
+// (RB-01) and the release bundle v1 versions (RB-03). Signing and
+// distribution are implemented by later P15 tickets; release bundles v2 and lifecycle by P24.
 package releases

@@ -10,22 +10,24 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 )
 
 // releasesFor builds the releases module over db with db's instance
-// identity, as buildModules does over the runtime's store.
+// identity, through buildModules as the runtime does, so its bundle queries
+// resolve through the artifacts module over the same store.
 func releasesFor(t *testing.T, db *inmem.Store) *releases.Module {
 	t.Helper()
 	id, err := db.Instance().ID(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := releases.New(releases.Deps{Store: db, InstanceID: id})
+	mods, err := buildModules(config.Default(), moduleDeps{store: db, instanceID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return m
+	return mods.releases
 }
 
 // distributionRouter is a router over a seeded store with the releases
@@ -33,7 +35,12 @@ func releasesFor(t *testing.T, db *inmem.Store) *releases.Module {
 // "pw".
 func distributionRouter(t *testing.T) http.Handler {
 	t.Helper()
-	db := inmem.New()
+	return distributionRouterOver(t, inmem.New())
+}
+
+// distributionRouterOver is distributionRouter over db.
+func distributionRouterOver(t *testing.T, db *inmem.Store) http.Handler {
+	t.Helper()
 	cheapSeed(t, db)
 	seedFixtureIdentity(t, db)
 	if err := db.Users().Create(t.Context(), accesstest.User{Name: "user", PasswordHash: cheapHash}); err != nil {

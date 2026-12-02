@@ -1124,7 +1124,7 @@ type ReleaseBundleCreation struct {
 		Queries []struct {
 			// AddedProps Optional within this object. Properties set on the artifacts once they are stored on the receiving instance.
 			AddedProps *[]struct {
-				// Key Required within this object. Property key to create or replace.
+				// Key Required within this object. Property key whose values join the artifact's own; a value the key already holds is not repeated.
 				Key string `json:"key"`
 
 				// Values Optional within this object. Values for the key. Defaults to an empty list.
@@ -1194,7 +1194,7 @@ type ReleaseBundleUpdate struct {
 		Queries []struct {
 			// AddedProps Optional within this object. Properties set on the artifacts once they are stored on the receiving instance.
 			AddedProps *[]struct {
-				// Key Required within this object. Property key to create or replace.
+				// Key Required within this object. Property key whose values join the artifact's own; a value the key already holds is not repeated.
 				Key string `json:"key"`
 
 				// Values Optional within this object. Values for the key. Defaults to an empty list.
@@ -1299,6 +1299,9 @@ type ReleaseBundleV1Version struct {
 
 	// Status Optional within this object. The version state; always the same value as state.
 	Status *string `json:"status,omitempty"`
+
+	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest, as the create body named it; absent for the instance default.
+	StoringRepository *string `json:"storing_repository,omitempty"`
 
 	// Version Required within this object. Version within the name.
 	Version string `json:"version"`
@@ -2182,7 +2185,7 @@ type ClientInterface interface {
 
 	// CreateReleaseBundleV1VersionWithBody Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2191,7 +2194,7 @@ type ClientInterface interface {
 
 	// CreateReleaseBundleV1Version Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3109,7 +3112,7 @@ func (c *Client) GetAllBundles(ctx context.Context, params *GetAllBundlesParams,
 
 // CreateReleaseBundleV1VersionWithBody Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3128,7 +3131,7 @@ func (c *Client) CreateReleaseBundleV1VersionWithBody(ctx context.Context, param
 
 // CreateReleaseBundleV1Version Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7198,7 +7201,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateReleaseBundleV1VersionWithBodyWithResponse Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7207,7 +7210,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateReleaseBundleV1VersionWithResponse Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9480,6 +9483,11 @@ func (r GetOpenMetricsForDistributionResponse) ContentType() string {
 	return ""
 }
 
+// GetAllBundlesResponse200Headers the declared response headers of an HTTP 200 response for GetAllBundles
+type GetAllBundlesResponse200Headers struct {
+	Link *string
+}
+
 // GetAllBundlesResponse429Headers the declared response headers of an HTTP 429 response for GetAllBundles
 type GetAllBundlesResponse429Headers struct {
 	RateLimit       *string
@@ -9502,7 +9510,10 @@ type GetAllBundlesResponse struct {
 		// Name Optional within this object. Name of the bundle.
 		Name *string `json:"name,omitempty"`
 
-		// Status Optional within this object. State of the version.
+		// State Optional within this object. State of the version.
+		State *string `json:"state,omitempty"`
+
+		// Status Optional within this object. State of the version; the same value as state.
 		Status *string `json:"status,omitempty"`
 
 		// Version Optional within this object. Version within the name.
@@ -9510,10 +9521,14 @@ type GetAllBundlesResponse struct {
 	}
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetAllBundlesResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetAllBundlesResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -9525,7 +9540,10 @@ func (r GetAllBundlesResponse) GetJSON200() *[]struct {
 	// Name Optional within this object. Name of the bundle.
 	Name *string `json:"name,omitempty"`
 
-	// Status Optional within this object. State of the version.
+	// State Optional within this object. State of the version.
+	State *string `json:"state,omitempty"`
+
+	// Status Optional within this object. State of the version; the same value as state.
 	Status *string `json:"status,omitempty"`
 
 	// Version Optional within this object. Version within the name.
@@ -9537,6 +9555,11 @@ func (r GetAllBundlesResponse) GetJSON200() *[]struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetAllBundlesResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetAllBundlesResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -9608,6 +9631,8 @@ type CreateReleaseBundleV1VersionResponse struct {
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON409 the response for an HTTP 409 `application/json` response
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -9640,6 +9665,11 @@ func (r CreateReleaseBundleV1VersionResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r CreateReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateReleaseBundleV1VersionResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON409 returns the response for an HTTP 409 `application/json` response
@@ -9787,6 +9817,8 @@ type DeleteAllReleaseBundleV1VersionsResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -9805,6 +9837,11 @@ func (r DeleteAllReleaseBundleV1VersionsResponse) GetJSON401() *ErrorResponse {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DeleteAllReleaseBundleV1VersionsResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteAllReleaseBundleV1VersionsResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -9846,6 +9883,11 @@ func (r DeleteAllReleaseBundleV1VersionsResponse) ContentType() string {
 	return ""
 }
 
+// GetReleaseBundleV1VersionsByNameResponse200Headers the declared response headers of an HTTP 200 response for GetReleaseBundleV1VersionsByName
+type GetReleaseBundleV1VersionsByNameResponse200Headers struct {
+	Link *string
+}
+
 // GetReleaseBundleV1VersionsByNameResponse429Headers the declared response headers of an HTTP 429 response for GetReleaseBundleV1VersionsByName
 type GetReleaseBundleV1VersionsByNameResponse429Headers struct {
 	RateLimit       *string
@@ -9868,7 +9910,10 @@ type GetReleaseBundleV1VersionsByNameResponse struct {
 		// Created Optional within this object. When the version was created, RFC 3339.
 		Created *time.Time `json:"created,omitempty"`
 
-		// Status Optional within this object. State of the version.
+		// State Optional within this object. State of the version.
+		State *string `json:"state,omitempty"`
+
+		// Status Optional within this object. State of the version; the same value as state.
 		Status *string `json:"status,omitempty"`
 
 		// Version Optional within this object. The version.
@@ -9876,12 +9921,16 @@ type GetReleaseBundleV1VersionsByNameResponse struct {
 	}
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetReleaseBundleV1VersionsByNameResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetReleaseBundleV1VersionsByNameResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -9893,7 +9942,10 @@ func (r GetReleaseBundleV1VersionsByNameResponse) GetJSON200() *[]struct {
 	// Created Optional within this object. When the version was created, RFC 3339.
 	Created *time.Time `json:"created,omitempty"`
 
-	// Status Optional within this object. State of the version.
+	// State Optional within this object. State of the version.
+	State *string `json:"state,omitempty"`
+
+	// Status Optional within this object. State of the version; the same value as state.
 	Status *string `json:"status,omitempty"`
 
 	// Version Optional within this object. The version.
@@ -9905,6 +9957,11 @@ func (r GetReleaseBundleV1VersionsByNameResponse) GetJSON200() *[]struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetReleaseBundleV1VersionsByNameResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetReleaseBundleV1VersionsByNameResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -9972,6 +10029,8 @@ type GetLatestReleaseBundleV1VersionResponse struct {
 	JSON200 *ReleaseBundleV1Version
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -9992,6 +10051,11 @@ func (r GetLatestReleaseBundleV1VersionResponse) GetJSON200() *ReleaseBundleV1Ve
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetLatestReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetLatestReleaseBundleV1VersionResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -10139,6 +10203,8 @@ type DeleteReleaseBundleV1VersionResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -10157,6 +10223,11 @@ func (r DeleteReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DeleteReleaseBundleV1VersionResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteReleaseBundleV1VersionResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -10230,6 +10301,8 @@ type GetReleaseBundleV1VersionDetailsResponse struct {
 	JSON200 *ReleaseBundleV1Version
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -10264,6 +10337,11 @@ func (r GetReleaseBundleV1VersionDetailsResponse) GetJSON200() *ReleaseBundleV1V
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetReleaseBundleV1VersionDetailsResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetReleaseBundleV1VersionDetailsResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -10332,6 +10410,8 @@ type GetReleaseBundleV1VersionSha256Response503Headers struct {
 type GetReleaseBundleV1VersionSha256Response struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -10342,6 +10422,11 @@ type GetReleaseBundleV1VersionSha256Response struct {
 	Headers429 *GetReleaseBundleV1VersionSha256Response429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *GetReleaseBundleV1VersionSha256Response503Headers
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetReleaseBundleV1VersionSha256Response) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -10411,6 +10496,10 @@ type UpdateReleaseBundleV1VersionResponse struct {
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -10436,6 +10525,16 @@ func (r UpdateReleaseBundleV1VersionResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r UpdateReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateReleaseBundleV1VersionResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateReleaseBundleV1VersionResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -13577,7 +13676,7 @@ func (c *ClientWithResponses) GetAllBundlesWithResponse(ctx context.Context, par
 
 // CreateReleaseBundleV1VersionWithBodyWithResponse Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13592,7 +13691,7 @@ func (c *ClientWithResponses) CreateReleaseBundleV1VersionWithBodyWithResponse(c
 
 // CreateReleaseBundleV1VersionWithResponse Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -16564,7 +16663,10 @@ func ParseGetAllBundlesResponse(rsp *http.Response) (*GetAllBundlesResponse, err
 			// Name Optional within this object. Name of the bundle.
 			Name *string `json:"name,omitempty"`
 
-			// Status Optional within this object. State of the version.
+			// State Optional within this object. State of the version.
+			State *string `json:"state,omitempty"`
+
+			// Status Optional within this object. State of the version; the same value as state.
 			Status *string `json:"status,omitempty"`
 
 			// Version Optional within this object. Version within the name.
@@ -16581,6 +16683,13 @@ func ParseGetAllBundlesResponse(rsp *http.Response) (*GetAllBundlesResponse, err
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -16599,6 +16708,16 @@ func ParseGetAllBundlesResponse(rsp *http.Response) (*GetAllBundlesResponse, err
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers GetAllBundlesResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetAllBundlesResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
@@ -16693,6 +16812,13 @@ func ParseCreateReleaseBundleV1VersionResponse(rsp *http.Response) (*CreateRelea
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
 		var dest ErrorResponse
@@ -16910,6 +17036,13 @@ func ParseDeleteAllReleaseBundleV1VersionsResponse(rsp *http.Response) (*DeleteA
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16999,7 +17132,10 @@ func ParseGetReleaseBundleV1VersionsByNameResponse(rsp *http.Response) (*GetRele
 			// Created Optional within this object. When the version was created, RFC 3339.
 			Created *time.Time `json:"created,omitempty"`
 
-			// Status Optional within this object. State of the version.
+			// State Optional within this object. State of the version.
+			State *string `json:"state,omitempty"`
+
+			// Status Optional within this object. State of the version; the same value as state.
 			Status *string `json:"status,omitempty"`
 
 			// Version Optional within this object. The version.
@@ -17016,6 +17152,13 @@ func ParseGetReleaseBundleV1VersionsByNameResponse(rsp *http.Response) (*GetRele
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -17041,6 +17184,16 @@ func ParseGetReleaseBundleV1VersionsByNameResponse(rsp *http.Response) (*GetRele
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers GetReleaseBundleV1VersionsByNameResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetReleaseBundleV1VersionsByNameResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
@@ -17121,6 +17274,13 @@ func ParseGetLatestReleaseBundleV1VersionResponse(rsp *http.Response) (*GetLates
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
@@ -17328,6 +17488,13 @@ func ParseDeleteReleaseBundleV1VersionResponse(rsp *http.Response) (*DeleteRelea
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17442,6 +17609,13 @@ func ParseGetReleaseBundleV1VersionDetailsResponse(rsp *http.Response) (*GetRele
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17541,6 +17715,13 @@ func ParseGetReleaseBundleV1VersionSha256Response(rsp *http.Response) (*GetRelea
 
 	case rsp.StatusCode == 401:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case rsp.StatusCode == 404:
 		break // No content-type
@@ -17659,6 +17840,20 @@ func ParseUpdateReleaseBundleV1VersionResponse(rsp *http.Response) (*UpdateRelea
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

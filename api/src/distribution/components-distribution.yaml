@@ -881,7 +881,8 @@ components:
                       description: One property.
                       properties:
                         key:
-                          description: Required within this object. Property key to create or replace.
+                          description: Required within this object. Property key whose values join the
+                            artifact's own; a value the key already holds is not repeated.
                           type: string
                         values:
                           description: Optional within this object. Values for the key. Defaults to an empty list.
@@ -1015,7 +1016,8 @@ components:
                       description: One property.
                       properties:
                         key:
-                          description: Required within this object. Property key to create or replace.
+                          description: Required within this object. Property key whose values join the
+                            artifact's own; a value the key already holds is not repeated.
                           type: string
                         values:
                           description: Optional within this object. Values for the key. Defaults to an empty list.
@@ -1185,6 +1187,11 @@ components:
           type: string
         status:
           description: Optional within this object. The version state; always the same value as state.
+          type: string
+          x-unverified: true
+        storing_repository:
+          description: Optional within this object. Release bundles repository that records the signed manifest,
+            as the create body named it; absent for the instance default.
           type: string
           x-unverified: true
         version:

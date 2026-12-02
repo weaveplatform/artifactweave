@@ -951,21 +951,34 @@ paths:
                     name:
                       description: Optional within this object. Name of the bundle.
                       type: string
-                    status:
+                    state:
                       description: Optional within this object. State of the version.
                       type: string
+                    status:
+                      description: Optional within this object. State of the version; the same value as state.
+                      type: string
+                      x-unverified: true
                     version:
                       description: Optional within this object. Version within the name.
                       type: string
                   type: object
                 type: array
-          description: One entry per version.
+          description: One entry per version, at most 100 from start_pos.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -981,7 +994,7 @@ paths:
         position: start_pos
       x-pagination-next: link
     post:
-      description: 'Creates a release bundle version: an immutable manifest of the artifacts selected by the spec''s AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.'
+      description: 'Creates a release bundle version: an immutable manifest of the artifacts selected by the spec''s AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.'
       operationId: createReleaseBundleV1Version
       parameters:
         - description: Optional header parameter. Passphrase protecting the signing key's private part. Needed only when the key has one; never logged or stored.
@@ -1028,6 +1041,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
         '409':
           content:
             application/json:
@@ -1104,6 +1123,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No release bundle has that name.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -1139,21 +1164,34 @@ paths:
                       description: Optional within this object. When the version was created, RFC 3339.
                       format: date-time
                       type: string
-                    status:
+                    state:
                       description: Optional within this object. State of the version.
                       type: string
+                    status:
+                      description: Optional within this object. State of the version; the same value as state.
+                      type: string
+                      x-unverified: true
                     version:
                       description: Optional within this object. The version.
                       type: string
                   type: object
                 type: array
-          description: One entry per version.
+          description: One entry per version, at most 100 from start_pos.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           content:
             application/json:
@@ -1193,6 +1231,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           content:
             application/json:
@@ -1269,6 +1313,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No such version.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -1334,6 +1384,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           content:
             application/json:
@@ -1366,6 +1422,12 @@ paths:
                 type: string
         '401':
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
         '404':
           description: No such version, or it is not signed yet.
         '429':
@@ -1421,6 +1483,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No such version.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -3741,7 +3815,7 @@ components:
                       description: One property.
                       properties:
                         key:
-                          description: Required within this object. Property key to create or replace.
+                          description: Required within this object. Property key whose values join the artifact's own; a value the key already holds is not repeated.
                           type: string
                         values:
                           description: Optional within this object. Values for the key. Defaults to an empty list.
@@ -3858,7 +3932,7 @@ components:
                       description: One property.
                       properties:
                         key:
-                          description: Required within this object. Property key to create or replace.
+                          description: Required within this object. Property key whose values join the artifact's own; a value the key already holds is not repeated.
                           type: string
                         values:
                           description: Optional within this object. Values for the key. Defaults to an empty list.
@@ -4011,6 +4085,10 @@ components:
           type: string
         status:
           description: Optional within this object. The version state; always the same value as state.
+          type: string
+          x-unverified: true
+        storing_repository:
+          description: Optional within this object. Release bundles repository that records the signed manifest, as the create body named it; absent for the instance default.
           type: string
           x-unverified: true
         version:

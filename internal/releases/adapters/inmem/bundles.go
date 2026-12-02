@@ -155,27 +155,48 @@ func (b bundleStore) Delete(ctx context.Context, name, version string) error {
 	})
 }
 
+// newestFirst is the order List and Latest share: Created descending, then
+// (name, version) ascending.
+func newestFirst(x, y model.ReleaseBundle) int {
+	return cmp.Or(y.Created.Compare(x.Created), strings.Compare(x.Name, y.Name), strings.Compare(x.Version, y.Version))
+}
+
 func (b bundleStore) List(
-	ctx context.Context, f port.BundleFilter, p kernel.Page,
-) ([]model.ReleaseBundle, string, error) {
+	ctx context.Context, f port.BundleFilter, p port.BundlePage,
+) ([]model.ReleaseBundle, bool, error) {
+	p, err := p.Normalize()
+	if err != nil {
+		return nil, false, err //nolint:wrapcheck // already a store sentinel
+	}
 	var (
 		out  []model.ReleaseBundle
-		next string
+		more bool
 	)
-	err := b.s.Do(ctx, func() error {
-		var err error
-		out, next, err = b.bundles().Page(func(_ bundleKey, v model.ReleaseBundle) bool {
+	err = b.s.Do(ctx, func() error {
+		rows := b.bundles().Sorted(func(_ bundleKey, v model.ReleaseBundle) bool {
 			return (f.Name == "" || v.Name == f.Name) &&
 				(f.Origin == "" || v.Origin == f.Origin) &&
 				(f.ProjectKey == "" || v.ProjectKey == f.ProjectKey)
-		}, func(x, y model.ReleaseBundle) int {
-			return cmp.Or(strings.Compare(x.Name, y.Name), strings.Compare(x.Version, y.Version))
-		}, p, false, func(v model.ReleaseBundle) []any {
-			return []any{v.Name, v.Version}
-		})
-		return err //nolint:wrapcheck // Page's error wraps kernel.ErrInvalidCursor
+		}, newestFirst)
+		rows = rows[min(p.Offset, len(rows)):]
+		more = len(rows) > p.Limit
+		out = kernel.Clone(rows[:min(p.Limit, len(rows))])
+		return nil
 	})
-	return out, next, err
+	return out, more, err
+}
+
+func (b bundleStore) Latest(ctx context.Context, name string) (model.ReleaseBundle, error) {
+	var out model.ReleaseBundle
+	err := b.s.Do(ctx, func() error {
+		first := b.bundles().First(func(_ bundleKey, v model.ReleaseBundle) bool { return v.Name == name }, newestFirst, 1)
+		if len(first) == 0 {
+			return memtx.NotFound("release bundle", name)
+		}
+		out = first[0]
+		return nil
+	})
+	return out, err
 }
 
 func (b bundleStore) Artifacts(

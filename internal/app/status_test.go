@@ -134,6 +134,7 @@ func statusTable() []statusCase {
 		debianSnapshotStatusRows(),
 		vcsStatusRows(),
 		distributionStatusRows(),
+		releaseBundleStatusRows(),
 		partStatusRows(),
 	)
 }

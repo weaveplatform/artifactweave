@@ -1,8 +1,11 @@
 package releases
 
 import (
+	"context"
 	"errors"
 	"testing"
+
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 )
 
 // nothingStore is a Store whose every call panics, because its embedded
@@ -25,4 +28,20 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if got := distributionAPI.System.ServiceID(); got != "jfds@01234567-89ab-4cde-8f01-23456789abcd" {
 		t.Fatalf("service id %q", got)
 	}
+	// Without bundle query resolution the versions answer 501; with it they
+	// are served over the same store.
+	if distributionAPI.Bundles != nil {
+		t.Fatal("versions served without bundle query resolution")
+	}
+	m, err = New(Deps{Store: nothingStore{}, BundleQueries: noQueries{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := m.HTTP(); d.Bundles == nil || d.Bundles.Queries == nil {
+		t.Fatalf("versions not served: %+v", d.Bundles)
+	}
 }
+
+type noQueries struct{}
+
+func (noQueries) Resolve(context.Context, string) ([]artifactsapi.BundleItem, error) { return nil, nil }

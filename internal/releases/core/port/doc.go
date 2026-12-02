@@ -16,17 +16,18 @@
 //   - Release bundle versions with their artifacts, keep marks, retention
 //     audits and exports, and distribution trackers with their jobs, to
 //     store; names, versions, ids and peers to look up; a BundleFilter with
-//     a kernel.Page, or job statuses, to narrow a listing.
+//     a BundlePage (an offset and a limit), or job statuses, to narrow a
+//     listing.
 //   - The context of the caller's transaction, which every call joins.
 //
 // # Outputs
 //
-//   - BundleStore: Create, Get, Update, ReplaceArtifacts, Delete, List and
-//     Artifacts; SetKeep, Kept, AddAudit and Audits; PutExport, Export and
+//   - BundleStore: Create, Get, Update, ReplaceArtifacts, Delete, List
+//     (newest first, with whether more follow), Latest and Artifacts; SetKeep, Kept, AddAudit and Audits; PutExport, Export and
 //     DeleteExport.
 //   - DistributionStore: CreateTracker, Tracker, UpdateTracker and
 //     Trackers; PutJob, Jobs and JobsForPeer.
-//   - BundleFilter.
+//   - BundleFilter and BundlePage.
 //   - Store: tx.Runner, Bundles and Distribution.
 //
 // # Invariants
@@ -64,8 +65,9 @@
 //
 // Implemented P2: BundleStore and DistributionStore, with the metadata
 // store's in-memory, SQLite and PostgreSQL stores (pull request 3). Moved
-// here in P9d, where Store is declared. The services that call the ports
-// arrive with P15.
+// here in P9d, where Store is declared. P15: List pages by offset
+// newest first and Latest answers a name's newest version, for the
+// version operations (RB-03).
 //
 // # Testing
 //
