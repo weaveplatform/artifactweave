@@ -19,18 +19,19 @@ import (
 )
 
 // Store is the releases metadata, the schedule positions and work queue
-// bundle retention schedules through, and the instance settings that hold
-// the Distribution settings. All methods share one unit of work.
+// bundle retention schedules through and whose store jobs the bundle view
+// reads, and the instance settings that hold the Distribution settings.
+// All methods share one unit of work.
 type Store interface {
 	retention.Store
 	Settings() settings.SettingsStore
 }
 
 // Deps supplies the module's store, current access, the artifacts module's
-// bundle query resolution and the instance's identity. Access's
-// DestinationPermissions and Tokens serve the Distribution permissions and
-// tokens; without them those operations answer 501 and distribution stays
-// an administrator's.
+// bundle query resolution and content writes, and the instance's identity.
+// Access's DestinationPermissions and Tokens serve the Distribution
+// permissions and tokens; without them those operations answer 501 and
+// distribution stays an administrator's.
 type Deps struct {
 	Store  Store
 	Access accessapi.API
@@ -38,6 +39,10 @@ type Deps struct {
 	// it the version operations answer 501, as a router built without the
 	// module does.
 	BundleQueries artifactsapi.BundleQueries
+	// BundleItems removes a deleted source version's folder from its
+	// storing repository. Without it the Artifactory bundle view answers
+	// 501, as a router built without the module does.
+	BundleItems artifactsapi.BundleItems
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
 	BundleKeys accessapi.BundleSigningKeys
@@ -96,7 +101,11 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if m.deps.BundleKeys != nil {
 		dist.Keys = m.Keys()
 	}
-	return dist, &releaseshttp.ReleaseBundlesAPI{Retention: &retention.Service{Store: m.deps.Store}}
+	view := &releaseshttp.ReleaseBundlesAPI{Retention: &retention.Service{Store: m.deps.Store}}
+	if m.deps.BundleItems != nil {
+		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
+	}
+	return dist, view
 }
 
 // ScheduleHandlers supplies the shared scheduler's bundle retention run,

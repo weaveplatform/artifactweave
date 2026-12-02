@@ -8,12 +8,13 @@
 //
 // # Inputs
 //
-// Deps, which app passes to New: the module's Store (the releases stores
-// and the instance settings), the access module's API, the artifacts
-// module's BundleQueries (without which the version operations answer 501),
-// the access module's BundleSigningKeys (without which the keys/pgp
-// operations answer 501) and TrustedKeys, the instance's jfrt@<uuid>
-// identity and a logger. New refuses only a nil store and does
+// Deps, which app passes to New: the module's Store (the releases stores,
+// the instance settings and the work queue), the access module's API, the
+// artifacts module's BundleQueries (without which the version operations
+// answer 501) and BundleItems (without which the Artifactory bundle view
+// answers 501), the access module's BundleSigningKeys (without which the
+// keys/pgp operations answer 501) and TrustedKeys, the instance's
+// jfrt@<uuid> identity and a logger. New refuses only a nil store and does
 // no I/O.
 //
 // # Outputs
@@ -58,7 +59,8 @@
 // P15: the module is assembled and serves the Distribution system operations
 // (RB-01), the release bundle v1 versions (RB-03), the Distribution
 // permissions and tokens (RB-09), the signing keys with manifest signing
-// and verification (KEY-03) and bundle retention v1 (RET-01). The sign
-// operation and distribution are implemented by later P15 tickets; release
-// bundles v2 and lifecycle by P24.
+// and verification (KEY-03), bundle retention v1 (RET-01) and the
+// Artifactory bundle view (RB-06). The sign operation and distribution are
+// implemented by later P15 tickets; release bundles v2 and lifecycle by
+// P24.
 package releases
