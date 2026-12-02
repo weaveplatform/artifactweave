@@ -41,7 +41,9 @@
 //     one. Content collected since the version froze parks the item, and
 //     a version deleted meanwhile stops it at the next batch.
 //   - RemoveStored: a signed source version's folder in its storing
-//     repository, removed by the view's delete and retention's.
+//     repository, removed with the record by Service.Delete and
+//     DeleteAll (given Items), which the Distribution deletes, the view's
+//     delete and retention's all pass through.
 //   - View: the Artifactory bundle view. List of one side (signed and
 //     stored source versions, or received ones) and Versions of one name
 //     from both, newest first with a ViewStatus each (COMPLETE,

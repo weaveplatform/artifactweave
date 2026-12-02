@@ -2554,7 +2554,7 @@
     "spec": "distribution.openapi.yaml",
     "operation_id": "deleteReleaseBundleV1Version",
     "state": "implemented",
-    "contract": "Deletes one version from this instance. The artifacts are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.",
+    "contract": "Deletes one version from this instance, with a signed version's stored copy, its folder in the storing repository. The artifacts it selected are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.",
     "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.DeleteReleaseBundleV1Version",
     "direct_calls": [
       "httpkit.Deref",
