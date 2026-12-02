@@ -57,7 +57,10 @@ func (m *Module) Pairing(remote pairing.Remote) (*pairing.Service, error) {
 	m.pushMu.Lock()
 	prober, interval := m.probeRemote, m.probeInterval
 	m.pushMu.Unlock()
-	svc := &pairing.Service{Store: store, Remote: remote, Authorize: m.deps.pairingAdministrator, Prober: prober}
+	svc := &pairing.Service{
+		Store: store, Remote: remote, Authorize: m.deps.pairingAdministrator, Prober: prober,
+		Site: m.deps.Distribution,
+	}
 	if interval > 0 {
 		svc.StaleAfter = pairing.StaleAfterProbes(interval)
 	}

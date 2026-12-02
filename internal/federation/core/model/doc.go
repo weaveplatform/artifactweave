@@ -114,7 +114,9 @@
 // repositories) and P14 (platform federation and topology). AFED-03 adds
 // the access stream's target pause and broadcast times, force_override,
 // the projects and environments entity types, a source's recorded
-// selection and the held identity changes.
+// selection and the held identity changes. P15 DIST-01 (#2084) serves the
+// distribution use case from protocol 1.2 and records a peer's
+// DistributionSite report on its record.
 //
 // # Testing
 //

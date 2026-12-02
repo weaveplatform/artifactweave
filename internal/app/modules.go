@@ -110,6 +110,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		Store:             d.store, Access: accessAPI, Ownership: repos.NewProjectRepositoryLookup(d.store),
 		Repositories: repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects),
 		BaseURL:      cfg.BaseURL,
+		Distribution: cfg.DistributionSite(),
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("federation: %w", err)

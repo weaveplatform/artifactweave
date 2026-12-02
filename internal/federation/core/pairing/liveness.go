@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -37,25 +38,28 @@ func StaleAfterProbes(interval time.Duration) time.Duration { return staleProbes
 
 // PeerStatus is what a peer's GET /status answers (the peer API's
 // PeerStatus): its identity, versions, clock and the use cases it holds
-// with the caller.
+// with the caller, and, when they include distribution, its report of its
+// distribution settings.
 type PeerStatus struct {
 	InstanceID      string
 	ProtocolVersion string
 	Version         string
 	Time            time.Time
 	UseCases        []model.UseCase
+	Distribution    *model.DistributionSite
 }
 
-// StatusRemote reads a peer's signed GET /status. The peer adapter
-// implements it with the signing client, which verifies the answer with
-// the key recorded for the peer before Status returns it. Its errors are
-// ErrUnverified when the trust no longer holds, either way round: an
-// answer carrying a signature the recorded key does not verify, or the
-// peer's 401 refusing this instance's signature; a *StatusError for any
-// other answer that is not a verified 200; and ErrUnreachable when no
+// StatusRemote reads a peer's signed GET /status, sending report, this
+// instance's report of its distribution settings, when it is not nil. The
+// peer adapter implements it with the signing client, which verifies the
+// answer with the key recorded for the peer before Status returns it. Its
+// errors are ErrUnverified when the trust no longer holds, either way
+// round: an answer carrying a signature the recorded key does not verify,
+// or the peer's 401 refusing this instance's signature; a *StatusError for
+// any other answer that is not a verified 200; and ErrUnreachable when no
 // answer came.
 type StatusRemote interface {
-	Status(ctx context.Context, peer model.Peer) (PeerStatus, error)
+	Status(ctx context.Context, peer model.Peer, report *model.DistributionSite) (PeerStatus, error)
 }
 
 // Describe is this instance's answer to a verified peer's GET /status:
@@ -65,10 +69,28 @@ type StatusRemote interface {
 // model.DeliveryPulled is one this instance cannot reach, so Probe never
 // reads it; its own verified read is what shows it alive, and is recorded
 // here as Probe records an answer.
-func (s Service) Describe(ctx context.Context, caller model.Peer, version string) (PeerStatus, error) {
+//
+// A caller holding distribution is answered with this instance's report
+// of its distribution settings, and reported, the caller's own report its
+// read carried, is recorded on its record as Probe records an answer's:
+// so a source that cannot reach a pulling edge still follows what the edge
+// reports.
+func (s Service) Describe(
+	ctx context.Context,
+	caller model.Peer,
+	reported *model.DistributionSite,
+	version string,
+) (PeerStatus, error) {
 	id, err := s.identity(ctx)
 	if err != nil {
 		return PeerStatus{}, err
+	}
+	var report *model.DistributionSite
+	if caller.Has(model.UseDistribution) {
+		if err := s.recordSite(ctx, caller, reported); err != nil {
+			return PeerStatus{}, err
+		}
+		report = s.report(id)
 	}
 	now := s.now()
 	if caller.Delivery == model.DeliveryPulled {
@@ -86,13 +108,31 @@ func (s Service) Describe(ctx context.Context, caller model.Peer, version string
 	}
 	return PeerStatus{
 		InstanceID: id.InstanceID, ProtocolVersion: Version(id.ProtocolVersion), Version: version,
-		Time: now, UseCases: uses,
+		Time: now, UseCases: uses, Distribution: report,
 	}, nil
+}
+
+// recordSite records reported, a peer's report of its distribution
+// settings that a verified status exchange carried, on p's record when it
+// differs from the one recorded. No report, or one that is not valid, as
+// from a peer whose settings this build cannot read, leaves the record as
+// it is: a status read never takes an edge's role away by omission.
+func (s Service) recordSite(ctx context.Context, p model.Peer, reported *model.DistributionSite) error {
+	if !validSite(reported) || *reported == p.Site() {
+		return nil
+	}
+	if err := s.Store.Peers().SetDistributionSite(ctx, p.InstanceID, *reported); err != nil {
+		return fmt.Errorf("record peer %s distribution site: %w", p.InstanceID, err)
+	}
+	return nil
 }
 
 // Probe reads every paired peer's GET /status and records the outcome on
 // its record (PeerStore.SetLiveness). A verified answer records the peer
-// as seen now, with the skew between its clock and this one's; an answer
+// as seen now, with the skew between its clock and this one's, and, from
+// a peer holding distribution, the report of its distribution settings it
+// carries (PeerStore.SetDistributionSite), sending it this instance's; an
+// answer
 // whose signature does not verify, or the peer's refusal of this
 // instance's, shows the peer UNAUTHORIZED, as decision 0021 has a peer
 // whose signatures stop verifying; no answer, or any other answer, leaves
@@ -110,6 +150,14 @@ func (s Service) Probe(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("list peers: %w", err)
 	}
+	var report *model.DistributionSite
+	if slices.ContainsFunc(peers, func(p model.Peer) bool { return p.Has(model.UseDistribution) }) {
+		id, err := s.identity(ctx)
+		if err != nil {
+			return err
+		}
+		report = s.report(id)
+	}
 	var (
 		wg   sync.WaitGroup
 		mu   sync.Mutex
@@ -120,7 +168,7 @@ func (s Service) Probe(ctx context.Context) error {
 		slot <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slot }()
-			if err := s.probe(ctx, p); err != nil {
+			if err := s.probe(ctx, p, report); err != nil {
 				mu.Lock()
 				errs = append(errs, err)
 				mu.Unlock()
@@ -131,13 +179,19 @@ func (s Service) Probe(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// probe reads one peer's status and records the outcome.
-func (s Service) probe(ctx context.Context, p model.Peer) error {
+// probe reads one peer's status and records the outcome; report is this
+// instance's report of its distribution settings, sent to a peer holding
+// distribution.
+func (s Service) probe(ctx context.Context, p model.Peer, report *model.DistributionSite) error {
 	l := p.Liveness()
 	rejected := p.Status == model.PeerUnauthorized
+	var reported *model.DistributionSite
 	if p.Pushes() {
+		if !p.Has(model.UseDistribution) {
+			report = nil
+		}
 		sent := s.now()
-		ans, err := s.Prober.Status(ctx, p)
+		ans, err := s.Prober.Status(ctx, p, report)
 		received := s.now()
 		switch {
 		case err == nil:
@@ -147,19 +201,21 @@ func (s Service) probe(ctx context.Context, p model.Peer) error {
 			// midpoint is the best estimate of when, without the peer's
 			// own timing.
 			l.ClockSkew = ans.Time.Sub(sent.Add(received.Sub(sent) / 2))
+			if p.Has(model.UseDistribution) {
+				reported = ans.Distribution
+			}
 		case errors.Is(err, ErrUnverified):
 			rejected = true
 		}
 		p.LastSeen = l.LastSeen
 	}
 	l.Status = p.DeriveStatus(s.now(), s.staleAfter(), rejected, 0)
-	if same(l, p.Liveness()) {
-		return nil
+	if !same(l, p.Liveness()) {
+		if err := s.Store.Peers().SetLiveness(ctx, p.InstanceID, l); err != nil {
+			return fmt.Errorf("record peer %s liveness: %w", p.InstanceID, err)
+		}
 	}
-	if err := s.Store.Peers().SetLiveness(ctx, p.InstanceID, l); err != nil {
-		return fmt.Errorf("record peer %s liveness: %w", p.InstanceID, err)
-	}
-	return nil
+	return s.recordSite(ctx, p, reported)
 }
 
 // same reports whether a and b record the same liveness, so an unchanged

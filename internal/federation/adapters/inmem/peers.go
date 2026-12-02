@@ -148,6 +148,17 @@ func (p peerStore) SetLiveness(ctx context.Context, instanceID string, l model.L
 	})
 }
 
+func (p peerStore) SetDistributionSite(ctx context.Context, instanceID string, s model.DistributionSite) error {
+	return p.s.Do(ctx, func() error {
+		peer, ok := p.t().Get(instanceID)
+		if !ok {
+			return memtx.NotFound("peer", instanceID)
+		}
+		p.t().Put(instanceID, peer.WithSite(s))
+		return nil
+	})
+}
+
 func (p peerStore) AddNonce(ctx context.Context, n model.PairingNonce) error {
 	return p.s.Do(ctx, func() error {
 		k := string(n.NonceHash)

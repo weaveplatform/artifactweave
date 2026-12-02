@@ -54,7 +54,8 @@
 //
 // Implemented P2: the replication, peer, federation and platform federation
 // cases, in the metadata store's contract (pull request 3). Moved here in
-// P9d, which added Factory and Run.
+// P9d, which added Factory and Run. P15 DIST-01 (#2084) adds the
+// PeerDistributionSite case.
 //
 // # Testing
 //

@@ -425,7 +425,7 @@ func (r remote) RequestResync(ctx context.Context, peer model.Peer, s string, fo
 	return err //nolint:wrapcheck // the fake peer API
 }
 
-func (r remote) Status(_ context.Context, peer model.Peer) (pairing.PeerStatus, error) {
+func (r remote) Status(_ context.Context, peer model.Peer, _ *model.DistributionSite) (pairing.PeerStatus, error) {
 	to, caller, err := r.to(peer)
 	if err != nil {
 		return pairing.PeerStatus{}, err

@@ -30,6 +30,7 @@ func runPeers(t *testing.T, newStore Factory) {
 	t.Run("PeerRevisions", func(t *testing.T) { testPeerRevisions(t, newStore(t)) })
 	t.Run("PeerLiveness", func(t *testing.T) { testPeerLiveness(t, newStore(t)) })
 	t.Run("PeerDelivery", func(t *testing.T) { testPeerDelivery(t, newStore(t)) })
+	t.Run("PeerDistributionSite", func(t *testing.T) { testPeerDistributionSite(t, newStore(t)) })
 	t.Run("PeerFollowers", func(t *testing.T) { testPeerFollowers(t, newStore(t)) })
 	t.Run("StreamResyncs", func(t *testing.T) { testStreamResyncs(t, newStore(t)) })
 	t.Run("RequestNonces", func(t *testing.T) { testRequestNonces(t, newStore(t)) })
@@ -327,6 +328,39 @@ func testPeerLiveness(t *testing.T, s port.Store) {
 	storekit.Same(t, "Get after SetLiveness unseen", want, storekit.Get[model.Peer](t)(ps.Get(ctx, p.InstanceID)))
 	failsCancelled(t, map[string]func(context.Context) error{
 		"SetLiveness": func(ctx context.Context) error { return ps.SetLiveness(ctx, p.InstanceID, l) },
+	})
+}
+
+// testPeerDistributionSite records a peer's report of its distribution
+// settings and nothing else: the key, use cases, liveness, delivery and
+// follower id stay. A site name that is the peer's instance id, the
+// default, is kept as no display name.
+func testPeerDistributionSite(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ps := s.Peers()
+	site := model.DistributionSite{EdgeRole: true, SiteName: "edge-eu", CityName: "Lisbon", CountryCode: "PT"}
+	storekit.WantErr(t, ps.SetDistributionSite(ctx, peerID(1), site), kernel.ErrNotFound)
+	p := peer(1, model.UseDistribution, model.UseFederatedRepo)
+	storekit.Must(t, ps.Put(ctx, p))
+	storekit.Must(t, ps.SetDistributionSite(ctx, p.InstanceID, site))
+	want := p
+	want.DisplayName, want.CityName, want.CountryCode, want.EdgeRole = "edge-eu", "Lisbon", "PT", true
+	got := storekit.Get[model.Peer](t)(ps.Get(ctx, p.InstanceID))
+	storekit.Same(t, "Get after SetDistributionSite", want, got)
+	if got.Site() != site {
+		t.Errorf("Site() = %+v, want %+v", got.Site(), site)
+	}
+	// The default site name, an edge turned off and an unset location.
+	def := model.DistributionSite{SiteName: p.InstanceID}
+	storekit.Must(t, ps.SetDistributionSite(ctx, p.InstanceID, def))
+	want.DisplayName, want.CityName, want.CountryCode, want.EdgeRole = "", "", "", false
+	got = storekit.Get[model.Peer](t)(ps.Get(ctx, p.InstanceID))
+	storekit.Same(t, "Get after SetDistributionSite default", want, got)
+	if got.Site() != def {
+		t.Errorf("Site() = %+v, want %+v", got.Site(), def)
+	}
+	failsCancelled(t, map[string]func(context.Context) error{
+		"SetDistributionSite": func(ctx context.Context) error { return ps.SetDistributionSite(ctx, p.InstanceID, site) },
 	})
 }
 
