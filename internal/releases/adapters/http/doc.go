@@ -21,9 +21,13 @@
 //   - DistributionAPI's release bundle v1 version operations, over
 //     core/bundlev1's Service: create (201, a dry run 200), update, the
 //     reads, the newest-first lists paged by start_pos with a Link to the
-//     next page, and the deletes, all an administrator's. A request to
-//     sign (sign_immediately or a passphrase) and the signed forms of a
-//     signed version answer 501 until signing is served.
+//     next page, and the deletes, all an administrator's.
+//   - Signing (sign.go): sign, and create or update with sign_immediately,
+//     answering the canonical manifest's SHA-256 in X-Checksum-Sha256,
+//     which HEAD repeats; the jose form (compact JWS) and the jws form
+//     (its flattened JSON) of a signed version, 404 for an OPEN one. The
+//     X-GPG-PASSPHRASE header wins over the stored passphrase and is
+//     never echoed. A service that cannot sign answers 501.
 //   - DistributionAPI's six keys/pgp operations, over core/signing's Keys:
 //     the default key (404 without one), upload in the wrapped or the flat
 //     form answering the propagation report, the alias list with
@@ -88,7 +92,7 @@
 // P15: the Distribution system operations (RB-01), the release bundle v1
 // versions (RB-03), the Distribution permissions and tokens (RB-09,
 // #2091), the signing key operations (KEY-03), bundle retention v1
-// (RET-01, #2092) and the Artifactory bundle view (RB-06, #2089).
-// Signing, distribution and key propagation are implemented by later P15
-// tickets, and the lifecycle API by P24.
+// (RET-01, #2092), the Artifactory bundle view (RB-06, #2089) and
+// signing (RB-05). Distribution and key propagation are implemented by
+// later P15 tickets, and the lifecycle API by P24.
 package releaseshttp

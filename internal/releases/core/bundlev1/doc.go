@@ -29,6 +29,19 @@
 //     turn resolved items into the frozen artifact list sorted by target
 //     path. Mapping inputs are anchored regular expressions (RE2) and
 //     outputs expand $n Java-style; excluded property patterns are globs.
+//   - Service.Sign, and Create or Update with Content.Sign: the version
+//     signed with the default bundle signing key (Keys), recorded SIGNED
+//     with a StoreKind work item (Work) in one transaction that re-reads
+//     it under a lock; ErrNoSigningKey without a key, ErrChanged when the
+//     version changed while it was signed. The storing repository must be
+//     a local or federated releasebundles one (Repositories).
+//   - Storer, StoreKind's handler: the artifacts copied by SHA-256 to
+//     <storing repository>/StoreKey/<target path> in transactions of
+//     Batch, then ManifestFile and JWSFile and the STORED state in a last
+//     one. Content collected since the version froze parks the item, and
+//     a version deleted meanwhile stops it at the next batch.
+//   - RemoveStored: a signed source version's folder in its storing
+//     repository, removed by the view's delete and retention's.
 //   - View: the Artifactory bundle view. List of one side (signed and
 //     stored source versions, or received ones) and Versions of one name
 //     from both, newest first with a ViewStatus each (COMPLETE,
@@ -36,8 +49,7 @@
 //     version's storing repository folder and record in one transaction.
 //     OPEN versions are not part of the view.
 //
-// Planned: signing and the stored manifest (RB-05), storage in a
-// releasebundles repository and retention (plan P15).
+// Planned: retention (plan P15).
 //
 // # References
 //
@@ -56,9 +68,15 @@
 //
 // # Status
 //
-// P15: the version operations (RB-03) and the Artifactory view (RB-06).
-// Signing, the signed forms and storage in a releasebundles repository
-// are implemented by later P15 tickets; until then nothing makes a version
-// SIGNED, so the view's source side stays empty, and DIST-03 records the
-// received versions its target side lists.
+// P15: the version operations (RB-03), the Artifactory view (RB-06) and
+// signing and storage in a releasebundles repository (RB-05). DIST-03
+// records the received versions the view's target side lists.
+//
+// # Testing
+//
+// Unit tests over the module's in-memory store, with fake repositories,
+// items and a recording queue; sign_test.go verifies the OpenPGP
+// signature and the JWS against the key's public half. internal/app's
+// TestAccReleaseBundleSigningOverStores runs the work item on SQLite and
+// PostgreSQL.
 package bundlev1

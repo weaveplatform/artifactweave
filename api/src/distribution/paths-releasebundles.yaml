@@ -556,7 +556,8 @@ paths:
       - $ref: '#/components/parameters/releaseBundleNamePath'
       - $ref: '#/components/parameters/releaseBundleVersionPath'
       - description: Optional query parameter. json (the default) returns the version details; jws returns the signed
-          manifest in JWS JSON serialization (header, payload, signature); jose returns it as a compact JWS string.
+          manifest in the flattened JWS JSON serialization (protected, payload, signature); jose returns it as a
+          compact JWS string.
         in: query
         name: format
         schema:
@@ -576,19 +577,20 @@ paths:
                 type: string
             application/jose+json:
               schema:
-                description: The signed manifest in JWS JSON serialization.
+                description: The signed manifest in the flattened JWS JSON serialization (RFC 7515, section 7.2.2),
+                  the compact form's three parts.
                 properties:
-                  header:
+                  protected:
                     description: Required within this object. Base64url protected header.
                     type: string
                   payload:
-                    description: Required within this object. Base64url manifest.
+                    description: Required within this object. Base64url JWS claims.
                     type: string
                   signature:
                     description: Required within this object. Base64url signature.
                     type: string
                 required:
-                - header
+                - protected
                 - payload
                 - signature
                 type: object
@@ -779,9 +781,11 @@ paths:
       x-cost: ordinary
   /api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/sign:
     post:
-      description: Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE,
-        producing a JWS over the manifest, and records the manifest in the storing repository. A version must be
-        signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version
+      description: Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE
+        or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with
+        the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable
+        afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under
+        <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version
         is rejected with 400.
       operationId: signReleaseBundleV1Version
       parameters:
@@ -802,7 +806,8 @@ paths:
               properties:
                 storing_repository:
                   description: Optional within this object. Release bundles repository that records the manifest;
-                    null or omitted means the instance default.
+                    null or omitted means the version's storing_repository, else the instance default
+                    (release-bundles). It must be a local or federated releasebundles repository.
                   nullable: true
                   type: string
               type: object
@@ -825,13 +830,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No signing key is configured, the passphrase is wrong, or the version is already signed.
+          description: No signing key is configured, the passphrase is wrong, the version is already signed, or the
+            storing repository is not a release bundles repository. Nothing is signed.
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller lacks the permission this operation needs. Distribution administration needs an
+            administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No such version.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version was updated while it was being signed; nothing is signed, and a retry signs it as
+            it now is.
       summary: Sign a release bundle v1 version
       tags:
       - release-bundles

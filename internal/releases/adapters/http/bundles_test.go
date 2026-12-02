@@ -90,8 +90,9 @@ func TestUnitBundlesAuthoriseFirst(t *testing.T) {
 }
 
 // TestUnitBundlesRefuseSigning: sign_immediately, or a passphrase, asks
-// for a signed version, which RB-05 delivers: until then both answer 501
-// and nothing is stored or resolved.
+// for a signed version, which a service built without the signing key
+// store, the repositories and the work queue cannot make: each answers
+// 501 and nothing is stored or resolved, as sign itself does.
 func TestUnitBundlesRefuseSigning(t *testing.T) {
 	s, st, q := bundlesAPI(t)
 	ctx := as(t.Context(), admin)
@@ -106,6 +107,10 @@ func TestUnitBundlesRefuseSigning(t *testing.T) {
 	_, err = s.UpdateReleaseBundleV1Version(ctx, distributiongen.UpdateReleaseBundleV1VersionRequestObject{
 		ReleaseBundleName: "app", ReleaseBundleVersion: "1",
 		Params: distributiongen.UpdateReleaseBundleV1VersionParams{XGPGPASSPHRASE: httpkit.PtrTo("p")},
+	})
+	wantStatus(t, err, http.StatusNotImplemented)
+	_, err = s.SignReleaseBundleV1Version(ctx, distributiongen.SignReleaseBundleV1VersionRequestObject{
+		ReleaseBundleName: "app", ReleaseBundleVersion: "1",
 	})
 	wantStatus(t, err, http.StatusNotImplemented)
 	if _, err := st.Bundles().Get(ctx, "app", "1"); err == nil || q.calls != 0 {
@@ -165,29 +170,51 @@ func TestUnitBundlesBodies(t *testing.T) {
 	}
 }
 
-// TestUnitBundlesSignedForms: a signed version's digest and signed forms
-// are RB-05's, so they answer 501; an OPEN version's answer 404.
+// TestUnitBundlesSignedForms: a signed version answers HEAD with its
+// digest, jose with the stored compact JWS and jws with its three parts;
+// an unknown version is 404, and a signed record without a well-formed JWS
+// is a server fault.
 func TestUnitBundlesSignedForms(t *testing.T) {
 	s, st, _ := bundlesAPI(t)
 	ctx := as(t.Context(), admin)
 	b := model.ReleaseBundle{
 		Name: "app", Version: "1", State: model.BundleSigned, Created: time.Now(), DistributedBy: "d", Archived: true,
+		ManifestSHA256: "abc123", ManifestJWS: "aGVhZA.cGF5bG9hZA.c2ln",
 	}
 	if err := st.Bundles().Create(ctx, b, nil); err != nil {
 		t.Fatal(err)
 	}
 	head := distributiongen.GetReleaseBundleV1VersionSha256RequestObject{ReleaseBundleName: "app", ReleaseBundleVersion: "1"}
-	_, err := s.GetReleaseBundleV1VersionSha256(ctx, head)
-	wantStatus(t, err, http.StatusNotImplemented)
-	jws := distributiongen.GetReleaseBundleV1VersionDetailsParamsFormat("jws")
-	get := distributiongen.GetReleaseBundleV1VersionDetailsRequestObject{
-		ReleaseBundleName: "app", ReleaseBundleVersion: "1",
-		Params: distributiongen.GetReleaseBundleV1VersionDetailsParams{Format: &jws},
+	h, err := s.GetReleaseBundleV1VersionSha256(ctx, head)
+	if err != nil || httpkit.Deref(h.(distributiongen.GetReleaseBundleV1VersionSha256200Response).Headers.XChecksumSha256) != "abc123" {
+		t.Fatalf("HEAD = %+v, %v", h, err)
 	}
-	_, err = s.GetReleaseBundleV1VersionDetails(ctx, get)
-	wantStatus(t, err, http.StatusNotImplemented)
+	form := func(f string) distributiongen.GetReleaseBundleV1VersionDetailsRequestObject {
+		format := distributiongen.GetReleaseBundleV1VersionDetailsParamsFormat(f)
+		return distributiongen.GetReleaseBundleV1VersionDetailsRequestObject{
+			ReleaseBundleName: "app", ReleaseBundleVersion: "1",
+			Params: distributiongen.GetReleaseBundleV1VersionDetailsParams{Format: &format},
+		}
+	}
+	res, err := s.GetReleaseBundleV1VersionDetails(ctx, form("jws"))
+	if j, ok := res.(distributiongen.GetReleaseBundleV1VersionDetails200ApplicationJosePlusJSONResponse); err != nil || !ok ||
+		j.Protected != "aGVhZA" || j.Payload != "cGF5bG9hZA" || j.Signature != "c2ln" {
+		t.Fatalf("jws = %+v, %v", res, err)
+	}
+	res, err = s.GetReleaseBundleV1VersionDetails(ctx, form("jose"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	if err := res.VisitGetReleaseBundleV1VersionDetailsResponse(rec); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Body.String() != b.ManifestJWS || rec.Header().Get("Content-Type") != "application/jose" {
+		t.Fatalf("jose = %q %q", rec.Header().Get("Content-Type"), rec.Body)
+	}
+	get := form("json")
 	get.Params.Format = nil
-	res, err := s.GetReleaseBundleV1VersionDetails(ctx, get)
+	res, err = s.GetReleaseBundleV1VersionDetails(ctx, get)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,6 +222,13 @@ func TestUnitBundlesSignedForms(t *testing.T) {
 	if v.State != "SIGNED" || httpkit.Deref(v.DistributedBy) != "d" || !httpkit.Deref(v.Archived) {
 		t.Fatalf("signed version %+v", v)
 	}
+
+	b.ManifestJWS = "not-compact"
+	if err := st.Bundles().Update(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.GetReleaseBundleV1VersionDetails(ctx, form("jws"))
+	wantStatus(t, err, http.StatusInternalServerError)
 
 	head.ReleaseBundleVersion = "9"
 	_, err = s.GetReleaseBundleV1VersionSha256(ctx, head)
