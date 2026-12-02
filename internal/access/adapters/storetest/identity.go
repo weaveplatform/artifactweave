@@ -29,6 +29,8 @@ func runIdentity(t *testing.T, newStore Factory) {
 	t.Run("Keypairs", func(t *testing.T) { testKeypairs(t, newStore(t)) })
 	t.Run("Certificates", func(t *testing.T) { testCertificates(t, newStore(t)) })
 	t.Run("TrustedKeys", func(t *testing.T) { testTrustedKeys(t, newStore(t)) })
+	t.Run("TrustedKeyEnsure", func(t *testing.T) { testTrustedKeyEnsure(t, newStore(t)) })
+	t.Run("TrustedKeyEnsureConcurrent", func(t *testing.T) { testTrustedKeyEnsureConcurrent(t, newStore(t)) })
 	t.Run("SigningKeys", func(t *testing.T) { testSigningKeys(t, newStore(t)) })
 	t.Run("BundleSigningKeys", func(t *testing.T) { testBundleSigningKeys(t, newStore(t)) })
 	t.Run("BundleKeysApartFromTokenKeys", func(t *testing.T) { testBundleKeysApart(t, newStore(t)) })
