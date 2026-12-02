@@ -17,6 +17,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Managing signing keys needs an administrator.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No key is the default.
       summary: Get the default GPG signing key
       tags:
       - signing-keys
@@ -24,9 +36,10 @@ paths:
       x-idempotency: safe
       x-cost: ordinary
     post:
-      description: Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in
-        the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added
-        here is visible there and the reverse.
+      description: Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default,
+        becomes the default signing key. The private key and the optional passphrase are stored sealed among the
+        release bundle signing keys, apart from the token signing keys and from the keypair store
+        `/artifactory/api/security/keypair` manages; neither is ever returned.
       operationId: setGpgSigningKey
       requestBody:
         content:
@@ -47,13 +60,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The keys are not ASCII-armoured PGP keys, do not form a pair, or the alias is taken.
+          description: The alias or a key is missing, the keys are not ASCII-armoured PGP keys, do not form a pair or
+            do not unlock with the passphrase, the key is sent as vault_data, the alias is taken, or propagation was
+            required and failed.
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Managing signing keys needs an administrator.
       summary: Add a GPG signing key
       tags:
       - signing-keys
@@ -81,6 +102,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Managing signing keys needs an administrator.
       summary: List GPG key aliases
       tags:
       - signing-keys
@@ -147,6 +174,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Managing signing keys needs an administrator.
         '404':
           content:
             application/json:
@@ -184,6 +217,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Managing signing keys needs an administrator.
         '404':
           content:
             application/json:
@@ -228,12 +267,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/GpgKey'
           description: The key under its new alias.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Neither alias nor new_alias was sent, or the new alias is taken.
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Managing signing keys needs an administrator.
         '404':
           content:
             application/json:

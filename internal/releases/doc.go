@@ -11,7 +11,9 @@
 // Deps, which app passes to New: the module's Store (the releases stores
 // and the instance settings), the access module's API, the artifacts
 // module's BundleQueries (without which the version operations answer 501),
-// the instance's jfrt@<uuid> identity and a logger. New refuses only a nil store and does
+// the access module's BundleSigningKeys (without which the keys/pgp
+// operations answer 501) and TrustedKeys, the instance's jfrt@<uuid>
+// identity and a logger. New refuses only a nil store and does
 // no I/O.
 //
 // # Outputs
@@ -21,6 +23,9 @@
 //     Distribution spec's (releaseshttp.DistributionAPI) and the
 //     Artifactory spec's release bundle operations
 //     (releaseshttp.ReleaseBundlesAPI).
+//   - Keys: the bundle signing key service (core/signing), which also signs
+//     manifests, and Verifier, the trusted keys a received signature is
+//     checked against.
 //
 // The module's layers are its subpackages: api, core/bundlev1,
 // core/distribution and core/signing (P15), core/bundlev2 and core/lifecycle
@@ -47,6 +52,8 @@
 // # Status
 //
 // P15: the module is assembled and serves the Distribution system operations
-// (RB-01) and the release bundle v1 versions (RB-03). Signing and
-// distribution are implemented by later P15 tickets; release bundles v2 and lifecycle by P24.
+// (RB-01), the release bundle v1 versions (RB-03) and the signing keys with
+// manifest signing and verification (KEY-03). The sign operation and
+// distribution are implemented by later P15 tickets; release bundles v2 and
+// lifecycle by P24.
 package releases

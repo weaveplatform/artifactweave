@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
+	bundlesigning "github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
 // settingsPath is the Distribution settings route, whose body
@@ -25,6 +26,8 @@ type DistributionAPI struct {
 	System *distribution.System
 	// Bundles serves the release bundle v1 versions.
 	Bundles *bundlev1.Service
+	// Keys serves the bundle signing keys (keys/pgp).
+	Keys *bundlesigning.Keys
 }
 
 func (s DistributionAPI) system() (distribution.System, error) {

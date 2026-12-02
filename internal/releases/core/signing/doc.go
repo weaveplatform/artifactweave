@@ -1,5 +1,6 @@
-// Package signing will sign release bundle manifests with detached OpenPGP
-// signatures.
+// Package signing signs release bundle manifests with detached OpenPGP
+// signatures, verifies them against the trusted keys, and manages the bundle
+// signing keys.
 //
 // # Role
 //
@@ -7,13 +8,40 @@
 //
 // # Inputs
 //
-// None yet. Planned: a bundle's canonical manifest, and a signing key from
-// the access module's key pair store, with its passphrase (decision 0023).
+//   - A bundle version and its frozen artifacts (core/model), which
+//     Canonical turns into the manifest's bytes.
+//   - Bundle signing keys through access/api.BundleSigningKeys, the private
+//     half and stored passphrase unsealed by the access module (decisions
+//     0017 and 0044), and a request's X-GPG-PASSPHRASE.
+//   - A Verifier, which access/api.TrustedKeys satisfies, for Check.
+//   - Key uploads in the wrapped or the flat form (Upload), and a
+//     Propagator, which KEY-04 binds.
 //
 // # Outputs
 //
-// None yet. Planned: detached signatures that edges verify against the
-// propagated public key (decision 0023; plan P15, exit criteria).
+//   - Canonical and Digest: the manifest's canonical bytes (sorted keys,
+//     artifacts by target path, properties by key, values sorted, compact
+//     UTF-8) and their lower-case hex SHA-256, X-Checksum-Sha256's value.
+//     The byte form is artifactweave's own [I].
+//   - Sign: a detached, armoured OpenPGP signature over SHA-256; a
+//     non-empty X-GPG-PASSPHRASE wins over the stored passphrase, and one
+//     that does not unlock the key is kernel.ErrInvalid.
+//   - SignJWS: the bundle's compact JWS over JWSClaims, RS256 for an RSA
+//     key and EdDSA for an Ed25519 key, kid the alias [I].
+//   - Check: verification through a Verifier; every refusal is
+//     kernel.ErrInvalid.
+//   - Keys: upload (both forms, the first key or set_as_default the
+//     default, the propagation report), the default, read, list, rename,
+//     delete, and Sign by alias or with the default key. Report and the
+//     Status constants are the propagation report.
+//
+// # Invariants
+//
+//   - No error carries key material, a passphrase or a signature: refusal
+//     texts are fixed, and the access module's are its reasons alone.
+//   - Keys returns access's BundleSigningKey values, which never serialise
+//     the private half or the passphrase; answers are built from the alias,
+//     public half and flags.
 //
 // # References
 //
@@ -26,12 +54,29 @@
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the
 //     map.
 //   - Decision 0023:
-//     docs/research/decisions/0023-release-bundles-and-distribution.md.
+//     docs/research/decisions/0023-release-bundles-and-distribution.md,
+//     "Signing" and "Signing keys".
+//   - Research 17: docs/research/17-undocumented-shapes.md, section 5.
 //   - Decision 0044:
-//     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//     docs/research/decisions/0044-modular-monolith-migration.md.
 //
 // # Status
 //
-// Placeholder: implemented by P15.
+// P15: signing, verification and the key service (KEY-03). Edge
+// propagation (KEY-04) and the sign operation with the stored manifest
+// (RB-05) are implemented by later P15 tickets.
+//
+// # Testing
+//
+//   - TestUnitCanonicalManifest: the golden bytes, the same for any input
+//     order, and the digest.
+//   - TestUnitSignAndCheck, TestUnitSignPassphrase: sign and verify against
+//     access's trusted keys; altered bytes, another key, no key; the
+//     passphrase choice and that no error carries a secret.
+//   - TestUnitSignJWS, TestUnitJWSKeyEd25519V6: header, claims and
+//     verification with the public half for RSA and both Ed25519 encodings.
+//   - TestUnitUploadNormalise, TestUnitKeysUpload,
+//     TestUnitKeysUploadPropagator, TestUnitKeysRenameDeleteSign: the two
+//     forms, defaults, refusals, the report without and with a propagator,
+//     rename, delete and signing by alias.
 package signing

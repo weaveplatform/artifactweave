@@ -120,6 +120,7 @@
       "bootstrap_ldap_test.go",
       "bootstrap_test.go",
       "builds_status_test.go",
+      "bundle_signing_keys_test.go",
       "cleanup_policies_test.go",
       "distribution_test.go",
       "docker_list_errors_test.go",
@@ -302,7 +303,8 @@
     "internal/releases/adapters/http": [
       "bundles_test.go",
       "distribution_test.go",
-      "errors_test.go"
+      "errors_test.go",
+      "keys_test.go"
     ],
     "internal/retention/adapters/http": [
       "idempotency_test.go",
