@@ -146,7 +146,8 @@
 // FederatedItems implemented P13 (FED-02, issue #1931). BundleQueries
 // implemented P15 (RB-02, issue #2082) by internal/artifacts's binding over
 // core/search's BundleQuery. BundleItems implemented P15 (RB-04, issue
-// #2083); DIST-03 (#2095) added Hold and Release.
+// #2083); its DeleteFolder by RB-06 (#2089), and Hold and Release by
+// DIST-03 (#2095).
 //
 // # Testing
 //

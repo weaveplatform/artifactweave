@@ -2,8 +2,9 @@ paths:
   /api/release/bundles:
     get:
       description: Lists the release bundles v1 held on this instance, grouped by bundle name with every version.
-        `type=source` lists bundles created and signed here for distribution to edges; `type=target`, the default,
-        lists bundles this instance received as an edge. Only bundles the caller may read are returned.
+        `type=source` lists bundles created and signed here for distribution to edges; a version not yet signed
+        is not listed. `type=target`, the default, lists bundles this instance received as an edge. Requires an
+        administrator.
       operationId: getAllBundles
       parameters:
       - description: 'Optional query parameter. Which side of distribution to list: `target` for received bundles
@@ -37,8 +38,9 @@ paths:
                             type: string
                           status:
                             description: Optional within this object. State of the version on this instance. COMPLETE
-                              means the version is fully stored, IN_PROGRESS that a received version is still arriving,
-                              and FAILED that receiving or storing failed.
+                              means the version is fully stored, IN_PROGRESS that a signed version is still being
+                              stored or a received version is still arriving, and FAILED that storing or receiving
+                              failed.
                             type: string
                           version:
                             description: Optional within this object. The bundle version string.
@@ -49,6 +51,12 @@ paths:
                     type: object
                 type: object
           description: The bundles, grouped by name.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: '`type` is neither `target` nor `source`.'
         '401':
           content:
             application/json:
@@ -78,10 +86,10 @@ paths:
       x-pagination-next: none
   /api/release/bundles/source/{bundleName}/{bundleVersion}:
     delete:
-      description: 'Deletes one version of a source release bundle: its signed manifest in the `releasebundles`
-        repository and its record. The artifacts the bundle pinned stay in their repositories, and copies already
-        distributed to edges are untouched; remove those through the Distribution API. Requires the delete action
-        on release bundles.'
+      description: 'Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing
+        repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle
+        pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through
+        the Distribution API. Requires an administrator.'
       operationId: deleteReleaseBundleVersion
       parameters:
       - description: Required path parameter. Name of the release bundle.
@@ -125,7 +133,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No source bundle with that name and version exists.
+          description: No signed source bundle with that name and version exists; a received version is not a source
+            version.
         '500':
           content:
             application/json:
@@ -144,7 +153,7 @@ paths:
   /api/release/bundles/{bundleName}:
     get:
       description: Lists every version of one release bundle held on this instance, whether created here or received,
-        newest first.
+        newest first. A version created here and not yet signed is not listed. Requires an administrator.
       operationId: getAllBundleVersions
       parameters:
       - description: Required path parameter. Name of the release bundle.
@@ -174,8 +183,8 @@ paths:
                           type: string
                         status:
                           description: Optional within this object. State of the version on this instance. COMPLETE
-                            means the version is fully stored, IN_PROGRESS that a received version is still arriving,
-                            and FAILED that receiving or storing failed.
+                            means the version is fully stored, IN_PROGRESS that a signed version is still being stored
+                            or a received version is still arriving, and FAILED that storing or receiving failed.
                           type: string
                         version:
                           description: Optional within this object. The bundle version string.
@@ -201,7 +210,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No bundle with that name exists on this instance.
+          description: No signed or received version of a bundle with that name exists on this instance.
         '500':
           content:
             application/json:
@@ -222,6 +231,7 @@ paths:
       description: Returns one release bundle version. With `format=json`, or without `format`, the response is
         the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`),
         which an edge verifies against the distributing instance's public signing key before accepting any content.
+        A version created here and not yet signed is not part of this view. Requires an administrator.
       operationId: getReleaseBundleVersion
       parameters:
       - description: Required path parameter. Name of the release bundle.
@@ -280,11 +290,21 @@ paths:
                             bundle was created, as key and values objects.
                           items:
                             description: One property entry.
+                            properties:
+                              key:
+                                description: Optional within this object. Property key.
+                                type: string
+                              values:
+                                description: Optional within this object. Property values.
+                                items:
+                                  description: One value.
+                                  type: string
+                                type: array
                             type: object
                           type: array
                         repo_path:
-                          description: Optional within this object. `<repo>/<path>` of the artifact on the source
-                            instance.
+                          description: Optional within this object. `<repo>/<path>` the artifact is placed at on an
+                            edge, its target path.
                           type: string
                       type: object
                     type: array
@@ -298,11 +318,27 @@ paths:
                   name:
                     description: Optional within this object. Bundle name.
                     type: string
+                  release_notes:
+                    description: Optional within this object. The release notes given when the bundle was created.
+                    properties:
+                      content:
+                        description: Optional within this object. The notes' text.
+                        type: string
+                      syntax:
+                        description: Optional within this object. `markdown`, `asciidoc` or `plain_text`.
+                        type: string
+                    type: object
                   version:
                     description: Optional within this object. Bundle version.
                     type: string
                 type: object
           description: The manifest, decoded or signed depending on `format`.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: '`format` is neither `json` nor `jws`.'
         '401':
           content:
             application/json:
@@ -320,7 +356,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: No bundle with that name and version exists.
+          description: No signed or received version with that name and version exists, or `format=jws` asks for
+            a version that holds no signed manifest.
         '500':
           content:
             application/json:

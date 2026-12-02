@@ -66,4 +66,10 @@ type BundleItems interface {
 	// Release drops one reference Hold took on the content sha256. Content
 	// with no reference left is collected as any unreferenced content is.
 	Release(ctx context.Context, sha256 string) error
+	// DeleteFolder removes the folder at path of the repository with
+	// everything below it, as Delete removes a file: the Artifactory view's
+	// delete of a source version's folder in its storing repository.
+	// Nothing at path is not an error; a file at path is
+	// kernel.ErrConflict.
+	DeleteFolder(ctx context.Context, repository, path string) error
 }

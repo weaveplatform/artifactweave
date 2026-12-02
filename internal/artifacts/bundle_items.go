@@ -44,3 +44,11 @@ func (b bundleItems) Hold(ctx context.Context, c artifactsapi.BundleContent) err
 func (b bundleItems) Release(ctx context.Context, sha256 string) error {
 	return b.items.ReleaseBundle(ctx, sha256) //nolint:wrapcheck // the item service names the content
 }
+
+func (b bundleItems) DeleteFolder(ctx context.Context, repository, path string) error {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	return b.items.DeleteBundleFolder(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}

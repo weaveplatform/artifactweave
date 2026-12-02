@@ -138,6 +138,41 @@ func TestUnitPutBundle(t *testing.T) {
 	}
 }
 
+// DeleteBundleFolder removes a version's folder with every file below it,
+// through the same marked delete; a file at the path is a conflict and
+// nothing there is no error.
+func TestUnitDeleteBundleFolder(t *testing.T) {
+	ctx := t.Context()
+	w, f, saw, held := bundleWorld(t)
+	for _, p := range []string{"rb/app/1/release-bundle.json.jws", "rb/app/1/libs/a.txt", "rb/app/2/a.txt"} {
+		if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: p, SHA256: held.Actual.SHA256}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.heard()
+	if err := w.svc.DeleteBundleFolder(ctx, w.loc, "rb/app/1/libs/a.txt"); !errors.Is(err, kernel.ErrConflict) {
+		t.Fatalf("folder delete of a file: %v", err)
+	}
+	*saw = nil
+	if err := w.svc.DeleteBundleFolder(ctx, w.loc, "rb/app/1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"rb/app/1", "rb/app/1/libs/a.txt", "rb/app/1/release-bundle.json.jws"} {
+		if _, ok := w.get(w.loc, p); ok {
+			t.Fatalf("DeleteBundleFolder left %s", p)
+		}
+	}
+	if _, ok := w.get(w.loc, "rb/app/2/a.txt"); !ok {
+		t.Fatal("DeleteBundleFolder removed another version's file")
+	}
+	if len(*saw) == 0 {
+		t.Fatal("the format saw no marked delete")
+	}
+	if err := w.svc.DeleteBundleFolder(ctx, w.loc, "rb/app/1"); err != nil {
+		t.Fatalf("a second delete: %v", err)
+	}
+}
+
 // PutBundle's and DeleteBundle's documented errors.
 func TestUnitBundleErrors(t *testing.T) {
 	ctx := t.Context()

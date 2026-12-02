@@ -76,6 +76,8 @@ func (f *fakeItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 
 func (f *fakeItems) Delete(context.Context, string, string) error { return nil }
 
+func (f *fakeItems) DeleteFolder(context.Context, string, string) error { return nil }
+
 func (f *fakeItems) Hold(ctx context.Context, c artifactsapi.BundleContent) error {
 	if f.holdErr != nil {
 		return f.holdErr
