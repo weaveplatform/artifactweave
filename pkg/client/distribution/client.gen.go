@@ -8752,6 +8752,8 @@ type UploadAndPropagateGpgSigningKeysForDistributionResponse struct {
 	JSON200 *PropagationReport
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -8770,6 +8772,11 @@ func (r UploadAndPropagateGpgSigningKeysForDistributionResponse) GetJSON200() *P
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r UploadAndPropagateGpgSigningKeysForDistributionResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UploadAndPropagateGpgSigningKeysForDistributionResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -15834,6 +15841,13 @@ func ParseUploadAndPropagateGpgSigningKeysForDistributionResponse(rsp *http.Resp
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

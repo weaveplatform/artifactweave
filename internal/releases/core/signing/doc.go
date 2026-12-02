@@ -15,7 +15,8 @@
 //     0017 and 0044), and a request's X-GPG-PASSPHRASE.
 //   - A Verifier, which access/api.TrustedKeys satisfies, for Check.
 //   - Key uploads in the wrapped or the flat form (Upload), and a
-//     Propagator, which KEY-04 binds.
+//     Propagator: EdgePropagator over federation/api.DistributionPeers and
+//     federation/api.TrustedKeyPush, which the module binds (KEY-04).
 //
 // # Outputs
 //
@@ -34,6 +35,15 @@
 //     default, the propagation report), the default, read, list, rename,
 //     delete, and Sign by alias or with the default key. Report and the
 //     Status constants are the propagation report.
+//   - Keys.Propagate and EdgePropagator: the public halves of one key
+//     (alias) or every key (all wins) go to every edge in one push each,
+//     at most eight at once; the report has one detail per edge and key,
+//     SUCCESS, PARTIAL_SUCCESS or FAILURE overall (FAILURE with no edge),
+//     NO_GPG_KEY_TO_PROPAGATE when no key matched, and a message naming
+//     each failed edge's site and reason class (unreachable, refused,
+//     conflict). With fail_on_propagation_failure an upload whose
+//     propagation is not SUCCESS removes the key and answers 400 with the
+//     report's message.
 //
 // # Invariants
 //
@@ -42,6 +52,10 @@
 //   - Keys returns access's BundleSigningKey values, which never serialise
 //     the private half or the passphrase; answers are built from the alias,
 //     public half and flags.
+//   - Propagation reads only the alias and public half of a key into
+//     federation/api.PublicKey, which has no other field, and holds no
+//     store transaction across a push (baseline rule 11). A push's cause
+//     reaches the log; the report says its class.
 //
 // # References
 //
@@ -62,9 +76,9 @@
 //
 // # Status
 //
-// P15: signing, verification and the key service (KEY-03). Edge
-// propagation (KEY-04) and the sign operation with the stored manifest
-// (RB-05) are implemented by later P15 tickets.
+// P15: signing, verification and the key service (KEY-03), and edge
+// propagation (KEY-04); the module's sign operation with the stored
+// manifest (RB-05) signs through Keys.
 //
 // # Testing
 //
@@ -77,6 +91,10 @@
 //     verification with the public half for RSA and both Ed25519 encodings.
 //   - TestUnitUploadNormalise, TestUnitKeysUpload,
 //     TestUnitKeysUploadPropagator, TestUnitKeysRenameDeleteSign: the two
-//     forms, defaults, refusals, the report without and with a propagator,
-//     rename, delete and signing by alias.
+//     forms, defaults, refusals, the report with no edge and with a
+//     propagator, rename, delete and signing by alias.
+//   - TestUnitEdgePropagatorStatus, TestUnitEdgePropagatorNothingToSend,
+//     TestUnitKeysPropagate: status aggregation, reason classes in the
+//     message, the alias and all selection, no key, no edge, faults, and
+//     that only public halves are pushed.
 package signing

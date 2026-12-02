@@ -58,8 +58,9 @@ func pairOf(k pgpKey, alias string) KeyPair {
 // TestUnitKeysUpload: both forms store the key and answer
 // PROPAGATION_NOT_REQUESTED; the first key becomes the default and
 // set_as_default moves it. A taken alias and a pair that does not match are
-// refused with the reason alone. Propagation without a propagator reports
-// FAILURE, and with fail_on_propagation_failure stores nothing.
+// refused with the reason alone. Propagation with no edge reports FAILURE,
+// and with fail_on_propagation_failure stores nothing and is refused with
+// the report's message.
 func TestUnitKeysUpload(t *testing.T) {
 	locked, unlocked := rsaKeys(t)
 	ctx := t.Context()
@@ -104,14 +105,14 @@ func TestUnitKeysUpload(t *testing.T) {
 	}
 
 	r, err = s.Upload(ctx, Upload{Flat: pairOf(edKey, "propagated"), Propagate: true})
-	if err != nil || r.Status != StatusFailure || r.Message != MessageNoPropagator {
-		t.Fatalf("propagation without a propagator = %+v, %v", r, err)
+	if err != nil || r.Status != StatusFailure || r.Message != MessageNoEdge || len(r.Details) != 0 {
+		t.Fatalf("propagation with no edge = %+v, %v", r, err)
 	}
 	if _, err := s.Get(ctx, "propagated"); err != nil {
 		t.Fatalf("key not stored: %v", err)
 	}
 	_, err = s.Upload(ctx, Upload{Flat: pairOf(edKey, "required"), Propagate: true, FailOnPropagationFailure: true})
-	if !errors.Is(err, kernel.ErrInvalid) || !strings.Contains(err.Error(), MessageNoPropagator) {
+	if !errors.Is(err, kernel.ErrInvalid) || err.Error() != "the key was not stored: "+MessageNoEdge {
 		t.Fatalf("required propagation = %v", err)
 	}
 	if _, err := s.Get(ctx, "required"); !errors.Is(err, kernel.ErrNotFound) {
