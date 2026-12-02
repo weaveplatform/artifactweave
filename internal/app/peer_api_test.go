@@ -162,8 +162,8 @@ func TestAccPeerOperationsRefuseUnsignedAtStartUp(t *testing.T) {
 					}
 				}
 			}
-			if checked != 13 {
-				t.Errorf("checked %d peer operations, want the 13 the spec declares", checked)
+			if checked != 14 {
+				t.Errorf("checked %d peer operations, want the 14 the spec declares", checked)
 			}
 		})
 	}
@@ -372,6 +372,10 @@ func TestAccPeerOperationsSignedBetweenInstances(t *testing.T) {
 						// AFED-02: B holds federated-repo/* on A, not
 						// access-federation, so A takes no keys from it.
 						status, code = http.StatusForbidden, `"FORBIDDEN"`
+					case method == http.MethodPut && path == "/trusted-keys":
+						// KEY-04: B holds federated-repo/* on A, not
+						// distribution, so A trusts no key from it.
+						status, code = http.StatusForbidden, `"FORBIDDEN"`
 					}
 					if resp.StatusCode != status || !strings.Contains(string(got), code) {
 						t.Errorf("%s %s: status %d, body %s, want the signed %d", method, path, resp.StatusCode, got, status)
@@ -379,8 +383,8 @@ func TestAccPeerOperationsSignedBetweenInstances(t *testing.T) {
 					secrets = append(secrets, req.Header.Get("Signature"), resp.Header.Get("Signature"))
 				}
 			}
-			if checked != 13 {
-				t.Errorf("checked %d peer operations, want 13", checked)
+			if checked != 14 {
+				t.Errorf("checked %d peer operations, want 14", checked)
 			}
 			secrets = append(secrets, refusedLive(t, a, b)...)
 

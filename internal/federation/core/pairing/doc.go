@@ -28,6 +28,9 @@
 //   - For access-federation, the access module's token keys (TokenKeys);
 //     for ShareTokenKeys, the KeyRemote transport; for ReceiveTokenKeys, a
 //     verified peer's record and its keys.
+//   - For distribution, the access module's trusted keys (TrustedKeys) for
+//     ReceiveTrustedKeys, and the TrustedKeyRemote transport for
+//     PushTrustedKeys (KEY-04).
 //   - The store (peers, pairing nonces, outbox cursors, platform
 //     federations, instance identity),
 //     the Remote transport, the administrator check, a clock and a random
@@ -47,6 +50,14 @@
 //   - For access-federation, each side's token keys imported on the other,
 //     re-shared to every access-federation peer by ShareTokenKeys and
 //     dropped with the use case.
+//   - For distribution, a source's public bundle signing keys trusted on
+//     the edge, all of a push or none in one transaction; a key already
+//     trusted under its alias with the same fingerprint is kept.
+//     ErrNotDistributionPeer (403), *TrustedKeyConflictError (409, naming
+//     the alias) and ErrInvalidTrustedKeys (400) refuse a push;
+//     PushTrustedKeys sorts the remote's failures into
+//     federation/api.ErrPeerUnreachable, ErrPeerRefused and
+//     ErrPeerConflict.
 //   - Refusal, 7.x's trust or state error, which the endpoints answer with
 //     400 after 7.x's message pattern; ErrInvalidRequest, ErrMinorVersion,
 //     ErrInvalidTokenKeys and ErrNonceRefused for the peer API's 400 and
@@ -163,4 +174,8 @@
 //     refuses missing and invalid reports; TestUnitDistributionStatusRefresh
 //     records changes from a probe and from a pulled peer's read;
 //     TestUnitDistributionPeers lists edges, one edge and Self.
+//   - trusted_keys_test.go: TestUnitReceiveTrustedKeys trusts a
+//     distribution peer's keys, repeats without change and refuses by
+//     class; TestUnitPushTrustedKeys pushes only to a distribution peer
+//     this instance calls and maps each failure to its reason.
 package pairing

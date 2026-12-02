@@ -99,6 +99,7 @@ var generatedRoutes = map[string]bool{
 	"GET /distribution/api/v1/keys/pgp/{alias}":                                                    true,
 	"PUT /distribution/api/v1/keys/pgp/{alias}":                                                    true,
 	"DELETE /distribution/api/v1/keys/pgp/{alias}":                                                 true,
+	"POST /distribution/api/v1/keys/pgp/propagate":                                                 true,
 	"GET /distribution/api/v1/system/ping":                                                         true,
 	"GET /distribution/api/v1/system/settings":                                                     true,
 	"POST /distribution/api/v1/system/settings":                                                    true,
