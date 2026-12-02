@@ -952,6 +952,9 @@ type GpgKeyUpload struct {
 		// Alias Optional within this object. Name for the key pair; must be unique. Required when more than one key is configured.
 		Alias *string `json:"alias,omitempty"`
 
+		// Passphrase Optional within this object. Passphrase that unlocks private_key, stored sealed and never returned. Signing uses it when no X-GPG-PASSPHRASE is sent; the header takes precedence.
+		Passphrase *string `json:"passphrase,omitempty"`
+
 		// PrivateKey Optional within this object. ASCII-armoured private key, stored sealed and never returned. Not combined with vault_data.
 		PrivateKey *string `json:"private_key,omitempty"`
 
@@ -982,6 +985,9 @@ type GpgKeyUpload struct {
 			VaultId *string `json:"vault_id,omitempty"`
 		} `json:"vault_data,omitempty"`
 	} `json:"key,omitempty"`
+
+	// Passphrase Optional within this object. Flat form: passphrase that unlocks private_key, stored sealed and never returned. Signing uses it when no X-GPG-PASSPHRASE is sent; the header takes precedence.
+	Passphrase *string `json:"passphrase,omitempty"`
 
 	// PrivateKey Optional within this object. Flat form: ASCII-armoured private key, stored sealed and never returned.
 	PrivateKey *string `json:"private_key,omitempty"`
@@ -2057,7 +2063,7 @@ type ClientInterface interface {
 
 	// SetGpgSigningKeyWithBody Add a GPG signing key
 	//
-	// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+	// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2066,7 +2072,7 @@ type ClientInterface interface {
 
 	// SetGpgSigningKey Add a GPG signing key
 	//
-	// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+	// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2824,7 +2830,7 @@ func (c *Client) GetGpgSigningKey(ctx context.Context, reqEditors ...RequestEdit
 
 // SetGpgSigningKeyWithBody Add a GPG signing key
 //
-// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2843,7 +2849,7 @@ func (c *Client) SetGpgSigningKeyWithBody(ctx context.Context, contentType strin
 
 // SetGpgSigningKey Add a GPG signing key
 //
-// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7057,7 +7063,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetGpgSigningKeyWithBodyWithResponse Add a GPG signing key
 	//
-	// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+	// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7066,7 +7072,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetGpgSigningKeyWithResponse Add a GPG signing key
 	//
-	// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+	// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -8468,6 +8474,10 @@ type GetGpgSigningKeyResponse struct {
 	JSON200 *GpgKey
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -8486,6 +8496,16 @@ func (r GetGpgSigningKeyResponse) GetJSON200() *GpgKey {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetGpgSigningKeyResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetGpgSigningKeyResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetGpgSigningKeyResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -8550,6 +8570,8 @@ type SetGpgSigningKeyResponse struct {
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -8573,6 +8595,11 @@ func (r SetGpgSigningKeyResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r SetGpgSigningKeyResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetGpgSigningKeyResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -8635,6 +8662,8 @@ type GetAllGpgKeyAliasesResponse struct {
 	JSON200 *[]GpgKeyAlias
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -8653,6 +8682,11 @@ func (r GetAllGpgKeyAliasesResponse) GetJSON200() *[]GpgKeyAlias {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetAllGpgKeyAliasesResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetAllGpgKeyAliasesResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -8793,6 +8827,8 @@ type DeleteGpgKeyByAliasResponse struct {
 	HTTPResponse *http.Response
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -8808,6 +8844,11 @@ type DeleteGpgKeyByAliasResponse struct {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DeleteGpgKeyByAliasResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteGpgKeyByAliasResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -8875,6 +8916,8 @@ type GetGpgPublicKeyByAliasResponse struct {
 	JSON200 *GpgKey
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -8895,6 +8938,11 @@ func (r GetGpgPublicKeyByAliasResponse) GetJSON200() *GpgKey {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetGpgPublicKeyByAliasResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetGpgPublicKeyByAliasResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -8960,8 +9008,12 @@ type UpdateGpgKeyAliasResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *GpgKey
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -8979,9 +9031,19 @@ func (r UpdateGpgKeyAliasResponse) GetJSON200() *GpgKey {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateGpgKeyAliasResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r UpdateGpgKeyAliasResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateGpgKeyAliasResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -13436,7 +13498,7 @@ func (c *ClientWithResponses) GetGpgSigningKeyWithResponse(ctx context.Context, 
 
 // SetGpgSigningKeyWithBodyWithResponse Add a GPG signing key
 //
-// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13451,7 +13513,7 @@ func (c *ClientWithResponses) SetGpgSigningKeyWithBodyWithResponse(ctx context.C
 
 // SetGpgSigningKeyWithResponse Add a GPG signing key
 //
-// Adds a GPG key pair and makes it the default signing key. The private key is stored sealed in the instance's keypair store, the same store `/artifactory/api/security/keypair` manages, so a key added here is visible there and the reverse.
+// Adds a GPG key pair that signs release bundles. The first key, or one sent with set_as_default, becomes the default signing key. The private key and the optional passphrase are stored sealed among the release bundle signing keys, apart from the token signing keys and from the keypair store `/artifactory/api/security/keypair` manages; neither is ever returned.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -15420,6 +15482,20 @@ func ParseGetGpgSigningKeyResponse(rsp *http.Response) (*GetGpgSigningKeyRespons
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15525,6 +15601,13 @@ func ParseSetGpgSigningKeyResponse(rsp *http.Response) (*SetGpgSigningKeyRespons
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15622,6 +15705,13 @@ func ParseGetAllGpgKeyAliasesResponse(rsp *http.Response) (*GetAllGpgKeyAliasesR
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -15815,6 +15905,13 @@ func ParseDeleteGpgKeyByAliasResponse(rsp *http.Response) (*DeleteGpgKeyByAliasR
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -15920,6 +16017,13 @@ func ParseGetGpgPublicKeyByAliasResponse(rsp *http.Response) (*GetGpgPublicKeyBy
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -16018,12 +16122,26 @@ func ParseUpdateGpgKeyAliasResponse(rsp *http.Response) (*UpdateGpgKeyAliasRespo
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest ErrorResponse

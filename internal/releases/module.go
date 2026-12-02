@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
 // Store is the releases metadata, the instance settings that hold the
@@ -40,6 +41,12 @@ type Deps struct {
 	// storing repository. Without it the Artifactory bundle view answers
 	// 501, as a router built without the module does.
 	BundleItems artifactsapi.BundleItems
+	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
+	// operations answer 501.
+	BundleKeys accessapi.BundleSigningKeys
+	// TrustedKeys verifies bundle signatures (signing.Verifier) for an
+	// edge's distribution and an import.
+	TrustedKeys accessapi.TrustedKeys
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
@@ -89,9 +96,25 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if m.deps.BundleQueries != nil {
 		dist.Bundles = &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
 	}
+	if m.deps.BundleKeys != nil {
+		dist.Keys = m.Keys()
+	}
 	view := &releaseshttp.ReleaseBundlesAPI{}
 	if m.deps.BundleItems != nil {
 		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
 	}
 	return dist, view
+}
+
+// Keys returns the bundle signing key service over Deps.BundleKeys, which
+// signs manifests too. No Propagator is bound until KEY-04.
+func (m *Module) Keys() *signing.Keys { return &signing.Keys{Store: m.deps.BundleKeys} }
+
+// Verifier returns what checks a bundle signature against the trusted keys,
+// nil without Deps.TrustedKeys, which signing.Check refuses.
+func (m *Module) Verifier() signing.Verifier {
+	if m.deps.TrustedKeys == nil {
+		return nil
+	}
+	return m.deps.TrustedKeys
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -80,6 +81,31 @@ type queueStore struct{ nothingStore }
 func (queueStore) WorkQueue() work.WorkQueue { return nil }
 
 type noItems struct{ artifactsapi.BundleItems }
+
+// TestUnitModuleSigningKeys: without BundleKeys the key operations answer
+// 501 and without TrustedKeys there is no verifier; with them the key
+// service and the verifier are access's.
+func TestUnitModuleSigningKeys(t *testing.T) {
+	m, err := New(Deps{Store: nothingStore{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := m.HTTP(); d.Keys != nil || m.Verifier() != nil {
+		t.Fatalf("keys served without a store: %+v, %v", d.Keys, m.Verifier())
+	}
+	access := accesstest.New(t).API()
+	m, err = New(Deps{Store: nothingStore{}, BundleKeys: access.BundleSigningKeys, TrustedKeys: access.TrustedKeys})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := m.HTTP()
+	if d.Keys == nil || d.Keys.Store != access.BundleSigningKeys || d.Keys.Propagator != nil {
+		t.Fatalf("keys = %+v", d.Keys)
+	}
+	if m.Verifier() != access.TrustedKeys {
+		t.Fatal("verifier is not access's trusted keys")
+	}
+}
 
 type noQueries struct{}
 

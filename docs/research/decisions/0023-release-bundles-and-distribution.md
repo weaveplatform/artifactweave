@@ -102,7 +102,21 @@ holding the same value. Versions carry `created_by`, `distributed_by` and `archi
 **Signing.** The canonical manifest (sorted JSON of name, version, artifacts and
 checksums) is signed with a detached OpenPGP signature using a signing key managed through
 `/distribution/api/v1/keys/pgp`. The passphrase may be supplied per request in
-`X-GPG-PASSPHRASE`, which takes precedence over the stored one.
+`X-GPG-PASSPHRASE`, which takes precedence over the stored one. KEY-03 (#2087) fixes the
+byte form **[I]**: compact UTF-8 JSON `{"artifacts":[{"checksum","props":[{"key","values"}],
+"source_repo_path","target_repo_path"}],"name","version"}` with object keys sorted,
+artifacts sorted by target path (then source path), properties by key and each
+property's values sorted, `checksum` the SHA-256, and no HTML escaping; its lower-case hex
+SHA-256 is the `X-Checksum-Sha256` value. JFrog's internal manifest is not visible, and
+P37 owns interoperability with it. The signature uses SHA-256. A passphrase that does not
+unlock the key answers 400 "the passphrase does not unlock the signing key" and nothing is
+signed **[I]**. The bundle's JWS form is signed at the same time and stored, because an
+edge never holds the private key: RS256 with the OpenPGP key's RSA material, or EdDSA for
+an Ed25519 key, `kid` the key's alias, over research 17's claims (`id`, `name`,
+`version`, `created`, `description`, `release_notes`, `type`, `signature`,
+`artifacts[{repo_path, checksum}]`) **[I]**; a key of another algorithm cannot sign one.
+Verification goes through `access/api.TrustedKeys` alone, so an edge's distribution and an
+import share one path.
 
 **Signing keys.** Bundle signing keys live in the access module, in their own table,
 `bundle_signing_keys`, with the private key and passphrase sealed
@@ -117,7 +131,20 @@ rename each accept two forms: the wrapped form
 (`{key{...}, propagate_to_edge_nodes, fail_on_propagation_failure, set_as_default}`, and
 `new_alias`) and the flat form the current reference shows (`{public_key, private_key,
 alias}`, [Set GPG Signing Key](https://docs.jfrog.com/artifactory/reference/setgpgsigningkey.md));
-upload answers with the propagation report (research 17). jfrog-client-go's
+upload answers with the propagation report (research 17). Both forms take an optional
+`passphrase`, stored sealed with the private key: JFrog's reference shows no such field,
+yet a stored passphrase must arrive somehow **[I]**. An upload needs an alias, the public
+and the private key, which must form a pair that the passphrase unlocks; `vault_data`, a
+taken alias and anything missing answer 400. The first key, or one sent with
+`set_as_default`, becomes the default. Without `propagate_to_edge_nodes` the report is
+`PROPAGATION_NOT_REQUESTED`; with it, until KEY-04 (#2096) binds propagation, the report
+is `FAILURE` with "no edge propagation is available", and with
+`fail_on_propagation_failure` the key is not stored and the upload answers 400 **[I]**.
+Rename takes `alias`, or `new_alias` when `alias` is absent, keeps the material and the
+default flag, and answers 400 when neither is sent or the new alias is taken. The alias
+list answers `{alias, default, passphrase}`, `passphrase` saying only whether one is
+stored; no answer carries a private key or a passphrase. Every `keys/pgp` operation is an
+administrator's (401 anonymous, 403 otherwise) in the Distribution envelope. jfrog-client-go's
 `SetSigningKey` sends the flat form with `PUT` to `keys/pgp` ([S] `setsigningkey.go:44`),
 a method the reference does not document and no `jf` command calls; P15 leaves that
 method out **[I]**.
