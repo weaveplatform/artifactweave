@@ -29,6 +29,12 @@ type Service struct {
 	Queries artifactsapi.BundleQueries
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
+	// Keys, Repositories and Work are what signing needs (CanSign): the
+	// default bundle signing key, the storing repository's configuration
+	// and the queue the store work item joins.
+	Keys         DefaultKeys
+	Repositories RepositoryReader
+	Work         Enqueuer
 }
 
 // Content is what a create or update sets: everything but the name and
@@ -42,6 +48,10 @@ type Content struct {
 	SourceArtifactoryID string
 	// DryRun resolves the version and returns it without storing it.
 	DryRun bool
+	// Sign signs the version as Sign does, in the transaction that stores
+	// it, with Passphrase as Sign's passphrase; a dry run signs nothing.
+	Sign       bool
+	Passphrase string
 }
 
 // Version is a version with its frozen artifact list.
@@ -135,8 +145,19 @@ func (s Service) Create(ctx context.Context, name, version, projectKey string, c
 	if c.DryRun {
 		return Version{Bundle: b, Artifacts: owned(b, artifacts)}, nil
 	}
+	if c.Sign {
+		if err := s.seal(ctx, &b, artifacts, c.Passphrase); err != nil {
+			return Version{}, err
+		}
+	}
 	if err := s.Store.Tx(ctx, func(ctx context.Context) error {
-		return s.Store.Bundles().Create(ctx, b, artifacts)
+		if err := s.Store.Bundles().Create(ctx, b, artifacts); err != nil {
+			return err //nolint:wrapcheck // a store sentinel
+		}
+		if !c.Sign {
+			return nil
+		}
+		return s.enqueueStore(ctx, name, version)
 	}); err != nil {
 		return Version{}, err //nolint:wrapcheck // a store sentinel
 	}
@@ -172,10 +193,22 @@ func (s Service) Update(ctx context.Context, name, version string, c Content) (V
 		b := next(cur)
 		return Version{Bundle: b, Artifacts: owned(b, artifacts)}, nil
 	}
+	// The signature covers only what next sets from c and the fields an
+	// OPEN version never changes, so it is made before the transaction and
+	// holds for whatever the locked read returns.
+	var signed model.ReleaseBundle
+	if c.Sign {
+		signed = next(cur)
+		if err := s.seal(ctx, &signed, artifacts, c.Passphrase); err != nil {
+			return Version{}, err
+		}
+	}
 	var b model.ReleaseBundle
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
-		// Signing may have happened while the queries ran.
-		cur, err := s.Store.Bundles().Get(ctx, name, version)
+		// Signing may have happened while the queries ran. The lock keeps
+		// it from committing between this check and the write, which
+		// would otherwise put the signed version back to OPEN.
+		cur, err := s.Store.Bundles().GetForUpdate(ctx, name, version)
 		if err != nil {
 			return err //nolint:wrapcheck // a store sentinel
 		}
@@ -183,10 +216,21 @@ func (s Service) Update(ctx context.Context, name, version string, c Content) (V
 			return ErrSigned
 		}
 		b = next(cur)
+		// The list is replaced while the version is still OPEN, which the
+		// store requires.
+		if err := s.Store.Bundles().ReplaceArtifacts(ctx, name, version, artifacts); err != nil {
+			return err //nolint:wrapcheck // a store sentinel
+		}
+		if c.Sign {
+			sealed(&b, signed)
+		}
 		if err := s.Store.Bundles().Update(ctx, b); err != nil {
 			return err //nolint:wrapcheck // a store sentinel
 		}
-		return s.Store.Bundles().ReplaceArtifacts(ctx, name, version, artifacts) //nolint:wrapcheck // a store sentinel
+		if !c.Sign {
+			return nil
+		}
+		return s.enqueueStore(ctx, name, version)
 	})
 	if err != nil {
 		return Version{}, err //nolint:wrapcheck // a store sentinel or ErrSigned

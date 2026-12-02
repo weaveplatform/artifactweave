@@ -66,7 +66,7 @@ func releaseBundleStatusRows() []statusCase {
 		{bundleCreate, bundlesRoute, "admin", create, 409},
 		{bundleCreate, bundlesRoute, "admin", bundleBody("st", "2", "absent.txt", ""), 400},
 		{bundleCreate, bundlesRoute, "admin", `{"name":"st","version":"3","spec":{"queries":[]}}`, 400},
-		{bundleCreate, bundlesRoute, "admin", bundleBody("st", "4", "get.txt", `"sign_immediately":true,`), 501},
+		{bundleCreate, bundlesRoute, "admin", bundleBody("st", "4", "get.txt", `"sign_immediately":true,`), 400},
 
 		{bundleList, bundlesRoute, "admin", "", 200},
 		{bundleList, bundlesRoute + "?start_pos=1", "admin", "", 200},
@@ -98,7 +98,7 @@ func releaseBundleStatusRows() []statusCase {
 		{bundlePut, version, "admin", update, 200},
 		{bundlePut, version, "admin", updateBody("get.txt", `"dry_run":true,`), 200},
 		{bundlePut, version, "admin", `{"spec":{"queries":[]}}`, 400},
-		{bundlePut, version, "admin", updateBody("get.txt", `"sign_immediately":true,`), 501},
+		{bundlePut, version, "admin", updateBody("get.txt", `"sign_immediately":true,`), 400},
 		{bundlePut, bundlesRoute + "/st/9", "admin", update, 404},
 		{bundlePut, version, "user", update, 403},
 		{bundlePut, version, "", update, 401},
@@ -240,13 +240,17 @@ func TestUnitReleaseBundleVersions(t *testing.T) {
 		}
 	}
 
-	// A version selected nothing, and sign_immediately creates nothing.
+	// A version selected nothing, and sign_immediately without a signing
+	// key creates nothing.
 	rec = do(t, h, http.MethodPost, bundlesRoute, admin, bundleBody("app", "2", "none.jar", ""))
 	wantStatus(t, rec, http.StatusBadRequest)
 	wantDistributionEnvelope(t, rec, http.StatusBadRequest)
 	rec = do(t, h, http.MethodPost, bundlesRoute, admin, bundleBody("app", "3", "a.jar", `"sign_immediately":true,`))
-	wantStatus(t, rec, http.StatusNotImplemented)
-	wantDistributionEnvelope(t, rec, http.StatusNotImplemented)
+	wantStatus(t, rec, http.StatusBadRequest)
+	wantDistributionEnvelope(t, rec, http.StatusBadRequest)
+	if !strings.Contains(rec.Body.String(), `"message":"no signing key is configured"`) {
+		t.Fatalf("sign_immediately without a key = %s", rec.Body)
+	}
 	if _, err := db.Bundles().Get(t.Context(), "app", "3"); err == nil {
 		t.Fatal("sign_immediately stored a version")
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -43,6 +44,10 @@ type Store interface {
 // the audit and the scheduled run. Callers authorise before calling it.
 type Service struct {
 	Store Store
+	// Items removes a deleted signed source version's folder from its
+	// storing repository, as the bundle view's delete does
+	// (bundlev1.RemoveStored). Without it the folder stays.
+	Items artifactsapi.BundleItems
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 }
@@ -353,6 +358,15 @@ func (s Service) deleteOne(ctx context.Context, r Ref, by string, fence func(con
 		}
 		if err != nil {
 			return err //nolint:wrapcheck // a store sentinel
+		}
+		if s.Items != nil {
+			b, err := s.Store.Bundles().GetForUpdate(ctx, r.Name, r.Version)
+			if err != nil {
+				return err //nolint:wrapcheck // a store sentinel
+			}
+			if err := bundlev1.RemoveStored(ctx, s.Items, b); err != nil {
+				return err //nolint:wrapcheck // names the version
+			}
 		}
 		versions := bundlev1.Service{Store: s.Store, Now: s.Now}
 		if err := versions.Delete(ctx, r.Name, r.Version, false); err != nil {

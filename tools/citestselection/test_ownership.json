@@ -167,6 +167,7 @@
       "registry_shared_test.go",
       "reindex_internal_test.go",
       "release_bundle_receive_test.go",
+      "release_bundle_signing_test.go",
       "release_bundle_view_test.go",
       "release_bundles_test.go",
       "replication_matrix_test.go",
@@ -311,7 +312,8 @@
       "errors_test.go",
       "keys_test.go",
       "retention_test.go",
-      "security_test.go"
+      "security_test.go",
+      "sign_test.go"
     ],
     "internal/retention/adapters/http": [
       "idempotency_test.go",

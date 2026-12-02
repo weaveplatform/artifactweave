@@ -100,6 +100,21 @@ func TestUnitBundleItems(t *testing.T) {
 	if err := bi.Hold(ctx, artifactsapi.BundleContent{}); !errors.Is(err, kernel.ErrInvalid) {
 		t.Fatalf("Hold without a SHA-256: %v", err)
 	}
+	// Content no blob holds is ErrNoContent beside the refusal; given
+	// bytes are stored as they are.
+	gone := strings.Repeat("0", 64)
+	err = bi.Put(ctx, artifactsapi.BundlePut{Repository: "release-bundles", Path: "app/1/b.bin", SHA256: gone})
+	if !errors.Is(err, artifactsapi.ErrNoContent) || !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("put of collected content: %v", err)
+	}
+	if err := bi.Put(ctx, artifactsapi.BundlePut{
+		Repository: "release-bundles", Path: "app/1/release-bundle.json", Content: []byte("{}"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Items().Get(ctx, "release-bundles", false, "app/1/release-bundle.json"); err != nil {
+		t.Fatalf("put of content: %v", err)
+	}
 	// A version's folder goes with everything below it.
 	if err := bi.Put(ctx, artifactsapi.BundlePut{Repository: "release-bundles", Path: "app/1/a.bin", SHA256: held.Actual.SHA256}); err != nil {
 		t.Fatal(err)

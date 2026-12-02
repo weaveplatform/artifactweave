@@ -113,6 +113,12 @@ func (b bundleStore) Get(ctx context.Context, name, version string) (model.Relea
 	return out, err
 }
 
+// GetForUpdate is Get: the store serialises its transactions, so a read
+// inside one is already held until it ends.
+func (b bundleStore) GetForUpdate(ctx context.Context, name, version string) (model.ReleaseBundle, error) {
+	return b.Get(ctx, name, version)
+}
+
 func (b bundleStore) Update(ctx context.Context, rb model.ReleaseBundle) error {
 	return b.s.Do(ctx, func() error {
 		key := bundleKey{rb.Name, rb.Version}

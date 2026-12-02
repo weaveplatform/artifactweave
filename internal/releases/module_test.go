@@ -10,6 +10,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
@@ -154,29 +155,85 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	}
 }
 
-// TestUnitModuleReceives: the module receives distributed versions only
-// with the artifacts module's Repositories and BundleItems and the work
-// queue; then API().Distribution is bound and RegisterWork registers the
-// completion's handler, once. Without them nothing is bound or registered.
-func TestUnitModuleReceives(t *testing.T) {
-	db := inmem.New()
-	queue, err := work.New(db, work.Options{})
+// workStore is a work.Store that is never asked for anything here:
+// constructing a queue and registering a handler do no I/O.
+type workStore struct{ work.Store }
+
+func (workStore) WorkQueue() work.WorkQueue { return nil }
+
+// TestUnitModuleSigning: the version service signs only with the keys,
+// the repositories and the queue; RegisterWork needs a queue and
+// BundleItems, and registers the store kind once.
+func TestUnitModuleSigning(t *testing.T) {
+	m, err := New(Deps{Store: nothingStore{}, BundleQueries: noQueries{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := New(Deps{Store: db})
+	if d, _ := m.HTTP(); d.Bundles.CanSign() {
+		t.Fatal("versions sign without keys, repositories and a queue")
+	}
+	if err := m.RegisterWork(nil); !errors.Is(err, kernel.ErrStore) {
+		t.Fatalf("RegisterWork without a queue = %v", err)
+	}
+	queue, err := work.New(workStore{}, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(queue); !errors.Is(err, kernel.ErrStore) {
+		t.Fatalf("RegisterWork without BundleItems = %v", err)
+	}
+	access := accesstest.New(t).API()
+	m, err = New(Deps{
+		Store: queueStore{}, BundleQueries: noQueries{}, BundleKeys: access.BundleSigningKeys,
+		Repositories: noRepositories{}, BundleItems: noItems{}, Work: queue,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := m.HTTP(); !d.Bundles.CanSign() {
+		t.Fatal("versions cannot sign")
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(queue); !errors.Is(err, work.ErrDuplicateHandler) {
+		t.Fatalf("second RegisterWork = %v", err)
+	}
+}
+
+type noRepositories struct{ artifactsapi.Repositories }
+
+// TestUnitModuleReceives: the module receives distributed versions only
+// with the artifacts module's Repositories and BundleItems and the work
+// queue; then API().Distribution is bound and RegisterWork registers the
+// completion's handler beside the store kind's. Without them nothing is
+// bound and only the store kind is registered.
+func TestUnitModuleReceives(t *testing.T) {
+	db := inmem.New()
+	m, err := New(Deps{Store: db, BundleItems: noItems{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if m.API().Distribution != nil {
 		t.Fatal("receiving bound without its dependencies")
 	}
-	if err := m.RegisterWork(nil); err != nil {
-		t.Fatalf("RegisterWork of a module that cannot receive = %v", err)
+	queue, err := work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := queue.RunDue(t.Context(), distribution.ReceiveKind); !errors.Is(err, work.ErrNoHandler) {
+		t.Fatalf("receiving registered without its dependencies: %v", err)
+	}
+	queue, err = work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
 	}
 	access := accesstest.New(t).API()
 	deps := Deps{
-		Store: db, Repositories: struct{ artifactsapi.Repositories }{}, BundleItems: struct{ artifactsapi.BundleItems }{},
+		Store: db, Repositories: noRepositories{}, BundleItems: noItems{},
 		Work: queue, TrustedKeys: access.TrustedKeys,
 	}
 	m, err = New(deps)
@@ -193,9 +250,6 @@ func TestUnitModuleReceives(t *testing.T) {
 	if n, err := queue.RunDue(t.Context(), distribution.ReceiveKind); err != nil || n != 0 {
 		t.Fatalf("RunDue = %d, %v", n, err)
 	}
-	if err := m.RegisterWork(queue); err == nil {
-		t.Fatal("a second registration went through")
-	}
 	deps.TrustedKeys = nil
 	m, err = New(deps)
 	if err != nil {
@@ -204,14 +258,21 @@ func TestUnitModuleReceives(t *testing.T) {
 	if r := m.API().Distribution.(*distribution.Receiver); r.Keys != nil {
 		t.Fatal("a receiver without trusted keys has a verifier")
 	}
+	// A queue that already serves the receive kind refuses the module's.
+	taken, err := work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := taken.Handle(distribution.ReceiveKind, r.Run); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(taken); !errors.Is(err, work.ErrDuplicateHandler) {
+		t.Fatalf("RegisterWork over a registered receive kind = %v", err)
+	}
 	deps.Work = nil
 	m, _ = New(deps)
 	if m.API().Distribution != nil {
 		t.Fatal("receiving bound without the queue")
-	}
-	m.deps.Work = queue
-	if err := m.RegisterWork(nil); err == nil {
-		t.Fatal("RegisterWork without a queue went through")
 	}
 }
 

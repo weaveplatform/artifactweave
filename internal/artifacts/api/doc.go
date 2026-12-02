@@ -71,12 +71,14 @@
 //     repository in the caller's transaction, with the format's hooks and
 //     without being reported back to the ItemFeed.
 //   - BundleItems, with BundlePut: release bundle content placed or removed
-//     by SHA-256 for signing and distribution, as an ordinary local change
+//     by SHA-256, or from given bytes (Content) such as a signed manifest,
+//     for signing and distribution, as an ordinary local change
 //     under the bundle-write marker, in the caller's transaction and
 //     without a caller permission check (its callers authorise the bundle
-//     operation first); Hold and Release, with BundleContent, reference and
-//     unreference content an edge has staged, so garbage collection keeps
-//     it and the checksum deploy finds it.
+//     operation first). ErrNoContent is a checksum no stored blob has.
+//     Hold and Release, with BundleContent, reference and unreference
+//     content an edge has staged, so garbage collection keeps it and the
+//     checksum deploy finds it.
 //   - BundleQueries, with BundleItem: a release bundle's items.find query
 //     resolved as the caller in the context into the files it selects, with
 //     their checksums, sizes and properties, through the same find path as

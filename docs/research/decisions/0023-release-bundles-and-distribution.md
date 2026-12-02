@@ -70,9 +70,8 @@ the first selected it, and two sources mapping to one target path answer 400 **[
 Mapping inputs are anchored regular expressions with RE2 semantics, and outputs expand
 `$n` as Java's `Matcher` does **[I]**; `added_props` values merge with the artifact's own
 **[I]**, after the spec's and the query's `exclude_props_patterns` (globs where `*`
-matches any run) remove keys. Until signing is served, `sign_immediately` or an
-`X-GPG-PASSPHRASE` on a create or update, and a signed version's `jws`/`jose` form and
-HEAD digest, answer 501; an `OPEN` version's signed forms answer 404 **[I]**. The two
+matches any run) remove keys. An `OPEN` version's signed forms and HEAD digest answer
+404 **[I]**. The two
 lists are newest first by creation and page by `start_pos` in windows of 100, with a
 `Link` to the next page ([0043](0043-api-reliability.md)) **[I]**; the by-name list and
 DeleteAll answer 404 for a name with no version.
@@ -117,6 +116,29 @@ an Ed25519 key, `kid` the key's alias, over research 17's claims (`id`, `name`,
 `artifacts[{repo_path, checksum}]`) **[I]**; a key of another algorithm cannot sign one.
 Verification goes through `access/api.TrustedKeys` alone, so an edge's distribution and an
 import share one path.
+
+**Sign and store.** RB-05 (#2088) serves `POST .../{name}/{version}/sign` and
+`sign_immediately` on a create or update. The default bundle signing key signs; with none,
+the request answers 400 "no signing key is configured". The signature and JWS are made
+outside the transaction; one transaction then re-reads the version under a row lock,
+refuses with 409 if its description, notes or artifact list changed since the read
+**[I]**, records it `SIGNED` with its digest, signature and JWS, and enqueues a
+`releases.store-bundle` work item keyed `<name>/<version>`. A sign that fails writes
+neither. A create or update with `sign_immediately` signs in that same transaction, so a
+refused sign stores no version or change. The body's `storing_repository`, else the
+version's, else `release-bundles`, must be a local or federated `releasebundles`
+repository; another answers 400 **[I]**. The work item's payload names only the version;
+the passphrase never leaves the request. The worker copies each artifact by SHA-256 to
+`<storing repository>/<name>/<version>/<target path>` in transactions of 100, then in a
+last transaction writes the canonical manifest as `release-bundle.json` and the compact
+JWS as `release-bundle.json.jws` beside them and marks the version `STORED` (layout
+**[I]**). An artifact whose content was collected after the version froze its list leaves
+the version `SIGNED`, logs the artifact and parks the work item. Each batch re-reads the
+version under its lock, so a version deleted meanwhile stops the copy. The bundle view's
+delete and retention's delete remove a signed version's folder in its storing repository
+in the transaction that removes its record. The `jws` form is the
+flattened JSON serialisation (RFC 7515 §7.2.2: `protected`, `payload`, `signature`) of
+the same JWS the `jose` form returns compact **[I]**.
 
 **Signing keys.** Bundle signing keys live in the access module, in their own table,
 `bundle_signing_keys`, with the private key and passphrase sealed

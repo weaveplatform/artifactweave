@@ -2,6 +2,7 @@ package artifacts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -23,8 +24,11 @@ func (b bundleItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 		return fmt.Errorf("bundle repository %s: %w", p.Repository, err)
 	}
 	_, err = b.items.PutBundle(ctx, item.BundlePut{
-		Repo: c, Path: p.Path, SHA256: p.SHA256, Properties: model.Properties(p.Properties),
+		Repo: c, Path: p.Path, SHA256: p.SHA256, Content: p.Content, Properties: model.Properties(p.Properties),
 	})
+	if errors.Is(err, item.ErrNoBlob) {
+		return fmt.Errorf("%w: %w", artifactsapi.ErrNoContent, err)
+	}
 	return err //nolint:wrapcheck // the item service names the item
 }
 

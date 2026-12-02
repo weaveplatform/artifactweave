@@ -14,20 +14,36 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 )
 
 // releasesFor builds the releases module over db with db's instance
 // identity, through buildModules as the runtime does over db and tokens,
 // so its bundle queries resolve through the artifacts module over the
-// same store and its security operations through the access module.
+// same store and its security operations through the access module. Its
+// work queue is never run: signing enqueues the storing of a version,
+// which releasesWorking's tests run.
 func releasesFor(t *testing.T, db *inmem.Store, tokens *token.Service) *releases.Module {
+	t.Helper()
+	queue, err := work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return releasesWith(t, db, tokens, nil, queue)
+}
+
+// releasesWith is releasesFor over blobs and queue.
+func releasesWith(t *testing.T, db *inmem.Store, tokens *token.Service, blobs blob.Store, queue *work.Queue) *releases.Module {
 	t.Helper()
 	id, err := db.Instance().ID(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	mods, err := buildModules(config.Default(), moduleDeps{store: db, instanceID: id, tokens: tokens})
+	mods, err := buildModules(config.Default(), moduleDeps{
+		store: db, instanceID: id, tokens: tokens, blobs: blobs, work: queue,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

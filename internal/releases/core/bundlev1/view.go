@@ -167,16 +167,32 @@ func (v View) Delete(ctx context.Context, name, version string) error {
 		if b.Origin != model.BundleSource || !visible(b) {
 			return fmt.Errorf("source release bundle %s/%s: %w", name, version, kernel.ErrNotFound)
 		}
-		storing := b.StoringRepository
-		if storing == "" {
-			storing = accessapi.ReleaseBundlesRepository
-		}
-		// A storing repository removed since signing holds nothing of the
-		// version's, which is not a reason to keep its record.
-		if err := v.Items.DeleteFolder(ctx, storing, StoreKey(name, version)); err != nil &&
-			!errors.Is(err, kernel.ErrNotFound) {
-			return fmt.Errorf("release bundle %s/%s folder in %s: %w", name, version, storing, err)
+		if err := RemoveStored(ctx, v.Items, b); err != nil {
+			return err
 		}
 		return Service{Store: v.Store}.Delete(ctx, name, version, false)
 	})
+}
+
+// RemoveStored deletes, in ctx's transaction, the folder a signed source
+// version b fills in its storing repository: the signed manifest and the
+// copies Storer made, or the part of them a store still running has made.
+// An OPEN or received version has none here and is left alone. Every
+// delete of a signed source version calls it before the record goes, so
+// no content outlives the record that names it.
+func RemoveStored(ctx context.Context, items artifactsapi.BundleItems, b model.ReleaseBundle) error {
+	if b.Origin != model.BundleSource || b.State == model.BundleOpen {
+		return nil
+	}
+	storing := b.StoringRepository
+	if storing == "" {
+		storing = accessapi.ReleaseBundlesRepository
+	}
+	// A storing repository removed since signing holds nothing of the
+	// version's, which is not a reason to keep its record.
+	if err := items.DeleteFolder(ctx, storing, StoreKey(b.Name, b.Version)); err != nil &&
+		!errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("release bundle %s/%s folder in %s: %w", b.Name, b.Version, storing, err)
+	}
+	return nil
 }

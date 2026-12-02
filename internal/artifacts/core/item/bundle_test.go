@@ -344,3 +344,36 @@ func TestUnitHoldBundle(t *testing.T) {
 		t.Fatalf("hold of content being collected: %v", err)
 	}
 }
+
+// PutBundle with Content stores those bytes, which no blob held before,
+// under the marker and with the properties; a SHA-256 that is not theirs
+// is refused and stores nothing.
+func TestUnitPutBundleContent(t *testing.T) {
+	ctx := t.Context()
+	w, _, saw, _ := bundleWorld(t)
+	content := []byte("signed manifest")
+	it, err := w.svc.PutBundle(ctx, BundlePut{
+		Repo: w.loc, Path: "app/1/release-bundle.json", Content: content, Properties: model.Properties{"a": {"1"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it.Actual.SHA256 != sums(string(content)).SHA256 || it.Size != int64(len(content)) {
+		t.Fatalf("stored %+v", it)
+	}
+	if !slices.Equal(*saw, []string{"admit app/1/release-bundle.json"}) {
+		t.Fatalf("hooks saw %q", *saw)
+	}
+	if got := w.props("app/1/release-bundle.json"); !slices.Equal(got["a"], []string{"1"}) {
+		t.Fatalf("properties %v", got)
+	}
+	_, err = w.svc.PutBundle(ctx, BundlePut{
+		Repo: w.loc, Path: "app/1/other.json", Content: content, SHA256: sums("else").SHA256,
+	})
+	if !errors.Is(err, kernel.ErrInvalid) || !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("a SHA-256 of other content: %v", err)
+	}
+	if _, ok := w.get(w.loc, "app/1/other.json"); ok {
+		t.Fatal("a refused put stored the file")
+	}
+}
