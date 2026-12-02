@@ -213,10 +213,7 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 	if digest == "" || digest != signing.Digest(canonical) {
 		t.Fatalf("X-Checksum-Sha256 = %q, want the canonical manifest's", digest)
 	}
-	it, err := rt.Store.WorkQueue().Get(ctx, bundlev1.StoreKind, "app/1.0")
-	if err != nil || string(it.Payload) != `{"name":"app","version":"1.0"}` {
-		t.Fatalf("work item = %+v, %v", it, err)
-	}
+	payloads := pendingStore(ctx, t, rt, "app", "1.0", nil)
 	if head := call(http.MethodHead, version, admin, "", http.StatusOK); head.Header.Get("X-Checksum-Sha256") != digest {
 		t.Fatalf("HEAD digest = %q", head.Header.Get("X-Checksum-Sha256"))
 	}
@@ -286,10 +283,7 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 		t.Fatalf("signed create = %+v, %v", b2, err)
 	}
 
-	it, err = rt.Store.WorkQueue().Get(ctx, bundlev1.StoreKind, "app/2.0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	payloads = pendingStore(ctx, t, rt, "app", "2.0", payloads)
 
 	// The Artifactory bundle view (RB-06) reads the stored version
 	// COMPLETE, with its manifest and the stored JWS.
@@ -370,13 +364,33 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 		if strings.Contains(logs.String(), secret) {
 			t.Fatalf("a log line carries %.30q", secret)
 		}
-		if strings.Contains(string(it.Payload), secret) {
-			t.Fatal("a work item carries the passphrase")
+		for _, p := range payloads {
+			if strings.Contains(p, secret) {
+				t.Fatal("a work item carries the passphrase")
+			}
 		}
 	}
 	if logs.Len() == 0 {
 		t.Fatal("no log lines to scan")
 	}
+}
+
+// pendingStore checks the store work item a sign of name/version enqueued
+// and returns seen with its payload added. The runtime's workers may have
+// run it, and a finished item is removed, before the test reads it: then
+// there is nothing left to check, and the version reaching STORED later
+// shows it was enqueued. bundlev1's TestUnitServiceSign pins the payload
+// exactly, so a passphrase in it fails there whichever way this race goes.
+func pendingStore(ctx context.Context, t *testing.T, rt *Runtime, name, version string, seen []string) []string {
+	t.Helper()
+	it, err := rt.Store.WorkQueue().Get(ctx, bundlev1.StoreKind, bundlev1.StoreKey(name, version))
+	if errors.Is(err, kernel.ErrNotFound) {
+		return seen
+	}
+	if want := `{"name":"` + name + `","version":"` + version + `"}`; err != nil || string(it.Payload) != want {
+		t.Fatalf("work item = %+v, %v", it, err)
+	}
+	return append(seen, string(it.Payload))
 }
 
 func readAll(t *testing.T, r *http.Response) string {
