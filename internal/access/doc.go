@@ -29,8 +29,8 @@
 //
 //   - Module, whose API returns one binding of each access/api contract:
 //     Authenticator, Authorizer, Tokens, Keys, TrustedKeys, Identity,
-//     Restrictions, Projects, Grants, AnonymousAccess, LDAP and Security,
-//     with the Settings.
+//     Restrictions, Projects, Grants, DestinationPermissions,
+//     AnonymousAccess, LDAP and Security, with the Settings.
 //   - KeysOf, TrustedKeysOf, ProjectsOf, AnonymousAccessOf, LDAPSettingsOf,
 //     SecurityPoliciesOf, RestrictionsOf and TokensOf:
 //     the store-only bindings, for code that holds a store before any
@@ -114,6 +114,11 @@
 // P15 KEY-01 (#2080): TrustedKeysOf, the TrustedKeys binding over
 // access/core/trusted (bind_trusted_keys.go), which builds the service on
 // each call so that New still calls no store method.
+// P15 RB-09 (#2091): the DestinationPermissions binding over
+// access/core/permission (bind_destinations.go), which serves Distribution's
+// permissions as the destination sections of the stored permissions and
+// answers Covers; the Tokens binding's Refresh, List, RevokeID and
+// RevokeRefresh, with Refresh's refusals as the contract's sentinels.
 //
 // # Testing
 //
@@ -141,4 +146,11 @@
 //   - TestUnitItemGrants, TestUnitAccessChange: the scans' target order and
 //     paging, their error texts, and AccessChange at exactly its limit and
 //     one past it.
+//   - TestUnitDestinationPermissionsBinding, TestUnitDestinationCovers:
+//     the Distribution view's writes, reads and refusals as kernel
+//     sentinels, and coverage for an administrator, anonymous, user and
+//     group grants and narrowed tokens.
+//   - TestUnitTokensRefreshListRevoke: Refresh's refusals, List by
+//     description across store pages, and revocation by id and by refresh
+//     token.
 package access

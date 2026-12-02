@@ -21,7 +21,8 @@ const settingsPath = "/distribution/api/v1/system/settings"
 // strict server. Its zero value, which a router built without the module
 // mounts, answers 501 for every operation it holds.
 type DistributionAPI struct {
-	System *distribution.System
+	System   *distribution.System
+	Security Security
 }
 
 func (s DistributionAPI) system() (distribution.System, error) {

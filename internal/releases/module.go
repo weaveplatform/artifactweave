@@ -20,7 +20,9 @@ type Store interface {
 }
 
 // Deps supplies the module's store, current access and the instance's
-// identity.
+// identity. Access's DestinationPermissions and Tokens serve the
+// Distribution permissions and tokens; without them those operations
+// answer 501 and distribution stays an administrator's.
 type Deps struct {
 	Store  Store
 	Access accessapi.API
@@ -37,6 +39,13 @@ var errNoStore = errors.New("releases: Deps.Store is required")
 type Module struct {
 	deps Deps
 	api  releasesapi.API
+}
+
+// Authoriser is the destination check distribution and its deletion run on
+// the edges they selected: an administrator always, anyone else only on
+// edges a Distribution permission covers.
+func (m *Module) Authoriser() distribution.Authoriser {
+	return distribution.Authoriser{Permissions: m.deps.Access.DestinationPermissions}
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -57,5 +66,10 @@ func (m *Module) API() releasesapi.API { return m.api }
 // and the Artifactory spec's release bundle operations.
 func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI) {
 	system := &distribution.System{Store: m.deps.Store, InstanceID: m.deps.InstanceID}
-	return &releaseshttp.DistributionAPI{System: system}, &releaseshttp.ReleaseBundlesAPI{}
+	security := releaseshttp.Security{
+		Permissions: m.deps.Access.DestinationPermissions,
+		Tokens:      m.deps.Access.Tokens,
+		Identity:    m.deps.Access.Identity,
+	}
+	return &releaseshttp.DistributionAPI{System: system, Security: security}, &releaseshttp.ReleaseBundlesAPI{}
 }

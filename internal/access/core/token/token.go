@@ -773,6 +773,18 @@ func (s *Service) RevokeValue(ctx context.Context, raw string) error {
 	return s.revoke(ctx, rec)
 }
 
+// RevokeRefresh revokes the token whose refresh token is raw. Only the
+// Distribution revocation takes one (RFC 7009 lets a client revoke by either
+// token); the Access route's revocation by value keeps to the access and
+// reference tokens it documents.
+func (s *Service) RevokeRefresh(ctx context.Context, raw string) error {
+	rec, err := s.st.Tokens().ByDigest(ctx, port.DigestRefresh, digest(raw))
+	if err != nil {
+		return fmt.Errorf("token: %w", err)
+	}
+	return s.revoke(ctx, rec)
+}
+
 func (s *Service) revoke(ctx context.Context, rec model.Token) error {
 	if !rec.Revocable {
 		return accessapi.ErrNotRevocable
