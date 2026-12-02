@@ -585,5 +585,145 @@ class P13LedgerTest(unittest.TestCase):
             self.p13.inventory(root)
 
 
+P15_KEY = """-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+xjMEaVc1pRYJKwYBBAHaRw8BAQdA0vLnq5ULTUUsYMi3rvRDfLmwf7quDLzadsxI
+laDgI63NIWZpeHR1cmUgPGZpeHR1cmVAZXhhbXBsZS5pbnZhbGlkPsK9BBMWCABv
+BYJpVzWlAgsHCRCv9SpoFWEO+zUUAAAAAAAcABBzYWx0QG5vdGF0aW9ucy5vcGVu
+cGdwanMub3JnlgsKen9Ls2SONukjlxYg0wIVCAIWAAIZAQKbAwIeARYhBJcjbQz8
+S3qKHQpEra/1KmgVYQ77AADRvQD/UxF3y6tK4LHsoI96B87kfeiG9oGV+18Xfoh2
+dK3Hi8YA/1RaJqUZPjo3x9lV2guJVIW0NA5YVjA8iuevX7A7ZmMPzjgEaVc1pRIK
+KwYBBAGXVQEFAQEHQGp9IZW35MNgRWQF5HJZjmud2xVH5iLoQLWOEgV62NtZAwEK
+CcKuBBgWCABgBYJpVzWlCRCv9SpoFWEO+zUUAAAAAAAcABBzYWx0QG5vdGF0aW9u
+cy5vcGVucGdwanMub3JnB+8LI5NKbeodkKS2hQ7tqwKbDBYhBJcjbQz8S3qKHQpE
+ra/1KmgVYQ77AABQiQEAsRPy1yGZ01sYdc8vWal7efr9MRKDqBSWfbQ+BBQ4PQEB
+AMrdiLUReHaSqs1/gAR5npungvplEf5S6lPxdJg+i8IJ
+=4/Ea
+-----END PGP PUBLIC KEY BLOCK-----"""
+# Its v4 fingerprint, as go-crypto computes it.
+P15_FINGERPRINT = "97236d0cfc4b7a8a1d0a44adaff52a6815610efb"
+
+
+class P15LedgerTest(unittest.TestCase):
+    def setUp(self):
+        import http.server
+        import importlib.util
+        import threading
+        from unittest.mock import patch
+        spec = importlib.util.spec_from_file_location("p15", ROOT / "test/terraform/check-p15.py")
+        self.p15 = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.p15)
+        temp = tempfile.TemporaryDirectory(prefix="provider-p15-test-")
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+        (self.work / "mirror").mkdir()
+        self.keys = []
+        test = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                assert self.path == "/artifactory/api/security/keys/trusted"
+                assert self.headers["Authorization"] == "Bearer private-p15-token"
+                body = json.dumps({"keys": test.keys}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        env = dict(P15_LEDGER=str(self.work / "ledger.jsonl"), TF_VAR_access_token="private-p15-token",
+                   TF_VAR_url=f"http://127.0.0.1:{server.server_port}", TF_VAR_alias_prefix="tf-distribution",
+                   TF_VAR_public_key=P15_KEY, TF_VAR_indented_public_key=P15_KEY,
+                   TERRAFORM_APPLICATION_COMMIT="owned-driver-regression", TERRAFORM_CLI_VERSION="1.17.1")
+        context = patch.dict(os.environ, env)
+        context.start()
+        self.addCleanup(context.stop)
+
+    def stored(self, **change):
+        rows = []
+        for name in ("plain", "indented"):
+            row = {"kid": "0123456789abcdef0123456789abcdef", "alias": "tf-distribution-" + name, "key": P15_KEY,
+                   "fingerprint": P15_FINGERPRINT, "issued_on": "2026-01-01T00:00:00Z",
+                   "issued_by": "artifactweave Terraform fixture <terraform-fixture@example.invalid>"}
+            row.update(change)
+            rows.append(row)
+        return rows
+
+    def test_fingerprint_is_computed_from_the_input(self):
+        self.assertEqual(self.p15.fingerprint(P15_KEY), P15_FINGERPRINT)
+
+    def test_check_compares_every_key_with_its_input(self):
+        self.keys = self.stored()
+        self.p15.check()
+        for change, message in [({"key": P15_KEY + "\n"}, "not the key"),
+                                ({"fingerprint": "00" * 20}, "fingerprint"),
+                                ({"valid_until": "2027-01-01T00:00:00Z"}, "valid_until"),
+                                ({"kid": "7"}, "kid")]:
+            with self.subTest(change=change):
+                self.keys = self.stored(**change)
+                with self.assertRaisesRegex(AssertionError, message):
+                    self.p15.check()
+        self.keys = self.stored()[:1]
+        with self.assertRaisesRegex(AssertionError, "not trusted"):
+            self.p15.check()
+
+    def test_deleted_refuses_a_remaining_alias(self):
+        self.keys = self.stored()[1:]
+        with self.assertRaisesRegex(AssertionError, "destroy left"):
+            self.p15.deleted()
+        self.keys = [{"alias": "someone-else"}]
+        self.p15.deleted()
+
+    def test_every_step_is_required_and_evidence_is_sanitized(self):
+        for steps in ([x for x in self.p15.STEPS if x != "import-plan"], self.p15.STEPS + ["destroy"]):
+            with self.subTest(steps=steps):
+                (self.work / "ledger.jsonl").unlink(missing_ok=True)
+                for step in steps:
+                    self.p15.record(step)
+                with self.assertRaisesRegex(AssertionError, "incomplete or duplicated"):
+                    self.p15.complete(ROOT, self.work / "mirror", self.work, self.work / "cover", [self.p15.SCENARIO])
+                self.assertFalse((self.work / "cover/p15-provider-evidence.json").exists())
+        (self.work / "ledger.jsonl").unlink()
+        for step in self.p15.STEPS:
+            self.p15.record(step)
+        self.p15.complete(ROOT, self.work / "mirror", self.work, self.work / "cover", [self.p15.SCENARIO])
+        serialized = (self.work / "cover/p15-provider-evidence.json").read_text()
+        self.assertNotIn("private-p15-token", serialized)
+        evidence = json.loads(serialized)
+        self.assertEqual(evidence["resources"]["artifactory_distribution_public_key"]["steps"], self.p15.STEPS)
+        self.assertEqual(set(evidence["scenario"]), {"main.tf", "variables.tf", "outputs.tf", "versions.tf", ".terraform.lock.hcl"})
+
+    def test_a_run_without_the_scenario_writes_nothing(self):
+        self.p15.complete(ROOT, self.work / "mirror", self.work, self.work / "cover", ["deploy/artifactweave/terraform/oidc"])
+        self.assertFalse((self.work / "cover").exists())
+
+    def test_inventory_requires_the_pinned_resource(self):
+        self.p15.inventory(ROOT)
+        root = self.work / "root"
+        target = root / self.p15.SCENARIO
+        shutil.copytree(ROOT / self.p15.SCENARIO, target)
+        (root / "test/terraform").mkdir(parents=True)
+        shutil.copyfile(ROOT / "Makefile", root / "Makefile")
+        shutil.copyfile(ROOT / "test/terraform/run.sh", root / "test/terraform/run.sh")
+        self.p15.inventory(root)
+        main = target / "main.tf"
+        original = main.read_text()
+        main.write_text(original.replace('resource "artifactory_distribution_public_key" "indented"', 'resource "artifactory_dropped" "indented"'))
+        with self.assertRaises(AssertionError):
+            self.p15.inventory(root)
+        main.write_text(original)
+        run = root / "test/terraform/run.sh"
+        run.write_text(run.read_text().replace("apply_distribution_keys ;;", "true ;;"))
+        with self.assertRaises(AssertionError):
+            self.p15.inventory(root)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -97,6 +97,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases"
+	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/retention"
 	retentionhttp "github.com/weaveplatform/artifactweave/internal/retention/adapters/http"
 )
@@ -236,6 +238,10 @@ type RouterConfig struct {
 	// Federation owns single-replication configuration. Direct router assembly
 	// binds it over Store and Access when nil, matching runtime assembly.
 	Federation *federation.Module
+	// Releases serves the Distribution operations and the Artifactory
+	// release bundle operations. Nil, as in a router built for routing
+	// alone, leaves every one of them answering 501.
+	Releases *releases.Module
 	// PeerRemote is the signed peer client pairing calls other instances
 	// through (decision 0021); nil refuses a redeem or an unpair with 500.
 	PeerRemote pairing.Remote
@@ -397,7 +403,7 @@ func withAccess(cfg RouterConfig) RouterConfig {
 func accessUnset(a accessapi.API) bool {
 	return a.Authenticator == nil && a.Authorizer == nil && a.Tokens == nil && a.TokenKeys == nil &&
 		a.NativeLogin == nil &&
-		a.Keys == nil && a.Identity == nil && a.Restrictions == nil &&
+		a.Keys == nil && a.TrustedKeys == nil && a.Identity == nil && a.Restrictions == nil &&
 		a.Projects == nil && a.Grants == nil && a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil &&
 		a.Security == nil && a.IdentityApplier == nil
@@ -732,6 +738,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 	}
 	federatedOps, repoServer := federatedAPIs(cfg)
+	distributionOps, releaseBundleOps := releasesAPIs(cfg)
 	serviceTrust, pairServer, statusServer := pairingAPIs(cfg)
 	logger := cfg.Logger
 	if logger == nil {
@@ -961,6 +968,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				PackagePoliciesAPI: &cleanupOps,
 				ReplicationAPI:     &replicationOps,
 				FederatedAPI:       &federatedOps,
+				ReleaseBundlesAPI:  releaseBundleOps,
 			}, append(keyed.artifactory(), vcshttp.KeepRequest), strictOpts),
 			artgen.ChiServerOptions{
 				BaseURL:          "/artifactory",
@@ -1002,7 +1010,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 		distributiongen.HandlerWithOptions(
 			distributiongen.NewStrictHandlerWithOptions(
-				distributionService{},
+				distributionService{DistributionAPI: distributionOps},
 				keyed.distribution(),
 				distributionOpts,
 			),
@@ -1201,6 +1209,7 @@ func newDetailOptions() detailOptions {
 			[]func(*http.Request) bool{
 				artifactshttp.KeepsRepositoryBody,
 				artifactshttp.KeepsBuildBody,
+				releaseshttp.KeepsSettingsBody,
 				idempotency.Keyed,
 			},
 			access.RawBody...,
@@ -1536,8 +1545,9 @@ type artifactoryStubs struct{ artgen.UnimplementedStrict }
 
 // artifactoryServer is the artifactory spec's strict server: the access
 // module's security operations, the system operations, the artifacts
-// module's operations, and those of each ecosystem that owns some (VCS,
-// npm, Docker, Debian, CRAN and RPM). Every artifacts and ecosystem partial
+// module's operations, those of each ecosystem that owns some (VCS, npm,
+// Docker, Debian, CRAN and RPM), and the releases module's release bundle
+// operations. Every artifacts and ecosystem partial
 // embeds the same item kit, whose methods sit at depth 2 beside the stubs
 // and are named after no operation.
 type artifactoryServer struct {
@@ -1553,6 +1563,7 @@ type artifactoryServer struct {
 	*retentionhttp.PackagePoliciesAPI
 	*federationhttp.ReplicationAPI
 	*federationhttp.FederatedAPI
+	*releaseshttp.ReleaseBundlesAPI
 	artifactoryStubs
 }
 
@@ -1592,12 +1603,32 @@ type eventService struct {
 	eventStubs
 }
 
+// releasesAPIs returns the releases module's partials, or, without the module,
+// empty ones whose operations answer 501.
+func releasesAPIs(cfg RouterConfig) (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI) {
+	if cfg.Releases == nil {
+		return &releaseshttp.DistributionAPI{}, &releaseshttp.ReleaseBundlesAPI{}
+	}
+	return cfg.Releases.HTTP()
+}
+
+// distributionStubs keeps the generated 501 for the Distribution operations
+// the releases module does not serve yet; its extra depth lets
+// DistributionAPI's handlers win promotion.
+type distributionStubs struct {
+	distributiongen.UnimplementedStrict
+}
+
+// distributionService is /distribution: the releases module's operations
+// over the stubs.
+type distributionService struct {
+	*releaseshttp.DistributionAPI
+	distributionStubs
+}
+
 // The services brought into scope in P1b (research 16) start with every
 // operation stubbed; their phases replace the stubs.
 type (
-	distributionService struct {
-		distributiongen.UnimplementedStrict
-	}
 	workerService struct{ workergen.UnimplementedStrict }
 	// peerService is the peer API's server (decision 0021); its P13
 	// tickets replace the stubs. pair serves /pair (PEER-02); streams the

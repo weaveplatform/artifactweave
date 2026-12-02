@@ -6,11 +6,14 @@ import "strings"
 // (acceptance-peers): the scenarios and their harness, the federation
 // module and its server suite, and the access module, whose identity feed,
 // token keys and apply contract the Access Federation scenarios carry
-// across instances (P14 QUA-01). Each is shared or unmapped for the format
+// across instances (P14 QUA-01), and the releases module, whose
+// distribution runs from a source to its edges (P15). Each is shared or unmapped for the format
 // selector, so a change
 // under them also selects full today; the rule keeps the lane routed if a
 // narrower profile ever takes them.
-var peerRoots = []string{"test/peers/", "internal/federation/", "test/server/federation/", "internal/access/"}
+var peerRoots = []string{
+	"test/peers/", "internal/federation/", "test/server/federation/", "internal/access/", "internal/releases/",
+}
 
 // peersLane reports whether the run selects acceptance-peers: every full
 // run, and any other code run that changes a peer root. A documentation run
@@ -35,7 +38,7 @@ func (p plan) peersReason() string {
 	case p.profile == "full":
 		return "full qualification"
 	case p.peersLane():
-		return "multi-instance harness, federation or access module changed"
+		return "multi-instance harness, federation, access or releases module changed"
 	default:
 		return "no multi-instance input changed"
 	}

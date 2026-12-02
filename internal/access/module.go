@@ -88,6 +88,7 @@ func New(d Deps) (*Module, error) {
 			Authorizer:      authorizer{st: d.Store, repositories: d.ProjectRepositories, authenticator: d.Authenticator},
 			Tokens:          TokensOf(d.Store, d.Tokens),
 			Keys:            KeysOf(d.Store),
+			TrustedKeys:     TrustedKeysOf(d.Store),
 			Identity:        identity{st: d.Store},
 			Restrictions:    RestrictionsOf(d.Store),
 			Projects:        ProjectsOf(d.Store),
@@ -146,6 +147,13 @@ func (m *Module) API() accessapi.API { return m.api }
 // before any module exists, such as bootstrap and reseal. The errors are the
 // store's, unwrapped.
 func KeysOf(st port.Store) accessapi.Keys { return keys{st: st} }
+
+// TrustedKeysOf returns the TrustedKeys binding over st alone, for code that
+// holds a store before any module exists. The errors are the service's,
+// unwrapped.
+func TrustedKeysOf(st port.Store) accessapi.TrustedKeys {
+	return trustedKeys{st: st}
+}
 
 // ProjectsOf returns the Projects binding over st alone, for code that holds
 // a store before any module exists. The errors are the store's, unwrapped.

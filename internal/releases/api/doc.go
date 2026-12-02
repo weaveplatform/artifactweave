@@ -1,4 +1,4 @@
-// Package api will be the releases module's published interface: bundles,
+// Package api is the releases module's published interface: bundles,
 // lifecycle, distribution and the module's events.
 //
 // # Role
@@ -8,12 +8,15 @@
 //
 // # Inputs
 //
-// None yet. An api package declares contracts; its callers are other modules
+// None. An api package declares contracts; its callers are other modules
 // and the gateways.
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 350): releases.go with the Bundles,
+//   - API, the struct of contracts releases.Module.API returns. It holds
+//     none yet; each P15 ticket that needs a contract adds it here.
+//
+// Planned (target layout, line 350): releases.go with the Bundles,
 // Lifecycle and Distribution contracts, and events.go with BundleCreated,
 // Promoted and Distributed.
 //
@@ -31,10 +34,10 @@
 //   - Decision 0023:
 //     docs/research/decisions/0023-release-bundles-and-distribution.md.
 //   - Decision 0044:
-//     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//     docs/research/decisions/0044-modular-monolith-migration.md.
 //
 // # Status
 //
-// Placeholder: implemented by P15, P24.
+// P15: the API struct (RB-01). Its contracts are implemented by later P15
+// tickets and P24.
 package api

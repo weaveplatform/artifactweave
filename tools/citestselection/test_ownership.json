@@ -50,6 +50,7 @@
     "internal/configuration/adapters/http": "shared",
     "internal/federation/adapters/http": "shared",
     "internal/notifications/adapters/http": "shared",
+    "internal/releases/adapters/http": "shared",
     "internal/retention/adapters/http": "shared",
     "test/server/access": "shared",
     "test/server/artifacts": "shared",
@@ -103,7 +104,8 @@
       "project_wire_test.go",
       "roles_internal_test.go",
       "securityconfig_internal_test.go",
-      "tokens_internal_test.go"
+      "tokens_internal_test.go",
+      "trustedkeys_internal_test.go"
     ],
     "internal/app": [
       "access_api_test.go",
@@ -119,6 +121,7 @@
       "bootstrap_test.go",
       "builds_status_test.go",
       "cleanup_policies_test.go",
+      "distribution_test.go",
       "docker_list_errors_test.go",
       "error_profiles_p8_test.go",
       "federated_binaries_status_test.go",
@@ -190,6 +193,7 @@
       "stub_test.go",
       "tokens_fixture_test.go",
       "tokens_status_test.go",
+      "trustedkeys_routes_test.go",
       "vcs_tables_test.go",
       "webhooks_matrix_test.go",
       "webhooks_status_test.go",
@@ -294,6 +298,10 @@
       "handlers_test.go",
       "subscriptions_test.go"
     ],
+    "internal/releases/adapters/http": [
+      "distribution_test.go",
+      "errors_test.go"
+    ],
     "internal/retention/adapters/http": [
       "idempotency_test.go",
       "policies_test.go",
@@ -350,6 +358,7 @@
       "builds_routes_test.go",
       "builds_test.go",
       "builds_upload_test.go",
+      "bundle_queries_sql_test.go",
       "cache_maintenance_test.go",
       "checksum_files_test.go",
       "download_answers_test.go",

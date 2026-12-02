@@ -218,6 +218,12 @@ for every field of that domain, such as `artifact.module.build.name`,
   0 removes the cap. When the cap trims results, `range.notification` carries the
   documented text: "AQL query reached the search hard limit, results are trimmed. Please
   address configurable limit."
+- **Release bundle queries.** A release bundle's `items.find` query
+  ([0023](0023-release-bundles-and-distribution.md)) runs through the same find path as
+  this endpoint, as its author: the same parser, repositories, restrictions, scan factor,
+  read and pattern filter, cap and timeout. Only the cap differs: a query selecting more
+  rows than `search.aql.max_results` fails rather than being trimmed, because a bundle
+  must hold exactly what its query selects **[I]**.
 - **Restrictions on non-admins.**
   - Without a scoped token, a non-admin may query only `items`, and must include `repo`,
     `path` and `name`.
