@@ -921,7 +921,13 @@ column release_bundles.signing_key_alias text NOT NULL DEFAULT ''::text
 column release_bundles.signature bytea
 column release_bundles.notes text
 column release_bundles.spec text
+column release_bundles.manifest_sha256 text NOT NULL DEFAULT ''::text
+column release_bundles.manifest_jws text NOT NULL DEFAULT ''::text
+column release_bundles.distributed_by text NOT NULL DEFAULT ''::text
+column release_bundles.archived boolean NOT NULL DEFAULT false
+column release_bundles.source_artifactory_id text NOT NULL DEFAULT ''::text
 constraint release_bundles.release_bundles_pkey PRIMARY KEY (name, version)
+index release_bundles.release_bundles_created CREATE INDEX release_bundles_created ON release_bundles USING btree (name, created_at)
 index release_bundles.release_bundles_pkey CREATE UNIQUE INDEX release_bundles_pkey ON release_bundles USING btree (name, version)
 index release_bundles.release_bundles_project CREATE INDEX release_bundles_project ON release_bundles USING btree (project_key, name, version)
 table remote_cache
