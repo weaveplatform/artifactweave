@@ -104,3 +104,51 @@ func bundleRepository(c repo.Config) error {
 	}
 	return nil
 }
+
+// HoldBundle references content the blob store holds for an edge's staged
+// release bundle (artapi.BundleItems.Hold), in ctx's transaction or one of
+// its own. Content the index records keeps the recorded checksums, as a
+// federated member's change does (federatedChecksums); other content is
+// recorded with c's, whose SHA-256 the peer engine verified as it stored
+// the content. Errors: kernel.ErrInvalid wrapped with ErrNoBlob when the
+// blob store does not hold the content, or with ErrBadChecksum when c has
+// no SHA-256 or the index records another size; ErrCollected, wrapped,
+// while garbage collection removes it.
+func (s *Service) HoldBundle(ctx context.Context, c kernel.Checksums, size int64) error {
+	if strings.TrimSpace(c.SHA256) == "" {
+		return fmt.Errorf("%w: %w: held content needs its SHA-256", kernel.ErrInvalid, ErrBadChecksum)
+	}
+	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
+		b, err := s.Store.Blobs().Find(ctx, kernel.Checksums{SHA256: c.SHA256})
+		switch {
+		case err == nil:
+			if b.Size != size {
+				return fmt.Errorf("%w: %w: content %s has %d bytes, not %d",
+					kernel.ErrInvalid, ErrBadChecksum, c.SHA256, b.Size, size)
+			}
+			c = b.Checksums
+		case errors.Is(err, kernel.ErrNotFound):
+			// Unindexed content is what the peer engine fetched: the row
+			// Ref creates must never name content the blob store lacks.
+			ok, err := s.Blobs.Exists(ctx, c.SHA256)
+			if err != nil {
+				return fmt.Errorf("item: blob exists: %w", err)
+			}
+			if !ok {
+				return fmt.Errorf("%w: %w: %s", kernel.ErrInvalid, ErrNoBlob, c.SHA256)
+			}
+		default:
+			return fmt.Errorf("item: find blob %s: %w", c.SHA256, err)
+		}
+		return s.reference(ctx, c, size, s.now())
+	})
+}
+
+// ReleaseBundle drops one reference HoldBundle took on sha256, in ctx's
+// transaction or a statement of its own.
+func (s *Service) ReleaseBundle(ctx context.Context, sha256 string) error {
+	if _, err := s.Store.Blobs().Unref(ctx, sha256, 1); err != nil {
+		return fmt.Errorf("item: release held content %s: %w", sha256, err)
+	}
+	return nil
+}

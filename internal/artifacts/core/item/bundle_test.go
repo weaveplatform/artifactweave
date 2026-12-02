@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -13,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 )
 
 // markedOnly is a format that admits only bundle writes, as releasebundles
@@ -221,5 +223,89 @@ func TestUnitBundleWritesRollBack(t *testing.T) {
 	}
 	if _, ok := w.get(w.loc, "r/a.txt"); !ok {
 		t.Fatal("a rolled-back delete removed the file")
+	}
+}
+
+// HoldBundle indexes content the blob store holds but the index does not,
+// with the checksums given, so PutBundle finds it; content the index holds
+// keeps its own checksums. Each hold is a reference ReleaseBundle drops.
+// Content the blob store lacks, another size and a missing SHA-256 are
+// refused, and content garbage collection is removing is not held.
+func TestUnitHoldBundle(t *testing.T) {
+	ctx := t.Context()
+	w, _, _, held := bundleWorld(t)
+	fetched := sums("fetched")
+	up, err := w.svc.Blobs.BeginUpload(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := up.Append(ctx, strings.NewReader("fetched")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := up.Commit(ctx, blob.Digests{SHA256: fetched.SHA256}); err != nil {
+		t.Fatal(err)
+	}
+	given := kernel.Checksums{SHA256: fetched.SHA256, SHA1: fetched.SHA1, MD5: fetched.MD5}
+	if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: "f.txt", SHA256: fetched.SHA256}); !errors.Is(err, ErrNoBlob) {
+		t.Fatalf("a put of unindexed content: %v", err)
+	}
+	if err := w.svc.HoldBundle(ctx, given, 7); err != nil {
+		t.Fatal(err)
+	}
+	b, err := w.db.Blobs().Get(ctx, fetched.SHA256)
+	if err != nil || b.Refs != 1 || b.Checksums.SHA1 != fetched.SHA1 || b.Size != 7 {
+		t.Fatalf("held row %+v %v", b, err)
+	}
+	if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: "f.txt", SHA256: fetched.SHA256}); err != nil {
+		t.Fatalf("a put of held content: %v", err)
+	}
+	if err := w.svc.ReleaseBundle(ctx, fetched.SHA256); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := w.db.Blobs().Get(ctx, fetched.SHA256); b.Refs != 1 {
+		t.Fatalf("after the release the file alone refers to it: %d", b.Refs)
+	}
+	// Indexed content keeps its checksums whatever the source sent.
+	lying := kernel.Checksums{SHA256: held.Actual.SHA256, SHA1: "not-the-sha1"}
+	if err := w.svc.HoldBundle(ctx, lying, held.Size); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := w.db.Blobs().Get(ctx, held.Actual.SHA256); b.Checksums.SHA1 != held.Actual.SHA1 {
+		t.Fatalf("recorded SHA-1 %q", b.Checksums.SHA1)
+	}
+	for name, c := range map[string]struct {
+		sums kernel.Checksums
+		size int64
+		want []error
+	}{
+		"absent":     {sums("absent"), 6, []error{kernel.ErrInvalid, ErrNoBlob}},
+		"other size": {held.Actual, held.Size + 1, []error{kernel.ErrInvalid, ErrBadChecksum}},
+		"no SHA-256": {kernel.Checksums{}, 1, []error{kernel.ErrInvalid, ErrBadChecksum}},
+	} {
+		err := w.svc.HoldBundle(ctx, c.sums, c.size)
+		for _, want := range c.want {
+			if !errors.Is(err, want) {
+				t.Errorf("%s: %v, want %v", name, err, want)
+			}
+		}
+	}
+	// Content being collected cannot be held: a retry after the engine
+	// fetches it again succeeds.
+	gone := sums("gone")
+	up, err = w.svc.Blobs.BeginUpload(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := up.Append(ctx, strings.NewReader("gone")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := up.Commit(ctx, blob.Digests{SHA256: gone.SHA256}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.db.Blobs().MarkDeleting(ctx, blob.Blob{Checksums: gone, Size: 4}, at); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.HoldBundle(ctx, gone, 4); !errors.Is(err, ErrCollected) {
+		t.Fatalf("hold of content being collected: %v", err)
 	}
 }

@@ -264,6 +264,24 @@ retries for ever. A work item per job ([0033](0033-persistent-work-queue.md)) gi
 job and the edge discards what it staged. A remote delete is a stream of the same kind
 whose entries name the version to remove.
 
+**Receipt as built (DIST-03).** The edge's applier stages by origin and stream, and each
+staged artifact takes a blob index reference (`BundleItems.Hold`) once its blob is in, so
+garbage collection keeps it and placement finds it by checksum; clearing a job drops the
+references. Completion does not run inside the engine's apply: the stores have no
+savepoints and a failed PostgreSQL statement aborts its transaction, so a refused placement
+there would stop the stream instead of reporting `Failed`. Once the manifest, the
+`complete` entry and every blob are in, the applier enqueues a `releases.receive-bundle`
+work item, whose run verifies (signature, the manifest's SHA-256, each artifact's
+checksums and properties against the manifest, the count), places and records the version
+(origin received, signed, created at receipt) in one transaction. A refusal rolls that back
+and a second transaction records `Failed` with its general error and file errors; a store
+fault retries, and the last attempt records `Failed` **[I]**. The receipt is stored by
+origin and stream, and its status entry is appended to the stream through
+`releases/api.DistributionTransport` once the transport is bound (DIST-04). A version the
+edge already holds with the same manifest digest completes again without change; any
+other existing version is refused **[I]**. Missing repositories are created local, of the
+first artifact's package type **[I]**.
+
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are
 specified for parity and answer 501 in the Distribution envelope. P24

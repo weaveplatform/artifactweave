@@ -254,14 +254,15 @@ func OpenRuntime(
 	// The formats' derived work runs through the artifacts module's item
 	// service, with the format settings the server writes with, and its
 	// kinds must be known before Run leases.
-	if err := art.RegisterWork(ctx); err != nil {
-		return nil, errors.Join(err, st.Close())
-	}
-	if err := mods.events.RegisterWork(ctx); err != nil {
-		return nil, errors.Join(err, st.Close())
-	}
-	if err := mods.retention.RegisterWork(queue); err != nil {
-		return nil, errors.Join(err, st.Close())
+	for _, register := range []func() error{
+		func() error { return art.RegisterWork(ctx) },
+		func() error { return mods.events.RegisterWork(ctx) },
+		func() error { return mods.retention.RegisterWork(queue) },
+		func() error { return mods.releases.RegisterWork(queue) },
+	} {
+		if err := register(); err != nil {
+			return nil, errors.Join(err, st.Close())
+		}
 	}
 	scheduler := &schedule.Service{Store: st}
 	scheduleHandlers := mods.retention.ScheduleHandlers()

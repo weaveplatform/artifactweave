@@ -8,8 +8,10 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
@@ -44,6 +46,18 @@ type Deps struct {
 	// TrustedKeys verifies bundle signatures (signing.Verifier) for an
 	// edge's distribution and an import.
 	TrustedKeys accessapi.TrustedKeys
+	// Repositories, BundleItems and Work receive distributed versions on
+	// an edge: the target repositories, the held content and its
+	// placement, and the queue the completion of a received job runs on
+	// (RegisterWork registers its handler). Without all three
+	// API().Distribution is nil.
+	Repositories artifactsapi.Repositories
+	BundleItems  artifactsapi.BundleItems
+	Work         *work.Queue
+	// Transport carries an edge's status entries back to the source;
+	// without it (until DIST-04 binds one) the outcome is recorded and
+	// read through DistributionApplier.Outcome alone.
+	Transport releasesapi.DistributionTransport
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
@@ -74,7 +88,46 @@ func New(d Deps) (*Module, error) {
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Module{deps: d}, nil
+	m := &Module{deps: d}
+	if r := m.receiver(); r != nil {
+		m.api.Distribution = r
+	}
+	return m, nil
+}
+
+// receiver is the edge's receive service, nil without what it needs.
+func (m *Module) receiver() *distribution.Receiver {
+	if m.deps.Repositories == nil || m.deps.BundleItems == nil || m.deps.Work == nil {
+		return nil
+	}
+	r := &distribution.Receiver{
+		Store: m.deps.Store, Items: m.deps.BundleItems, Repositories: m.deps.Repositories,
+		Work: m.deps.Work, Transport: m.deps.Transport, Log: m.deps.Log,
+	}
+	// Set only when present: a nil TrustedKeys in the Verifier field would
+	// pass signing.Check's nil test and fail on first use.
+	if m.deps.TrustedKeys != nil {
+		r.Keys = m.deps.TrustedKeys
+	}
+	return r
+}
+
+// RegisterWork registers the completion of received distribution jobs
+// (distribution.ReceiveKind) before the application starts the queue. It
+// leases no work and starts no goroutine; a module that cannot receive
+// registers nothing.
+func (m *Module) RegisterWork(queue *work.Queue) error {
+	r := m.receiver()
+	if r == nil {
+		return nil
+	}
+	if queue == nil {
+		return fmt.Errorf("release bundle receiving needs a work queue: %w", kernel.ErrStore)
+	}
+	if err := queue.Handle(distribution.ReceiveKind, r.Run); err != nil {
+		return fmt.Errorf("register release bundle receiving: %w", err)
+	}
+	return nil
 }
 
 // API returns the module's published contracts.

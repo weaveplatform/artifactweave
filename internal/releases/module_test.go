@@ -11,6 +11,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
@@ -130,6 +132,67 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	}
 	if m.Verifier() != access.TrustedKeys {
 		t.Fatal("verifier is not access's trusted keys")
+	}
+}
+
+// TestUnitModuleReceives: the module receives distributed versions only
+// with the artifacts module's Repositories and BundleItems and the work
+// queue; then API().Distribution is bound and RegisterWork registers the
+// completion's handler, once. Without them nothing is bound or registered.
+func TestUnitModuleReceives(t *testing.T) {
+	db := inmem.New()
+	queue, err := work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := New(Deps{Store: db})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.API().Distribution != nil {
+		t.Fatal("receiving bound without its dependencies")
+	}
+	if err := m.RegisterWork(nil); err != nil {
+		t.Fatalf("RegisterWork of a module that cannot receive = %v", err)
+	}
+	access := accesstest.New(t).API()
+	deps := Deps{
+		Store: db, Repositories: struct{ artifactsapi.Repositories }{}, BundleItems: struct{ artifactsapi.BundleItems }{},
+		Work: queue, TrustedKeys: access.TrustedKeys,
+	}
+	m, err = New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, ok := m.API().Distribution.(*distribution.Receiver)
+	if !ok || r.Keys == nil || r.Store != db {
+		t.Fatalf("Distribution = %#v", m.API().Distribution)
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := queue.RunDue(t.Context(), distribution.ReceiveKind); err != nil || n != 0 {
+		t.Fatalf("RunDue = %d, %v", n, err)
+	}
+	if err := m.RegisterWork(queue); err == nil {
+		t.Fatal("a second registration went through")
+	}
+	deps.TrustedKeys = nil
+	m, err = New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := m.API().Distribution.(*distribution.Receiver); r.Keys != nil {
+		t.Fatal("a receiver without trusted keys has a verifier")
+	}
+	deps.Work = nil
+	m, _ = New(deps)
+	if m.API().Distribution != nil {
+		t.Fatal("receiving bound without the queue")
+	}
+	m.deps.Work = queue
+	if err := m.RegisterWork(nil); err == nil {
+		t.Fatal("RegisterWork without a queue went through")
 	}
 }
 

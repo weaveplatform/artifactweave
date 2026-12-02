@@ -20,17 +20,21 @@
 //
 // # Invariants
 //
-//   - The stream's versions only grow. A schema change is a new file with the
-//     next version: a database records the versions it has applied and never
-//     runs one again, so a change to an applied file never reaches it.
+//   - A schema change is a new file: a database records the versions it has
+//     applied and never runs one again, so a change to an applied file never
+//     reaches it. A change takes the next version, or one reserved for it
+//     below the highest: the migrator applies every version a database has
+//     not recorded, in order, so 0003 (reserved for DIST-03) reaches a
+//     database that already applied 0005.
 //   - The baselines of the eight streams, applied in the canonical module
 //     order, reproduce the committed schema goldens byte for byte
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 8 tables, which no other stream creates or references:
-//     release_bundles, bundle_artifacts, bundle_audits, bundle_exports,
-//     bundle_keeps, bundle_retention_config, distribution_jobs and
+//   - The stream owns 11 tables, which no other stream creates or
+//     references: release_bundles, bundle_artifacts, bundle_audits,
+//     bundle_exports, bundle_keeps, bundle_receipts, bundle_retention_config,
+//     bundle_staged_artifacts, bundle_staged_manifests, distribution_jobs and
 //     distribution_trackers.
 //
 // # References
@@ -51,7 +55,9 @@
 //
 // # Status
 //
-// Implemented P9d: the baseline (issue 994).
+// Implemented P9d: the baseline (issue 994). P15: 0002 bundle versions
+// (RB-03), 0005 bundle retention (RET-01) and 0003 bundle receipts, the
+// edge's staging and receipts (DIST-03, #2095).
 //
 // # Testing
 //
