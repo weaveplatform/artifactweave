@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -115,5 +116,55 @@ func TestAccSearchAQLReleaseDomains(t *testing.T) {
 	if code, _ := compactAQL(t, broken, admin, `releases.find().include("release_artifact.item")`); code !=
 		http.StatusInternalServerError {
 		t.Errorf("a failing repository read while nesting: %d", code)
+	}
+}
+
+// TestAccSearchAQLItemsReachReleases: an administrator's items query may
+// name the release artifacts at an item's path and their version, in its
+// criteria and its include; anyone else gets the release domains' 403; a
+// server without the reader, and a transitive query, keep the 400 such a
+// query had before; criteria past the binding's bound answer 400.
+func TestAccSearchAQLItemsReachReleases(t *testing.T) {
+	h, _ := buildsAQLWorld(t, func(c *Config) { c.Releases = releaseRows{} })
+	admin, dev := basic("admin", "pw"), basic("dev", "pw")
+	code, body := compactAQL(t, h, admin, `items.find({"release_artifact.release.type":"TARGET"}).`+
+		`include("repo","name","release_artifact.path","release_artifact.release.version")`)
+	if want := `{"results":[{"repo":"libs-local","name":"app.jar","releaseBundleFiles":[` +
+		`{"release_artifact.repo_path":"libs-local/app.jar","releaseBundles":[{"release.version":"1"}]}]}],` +
+		`"range":{"start_pos":0,"end_pos":1,"total":1}}`; code != http.StatusOK || body != want {
+		t.Fatalf("items reaching releases: %d\n got %s\nwant %s", code, body, want)
+	}
+	if code, body := compactAQL(t, h, admin, `items.find({"release_artifact.release.name":"none"})`); code != http.StatusOK ||
+		body != `{"results":[],"range":{"start_pos":0,"end_pos":0,"total":0}}` {
+		t.Errorf("no version: %d %s", code, body)
+	}
+	const before = `field \"release_artifact.release.name\" (a domain items do not relate to)`
+	if code, body := compactAQL(t, h, dev, `items.find({"release_artifact.release.name":"app"})`); code != http.StatusForbidden ||
+		!strings.Contains(body, aqlReleasesRestricted) {
+		t.Errorf("non-admin: %d %s", code, body)
+	}
+	if code, body := compactAQL(t, h, admin, `items.find({"release_artifact.release.name":"app"}).transitive()`); code != http.StatusBadRequest ||
+		!strings.Contains(body, before) {
+		t.Errorf("transitive: %d %s", code, body)
+	}
+	var many []string
+	for i := range 65 {
+		many = append(many, `{"release_artifact.path":"p`+strconv.Itoa(i)+`"}`)
+	}
+	if code, body := compactAQL(t, h, admin, `items.find({"$or":[`+strings.Join(many, ",")+`]})`); code != http.StatusBadRequest ||
+		!strings.Contains(body, "more than 64 criteria on release rows") {
+		t.Errorf("too many criteria: %d %s", code, body)
+	}
+
+	none, _ := buildsAQLWorld(t)
+	for _, as := range []map[string]string{admin, dev} {
+		if code, body := compactAQL(t, none, as, `items.find({"release_artifact.release.name":"app"})`); code != http.StatusBadRequest ||
+			!strings.Contains(body, before) {
+			t.Errorf("without a reader: %d %s", code, body)
+		}
+	}
+	failing, _ := buildsAQLWorld(t, func(c *Config) { c.Releases = releaseRows{err: errors.New("boom")} })
+	if code, _ := compactAQL(t, failing, admin, `items.find({"release_artifact.release.name":"app"})`); code != http.StatusInternalServerError {
+		t.Errorf("a failing reader: %d", code)
 	}
 }

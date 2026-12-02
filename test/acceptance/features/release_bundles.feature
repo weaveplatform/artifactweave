@@ -126,6 +126,15 @@ Feature: Release bundle v1 versions
     And the JSON field "results" has 2 entries
     And the response body contains "release-bundles/app/3.0/prod/a.jar"
     And the response body contains "release-bundles/app/3.0/prod/b.jar"
+    # An items query reaches the release artifacts at its items' paths.
+    When I POST "/artifactory/api/search/aql" as admin with body:
+      """
+      items.find({"release_artifact.release.name":"app","release_artifact.release.version":"3.0"})
+      """
+    Then the response status is 200
+    And the JSON field "results" has 2 entries
+    And the JSON field "results.0.repo" equals "release-bundles"
+    And the JSON field "results.0.path" equals "app/3.0/prod"
     And the server answered no request with 500 since the last command
 
   # jf ds rbc --sign sets sign_immediately and reads the same header.

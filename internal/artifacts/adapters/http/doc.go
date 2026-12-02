@@ -132,7 +132,8 @@
 // parsing, the actions, virtual repositories, nesting and rendering, and
 // its answers did not change. P15 RB-08 (#2090) answers the releases and
 // release_artifacts domains for an administrator over Deps.Releases
-// (aql_releases.go).
+// (aql_releases.go), and binds an items query's criteria on them before
+// the find.
 //
 // # Testing
 //

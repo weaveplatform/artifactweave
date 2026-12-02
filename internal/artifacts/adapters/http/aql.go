@@ -97,6 +97,12 @@ func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 	if s.dispatchAlternateAQL(w, r, st, p, q) {
 		return
 	}
+	if q.ReachesReleases() {
+		if err := s.releasePathsAllowed(p, q); err != nil {
+			httpkit.WriteErr(w, r, err)
+			return
+		}
+	}
 	f := search.AQLFind{
 		Store: st, Principal: p, Authorizer: s.cfg.Access.Authorizer,
 		MaxResults: s.cfg.AQL.MaxResults, ScanFactor: scanFactor(r, s.cfg.AQL.ScanFactor),
@@ -115,7 +121,12 @@ func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 		dbctx, stop = context.WithTimeout(dbctx, timeout)
 		defer stop()
 	}
-	found, err := f.Find(ctx, dbctx, q, configs)
+	run, releases, err := s.bindReleases(dbctx, st, q, f.Now)
+	if err != nil {
+		httpkit.WriteErr(w, r, s.aqlFailure(ctx, dbctx.Err(), timeout, "aql release search", err))
+		return
+	}
+	found, err := f.Find(ctx, dbctx, run, configs)
 	if err != nil {
 		httpkit.WriteErr(w, r, s.findFailure(ctx, dbctx.Err(), timeout, err))
 		return
@@ -134,6 +145,7 @@ func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 	if q.Relates() {
 		n, err := nesting(ctx, s.cfg.Access.Authorizer, p, configs, f.Now)
 		if err == nil {
+			n.Releases = releases
 			related, err = q.Nest(dbctx, aql.AQLSource(st.Builds(), st.Items()), n, hits)
 		}
 		if err != nil {
@@ -341,6 +353,12 @@ func (s ArtifactoryAPI) dispatchAlternateAQL(
 	q *aql.Query,
 ) bool {
 	if q.Transitive {
+		if q.ReachesReleases() {
+			// A remote's upstream holds no release row of this instance's,
+			// so a transitive query keeps the refusal it had.
+			httpkit.WriteErr(w, r, apierror.New(http.StatusBadRequest, search.AQLMessage(q.ReleasePathError())))
+			return true
+		}
 		s.searchTransitiveAQL(w, r, st, p, q)
 		return true
 	}

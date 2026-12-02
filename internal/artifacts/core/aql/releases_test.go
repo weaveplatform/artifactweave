@@ -190,8 +190,11 @@ func TestUnitReleaseDomainsParseErrors(t *testing.T) {
 		`releases.find().include("@k")`:                                 ErrUnsupported,
 		`releases.find().sort({"$asc":["path"]})`:                       ErrUnsupported,
 		`releases.find().include("name").sort({"$asc":["version"]})`:    ErrInvalid,
-		`items.find({"release_artifact.path":"a"})`:                     ErrUnsupported,
-		`items.find().include("release_artifact.path")`:                 ErrUnsupported,
+		`items.find({"artifact.item.release_artifact.path":"a"})`:       ErrSyntax,
+		`items.find({"release_artifact.item.name":"a"})`:                ErrSyntax,
+		`items.find({"release_artifact.release.release_artifact.p":1})`: ErrSyntax,
+		`items.find().include("release_artifact.item.name")`:            ErrUnsupported,
+		`items.find({"release_artifact.@k":"a"})`:                       ErrSyntax,
 		`builds.find({"module.artifact.item.release_artifact.path":1})`: ErrSyntax,
 	} {
 		if _, err := Parse(src); !errors.Is(err, want) {

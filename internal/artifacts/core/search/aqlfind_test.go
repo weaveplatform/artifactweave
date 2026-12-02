@@ -154,7 +154,13 @@ func TestUnitBundleQueryRefused(t *testing.T) {
 			t.Errorf("%s: %v, want %q", query, err, msg)
 		}
 	}
-	_, err := b.Files(ctx, `items.find(`)
+	// Release rows are not read for a bundle: the parse error an items
+	// query naming them had before #2090.
+	_, err := b.Files(ctx, `items.find({"release_artifact.release.name":"app"})`)
+	if want := `aql: unsupported: field "release_artifact.release.name" (a domain items do not relate to)`; !errors.Is(err, kernel.ErrInvalid) || err.Error() != want {
+		t.Errorf("release criteria: %v, want %q", err, want)
+	}
+	_, err = b.Files(ctx, `items.find(`)
 	_, parse := aql.Parse(`items.find(`)
 	if !errors.Is(err, kernel.ErrInvalid) || err.Error() != parse.Error() {
 		t.Errorf("malformed: %v, want %v", err, parse)

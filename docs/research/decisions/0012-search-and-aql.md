@@ -70,8 +70,22 @@ compiler to SQL per dialect.
     artifact to its version (`release`) and to the item at its path (`item`), and from
     that item back to the artifacts at its path, as 6.20's `AqlTableGraph` links
     `artifact_bundles`, `bundle_files` and `nodes`. An item reached that way steps no
-    further. An items query reaches no release row: its relation paths keep the build
-    domains, and `release_artifact` there answers the same 400 as before.
+    further.
+  - An items query reaches the release artifacts at an item's path and their version,
+    `release_artifact.<field>` and `release_artifact.release.<field>`, in its criteria
+    and its include, as the 7.x architecture diagram links Item and Release Artifact
+    ([artifactory-query-language](https://docs.jfrog.com/artifactory/docs/artifactory-query-language.md),
+    "AQL Architecture"). Only the found item steps there: a build path reaches no release
+    row, and a release path steps no further. The item store's SQL cannot join the release
+    rows, so the server reads them first and rewrites the query's criteria on them into
+    criteria on the items (`aql.Query.BindReleases`): an item matches when the criteria hold
+    with no release artifact, or when it is at the path of one on which they hold. That is
+    the outer-join rule of every relation path, since AQL criteria are `$and` and `$or` of
+    comparisons and none holds on the null row. Build-path criteria stay beside them in one
+    join. Such a query is an administrator's (the 403 above); a server without the release
+    reader, a transitive query and a release bundle's query keep the 400 an items query
+    naming `release_artifact` had before. More than 64 release comparisons, or more than
+    10000 release artifact paths to bind, answer 400.
   - Rows render as builds rows do, `release.<field>` in alphabetical order with every
     field a default, except that a release artifact's `path` renders as
     `release_artifact.repo_path` and nested rows group under `releaseBundles` and
@@ -744,7 +758,10 @@ live Artifactory ([#216](https://github.com/weaveplatform/artifactweave/issues/2
   tests for the administrator gate, the 400s and the cap, storetest-backed tests of
   `releases.BundlesOf` on SQLite and PostgreSQL, an `internal/app` test that queries a
   version created and signed through the version service, and an acceptance scenario
-  that queries a version `jf ds rbc --sign` created.
+  that queries a version `jf ds rbc --sign` created; `internal/artifacts/core/aql`
+  tests of `BindReleases` (each comparison's answers, the null row, build paths beside,
+  the Or tree and both dialects' compilation) and server, `internal/app` and acceptance
+  cases of an items query that reaches them.
 - Parser tests for the criteria list, the relative-time units and `item.infos`; server
   tests for the 408 on either timeout, the length message and the nested rows a
   non-admin sees.

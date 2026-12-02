@@ -567,9 +567,17 @@ artifactweave does for each.
   6.20's names and keys, `status` as the Artifactory bundle view's (`IN_PROGRESS` rather
   than 6.20's `INPROGRESS`), `keep` as 1 or 0, `source_service_id` only for a received
   version, and a release artifact's `path` as where this instance holds it (a source
-  version's stored copy); an item reached from a release artifact steps no further, and an
-  items query reaches no release row. Only an administrator may query the domains (403
-  otherwise), and they are evaluated in memory with the result cap on what is returned.
+  version's stored copy); an item reached from a release artifact steps no further. Only
+  an administrator may query the domains (403 otherwise), and they are evaluated in memory
+  with the result cap on what is returned.
+- **[D] Items reach release artifacts.** The AQL architecture diagram
+  (`artifactory-query-language`, "AQL Architecture", "Supported from Version 6.0") links
+  Item and Release Artifact both ways, and Release Artifact and Release. [I] artifactweave
+  serves `release_artifact.*` and `release_artifact.release.*` from an items query only
+  from the found item, not from an item a build path reaches; it refuses such a query from
+  a non-administrator with the release domains' 403, keeps the earlier 400 for a
+  transitive query and a release bundle's query, and refuses more than 64 release
+  comparisons or 10000 release artifact paths with 400.
 - **[I] Nested rows in 7.x.** How 7.x tells nested rows of one domain apart and orders
   them, and whether it nests runs and items a non-admin may not read, with their
   properties and statistics (§1.2).

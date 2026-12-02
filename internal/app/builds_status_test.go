@@ -228,6 +228,8 @@ func aqlStatusRows() []statusCase {
 		{aqlOp, path, "user", `releases.find()`, 403},
 		{aqlOp, path, "user", `release_artifacts.find()`, 403},
 		{aqlOp, path, "anonymous", `releases.find()`, 403},
+		{aqlOp, path, "admin", `items.find({"release_artifact.release.name":"st-none"})`, 200},
+		{aqlOp, path, "user", `items.find({"release_artifact.release.name":"st-none"})`, 403},
 	}
 }
 

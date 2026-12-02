@@ -101,3 +101,41 @@ func (s ArtifactoryAPI) nestReleases(
 	}
 	return q.NestReleases(ctx, c, n, hits) //nolint:wrapcheck // aqlFailure names it
 }
+
+// releasePathsAllowed refuses an items query that names a release domain
+// (aql.Query.ReachesReleases) as the release domains are refused: with the
+// text it had before items reached them when there is no reader, and with
+// the release domains' 403 for a caller other than an administrator.
+func (s ArtifactoryAPI) releasePathsAllowed(p kernel.Principal, q *aql.Query) error {
+	switch {
+	case s.cfg.Releases == nil:
+		return apierror.New(http.StatusBadRequest, search.AQLMessage(q.ReleasePathError()))
+	case !p.Admin:
+		return apierror.New(http.StatusForbidden, aqlReleasesRestricted)
+	}
+	return nil
+}
+
+// bindReleases is q ready for the item store: when q names a release
+// domain, the corpus of release rows it reaches is read and q's criteria
+// on them bound (aql.Query.BindReleases); the corpus is returned for the
+// nesting. A query that names none is returned as it is.
+func (s ArtifactoryAPI) bindReleases(
+	ctx context.Context,
+	st Store,
+	q *aql.Query,
+	now time.Time,
+) (*aql.Query, *aql.Corpus, error) {
+	if !q.ReachesReleases() {
+		return q, nil, nil
+	}
+	c, err := q.LoadReleases(ctx, s.cfg.Releases, st.Items())
+	if err != nil {
+		return nil, nil, err //nolint:wrapcheck // aqlFailure names it
+	}
+	bound, err := q.BindReleases(c, now)
+	if err != nil {
+		return nil, nil, err //nolint:wrapcheck // an ErrInvalid, which aqlFailure answers 400
+	}
+	return bound, c, nil
+}

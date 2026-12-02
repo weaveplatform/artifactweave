@@ -16,7 +16,8 @@ import (
 // queries it through POST /api/search/aql with the reader OpenRuntime's
 // module assembly gives the artifacts module: releases.find answers the
 // stored version, not an OPEN one, and release_artifacts.find its stored
-// copies with the items they are (#2090).
+// copies with the items they are, and an items query the release artifacts
+// at its items' paths (#2090).
 func TestAccReleaseBundleAQL(t *testing.T) {
 	const password = "rb-aql-password"
 	cfg := testConfig(t)
@@ -86,5 +87,17 @@ func TestAccReleaseBundleAQL(t *testing.T) {
 		`"range":{"start_pos":0,"end_pos":2,"total":2}}`
 	if got != want {
 		t.Fatalf("release_artifacts.find\n got %s\nwant %s", got, want)
+	}
+	// An items query reaches the release artifacts at an item's path: the
+	// stored copies, not their sources, which no artifact names.
+	got = call(http.MethodPost, aqlURL+"?compact=true",
+		`items.find({"release_artifact.release.name":"app"}).include("repo","path","name","release_artifact.release.version")`,
+		http.StatusOK)
+	want = `{"results":[` +
+		`{"repo":"release-bundles","path":"app/1.0/prod","name":"a.jar","releaseBundleFiles":[{"releaseBundles":[{"release.version":"1.0"}]}]},` +
+		`{"repo":"release-bundles","path":"app/1.0/prod","name":"b.jar","releaseBundleFiles":[{"releaseBundles":[{"release.version":"1.0"}]}]}],` +
+		`"range":{"start_pos":0,"end_pos":2,"total":2}}`
+	if got != want {
+		t.Fatalf("items.find\n got %s\nwant %s", got, want)
 	}
 }

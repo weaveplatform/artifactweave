@@ -106,7 +106,7 @@ func (q *Query) reachesRel(r rel) bool {
 }
 
 // LoadReleases reads the corpus a releases or release_artifacts query runs
-// over: every version rd holds, read in windows of kernel.MaxLimit; each
+// over, or that an items query reaching them binds (BindReleases): every version rd holds, read in windows of kernel.MaxLimit; each
 // version's artifacts when the query finds them or reaches them; and the
 // items at their paths, through items, when the query reaches those, with
 // their properties and statistics as Nest loads a related item's. A version
@@ -140,7 +140,9 @@ func (q *Query) LoadReleases(ctx context.Context, rd releasesapi.BundleReader, i
 		}
 		after = next
 	}
-	if q.reachesRel(relItem) {
+	// An items query has its items already; only a release query reads
+	// the items its rows reach.
+	if q.Domain.Releases() && q.reachesRel(relItem) {
 		hits, err := releaseItems(ctx, items, c.releases)
 		if err != nil {
 			return nil, err

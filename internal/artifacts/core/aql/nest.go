@@ -71,10 +71,10 @@ type relInclude struct {
 // from, which is then the primary domain's own.
 func relatedInclude(name string, from rel) (ri relInclude, related bool, err error) {
 	segs := strings.Split(name, ".")
-	to, i, table := from, 0, steps(from)
+	to, i := from, 0
 	for ; i < len(segs); i++ {
 		next, ok := relNames[segs[i]]
-		if !ok || !slices.Contains(table[to], next) {
+		if !ok || !canStep(from, to, i, next) {
 			break
 		}
 		to = next
@@ -204,6 +204,10 @@ type Nesting struct {
 	// A row they refuse is left out with every row below it.
 	ItemVisible func(model.Item) bool
 	RunVisible  func(model.Build) bool
+	// Releases, for an items query that reaches the release domains, is
+	// the corpus LoadReleases read for it, whose versions and artifacts
+	// the include nests.
+	Releases *Corpus
 }
 
 // nestNode is one path of the include tree: what renders of the rows it
@@ -430,6 +434,9 @@ func (q *Query) nester(ctx context.Context, src Source, opt Nesting) *nester {
 		crit = x.joined.Criteria
 	}
 	x.plan = newPlan(q.Domain.rel(), crit, tree.paths()...)
+	if opt.Releases != nil {
+		x.c.releases = opt.Releases.releases
+	}
 	return x
 }
 
