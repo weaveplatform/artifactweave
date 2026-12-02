@@ -28,8 +28,9 @@ func (s JPDStatus) Known() bool {
 	}
 }
 
-// JPDLocation is where a JPD runs, as a distribution peer reported it of
-// itself (DistributionSite); empty fields were never reported.
+// JPDLocation is where a JPD runs, as its own distribution settings give
+// it (DistributionSite): this instance's configuration for the local JPD,
+// a peer's last report for a peer; empty fields were never set.
 type JPDLocation struct {
 	CityName    string
 	CountryCode string
@@ -40,10 +41,10 @@ type JPDLocation struct {
 type JPD struct {
 	// ID is the instance's peer-protocol identity, stable across renames.
 	ID string
-	// Name is the site name a distribution peer reported, or else the
-	// follower id, or else ID, so every JPD can be listed and filtered by
-	// a name.
-
+	// Name is the JPD's distribution site name (this instance's
+	// distribution.site_name, or a peer's last report), or else, for a
+	// peer, its follower id, or else ID, so every JPD can be listed and
+	// filtered by a name.
 	Name string
 	// FollowerID is the id pfed gave the JPD when this instance added it
 	// as a follower (POST /pfed/api/v1/jpd), and "" for any other JPD,

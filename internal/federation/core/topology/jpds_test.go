@@ -282,3 +282,39 @@ func TestUnitJPDDefaults(t *testing.T) {
 		t.Fatalf("a zero window keeps the default: %+v", got)
 	}
 }
+
+// TestUnitLocalJPDTakesDistributionSite names and locates this instance by
+// its distribution settings, as its distribution peers record it (#2111):
+// the listing, the lookup by ID and the name filter agree, and an empty
+// site name still names it by its id.
+func TestUnitLocalJPDTakesDistributionSite(t *testing.T) {
+	svc := service(synthetic())
+	svc.Site = api.DistributionSite{EdgeRole: true, SiteName: "edge-pt", CityName: "Lisbon", CountryCode: "PT"}
+	want := api.JPD{
+		ID: localID, Name: "edge-pt", URL: "https://local.example", Local: true, Status: api.JPDOnline,
+		Location: api.JPDLocation{CityName: "Lisbon", CountryCode: "PT"},
+	}
+	all, err := svc.JPDs(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(all, func(j api.JPD) bool { return j.Local }); i < 0 || all[i] != want {
+		t.Errorf("listed JPDs %+v, want the local one %+v", all, want)
+	}
+	if !slices.IsSortedFunc(all, func(a, b api.JPD) int { return strings.Compare(a.Name, b.Name) }) {
+		t.Errorf("JPDs not ordered by name with the site name: %+v", all)
+	}
+	if got, err := svc.JPD(t.Context(), localID); err != nil || got != want {
+		t.Errorf("JPD(%s) = %+v, %v, want %+v", localID, got, err, want)
+	}
+	if got, err := svc.List(t.Context(), topology.Filter{Name: "edge-*"}); err != nil || !slices.Equal(got, []api.JPD{want}) {
+		t.Errorf("List(edge-*) = %+v, %v", got, err)
+	}
+
+	svc.Site = api.DistributionSite{CityName: "Cardiff", CountryCode: "GB"}
+	got, err := svc.JPD(t.Context(), localID)
+	want.Name, want.Location = localID, api.JPDLocation{CityName: "Cardiff", CountryCode: "GB"}
+	if err != nil || got != want {
+		t.Errorf("default site name: %+v, %v, want %+v", got, err, want)
+	}
+}
