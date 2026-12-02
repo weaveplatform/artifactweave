@@ -21,8 +21,10 @@
 //     Distribution spec's (releaseshttp.DistributionAPI) and the
 //     Artifactory spec's release bundle operations
 //     (releaseshttp.ReleaseBundlesAPI).
+//   - ScheduleHandlers: the bundle retention run, which app merges into the
+//     shared scheduler's handlers at start.
 //
-// The module's layers are its subpackages: api, core/bundlev1,
+// The module's layers are its subpackages: api, core/bundlev1, core/retention,
 // core/distribution and core/signing (P15), core/bundlev2 and core/lifecycle
 // (P24), and adapters/http (P15, P24).
 //
@@ -47,6 +49,7 @@
 // # Status
 //
 // P15: the module is assembled and serves the Distribution system operations
-// (RB-01) and the release bundle v1 versions (RB-03). Signing and
+// (RB-01), the release bundle v1 versions (RB-03) and bundle retention v1
+// (RET-01). Signing and
 // distribution are implemented by later P15 tickets; release bundles v2 and lifecycle by P24.
 package releases

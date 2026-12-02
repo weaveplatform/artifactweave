@@ -11026,12 +11026,23 @@
     "route": "GET /artifactory/api/v1/bundle/retention/audit",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getRetentionOperationsHistory",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists past retention operations on release bundles v1: deletions and keep or unkeep markings, newest first by default.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.GetRetentionOperationsHistory",
+    "direct_calls": [
+      "a.Created.IsZero",
+      "a.Created.UTC",
+      "artgen.GetRetentionOperationsHistory200JSONResponseBodyItemsOperation",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "port.AuditOrder",
+      "port.Direction",
+      "s.retention",
+      "svc.Audit"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query limit: Optional query parameter. Maximum number of entries to return. Defaults to 100.",
@@ -11040,44 +11051,67 @@
     "response_collections": [
       "200 application/json.items[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-retention: report: both rules as one SQL query (ROW_NUMBER per bundle name for the version rule, created_at for the age rule) with pattern, keep filter, order, OFFSET and LIMIT plus a COUNT; audit: indexed ORDER BY field, created_at, id with OFFSET and LIMIT plus a COUNT; next Link while offset+page \u003c total; configuration, enable and keep singular in one transaction; delete and the scheduled run one transaction per version",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /artifactory/api/v1/bundle/retention/config",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getRetentionPolicyConfiguration",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the release bundle v1 retention configuration.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.GetRetentionPolicyConfiguration",
+    "direct_calls": [
+      "s.retention",
+      "svc.Config"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /artifactory/api/v1/bundle/retention/config/enable",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "queryStatusOfRetentionService",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Reports whether retention is enabled. While it is disabled, keep markings are not enforced and any version can be deleted.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.QueryStatusOfRetentionService",
+    "direct_calls": [
+      "s.retention",
+      "svc.Config"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -21656,80 +21690,134 @@
     "route": "POST /artifactory/api/v1/bundle/retention/config",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "setRetentionPolicyConfiguration",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Updates the retention configuration. Only fields present in the body change. A field cannot be cleared, only overwritten with a new value. Administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on route",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.SetRetentionPolicyConfiguration",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.retention",
+      "svc.UpdateConfig"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on route: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /artifactory/api/v1/bundle/retention/config/enable",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "setRetentionPoliciesToEnabled",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Turns retention on or off. Turning it off also lifts keep protection. Administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on route",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.SetRetentionPoliciesToEnabled",
+    "direct_calls": [
+      "bytes.NewReader",
+      "httpkit.BadRequestf",
+      "httpkit.RawBody",
+      "json.NewDecoder",
+      "json.NewDecoder().Decode",
+      "s.retention",
+      "svc.SetEnabled"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on route: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /artifactory/api/v1/bundle/retention/delete",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteReleaseBundles",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Deletes the listed bundle versions and records each deletion in the retention history. While retention is enabled, versions marked keep are skipped. With `dryRun=true` the request is checked and nothing is deleted. Administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.DeleteReleaseBundles",
+    "direct_calls": [
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "s.retention",
+      "svc.Delete"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /artifactory/api/v1/bundle/retention/keep",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "markReleaseBundlesToKeepOrDontKeep",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Marks bundle versions to be kept indefinitely, or removes that marking. While retention is enabled, kept versions are never deleted by retention.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/keep, body:/unkeep",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.MarkReleaseBundlesToKeepOrDontKeep",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.retention",
+      "svc.Keep"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/keep, body:/unkeep: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /artifactory/api/v1/bundle/retention/report",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getConfiguredRetentionPoliciesList",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists the bundle versions one retention rule would delete, without deleting anything, so an administrator can review candidates first.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/retention.go: ReleaseBundlesAPI.GetConfiguredRetentionPoliciesList",
+    "direct_calls": [
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "model.RetentionRule",
+      "port.CandidateOrder",
+      "port.Direction",
+      "s.retention",
+      "svc.Report"
+    ],
+    "review_family": "release-bundle-retention",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "declared_page_controls": [
       "query limit: Optional query parameter. Maximum number of entries to return. Defaults to 100.",
@@ -21738,10 +21826,15 @@
     "response_collections": [
       "200 application/json.items[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position offset, size limit, next link); release-bundle-retention: report: both rules as one SQL query (ROW_NUMBER per bundle name for the version rule, created_at for the age rule) with pattern, keep filter, order, OFFSET and LIMIT plus a COUNT; audit: indexed ORDER BY field, created_at, id with OFFSET and LIMIT plus a COUNT; next Link while offset+page \u003c total; configuration, enable and keep singular in one transaction; delete and the scheduled run one transaction per version",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/retention.go",
+      "internal/releases/core/retention/service.go",
+      "internal/releases/adapters/sql/retention.go",
+      "internal/releases/adapters/storetest/retention.go",
+      "internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

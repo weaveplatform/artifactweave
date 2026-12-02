@@ -133,8 +133,9 @@ func (s DistributionAPI) UpdateDistributionSystemSettings(
 }
 
 // KeepsSettingsBody reports whether r is a settings update, whose raw body
-// the router keeps (httpkit.WithRawBody): the generated binder drops unknown
-// fields, which the handler must refuse.
+// the router keeps (httpkit.WithRawBody): the Distribution settings, whose
+// unknown fields the generated binder drops and the handler must refuse,
+// and the retention enable state, whose missing enable it reads as false.
 func KeepsSettingsBody(r *http.Request) bool {
-	return r.Method == http.MethodPost && r.URL.Path == settingsPath
+	return r.Method == http.MethodPost && (r.URL.Path == settingsPath || r.URL.Path == retentionEnablePath)
 }

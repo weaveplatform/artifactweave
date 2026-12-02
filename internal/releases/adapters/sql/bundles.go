@@ -325,45 +325,6 @@ func (b bundleStore) AddAudit(ctx context.Context, a model.BundleRetentionAudit)
 	return err
 }
 
-func (b bundleStore) Audits(
-	ctx context.Context,
-	name string,
-) ([]model.BundleRetentionAudit, error) {
-	q := "SELECT bundle_name, bundle_version, operation, created_at, created_by FROM bundle_audits"
-	var args []any
-	if name != "" {
-		q += " WHERE bundle_name = ?"
-		args = append(args, name)
-	}
-	var out []model.BundleRetentionAudit
-	err := b.s.Rows(
-		ctx,
-		"list bundle audits",
-		q+dialect.OrderBy([]string{"created_at", "id"}, true),
-		args,
-		func(r *sql.Rows) error {
-			var (
-				a       model.BundleRetentionAudit
-				op      string
-				created sql.NullInt64
-			)
-			if err := r.Scan(
-				&a.BundleName,
-				&a.BundleVersion,
-				&op,
-				&created,
-				&a.CreatedBy,
-			); err != nil {
-				return err //nolint:wrapcheck // wrapped by Rows
-			}
-			a.Operation, a.Created = model.BundleOperation(op), dialect.FromMicros(created)
-			out = append(out, a)
-			return nil
-		},
-	)
-	return out, err
-}
-
 func (b bundleStore) PutExport(ctx context.Context, e model.BundleExport) error {
 	return b.s.Tx(ctx, func(ctx context.Context) error {
 		if err := b.requireBundle(ctx, e.BundleName, e.BundleVersion); err != nil {

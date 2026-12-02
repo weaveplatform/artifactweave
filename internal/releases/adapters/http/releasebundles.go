@@ -1,8 +1,31 @@
 package releaseshttp
 
+import (
+	"context"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
+)
+
 // ReleaseBundlesAPI is the releases module's part of the Artifactory spec's
 // strict server: the release bundle operations under /artifactory/api. It
-// serves none yet, so each still answers the generated 501; the tickets
-// that serve them add their methods here, and the router composite that
-// embeds it does not change.
-type ReleaseBundlesAPI struct{}
+// serves bundle retention v1; the operations it does not serve keep the
+// generated 501, and the tickets that serve them add their methods here,
+// so the router composite that embeds it does not change. Its zero value,
+// which a router built without the module mounts, answers 501 too.
+type ReleaseBundlesAPI struct {
+	Retention *retention.Service
+}
+
+// retention returns the retention service for an administrator: every
+// retention operation is one, since the spec names no other permission
+// for the reads, keep marks and report (baseline rule 10).
+func (s ReleaseBundlesAPI) retention(ctx context.Context) (*retention.Service, error) {
+	if s.Retention == nil {
+		return nil, apierror.ErrNotImplemented
+	}
+	if err := adminOnly(ctx); err != nil {
+		return nil, err
+	}
+	return s.Retention, nil
+}

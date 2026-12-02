@@ -607,6 +607,7 @@ func matrixTable() []matrixRow {
 		vcsMatrixRows(),
 		distributionMatrixRows(),
 		releaseBundleMatrixRows(),
+		bundleRetentionMatrixRows(),
 		partMatrixRows(),
 	)
 }

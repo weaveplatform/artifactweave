@@ -28,6 +28,9 @@ index builds_latest builds CREATE INDEX builds_latest ON builds(project_key,name
 index bundle_artifacts_sha256 bundle_artifacts CREATE INDEX bundle_artifacts_sha256 ON bundle_artifacts(sha256)
 index bundle_audits_bundle bundle_audits CREATE INDEX bundle_audits_bundle ON bundle_audits(bundle_name,created_at,id)
 index bundle_audits_created bundle_audits CREATE INDEX bundle_audits_created ON bundle_audits(created_at,id)
+index bundle_audits_created_by bundle_audits CREATE INDEX bundle_audits_created_by ON bundle_audits(created_by,created_at,id)
+index bundle_audits_operation bundle_audits CREATE INDEX bundle_audits_operation ON bundle_audits(operation,created_at,id)
+index bundle_audits_version bundle_audits CREATE INDEX bundle_audits_version ON bundle_audits(bundle_version,created_at,id)
 index bundle_signing_keys_default bundle_signing_keys CREATE UNIQUE INDEX bundle_signing_keys_default ON bundle_signing_keys(is_default)WHERE is_default
 index cleanup_pending cleanup_entries CREATE INDEX cleanup_pending ON cleanup_entries(run_id,version_id,state,is_lead,lead_rank,lead_tie,entity_id)
 index cleanup_runs_policy cleanup_runs CREATE INDEX cleanup_runs_policy ON cleanup_runs(policy_key,id)
@@ -256,6 +259,7 @@ table bundle_artifacts bundle_artifacts CREATE TABLE bundle_artifacts(bundle_nam
 table bundle_audits bundle_audits CREATE TABLE bundle_audits(id INTEGER PRIMARY KEY AUTOINCREMENT,bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,operation TEXT NOT NULL,created_at BIGINT,created_by TEXT NOT NULL DEFAULT '')
 table bundle_exports bundle_exports CREATE TABLE bundle_exports(bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,status TEXT NOT NULL DEFAULT '',archive_sha256 TEXT NOT NULL DEFAULT '',created_at BIGINT,PRIMARY KEY(bundle_name,bundle_version),FOREIGN KEY(bundle_name,bundle_version)REFERENCES release_bundles(name,version)ON DELETE CASCADE)
 table bundle_keeps bundle_keeps CREATE TABLE bundle_keeps(bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,PRIMARY KEY(bundle_name,bundle_version),FOREIGN KEY(bundle_name,bundle_version)REFERENCES release_bundles(name,version)ON DELETE CASCADE)
+table bundle_retention_config bundle_retention_config CREATE TABLE bundle_retention_config(id INTEGER PRIMARY KEY CHECK(id = 1),automatic BOOLEAN NOT NULL DEFAULT FALSE,num_of_versions_to_keep INTEGER NOT NULL DEFAULT 0,max_days_to_keep INTEGER NOT NULL DEFAULT 0,cron_pattern TEXT NOT NULL DEFAULT '',max_deletions_per_background_run INTEGER NOT NULL DEFAULT 0,enabled BOOLEAN NOT NULL DEFAULT FALSE)
 table bundle_signing_keys bundle_signing_keys CREATE TABLE bundle_signing_keys(alias TEXT PRIMARY KEY,public_key TEXT NOT NULL,fingerprint TEXT NOT NULL,private_key BLOB,passphrase BLOB,is_default BOOLEAN NOT NULL DEFAULT FALSE,created_at BIGINT)
 table certificates certificates CREATE TABLE certificates(alias TEXT PRIMARY KEY,pem TEXT NOT NULL DEFAULT '',issued_to TEXT NOT NULL DEFAULT '',issued_by TEXT NOT NULL DEFAULT '',issued_on BIGINT,valid_until BIGINT,fingerprint TEXT NOT NULL DEFAULT '',private_key BLOB)
 table cleanup_entries cleanup_entries CREATE TABLE cleanup_entries(run_id BIGINT NOT NULL REFERENCES cleanup_runs(id),kind TEXT NOT NULL,entity_id BIGINT NOT NULL,version_id BIGINT NOT NULL,revision BIGINT NOT NULL,state TEXT NOT NULL,is_lead BOOLEAN NOT NULL,lead_rank BIGINT NOT NULL,lead_tie TEXT NOT NULL,snapshot TEXT NOT NULL,PRIMARY KEY(run_id,kind,entity_id))
@@ -350,4 +354,5 @@ table worker_executions worker_executions CREATE TABLE worker_executions(id TEXT
 table worker_secrets worker_secrets CREATE TABLE worker_secrets(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,name TEXT NOT NULL,value BLOB,PRIMARY KEY(worker_key,name))
 table worker_state worker_state CREATE TABLE worker_state(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,key TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(worker_key,key))
 table workers workers CREATE TABLE workers(key TEXT PRIMARY KEY,action TEXT NOT NULL,enabled BOOLEAN NOT NULL DEFAULT FALSE,debug BOOLEAN NOT NULL DEFAULT FALSE,shared BOOLEAN NOT NULL DEFAULT FALSE,project_key TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',program_hash TEXT NOT NULL DEFAULT '',failures INTEGER NOT NULL DEFAULT 0,blocked_until BIGINT,created_at BIGINT,updated_at BIGINT,filter_doc TEXT)
+rows bundle_retention_config 1
 rows project_authority_guard 1

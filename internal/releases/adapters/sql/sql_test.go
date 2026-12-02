@@ -14,5 +14,5 @@ func TestAccContract(t *testing.T) {
 	sqltest.RunModule(t, []dialect.Module{relsql.Module}, relsql.New,
 		func(t *testing.T, newStore func(*testing.T) *relsql.Store) {
 			relstoretest.Run(t, func(t *testing.T) port.Store { return newStore(t) })
-		})
+		}, sqltest.WithPostgres())
 }

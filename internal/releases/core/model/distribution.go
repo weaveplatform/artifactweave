@@ -231,35 +231,6 @@ func TrackerStatus(jobs []DistributionJob) JobStatus {
 	return status
 }
 
-// BundleRetentionConfig is the release bundle v1 retention singleton.
-type BundleRetentionConfig struct {
-	Automatic                    bool   `json:"automatic"`
-	VersionsToKeepPerBundle      int    `json:"versions_to_keep_per_bundle"`
-	MaxDaysToKeep                int    `json:"max_days_to_keep"`
-	CronPattern                  string `json:"cron_pattern,omitempty"`
-	MaxDeletionsPerBackgroundRun int    `json:"max_deletions_per_background_run"`
-	Enabled                      bool   `json:"enabled"`
-}
-
-// BundleOperation is a retention audit operation.
-type BundleOperation string
-
-// Bundle retention operations.
-const (
-	BundleDelete BundleOperation = "DELETE"
-	BundleKeep   BundleOperation = "KEEP"
-	BundleUnkeep BundleOperation = "UNKEEP"
-)
-
-// BundleRetentionAudit records a keep mark change or a retention deletion.
-type BundleRetentionAudit struct {
-	BundleName    string
-	BundleVersion string
-	Operation     BundleOperation
-	Created       time.Time
-	CreatedBy     string
-}
-
 // BundleExport is an exported bundle archive.
 type BundleExport struct {
 	BundleName    string

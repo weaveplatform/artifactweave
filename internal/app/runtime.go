@@ -264,7 +264,9 @@ func OpenRuntime(
 	}
 	scheduler := &schedule.Service{Store: st}
 	scheduleHandlers := mods.retention.ScheduleHandlers()
-	for _, owner := range []map[string]schedule.Handler{mods.federation.ScheduleHandlers(), art.ScheduleHandlers()} {
+	for _, owner := range []map[string]schedule.Handler{
+		mods.federation.ScheduleHandlers(), art.ScheduleHandlers(), mods.releases.ScheduleHandlers(),
+	} {
 		for kind, handler := range owner {
 			if _, exists := scheduleHandlers[kind]; exists {
 				return nil, errors.Join(fmt.Errorf("duplicate application schedule handler: %w", kernel.ErrStore), st.Close())
