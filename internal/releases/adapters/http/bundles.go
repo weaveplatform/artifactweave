@@ -363,8 +363,10 @@ func (s DistributionAPI) GetReleaseBundleV1VersionsByName(
 }
 
 // DeleteReleaseBundleV1Version deletes one version, 204, which jf ds rbdel
-// --delete-from-dist sends when no distribution rule is given. The
-// artifacts stay in their repositories.
+// --delete-from-dist sends when no distribution rule is given. A signed
+// version's folder in its storing repository goes with it, as JFrog's
+// Distribution delete removes the stored copy (decision 0023); the
+// artifacts it selected stay in their repositories.
 func (s DistributionAPI) DeleteReleaseBundleV1Version(
 	ctx context.Context,
 	req distributiongen.DeleteReleaseBundleV1VersionRequestObject,

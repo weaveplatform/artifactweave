@@ -35,6 +35,11 @@ type Service struct {
 	Keys         DefaultKeys
 	Repositories RepositoryReader
 	Work         Enqueuer
+	// Items removes a deleted signed source version's folder from its
+	// storing repository (RemoveStored). Every delete passes through
+	// Delete or DeleteAll, so without it the folder outlives the record
+	// and nothing can list or remove it again.
+	Items artifactsapi.BundleItems
 }
 
 // Content is what a create or update sets: everything but the name and
@@ -320,19 +325,40 @@ func (s Service) guardKept(ctx context.Context, name, version string) error {
 	return nil
 }
 
-// Delete removes one version with its artifact list, keep mark and export.
-// Its artifacts stay in their repositories and edges keep their copies. A
-// version marked keep is refused with ErrKept while retention is enabled.
-// archive is accepted and has no effect yet (RET-02 gives it one). It joins
-// the transaction ctx carries, so a retention deletion takes this path.
+// Delete removes one version with its artifact list, keep mark and export
+// and, for a signed source version, its folder in its storing repository
+// (RemoveStored, with Items): deleting a version from Distribution removes
+// its stored copy in Artifactory's release-bundles repository too
+// (decision 0023, "Sign and store"). Its artifacts stay in their
+// repositories and edges keep their copies. A version marked keep is
+// refused with ErrKept while retention is enabled. archive is accepted and
+// has no effect yet (RET-02 gives it one). It joins the transaction ctx
+// carries, so the bundle view's and retention's deletes take this path.
 func (s Service) Delete(ctx context.Context, name, version string, archive bool) error {
 	_ = archive
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
-		if err := s.guardKept(ctx, name, version); err != nil {
+		return s.deleteOne(ctx, name, version)
+	})
+}
+
+// deleteOne is Delete inside ctx's transaction.
+func (s Service) deleteOne(ctx context.Context, name, version string) error {
+	if err := s.guardKept(ctx, name, version); err != nil {
+		return err
+	}
+	if s.Items != nil {
+		// Under the version's lock, which each store batch takes: a batch
+		// that committed after the folder went would leave copies no
+		// record names.
+		b, err := s.Store.Bundles().GetForUpdate(ctx, name, version)
+		if err != nil {
+			return err //nolint:wrapcheck // a store sentinel
+		}
+		if err := RemoveStored(ctx, s.Items, b); err != nil {
 			return err
 		}
-		return s.Store.Bundles().Delete(ctx, name, version) //nolint:wrapcheck // a store sentinel
-	})
+	}
+	return s.Store.Bundles().Delete(ctx, name, version) //nolint:wrapcheck // a store sentinel
 }
 
 // DeleteAll removes every version of name as Delete removes one, in one
@@ -351,11 +377,8 @@ func (s Service) DeleteAll(ctx context.Context, name string, archive bool) error
 				return err //nolint:wrapcheck // a store sentinel
 			}
 			for _, b := range page {
-				if err := s.guardKept(ctx, b.Name, b.Version); err != nil {
+				if err := s.deleteOne(ctx, b.Name, b.Version); err != nil {
 					return err
-				}
-				if err := bs.Delete(ctx, b.Name, b.Version); err != nil {
-					return err //nolint:wrapcheck // a store sentinel
 				}
 			}
 			deleted += len(page)
