@@ -8,6 +8,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 // bundleItems is BundleItems over the module's item service, so a bundle's
@@ -37,6 +38,15 @@ func (b bundleItems) Delete(ctx context.Context, repository, path string) error 
 		return fmt.Errorf("bundle repository %s: %w", repository, err)
 	}
 	return b.items.DeleteBundle(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}
+
+func (b bundleItems) Hold(ctx context.Context, c artifactsapi.BundleContent) error {
+	sums := kernel.Checksums{SHA256: c.SHA256, SHA1: c.SHA1, MD5: c.MD5}
+	return b.items.HoldBundle(ctx, sums, c.Size) //nolint:wrapcheck // the item service names the content
+}
+
+func (b bundleItems) Release(ctx context.Context, sha256 string) error {
+	return b.items.ReleaseBundle(ctx, sha256) //nolint:wrapcheck // the item service names the content
 }
 
 func (b bundleItems) DeleteFolder(ctx context.Context, repository, path string) error {

@@ -57,6 +57,10 @@ func (f *storedItems) Delete(context.Context, string, string) error { return nil
 
 func (f *storedItems) DeleteFolder(context.Context, string, string) error { return nil }
 
+func (f *storedItems) Hold(context.Context, artifactsapi.BundleContent) error { return nil }
+
+func (f *storedItems) Release(context.Context, string) error { return nil }
+
 // countingStore counts the transactions it runs.
 type countingStore struct {
 	port.Store
@@ -203,6 +207,21 @@ func TestUnitStorerNothingToStore(t *testing.T) {
 	open := work.WorkItem{Kind: StoreKind, Key: "app/1", Payload: []byte(`{"name":"app","version":"1"}`)}
 	if err := s.Run(ctx, open); err != nil || items.calls != 0 {
 		t.Fatalf("open = %v, %d puts", err, items.calls)
+	}
+	// A version received from a source (DIST-03) is SIGNED but never
+	// stored here: an item left for a deleted source version of the same
+	// name and version copies nothing.
+	if err := f.store.Bundles().Create(ctx, model.ReleaseBundle{
+		Name: "app", Version: "r", State: model.BundleSigned, Origin: model.BundleReceived,
+	}, []model.BundleArtifact{{SourcePath: "libs/a", TargetPath: "libs/a"}}); err != nil {
+		t.Fatal(err)
+	}
+	received := work.WorkItem{Kind: StoreKind, Key: "app/r", Payload: []byte(`{"name":"app","version":"r"}`)}
+	if err := s.Run(ctx, received); err != nil || items.calls != 0 {
+		t.Fatalf("received = %v, %d puts", err, items.calls)
+	}
+	if b, err := f.store.Bundles().Get(ctx, "app", "r"); err != nil || b.State != model.BundleSigned {
+		t.Fatalf("received version %+v %v", b, err)
 	}
 	for _, payload := range []string{`not json`, `{"name":"app"}`} {
 		if err := s.Run(ctx, work.WorkItem{Kind: StoreKind, Key: "x", Payload: []byte(payload)}); !errors.Is(err, work.ErrPermanent) {
