@@ -200,7 +200,8 @@ func testPairing(t *testing.T, driver peers.Driver) {
 
 	// The answers 7.x gives without a peer.
 	w.expect(w.a, http.MethodGet, stPairings+"artifactory-cold", "", http.StatusNotFound, `{"message":"Unknown use case"}`)
-	w.expect(w.a, http.MethodGet, stPairings+"distribution", "", http.StatusNotImplemented, "")
+	w.expect(w.a, http.MethodGet, stPairings+"mission-control", "", http.StatusNotImplemented, "")
+	w.expect(w.a, http.MethodGet, stPairings+"distribution", "", http.StatusOK, "[]")
 	w.expect(w.a, http.MethodDelete, "/artifactory/api/v1/service_trust/revoke/federated-repo/*", "", http.StatusOK,
 		`{"message":"Token was successfully revoked"}`)
 	w.expect(w.a, http.MethodPost, "/artifactory/api/v1/service_trust/exchange", "{}", http.StatusBadRequest,

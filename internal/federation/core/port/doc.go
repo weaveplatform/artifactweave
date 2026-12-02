@@ -103,7 +103,8 @@
 // P11 adds ConfigurationStore, durable PushProgressStore and the separate
 // current-policy PushConnections network boundary. P14 AFED-03 adds the
 // access target pause and resume, the access sources and the held identity
-// changes to PlatformStore.
+// changes to PlatformStore. P15 DIST-01 (#2084) adds
+// PeerStore.SetDistributionSite.
 //
 // # Testing
 //

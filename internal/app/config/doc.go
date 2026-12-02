@@ -36,7 +36,8 @@
 //     Access (token.allow_basic_auth, environments.global_limit),
 //     Artifacts (the download, search, aql_timeout, build, deploy, npm,
 //     cran, huggingface, maven, nuget, remote, gc, virtual, conda, debian,
-//     helm and pypi sections) and Configuration (docker.subdomain_match).
+//     helm and pypi sections), Configuration (docker.subdomain_match) and
+//     DistributionSite, federation's report of the distribution section.
 //     The platform's keys (listen, base_url, data_dir, compat, database,
 //     blob, cold_blob, the master keys, bootstrap, log, work, api and xz)
 //     stay fields that app reads directly.
@@ -72,4 +73,5 @@
 //
 // Implemented P0 to P9c: each phase added the keys of what it built. Moved
 // here in P9d (WEB-18) unchanged; WEB-19 added the module settings accessors.
+// P15 DIST-01 (#2084) added the distribution section.
 package config

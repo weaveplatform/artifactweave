@@ -206,6 +206,13 @@ func (p peerStore) SetLiveness(ctx context.Context, instanceID string, l model.L
 		string(l.Status), dialect.Micros(l.LastSeen), l.ClockSkew.Milliseconds(), instanceID)
 }
 
+func (p peerStore) SetDistributionSite(ctx context.Context, instanceID string, s model.DistributionSite) error {
+	r := model.Peer{InstanceID: instanceID}.WithSite(s)
+	return p.s.ExecOne(ctx, "set peer distribution site "+instanceID,
+		"UPDATE peers SET display_name = ?, city_name = ?, country_code = ?, edge_role = ? WHERE instance_id = ?",
+		r.DisplayName, r.CityName, r.CountryCode, r.EdgeRole, instanceID)
+}
+
 func (p peerStore) AddNonce(ctx context.Context, n model.PairingNonce) error {
 	_, err := p.s.Exec(
 		ctx,

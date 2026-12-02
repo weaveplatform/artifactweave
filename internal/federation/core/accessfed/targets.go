@@ -284,7 +284,7 @@ func (s Targets) Validate(ctx context.Context, peer string) error {
 	if s.Status == nil {
 		return fmt.Errorf("no peer status reads: %w", kernel.ErrStore)
 	}
-	st, err := s.Status.Status(ctx, p)
+	st, err := s.Status.Status(ctx, p, nil)
 	if err != nil {
 		return fmt.Errorf("%w: %w", federated.ErrUnavailable, err)
 	}

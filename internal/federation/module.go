@@ -12,6 +12,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/federation/adapters/pushhttp"
+	"github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/cleanup"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
@@ -51,6 +52,10 @@ type Deps struct {
 	// for the descriptor's urlBase as this instance's own federated member
 	// base when neither urlBase nor federatedRepoUrlBase is set.
 	BaseURL string
+	// Distribution is this instance's distribution.* settings, which it
+	// reports to the peers it holds distribution with (decision 0023,
+	// "Edge role"); an empty SiteName reports the instance id.
+	Distribution api.DistributionSite
 
 	// streams is the stream delivery engine once OpenStreams has built it.
 	// Deps is copied into every service the module hands out, which all

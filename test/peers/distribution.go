@@ -1,0 +1,61 @@
+package peers
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/internal/federation"
+	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
+)
+
+// distributionPairing is the Artifactory service_trust pairing endpoint
+// for the distribution use case.
+const distributionPairing = "/artifactory/api/v1/service_trust/pairing/distribution"
+
+// PairDistribution pairs instance issuer with instance redeemer for
+// distribution through the Artifactory service_trust endpoints, as their
+// administrators would: a token issued on issuer, redeemed on redeemer.
+// Each then records what the other reported of its distribution section
+// (Options.Distribution). Any other answer fails the cluster's test.
+func (c *Cluster) PairDistribution(issuer, redeemer int) {
+	c.t.Helper()
+	from, to := c.instance(issuer), c.instance(redeemer)
+	status, body := from.Do(c.t, http.MethodPost, distributionPairing, "")
+	var tok struct {
+		PairingToken string `json:"pairing_token"`
+	}
+	if status != http.StatusOK || json.Unmarshal([]byte(body), &tok) != nil || tok.PairingToken == "" {
+		// The body would hold a token; it is not printed.
+		c.t.Fatalf("peers: distribution token from %s: status %d", from.Name, status)
+	}
+	redeem, err := json.Marshal(map[string]string{"pairing_token": tok.PairingToken})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if status, body := to.Do(c.t, http.MethodPut, distributionPairing, string(redeem)); status != http.StatusOK {
+		c.t.Fatalf("peers: distribution redeem on %s: %d %s", to.Name, status, body)
+	}
+}
+
+// DistributionPeers is the instance's edge listing over its store, as its
+// federation module serves it to distribution, with Self from the
+// configuration the instance last started with. The instance must be
+// running, as for Peer.
+func (in *Instance) DistributionPeers(t testing.TB) fedapi.DistributionPeers {
+	t.Helper()
+	cfg, err := config.Load(config.LoadOptions{File: in.config})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := federation.New(federation.Deps{Store: in.openStore(t), Distribution: cfg.DistributionSite()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	peers := m.DistributionPeers()
+	if peers == nil {
+		t.Fatalf("peers: %s's store has no peer records", in.Name)
+	}
+	return peers
+}

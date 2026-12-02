@@ -762,7 +762,7 @@ paths:
       x-cost: expensive
   /api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/trigger_xray_scan:
     post:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501 in the Distribution envelope until P26 (security scanning).
       operationId: triggerXrayScanReleaseBundleV1Version
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'

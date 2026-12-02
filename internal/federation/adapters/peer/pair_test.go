@@ -265,7 +265,7 @@ func TestUnitPairRemoteErrors(t *testing.T) {
 	if err := b.svc.Redeem(t.Context(), model.UseFederatedRepoRead, tok, b.srv.URL); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.remote.Unpair(t.Context(), peerA, model.UseDistribution); !errors.As(err, &status) || status.Status != 400 {
+	if err := b.remote.Unpair(t.Context(), peerA, model.UseCase("bridge")); !errors.As(err, &status) || status.Status != 400 {
 		t.Fatalf("unserved use case: %v", err)
 	}
 }
@@ -346,7 +346,7 @@ func TestUnitPairServerRefusals(t *testing.T) {
 	if got := statusOf(t, cancel(t.Context(), "federated-repo/*")); got != 401 {
 		t.Errorf("cancel without caller: %d", got)
 	}
-	if got := statusOf(t, cancel(signed, "distribution")); got != 400 {
+	if got := statusOf(t, cancel(signed, "bridge")); got != 400 {
 		t.Errorf("cancel unserved use case: %d", got)
 	}
 	if err := cancel(signed, "federated-repo/r"); !errors.Is(err, kernel.ErrStore) {

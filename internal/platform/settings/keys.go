@@ -26,6 +26,10 @@ const (
 	// (folderDownloadConfig in the descriptor).
 	SettingFolderDownload  = "folder_download"
 	SettingBundleRetention = "distribution.bundle_retention"
+	// SettingDistributionCallHome holds Distribution's call_home_enabled
+	// (POST /distribution/api/v1/system/settings). It is stored and read
+	// back but sends nothing: artifactweave has no usage endpoint to call.
+	SettingDistributionCallHome = "distribution.call_home_enabled"
 	// SettingSeeded marks that the built-in principals were created, so a
 	// later start never recreates one an administrator removed.
 	SettingSeeded = "bootstrap.seeded"

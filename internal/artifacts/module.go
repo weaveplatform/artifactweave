@@ -202,6 +202,7 @@ func New(d Deps) (*Module, error) {
 	m.api.ItemRemoval = removal.New(d.Store, m.items, m.currentRemovalCaller)
 	m.api.FederatedItems = federatedItems{store: d.Store, items: m.items}
 	m.api.BundleItems = bundleItems{store: d.Store, items: m.items}
+	m.api.BundleQueries = newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)
 	m.api.PullSource = pull.Public{Source: pull.Source{
 		Content: m.items, InTx: m.store.InTx, Open: m.currentPullSource, Peer: m.openPullPeer, Read: m.readPullContent,
 	}}

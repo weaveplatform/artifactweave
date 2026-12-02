@@ -11,12 +11,16 @@ import (
 	corepeer "github.com/weaveplatform/artifactweave/internal/federation/core/peer"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
-	peerclient "github.com/weaveplatform/artifactweave/pkg/client/peer"
 )
 
 // StatusService answers a verified peer's status read (pairing.Service).
 type StatusService interface {
-	Describe(ctx context.Context, caller model.Peer, version string) (pairing.PeerStatus, error)
+	Describe(
+		ctx context.Context,
+		caller model.Peer,
+		reported *model.DistributionSite,
+		version string,
+	) (pairing.PeerStatus, error)
 }
 
 // StatusServer serves GET /artifactweave/peer/v1/status (#1949): the
@@ -30,16 +34,17 @@ type StatusServer struct {
 }
 
 // GetPeerStatus answers this instance's identity, versions and clock, and
-// the use cases the caller holds here.
+// the use cases the caller holds here, with the caller's report of its
+// distribution settings that the query carries passed on to be recorded.
 func (s StatusServer) GetPeerStatus(
 	ctx context.Context,
-	_ peergen.GetPeerStatusRequestObject,
+	req peergen.GetPeerStatusRequestObject,
 ) (peergen.GetPeerStatusResponseObject, error) {
 	caller, ok := corepeer.Caller(ctx)
 	if !ok {
 		return nil, apierror.New(http.StatusUnauthorized, notSigned)
 	}
-	st, err := s.Status.Describe(ctx, caller, s.Version)
+	st, err := s.Status.Describe(ctx, caller, siteFromQuery(req.Params), s.Version)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // the strict error handler answers 500 and logs the cause
 	}
@@ -49,7 +54,7 @@ func (s StatusServer) GetPeerStatus(
 	}
 	return peergen.GetPeerStatus200JSONResponse{
 		InstanceId: st.InstanceID, ProtocolVersion: st.ProtocolVersion, Version: st.Version,
-		Time: st.Time, UseCases: uses,
+		Time: st.Time, UseCases: uses, Distribution: siteToServer(st.Distribution),
 	}, nil
 }
 
@@ -60,12 +65,17 @@ type StatusRemote struct{ Factory *Factory }
 
 var _ pairing.StatusRemote = StatusRemote{}
 
-// Status reads peer's status. An answer that carries a signature the
+// Status reads peer's status, sending report in the query when it is not
+// nil. An answer that carries a signature the
 // recorded key does not verify is pairing.ErrUnverified; so is the peer's
 // 401, which it cannot sign because it did not verify this instance: in
 // either direction the trust no longer holds. Any other answer without a
 // usable signature, an intermediary's 502 say, is only its status.
-func (r StatusRemote) Status(ctx context.Context, peer model.Peer) (pairing.PeerStatus, error) {
+func (r StatusRemote) Status(
+	ctx context.Context,
+	peer model.Peer,
+	report *model.DistributionSite,
+) (pairing.PeerStatus, error) {
 	c, err := r.Factory.Client(ctx, peer)
 	if err != nil {
 		return pairing.PeerStatus{}, fmt.Errorf("%w: %w", pairing.ErrUnreachable, err)
@@ -75,7 +85,7 @@ func (r StatusRemote) Status(ctx context.Context, peer model.Peer) (pairing.Peer
 	if err != nil {
 		return pairing.PeerStatus{}, fmt.Errorf("%w: %w", pairing.ErrUnreachable, err)
 	}
-	resp, err := api.GetPeerStatusWithResponse(ctx, &peerclient.GetPeerStatusParams{})
+	resp, err := api.GetPeerStatusWithResponse(ctx, siteToQuery(report))
 	var unverified *UnverifiedAnswerError
 	switch {
 	case errors.As(err, &unverified) && errors.Is(err, corepeer.ErrUnsigned) &&
@@ -93,5 +103,6 @@ func (r StatusRemote) Status(ctx context.Context, peer model.Peer) (pairing.Peer
 	return pairing.PeerStatus{
 		InstanceID: resp.JSON200.InstanceId, ProtocolVersion: resp.JSON200.ProtocolVersion,
 		Version: resp.JSON200.Version, Time: resp.JSON200.Time, UseCases: uses,
+		Distribution: siteFromClient(resp.JSON200.Distribution),
 	}, nil
 }

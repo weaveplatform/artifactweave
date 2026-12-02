@@ -1,0 +1,171 @@
+package trusted
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/ProtonMail/go-crypto/openpgp"
+	pgperrors "github.com/ProtonMail/go-crypto/openpgp/errors"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
+
+	"github.com/weaveplatform/artifactweave/internal/access/core/model"
+	"github.com/weaveplatform/artifactweave/internal/access/core/port"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+)
+
+// Service adds, lists, removes and verifies against the trusted keys of one
+// key store. It holds no state of its own, so it is safe for concurrent use.
+type Service struct {
+	keys port.KeyStore
+	now  func() time.Time
+	rand io.Reader
+}
+
+// New returns the service over keys, with the system clock and randomness.
+func New(keys port.KeyStore) *Service {
+	return &Service{keys: keys, now: time.Now, rand: rand.Reader}
+}
+
+// Add validates key and stores it under alias with a new kid. A refused key
+// or a blank alias is an Invalid; a taken alias matches kernel.ErrConflict.
+func (s *Service) Add(ctx context.Context, alias, key string) (model.TrustedKey, error) {
+	if strings.TrimSpace(alias) == "" {
+		return model.TrustedKey{}, invalid("An alias is required")
+	}
+	k, _, err := parse(key)
+	if err != nil {
+		return model.TrustedKey{}, err
+	}
+	return s.create(ctx, alias, k)
+}
+
+func (s *Service) create(ctx context.Context, alias string, k model.TrustedKey) (model.TrustedKey, error) {
+	var id [16]byte
+	if _, err := io.ReadFull(s.rand, id[:]); err != nil {
+		return model.TrustedKey{}, fmt.Errorf("trusted key id: %w", err)
+	}
+	k.Kid, k.Alias = hex.EncodeToString(id[:]), alias
+	if err := s.keys.CreateTrustedKey(ctx, k); err != nil {
+		return model.TrustedKey{}, fmt.Errorf("store trusted key %q: %w", alias, err)
+	}
+	return k, nil
+}
+
+// Ensure stores key under alias unless alias already holds a key of the same
+// fingerprint, which it returns unchanged with false. Another key under the
+// alias matches kernel.ErrConflict. Propagation repeats call it, so sending
+// the same key twice is not an error.
+func (s *Service) Ensure(ctx context.Context, alias, key string) (model.TrustedKey, bool, error) {
+	if strings.TrimSpace(alias) == "" {
+		return model.TrustedKey{}, false, invalid("An alias is required")
+	}
+	k, _, err := parse(key)
+	if err != nil {
+		return model.TrustedKey{}, false, err
+	}
+	// Two passes: a concurrent Ensure of the same alias can take it between
+	// the read and the create, and the second read then sees its key.
+	for range 2 {
+		existing, found, err := s.byAlias(ctx, alias)
+		if err != nil {
+			return model.TrustedKey{}, false, err
+		}
+		if found {
+			if existing.Fingerprint != k.Fingerprint {
+				return model.TrustedKey{}, false, fmt.Errorf(
+					"trusted key alias %q holds another key: %w", alias, kernel.ErrConflict)
+			}
+			return existing, false, nil
+		}
+		added, err := s.create(ctx, alias, k)
+		if err == nil {
+			return added, true, nil
+		}
+		if !errors.Is(err, kernel.ErrConflict) {
+			return model.TrustedKey{}, false, err
+		}
+	}
+	return model.TrustedKey{}, false, fmt.Errorf("trusted key alias %q: %w", alias, kernel.ErrConflict)
+}
+
+func (s *Service) byAlias(ctx context.Context, alias string) (model.TrustedKey, bool, error) {
+	keys, err := s.List(ctx)
+	if err != nil {
+		return model.TrustedKey{}, false, err
+	}
+	for _, k := range keys {
+		if k.Alias == alias {
+			return k, true, nil
+		}
+	}
+	return model.TrustedKey{}, false, nil
+}
+
+// List returns every trusted key ordered by kid.
+func (s *Service) List(ctx context.Context) ([]model.TrustedKey, error) {
+	keys, err := s.keys.TrustedKeys(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list trusted keys: %w", err)
+	}
+	return keys, nil
+}
+
+// Delete removes the trusted key with kid; kernel.ErrNotFound when there is
+// none.
+func (s *Service) Delete(ctx context.Context, kid string) error {
+	if err := s.keys.DeleteTrustedKey(ctx, kid); err != nil {
+		return fmt.Errorf("delete trusted key %q: %w", kid, err)
+	}
+	return nil
+}
+
+// Verify checks a detached, armoured OpenPGP signature over message against
+// every trusted OpenPGP key and returns the key that made it. When nothing
+// verifies, the Invalid names why without echoing the signature.
+func (s *Service) Verify(ctx context.Context, message, signature []byte) (model.TrustedKey, error) {
+	keys, err := s.List(ctx)
+	if err != nil {
+		return model.TrustedKey{}, err
+	}
+	var ring openpgp.EntityList
+	byFingerprint := make(map[string]model.TrustedKey, len(keys))
+	for _, k := range keys {
+		if !strings.Contains(k.PublicKey, openPGPMarker) {
+			continue // an RSA key is stored for parity and verifies nothing
+		}
+		// Every stored key passed parse on the way in; one that no longer
+		// parses trusts nothing rather than failing every verification.
+		_, e, err := parse(k.PublicKey)
+		if err != nil {
+			continue
+		}
+		ring = append(ring, e)
+		byFingerprint[hex.EncodeToString(e.PrimaryKey.Fingerprint)] = k
+	}
+	if len(ring) == 0 {
+		return model.TrustedKey{}, invalid("No trusted OpenPGP key is stored")
+	}
+	signer, err := openpgp.CheckArmoredDetachedSignature(ring, bytes.NewReader(message),
+		bytes.NewReader(signature), &packet.Config{Time: s.now})
+	switch {
+	case err == nil && signer != nil:
+		return byFingerprint[hex.EncodeToString(signer.PrimaryKey.Fingerprint)], nil
+	case errors.Is(err, pgperrors.ErrUnknownIssuer):
+		return model.TrustedKey{}, invalid("The signature was not made by a trusted key")
+	case errors.Is(err, pgperrors.ErrKeyExpired):
+		return model.TrustedKey{}, invalid("The signing key has expired")
+	case errors.Is(err, pgperrors.ErrSignatureExpired):
+		return model.TrustedKey{}, invalid("The signature has expired")
+	case errors.Is(err, pgperrors.ErrKeyRevoked):
+		return model.TrustedKey{}, invalid("The signing key is revoked")
+	default:
+		return model.TrustedKey{}, invalid("The signature does not verify")
+	}
+}

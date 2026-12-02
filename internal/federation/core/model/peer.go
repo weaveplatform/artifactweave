@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"crypto/ed25519"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 )
@@ -60,12 +62,18 @@ func (u UseCase) Name() string {
 // MinProtocolMinor is the lowest minor version of this build's peer
 // protocol major that can pair u: 1 for the use cases protocol 1.1 added,
 // whose pairing a 1.0 peer cannot complete (access-federation's carries
-// token keys a 1.0 peer never sends), and 0 otherwise.
+// token keys a 1.0 peer never sends), 2 for distribution, whose pairing
+// and status reads carry the report of edge role and location that only
+// 1.2 sends, and 0 otherwise.
 func (u UseCase) MinProtocolMinor() int {
-	if u == UseAccessFederation || u == UsePlatformFederation {
+	switch u {
+	case UseAccessFederation, UsePlatformFederation:
 		return 1
+	case UseDistribution:
+		return 2
+	default:
+		return 0
 	}
-	return 0
 }
 
 // Pairing is how the service_trust pairing endpoints answer a use case.
@@ -78,11 +86,12 @@ const (
 	// counterpart for, the artifactory-cold use cases among them (P37).
 	PairingUnknown Pairing = iota
 	// PairingServed is issued and redeemed: the federated-repository use
-	// cases P13 serves, and access-federation and platform-federation,
-	// which P14 serves from peer protocol 1.1 (MinProtocolMinor).
+	// cases P13 serves, access-federation and platform-federation, which
+	// P14 serves from peer protocol 1.1, and distribution, which P15 serves
+	// from 1.2 (MinProtocolMinor).
 	PairingServed
 	// PairingPlanned keeps the 501 these use cases answered before P13:
-	// distribution (P15), and mission-control and bridge (P40).
+	// mission-control and bridge (P40).
 	PairingPlanned
 )
 
@@ -91,9 +100,9 @@ const (
 // never disagree about a use case.
 func PairingFor(path string) Pairing {
 	switch UseCase(path) {
-	case UseFederatedRepo, UseFederatedRepoRead, UseAccessFederation, UsePlatformFederation:
+	case UseFederatedRepo, UseFederatedRepoRead, UseAccessFederation, UsePlatformFederation, UseDistribution:
 		return PairingServed
-	case UseDistribution, "mission-control", "bridge":
+	case "mission-control", "bridge":
 		return PairingPlanned
 	default:
 		return PairingUnknown
@@ -144,7 +153,13 @@ func KnownDelivery(d Delivery) bool {
 
 // Peer is another instance this one is paired with: a federation member, a
 // distribution edge, an Access Federation target, a follower JPD or a
-// topology site. Location fields are set by the administrator.
+// topology site.
+//
+// DisplayName, CityName, CountryCode and EdgeRole are what the peer last
+// reported of its own distribution settings (Site), recorded at
+// distribution pairing and at its status reads and otherwise kept as they
+// are. No operation on this instance sets them: an edge's role is its own
+// configuration's (decision 0023, "Edge role").
 type Peer struct {
 	InstanceID      string
 	BaseURL         string
@@ -157,7 +172,10 @@ type Peer struct {
 	// verified status read measured it (pairing.Service.Probe); positive
 	// when the peer's clock is ahead. Past corepeer.Skew, five minutes,
 	// the two refuse each other's signatures.
-	ClockSkew   time.Duration
+	ClockSkew time.Duration
+	// DisplayName is the site name the peer reported, "" while that is its
+	// instance id, the default, so that the JPD views go on naming a
+	// follower that reports the default by its follower id.
 	DisplayName string
 	CityName    string
 	CountryCode string
@@ -213,6 +231,30 @@ func (p Peer) DeriveStatus(
 	default:
 		return PeerOnline
 	}
+}
+
+// DistributionSite is what an instance reports of its own distribution
+// settings on peer protocol 1.2.
+type DistributionSite = api.DistributionSite
+
+// Site is the report recorded on the peer, with its instance id for a site
+// name recorded as the default.
+func (p Peer) Site() DistributionSite {
+	return DistributionSite{
+		EdgeRole: p.EdgeRole, SiteName: cmp.Or(p.DisplayName, p.InstanceID),
+		CityName: p.CityName, CountryCode: p.CountryCode,
+	}
+}
+
+// WithSite is p recording s as its report; a site name that is p's
+// instance id, the default, is recorded as "".
+func (p Peer) WithSite(s DistributionSite) Peer {
+	p.EdgeRole, p.CityName, p.CountryCode = s.EdgeRole, s.CityName, s.CountryCode
+	p.DisplayName = s.SiteName
+	if s.SiteName == p.InstanceID {
+		p.DisplayName = ""
+	}
+	return p
 }
 
 // Liveness is what a status read records on a peer: the status it

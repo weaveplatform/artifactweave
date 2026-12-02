@@ -102,7 +102,7 @@ func TestUnitUseCasePairing(t *testing.T) {
 		"federated-repo/r":            model.PairingServed,
 		"platform-federation":         model.PairingServed,
 		"access-federation":           model.PairingServed,
-		"distribution":                model.PairingPlanned,
+		"distribution":                model.PairingServed,
 		"mission-control":             model.PairingPlanned,
 		"bridge":                      model.PairingPlanned,
 		"artifactory-cold":            model.PairingUnknown,
@@ -126,6 +126,44 @@ func TestUnitUseCasePairing(t *testing.T) {
 		if got := u.Name(); got != want {
 			t.Errorf("%s.Name() = %q, want %q", u, got, want)
 		}
+	}
+}
+
+// TestUnitUseCaseMinProtocolMinor: 1.1 added access-federation and
+// platform-federation, 1.2 distribution; the federated-repository use
+// cases pair from 1.0.
+func TestUnitUseCaseMinProtocolMinor(t *testing.T) {
+	for u, want := range map[model.UseCase]int{
+		model.UseFederatedRepo:      0,
+		model.UseFederatedRepoRead:  0,
+		model.UseAccessFederation:   1,
+		model.UsePlatformFederation: 1,
+		model.UseDistribution:       2,
+	} {
+		if got := u.MinProtocolMinor(); got != want {
+			t.Errorf("%s.MinProtocolMinor() = %d, want %d", u, got, want)
+		}
+	}
+}
+
+// TestUnitPeerSite records a report on a peer and reads it back; the
+// default site name, the instance id, is recorded as no display name, and
+// any other replaces it.
+func TestUnitPeerSite(t *testing.T) {
+	p := model.Peer{InstanceID: "jfrt@edge", DisplayName: "old", FollowerID: "f1"}
+	site := model.DistributionSite{EdgeRole: true, SiteName: "jfrt@edge", CityName: "Cardiff", CountryCode: "GB"}
+	got := p.WithSite(site)
+	if got.DisplayName != "" || !got.EdgeRole || got.CityName != "Cardiff" || got.CountryCode != "GB" ||
+		got.FollowerID != "f1" {
+		t.Fatalf("WithSite default name: %+v", got)
+	}
+	if got.Site() != site {
+		t.Fatalf("Site() = %+v, want %+v", got.Site(), site)
+	}
+	site.SiteName, site.EdgeRole = "edge-eu", false
+	got = got.WithSite(site)
+	if got.DisplayName != "edge-eu" || got.EdgeRole || got.Site() != site {
+		t.Fatalf("WithSite named: %+v", got)
 	}
 }
 

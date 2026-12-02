@@ -77,7 +77,9 @@
 // Implemented P13 (PEER-02): /pair and the pairing transport. Implemented
 // P13 (#1949): /status and the status read. The other operations behind
 // the middleware are PEER-04's, PEER-05's and FED-01's. FED-07 adds the
-// bounded cleanup observations and durable exclusion coordination.
+// bounded cleanup observations and durable exclusion coordination. P15
+// DIST-01 (#2084) carries the DistributionSite report in /pair and
+// /status (site.go).
 //
 // # Testing
 //

@@ -84,6 +84,8 @@
 // (pull request 3). Moved here in P9d, which added Store, New and Module. The
 // services that call them arrive with P11 (replication), P13 (peer trust and
 // federated repositories) and P14 (platform federation and topology).
+// P15 DIST-01 (#2084) adds SetDistributionSite over the existing peer
+// columns, with no migration.
 //
 // # Testing
 //

@@ -462,7 +462,7 @@ func TestUnitAccept(t *testing.T) {
 	ans := must(a.svc.Accept(t.Context(), req, a.base+"/artifactory"))
 	aid := a.store.identity()
 	if ans.InstanceID != aid.InstanceID || ans.BaseURL != a.base || !ans.PublicKey.Equal(aid.PublicKey) ||
-		ans.ProtocolVersion != "1.1" || ans.UseCase != model.UseFederatedRepo {
+		ans.ProtocolVersion != "1.2" || ans.UseCase != model.UseFederatedRepo {
 		t.Errorf("answer = %+v", ans)
 	}
 	// A repeat by the same instance with the same key answers again; the
@@ -702,7 +702,7 @@ func TestUnitAuthorityAndStoreFaults(t *testing.T) {
 }
 
 func TestUnitVersions(t *testing.T) {
-	if pairing.Version(1) != "1.1" {
+	if pairing.Version(1) != "1.2" {
 		t.Error(pairing.Version(1))
 	}
 	for v, want := range map[string]int{"1.0": 1, "12.7": 12} {
@@ -801,6 +801,29 @@ type faultStore struct {
 var errStore = fmt.Errorf("injected: %w", kernel.ErrStore)
 
 func (f faultStore) Peers() port.PeerStore { return faultPeers{f.store.Peers(), f.fail} }
+
+func (f faultStore) Instance() instance.InstanceStore {
+	return faultInstance{f.store.Instance(), f.fail}
+}
+
+type faultInstance struct {
+	instance.InstanceStore
+	fail map[string]bool
+}
+
+func (f faultInstance) Get(ctx context.Context) (instance.InstanceIdentity, error) {
+	if f.fail["Instance"] {
+		return instance.InstanceIdentity{}, errStore
+	}
+	return f.InstanceStore.Get(ctx) //nolint:wrapcheck // the store's own error, as a test fake
+}
+
+func (f faultPeers) SetDistributionSite(ctx context.Context, id string, s model.DistributionSite) error {
+	if f.fail["SetDistributionSite"] {
+		return errStore
+	}
+	return f.PeerStore.SetDistributionSite(ctx, id, s)
+}
 
 func (f faultStore) Outbox() outbox.OutboxStore { return faultOutbox{f.store.Outbox(), f.fail} }
 

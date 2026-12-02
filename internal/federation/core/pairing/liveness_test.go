@@ -23,7 +23,7 @@ type statusRemote struct {
 	calls atomic.Int32
 }
 
-func (r *statusRemote) Status(ctx context.Context, p model.Peer) (pairing.PeerStatus, error) {
+func (r *statusRemote) Status(ctx context.Context, p model.Peer, report *model.DistributionSite) (pairing.PeerStatus, error) {
 	r.calls.Add(1)
 	if r.err != nil {
 		return pairing.PeerStatus{}, r.err
@@ -33,7 +33,7 @@ func (r *statusRemote) Status(ctx context.Context, p model.Peer) (pairing.PeerSt
 	if err != nil {
 		return pairing.PeerStatus{}, &pairing.StatusError{Status: 401}
 	}
-	return to.svc.Describe(ctx, caller, "9.9.9")
+	return to.svc.Describe(ctx, caller, report, "9.9.9")
 }
 
 // record is n's record of other.
@@ -126,7 +126,7 @@ func TestUnitProbePulledPeer(t *testing.T) {
 		t.Fatalf("an unread pulled peer: %+v, %d reads", got, r.calls.Load())
 	}
 	// B reads A's status: A records B as seen.
-	st, err := a.svc.Describe(t.Context(), record(t, a, b), "9.9.9")
+	st, err := a.svc.Describe(t.Context(), record(t, a, b), nil, "9.9.9")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestUnitDescribe(t *testing.T) {
 	*a.clock = t0.Add(time.Hour)
 	caller := before
 	caller.UseCases = nil
-	st, err := a.svc.Describe(t.Context(), caller, "")
+	st, err := a.svc.Describe(t.Context(), caller, nil, "")
 	if err != nil || st.UseCases == nil || len(st.UseCases) != 0 {
 		t.Fatalf("status %+v, %v", st, err)
 	}
@@ -191,7 +191,7 @@ func TestUnitProbeStoreFaults(t *testing.T) {
 	}
 	p := record(t, a, b)
 	p.Delivery = model.DeliveryPulled
-	if _, err := faulty(a, "SetLiveness").Describe(t.Context(), p, ""); !errors.Is(err, kernel.ErrStore) {
+	if _, err := faulty(a, "SetLiveness").Describe(t.Context(), p, nil, ""); !errors.Is(err, kernel.ErrStore) {
 		t.Errorf("describe: %v", err)
 	}
 }

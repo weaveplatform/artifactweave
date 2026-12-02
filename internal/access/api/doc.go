@@ -84,6 +84,9 @@
 //     lifetimes other modules apply: how long a token record outlives its
 //     expiry, and a registry token's lifetime.
 //   - Keys: reading key pairs and certificates.
+//   - TrustedKeys, with TrustedKey: adding, ensuring, listing and removing
+//     the public keys trusted for release bundle signatures, and verifying
+//     a detached signature against them, so no other module parses keys.
 //   - Identity, with UserInfo and its Enabled rule: reading user accounts
 //     and the groups new users join.
 //   - Restrictions: checking a user's temporary API restriction.
@@ -186,6 +189,9 @@
 // IdentityApplier, IdentityChange and the Federated* payload types the
 // federation module streams between instances, with the API's
 // IdentityApplier field.
+// P15 KEY-01 (#2080) adds trusted_keys.go: TrustedKeys and TrustedKey, with
+// the API's TrustedKeys field, which KEY-04 (#2096) writes propagated keys
+// through and DIST-03 (#2095) verifies received manifests through.
 //
 // # Testing
 //

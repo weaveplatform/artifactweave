@@ -125,7 +125,11 @@
 // (https://github.com/weaveplatform/artifactweave/issues/1537).
 // The GET searches' logic, the upstream search's included, is in
 // artifacts/core/search; the upstream search's route and disclosure policy
-// stays here.
+// stays here. P15 RB-02 (#2082) moved the AQL find path (repository
+// resolution, restrictions, scan factor, cap and read filter) to
+// artifacts/core/search's AQLFind; searchAQL keeps the anonymous refusal,
+// parsing, the actions, virtual repositories, nesting and rendering, and
+// its answers did not change.
 //
 // # Testing
 //

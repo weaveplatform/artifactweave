@@ -72,7 +72,7 @@ func (s PairServer) RedeemPairing(
 	ans, err := s.Pairing.Accept(ctx, pairing.Request{
 		Nonce: req.Body.Nonce, InstanceID: req.Body.InstanceId, BaseURL: req.Body.BaseUrl,
 		PublicKey: key, ProtocolVersion: req.Body.ProtocolVersion,
-		TokenKeys: keysFromServer(req.Body.TokenKeys),
+		TokenKeys: keysFromServer(req.Body.TokenKeys), Distribution: siteFromServer(req.Body.Distribution),
 	}, self)
 	switch {
 	case errors.Is(err, pairing.ErrMinorVersion):
@@ -81,6 +81,10 @@ func (s PairServer) RedeemPairing(
 	case errors.Is(err, pairing.ErrInvalidTokenKeys):
 		return nil, apierror.New(http.StatusBadRequest,
 			"access-federation needs token_keys: 1 to 64 RSA public keys with distinct kids")
+	case errors.Is(err, pairing.ErrInvalidSite):
+		return nil, apierror.New(http.StatusBadRequest,
+			"distribution needs distribution: a site_name of 1 to 255 bytes, a city_name of at most 255 "+
+				"and an ISO 3166-1 alpha-2 country_code or none")
 	case errors.Is(err, pairing.ErrInvalidRequest):
 		return nil, apierror.New(http.StatusBadRequest,
 			"The redeem request is malformed or speaks another protocol major version")
@@ -95,7 +99,7 @@ func (s PairServer) RedeemPairing(
 		InstanceId: ans.InstanceID, BaseUrl: ans.BaseURL,
 		PublicKey:       base64.StdEncoding.EncodeToString(ans.PublicKey),
 		ProtocolVersion: ans.ProtocolVersion, UseCase: peergen.UseCase(ans.UseCase),
-		TokenKeys: keysToServer(ans.TokenKeys),
+		TokenKeys: keysToServer(ans.TokenKeys), Distribution: siteToServer(ans.Distribution),
 	}, nil
 }
 
@@ -112,7 +116,7 @@ func (s PairServer) CancelPairing(
 	use := model.UseCase(req.Params.UseCase)
 	if model.PairingFor(string(use)) != model.PairingServed {
 		return nil, apierror.New(http.StatusBadRequest,
-			"use_case must be federated-repo/*, federated-repo/r, access-federation or platform-federation")
+			"use_case must be federated-repo/*, federated-repo/r, access-federation, platform-federation or distribution")
 	}
 	if err := s.Pairing.Drop(ctx, caller.InstanceID, use); err != nil {
 		return nil, err //nolint:wrapcheck // the strict error handler answers 500 and logs the cause

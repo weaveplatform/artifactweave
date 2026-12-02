@@ -214,3 +214,8 @@ virtual:
     metadata_cache:
         max_entries: 10000
         max_size: 256MiB
+distribution:
+    edge_role: false
+    site_name: ""
+    city_name: ""
+    country_code: ""

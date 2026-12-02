@@ -1,6 +1,7 @@
 package pairing
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -62,6 +63,9 @@ var (
 	// ErrNotAccessPeer is 403: token keys from a peer that does not hold
 	// access-federation with this instance.
 	ErrNotAccessPeer = fmt.Errorf("the peer does not hold access-federation: %w", kernel.ErrForbidden)
+	// ErrInvalidSite is 400: a distribution redeem without a valid report
+	// of the redeemer's distribution settings (api.DistributionSite.Valid).
+	ErrInvalidSite = fmt.Errorf("invalid distribution site: %w", kernel.ErrInvalid)
 )
 
 // Refusal is a trust or state error, 7.x's ServiceTrustException: the
@@ -92,13 +96,16 @@ const (
 	reasonVersion      = "The issuing instance speaks peer protocol %s, not %d.x"
 	reasonMinor        = "The issuing instance speaks peer protocol %s, which cannot pair %s"
 	reasonTokenKeys    = "The issuing instance did not share valid token keys"
+	reasonSite         = "The issuing instance did not report a valid distribution site"
 	reasonUnverified   = "The issuing instance's answer is not signed with its key"
 	defaultStaleAfter  = 10 * time.Minute
 )
 
 // Request is the redeeming instance's identity, sent to the issuer with
 // the token's nonce (the peer API's PairRequest). TokenKeys are the
-// redeemer's public token keys, sent for access-federation only.
+// redeemer's public token keys, sent for access-federation only, and
+// Distribution its report of its distribution settings, sent for
+// distribution only.
 type Request struct {
 	Nonce           string
 	InstanceID      string
@@ -106,11 +113,13 @@ type Request struct {
 	PublicKey       ed25519.PublicKey
 	ProtocolVersion string
 	TokenKeys       []accessapi.TokenKey
+	Distribution    *model.DistributionSite
 }
 
 // Answer is the issuer's identity, returned to the redeemer (the peer
 // API's PairResponse). TokenKeys are the issuer's public token keys, set
-// for access-federation only.
+// for access-federation only, and Distribution its report of its
+// distribution settings, set for distribution only.
 type Answer struct {
 	InstanceID      string
 	BaseURL         string
@@ -118,6 +127,7 @@ type Answer struct {
 	ProtocolVersion string
 	UseCase         model.UseCase
 	TokenKeys       []accessapi.TokenKey
+	Distribution    *model.DistributionSite
 }
 
 // TokenKeys is the access module's token key sharing as pairing uses it
@@ -185,7 +195,22 @@ type Service struct {
 	// KeyRemote sends token keys to peers for ShareTokenKeys; nil sends
 	// none.
 	KeyRemote KeyRemote
+	// Site is this instance's distribution settings, which it reports to
+	// the peers it holds distribution with (decision 0023, "Edge role");
+	// an empty SiteName reports the instance id.
+	Site model.DistributionSite
 }
+
+// report is this instance's report of its distribution settings, as id
+// names it.
+func (s Service) report(id instance.InstanceIdentity) *model.DistributionSite {
+	r := s.Site
+	r.SiteName = cmp.Or(r.SiteName, id.InstanceID)
+	return &r
+}
+
+// validSite reports whether r is a report a receiver records.
+func validSite(r *model.DistributionSite) bool { return r != nil && r.Valid() }
 
 func (s Service) now() time.Time {
 	if s.Now != nil {
@@ -382,12 +407,15 @@ func (s Service) redeem(
 		Nonce: tok.Nonce, InstanceID: id.InstanceID, BaseURL: PeerBaseURL(self),
 		PublicKey: id.PublicKey, ProtocolVersion: Version(id.ProtocolVersion),
 	}
-	if tok.UseCase == model.UseAccessFederation {
+	switch tok.UseCase {
+	case model.UseAccessFederation:
 		keys, err := s.sharedKeys(ctx)
 		if err != nil {
 			return err
 		}
 		req.TokenKeys = keys
+	case model.UseDistribution:
+		req.Distribution = s.report(id)
 	}
 	ans, err := s.Remote.Pair(ctx, base, req)
 	var status *StatusError
@@ -412,6 +440,16 @@ func (s Service) redeem(
 		_ = s.Remote.Unpair(context.WithoutCancel(ctx), issuer, tok.UseCase)
 		return err
 	}
+	var site *model.DistributionSite
+	if tok.UseCase == model.UseDistribution {
+		if !validSite(ans.Distribution) {
+			// As for a refused answer: the issuer recorded this instance,
+			// so it is told to drop it.
+			_ = s.Remote.Unpair(context.WithoutCancel(ctx), issuer, tok.UseCase)
+			return refuse(reasonSite)
+		}
+		site = ans.Distribution
+	}
 	issuer.ProtocolVersion, _ = Major(ans.ProtocolVersion)
 	issuer.ReceivesFederationOnly = tok.UseCase == model.UseFederatedRepoRead
 	var held, refused bool
@@ -425,7 +463,7 @@ func (s Service) redeem(
 			refused = err != nil
 			return err
 		}
-		if err := s.grant(ctx, issuer, tok.UseCase, now, record); err != nil {
+		if err := s.grant(ctx, issuer, tok.UseCase, now, record, site); err != nil {
 			return err
 		}
 		if tok.UseCase != model.UseAccessFederation {
@@ -510,13 +548,16 @@ func (s Service) checkAnswer(tok Parsed, ans Answer, major int) error {
 
 // grant records p as a peer holding use, keeping the use cases it already
 // holds, as last seen at now. It runs inside the caller's transaction;
-// record, when not nil, sees the record before it is written.
+// record, when not nil, sees the record before it is written. site, set
+// for distribution, is the peer's report of its distribution settings,
+// which replaces the one recorded.
 func (s Service) grant(
 	ctx context.Context,
 	p model.Peer,
 	use model.UseCase,
 	now time.Time,
 	record recorder,
+	site *model.DistributionSite,
 ) error {
 	prev, err := s.Store.Peers().Get(ctx, p.InstanceID)
 	if err == nil {
@@ -524,12 +565,16 @@ func (s Service) grant(
 		if use != model.UseFederatedRepoRead {
 			p.ReceivesFederationOnly = prev.ReceivesFederationOnly
 		}
-		// Pairing another use case changes none of what the administrator
-		// set on the record, the way its entries travel included.
+		// Pairing another use case changes none of what the peer reported
+		// or the administrator set on the record, the way its entries
+		// travel included.
 		p.DisplayName, p.CityName, p.CountryCode, p.EdgeRole, p.Delivery, p.FollowerID =
 			prev.DisplayName, prev.CityName, prev.CountryCode, prev.EdgeRole, prev.Delivery, prev.FollowerID
 	} else if !errors.Is(err, kernel.ErrNotFound) {
 		return fmt.Errorf("read peer %s: %w", p.InstanceID, err)
+	}
+	if site != nil {
+		p = p.WithSite(*site)
 	}
 	if record != nil {
 		if err := record(ctx, prev, err == nil, &p); err != nil {
@@ -572,8 +617,9 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 	now := s.now()
 	redeemer := req.InstanceID + " " + Fingerprint(req.PublicKey)
 	var (
-		use  model.UseCase
-		keys []accessapi.TokenKey
+		use    model.UseCase
+		keys   []accessapi.TokenKey
+		report *model.DistributionSite
 	)
 	// A refusal returns from the transaction, so the nonce is not spent:
 	// a redeemer refused for its version can still use the token once it
@@ -590,10 +636,17 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 		if minor(req.ProtocolVersion) < use.MinProtocolMinor() {
 			return fmt.Errorf("%w: %s cannot pair %s", ErrMinorVersion, req.ProtocolVersion, use)
 		}
+		var site *model.DistributionSite
+		if use == model.UseDistribution {
+			if !validSite(req.Distribution) {
+				return ErrInvalidSite
+			}
+			site, report = req.Distribution, s.report(id)
+		}
 		if err := s.grant(ctx, model.Peer{
 			InstanceID: req.InstanceID, BaseURL: PeerBaseURL(req.BaseURL),
 			PublicKey: req.PublicKey, ProtocolVersion: id.ProtocolVersion,
-		}, use, now, nil); err != nil {
+		}, use, now, nil, site); err != nil {
 			return err
 		}
 		if use != model.UseAccessFederation {
@@ -611,6 +664,7 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 	return Answer{
 		InstanceID: id.InstanceID, BaseURL: PeerBaseURL(self), PublicKey: id.PublicKey,
 		ProtocolVersion: Version(id.ProtocolVersion), UseCase: use, TokenKeys: keys,
+		Distribution: report,
 	}, nil
 }
 

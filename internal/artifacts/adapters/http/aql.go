@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -55,7 +54,8 @@ const aqlTrimmed = "AQL query reached the search hard limit, results are trimmed
 // repositories (aql.Query.Resolve); non-admin queries must return repo, path
 // and name, and their rows are limited to what the caller may read and the
 // repository's include and exclude patterns accept. items.delete and
-// properties.update run here too (aqlAction).
+// properties.update run here too (aqlAction). The find itself is
+// search.AQLFind, which release bundle queries share.
 func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	st, err := s.content()
@@ -91,38 +91,21 @@ func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 		DebugContext(ctx, "aql query", "request_id", httpkit.RequestIDFrom(ctx), "query", string(body))
 	q, err := aql.Parse(string(body))
 	if err != nil {
-		httpkit.WriteErr(w, r, apierror.New(http.StatusBadRequest, aqlMessage(err)))
+		httpkit.WriteErr(w, r, apierror.New(http.StatusBadRequest, search.AQLMessage(err)))
 		return
 	}
 	if s.dispatchAlternateAQL(w, r, st, p, q) {
 		return
 	}
-	configs, err := search.RepoConfigs(ctx, st)
+	f := search.AQLFind{
+		Store: st, Principal: p, Authorizer: s.cfg.Access.Authorizer,
+		MaxResults: s.cfg.AQL.MaxResults, ScanFactor: scanFactor(r, s.cfg.AQL.ScanFactor),
+		Now: time.Now().UTC(),
+	}
+	configs, err := f.Scope(ctx, q)
 	if err != nil {
-		httpkit.WriteErr(w, r, s.InternalError(ctx, "aql repositories", err))
+		httpkit.WriteErr(w, r, s.findFailure(ctx, nil, 0, err))
 		return
-	}
-	q.Resolve(ctx, aql.AQLRepositories(configs))
-	run, scaled := q.ForNesting(), false
-	if !p.Admin {
-		if err := q.CheckRestricted(); err != nil {
-			httpkit.WriteErr(w, r, apierror.New(http.StatusBadRequest, err.Error()))
-			return
-		}
-		if f := scanFactor(r, s.cfg.AQL.ScanFactor); f > 1 && q.HasLimit {
-			scan := *run
-			scan.Limit = math.MaxInt
-			if q.Limit <= math.MaxInt/f {
-				scan.Limit = q.Limit * f
-			}
-			run, scaled = &scan, true
-		}
-	}
-	// One row past the cap tells a trimmed result from one that fits.
-	limit := s.cfg.AQL.MaxResults
-	o := aql.Options{Now: time.Now().UTC()}
-	if limit > 0 {
-		o.Max = limit + 1
 	}
 	timeout := s.aqlTimeout(r)
 	dbctx, cancel := context.WithCancel(ctx)
@@ -132,28 +115,16 @@ func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 		dbctx, stop = context.WithTimeout(dbctx, timeout)
 		defer stop()
 	}
-	hits, err := st.Items().Search(dbctx, run, o)
+	found, err := f.Find(ctx, dbctx, q, configs)
 	if err != nil {
-		httpkit.WriteErr(w, r, s.aqlFailure(ctx, dbctx.Err(), timeout, "aql search", err))
+		httpkit.WriteErr(w, r, s.findFailure(ctx, dbctx.Err(), timeout, err))
 		return
 	}
-	trimmed := limit > 0 && len(hits) > limit
-	if trimmed {
-		hits = hits[:limit]
-	}
-	switch {
-	case q.Action != aql.Find:
+	hits := found.Hits
+	if q.Action != aql.Find {
 		if hits, err = s.aqlAction(ctx, st, p, q, configs, hits); err != nil {
 			httpkit.WriteErr(w, r, s.ItemError(ctx, q.Action.String(), err))
 			return
-		}
-	case !p.Admin:
-		if hits, err = readable(ctx, s.cfg.Access.Authorizer, p, configs, hits); err != nil {
-			httpkit.WriteErr(w, r, s.InternalError(ctx, "aql permissions", err))
-			return
-		}
-		if scaled && len(hits) > q.Limit {
-			hits = hits[:q.Limit]
 		}
 	}
 	if q.VirtualRepos() {
@@ -161,7 +132,7 @@ func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 	}
 	var related aql.Related
 	if q.Relates() {
-		n, err := nesting(ctx, s.cfg.Access.Authorizer, p, configs, o.Now)
+		n, err := nesting(ctx, s.cfg.Access.Authorizer, p, configs, f.Now)
 		if err == nil {
 			related, err = q.Nest(dbctx, aql.AQLSource(st.Builds(), st.Items()), n, hits)
 		}
@@ -171,7 +142,7 @@ func (s ArtifactoryAPI) searchAQL(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	res := q.Response(hits).WithRelated(related)
-	if trimmed {
+	if found.Trimmed {
 		res.Notification = aqlTrimmed
 	}
 	writeAQL(w, r, res)
@@ -214,6 +185,29 @@ func (s ArtifactoryAPI) aqlFailure(
 	return s.InternalError(ctx, op, err)
 }
 
+// findFailure is the answer to a find that failed (search.AQLFind): 400
+// with the restriction's text for a field a non-admin may not use, the
+// search's failure as aqlFailure answers it, and otherwise the internal
+// error its step names.
+func (s ArtifactoryAPI) findFailure(
+	ctx context.Context,
+	deadline error,
+	timeout time.Duration,
+	err error,
+) error {
+	if errors.Is(err, aql.ErrRestricted) {
+		return apierror.New(http.StatusBadRequest, err.Error())
+	}
+	op := search.OpAQLSearch
+	if fe := (*search.AQLFindError)(nil); errors.As(err, &fe) {
+		op, err = fe.Op, fe.Err
+	}
+	if op == search.OpAQLSearch {
+		return s.aqlFailure(ctx, deadline, timeout, op, err)
+	}
+	return s.InternalError(ctx, op, err)
+}
+
 // nesting is how the rows of related domains render for p: everything for
 // an administrator, and for anyone else the items they may read that their
 // repository's patterns accept and the runs they may read, as the found
@@ -239,16 +233,6 @@ func nesting(
 	}
 	n.RunVisible = func(b model.Build) bool { return readsRun(acc, b) }
 	return n, nil
-}
-
-// aqlMessage is the client-facing text of a parse error. The length
-// error's text is Artifactory's own, naming the limit; the others carry
-// the parser's position.
-func aqlMessage(err error) string {
-	if errors.Is(err, aql.ErrTooLong) {
-		return aql.ErrTooLong.Error()
-	}
-	return err.Error()
 }
 
 // scanFactor is the request's scan-factor header when it is an integer above
@@ -305,34 +289,15 @@ func readable(
 }
 
 // readableRows keeps the hits a may read, and also act on with want when it
-// names any action, that their repository's include and exclude patterns
-// accept.
+// names any, that their repository's include and exclude patterns accept
+// (search.ReadableHits, which the find path applies too).
 func readableRows(
 	a itemkit.Access,
 	configs map[string]repo.Config,
 	hits []aql.Hit,
 	want accessapi.Actions,
 ) []aql.Hit {
-	patterns := map[string]repo.RepoPatterns{}
-	out := hits[:0]
-	for _, h := range hits {
-		c, ok := configs[h.Item.RepoKey]
-		if !ok {
-			continue
-		}
-		pat, ok := patterns[c.Key]
-		if !ok {
-			pat = repo.PatternsOf(c)
-			patterns[c.Key] = pat
-		}
-		full := h.Item.FullPath()
-		if pat.Accepts(full, h.Item.Folder) &&
-			a.Item(c, full, h.Item.Folder, accessapi.ActionRead) &&
-			(want == 0 || a.File(c, full, want)) {
-			out = append(out, h)
-		}
-	}
-	return out
+	return search.ReadableHits(a.Decider, configs, hits, want)
 }
 
 // virtualRepos fills each hit with the virtual repositories, sorted, whose

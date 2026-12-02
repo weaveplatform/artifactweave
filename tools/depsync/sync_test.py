@@ -553,6 +553,19 @@ class DownloadSourceTests(unittest.TestCase):
                 self.assertTrue("fetch-pinned" in text or LOCKED_INSTALL.search(text),
                                 "a second source that nothing tries")
 
+    def test_an_image_without_a_second_source_retries_in_spaced_rounds(self):
+        # #2110: the sbt image fetched its one source with plain curl, whose
+        # retries span seconds, and failed CI on a GitHub release fault. One
+        # source is only retried long enough by fetch-pinned's rounds.
+        rows = download_rows(sync.CATALOG.with_name("image-inventory.md.in").read_text())
+        single = sorted(path for path, seconds in rows.items() if all(s.startswith("None.") for s in seconds))
+        self.assertTrue(single, "no single-source image left; drop this test")
+        for path in single:
+            with self.subTest(image=path):
+                text = code(sync.ROOT / path)
+                self.assertRegex(text, r"FETCH_PINNED_ROUNDS=[2-9] fetch-pinned ")
+                self.assertNotRegex(text, r"\bcurl -", "a download outside fetch-pinned")
+
 
 # An install or index update by APT, which needs the image's package sources.
 APT = re.compile(r"\bapt(?:-get)? (?:update|install)\b")
