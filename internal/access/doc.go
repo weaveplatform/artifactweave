@@ -28,10 +28,12 @@
 // # Outputs
 //
 //   - Module, whose API returns one binding of each access/api contract:
-//     Authenticator, Authorizer, Tokens, Keys, TrustedKeys, Identity,
-//     Restrictions, Projects, Grants, DestinationPermissions,
-//     AnonymousAccess, LDAP and Security, with the Settings.
-//   - KeysOf, TrustedKeysOf, ProjectsOf, AnonymousAccessOf, LDAPSettingsOf,
+//     Authenticator, Authorizer, Tokens, Keys, TrustedKeys,
+//     BundleSigningKeys, Identity, Restrictions, Projects, Grants,
+//     DestinationPermissions, AnonymousAccess, LDAP and Security, with
+//     the Settings.
+//   - KeysOf, TrustedKeysOf, BundleSigningKeysOf, ProjectsOf,
+//     AnonymousAccessOf, LDAPSettingsOf,
 //     SecurityPoliciesOf, RestrictionsOf and TokensOf:
 //     the store-only bindings, for code that holds a store before any
 //     module exists, such as bootstrap, and the multipart upload service
@@ -114,6 +116,10 @@
 // P15 KEY-01 (#2080): TrustedKeysOf, the TrustedKeys binding over
 // access/core/trusted (bind_trusted_keys.go), which builds the service on
 // each call so that New still calls no store method.
+// P15 KEY-02 (#2085): BundleSigningKeysOf, the BundleSigningKeys binding
+// over port.BundleKeyStore (bind_bundle_keys.go), which checks the key
+// material with platform/keymaterial, derives the fingerprint and makes
+// the first key the default in one transaction.
 // P15 RB-09 (#2091): the DestinationPermissions binding over
 // access/core/permission (bind_destinations.go), which serves Distribution's
 // permissions as the destination sections of the stored permissions and
@@ -137,6 +143,12 @@
 //   - TestUnitTrustedKeysBinding: API().TrustedKeys and TrustedKeysOf
 //     add, ensure, list, verify and delete over the store, with the
 //     contract's sentinels.
+//   - TestUnitBundleSigningKeysBinding, TestUnitBundleSigningKeysRefuse,
+//     TestUnitBundleSigningKeyJSON, TestUnitBundleSigningKeysAddRollsBack:
+//     API().BundleSigningKeys and BundleSigningKeysOf add, default, rename
+//     and delete over the store; key material that does not check is
+//     kernel.ErrInvalid with a message free of it; no JSON encoding carries
+//     the private key or passphrase; a failed Add keeps nothing.
 //   - TestUnitLDAPBinding: API().LDAP and LDAPSettingsOf plan, apply and
 //     list through access/core/ldap, inside the caller's transaction.
 //   - TestUnitSecurityPolicyBinding, TestUnitSecurityPolicyForget: API().Security

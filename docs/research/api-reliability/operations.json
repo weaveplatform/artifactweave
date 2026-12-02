@@ -2508,34 +2508,54 @@
     "route": "DELETE /distribution/api/v1/release_bundle/{release_bundle_name}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "deleteAllReleaseBundleV1Versions",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Deletes every version of the named release bundle from this instance, with the same rules as deleting one version.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:release_bundle_name",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.DeleteAllReleaseBundleV1Versions",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.bundles",
+      "svc.DeleteAll"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:release_bundle_name: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "DELETE /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "deleteReleaseBundleV1Version",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Deletes one version from this instance. The artifacts are not deleted; they stay in their repositories under their own retention. Copies already on edges are untouched; remove those with the edge delete operation first.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:release_bundle_name, path:release_bundle_version",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.DeleteReleaseBundleV1Version",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.bundles",
+      "svc.Delete"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:release_bundle_name, path:release_bundle_version: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -12439,12 +12459,17 @@
     "route": "GET /distribution/api/v1/release_bundle",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getAllBundles",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists the release bundle v1 versions on this instance, one entry per version, newest first. Use `start_pos` to page.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.GetAllBundles",
+    "direct_calls": [
+      "httpkit.PtrTo",
+      "s.bundles",
+      "svc.List"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query start_pos: Optional query parameter. Zero-based offset into the list, for paging. Defaults to 0."
@@ -12452,10 +12477,15 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position start_pos, next link); release-bundle-versions: lists: created DESC, name, version in SQL with OFFSET start_pos and LIMIT 100+1; next Link when another row exists; other operations singular, one version and its frozen artifact list per transaction",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -12482,12 +12512,20 @@
     "route": "GET /distribution/api/v1/release_bundle/{release_bundle_name}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getReleaseBundleV1VersionsByName",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists every version of the named release bundle, newest first.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.GetReleaseBundleV1VersionsByName",
+    "direct_calls": [
+      "b.Created.IsZero",
+      "b.Created.UTC",
+      "httpkit.PtrTo",
+      "s.bundles",
+      "svc.ListByName",
+      "url.PathEscape"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "declared_page_controls": [
       "query start_pos: Optional query parameter. Zero-based offset into the list, for paging. Defaults to 0."
@@ -12495,30 +12533,45 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared offset",
+    "pagination_execution": "offset (position start_pos, next link); release-bundle-versions: lists: created DESC, name, version in SQL with OFFSET start_pos and LIMIT 100+1; next Link when another row exists; other operations singular, one version and its frozen artifact list per transaction",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /distribution/api/v1/release_bundle/{release_bundle_name}/LATEST",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getLatestReleaseBundleV1Version",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the newest version of the named release bundle by creation time. A version literally named `LATEST` cannot be read through the version path for the same reason.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.GetLatestReleaseBundleV1Version",
+    "direct_calls": [
+      "distributiongen.GetLatestReleaseBundleV1Version200JSONResponse",
+      "s.bundles",
+      "svc.Latest"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -12545,20 +12598,35 @@
     "route": "GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getReleaseBundleV1VersionDetails",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns a version's details and artifact list. With `format=jws` or `format=jose` the signed manifest is returned instead, as the compact JWS string or the JOSE JSON serialisation, which is what edges verify; those formats need a signed version.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.GetReleaseBundleV1VersionDetails",
+    "direct_calls": [
+      "apierror.New",
+      "distributiongen.GetReleaseBundleV1VersionDetails200JSONResponse",
+      "distributiongen.GetReleaseBundleV1VersionDetailsParamsFormat",
+      "format.Valid",
+      "httpkit.BadRequestf",
+      "s.bundles",
+      "svc.Get",
+      "v.Bundle.State.Editable"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14993,17 +15061,27 @@
     "route": "HEAD /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getReleaseBundleV1VersionSha256",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Answers with the sha256 of the version's signed manifest in the X-Checksum-Sha256 header and no body. Edges and clients use it to compare versions without downloading them.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.GetReleaseBundleV1VersionSha256",
+    "direct_calls": [
+      "s.bundles",
+      "svc.Get",
+      "v.Bundle.State.Editable"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -22440,21 +22518,32 @@
     "route": "POST /distribution/api/v1/release_bundle",
     "spec": "distribution.openapi.yaml",
     "operation_id": "createReleaseBundleV1Version",
-    "state": "stub: 501",
-    "contract": "Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 400. The artifacts stay in their repositories.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/name, body:/version",
+    "state": "implemented",
+    "contract": "Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.CreateReleaseBundleV1Version",
+    "direct_calls": [
+      "distributiongen.CreateReleaseBundleV1Version200JSONResponse",
+      "httpkit.Deref",
+      "s.bundles",
+      "svc.Create"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/name, body:/version: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.artifacts[]",
       "201 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -25982,20 +26071,32 @@
     "route": "PUT /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "updateReleaseBundleV1Version",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Replaces the content of a version that has not been signed. The body has the same shape as for creation, and its name and version must match the path. Signed versions are immutable and answer 400.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:release_bundle_name, path:release_bundle_version",
+    "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.UpdateReleaseBundleV1Version",
+    "direct_calls": [
+      "distributiongen.ReleaseBundleCreationReleaseNotesSyntax",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "s.bundles",
+      "svc.Update"
+    ],
+    "review_family": "release-bundle-versions",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:release_bundle_name, path:release_bundle_version: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/bundles.go",
+      "internal/releases/core/bundlev1/service.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/releases/adapters/storetest/bundles.go",
+      "internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

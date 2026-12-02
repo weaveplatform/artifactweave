@@ -370,14 +370,6 @@ func (ks keys) DeleteTrustedKey(ctx context.Context, kid string) error {
 
 func (ks keys) PutSigningKey(ctx context.Context, k model.SigningKey) error {
 	return ks.s.Do(ctx, func() error {
-		if k.IsDefault {
-			for alias, other := range ks.signing().Rows {
-				if alias != k.Alias && other.IsDefault {
-					other.IsDefault = false
-					ks.signing().Put(alias, other)
-				}
-			}
-		}
 		ks.signing().Put(k.Alias, k)
 		return nil
 	})
@@ -389,25 +381,6 @@ func (ks keys) SigningKey(ctx context.Context, alias string) (model.SigningKey, 
 
 func (ks keys) SigningKeys(ctx context.Context) ([]model.SigningKey, error) {
 	return listKeyed(ks.s, ctx, ks.signing, func(k model.SigningKey) string { return k.Alias })
-}
-
-func (ks keys) DefaultSigningKey(ctx context.Context) (model.SigningKey, error) {
-	var out model.SigningKey
-	err := ks.s.Do(ctx, func() error {
-		// PutSigningKey keeps at most one default; the lowest alias wins
-		// anyway, as the SQL query orders, should two ever exist.
-		found := false
-		for alias, k := range ks.signing().Rows {
-			if k.IsDefault && (!found || alias < out.Alias) {
-				out, found = kernel.Clone(k), true
-			}
-		}
-		if !found {
-			return memtx.NotFound("signing key", "default")
-		}
-		return nil
-	})
-	return out, err
 }
 
 func (ks keys) DeleteSigningKey(ctx context.Context, alias string) error {

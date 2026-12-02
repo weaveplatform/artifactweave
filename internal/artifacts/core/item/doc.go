@@ -42,6 +42,10 @@
 //     from it (Restore); purged content's blob references released.
 //   - Copy and move results (TransferResult), explode results, and the
 //     remote cache's entries and zap counts.
+//   - Release bundle content placed by SHA-256 and removed (PutBundle,
+//     DeleteBundle with BundlePut) under the bundle-write marker, through
+//     the checksum deploy and the client delete paths, so the hooks, the
+//     item feed and the events see an ordinary local change.
 //   - Derived work queued on the persistent work queue (decision 0033), and
 //     its runs: reindexes (Reindex, ReindexPath) and the remote cache
 //     cleanup (KindCacheCleanupSchedule, KindCacheCleanup).
@@ -108,7 +112,8 @@
 // # Status
 //
 // Implemented P3 to P9c. Moved here in P9d. P11 adds typed durable producers
-// (events.go); gate.go remains P17.
+// (events.go); gate.go remains P17. P15 RB-04 adds PutBundle and
+// DeleteBundle (bundle.go), the writes behind artifacts/api.BundleItems.
 //
 // # Testing
 //

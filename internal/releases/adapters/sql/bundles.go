@@ -27,6 +27,7 @@ type bundleStore struct{ s *Store }
 var bundleCols = []string{
 	"name", "version", "state", "storing_repo", "project_key", "origin", "description",
 	"created_at", "created_by", "signed_at", "signing_key_alias", "signature", "notes", "spec",
+	"manifest_sha256", "manifest_jws", "distributed_by", "archived", "source_artifactory_id",
 }
 
 func bundleRow(b model.ReleaseBundle) []any {
@@ -35,6 +36,7 @@ func bundleRow(b model.ReleaseBundle) []any {
 		b.Description, dialect.Micros(b.Created), b.CreatedBy, dialect.Micros(b.SignedAt),
 		b.SigningKeyAlias,
 		dialect.EntBytes(b.Signature), dialect.MustJSON(b.Notes), dialect.MustJSON(b.Spec),
+		b.ManifestSHA256, b.ManifestJWS, b.DistributedBy, b.Archived, b.SourceArtifactoryID,
 	}
 }
 
@@ -47,7 +49,8 @@ func scanBundle(r dialect.EntRow) (model.ReleaseBundle, error) {
 	)
 	if err := r.Scan(&b.Name, &b.Version, &state, &b.StoringRepository, &b.ProjectKey, &origin,
 		&b.Description, &created, &b.CreatedBy, &signed, &b.SigningKeyAlias, &b.Signature,
-		&notes, &spec); err != nil {
+		&notes, &spec, &b.ManifestSHA256, &b.ManifestJWS, &b.DistributedBy, &b.Archived,
+		&b.SourceArtifactoryID); err != nil {
 		return b, err //nolint:wrapcheck // wrapped by the caller
 	}
 	b.State, b.Origin = model.BundleState(state), model.BundleOrigin(origin)
@@ -177,46 +180,52 @@ func (b bundleStore) Delete(ctx context.Context, name, version string) error {
 		"DELETE FROM release_bundles WHERE name = ? AND version = ?", name, version)
 }
 
+// bundleOrder is the newest-first order List and Latest share. A version
+// without a creation time sorts as the oldest on both dialects, which place
+// NULL at opposite ends of a descending order.
+const bundleOrder = " ORDER BY COALESCE(created_at, 0) DESC, name, version"
+
 func (b bundleStore) List(
-	ctx context.Context, f port.BundleFilter, p kernel.Page,
-) ([]model.ReleaseBundle, string, error) {
+	ctx context.Context, f port.BundleFilter, p port.BundlePage,
+) ([]model.ReleaseBundle, bool, error) {
 	p, err := p.Normalize()
 	if err != nil {
-		return nil, "", err //nolint:wrapcheck // already a store sentinel
+		return nil, false, err //nolint:wrapcheck // already a store sentinel
 	}
-	order := []string{"name", "version"}
-	cond, args, err := dialect.Keyset(p, order, nil, false)
-	if err != nil {
-		return nil, "", err
-	}
-	where := []string{cond}
-	for col, v := range map[string]string{
-		"name": f.Name, "origin": string(f.Origin), "project_key": f.ProjectKey,
+	where := []string{"1 = 1"}
+	var args []any
+	for _, c := range []struct{ col, v string }{
+		{"name", f.Name}, {"origin", string(f.Origin)}, {"project_key", f.ProjectKey},
 	} {
-		if v != "" {
-			where = append(where, col+" = ?")
-			args = append(args, v)
+		if c.v != "" {
+			where = append(where, c.col+" = ?")
+			args = append(args, c.v)
 		}
 	}
 	var out []model.ReleaseBundle
 	err = b.s.Rows(ctx, "list release bundles",
 		"SELECT "+strings.Join(bundleCols, ", ")+" FROM release_bundles WHERE "+
-			strings.Join(where, " AND ")+dialect.OrderBy(order, false)+" LIMIT ?",
-		append(args, p.Limit+1),
+			strings.Join(where, " AND ")+bundleOrder+" LIMIT ? OFFSET ?",
+		append(args, p.Limit+1, p.Offset),
 		func(r *sql.Rows) error {
 			v, err := scanBundle(r)
 			out = append(out, v)
 			return err
 		})
 	if err != nil {
-		return nil, "", err
+		return nil, false, err
 	}
-	page, next := kernel.Trim(
-		out,
-		p.Limit,
-		func(v model.ReleaseBundle) []string { return []string{v.Name, v.Version} },
-	)
-	return page, next, nil
+	if len(out) > p.Limit {
+		return out[:p.Limit], true, nil
+	}
+	return out, false, nil
+}
+
+func (b bundleStore) Latest(ctx context.Context, name string) (model.ReleaseBundle, error) {
+	out, err := scanBundle(b.s.Q(ctx).QueryRowContext(ctx, b.s.Dialect().Rebind(
+		"SELECT "+strings.Join(bundleCols, ", ")+" FROM release_bundles WHERE name = ?"+bundleOrder+" LIMIT 1",
+	), name))
+	return out, b.s.Wrap("get the latest version of release bundle "+name, err)
 }
 
 // requireBundle fails with ErrNotFound when the bundle version is absent.

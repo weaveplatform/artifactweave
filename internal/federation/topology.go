@@ -32,6 +32,7 @@ func (m *Module) newJPDs() *topology.Service {
 		Self: func(ctx context.Context) (string, error) {
 			return configdoc.FederatedBase(ctx, d.Store.Configs(), d.BaseURL) //nolint:wrapcheck // names the setting
 		},
+		Site:       d.Distribution,
 		StaleAfter: m.staleAfter,
 		Authorize:  d.pairingAdministrator,
 		Linked:     d.linkedRepositories,

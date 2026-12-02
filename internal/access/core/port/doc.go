@@ -80,13 +80,17 @@
 // AFED-01 (#2003) adds identity_changes.go: the change reports every
 // federable write makes (IdentityChanged, with IdentityChanges and
 // QuietIdentityChanges) and OriginStore, reached through Store.Origins.
+// P15 KEY-02 (#2085) adds BundleKeyStore, reached through Store.BundleKeys,
+// and removes KeyStore.DefaultSigningKey, which nothing called: token
+// signing keys have no default flag.
 //
 // # Testing
 //
 // The package declares only ports, so it has no tests of its own. The
 // module's contract (adapters/storetest), with its Users, UserLockout,
 // Groups, Memberships, Permissions, IdentityPages, Tokens, Keypairs,
-// Certificates, TrustedKeys, SigningKeys, Projects, Roles, Environments,
+// Certificates, TrustedKeys, SigningKeys, BundleSigningKeys,
+// BundleKeysApartFromTokenKeys, Projects, Roles, Environments,
 // ProjectMembers, Assignments, APIRestrictions and
 // APIRestrictionConcurrentAudit subtests, runs the ports on the module's
 // in-memory and SQL adapters and on the metadata store's in-memory, SQLite

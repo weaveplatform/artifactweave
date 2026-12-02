@@ -714,7 +714,8 @@ timestamps are UTC; identifiers are the wire identities above.
 | `stream_snapshot_entries` | `snapshot_id, item_key, hlc_wall, hlc_logical, origin, deleted, blob_sha256, blob_size`; PK `(snapshot_id, item_key)`, byte order of key | payload | a snapshot's items as they were at its sequence, so its pages stay put while the stream moves on (PEER-05) |
 | `release_bundles` | `name, version, state, storing_repo, project_key, origin, created_at, created_by, signed_at, signing_key_alias`; PK `(name, version)` | spec, release notes, signature | |
 | `bundle_artifacts` | `bundle_name, bundle_version, source_path, target_path, sha256, sha512, sha1, md5, size` | props | frozen artifact list; join to blobs |
-| `signing_keys` | `alias PK, public_key, private_key (sealed), passphrase (sealed), is_default` | | Distribution `keys/pgp` |
+| `signing_keys` | `alias PK, public_key, private_key (sealed), passphrase (sealed)` | | access token signing keys: this instance's RS256 keys (`access-token-*`) and keys imported from federated peers (`federated-token-*`); no default flag since KEY-02 (#2085) |
+| `bundle_signing_keys` | `alias PK, public_key, fingerprint, private_key (sealed), passphrase (sealed), is_default, created_at`; a partial unique index keeps one default | | Distribution `keys/pgp`, apart from the token keys ([0023](decisions/0023-release-bundles-and-distribution.md#decision)); KEY-02 (#2085) |
 | `distribution_trackers` | `id PK (int64), bundle_name, bundle_version, kind, dry_run, status, created_at, created_by` | rules | |
 | `distribution_jobs` | `tracker_id, peer_id, status, priority, started_at, finished_at, error`; PK `(tracker_id, peer_id)` | | per-target status |
 | `bundle_retention` | `bundle_name, bundle_version, keep, operation, created_at, created_by` | | keep marks and audit; the config is a `settings` row |

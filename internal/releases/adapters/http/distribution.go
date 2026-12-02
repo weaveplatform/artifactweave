@@ -10,6 +10,7 @@ import (
 	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 )
 
@@ -23,6 +24,8 @@ const settingsPath = "/distribution/api/v1/system/settings"
 type DistributionAPI struct {
 	System   *distribution.System
 	Security Security
+	// Bundles serves the release bundle v1 versions.
+	Bundles *bundlev1.Service
 }
 
 func (s DistributionAPI) system() (distribution.System, error) {

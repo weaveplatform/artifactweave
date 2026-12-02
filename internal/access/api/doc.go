@@ -87,6 +87,15 @@
 //   - TrustedKeys, with TrustedKey: adding, ensuring, listing and removing
 //     the public keys trusted for release bundle signatures, and verifying
 //     a detached signature against them, so no other module parses keys.
+//   - BundleSigningKeys, with BundleSigningKey and its HasPassphrase: the
+//     OpenPGP keys that sign release bundle manifests, kept apart from the
+//     token signing keys. Add checks the key material and derives the
+//     fingerprint, the first key becomes the default, and the keys come
+//     back unsealed for signing, never serialised.
+//   - DestinationPermissions, with DestinationPermission and Destination:
+//     Distribution's permissions, the destination sections of the stored
+//     permissions, and Covers, whether a principal may distribute to or
+//     delete from an edge.
 //   - Identity, with UserInfo and its Enabled rule: reading user accounts
 //     and the groups new users join.
 //   - Restrictions: checking a user's temporary API restriction.
@@ -116,8 +125,9 @@
 //   - Actions marshals to the list of its Access names, such as
 //     ["READ","WRITE"], which stored permission documents hold; the JSON
 //     stays byte-identical.
-//   - Keypair and Certificate never serialise a private key or passphrase
-//     (json:"-"); the stores seal them at rest (decision 0017).
+//   - Keypair, Certificate and BundleSigningKey never serialise a private
+//     key or passphrase (json:"-"); the stores seal them at rest (decision
+//     0017).
 //   - A Decider answers exactly as the access module's evaluator does, and a
 //     token scope only removes actions (decision 0006). VisibleRepos().Has
 //     agrees with IsRepoVisible on every stored repository, so a listing
@@ -199,6 +209,11 @@
 // DestinationPermissions field; and to Tokens, Refresh, List, RevokeID and
 // RevokeRefresh with RefreshRequest, TokenInfo, ErrInvalidRefresh,
 // ErrRefreshOtherUser and IssuedToken.Scope.
+// P15 KEY-02 (#2085) adds bundle_signing_keys.go: BundleSigningKeys and
+// BundleSigningKey, with the API's BundleSigningKeys field, which KEY-03
+// (#2087) signs bundles and serves keys/pgp through. The module root's
+// TestUnitBundleSigningKeysBinding, TestUnitBundleSigningKeysRefuse and
+// TestUnitBundleSigningKeyJSON test the binding.
 //
 // # Testing
 //

@@ -63,6 +63,20 @@ being trimmed **[I]**.
 `dry_run` resolves and returns the list without storing. Updates are allowed only before
 signing.
 
+Every version operation is an administrator's, and a refusal comes before any query
+runs. A dry run of a version that exists answers 409, as the create would **[I]**. A query
+that selects nothing answers 400 **[I]**. An artifact two queries select is kept once, as
+the first selected it, and two sources mapping to one target path answer 400 **[I]**.
+Mapping inputs are anchored regular expressions with RE2 semantics, and outputs expand
+`$n` as Java's `Matcher` does **[I]**; `added_props` values merge with the artifact's own
+**[I]**, after the spec's and the query's `exclude_props_patterns` (globs where `*`
+matches any run) remove keys. Until signing is served, `sign_immediately` or an
+`X-GPG-PASSPHRASE` on a create or update, and a signed version's `jws`/`jose` form and
+HEAD digest, answer 501; an `OPEN` version's signed forms answer 404 **[I]**. The two
+lists are newest first by creation and page by `start_pos` in windows of 100, with a
+`Link` to the next page ([0043](0043-api-reliability.md)) **[I]**; the by-name list and
+DeleteAll answer 404 for a name with no version.
+
 **States.** There are three: `OPEN` (created, editable), `SIGNED` (manifest signed,
 immutable) and `STORED` (artifacts copied into the storing repository, so the bundle
 survives deletion of its sources). There is no `READY_FOR_DISTRIBUTION`: no source shows
@@ -94,8 +108,10 @@ checksums) is signed with a detached OpenPGP signature using a signing key manag
 `bundle_signing_keys`, with the private key and passphrase sealed
 ([0017](0017-sealed-columns-and-master-key.md)). They are apart from the token signing
 keys: the two are different kinds of key (OpenPGP and RS256) with different rotation
-rules, and today's shared `signing_keys` table clears the default flag on every other row
-when one is made the default, so a bundle key made default would unseat the token key.
+rules, and the shared `signing_keys` table cleared the default flag on every other row
+when one was made the default, so a bundle key made default would have unseated the token
+key. KEY-02 (#2085) moved the flag to `bundle_signing_keys` and dropped it from
+`signing_keys`, whose token keys never used it.
 The releases module reaches them only through an `access/api` contract. Upload and alias
 rename each accept two forms: the wrapped form
 (`{key{...}, propagate_to_edge_nodes, fail_on_propagation_failure, set_as_default}`, and

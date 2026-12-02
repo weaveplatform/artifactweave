@@ -163,6 +163,7 @@
       "projects_status_test.go",
       "registry_shared_test.go",
       "reindex_internal_test.go",
+      "release_bundles_test.go",
       "replication_matrix_test.go",
       "replication_status_test.go",
       "run_test.go",
@@ -299,6 +300,7 @@
       "subscriptions_test.go"
     ],
     "internal/releases/adapters/http": [
+      "bundles_test.go",
       "distribution_test.go",
       "errors_test.go",
       "security_test.go"
@@ -383,6 +385,7 @@
       "properties_long_test.go",
       "protocol_download_policy_test.go",
       "redirect_test.go",
+      "releasebundles_test.go",
       "reindex_remote_test.go",
       "reindex_test.go",
       "remote_folder_authority_test.go",

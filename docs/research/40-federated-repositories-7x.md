@@ -447,7 +447,7 @@ local type artifactweave implements (maintainer decision, 2026-11-24), except
 (`08-terraform-providers.md:104`); the implemented local types are those the
 [package format matrix](../implementation/package-format-matrix.md) and the
 [capability roadmap](../implementation/capability-roadmap.md#repository-type-and-class-checklist)
-record as native, or as core for `generic`. That gives **35 resources over 34 package types**.
+record as native, or as core for `generic`. That gives **35 resources over 34 package types**. P15 adds `artifactory_federated_releasebundles_repository` once the `releasebundles` type stores release bundle content (RB-04, #2083), making **36 resources over 35 package types**.
 
 | # | Resource | Package type | Provider implementation |
 |---|---|---|---|
@@ -480,19 +480,19 @@ record as native, or as core for `generic`. That gives **35 resources over 34 pa
 | 27 | `artifactory_federated_opkg_repository` | `opkg` | generic-like |
 | 28 | `artifactory_federated_puppet_repository` | `puppet` | generic-like |
 | 29 | `artifactory_federated_pypi_repository` | `pypi` | generic-like |
-| 30 | `artifactory_federated_rpm_repository` | `rpm` | dedicated |
-| 31 | `artifactory_federated_sbt_repository` | `sbt` | Java |
-| 32 | `artifactory_federated_swift_repository` | `swift` | generic-like |
-| 33 | `artifactory_federated_terraform_module_repository` | `terraform` (`terraformType` `MODULE`) | dedicated |
-| 34 | `artifactory_federated_terraform_provider_repository` | `terraform` (`terraformType` `PROVIDER`) | dedicated |
-| 35 | `artifactory_federated_vagrant_repository` | `vagrant` | generic-like |
+| 30 | `artifactory_federated_releasebundles_repository` | `releasebundles` (key ending `release-bundles-v2`) | generic-like |
+| 31 | `artifactory_federated_rpm_repository` | `rpm` | dedicated |
+| 32 | `artifactory_federated_sbt_repository` | `sbt` | Java |
+| 33 | `artifactory_federated_swift_repository` | `swift` | generic-like |
+| 34 | `artifactory_federated_terraform_module_repository` | `terraform` (`terraformType` `MODULE`) | dedicated |
+| 35 | `artifactory_federated_terraform_provider_repository` | `terraform` (`terraformType` `PROVIDER`) | dedicated |
+| 36 | `artifactory_federated_vagrant_repository` | `vagrant` | generic-like |
 
 Left out:
 
 | Resource or type | Reason |
 |---|---|
 | `artifactory_federated_docker_v1_repository` | Sends `dockerApiVersion: V1`. The Docker Registry HTTP API V1 is superseded by V2/OCI ([supersession register](../implementation/capability-roadmap.md#supersession-register)), and artifactweave serves no V1 protocol to federate |
-| `artifactory_federated_releasebundles_repository` | The `releasebundles` local type has no implementation yet (P15, with v2 workflows in P24); the provider also skips `configSync` for it |
 | `terraformbackend` | 7.161.26 excludes it (section 4) and the provider has no federated resource for it. artifactweave refuses it on create and on `migrate` |
 
 artifactweave also federates `pub`, `nix`, `machinelearning`, `bazelmodules`, `luarocks`
@@ -503,10 +503,10 @@ The consumer configuration is
 [`federated-repositories`](../../deploy/artifactweave/terraform/federated-repositories/README.md).
 The required provider lane uses three owned, mutually paired instances and checks both
 configuration revisions, empty refreshed plans and readbacks on every member. It checks
-all 70 provider `configSync` responses rather than accepting the provider's warning path,
+all 72 provider `configSync` responses rather than accepting the provider's warning path,
 and verifies `cleanup_on_delete` on all members. The private negative-control configuration
 exercises section 10 separately. The sanitized `p13-provider-evidence.json` records the
-35 resource outcomes and exclusions; it contains neither state nor member credentials.
+36 resource outcomes and exclusions; it contains neither state nor member credentials.
 This is configuration qualification; content convergence remains the multi-instance exit.
 
 P13 qualification status (2026-11-30): the [requirement-to-evidence record](../implementation/plan.md#p13-qualification-record)

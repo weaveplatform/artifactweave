@@ -49,7 +49,7 @@ func TestAccRepositoriesLinkNextWindow(t *testing.T) {
 		{"?limit=5&offset=5", list + "?limit=5&offset=10"},
 		// The last window, a window past the end and a whole list have none.
 		{"?limit=5&offset=10", ""},
-		{"?limit=12", ""},
+		{"?limit=13", ""},
 		{"?limit=1000", ""},
 		{"?limit=2&offset=100", ""},
 		{"", ""},

@@ -14,6 +14,7 @@ type API struct {
 	NativeLogin            NativeLogin
 	Keys                   Keys
 	TrustedKeys            TrustedKeys
+	BundleSigningKeys      BundleSigningKeys
 	Identity               Identity
 	Restrictions           Restrictions
 	Projects               Projects

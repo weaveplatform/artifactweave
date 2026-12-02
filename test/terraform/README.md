@@ -191,7 +191,7 @@ without the tabs and the plan would replace it. After the destroy, `--deleted` r
 aliases gone, and `--complete` fails a run that skipped a step and writes
 `p15-provider-evidence.json` beside the coverage. `P15LedgerTest` covers the checker.
 
-The `federated-repositories` reference qualifies 35 pinned provider resources on three
+The `federated-repositories` reference qualifies 36 pinned provider resources on three
 owned instances. `federated-driver.sh` starts two additional children with the same connection
 ownership forwarders, pairs all members, and keeps each child's coverage separate until it
 has exited. Cleanup merges those counters and propagates child or collection failures.

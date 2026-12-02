@@ -36,6 +36,11 @@ type Service struct {
 	Store Store
 	// Self is the base URL this instance pairs as, which peers reach it at.
 	Self func(ctx context.Context) (string, error)
+	// Site is this instance's distribution.* settings, the report its
+	// distribution peers record (pairing.Service.Site): the local JPD
+	// takes its name and location from it, so this instance lists itself
+	// as its peers list it.
+	Site api.DistributionSite
 	// StaleAfter is the pairing service's stale window: a peer unseen for
 	// longer reads OFFLINE. It is a function because the probe interval
 	// that sets it is supplied after the module is built.
@@ -167,7 +172,8 @@ func (s Service) stale() time.Duration {
 }
 
 // local is this instance: always ONLINE, since it is the one answering,
-// and without a location, which nothing configures for it yet.
+// named and located by its own distribution settings. An empty site name
+// names it by its id, the default its distribution peers record too.
 func (s Service) local(ctx context.Context) (api.JPD, error) {
 	id, err := s.Store.Instance().ID(ctx)
 	if err != nil {
@@ -179,7 +185,10 @@ func (s Service) local(ctx context.Context) (api.JPD, error) {
 			return api.JPD{}, fmt.Errorf("read local JPD base URL: %w", err)
 		}
 	}
-	return api.JPD{ID: id, Name: id, URL: url, Local: true, Status: api.JPDOnline}, nil
+	return api.JPD{
+		ID: id, Name: cmp.Or(s.Site.SiteName, id), URL: url, Local: true, Status: api.JPDOnline,
+		Location: api.JPDLocation{CityName: s.Site.CityName, CountryCode: s.Site.CountryCode},
+	}, nil
 }
 
 // peerJPD is one peer's JPD with its status derived at now.

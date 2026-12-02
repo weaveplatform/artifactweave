@@ -61,7 +61,9 @@
 //
 // Implemented P2: the release bundle and distribution values among the
 // shared domain types (pull request 3). Moved here in P9d. The behaviour that
-// uses them arrives with P15.
+// uses them arrives with P15; RB-03 added BundleSpec's excluded property
+// patterns and ReleaseBundle's manifest, distributor, archive and source
+// fields.
 //
 // # Testing
 //

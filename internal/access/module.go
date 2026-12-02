@@ -89,6 +89,7 @@ func New(d Deps) (*Module, error) {
 			Tokens:                 TokensOf(d.Store, d.Tokens),
 			Keys:                   KeysOf(d.Store),
 			TrustedKeys:            TrustedKeysOf(d.Store),
+			BundleSigningKeys:      BundleSigningKeysOf(d.Store),
 			Identity:               identity{st: d.Store},
 			Restrictions:           RestrictionsOf(d.Store),
 			Projects:               ProjectsOf(d.Store),

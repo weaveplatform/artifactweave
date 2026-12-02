@@ -11,11 +11,11 @@
 //
 // The peer records, whose last signed exchange and protocol version give
 // each peer its status (decision 0025, "JPD means peer"), this instance's
-// identity and pairing base URL, the pairing service's stale window, the
-// administrator check, the stored topologies, the repositories that link a
-// topology (Linked, read by the module through artifacts/api), and Follow,
-// which gives those repositories the sites of an updated topology as
-// members. Monitoring also reads the registered Access Federation targets,
+// identity, pairing base URL and distribution settings (Site), the
+// pairing service's stale window, the administrator check, the stored
+// topologies, the repositories that link a topology (Linked, read by the
+// module through artifacts/api), and Follow, which gives those
+// repositories the sites of an updated topology as members. Monitoring also reads the registered Access Federation targets,
 // their access stream cursors and the entities the access stream tracks
 // (accessfed.Stream.Tracked).
 //
@@ -24,7 +24,8 @@
 // Service implements federation/api's Topology contract: the JPDs ordered
 // by name, the local one with local set, each status derived when read
 // (ONLINE, OFFLINE, PARTIAL, UNAUTHORIZED) with a message explaining any
-// but ONLINE, and the location and display name from the peer record.
+// but ONLINE, and the location and display name from the peer record, or
+// for the local JPD from Site, this instance's distribution settings.
 // List serves GET /grid/api/v1/jpds: administrators only, checked before
 // its name, URL, tag and status filters. Status derives one peer's status.
 // Followers and Follower read the pfed follower JPDs, the JPDs holding a

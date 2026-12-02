@@ -126,7 +126,7 @@ itself rejects is a compatibility rule, not a missing product feature.
 | `docker`, `oci`, `helmoci`, `go`, `helm`, `maven`, `gradle`, `ivy`, `sbt`, `npm`, `nuget`, `pypi`, `terraform` | L/R/V/F | Local protocols P6–P8 and remote P9; P10 virtual metadata/item resolution and family DDR flows implemented ([evidence](../operations/virtual-repositories.md#family-evidence)); peer federation P13, remaining protocol gaps P28 |
 | `terraformbackend` | L | P8 state service; remaining applicable APIs P28. Not federated: 7.x excludes it ([research 40](../research/40-federated-repositories-7x.md#4-package-types)) |
 | `generic` | L/R/V/F | P3 storage, P9 HTTP remote retrieval and P10 ordered virtual fetch/DDR/browse implemented; peer federation P13 |
-| `releasebundles` | L/F | P15 (RB-04: format handler, the `release-bundles` system repository and `artifactory_federated_releasebundles_repository`); v2 workflows P24; outside P13's federation exit until P15 implements the local type |
+| `releasebundles` | L/F | P15 (RB-04: format handler, the `release-bundles` system repository and `artifactory_federated_releasebundles_repository`, delivered by #2083, which joins the federated Terraform scenario); v2 workflows P24 |
 | `alpine` | L/R/V/F | P9c protocol; P10 shared virtual walk ([current mechanism/evidence](package-format-matrix.md)); peer federation P13 where accepted |
 | `debian` | L/R/V/F | P9c protocol; P10 shared virtual walk ([current mechanism/evidence](package-format-matrix.md)); peer federation P13 where accepted |
 | `rpm` | L/R/V/F | P9c protocol; P10 shared virtual walk ([current mechanism/evidence](package-format-matrix.md)); peer federation P13 where accepted |

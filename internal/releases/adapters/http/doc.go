@@ -18,6 +18,12 @@
 //   - DistributionAPI: the Distribution system operations (info, ping and
 //     the settings), over core/distribution's System. Info and ping read
 //     the metadata store's health; the settings are an administrator's.
+//   - DistributionAPI's release bundle v1 version operations, over
+//     core/bundlev1's Service: create (201, a dry run 200), update, the
+//     reads, the newest-first lists paged by start_pos with a Link to the
+//     next page, and the deletes, all an administrator's. A request to
+//     sign (sign_immediately or a passphrase) and the signed forms of a
+//     signed version answer 501 until signing is served.
 //   - DistributionAPI's security operations (security.go), over Security:
 //     the destination permissions, projections of the Access permissions'
 //     destination sections through access/api's DestinationPermissions,
@@ -29,7 +35,8 @@
 //   - ReleaseBundlesAPI: the Artifactory-side partial, which serves no
 //     operation yet.
 //   - KeepsSettingsBody, the request rule that keeps a settings update's raw
-//     body so that an unknown field is refused.
+//     body so that an unknown field is refused, and KeepsSearchQuery, which
+//     keeps the lists' raw query for their Link.
 //
 // Both partials are composed into the app router's strict servers at depth
 // 1, over the generated stubs (decision 0044, composition and HTTP). Their
@@ -57,8 +64,8 @@
 //
 // # Status
 //
-// P15: the Distribution system operations (RB-01) and the Distribution
-// permissions and tokens (RB-09, #2091). The release bundle, distribution
-// and key operations are implemented by later P15 tickets, and the
-// lifecycle API by P24.
+// P15: the Distribution system operations (RB-01), the release bundle
+// v1 versions (RB-03) and the Distribution permissions and tokens (RB-09,
+// #2091). Signing, distribution and the key operations are implemented
+// by later P15 tickets, and the lifecycle API by P24.
 package releaseshttp

@@ -1,8 +1,8 @@
 // Package sql is the SQL implementation of the access module's stores:
 // users, groups and their memberships, permissions, tokens, key pairs,
-// certificates, trusted and signing keys, projects with their roles,
-// environments, members and repository assignments, and API restrictions,
-// with the module's registration with the SQL layer.
+// certificates, trusted, token signing and bundle signing keys, projects
+// with their roles, environments, members and repository assignments, and
+// API restrictions, with the module's registration with the SQL layer.
 //
 // # Role
 //
@@ -48,7 +48,9 @@
 //   - Every column the store seals is in Module: keypairs.private_key and
 //     keypairs.passphrase under the key pair's name, signing_keys.private_key
 //     and signing_keys.passphrase under the signing key's alias,
-//     certificates.private_key under the certificate's alias and
+//     bundle_signing_keys.private_key and bundle_signing_keys.passphrase
+//     under the bundle key's alias (a rename reseals both under the new
+//     alias in the same transaction), certificates.private_key under the certificate's alias and
 //     tokens.secret under the token's id, each with its table.column as the
 //     purpose, so key rotation re-seals them (decision 0017). Neither the
 //     purpose nor the row id ever changes: both are authenticated with every
@@ -95,7 +97,9 @@
 // Module. Permissions' Page came with store paging of the Access v2
 // permissions list (#1408). P14 AFED-01 (#2003) adds the identity_origins
 // table (migration 0008) and its store, and reports every federable write
-// (port.IdentityChanged); deleting an entity drops its origin.
+// (port.IdentityChanged); deleting an entity drops its origin. P15 KEY-02
+// (#2085) adds the bundle_signing_keys table (migration 0009) and its
+// store (identity_bundle_keys.go), and drops signing_keys.is_default.
 //
 // # Testing
 //
@@ -106,7 +110,10 @@
 //   - identity_test.go: TestAccIdentityFaults (a statement that fails
 //     anywhere inside an identity call surfaces as an error, never as a
 //     store sentinel) and TestAccSealedIdentityColumns (key material is
-//     sealed at rest, and a store without the keyring cannot read it).
+//     sealed at rest, and a store without the keyring cannot read it),
+//     TestAccBundleKeyRenameReseals (a renamed bundle key reseals under its
+//     new alias and still unseals) and TestAccBundleKeyOneDefault (the
+//     partial unique index refuses a second default bundle key).
 //   - identity_query_test.go: TestAccIdentityPagingAtScale (first and late
 //     pages over 5000 users, and an index seek for the late page, on SQLite
 //     and on PostgreSQL) and TestAccIdentitySearchUpgrade (AfterMigrate
