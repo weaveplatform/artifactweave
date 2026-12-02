@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
 // ErrInvalidHLC reports a hybrid logical clock value that does not parse.
@@ -108,6 +110,32 @@ type OutboxEntry struct {
 	BlobSHA256 string
 	BlobSize   int64
 	Created    time.Time
+}
+
+// EventWithheld is the event type of an entry kept from a peer: a
+// Selector's for one peer, or Withhold's for every peer. It keeps the
+// entry's sequence and clock time and carries nothing else, so the peer's
+// position still moves past it and a receiver, which skips a type it does
+// not subscribe to, applies nothing. The string is on the wire, so it never
+// changes.
+const EventWithheld = "stream.withheld"
+
+// Withheld is en as a peer that does not receive it is sent it.
+func Withheld(en OutboxEntry) OutboxEntry {
+	return OutboxEntry{
+		Stream: en.Stream, Origin: en.Origin, Seq: en.Seq, Time: en.Time, Created: en.Created,
+		EventType: EventWithheld,
+	}
+}
+
+// ValidStream checks that stream names a peer stream that Withhold and
+// DeleteStream may change: not empty, and not ModuleEventStream, whose
+// consumers keep their own positions.
+func ValidStream(stream string) error {
+	if stream == "" || stream == ModuleEventStream {
+		return fmt.Errorf("stream %q cannot be withheld or deleted: %w", stream, kernel.ErrInvalid)
+	}
+	return nil
 }
 
 // PeerCursor is the highest sequence a peer has acknowledged on a stream,

@@ -32,7 +32,10 @@
 //
 // # Outputs
 //
-//   - OutboxStore: Append, Read, LastSeq, Streams and Prune for the entries;
+//   - OutboxStore: Append, Read, LastSeq, Streams and Prune for the entries,
+//     Withhold to withdraw a stream's entries past a position in place, and
+//     DeleteStream to forget every record of a stream no instance exchanges
+//     any more;
 //     PutCursor, Cursor, Cursors and DeleteCursors for peers' positions;
 //     Applied, LockApplied and SetApplied for the receiver's; and RecordFailedFetch,
 //     FailedFetches, FailedFetchPage and ClearFailedFetch for failed blob fetches;
@@ -52,8 +55,8 @@
 //
 //   - Seq is gap-free per origin and stream, and concurrent appends to one
 //     stream are serialised, never given the same Seq. An append rolled back
-//     with its transaction gives its number back, and pruning never resets
-//     the numbering.
+//     with its transaction gives its number back, and pruning and
+//     withholding never reset the numbering; only DeleteStream ends it.
 //   - The HLC text form is fixed-width hex, so it sorts as Compare does and
 //     can be stored in an indexed column; ParseHLC reads back every value
 //     that String writes.

@@ -22,6 +22,8 @@ func runOutbox(t *testing.T, newStore func(*testing.T) Store) {
 	t.Run("AppliedMarkers", func(t *testing.T) { testAppliedMarkers(t, newStore(t)) })
 	t.Run("AppliedMarkersLocked", func(t *testing.T) { testAppliedMarkersLocked(t, newStore(t)) })
 	t.Run("FailedFetches", func(t *testing.T) { testFailedFetches(t, newStore(t)) })
+	t.Run("Withhold", func(t *testing.T) { testWithhold(t, newStore(t)) })
+	t.Run("DeleteStream", func(t *testing.T) { testDeleteStream(t, newStore(t)) })
 }
 
 // repoStream and accessStream are the names the federation module gives a
