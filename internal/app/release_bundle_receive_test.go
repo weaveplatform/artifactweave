@@ -15,6 +15,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/gc"
+	fedmodel "github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
@@ -122,8 +123,19 @@ func (g receiveRig) job(t *testing.T, version string, files []sent, tamper bool)
 	return append(append([]releasesapi.Entry{m}, entries...), c)
 }
 
+// apply hands entries to the applier as the distribution stream kind does,
+// after registering the stream as the edge's: the receiver appends its
+// status entry through the bound transport, which refuses a stream the
+// kind has not registered.
 func (g receiveRig) apply(t *testing.T, stream string, entries ...releasesapi.Entry) {
 	t.Helper()
+	err := g.rt.Store.DistributionStreams().Register(t.Context(), fedmodel.DistributionJob{
+		Stream: stream, Peer: "jfrt@source", Role: fedmodel.DistributionEdge, State: fedmodel.DistributionOpen,
+		Created: time.Now(),
+	})
+	if err != nil && !errors.Is(err, kernel.ErrConflict) {
+		t.Fatal(err)
+	}
 	for _, e := range entries {
 		if err := g.applier.Apply(t.Context(), "jfrt@source", stream, e, true); err != nil {
 			t.Fatalf("apply %s: %v", e.Type, err)

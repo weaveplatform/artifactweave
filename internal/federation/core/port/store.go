@@ -26,4 +26,5 @@ type Store interface {
 	Snapshots() SnapshotStore
 	Federation() FederationStore
 	Platform() PlatformStore
+	DistributionStreams() DistributionStreamStore
 }

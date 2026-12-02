@@ -124,6 +124,7 @@
       "bundle_signing_keys_test.go",
       "cleanup_policies_test.go",
       "distribution_test.go",
+      "distribution_transport_test.go",
       "docker_list_errors_test.go",
       "edge_test.go",
       "error_profiles_p8_test.go",

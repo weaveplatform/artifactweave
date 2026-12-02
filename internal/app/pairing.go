@@ -12,6 +12,7 @@ import (
 	peeradapter "github.com/weaveplatform/artifactweave/internal/federation/adapters/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 // federationOptions are what openFederation takes from the configuration
@@ -29,6 +30,12 @@ type federationOptions struct {
 	// identityFeed is the store that reports every federable identity
 	// change to the access stream (decision 0025).
 	identityFeed interface{ SetIdentityFeed(accessapi.IdentityFeed) }
+	// distribution applies the distribution streams' entries on an edge
+	// (the releases module's applier), and distributionSink records the
+	// status entries edges return; nil distribution registers no
+	// distribution stream (decision 0023).
+	distribution     releasesapi.DistributionApplier
+	distributionSink releasesapi.StatusSink
 }
 
 // openFederation gives the runtime its pairing transport, opens stream
@@ -52,7 +59,8 @@ func (rt *Runtime) openFederation(ctx context.Context, st PeerClientStore, queue
 	rt.Federation.OpenTrustedKeyPush(peeradapter.PairRemote{Factory: f})
 	if _, err := rt.Federation.OpenStreams(federation.StreamOptions{
 		Blobs: o.blobs, Remote: peeradapter.StreamRemote{Factory: f}, Queue: queue, Retention: o.retention,
-		Items: o.items, Feed: o.feed, IdentityFeed: o.identityFeed, Log: log,
+		Items: o.items, Feed: o.feed, IdentityFeed: o.identityFeed,
+		Distribution: o.distribution, DistributionSink: o.distributionSink, Log: log,
 	}); err != nil {
 		return err //nolint:wrapcheck // the module names what the engine lacks
 	}

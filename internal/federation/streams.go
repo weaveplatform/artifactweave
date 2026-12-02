@@ -10,12 +10,14 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/distfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 // TombstonePruneKind runs as often as the engine prunes: it removes the
@@ -48,7 +50,14 @@ type StreamOptions struct {
 	// it as the store's identity feed, so every federable identity change
 	// is appended to the access stream in the change's transaction.
 	IdentityFeed interface{ SetIdentityFeed(accessapi.IdentityFeed) }
-	Log          *slog.Logger
+	// Distribution, when set, registers the distribution stream kind
+	// (decision 0023, DIST-04) over the releases module's applier, and
+	// DistributionTransport then returns its transport. DistributionSink
+	// records the status entries edges return; without one they are
+	// logged and skipped.
+	Distribution     releasesapi.DistributionApplier
+	DistributionSink releasesapi.StatusSink
+	Log              *slog.Logger
 }
 
 // OpenStreams builds the stream delivery engine (decision 0021, Ordered
@@ -69,6 +78,9 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 		Store: store, Kinds: &streamsync.Registry{}, Blobs: o.Blobs, Remote: o.Remote,
 		Queue: o.Queue, Retention: o.Retention,
 	}
+	// Each kind ranks its own streams; one set alone would overwrite
+	// another's.
+	priorities := map[string]func(context.Context, string) int{}
 	if o.Items != nil {
 		ms, err := m.deps.membership()
 		if err != nil {
@@ -78,7 +90,7 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 			Store: ms.Store, Engine: e, Items: o.Items, Repositories: m.deps.Repositories,
 			SelfBase: ms.SelfBase, Log: o.Log, EdgeRole: m.deps.Distribution.EdgeRole,
 		}
-		e.Priority = federated.Priority(ms.Store.Settings())
+		priorities[k.Name()] = federated.Priority(ms.Store.Settings())
 		if err := e.Kinds.Register(k); err != nil {
 			return nil, fmt.Errorf("register the repository stream: %w", err)
 		}
@@ -102,10 +114,58 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 		m.accessTargets = m.targets(k.Store, o.Log)
 		m.deps.streams.mu.Unlock()
 	}
+	if o.Distribution != nil {
+		store, ok := m.deps.Store.(distfed.Store)
+		if !ok {
+			return nil, fmt.Errorf("distribution stream store unavailable: %w", kernel.ErrStore)
+		}
+		k := distfed.Stream{
+			Store: store, Engine: e, Applier: o.Distribution, Sink: o.DistributionSink,
+			EdgeRole: m.deps.Distribution.EdgeRole, Log: o.Log,
+		}
+		if err := e.Kinds.Register(k); err != nil {
+			return nil, fmt.Errorf("register the distribution stream: %w", err)
+		}
+		priorities[k.Name()] = distfed.Priority(store)
+		m.deps.streams.mu.Lock()
+		m.distStream = &k
+		m.deps.streams.mu.Unlock()
+	}
+	e.Priority = composePriority(priorities)
 	m.deps.streams.mu.Lock()
 	defer m.deps.streams.mu.Unlock()
 	m.deps.streams.e = e
 	return e, nil
+}
+
+// composePriority is the engine's dispatch order over each kind's own
+// (streamsync.KindOf): a stream of a kind without one ranks 0. Nil when
+// no kind has one, as the engine then gives every stream the same.
+func composePriority(byKind map[string]func(context.Context, string) int) func(context.Context, string) int {
+	if len(byKind) == 0 {
+		return nil
+	}
+	return func(ctx context.Context, stream string) int {
+		if p := byKind[streamsync.KindOf(stream)]; p != nil {
+			return p(ctx, stream)
+		}
+		return 0
+	}
+}
+
+// DistributionTransport is the distribution streams' transport
+// (releases/api's DistributionTransport), nil until OpenStreams has
+// registered the distribution stream.
+func (m *Module) DistributionTransport() releasesapi.DistributionTransport {
+	if m == nil || m.deps.streams == nil {
+		return nil
+	}
+	m.deps.streams.mu.Lock()
+	defer m.deps.streams.mu.Unlock()
+	if m.distStream == nil {
+		return nil
+	}
+	return distfed.Transport{Stream: *m.distStream}
 }
 
 // accessStream is the access stream kind over the module's store, with
@@ -180,11 +240,16 @@ func (m *Module) registerStreamWork(ctx context.Context, queue *work.Queue) erro
 		return err //nolint:wrapcheck // Register names the kind it failed on
 	}
 	m.deps.streams.mu.Lock()
-	k, targets := m.repoStream, m.accessTargets
+	k, targets, dist := m.repoStream, m.accessTargets, m.distStream
 	m.deps.streams.mu.Unlock()
 	if targets != nil {
 		if err := queue.Handle(accessfed.BroadcastKind, targets.SendBroadcast); err != nil {
 			return fmt.Errorf("register %s: %w", accessfed.BroadcastKind, err)
+		}
+	}
+	if dist != nil {
+		if err := every(ctx, queue, store.WorkQueue(), distfed.RetireKind, "streams", e.PruneEvery(), dist.Retire); err != nil {
+			return err
 		}
 	}
 	if k == nil {
@@ -194,26 +259,39 @@ func (m *Module) registerStreamWork(ctx context.Context, queue *work.Queue) erro
 	if retention <= 0 {
 		retention = streamsync.DefaultRetention
 	}
+	return every(ctx, queue, store.WorkQueue(), TombstonePruneKind, "tombstones", e.PruneEvery(),
+		func(ctx context.Context) error {
+			_, err := k.PruneTombstones(ctx, time.Now(), retention)
+			return err //nolint:wrapcheck // the stream names what failed
+		})
+}
+
+// every runs run as kind's one item, key, every interval, and queues the
+// item when it is not queued yet, so a restart adds none.
+func every(
+	ctx context.Context, queue *work.Queue, items work.WorkQueue, kind, key string, interval time.Duration,
+	run func(context.Context) error,
+) error {
 	again := func(ctx context.Context) error {
-		if err := store.WorkQueue().Enqueue(ctx, TombstonePruneKind, "tombstones", nil, time.Now()); err != nil {
-			return fmt.Errorf("queue %s: %w", TombstonePruneKind, err)
+		if err := items.Enqueue(ctx, kind, key, nil, time.Now()); err != nil {
+			return fmt.Errorf("queue %s: %w", kind, err)
 		}
 		return nil
 	}
-	if err := queue.HandleEvery(TombstonePruneKind, e.PruneEvery(), func(ctx context.Context, _ work.WorkItem) error {
-		if _, err := k.PruneTombstones(ctx, time.Now(), retention); err != nil {
-			return err //nolint:wrapcheck // the stream names what failed
+	if err := queue.HandleEvery(kind, interval, func(ctx context.Context, _ work.WorkItem) error {
+		if err := run(ctx); err != nil {
+			return err
 		}
 		// The item is done once it returns; queueing the next keeps the
 		// schedule going, as the engine's periodic work does.
 		return again(ctx)
 	}); err != nil {
-		return fmt.Errorf("register %s: %w", TombstonePruneKind, err)
+		return fmt.Errorf("register %s: %w", kind, err)
 	}
-	if _, err := store.WorkQueue().Get(ctx, TombstonePruneKind, "tombstones"); errors.Is(err, kernel.ErrNotFound) {
+	if _, err := items.Get(ctx, kind, key); errors.Is(err, kernel.ErrNotFound) {
 		return again(ctx)
 	} else if err != nil {
-		return fmt.Errorf("read %s: %w", TombstonePruneKind, err)
+		return fmt.Errorf("read %s: %w", kind, err)
 	}
 	return nil
 }

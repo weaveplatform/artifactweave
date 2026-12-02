@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/cleanup"
+	"github.com/weaveplatform/artifactweave/internal/federation/core/distfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/federated"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
@@ -95,6 +96,9 @@ type Module struct {
 	// accessTargets is the Access Federation target service OpenStreams
 	// built with the access stream; deps.streams.mu guards it.
 	accessTargets *accessfed.Targets
+	// distStream is the distribution stream kind OpenStreams registered,
+	// whose streams RegisterWork retires; deps.streams.mu guards it.
+	distStream *distfed.Stream
 	// configRemote and configLog are configSync's transport and log
 	// (OpenConfigSync); pushMu guards them.
 	configRemote federated.Remote

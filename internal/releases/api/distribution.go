@@ -208,25 +208,43 @@ type DistributionApplier interface {
 	Discard(ctx context.Context, origin, stream string) error
 }
 
+// The job priorities DistributionTransport.Open takes, lowest first: a
+// higher job's stream is dispatched ahead of a lower one's (decision 0023,
+// "Transfer"). A value outside them ranks as the nearest.
+const (
+	PriorityLow    = 0
+	PriorityMedium = 1
+	PriorityHigh   = 2
+)
+
 // DistributionTransport carries a source's jobs to edges: one stream per
 // tracker and edge (decision 0023, "Transfer"). DIST-04 implements it over
 // the peer engine; DIST-05's distribution uses it on the source, and an
 // edge appends its status entries through it.
 type DistributionTransport interface {
 	// Open starts the stream of tracker's job for edge, dispatched in
-	// priority order, and returns its name.
+	// priority order, and returns its name, in the caller's transaction.
+	// kernel.ErrNotFound for an edge with no peer record,
+	// kernel.ErrInvalid for a peer not paired for distribution or not
+	// reporting the edge role, and kernel.ErrConflict for a stream this
+	// instance has already used: tracker ids must not repeat.
 	Open(ctx context.Context, tracker int64, edge string, priority int) (string, error)
 	// Append adds e to stream in the caller's transaction, so the entry
-	// commits with the change it reports.
+	// commits with the change it reports. kernel.ErrNotFound for a stream
+	// that is not open here, kernel.ErrConflict for one that is closed.
 	Append(ctx context.Context, stream string, e Entry) error
 	// Wake asks for stream's delivery now.
 	Wake(ctx context.Context, stream string) error
-	// Cancel stops delivering stream's entries that are not yet sent.
+	// Cancel ends the job: it appends an abort entry and closes stream.
+	// Entries the edge has not acknowledged still go, the abort last, so
+	// an edge offline meanwhile discards what it staged once it is back.
+	// A closed stream is left as it is.
 	Cancel(ctx context.Context, stream string) error
 	// Progress returns how many of stream's entries were sent and how many
-	// the edge acknowledged.
+	// the edge acknowledged; 0 and 0 while the job is in queue.
 	Progress(ctx context.Context, stream string) (sent, acked int64, err error)
-	// Close marks stream final once its job is, so it may be pruned.
+	// Close marks stream final once its job is, so it may be pruned: it is
+	// forgotten once the edge acknowledged every entry and they are pruned.
 	Close(ctx context.Context, stream string) error
 }
 

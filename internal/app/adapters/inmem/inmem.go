@@ -289,6 +289,12 @@ func (s *Store) Stamps() fedport.ItemStampStore { return s.federation.Stamps() }
 // Platform is the federation module's platform federation store.
 func (s *Store) Platform() fedport.PlatformStore { return s.federation.Platform() }
 
+// DistributionStreams is the federation module's registry of distribution
+// streams.
+func (s *Store) DistributionStreams() fedport.DistributionStreamStore {
+	return s.federation.DistributionStreams()
+}
+
 // Bundles is the releases module's bundle store.
 func (s *Store) Bundles() relport.BundleStore { return s.releases.Bundles() }
 

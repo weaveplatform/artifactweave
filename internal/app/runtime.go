@@ -42,6 +42,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/platform/xzfile"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 // repairEvery is how often a mirror's repair loop runs a pass; a variable
@@ -121,6 +122,16 @@ type RuntimeOptions struct {
 	// trust, which SSL_CERT_FILE and SSL_CERT_DIR extend on Linux. Tests
 	// trust their directory container's own CA here.
 	LDAPRootCAs *x509.CertPool
+	// DistributionTransport, when set, wraps the distribution transport
+	// the releases module sends through: a test instance's seam, so a
+	// scenario can change what a source appends (QUA-01's altered
+	// manifest) or drive the transport itself. Production passes none.
+	DistributionTransport func(releasesapi.DistributionTransport) releasesapi.DistributionTransport
+	// DistributionSink, when set, records the status entries edges return
+	// to this instance as a source. Production passes none until releases'
+	// distribution (DIST-05) supplies its own; a status entry is then
+	// logged and skipped.
+	DistributionSink releasesapi.StatusSink
 }
 
 // withDefaults returns o with each zero field set to the package default.
@@ -242,9 +253,10 @@ func OpenRuntime(
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
+	transport := &boundTransport{}
 	mods, err := buildModules(cfg, moduleDeps{
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
-		blobs: hot.store, work: queue, events: eventBus, gc: collector, log: log, logging: logs,
+		blobs: hot.store, work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 	})
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
@@ -323,12 +335,14 @@ func OpenRuntime(
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
 		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
 		probeInterval: cfg.Federation.PeerProbeInterval, items: art.API().FederatedItems, feed: st, identityFeed: st,
+		distribution: mods.releases.API().Distribution, distributionSink: opts.DistributionSink,
 	}); err != nil {
 		stop()
 		mods.federation.Close()
 		art.Close()
 		return nil, errors.Join(err, st.Close())
 	}
+	transport.bind(mods.federation.DistributionTransport(), opts.DistributionTransport)
 	// A snapshot of a virtual repository walks its members as the package
 	// handlers do (itemkit.Kit.Packages), so the work's kit needs the
 	// store that walk reads; it keeps no merge, as a snapshot builds its

@@ -319,6 +319,31 @@ edge already holds with the same manifest digest completes again without change;
 other existing version is refused **[I]**. Missing repositories are created local, of the
 first artifact's package type **[I]**.
 
+**Transfer as built (DIST-04).** `internal/federation/core/distfed` registers each
+distribution stream in a federation table (`distribution_streams`: the one peer, the role,
+the job's priority, `open` or `closed`), because the engine walks a kind's listed streams to
+deliver, prune and serve blobs and the outbox cannot tell when a stream has ended. The
+source registers at `Open`; the edge at the stream's first entry, from whichever
+distribution peer sends it first, so a second source using the same tracker id is refused
+until the first job is gone: tracker ids must not repeat across a source's history, and
+`Open` refuses a stream name used before. Only that peer exchanges the stream, and the
+source sends only while the edge still reports the edge role. The edge's applier appends
+its status entry through the transport when the job finishes (DIST-03), so the kind does
+not append one after `Apply`; the source hands each status entry to
+`releases/api.StatusSink` inside the engine's apply, which makes it exactly once. A job's
+priority (`releases/api.PriorityLow`, `Medium`, `High`) is its stream's engine priority,
+composed per kind with the repository kind's, and queues its dispatcher an hour further
+ahead per level; the dispatch work item is queued by the first entry, so `Progress`
+reads 0 and 0 while the job is in queue. A periodic `federation.distribution-retire` run
+closes the edge's stream once its status entry is acknowledged and forgets a closed
+stream on either side once every entry is acknowledged and pruned (peer cursor, full-sync
+flags, failed fetches, registration, and on the edge the job's receipt). A source's open
+stream whose edge was flagged for a full sync (entries pruned at the retention window
+before it acknowledged them), or that is no longer a distribution peer, fails its job with
+`general_error` `Distribution stream lost` **[I]** and is forgotten rather than retried.
+Streams are pushed; an edge that pulls from its source does not learn of a job before its
+first entry.
+
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are
 specified for parity and answer 501 in the Distribution envelope. P24

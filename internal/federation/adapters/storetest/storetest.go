@@ -13,7 +13,8 @@ type Factory func(t *testing.T) port.Store
 // Run runs the federation contract on stores from newStore, one subtest per
 // concern, each on a store of its own: Replications, PushProgress, Executions, Peers, PairingNonces,
 // FederationMembers, FullSyncs, AccessTargets, PlatformFederations,
-// Topologies, and the stream snapshots and full-sync runs of runStreams.
+// Topologies, the stream snapshots and full-sync runs of runStreams, and
+// the distribution streams of runDistribution.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runReplications(t, newStore)
@@ -22,4 +23,5 @@ func Run(t *testing.T, newStore Factory) {
 	runExecutions(t, newStore)
 	runPeers(t, newStore)
 	runStreams(t, newStore)
+	runDistribution(t, newStore)
 }
