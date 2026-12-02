@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -287,6 +288,53 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// The Artifactory bundle view (RB-06) reads the stored version
+	// COMPLETE, with its manifest and the stored JWS.
+	const view = "/artifactory/api/release/bundles"
+	versions := call(http.MethodGet, view+"/app", admin, "", http.StatusOK)
+	if body := readAll(t, versions); !strings.Contains(body, `"status":"COMPLETE","version":"1.0"`) {
+		t.Fatalf("view versions = %s", body)
+	}
+	manifest = do(t, h, http.MethodGet, view+"/app/1.0", admin, "")
+	wantStatus(t, manifest, http.StatusOK)
+	if got := jsonField(t, manifest.Body.String(), "artifacts"); !strings.Contains(got, `"repo_path":"prod/a.jar"`) ||
+		!strings.Contains(got, `"repo_path":"prod/b.jar"`) {
+		t.Fatalf("view manifest artifacts = %s", got)
+	}
+	viewJWS := do(t, h, http.MethodGet, view+"/app/1.0?format=jws", admin, "")
+	wantStatus(t, viewJWS, http.StatusOK)
+	if viewJWS.Body.String() != jose.Body.String() {
+		t.Fatalf("view jws = %s", viewJWS.Body)
+	}
+
+	// Retention's delete of a stored version removes its folder in the
+	// storing repository with its record, as the view's delete does.
+	if err := rt.Work.EnsureFresh(ctx, bundlev1.StoreKind, bundlev1.StoreKey("app", "2.0")); err != nil {
+		t.Fatalf("storing 2.0 = %v", err)
+	}
+	call(http.MethodGet, "/artifactory/release-bundles/app/2.0/release-bundle.json", admin, "", http.StatusOK)
+	const retention = "/artifactory/api/v1/bundle/retention"
+	call(http.MethodPost, retention+"/config/enable", admin, `{"enable":true}`, http.StatusOK)
+	call(http.MethodPost, retention+"/delete", admin, `[{"bundle_name":"app","bundle_version":"2.0"}]`, http.StatusOK)
+	call(http.MethodPost, retention+"/config/enable", admin, `{"enable":false}`, http.StatusOK)
+	if _, err := rt.Store.Bundles().Get(ctx, "app", "2.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("retention left the record: %v", err)
+	}
+	if _, err := rt.Store.Items().Get(ctx, "release-bundles", false, "app/2.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("retention left the folder: %v", err)
+	}
+
+	// The view's delete removes the folder and the record; the sources'
+	// repository is untouched.
+	call(http.MethodDelete, view+"/source/app/1.0", admin, "", http.StatusOK)
+	if _, err := rt.Store.Bundles().Get(ctx, "app", "1.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the view's delete left the record: %v", err)
+	}
+	if _, err := rt.Store.Items().Get(ctx, "release-bundles", false, "app/1.0"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the view's delete left the folder: %v", err)
+	}
+	call(http.MethodGet, "/artifactory/libs-local/app/c.jar", admin, "", http.StatusOK)
 	for _, secret := range []string{passphrase, private} {
 		if strings.Contains(answers.String(), secret) || strings.Contains(jose.Body.String(), secret) {
 			t.Fatalf("an answer carries %.30q", secret)
@@ -301,4 +349,13 @@ func testReleaseBundleSigning(t *testing.T, backend string) {
 	if logs.Len() == 0 {
 		t.Fatal("no log lines to scan")
 	}
+}
+
+func readAll(t *testing.T, r *http.Response) string {
+	t.Helper()
+	b, err := io.ReadAll(r.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

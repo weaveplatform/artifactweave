@@ -133,7 +133,10 @@ the passphrase never leaves the request. The worker copies each artifact by SHA-
 last transaction writes the canonical manifest as `release-bundle.json` and the compact
 JWS as `release-bundle.json.jws` beside them and marks the version `STORED` (layout
 **[I]**). An artifact whose content was collected after the version froze its list leaves
-the version `SIGNED`, logs the artifact and parks the work item. The `jws` form is the
+the version `SIGNED`, logs the artifact and parks the work item. Each batch re-reads the
+version under its lock, so a version deleted meanwhile stops the copy. The bundle view's
+delete and retention's delete remove a signed version's folder in its storing repository
+in the transaction that removes its record. The `jws` form is the
 flattened JSON serialisation (RFC 7515 §7.2.2: `protected`, `payload`, `signature`) of
 the same JWS the `jose` form returns compact **[I]**.
 
@@ -290,7 +293,20 @@ implements them with Lifecycle/RBv2, sharing evidence and release foundations wi
 P23/P25. The P15 v1 implementation must not reinterpret v2 requests as v1.
 
 **Artifactory side.** `/artifactory/api/release/bundles` lists bundles stored as source and
-received as target (`type` selects which). Bundle export writes an archive of the manifest,
+received as target (`type` selects which, `target` by default; another value answers
+400). A source version is part of this view once signed: an `OPEN` version is absent from
+the lists, its reads and the source delete, since only signing records a bundle in a
+storing repository **[I]**. The listing status is `COMPLETE` for a `STORED` source version
+or a received one, `IN_PROGRESS` for a `SIGNED` version whose store job has not finished,
+and `FAILED` once that job is parked after failing; `COMPLETE` is the only documented
+value, the other two are artifactweave's **[I]**. A version reads as its decoded manifest,
+each artifact by its target path, or with `format=jws` as the compact JWS signing stored,
+404 while it holds none. `DELETE .../source/{name}/{version}` removes the version's folder
+`<storing repository>/<name>/<version>/` and then its record in one transaction, leaves the
+pinned artifacts and the edges' copies, and answers 200 `text/plain`
+`Release bundle <name>/<version> deleted` **[I]**. Every view operation is an
+administrator's: the `release_bundle` permission section grants nothing, so the spec's
+"delete action on release bundles" has no grant behind it **[I]**. Bundle export writes an archive of the manifest,
 signature and blobs; import reads such an archive by file name from the release bundle
 import directory, configured as `distribution.import_dir` (default `<data_dir>/import`,
 the same place Artifactory's release bundle import reads from), and behaves like a

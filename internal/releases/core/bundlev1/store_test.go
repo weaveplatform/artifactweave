@@ -18,20 +18,22 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
-// fakeItems records the files put, keyed by repository/path, and refuses
+// storedItems records the files put, keyed by repository/path, and refuses
 // content in gone as collected, and every put once failAt puts have
 // succeeded.
-type fakeItems struct {
+type storedItems struct {
 	put    map[string]artifactsapi.BundlePut
 	order  []string
 	gone   map[string]bool
 	failAt int
 	calls  int
+	// onPut runs after each recorded put, in its transaction.
+	onPut func(ctx context.Context, calls int)
 }
 
 var errItems = errors.New("items unavailable")
 
-func (f *fakeItems) Put(_ context.Context, p artifactsapi.BundlePut) error {
+func (f *storedItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 	f.calls++
 	if f.failAt > 0 && f.calls > f.failAt {
 		return errItems
@@ -45,10 +47,15 @@ func (f *fakeItems) Put(_ context.Context, p artifactsapi.BundlePut) error {
 	key := p.Repository + "/" + p.Path
 	f.put[key] = p
 	f.order = append(f.order, key)
+	if f.onPut != nil {
+		f.onPut(ctx, f.calls)
+	}
 	return nil
 }
 
-func (f *fakeItems) Delete(context.Context, string, string) error { return nil }
+func (f *storedItems) Delete(context.Context, string, string) error { return nil }
+
+func (f *storedItems) DeleteFolder(context.Context, string, string) error { return nil }
 
 // countingStore counts the transactions it runs.
 type countingStore struct {
@@ -90,7 +97,7 @@ func signedVersion(t *testing.T) (signingFixture, work.WorkItem) {
 func TestUnitStorerStores(t *testing.T) {
 	f, it := signedVersion(t)
 	ctx := t.Context()
-	items := &fakeItems{}
+	items := &storedItems{}
 	counting := &countingStore{Store: f.store}
 	s := Storer{Store: counting, Items: items, Batch: 2}
 	if err := s.Run(ctx, it); err != nil {
@@ -132,7 +139,7 @@ func TestUnitStorerStores(t *testing.T) {
 func TestUnitStorerRerunAfterFailure(t *testing.T) {
 	f, it := signedVersion(t)
 	ctx := t.Context()
-	items := &fakeItems{failAt: 3}
+	items := &storedItems{failAt: 3}
 	s := Storer{Store: f.store, Items: items, Batch: 2}
 	if err := s.Run(ctx, it); !errors.Is(err, errItems) || errors.Is(err, work.ErrPermanent) {
 		t.Fatalf("failing run = %v", err)
@@ -149,7 +156,7 @@ func TestUnitStorerRerunAfterFailure(t *testing.T) {
 	}
 	// A failure writing the manifest leaves it SIGNED too.
 	g, git := signedVersion(t)
-	if err := (Storer{Store: g.store, Items: &fakeItems{failAt: 5}}).Run(ctx, git); !errors.Is(err, errItems) {
+	if err := (Storer{Store: g.store, Items: &storedItems{failAt: 5}}).Run(ctx, git); !errors.Is(err, errItems) {
 		t.Fatalf("manifest failure = %v", err)
 	}
 	if b, _ := g.store.Bundles().Get(ctx, "app", "1"); b.State != model.BundleSigned {
@@ -164,7 +171,7 @@ func TestUnitStorerMissingBlob(t *testing.T) {
 	ctx := t.Context()
 	var logs bytes.Buffer
 	s := Storer{
-		Store: f.store, Items: &fakeItems{gone: map[string]bool{"sha3": true}},
+		Store: f.store, Items: &storedItems{gone: map[string]bool{"sha3": true}},
 		Log: slog.New(slog.NewTextHandler(&logs, nil)),
 	}
 	err := s.Run(ctx, it)
@@ -184,7 +191,7 @@ func TestUnitStorerMissingBlob(t *testing.T) {
 func TestUnitStorerNothingToStore(t *testing.T) {
 	f := newSigning(t, true)
 	ctx := admin(t)
-	items := &fakeItems{}
+	items := &storedItems{}
 	s := Storer{Store: f.store, Items: items}
 	gone := work.WorkItem{Kind: StoreKind, Key: "app/9", Payload: []byte(`{"name":"app","version":"9"}`)}
 	if err := s.Run(ctx, gone); err != nil {
@@ -201,5 +208,26 @@ func TestUnitStorerNothingToStore(t *testing.T) {
 		if err := s.Run(ctx, work.WorkItem{Kind: StoreKind, Key: "x", Payload: []byte(payload)}); !errors.Is(err, work.ErrPermanent) {
 			t.Fatalf("payload %s = %v", payload, err)
 		}
+	}
+}
+
+// A version deleted while it is being stored stops the copy at the next
+// batch, which re-reads it under its lock: the delete removed the folder,
+// and nothing copied after it would be removed with it.
+func TestUnitStorerStopsForADeletedVersion(t *testing.T) {
+	f, it := signedVersion(t)
+	items := &storedItems{}
+	items.onPut = func(ctx context.Context, calls int) {
+		if calls == 2 {
+			if err := f.store.Bundles().Delete(ctx, "app", "1"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := (Storer{Store: f.store, Items: items, Batch: 2}).Run(t.Context(), it); err != nil {
+		t.Fatalf("run = %v", err)
+	}
+	if len(items.order) != 2 {
+		t.Fatalf("put %q after the delete", items.order)
 	}
 }

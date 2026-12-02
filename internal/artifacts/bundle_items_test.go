@@ -93,4 +93,17 @@ func TestUnitBundleItems(t *testing.T) {
 	if _, err := st.Items().Get(ctx, "release-bundles", false, "app/1/release-bundle.json"); err != nil {
 		t.Fatalf("put of content: %v", err)
 	}
+	// A version's folder goes with everything below it.
+	if err := bi.Put(ctx, artifactsapi.BundlePut{Repository: "release-bundles", Path: "app/1/a.bin", SHA256: held.Actual.SHA256}); err != nil {
+		t.Fatal(err)
+	}
+	if err := bi.DeleteFolder(ctx, "release-bundles", "app/1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Items().Get(ctx, "release-bundles", false, "app/1"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("after the folder delete: %v", err)
+	}
+	if err := bi.DeleteFolder(ctx, "missing", "a"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("folder delete from a missing repository: %v", err)
+	}
 }

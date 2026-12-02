@@ -15,16 +15,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
-// StoreKind is the work queue kind of the job that copies a signed
-// version into its storing repository (Storer), keyed by StoreKey.
-const StoreKind = "releases.store-bundle"
-
-// StoreKey is name/version's StoreKind key: the version's folder under its
-// storing repository, which is also what the job fills. It is not cleaned
-// as a path, so a ".." in either part reaches the item path check and is
-// refused there rather than naming another folder.
-func StoreKey(name, version string) string { return name + "/" + version }
-
 // DefaultStoringRepository is where a version is stored when neither the
 // sign request nor the version names a repository: the system repository
 // the seed creates.

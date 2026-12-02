@@ -609,6 +609,7 @@ func matrixTable() []matrixRow {
 		distributionSecurityMatrixRows(),
 		releaseBundleMatrixRows(),
 		releaseBundleSignMatrixRows(),
+		releaseBundleViewMatrixRows(),
 		bundleRetentionMatrixRows(),
 		bundleSigningKeyMatrixRows(),
 		partMatrixRows(),

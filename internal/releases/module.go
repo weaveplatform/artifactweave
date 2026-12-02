@@ -21,18 +21,19 @@ import (
 )
 
 // Store is the releases metadata, the schedule positions and work queue
-// bundle retention schedules through, and the instance settings that hold
-// the Distribution settings. All methods share one unit of work.
+// bundle retention schedules through and whose store jobs the bundle view
+// reads, and the instance settings that hold the Distribution settings.
+// All methods share one unit of work.
 type Store interface {
 	retention.Store
 	Settings() settings.SettingsStore
 }
 
 // Deps supplies the module's store, current access, the artifacts module's
-// bundle query resolution and the instance's identity. Access's
-// DestinationPermissions and Tokens serve the Distribution permissions and
-// tokens; without them those operations answer 501 and distribution stays
-// an administrator's.
+// bundle query resolution and content writes, and the instance's identity.
+// Access's DestinationPermissions and Tokens serve the Distribution
+// permissions and tokens; without them those operations answer 501 and
+// distribution stays an administrator's.
 type Deps struct {
 	Store  Store
 	Access accessapi.API
@@ -40,15 +41,18 @@ type Deps struct {
 	// it the version operations answer 501, as a router built without the
 	// module does.
 	BundleQueries artifactsapi.BundleQueries
+	// BundleItems removes a deleted source version's folder from its
+	// storing repository. Without it the Artifactory bundle view answers
+	// 501, as a router built without the module does.
+	BundleItems artifactsapi.BundleItems
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
 	BundleKeys accessapi.BundleSigningKeys
-	// Repositories, BundleItems and Work sign and store versions: the
-	// storing repository's check, the copy into it, and the queue the
-	// store work item joins (RegisterWork registers its handler). Without
-	// Repositories or Work, signing answers 501.
+	// Repositories and Work, with BundleItems, sign and store versions:
+	// the storing repository's check, the queue the store work item joins
+	// (RegisterWork registers its handler) and the copy into the
+	// repository. Without Repositories or Work, signing answers 501.
 	Repositories artifactsapi.Repositories
-	BundleItems  artifactsapi.BundleItems
 	Work         *work.Queue
 	// TrustedKeys verifies bundle signatures (signing.Verifier) for an
 	// edge's distribution and an import.
@@ -105,14 +109,30 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if m.deps.BundleKeys != nil {
 		dist.Keys = m.Keys()
 	}
-	return dist, &releaseshttp.ReleaseBundlesAPI{Retention: &retention.Service{Store: m.deps.Store}}
+	view := &releaseshttp.ReleaseBundlesAPI{Retention: m.retention()}
+	if m.deps.BundleItems != nil {
+		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
+	}
+	return dist, view
+}
+
+// retention is the bundle retention service, which removes a deleted
+// version's stored folder when the module holds BundleItems.
+func (m *Module) retention() *retention.Service {
+	svc := &retention.Service{Store: m.deps.Store}
+	// Set only when present: a nil pointer in the interface field would
+	// pass the service's nil check and fail on first use.
+	if m.deps.BundleItems != nil {
+		svc.Items = m.deps.BundleItems
+	}
+	return svc
 }
 
 // ScheduleHandlers supplies the shared scheduler's bundle retention run,
 // which deletes in the handler: each deletion is a transaction of its own,
 // fenced by the occurrence's lease, so a large backlog drains over runs.
 func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
-	svc := retention.Service{Store: m.deps.Store}
+	svc := *m.retention()
 	return map[string]schedule.Handler{retention.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
 		n, err := svc.ScheduledRun(ctx, trigger)
 		if n > 0 {

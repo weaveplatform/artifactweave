@@ -28,6 +28,10 @@ const (
 // DefaultStoreBatch is how many artifacts one storing transaction copies.
 const DefaultStoreBatch = 100
 
+// errGone stops a store whose version was deleted, or stored, since it
+// began: there is nothing left to do.
+var errGone = errors.New("the version is no longer waiting to be stored")
+
 // Storer copies a SIGNED version into its storing repository and marks it
 // STORED: each artifact by its SHA-256 to <name>/<version>/<target path>,
 // in transactions of Batch artifacts, then the manifest files with the
@@ -73,13 +77,27 @@ func (s Storer) Run(ctx context.Context, item work.WorkItem) error {
 	for start := 0; start < len(arts); start += batch {
 		chunk := arts[start:min(start+batch, len(arts))]
 		if err := s.Store.Tx(ctx, func(ctx context.Context) error {
+			// Under the version's lock: a delete that committed since the
+			// last batch removed the folder, and a copy now would outlive
+			// it (RemoveStored).
+			cur, err := s.Store.Bundles().GetForUpdate(ctx, b.Name, b.Version)
+			switch {
+			case errors.Is(err, kernel.ErrNotFound):
+				return errGone
+			case err != nil:
+				return fmt.Errorf("read release bundle %s/%s: %w", b.Name, b.Version, err)
+			case cur.State != model.BundleSigned:
+				return errGone
+			}
 			for _, a := range chunk {
 				if err := s.put(ctx, b, base, a); err != nil {
 					return err
 				}
 			}
 			return nil
-		}); err != nil {
+		}); errors.Is(err, errGone) {
+			return nil
+		} else if err != nil {
 			return err //nolint:wrapcheck // put names the artifact
 		}
 	}

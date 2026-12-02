@@ -90,6 +90,19 @@ func (s *Service) PutBundle(ctx context.Context, p BundlePut) (model.Item, error
 // same hooks, feed and events. Nothing at p is not an error; a folder at p
 // is kernel.ErrConflict, since a bundle names files.
 func (s *Service) DeleteBundle(ctx context.Context, cfg repo.Config, p string) error {
+	return s.deleteBundle(ctx, cfg, p, false)
+}
+
+// DeleteBundleFolder removes the folder at p of cfg with everything below
+// it, as DeleteBundle removes a file: a source bundle version's folder in
+// its storing repository. Nothing at p is not an error; a file at p is
+// kernel.ErrConflict, so a caller that names a version's folder never
+// removes a file that happens to sit there instead.
+func (s *Service) DeleteBundleFolder(ctx context.Context, cfg repo.Config, p string) error {
+	return s.deleteBundle(ctx, cfg, p, true)
+}
+
+func (s *Service) deleteBundle(ctx context.Context, cfg repo.Config, p string, folder bool) error {
 	if err := bundleRepository(cfg); err != nil {
 		return err
 	}
@@ -105,8 +118,10 @@ func (s *Service) DeleteBundle(ctx context.Context, cfg repo.Config, p string) e
 			return nil
 		case err != nil:
 			return fmt.Errorf("item: get %s: %w", full, err)
-		case it.Folder:
+		case it.Folder && !folder:
 			return fmt.Errorf("%w: %w: %s is a folder", kernel.ErrConflict, ErrConflict, full)
+		case !it.Folder && folder:
+			return fmt.Errorf("%w: %w: %s is a file", kernel.ErrConflict, ErrConflict, full)
 		}
 		_, err = s.Delete(ctx, Target{Repo: cfg, Path: full}, "")
 		return err

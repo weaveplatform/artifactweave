@@ -38,3 +38,11 @@ func (b bundleItems) Delete(ctx context.Context, repository, path string) error 
 	}
 	return b.items.DeleteBundle(ctx, c, path) //nolint:wrapcheck // the item service names the item
 }
+
+func (b bundleItems) DeleteFolder(ctx context.Context, repository, path string) error {
+	c, err := b.store.Repos().Get(ctx, repository)
+	if err != nil {
+		return fmt.Errorf("bundle repository %s: %w", repository, err)
+	}
+	return b.items.DeleteBundleFolder(ctx, c, path) //nolint:wrapcheck // the item service names the item
+}

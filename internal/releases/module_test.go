@@ -108,7 +108,26 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if d, _ := m.HTTP(); d.Bundles == nil || d.Bundles.Queries == nil {
 		t.Fatalf("versions not served: %+v", d.Bundles)
 	}
+	// Without bundle content writes the Artifactory view answers 501; with
+	// them it is served over the store and its work queue.
+	if releaseBundles.View != nil {
+		t.Fatal("the view served without bundle content writes")
+	}
+	m, err = New(Deps{Store: queueStore{}, BundleItems: noItems{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, r := m.HTTP(); r.View == nil || r.View.Items == nil || r.View.Store == nil {
+		t.Fatalf("view not served: %+v", r.View)
+	}
 }
+
+// queueStore is nothingStore with a work queue to hand out.
+type queueStore struct{ nothingStore }
+
+func (queueStore) WorkQueue() work.WorkQueue { return nil }
+
+type noItems struct{ artifactsapi.BundleItems }
 
 // TestUnitModuleSigningKeys: without BundleKeys the key operations answer
 // 501 and without TrustedKeys there is no verifier; with them the key
@@ -135,11 +154,11 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	}
 }
 
-// queueStore is a work.Store that is never asked for anything here:
+// workStore is a work.Store that is never asked for anything here:
 // constructing a queue and registering a handler do no I/O.
-type queueStore struct{ work.Store }
+type workStore struct{ work.Store }
 
-func (queueStore) WorkQueue() work.WorkQueue { return nil }
+func (workStore) WorkQueue() work.WorkQueue { return nil }
 
 // TestUnitModuleSigning: the version service signs only with the keys,
 // the repositories and the queue; RegisterWork needs a queue and
@@ -155,7 +174,7 @@ func TestUnitModuleSigning(t *testing.T) {
 	if err := m.RegisterWork(nil); !errors.Is(err, kernel.ErrStore) {
 		t.Fatalf("RegisterWork without a queue = %v", err)
 	}
-	queue, err := work.New(queueStore{}, work.Options{})
+	queue, err := work.New(workStore{}, work.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +183,7 @@ func TestUnitModuleSigning(t *testing.T) {
 	}
 	access := accesstest.New(t).API()
 	m, err = New(Deps{
-		Store: nothingStore{}, BundleQueries: noQueries{}, BundleKeys: access.BundleSigningKeys,
+		Store: queueStore{}, BundleQueries: noQueries{}, BundleKeys: access.BundleSigningKeys,
 		Repositories: noRepositories{}, BundleItems: noItems{}, Work: queue,
 	})
 	if err != nil {
@@ -182,8 +201,6 @@ func TestUnitModuleSigning(t *testing.T) {
 }
 
 type noRepositories struct{ artifactsapi.Repositories }
-
-type noItems struct{ artifactsapi.BundleItems }
 
 type noQueries struct{}
 

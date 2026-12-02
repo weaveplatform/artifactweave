@@ -1,6 +1,6 @@
 // Package bundlev1 manages release bundle v1 versions: creation and update
-// from AQL queries, the frozen artifact list, and the reads and deletes of
-// the Distribution API.
+// from AQL queries, the frozen artifact list, the reads and deletes of the
+// Distribution API, and Artifactory's view of signed and received bundles.
 //
 // # Role
 //
@@ -13,7 +13,10 @@
 // properties and excluded property patterns). Each query resolves once,
 // as the caller, through artifacts/api.BundleQueries, so a version holds
 // only what its author may read (decision 0023). Versions and their
-// artifacts are stored through the module's port.Store.
+// artifacts are stored through the module's port.Store. View reads the
+// same store, the work queue's store jobs (StoreKind) for a signed
+// version's status, and removes a deleted version's folder through
+// artifacts/api.BundleItems.
 //
 // # Outputs
 //
@@ -35,7 +38,16 @@
 //   - Storer, StoreKind's handler: the artifacts copied by SHA-256 to
 //     <storing repository>/StoreKey/<target path> in transactions of
 //     Batch, then ManifestFile and JWSFile and the STORED state in a last
-//     one. Content collected since the version froze parks the item.
+//     one. Content collected since the version froze parks the item, and
+//     a version deleted meanwhile stops it at the next batch.
+//   - RemoveStored: a signed source version's folder in its storing
+//     repository, removed by the view's delete and retention's.
+//   - View: the Artifactory bundle view. List of one side (signed and
+//     stored source versions, or received ones) and Versions of one name
+//     from both, newest first with a ViewStatus each (COMPLETE,
+//     IN_PROGRESS, FAILED); Get of one version; Delete of a signed source
+//     version's storing repository folder and record in one transaction.
+//     OPEN versions are not part of the view.
 //
 // Planned: retention (plan P15).
 //
@@ -56,9 +68,9 @@
 //
 // # Status
 //
-// P15: the version operations (RB-03), signing and storage in a
-// releasebundles repository (RB-05). Retention is implemented by a later
-// P15 ticket.
+// P15: the version operations (RB-03), the Artifactory view (RB-06) and
+// signing and storage in a releasebundles repository (RB-05). DIST-03
+// records the received versions the view's target side lists.
 //
 // # Testing
 //
