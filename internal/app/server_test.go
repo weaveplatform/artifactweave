@@ -378,7 +378,7 @@ func TestAccStubsAndEnvelopes(t *testing.T) {
 		{
 			"distribution specified, unimplemented",
 			"GET",
-			"/distribution/api/v1/release_bundle",
+			"/distribution/api/v1/metrics",
 			501,
 			`{"status_code":501,"message":"not implemented by artifactweave yet","errors":[{"status":501,"message":"not implemented by artifactweave yet"}]}`,
 		},

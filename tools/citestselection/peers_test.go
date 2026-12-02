@@ -6,8 +6,8 @@ import (
 )
 
 // TestUnitPeersLaneFollowsPeerAndFederationChanges: acceptance-peers runs on
-// every full run and on any change to the harness, the federation module or
-// the access module;
+// every full run and on any change to the harness, the federation module,
+// the access module or the releases module;
 // a change elsewhere, or to documentation alone, leaves it out. A peer root
 // also selects full, so the lane's coverage never joins a format run's
 // affected-coverage count.
@@ -23,6 +23,7 @@ func TestUnitPeersLaneFollowsPeerAndFederationChanges(t *testing.T) {
 		{"federation server suite", []change{{status: "M", path: "test/server/federation/push_test.go"}}, true},
 		{"access module", []change{{status: "M", path: "internal/access/bind_identity_federation.go"}}, true},
 		{"access adapter only", []change{{status: "M", path: "internal/access/adapters/sql/identity.go"}}, true},
+		{"releases module", []change{{status: "M", path: "internal/releases/adapters/http/distribution.go"}}, true},
 		{"moved out of the harness", []change{{status: "R100", old: "test/peers/old.go", path: "test/support/new.go"}}, true},
 		{"harness guide only", []change{{status: "M", path: "test/peers/README.md"}}, false},
 		{"one format", []change{{status: "M", path: "internal/artifacts/ecosystem/npm/http/routes.go"}}, false},
@@ -74,7 +75,7 @@ func TestUnitPeersLaneKeepsAccessChangesOnANarrowProfile(t *testing.T) {
 		if got := p.peersLane(); got != tc.want {
 			t.Errorf("%s on a narrow profile: peers lane %t, want %t", tc.path, got, tc.want)
 		}
-		if tc.want && p.peersReason() != "multi-instance harness, federation or access module changed" {
+		if tc.want && p.peersReason() != "multi-instance harness, federation, access or releases module changed" {
 			t.Errorf("%s: reason %q", tc.path, p.peersReason())
 		}
 	}

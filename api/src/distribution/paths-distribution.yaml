@@ -234,7 +234,8 @@ paths:
       x-cost: expensive
   /api/v2/distribution/abort/{release_bundle_name}/{release_bundle_version}:
     put:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles
+        v2).
       operationId: abortReleaseBundleV2Distribution
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'
@@ -285,7 +286,8 @@ paths:
       x-cost: expensive
   /api/v2/distribution/distribute/{release_bundle_name}/{release_bundle_version}:
     post:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles
+        v2).
       operationId: distributeReleaseBundleV2Version
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'
@@ -347,7 +349,8 @@ paths:
       x-cost: expensive
   /api/v2/distribution/remote_delete/{release_bundle_name}/{release_bundle_version}:
     post:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles
+        v2).
       operationId: remoteDeleteReleaseBundleV2Distribution
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'
@@ -403,7 +406,8 @@ paths:
       x-cost: expensive
   /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}:
     get:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles
+        v2).
       operationId: getReleaseBundleV2DistributionTrackers
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'
@@ -449,7 +453,8 @@ paths:
       x-pagination-next: none
   /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_tracker}:
     get:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles
+        v2).
       operationId: getDistributionStatusDetailsByTrackerId
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'
@@ -490,7 +495,8 @@ paths:
       x-cost: ordinary
   /api/v2/distribution/trackers/{release_bundle_name}/{release_bundle_version}/{distribution_tracker}/priority:
     put:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles
+        v2).
       operationId: updateReleaseBundleV2DistributionPriority
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'

@@ -50,6 +50,7 @@
     "internal/configuration/adapters/http": "shared",
     "internal/federation/adapters/http": "shared",
     "internal/notifications/adapters/http": "shared",
+    "internal/releases/adapters/http": "shared",
     "internal/retention/adapters/http": "shared",
     "test/server/access": "shared",
     "test/server/artifacts": "shared",
@@ -120,6 +121,7 @@
       "bootstrap_test.go",
       "builds_status_test.go",
       "cleanup_policies_test.go",
+      "distribution_test.go",
       "docker_list_errors_test.go",
       "error_profiles_p8_test.go",
       "federated_binaries_status_test.go",
@@ -295,6 +297,10 @@
       "criteria_test.go",
       "handlers_test.go",
       "subscriptions_test.go"
+    ],
+    "internal/releases/adapters/http": [
+      "distribution_test.go",
+      "errors_test.go"
     ],
     "internal/retention/adapters/http": [
       "idempotency_test.go",

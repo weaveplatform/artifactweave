@@ -1,4 +1,4 @@
-// Package releaseshttp will serve the releases endpoints: release bundles in
+// Package releaseshttp serves the releases endpoints: release bundles in
 // Artifactory, the distribution service and the lifecycle API.
 //
 // # Role
@@ -8,15 +8,26 @@
 //
 // # Inputs
 //
-// None yet. Planned: requests through the generated strict servers: the
-// releasebundles operations of the Artifactory specification and the
-// distribution specification in P15, and the lifecycle specification in P24
-// (target layout, lines 810, 813 and 817).
+// Requests through the generated strict servers: the distribution
+// specification's operations (DistributionAPI) and the releasebundles
+// operations of the Artifactory specification (ReleaseBundlesAPI). Planned:
+// the lifecycle specification in P24 (target layout, lines 810, 813 and 817).
 //
 // # Outputs
 //
-// None yet. Planned: the module's parts of those APIs, composed into the app
-// router as partial strict servers (decision 0044, composition and HTTP).
+//   - DistributionAPI: the Distribution system operations (info, ping and
+//     the settings), over core/distribution's System. Info and ping read
+//     the metadata store's health; the settings are an administrator's.
+//   - ReleaseBundlesAPI: the Artifactory-side partial, which serves no
+//     operation yet.
+//   - KeepsSettingsBody, the request rule that keeps a settings update's raw
+//     body so that an unknown field is refused.
+//
+// Both partials are composed into the app router's strict servers at depth
+// 1, over the generated stubs (decision 0044, composition and HTTP). Their
+// zero values answer 501, which is what a router built without the module
+// mounts. Errors map through apiError, and the envelope follows the path:
+// Distribution under /distribution, Artifactory under /artifactory.
 //
 // # References
 //
@@ -34,9 +45,11 @@
 //     docs/research/decisions/0023-release-bundles-and-distribution.md.
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//     "Composition and HTTP".
 //
 // # Status
 //
-// Placeholder: implemented by P15, P24.
+// P15: the Distribution system operations (RB-01). The release bundle,
+// distribution and key operations are implemented by later P15 tickets, and
+// the lifecycle API by P24.
 package releaseshttp
