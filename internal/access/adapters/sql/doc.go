@@ -128,4 +128,8 @@
 //     successful statement fails the project call) and
 //     TestAccProjectsUnmigrated (every project call reports the driver's
 //     error on a database without the schema).
+//   - trusted_keys_race_test.go: TestAccTrustedKeyEnsureRaceInsideTransaction
+//     (an Ensure of an alias another transaction holds uncommitted, made
+//     inside a transaction, answers the held key or a conflict and leaves
+//     its transaction usable, on SQLite and on PostgreSQL, #2130).
 package sql

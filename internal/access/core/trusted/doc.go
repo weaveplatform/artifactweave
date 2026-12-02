@@ -49,6 +49,10 @@
 //     bundle signatures are OpenPGP.
 //   - Ensure is idempotent on (alias, fingerprint): repeating the same key
 //     under the same alias stores one row and reports it unchanged.
+//   - Ensure writes through port.KeyStore.EnsureTrustedKey, which never
+//     fails on a taken alias, rather than catching a create's conflict: a
+//     unique violation aborts a caller's PostgreSQL transaction, such as
+//     KEY-04's edge receive, which ensures every pushed key in one (#2130).
 //
 // # References
 //
@@ -77,8 +81,11 @@
 //     without echoing it.
 //   - TestUnitServiceAdd, TestUnitServiceEnsure, TestUnitServiceEnsureRace,
 //     TestUnitServiceEnsureStoreFailure, TestUnitServiceDelete: storage,
-//     conflicts, idempotence and a concurrent Ensure of the same alias over
-//     the in-memory store.
+//     conflicts, idempotence, an alias's key removed between the store's
+//     insert and its read, and store and randomness failures over the
+//     in-memory store. access/adapters/sql's
+//     TestAccTrustedKeyEnsureRaceInsideTransaction races two Ensures inside
+//     transactions on SQLite and PostgreSQL.
 //   - TestUnitServiceVerify, TestUnitServiceVerifyReasons: good, altered,
 //     untrusted, expired-key, expired-signature, revoked and no-key cases.
 package trusted

@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"strings"
@@ -269,81 +270,74 @@ func TestUnitServiceEnsure(t *testing.T) {
 	wantInvalid(t, err, "Invalid public key", "")
 }
 
-// racingKeys is a key store on which another writer takes the alias between
-// Ensure's read and its create.
-type racingKeys struct {
+// vanishingKeys is a key store on which the alias's key is removed between
+// EnsureTrustedKey's insert and its read for the first vanish calls.
+type vanishingKeys struct {
 	port.KeyStore
-	stolen  model.TrustedKey
-	creates int
+	vanish  int
+	ensures int
 	listErr error
-	alwaysT bool
 }
 
-func (r *racingKeys) CreateTrustedKey(ctx context.Context, k model.TrustedKey) error {
-	r.creates++
-	if r.creates == 1 || r.alwaysT {
-		r.stolen.Kid = "racer"
-		if err := r.KeyStore.CreateTrustedKey(ctx, r.stolen); err != nil {
-			return err
-		}
+func (v *vanishingKeys) EnsureTrustedKey(ctx context.Context, k model.TrustedKey) (model.TrustedKey, bool, error) {
+	v.ensures++
+	if v.ensures <= v.vanish {
+		return model.TrustedKey{}, false, fmt.Errorf("get trusted key alias %q: %w", k.Alias, kernel.ErrNotFound)
 	}
-	return r.KeyStore.CreateTrustedKey(ctx, k)
+	return v.KeyStore.EnsureTrustedKey(ctx, k)
 }
 
-func (r *racingKeys) TrustedKeys(ctx context.Context) ([]model.TrustedKey, error) {
-	if r.listErr != nil {
-		return nil, r.listErr
+func (v *vanishingKeys) TrustedKeys(ctx context.Context) ([]model.TrustedKey, error) {
+	if v.listErr != nil {
+		return nil, v.listErr
 	}
-	if r.alwaysT {
-		return nil, nil // the alias always looks free
-	}
-	return r.KeyStore.TrustedKeys(ctx)
+	return v.KeyStore.TrustedKeys(ctx)
 }
 
 func TestUnitServiceEnsureRace(t *testing.T) {
 	ctx := context.Background()
 	text := publicKey(t, entity(t, "edge", 0))
-	parsed, _, err := parse(text)
-	if err != nil {
-		t.Fatal(err)
-	}
-	parsed.Alias = "edge"
 
-	r := &racingKeys{KeyStore: inmem.New().Keys(), stolen: parsed}
-	s := New(r)
-	k, added, err := s.Ensure(ctx, "edge", text)
-	if err != nil || added || k.Kid != "racer" {
-		t.Fatalf("racing Ensure = %+v %v %v", k, added, err)
+	v := &vanishingKeys{KeyStore: inmem.New().Keys(), vanish: 1}
+	k, added, err := New(v).Ensure(ctx, "edge", text)
+	if err != nil || !added || k.Alias != "edge" || v.ensures != 2 {
+		t.Fatalf("Ensure after a vanished key = %+v %v %v after %d passes", k, added, err, v.ensures)
 	}
 
-	r = &racingKeys{KeyStore: inmem.New().Keys(), stolen: parsed, alwaysT: true}
-	if _, _, err := New(r).Ensure(ctx, "edge", text); !errors.Is(err, kernel.ErrConflict) {
-		t.Fatalf("a conflict on every pass: %v", err)
+	v = &vanishingKeys{KeyStore: inmem.New().Keys(), vanish: 2}
+	if _, _, err := New(v).Ensure(ctx, "edge", text); !errors.Is(err, kernel.ErrConflict) {
+		t.Fatalf("a vanished key on every pass: %v", err)
 	}
 
 	failure := errors.New("store down")
-	r = &racingKeys{KeyStore: inmem.New().Keys(), listErr: failure}
-	if _, _, err := New(r).Ensure(ctx, "edge", text); !errors.Is(err, failure) {
-		t.Fatalf("list failure: %v", err)
-	}
-	if _, err := New(r).Verify(ctx, nil, nil); !errors.Is(err, failure) {
+	v = &vanishingKeys{KeyStore: inmem.New().Keys(), listErr: failure}
+	if _, err := New(v).Verify(ctx, nil, nil); !errors.Is(err, failure) {
 		t.Fatalf("verify list failure: %v", err)
 	}
 }
 
-// failingCreate refuses every create with err.
-type failingCreate struct {
+// failingEnsure refuses every ensure with err.
+type failingEnsure struct {
 	port.KeyStore
 	err error
 }
 
-func (f failingCreate) CreateTrustedKey(context.Context, model.TrustedKey) error { return f.err }
+func (f failingEnsure) EnsureTrustedKey(context.Context, model.TrustedKey) (model.TrustedKey, bool, error) {
+	return model.TrustedKey{}, false, f.err
+}
 
 func TestUnitServiceEnsureStoreFailure(t *testing.T) {
+	ctx := context.Background()
+	text := publicKey(t, entity(t, "edge", 0))
 	failure := errors.New("store down")
-	s := New(failingCreate{KeyStore: inmem.New().Keys(), err: failure})
-	if _, _, err := s.Ensure(context.Background(), "edge", publicKey(t, entity(t, "edge", 0))); !errors.Is(err, failure) {
-		t.Fatalf("create failure: %v", err)
+	s := New(failingEnsure{KeyStore: inmem.New().Keys(), err: failure})
+	if _, _, err := s.Ensure(ctx, "edge", text); !errors.Is(err, failure) {
+		t.Fatalf("ensure failure: %v", err)
+	}
+	s = New(inmem.New().Keys())
+	s.rand = iotest.ErrReader(errors.New("no entropy"))
+	if _, _, err := s.Ensure(ctx, "edge", text); err == nil || errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("failed randomness: %v", err)
 	}
 }
 
