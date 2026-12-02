@@ -25,6 +25,10 @@ func (e *invalidError) Unwrap() []error {
 	return []error{kernel.ErrInvalid, e.cause}
 }
 
+// ErrKept is the refusal to delete a version marked keep while bundle
+// retention is enabled; the handlers answer it with 403.
+var ErrKept = errors.New("the release bundle version is marked keep and retention is enabled")
+
 func invalidf(format string, a ...any) error {
 	return &invalidError{msg: fmt.Sprintf(format, a...)}
 }

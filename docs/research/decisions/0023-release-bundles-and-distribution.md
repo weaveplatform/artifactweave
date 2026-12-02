@@ -279,6 +279,31 @@ received distribution. Import never reads outside that directory. Retention v1 k
 than the maximum age, honours keep marks, runs on its cron, records audit entries
 (`DELETE`, `KEEP`, `UNKEEP`) and answers 405 when the service is disabled, as JFrog does.
 
+**Retention v1 as served.** The configuration is one stored row, shipped disabled (JFrog's
+default), not automatic, with both rules, the deletion cap and the cron unset, since JFrog
+documents no other default. Its wire name for the version count is
+`num_of_versions_to_keep_per_release_bundle`; the enable operations read and write
+`enable`, and a write without it answers 400. A configuration write changes only the
+fields sent; a negative value or a cron the Quartz parser refuses answers 400. The
+schedule (`releases.bundle-retention`, through `platform/schedule`) fires only while
+retention is enabled and automatic, in UTC. A version's time is its creation, which for a
+received version is its receipt, and `creation_time` and `distribution_time` both report
+it **[I]**; versions stored as source and received as target are both covered **[I]**.
+`MAX_VERSIONS_PER_RELEASE_BUNDLE` with N > 0 selects every version after the newest N of
+its name, ranked newest first by time and then by version, every version including a kept
+one taking its place **[I]**; `MAX_DAYS_TO_KEEP` with D > 0 selects every version older
+than D days; zero turns a rule off. The scheduled run deletes the union of both rules'
+candidates **[I]**, oldest first, at most `max_deletions_per_background_run` (zero deletes
+nothing **[I]**), each version in a transaction of its own as `_system_`, and the next run
+continues. The report's `pattern` matches the bundle name or the version, whole, ignoring
+ASCII case **[I]**. Keep and unkeep record an audit entry for each mark they change **[I]**;
+keep and delete answer 404 for an unknown version and change nothing **[I]**; delete skips
+kept versions, deletes through the version delete path with a `DELETE` entry, and its
+`dryRun` checks the request only. Keep and delete answer an empty object **[I]**. Every
+retention operation is an administrator's (baseline rule 10). While retention is enabled a
+direct delete of a kept version answers 403 in the Distribution envelope **[I]**; while it
+is disabled keep marks are not enforced.
+
 **Storing repository and search.** P15 delivers the `releasebundles` package type's
 storing behaviour: the `release-bundles` system repository, a format handler, and write
 restrictions under which only signing and distribution place content there. It also

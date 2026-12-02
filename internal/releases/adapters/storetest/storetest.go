@@ -12,7 +12,8 @@ type Factory func(t *testing.T) port.Store
 
 // Run runs the releases contract on stores from newStore, one subtest per
 // concern, each on a store of its own: Bundles, BundleRetention,
-// BundleExports and Distribution.
+// RetentionConfig, AuditPage, RetentionCandidates, BundleExports and
+// Distribution.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runBundles(t, newStore)

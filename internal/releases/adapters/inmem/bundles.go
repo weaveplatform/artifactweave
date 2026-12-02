@@ -251,25 +251,6 @@ func (b bundleStore) AddAudit(ctx context.Context, a model.BundleRetentionAudit)
 	})
 }
 
-func (b bundleStore) Audits(
-	ctx context.Context,
-	name string,
-) ([]model.BundleRetentionAudit, error) {
-	var out []model.BundleRetentionAudit
-	err := b.s.Do(ctx, func() error {
-		rows := b.audits().All(func(_ int64, v bundleAudit) bool {
-			return name == "" || v.Audit.BundleName == name
-		}, func(x, y bundleAudit) int {
-			return cmp.Or(y.Audit.Created.Compare(x.Audit.Created), cmp.Compare(y.ID, x.ID))
-		})
-		for _, r := range rows {
-			out = append(out, r.Audit)
-		}
-		return nil
-	})
-	return out, err
-}
-
 func (b bundleStore) PutExport(ctx context.Context, e model.BundleExport) error {
 	return b.s.Do(ctx, func() error {
 		key := bundleKey{e.BundleName, e.BundleVersion}
