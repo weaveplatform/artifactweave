@@ -46,8 +46,10 @@ const (
 var listPage = 500
 
 // resourceTypes are the sections an Access v2 permission may carry. The
-// platform provider sends destination and pipeline_source; they are stored
-// and echoed but grant nothing in artifactweave.
+// platform provider sends destination and pipeline_source. destination is
+// also Distribution's permission (destination.go), whose EXECUTE and DELETE
+// let a user distribute to and delete from the edges it matches;
+// pipeline_source is stored and echoed but grants nothing in artifactweave.
 var resourceTypes = []accessapi.ResourceType{
 	accessapi.ResourceArtifact, accessapi.ResourceBuild, accessapi.ResourceReleaseBundle,
 	accessapi.ResourceDestination, accessapi.ResourcePipelineSource,
@@ -537,6 +539,16 @@ func (s Service) write(
 	name string,
 	change func(old model.Permission, exists bool) (model.Permission, error),
 ) (bool, error) {
+	return s.writeChecked(ctx, name, change, s.Validate)
+}
+
+// writeChecked is write with validate in place of Validate.
+func (s Service) writeChecked(
+	ctx context.Context,
+	name string,
+	change func(old model.Permission, exists bool) (model.Permission, error),
+	validate func(context.Context, model.Permission) error,
+) (bool, error) {
 	if err := ValidName(name); err != nil {
 		return false, err
 	}
@@ -552,7 +564,7 @@ func (s Service) write(
 			return err
 		}
 		p.Name = name
-		if err := s.Validate(ctx, p); err != nil {
+		if err := validate(ctx, p); err != nil {
 			return err
 		}
 		p = p.FoldGrants()

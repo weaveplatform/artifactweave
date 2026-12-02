@@ -2571,17 +2571,26 @@
     "route": "DELETE /distribution/api/v1/security/permissions/{permission_name}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "deleteDistributionPermission",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Deletes one destination permission. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/security.go: DistributionAPI.DeleteDistributionPermission",
+    "direct_calls": [
+      "perms.Delete",
+      "s.permissions"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:permission_name",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:permission_name: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -12704,60 +12713,92 @@
     "route": "GET /distribution/api/v1/security/permissions",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getAllDistributionPermissions",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists every destination permission. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/security.go: DistributionAPI.GetAllDistributionPermissions",
+    "direct_calls": [
+      "perms.List",
+      "s.permissions"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: administrator-defined permissions, read whole through access/api's DestinationPermissions and kept when they have a destination section; Distribution documents no paging; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /distribution/api/v1/security/permissions/{permission_name}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getDistributionPermissionByName",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns one destination permission. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/security.go: DistributionAPI.GetDistributionPermissionByName",
+    "direct_calls": [
+      "distributiongen.GetDistributionPermissionByName200JSONResponse",
+      "perms.Get",
+      "s.permissions"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.distribution_destinations[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /distribution/api/v1/security/token",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getTokenInfos",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists the tokens issued through the Distribution token operations. They are ordinary access tokens, so the Access token list shows them too. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/security.go: DistributionAPI.GetTokenInfos",
+    "direct_calls": [
+      "httpkit.PtrTo",
+      "i.ExpiresAt.IsZero",
+      "i.ExpiresAt.Unix",
+      "i.IssuedAt.Unix",
+      "s.tokens",
+      "tokens.List"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.tokens[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: access/api's Tokens.List keeps the tokens marked as Distribution's by their description, which the store does not index, so the list is read a store page at a time before any byte; an administrator's read, and Distribution documents no paging; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -20218,6 +20259,7 @@
       "s.InternalError",
       "s.checkReferences",
       "s.content",
+      "s.edgeRefusal",
       "s.existingRepositoryPermission",
       "s.writeUpdates",
       "st.Repos",
@@ -22036,6 +22078,7 @@
       "s.InternalError",
       "s.checkReferences",
       "s.content",
+      "s.edgeRefusal",
       "s.existingRepositoryPermission",
       "s.writeUpdates",
       "st.Repos",
@@ -22597,34 +22640,63 @@
     "route": "POST /distribution/api/v1/security/token",
     "spec": "distribution.openapi.yaml",
     "operation_id": "createOrRefreshToken",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Issues or refreshes a token from a form body. `grant_type=client_credentials` issues a token for `username`; `grant_type=refresh_token` exchanges a refresh token and its access token for a new pair. The tokens are ordinary access tokens.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/security.go: DistributionAPI.CreateOrRefreshToken",
+    "direct_calls": [
+      "distributiongen.CreateOrRefreshTokenFormdataBody",
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "issued.Scope.String",
+      "s.issue",
+      "s.tokens"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (secret-response)",
+    "effects": "token issuance/rotation/revocation; secret response",
+    "retry": "none (secret-response): no retry protection; the answer carries a credential no replay stores; never blindly repeat; list credentials and revoke any not received",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /distribution/api/v1/security/token/revoke",
     "spec": "distribution.openapi.yaml",
     "operation_id": "revokeToken",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Revokes a token given either its value (access or refresh token) or its id, in a form body, as in RFC 7009. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/security.go: DistributionAPI.RevokeToken",
+    "direct_calls": [
+      "accessapi.LooksLikeToken",
+      "errors.Is",
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "s.tokens",
+      "tokens.RevokeID",
+      "tokens.RevokeRefresh",
+      "tokens.RevokeValue"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/token, body:/token_id",
+    "effects": "token issuance/rotation/revocation; secret response",
+    "retry": "natural on body:/token, body:/token_id: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -25350,6 +25422,7 @@
       "repos.PrepareCreate",
       "s.InternalError",
       "s.content",
+      "s.edgeRefusal",
       "st.Repos",
       "st.Repos().List"
     ],
@@ -25833,6 +25906,7 @@
       "repos.PrepareCreate",
       "s.InternalError",
       "s.content",
+      "s.edgeRefusal",
       "slices.ContainsFunc",
       "st.Repos",
       "st.Repos().List",
@@ -26095,20 +26169,33 @@
     "route": "PUT /distribution/api/v1/security/permissions/{permission_name}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "setDistributionPermission",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Creates the destination permission, or replaces it when the name exists. A destination permission grants users and groups the right to distribute release bundles to, or delete them from, the edges its destinations match. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/security.go: DistributionAPI.SetDistributionPermission",
+    "direct_calls": [
+      "apierror.New",
+      "distributiongen.SetDistributionPermission200JSONResponse",
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "perms.Put",
+      "s.permissions"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:permission_name",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:permission_name: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.distribution_destinations[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

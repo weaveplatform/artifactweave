@@ -25,7 +25,7 @@ func (Stream) AllowsPeer(p model.Peer, d streamsync.Direction) bool {
 // inside apply transactions. Receivers cannot supply events or snapshots.
 func (s Stream) AllowsStream(ctx context.Context, stream string, p model.Peer, d streamsync.Direction) (bool, error) {
 	k, ok := key(stream)
-	if !ok {
+	if !ok || s.EdgeRole {
 		return false, nil
 	}
 	if d == streamsync.Send {

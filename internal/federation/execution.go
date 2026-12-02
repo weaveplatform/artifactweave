@@ -116,6 +116,11 @@ func (m *Module) RegisterWork(ctx context.Context, queue *work.Queue) error {
 // fires. Registration itself can precede source/HTTP-pool initialization.
 func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 	return map[string]schedule.Handler{replication.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
+		if m.deps.Distribution.EdgeRole {
+			// An edge keeps its replication schedules and fires none; its
+			// start logged each one (EdgeReport).
+			return nil
+		}
 		coordinator, err := m.Coordinator()
 		if err != nil {
 			return err

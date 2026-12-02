@@ -46,6 +46,8 @@ func replicationError(ctx context.Context, err error) error {
 		errors.Is(err, kernel.ErrPasswordExpired),
 		errors.Is(err, kernel.ErrAPIRestricted):
 		return err
+	case errors.Is(err, replication.ErrEdge):
+		return apierror.New(http.StatusBadRequest, replication.MsgEdge)
 	case errors.Is(err, replication.ErrMultipleTargets), errors.Is(err, replication.ErrAdvancedConfiguration),
 		errors.Is(err, replication.ErrPushStatistics), errors.Is(err, artifactsapi.ErrPullUnsupported):
 		return apierror.ErrNotImplemented

@@ -253,6 +253,9 @@ func (o Operations) Recovery(ctx context.Context, key string, force bool) error 
 // what there is to re-establish is delivery, which is Recovery forced for
 // every repository.
 func (o Operations) Reconnect(ctx context.Context) error {
+	if err := o.edgeRefusal(ctx); err != nil {
+		return err
+	}
 	return o.Recovery(ctx, "", true)
 }
 

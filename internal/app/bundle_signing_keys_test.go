@@ -170,7 +170,7 @@ func TestUnitBundleSigningRoundTrip(t *testing.T) {
 	}
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	rel := releasesFor(t, db)
+	rel := releasesFor(t, db, nil)
 	h := NewRouter(RouterConfig{Store: db, Auth: a, Releases: rel, Logger: logger, OnClose: t.Cleanup})
 
 	const passphrase = "bundle-passphrase-7f3a"

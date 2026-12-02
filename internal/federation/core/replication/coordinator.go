@@ -85,6 +85,9 @@ func (c Coordinator) admit(ctx context.Context, repository, root, id, occurrence
 	}
 	var out model.ExecutionRun
 	err := c.Configurations.run(ctx, func(ctx context.Context, policy Policy) error {
+		if err := c.Configurations.edgeRefusal(); err != nil {
+			return err
+		}
 		owner, err := c.Configurations.repository(ctx, repository, policy)
 		if err != nil {
 			return err

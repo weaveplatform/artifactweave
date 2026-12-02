@@ -106,7 +106,9 @@
 // # Status
 //
 // Implemented P9. Moved here in P9d, which narrowed Policy.Store to Store
-// (https://github.com/weaveplatform/artifactweave/issues/1091).
+// (https://github.com/weaveplatform/artifactweave/issues/1091). P15
+// DIST-02 (#2094) refuses, on an edge, a read through a remote that is
+// not a Smart Remote while its upstream is not assumed offline (edge.go).
 //
 // # Testing
 //

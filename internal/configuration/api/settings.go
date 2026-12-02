@@ -21,4 +21,9 @@ type Settings struct {
 	// the reason app/config refuses such a base_url: clients would send their
 	// registry credentials to the CDN (decision 0029).
 	CDNHosts []string
+	// EdgeRole is distribution.edge_role. On an edge a descriptor may not
+	// delete artifactory-edge-uploads (403), and every import that writes
+	// repositories creates it again when it is absent (decision 0023,
+	// "Edge role").
+	EdgeRole bool
 }

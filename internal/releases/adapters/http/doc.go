@@ -31,6 +31,14 @@
 //     when alias is absent) and delete by alias, all an administrator's.
 //     Answers are built from a key's alias, public half and flags, never
 //     its private half or passphrase.
+//   - DistributionAPI's security operations (security.go), over Security:
+//     the destination permissions, projections of the Access permissions'
+//     destination sections through access/api's DestinationPermissions,
+//     and the token issue, refresh, list and revoke, ordinary access tokens
+//     through access/api's Tokens marked with distribution.TokenDescription.
+//     The permissions, the list and the revocation are an administrator's.
+//   - PublicRoutes: token creation, which a refresh grant reaches without
+//     credentials.
 //   - ReleaseBundlesAPI: the Artifactory-side partial, which serves no
 //     operation yet.
 //   - KeepsSettingsBody, the request rule that keeps a settings update's raw
@@ -64,7 +72,8 @@
 // # Status
 //
 // P15: the Distribution system operations (RB-01), the release bundle v1
-// versions (RB-03) and the signing key operations (KEY-03). Signing,
-// distribution and key propagation are implemented by later P15 tickets,
-// and the lifecycle API by P24.
+// versions (RB-03), the Distribution permissions and tokens (RB-09,
+// #2091) and the signing key operations (KEY-03). Signing, distribution
+// and key propagation are implemented by later P15 tickets, and the
+// lifecycle API by P24.
 package releaseshttp

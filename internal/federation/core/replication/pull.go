@@ -47,6 +47,9 @@ func (p Pull) Start(ctx context.Context, request PullRequest, admit func(context
 	if err := p.available(); err != nil {
 		return model.PullRun{}, err
 	}
+	if err := p.Configurations.edgeRefusal(); err != nil {
+		return model.PullRun{}, err
+	}
 	caller, err := kernel.RequireAuthenticated(ctx)
 	if err != nil {
 		return model.PullRun{}, fmt.Errorf("pull admission author: %w", err)

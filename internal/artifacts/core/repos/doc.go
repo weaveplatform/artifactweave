@@ -92,7 +92,9 @@
 // # Status
 //
 // Implemented P3 to P9c. Moved here in P9d. P15 RB-04 protects the release
-// bundles system repository (#2083).
+// bundles system repository (#2083). DIST-02 (#2094) adds the edge's
+// refusals of remotes that are not smart and of federated repositories,
+// and its start's artifactory-edge-uploads (edge.go).
 //
 // # Testing
 //
@@ -104,6 +106,8 @@
 //     delete.
 //   - api_test.go: one TestUnitRepositories* test per Repositories method,
 //     each checking the binding answers as the direct call does.
+//   - edge_test.go: the edge's refusals, OnEdge, and the start's uploads
+//     repository and report.
 //   - p2_test.go: the members and remote repositories PlanP2Virtual plans,
 //     its keys, and the p2Urls entries it refuses.
 package repos

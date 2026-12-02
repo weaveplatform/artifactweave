@@ -59,6 +59,7 @@ func TestUnitModuleSettingsFromConfig(t *testing.T) {
 		configapi.Settings{
 			DockerSubdomainMatch: true, BaseURL: "https://repo.example.com",
 			CDNHosts: []string{"artifacts-x1.z01.azurefd.net", "cdn.example.com", "d111.cloudfront.net"},
+			EdgeRole: true,
 		},
 		cfg.Configuration(),
 	); diff != "" {

@@ -71,6 +71,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	federationhttp "github.com/weaveplatform/artifactweave/internal/federation/adapters/http"
 	federationpeer "github.com/weaveplatform/artifactweave/internal/federation/adapters/peer"
+	federationapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/pairing"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
@@ -146,6 +147,11 @@ var _ RouterStore = (*appsql.Store)(nil)
 // Artifactory 7.x's default. The caller owns every store and service here
 // and closes them only after the handler has drained.
 type RouterConfig struct {
+	// EdgeRole is distribution.edge_role: the item routes and the registry
+	// refuse a client's write into every local or federated repository but
+	// artifactory-edge-uploads, and the repositories API applies the edge's
+	// refusals (decision 0023, "Edge role").
+	EdgeRole bool
 	// NativeLoginEnabled and NativeLoginOrigin configure optional browser approval.
 	NativeLoginEnabled bool
 	NativeLoginOrigin  string
@@ -335,7 +341,8 @@ func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 		Fault:         func(r *http.Request, err error) { httpkit.NoteCause(r.Context(), err) },
 		// The registry serves only docker, oci and helmoci repositories,
 		// whose format takes no settings.
-		Formats: ecosystem.For,
+		Formats:  ecosystem.For,
+		EdgeRole: cfg.EdgeRole,
 		// A layer downloads as any file does: redirected to a signed URL
 		// when the repository says so (decision 0029), and counted.
 		ServeBlob: func(w http.ResponseWriter, r *http.Request, c repo.Config, it model.Item) {
@@ -405,7 +412,8 @@ func accessUnset(a accessapi.API) bool {
 		a.NativeLogin == nil &&
 		a.Keys == nil && a.TrustedKeys == nil && a.BundleSigningKeys == nil &&
 		a.Identity == nil && a.Restrictions == nil &&
-		a.Projects == nil && a.Grants == nil && a.AnonymousAccess == nil && a.LDAP == nil &&
+		a.Projects == nil && a.Grants == nil && a.DestinationPermissions == nil &&
+		a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil &&
 		a.Security == nil && a.IdentityApplier == nil
 }
@@ -434,12 +442,18 @@ func withConfiguration(cfg RouterConfig) RouterConfig {
 	if cfg.OnClose == nil || cfg.Configuration.Loggers != nil {
 		ownedLogging = nil
 	}
+	repositories := repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects, repositoryLifecycle(cfg))
+	if cfg.EdgeRole {
+		repositories = repos.OnEdge(repositories)
+	}
 	m, err := configuration.New(configuration.Deps{
 		Store:        cfg.Store,
-		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects, repositoryLifecycle(cfg)),
+		Repositories: repositories,
 		Layouts:      layout.Checker{}, Access: cfg.Access, Logging: ownedLogging, Log: cfg.Logger,
 		StoragePolicies: artifacts.StoragePoliciesOf(cfg.Store),
-		Settings:        configapi.Settings{DockerSubdomainMatch: cfg.DockerSubdomainMatch, BaseURL: cfg.BaseURL},
+		Settings: configapi.Settings{
+			DockerSubdomainMatch: cfg.DockerSubdomainMatch, BaseURL: cfg.BaseURL, EdgeRole: cfg.EdgeRole,
+		},
 	})
 	if err == nil {
 		bound := m.API()
@@ -519,6 +533,7 @@ func withFederation(cfg RouterConfig) RouterConfig {
 		Store:          cfg.Store, Access: cfg.Access, Ownership: repos.NewProjectRepositoryLookup(cfg.Store),
 		Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
 		BaseURL:      cfg.BaseURL,
+		Distribution: federationapi.DistributionSite{EdgeRole: cfg.EdgeRole},
 	}); err == nil {
 		// New refuses only a nil store, excluded above, and performs no I/O.
 		cfg.Federation = m
@@ -622,6 +637,7 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		FormatSettings:                 cfg.FormatSettings,
 		Access:                         cfg.Access,
 		EnforceIdenticalChecksumDeploy: cfg.EnforceIdenticalChecksumDeploy,
+		EdgeRole:                       cfg.EdgeRole,
 		Logger:                         cfg.Logger,
 		Overlays:                       overlays,
 		Private:                        artifactshttp.PrivateItem,
@@ -1119,6 +1135,7 @@ func newAuthnOptions(
 ) accesshttp.AuthnOptions {
 	public := accesshttp.PublicRoutes()
 	maps.Copy(public, configurationhttp.PublicRoutes())
+	maps.Copy(public, releaseshttp.PublicRoutes())
 	return accesshttp.AuthnOptions{
 		Auth:               a,
 		Store:              st,

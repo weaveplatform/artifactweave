@@ -113,7 +113,14 @@ type Service struct {
 	// GuardAuthority takes the current project/credential fence at transaction
 	// entry, before source or item locks. Nil is a service without access policy.
 	GuardAuthority func(context.Context) error
-	readLayouts    map[string]readLayout
+	// EdgeRole makes every client write into a local or federated
+	// repository but artifactory-edge-uploads answer EdgeGate's 403 before
+	// it stores anything (decision 0023, "Edge role"). The services that
+	// serve client requests set it on an edge; those that make the server's
+	// own writes (derived work, cleanup, bundle and federated writes) leave
+	// it off.
+	EdgeRole    bool
+	readLayouts map[string]readLayout
 }
 
 func (s *Service) now() time.Time {
@@ -262,6 +269,9 @@ func (s *Service) Deploy(ctx context.Context, d Deploy) (model.Item, error) {
 // store: DeployCommitted then stores it. Content no item comes to
 // reference is collected as an orphan.
 func (s *Service) Upload(ctx context.Context, d Deploy) (blob.Info, error) {
+	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
+		return blob.Info{}, err
+	}
 	declared, err := ParseChecksums(d.Declared)
 	if err != nil {
 		return blob.Info{}, err
@@ -310,6 +320,9 @@ func (s *Service) DeployCommitted(
 	d Deploy,
 	info blob.Info,
 ) (model.Item, error) {
+	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
+		return model.Item{}, err
+	}
 	declared, err := ParseChecksums(d.Declared)
 	if err != nil {
 		return model.Item{}, err
@@ -363,6 +376,9 @@ func (s *Service) finishCollection(ctx context.Context, sha string) {
 // must match too, and d.Reusable must allow it; otherwise, and when the
 // content is gone, ErrNoBlob.
 func (s *Service) DeployByChecksum(ctx context.Context, d Deploy) (model.Item, error) {
+	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
+		return model.Item{}, err
+	}
 	declared, err := ParseChecksums(d.Declared)
 	if err != nil {
 		return model.Item{}, err
@@ -754,6 +770,9 @@ func (s *Service) MakeFolder(
 	props model.Properties,
 	by string,
 ) (model.Item, error) {
+	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
+		return model.Item{}, err
+	}
 	ctx = artifactevents.WithActor(ctx, by)
 	now := s.now()
 	full := strings.Trim(t.Path, "/")
@@ -968,6 +987,9 @@ func (s *Service) RecordSidecar(
 	value string,
 	size int64,
 ) (model.Item, error) {
+	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
+		return model.Item{}, err
+	}
 	received := value
 	var stored model.Item
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
@@ -1046,6 +1068,9 @@ func TrashEnabled(
 // and for remote caches, the references are released for garbage
 // collection.
 func (s *Service) Delete(ctx context.Context, t Target, by string) (port.DeleteResult, error) {
+	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
+		return port.DeleteResult{}, err
+	}
 	trash := !t.Cached
 	if trash {
 		on, err := TrashEnabled(ctx, s.Store)

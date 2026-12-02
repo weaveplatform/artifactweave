@@ -19,7 +19,11 @@ var errRunMoved = errors.New("the full-sync run changed")
 // operator's entry point FED-04's fullSync and forceFullSync call, and
 // returns its run. While one runs, it is returned instead; forced makes it
 // forced, from the start of a new snapshot, since the pages it applied in
-// normal mode kept what a forced run discards. kernel.ErrNotFound for a
+// normal mode kept what a forced run discards. For a stream whose kind
+// selects each receiver's snapshot (Selector), a running run is stopped
+// and a new one started instead: the sender asks because the snapshot it
+// takes now differs from the one the run reads, say a target registered
+// again with force_override (#2120). kernel.ErrNotFound for a
 // peer with no record; ErrNoStream or ErrRefused when this instance does
 // not receive the stream from the peer; ErrNoSnapshot when the stream's
 // kind takes none.
@@ -38,13 +42,15 @@ func (e *Engine) FullSync(ctx context.Context, peerID, stream string, forced boo
 	if _, ok := k.(Reconciler); !ok {
 		return model.FullSyncRun{}, ErrNoSnapshot
 	}
-	return e.startResync(ctx, peerID, stream, forced)
+	_, renew := k.(Selector)
+	return e.startResync(ctx, peerID, stream, forced, renew)
 }
 
 // startResync flags peerID's stream on this instance for a full sync and
 // starts its run, or returns the run already going, made forced when
-// forced is, and queues the run's work, in one transaction.
-func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced bool) (model.FullSyncRun, error) {
+// forced is, and queues the run's work, in one transaction. renew stops
+// the run already going and starts another from a new snapshot.
+func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced, renew bool) (model.FullSyncRun, error) {
 	if k, ok := e.Kinds.For(stream); ok {
 		if policy, ok := k.(interface {
 			AuthoritativeSnapshot(context.Context, string) (bool, error)
@@ -74,11 +80,30 @@ func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced 
 			f = model.StreamResync{Origin: peerID, Receiver: self, Stream: stream, Position: m.LastSeq, Flagged: e.now()}
 		}
 		if f.Run != 0 {
+			// The run's own transactions hold this lock while they check
+			// the run is unmoved and write it (unmoved), so the run read
+			// here is the one they leave, and a stop or restart written
+			// here is one they see.
+			if _, err := e.Store.Outbox().LockApplied(ctx, peerID, stream); err != nil {
+				return fmt.Errorf("applied position on %s: %w", stream, err)
+			}
 			r, err := e.Store.Federation().FullSync(ctx, f.Run)
 			if err != nil && !errors.Is(err, kernel.ErrNotFound) {
 				return fmt.Errorf("full sync %d: %w", f.Run, err)
 			}
-			if err == nil && !r.Status.Terminal() {
+			switch {
+			case err != nil, r.Status.Terminal():
+			case renew:
+				// Restarting the run in place would not do: a page read
+				// from the old snapshot before the restart, its cursor
+				// still empty, passes unmoved and applies. A stopped run
+				// fails unmoved whatever the page.
+				r.Status, r.Finished = retentionapi.RunStopped, e.now()
+				r.Message = "replaced by a newer full sync request from the peer"
+				if err := e.Store.Federation().UpdateFullSync(ctx, r); err != nil {
+					return fmt.Errorf("full sync %d: %w", r.ID, err)
+				}
+			default:
 				if forced && !r.Forced {
 					r.Forced, r.Phase, r.Cursor, r.LastKey = true, model.FullSyncSnapshot, "", ""
 					if err := e.Store.Federation().UpdateFullSync(ctx, r); err != nil {
@@ -188,7 +213,7 @@ func (e *Engine) probe(ctx context.Context, p model.Peer, stream string) error {
 	}
 	_, err = e.Remote.Pull(ctx, p, stream, m.LastSeq, 1)
 	if errors.Is(err, ErrGone) {
-		_, err = e.startResync(ctx, p.InstanceID, stream, false)
+		_, err = e.startResync(ctx, p.InstanceID, stream, false, false)
 		return err
 	}
 	if err != nil {
@@ -209,7 +234,7 @@ func (e *Engine) currentRun(ctx context.Context, f model.StreamResync) (model.Fu
 			return r, nil
 		}
 	}
-	return e.startResync(ctx, f.Origin, f.Stream, false)
+	return e.startResync(ctx, f.Origin, f.Stream, false, false)
 }
 
 // snapshotPage reads the run's next snapshot page from p and applies it.
@@ -438,8 +463,15 @@ func (e *Engine) restart(ctx context.Context, run *model.FullSyncRun) error {
 }
 
 // unmoved refuses, with errRunMoved, a run whose stored position is no
-// longer run's.
+// longer run's. It locks the stream's applied position first, as
+// startResync does before it stops or restarts a run: without it, on
+// PostgreSQL a request committed between this read and the caller's write
+// of the run was overwritten, and complete cleared the flag of the run
+// the request had started.
 func (e *Engine) unmoved(ctx context.Context, run model.FullSyncRun) error {
+	if _, err := e.Store.Outbox().LockApplied(ctx, run.PeerInstanceID, run.Stream); err != nil {
+		return fmt.Errorf("applied position on %s: %w", run.Stream, err)
+	}
 	cur, err := e.Store.Federation().FullSync(ctx, run.ID)
 	if err != nil {
 		return fmt.Errorf("full sync %d: %w", run.ID, err)

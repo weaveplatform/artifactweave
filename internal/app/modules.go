@@ -122,6 +122,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		// The artifacts module root may not import an ecosystem's http
 		// package, where NIM's upload preparation lives; app may.
 		PrepareNIMModelUpload: nimmodelhttp.PrepareUpload,
+		EdgeRole:              cfg.Distribution.EdgeRole,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("artifacts: %w", err)

@@ -19,6 +19,8 @@
 // # Outputs
 //
 //   - API: the module's releasesapi.API.
+//   - Authoriser: the destination check for distribution and its deletion,
+//     over the access module's DestinationPermissions.
 //   - HTTP: the partial strict servers app composes into its router, the
 //     Distribution spec's (releaseshttp.DistributionAPI) and the
 //     Artifactory spec's release bundle operations
@@ -52,8 +54,9 @@
 // # Status
 //
 // P15: the module is assembled and serves the Distribution system operations
-// (RB-01), the release bundle v1 versions (RB-03) and the signing keys with
-// manifest signing and verification (KEY-03). The sign operation and
-// distribution are implemented by later P15 tickets; release bundles v2 and
-// lifecycle by P24.
+// (RB-01), the release bundle v1 versions (RB-03), the Distribution
+// permissions and tokens (RB-09) and the signing keys with manifest signing
+// and verification (KEY-03). The sign operation and distribution are
+// implemented by later P15 tickets; release bundles v2 and lifecycle by
+// P24.
 package releases

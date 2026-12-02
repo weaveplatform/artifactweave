@@ -275,6 +275,44 @@ func TestUnitAccessStreamBroadcastKeepsLocalAndReportsConflicts(t *testing.T) {
 	}
 }
 
+// A target registered again with force_override while it still runs the
+// earlier registration's full sync takes a new snapshot with the override
+// (#2120): the snapshot it reads, or has read and is catching up after,
+// was taken without it, so finishing that run kept the target's own group
+// for good.
+func TestUnitAccessStreamOverrideRequestedMidRunIsTaken(t *testing.T) {
+	for _, on := range []string{"snapshot", "events"} {
+		t.Run("while the run reads its "+on, func(t *testing.T) {
+			w, src, dst := twoNodes(t)
+			dst.write(accessapi.IdentityChange{
+				Entity: accessapi.IdentityGroups, Key: "devs",
+				Payload: accessapi.IdentityPayload{Group: &accessapi.FederatedGroup{Name: "devs", Description: "target's"}},
+			})
+			src.write(group("devs"))
+			tg := src.register(model.AccessFederationTarget{Name: "dr", PeerInstanceID: dst.id, Active: true, Entities: all()})
+			w.servedOn, w.served = on, func() {
+				if err := src.targets.Delete(t.Context(), "dr"); err != nil {
+					t.Error(err)
+				}
+				tg.ForceOverride = true
+				src.register(tg)
+				src.run(accessfed.BroadcastKind)
+			}
+			w.settle(t)
+
+			if w.served != nil {
+				t.Fatal("the run never read its " + on)
+			}
+			if got := dst.identity.has(accessapi.IdentityGroups); got["devs"] != src.id {
+				t.Errorf("groups = %v, want devs the source's by force_override", got)
+			}
+			if h := dst.held(src.id); len(h) != 0 {
+				t.Errorf("held = %+v, want none", h)
+			}
+		})
+	}
+}
+
 func TestUnitAccessStreamHoldsChangesUntilTheirReferences(t *testing.T) {
 	_, src, dst := twoNodes(t)
 	ctx := t.Context()

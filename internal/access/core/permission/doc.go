@@ -66,7 +66,11 @@
 // request 104), a MANAGE holder's limits (pull requests 435 and 459) and the
 // Manage Resources role and listing filters (pull request 470). Moved here in
 // P9d, where Service takes Store and reads repositories through the artifacts
-// module's API.
+// module's API. P15 RB-09 (#2091): destination.go, the destination section
+// as Distribution's permission: the target encoding (EncodeDestinations,
+// DecodeDestinations), DestinationOf, PutDestination, DropResource and
+// CoversDestination. The section now grants: EXECUTE (distribute) and DELETE
+// on the edges its targets match.
 //
 // # Testing
 //
@@ -80,6 +84,10 @@
 //   - page_test.go: TestUnitPrincipalsOfAndPage (a walk of Page at every
 //     page size visits what Granting collects).
 //   - fault_test.go: TestUnitStoreFailures.
+//   - destination_test.go: TestUnitDestinationEncoding,
+//     TestUnitPutDestination (an Access-written section echoes unchanged and
+//     a Distribution write keeps the other sections), TestUnitDropResource,
+//     TestUnitCoversDestination and TestUnitDestinationStoreFailures.
 //
 // The tests run on the metadata store's in-memory store, with a stand-in
 // for the artifacts module's repositories (repositories_test.go);

@@ -23,7 +23,8 @@ const settingsPath = "/distribution/api/v1/system/settings"
 // strict server. Its zero value, which a router built without the module
 // mounts, answers 501 for every operation it holds.
 type DistributionAPI struct {
-	System *distribution.System
+	System   *distribution.System
+	Security Security
 	// Bundles serves the release bundle v1 versions.
 	Bundles *bundlev1.Service
 	// Keys serves the bundle signing keys (keys/pgp).

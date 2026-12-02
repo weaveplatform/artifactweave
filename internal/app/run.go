@@ -155,6 +155,7 @@ func serve(
 			RegistrySources:                art.RegistrySources(),
 			RemoteStatus:                   art.RemoteStatus,
 			VirtualCache:                   art.VirtualCache(),
+			EdgeRole:                       cfg.Distribution.EdgeRole,
 		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 		BaseContext:       func(net.Listener) context.Context { return reqCtx },

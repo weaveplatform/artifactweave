@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -64,6 +65,13 @@ func (w Worker) Execute(ctx context.Context, item work.WorkItem) error {
 	ref, err := executionWorkReference(item)
 	if err != nil {
 		return err
+	}
+	if w.Configurations.EdgeRole {
+		// Queued before the role was turned on: an edge runs no replication,
+		// and the configuration and the run's record stay as they are.
+		slog.WarnContext(ctx, "replication run not started: replication does not run on an edge",
+			"run", ref.ID)
+		return nil
 	}
 	run, err := w.Store.Executions().Run(ctx, ref)
 	if err != nil {

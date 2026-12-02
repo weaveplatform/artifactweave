@@ -20,6 +20,10 @@ type TokenCalls struct {
 	RevokeValue       []string
 	EncryptedPassword []string
 	DeleteExpired     []time.Time
+	Refresh           []accessapi.RefreshRequest
+	List              []string
+	RevokeID          []string
+	RevokeRefresh     []string
 }
 
 // Tokens is a Tokens that records every call, then answers it from its
@@ -35,6 +39,8 @@ type TokenCalls struct {
 //   - RevokeValue revokes, and DeleteExpired removes nothing.
 //   - EncryptedPassword returns "encrypted-password-" and the user name, the
 //     same value on every call, as the contract says.
+//   - Refresh refuses with ErrInvalidRefresh, List lists nothing, and
+//     RevokeID and RevokeRefresh revoke.
 //
 // It is safe for concurrent use. The functions run outside its lock, so one
 // may call Calls.
@@ -52,6 +58,14 @@ type Tokens struct {
 	EncryptedPasswordFunc func(ctx context.Context, user string) (string, error)
 	// DeleteExpiredFunc answers DeleteExpired.
 	DeleteExpiredFunc func(ctx context.Context, before time.Time) (int64, error)
+	// RefreshFunc answers Refresh.
+	RefreshFunc func(ctx context.Context, r accessapi.RefreshRequest) (accessapi.IssuedToken, error)
+	// ListFunc answers List.
+	ListFunc func(ctx context.Context, description string) ([]accessapi.TokenInfo, error)
+	// RevokeIDFunc answers RevokeID.
+	RevokeIDFunc func(ctx context.Context, id string) error
+	// RevokeRefreshFunc answers RevokeRefresh.
+	RevokeRefreshFunc func(ctx context.Context, raw string) error
 
 	mu    sync.Mutex
 	calls TokenCalls
@@ -67,6 +81,10 @@ func (t *Tokens) Calls() TokenCalls {
 		RevokeValue:       slices.Clone(t.calls.RevokeValue),
 		EncryptedPassword: slices.Clone(t.calls.EncryptedPassword),
 		DeleteExpired:     slices.Clone(t.calls.DeleteExpired),
+		Refresh:           slices.Clone(t.calls.Refresh),
+		List:              slices.Clone(t.calls.List),
+		RevokeID:          slices.Clone(t.calls.RevokeID),
+		RevokeRefresh:     slices.Clone(t.calls.RevokeRefresh),
 	}
 }
 
@@ -148,6 +166,56 @@ func (t *Tokens) DeleteExpired(ctx context.Context, before time.Time) (int64, er
 		return 0, nil
 	}
 	return t.DeleteExpiredFunc(ctx, before)
+}
+
+// Refresh records r and answers with RefreshFunc, or ErrInvalidRefresh
+// when it is nil.
+func (t *Tokens) Refresh(
+	ctx context.Context,
+	r accessapi.RefreshRequest,
+) (accessapi.IssuedToken, error) {
+	t.mu.Lock()
+	t.calls.Refresh = append(t.calls.Refresh, r)
+	t.mu.Unlock()
+	if t.RefreshFunc == nil {
+		return accessapi.IssuedToken{}, accessapi.ErrInvalidRefresh
+	}
+	return t.RefreshFunc(ctx, r)
+}
+
+// List records description and answers with ListFunc, or nothing when it
+// is nil.
+func (t *Tokens) List(ctx context.Context, description string) ([]accessapi.TokenInfo, error) {
+	t.mu.Lock()
+	t.calls.List = append(t.calls.List, description)
+	t.mu.Unlock()
+	if t.ListFunc == nil {
+		return nil, nil
+	}
+	return t.ListFunc(ctx, description)
+}
+
+// RevokeID records id and answers with RevokeIDFunc, or nil when it is nil.
+func (t *Tokens) RevokeID(ctx context.Context, id string) error {
+	t.mu.Lock()
+	t.calls.RevokeID = append(t.calls.RevokeID, id)
+	t.mu.Unlock()
+	if t.RevokeIDFunc == nil {
+		return nil
+	}
+	return t.RevokeIDFunc(ctx, id)
+}
+
+// RevokeRefresh records raw and answers with RevokeRefreshFunc, or nil when
+// it is nil.
+func (t *Tokens) RevokeRefresh(ctx context.Context, raw string) error {
+	t.mu.Lock()
+	t.calls.RevokeRefresh = append(t.calls.RevokeRefresh, raw)
+	t.mu.Unlock()
+	if t.RevokeRefreshFunc == nil {
+		return nil
+	}
+	return t.RevokeRefreshFunc(ctx, raw)
 }
 
 // asked is how many tokens Issue and IssueRegistry have been asked for,

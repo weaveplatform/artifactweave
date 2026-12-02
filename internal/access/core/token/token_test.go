@@ -309,6 +309,16 @@ func TestUnitRevoke(t *testing.T) {
 	if err := s.RevokeValue(ctx, "eyJ.x.y"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("revoke unknown value: %v", err)
 	}
+	// By refresh token: the token it belongs to stops, and an unknown one
+	// is not found.
+	byRefresh := issue(t, s, Request{Refreshable: true, ExpiresIn: dur(time.Hour)})
+	if err := s.RevokeRefresh(ctx, byRefresh.RefreshToken); err != nil {
+		t.Fatalf("revoke by refresh token: %v", err)
+	}
+	invalid(t, s, byRefresh.AccessToken, "revoked by refresh token")
+	if err := s.RevokeRefresh(ctx, byRefresh.RefreshToken); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("revoke a used refresh token: %v", err)
+	}
 }
 
 func TestUnitRefresh(t *testing.T) {
