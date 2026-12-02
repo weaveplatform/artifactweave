@@ -28,10 +28,10 @@
 // # Outputs
 //
 //   - Module, whose API returns one binding of each access/api contract:
-//     Authenticator, Authorizer, Tokens, Keys, Identity, Restrictions,
-//     Projects, Grants, AnonymousAccess, LDAP and Security, with the
-//     Settings.
-//   - KeysOf, ProjectsOf, AnonymousAccessOf, LDAPSettingsOf,
+//     Authenticator, Authorizer, Tokens, Keys, TrustedKeys, Identity,
+//     Restrictions, Projects, Grants, AnonymousAccess, LDAP and Security,
+//     with the Settings.
+//   - KeysOf, TrustedKeysOf, ProjectsOf, AnonymousAccessOf, LDAPSettingsOf,
 //     SecurityPoliciesOf, RestrictionsOf and TokensOf:
 //     the store-only bindings, for code that holds a store before any
 //     module exists, such as bootstrap, and the multipart upload service
@@ -111,6 +111,9 @@
 // P14 AFED-01 (#2003): IdentityApplierOf, the IdentityApplier binding over
 // access/core/identitysync (bind_identity_federation.go); the IdentityFeed
 // is bound on the composite store.
+// P15 KEY-01 (#2080): TrustedKeysOf, the TrustedKeys binding over
+// access/core/trusted (bind_trusted_keys.go), which builds the service on
+// each call so that New still calls no store method.
 //
 // # Testing
 //
@@ -126,6 +129,9 @@
 //   - TestUnitStoreBindings: Keys, Identity, Projects, AnonymousAccess and
 //     Restrictions, through API and the store-only constructors, return the
 //     store's answers and its errors as it gave them.
+//   - TestUnitTrustedKeysBinding: API().TrustedKeys and TrustedKeysOf
+//     add, ensure, list, verify and delete over the store, with the
+//     contract's sentinels.
 //   - TestUnitLDAPBinding: API().LDAP and LDAPSettingsOf plan, apply and
 //     list through access/core/ldap, inside the caller's transaction.
 //   - TestUnitSecurityPolicyBinding, TestUnitSecurityPolicyForget: API().Security

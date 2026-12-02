@@ -584,6 +584,7 @@ func matrixTable() []matrixRow {
 		storageMatrix(),
 		trashMatrix(),
 		keypairMatrix(),
+		trustedKeyMatrix(),
 		roleMatrix(),
 		projectMatrix(),
 		webhookMatrix(),

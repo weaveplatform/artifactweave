@@ -103,7 +103,8 @@
       "project_wire_test.go",
       "roles_internal_test.go",
       "securityconfig_internal_test.go",
-      "tokens_internal_test.go"
+      "tokens_internal_test.go",
+      "trustedkeys_internal_test.go"
     ],
     "internal/app": [
       "access_api_test.go",
@@ -190,6 +191,7 @@
       "stub_test.go",
       "tokens_fixture_test.go",
       "tokens_status_test.go",
+      "trustedkeys_routes_test.go",
       "vcs_tables_test.go",
       "webhooks_matrix_test.go",
       "webhooks_status_test.go",

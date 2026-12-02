@@ -554,18 +554,24 @@ components:
           type: string
       type: object
     TrustedKeyInput:
-      description: A public GPG key trusted for verifying signed release bundles.
+      description: A public GPG key trusted for verifying signed release bundles. The key is sent in one of
+        public_key or key; both may be sent only when they are equal.
       properties:
         alias:
           description: Required within this object. Human-readable alias; must be unique.
           type: string
+        key:
+          description: Optional within this object. One of public_key or key is required. ASCII-armored public key,
+            under the name the Terraform provider sends it.
+          type: string
         public_key:
-          description: Required within this object. ASCII-armored public key.
+          description: Optional within this object. One of public_key or key is required. ASCII-armored public key.
           type: string
       required:
       - alias
-      - public_key
       type: object
+      x-oracle-source: terraform-provider-artifactory 12.11.14 resource_artifactory_distribution_public_key.go:76-78,174-181
+        posts the key as key, which the documented public_key does not name.
     TrustedKeyList:
       description: The trusted key listing.
       properties:

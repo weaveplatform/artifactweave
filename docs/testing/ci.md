@@ -1528,7 +1528,7 @@ All deployment roots require Terraform **1.17 or later**; CI pins **1.17.1**.
 identity, OIDC, CDN repositories, remote repositories, virtual repositories, webhooks, single
 replication, projects and package-cleanup references in `deploy/artifactweave/terraform/`,
 the `configuration` and `reverse-proxy` references, the `general-security` reference, the
-`ldap-groups`, `trashcan` and `federated-repositories` references in that same tree. `configuration`,
+`ldap-groups`, `trashcan`, `federated-repositories` and `distribution-keys` references in that same tree. `configuration`,
 `reverse-proxy` and `ldap-groups` qualify the seven P12 resources (#1837):
 `artifactory_proxy`, `artifactory_property_set`, `artifactory_backup`,
 `artifactory_mail_server`, `artifactory_repository_layout`, `platform_reverse_proxy` and
@@ -1712,6 +1712,15 @@ signature committed in `deploy/ci/testdata/jfrog-providers`.
      `check-p13.py` requires every step and writes sanitized provenance and the three
      exclusions to `cover/terraform/p13-provider-evidence.json`. Each instance's runtime
      coverage is collected after it exits; collection and child errors fail the lane.
+   - **distribution-keys:** apply two `artifactory_distribution_public_key` resources from
+     fresh `tools/gpgkey` keys, one configured with tab-indented armour, and require an
+     empty plan. `test/terraform/check-p15.py --check` reads
+     `GET /artifactory/api/security/keys/trusted` and compares each alias's fingerprint
+     with one computed from its input, and its key with the text the provider sent.
+     Remove the plain key from state, import it by alias and require an empty plan.
+     After the destroy, `--deleted` requires both aliases gone, and `--complete` requires
+     every step and writes sanitized provenance to
+     `cover/terraform/p15-provider-evidence.json` (#2080).
 4. Require `terraform plan -detailed-exitcode` to exit 0.
 5. Destroy.
 

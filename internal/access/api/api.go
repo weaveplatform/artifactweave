@@ -13,6 +13,7 @@ type API struct {
 	TokenKeys       TokenKeys
 	NativeLogin     NativeLogin
 	Keys            Keys
+	TrustedKeys     TrustedKeys
 	Identity        Identity
 	Restrictions    Restrictions
 	Projects        Projects
