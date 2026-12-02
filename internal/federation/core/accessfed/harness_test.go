@@ -209,6 +209,24 @@ type world struct {
 	down  map[string]bool
 	// refuse answers every resync request with itself.
 	refuse error
+	// served, when set, runs once a page of what servedOn names
+	// ("snapshot" or "events") has been served and before the caller has
+	// it: what the source does while the page is on the wire.
+	served   func()
+	servedOn string
+}
+
+// serve runs the served hook, once, after a page of what was served.
+func (w *world) serve(what string) {
+	w.mu.Lock()
+	served := w.served
+	if served == nil || w.servedOn != what {
+		w.mu.Unlock()
+		return
+	}
+	w.served = nil
+	w.mu.Unlock()
+	served()
 }
 
 func newWorld() *world { return &world{nodes: map[string]*node{}, down: map[string]bool{}} }
@@ -398,7 +416,9 @@ func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after int64
 	if err != nil {
 		return streamsync.Page{}, err
 	}
-	return to.engine.Events(ctx, caller, s, after, limit) //nolint:wrapcheck // the fake peer API
+	page, err := to.engine.Events(ctx, caller, s, after, limit)
+	r.w.serve("events")
+	return page, err //nolint:wrapcheck // the fake peer API
 }
 
 func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string, limit int) (streamsync.SnapshotPage, error) {
@@ -406,7 +426,9 @@ func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string,
 	if err != nil {
 		return streamsync.SnapshotPage{}, err
 	}
-	return to.engine.Snapshot(ctx, caller, s, cursor, limit) //nolint:wrapcheck // the fake peer API
+	page, err := to.engine.Snapshot(ctx, caller, s, cursor, limit)
+	r.w.serve("snapshot")
+	return page, err //nolint:wrapcheck // the fake peer API
 }
 
 func (remote) FetchBlob(context.Context, model.Peer, string, func(io.Reader) error) error {

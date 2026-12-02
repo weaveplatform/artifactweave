@@ -138,7 +138,7 @@ func (e *Engine) PullFrom(ctx context.Context, peerID, stream string) error {
 		}
 		page, err := e.Remote.Pull(ctx, p, stream, m.LastSeq, e.batch())
 		if errors.Is(err, ErrGone) {
-			_, err := e.startResync(ctx, peerID, stream, false)
+			_, err := e.startResync(ctx, peerID, stream, false, false)
 			return err
 		}
 		if err != nil {

@@ -133,7 +133,9 @@ full sync of the stream is authoritative on the target: it applies the snapshot 
 override only when the target was registered with `force_override`, so a broadcast, the
 first included, replaces conflicting entities), and removes entities from that source
 that the snapshot no longer holds, unless the snapshot's recorded selection no longer
-covers them.
+covers them. A broadcast that reaches a target still running an earlier one replaces
+that run with one from a new snapshot, so a registration, selection or `force_override`
+made since is the one the target takes (#2120).
 
 **Built-in users stay local** (maintainer decision, 2026-11-30; **[I]**, #216). The
 built-in `admin` and `anonymous` users (`accessapi.BuiltinUser`, the same predicate that
