@@ -7,23 +7,27 @@ import (
 	"strings"
 	"testing"
 
+	accessmodule "github.com/weaveplatform/artifactweave/internal/access"
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
+	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 )
 
 // releasesFor builds the releases module over db with db's instance
-// identity, through buildModules as the runtime does, so its bundle queries
-// resolve through the artifacts module over the same store.
-func releasesFor(t *testing.T, db *inmem.Store) *releases.Module {
+// identity, through buildModules as the runtime does over db and tokens,
+// so its bundle queries resolve through the artifacts module over the
+// same store and its security operations through the access module.
+func releasesFor(t *testing.T, db *inmem.Store, tokens *token.Service) *releases.Module {
 	t.Helper()
 	id, err := db.Instance().ID(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	mods, err := buildModules(config.Default(), moduleDeps{store: db, instanceID: id})
+	mods, err := buildModules(config.Default(), moduleDeps{store: db, instanceID: id, tokens: tokens})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,8 +35,8 @@ func releasesFor(t *testing.T, db *inmem.Store) *releases.Module {
 }
 
 // distributionRouter is a router over a seeded store with the releases
-// module: admin, and user, who holds no permission; both have the password
-// "pw".
+// module and a token service: admin, and user, who holds no permission;
+// both have the password "pw".
 func distributionRouter(t *testing.T) http.Handler {
 	t.Helper()
 	return distributionRouterOver(t, inmem.New())
@@ -46,11 +50,17 @@ func distributionRouterOver(t *testing.T, db *inmem.Store) http.Handler {
 	if err := db.Users().Create(t.Context(), accesstest.User{Name: "user", PasswordHash: cheapHash}); err != nil {
 		t.Fatal(err)
 	}
-	a, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash})
+	tokens, err := token.New(t.Context(), db, token.Options{KeyBits: 1024})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewRouter(RouterConfig{Store: db, Auth: a, Releases: releasesFor(t, db), OnClose: t.Cleanup})
+	a, err := authn.NewAuthenticator(db.Users(), db.Settings(), authn.Options{Hash: testHash, Tokens: tokens})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewRouter(RouterConfig{
+		Store: db, Auth: a, Tokens: tokens, Releases: releasesFor(t, db, tokens), OnClose: t.Cleanup,
+	})
 }
 
 func distributionStatusRows() []statusCase {
@@ -84,6 +94,73 @@ func distributionStatusRows() []statusCase {
 	}
 }
 
+// The Distribution security routes (RB-09).
+const (
+	distPerms      = "/distribution/api/v1/security/permissions"
+	distPermsList  = "GET " + distPerms
+	distPermGet    = "GET " + distPerms + "/{permission_name}"
+	distPermPut    = "PUT " + distPerms + "/{permission_name}"
+	distPermDelete = "DELETE " + distPerms + "/{permission_name}"
+	distToken      = "/distribution/api/v1/security/token"
+	distTokenList  = "GET " + distToken
+	distTokenPost  = "POST " + distToken
+	distRevoke     = "POST " + distToken + "/revoke"
+	distPermBody   = `{"distribution_destinations":[{"siteName":"eu-*"}]}`
+)
+
+// distributionSecurityStatusRows: the permission operations and the token
+// list and revocation are an administrator's; anyone signed in issues a
+// token for itself, and a refresh needs only its refresh token.
+func distributionSecurityStatusRows() []statusCase {
+	const absent = distPerms + "/st-dist-absent"
+	return []statusCase{
+		{distPermsList, distPerms, "admin", "", 200},
+		{distPermsList, distPerms, "admin-token", "", 200},
+		{distPermsList, distPerms, "user", "", 403},
+		{distPermsList, distPerms, "", "", 401},
+		{distPermsList, distPerms, "anonymous", "", 401},
+		{distPermGet, absent, "admin", "", 404},
+		{distPermGet, absent, "user", "", 403},
+		{distPermGet, absent, "", "", 401},
+		{distPermPut, distPerms + "/st-dist-put", "admin", `{"distribution_destinations":[{"siteName":"eu-*"}],` +
+			`"principals":{"users":{"user":["distribute","delete"]}}}`, 200},
+		{distPermPut, distPerms + "/st-dist-bad", "admin", `{"distribution_destinations":[]}`, 400},
+		{distPermPut, distPerms + "/st-dist-bad", "admin", `{"distribution_destinations":[{}],` +
+			`"principals":{"users":{"user":["read"]}}}`, 400},
+		{distPermPut, distPerms + "/st-dist-bad", "admin", `{"distribution_destinations":[{}],` +
+			`"principals":{"users":{"nobody":["distribute"]}}}`, 400},
+		{distPermPut, distPerms + "/st-dist-bad", "admin", `{"name":"other","distribution_destinations":[{}]}`, 409},
+		{distPermPut, distPerms + "/st-dist-bad", "user", distPermBody, 403},
+		{distPermPut, distPerms + "/st-dist-bad", "", distPermBody, 401},
+		{distPermDelete, absent, "admin", "", 404},
+		{distPermDelete, absent, "user", "", 403},
+		{distPermDelete, absent, "", "", 401},
+		{distTokenList, distToken, "admin", "", 200},
+		{distTokenList, distToken, "user", "", 403},
+		{distTokenList, distToken, "", "", 401},
+		{distTokenPost, distToken, "admin", "form:username=user&scope=groups:readers", 200},
+		{distTokenPost, distToken, "admin-token", "form:refreshable=true", 200},
+		{distTokenPost, distToken, "user", "form:grant_type=client_credentials", 200},
+		{distTokenPost, distToken, "user-token", "form:expires_in=60", 200},
+		{distTokenPost, distToken, "user", "form:username=admin", 403},
+		{distTokenPost, distToken, "user", "form:scope=admin", 403},
+		{distTokenPost, distToken, "user", "form:expires_in=0", 403},
+		{distTokenPost, distToken, "admin", "form:scope=everything", 400},
+		{distTokenPost, distToken, "admin", "form:grant_type=password", 400},
+		{distTokenPost, distToken, "", "form:username=admin", 401},
+		{distTokenPost, distToken, "anonymous", "form:", 401},
+		// A refresh token is its own credential, and an unknown one is 400.
+		{distTokenPost, distToken, "", "form:grant_type=refresh_token&refresh_token=unknown", 400},
+		{distTokenPost, distToken, "user", "form:grant_type=refresh_token", 400},
+		{distRevoke, distToken + "/revoke", "admin", "form:token_id=st-dist-absent", 404},
+		// RFC 7009: a token the server does not know is answered as revoked.
+		{distRevoke, distToken + "/revoke", "admin", "form:token=eyJ.unknown.token", 200},
+		{distRevoke, distToken + "/revoke", "admin", "form:", 400},
+		{distRevoke, distToken + "/revoke", "user", "form:token_id=x", 403},
+		{distRevoke, distToken + "/revoke", "", "form:token_id=x", 401},
+	}
+}
+
 // distributionMatrixRows: info needs a user other than anonymous, ping
 // answers anonymous while anonymous access is on, and the settings are an
 // administrator's.
@@ -94,6 +171,148 @@ func distributionMatrixRows() []matrixRow {
 		at("GET /distribution/api/v1/system/settings", "", administrators, http.StatusOK),
 		at("POST /distribution/api/v1/system/settings", `{"call_home_enabled":true}`, administrators, http.StatusOK),
 	}
+}
+
+// distributionSecurityMatrixRows: the permissions, the token list and
+// revocation are an administrator's alone, Manage Resources holders
+// included; a token for oneself needs the whole identity, as the legacy
+// token route does. dp-{p} is a destination permission per principal and
+// t-{p} the principal's token record.
+func distributionSecurityMatrixRows() []matrixRow {
+	seed := func(t *testing.T, f *matrixFixture, p string) {
+		t.Helper()
+		acc, err := accessmodule.New(accessmodule.Deps{Store: f.db})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := acc.API().DestinationPermissions.Put(t.Context(), accessapi.DestinationPermission{
+			Name: "dp-" + p, Destinations: []accessapi.Destination{{SiteName: "eu-*"}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return []matrixRow{
+		at(distPermsList, "", administrators, http.StatusOK),
+		row(distPermGet, distPerms+"/dp-{p}", "", administrators, http.StatusOK).seeding(seed),
+		row(distPermPut, distPerms+"/dpn-{p}", distPermBody, administrators, http.StatusOK),
+		row(distPermDelete, distPerms+"/dp-{p}", "", administrators, http.StatusNoContent).seeding(seed),
+		at(distTokenList, "", administrators, http.StatusOK),
+		at(distTokenPost, "form:username={u}", wholeIdentity, http.StatusOK),
+		at(distRevoke, "form:token_id=t-{p}", administrators, http.StatusOK),
+	}
+}
+
+// TestUnitDistributionSecurity: a permission put through Distribution is
+// the Access permission's destination section, an Access change to it shows
+// here, and deleting it keeps the permission's other sections. A token from
+// the Distribution token operation authenticates system/info, is listed,
+// refreshes, and stops after its revocation by value or by id.
+func TestUnitDistributionSecurity(t *testing.T) {
+	h := distributionRouter(t)
+	admin := basic("admin", "pw")
+	jsonAdmin := map[string]string{"Authorization": admin["Authorization"], "Content-Type": "application/json"}
+	formAdmin := map[string]string{
+		"Authorization": admin["Authorization"], "Content-Type": "application/x-www-form-urlencoded",
+	}
+
+	rec := do(t, h, http.MethodPut, distPerms+"/edges", jsonAdmin,
+		`{"distribution_destinations":[{"siteName":"eu-*","countryCodes":["FR"]}],"principals":{"users":{"user":["distribute"]}}}`)
+	wantStatus(t, rec, http.StatusOK)
+	rec = do(t, h, http.MethodGet, "/access/api/v2/permissions/edges", admin, "")
+	wantStatus(t, rec, http.StatusOK)
+	var access struct {
+		Resources map[string]struct {
+			Actions struct {
+				Users map[string][]string `json:"users"`
+			} `json:"actions"`
+			Targets map[string]struct {
+				Include []string `json:"include_patterns"`
+			} `json:"targets"`
+		} `json:"resources"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &access); err != nil {
+		t.Fatal(err)
+	}
+	dest := access.Resources["destination"]
+	if strings.Join(dest.Actions.Users["user"], ",") != "EXECUTE" ||
+		strings.Join(dest.Targets["site/eu-*;country/FR"].Include, ",") != "site/eu-*,country/FR" {
+		t.Fatalf("Access form = %s", rec.Body)
+	}
+	// Access replaces the destination section and adds an artifact one.
+	rec = do(t, h, http.MethodPut, "/access/api/v2/permissions/edges/destination", jsonAdmin,
+		`{"actions":{"users":{"user":["EXECUTE","DELETE"]}},"targets":{"site/us-*":{"include_patterns":["site/us-*"]}}}`)
+	wantStatus(t, rec, http.StatusOK)
+	rec = do(t, h, http.MethodPut, "/access/api/v2/permissions/edges/artifact", jsonAdmin,
+		`{"actions":{"users":{"user":["READ"]}},"targets":{"ANY":{"include_patterns":["**"]}}}`)
+	wantStatus(t, rec, http.StatusOK)
+	rec = do(t, h, http.MethodGet, distPerms+"/edges", admin, "")
+	wantStatus(t, rec, http.StatusOK)
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"distribution_destinations":[{"siteName":"us-*"}],`+
+		`"name":"edges","principals":{"groups":{},"users":{"user":["distribute","delete"]}},"resourceType":"DESTINATION"}` {
+		t.Fatalf("Distribution form after an Access change = %s", got)
+	}
+	rec = do(t, h, http.MethodDelete, distPerms+"/edges", admin, "")
+	wantStatus(t, rec, http.StatusNoContent)
+	rec = do(t, h, http.MethodGet, "/access/api/v2/permissions/edges", admin, "")
+	wantStatus(t, rec, http.StatusOK)
+	if strings.Contains(rec.Body.String(), "destination") || !strings.Contains(rec.Body.String(), "artifact") {
+		t.Fatalf("after the Distribution delete = %s", rec.Body)
+	}
+	rec = do(t, h, http.MethodGet, distPerms+"/edges", admin, "")
+	wantStatus(t, rec, http.StatusNotFound)
+	wantDistributionEnvelope(t, rec, http.StatusNotFound)
+
+	rec = do(t, h, http.MethodPost, distToken, formAdmin, "username=user&refreshable=true&expires_in=3600")
+	wantStatus(t, rec, http.StatusOK)
+	issued := decodeObject(t, rec.Body.String())
+	bearer, _ := issued["access_token"].(string)
+	refresh, _ := issued["refresh_token"].(string)
+	if bearer == "" || refresh == "" || issued["token_type"] != "Bearer" ||
+		issued["scope"] != "applied-permissions/user" || issued["expires_in"] != 3600.0 {
+		t.Fatalf("issued %v", issued)
+	}
+	rec = do(t, h, http.MethodGet, "/distribution/api/v1/system/info", bearerAuth(bearer), "")
+	wantStatus(t, rec, http.StatusOK)
+	rec = do(t, h, http.MethodGet, distToken, admin, "")
+	wantStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `/users/user"`) || strings.Count(rec.Body.String(), "token_id") != 1 {
+		t.Fatalf("list = %s", rec.Body)
+	}
+	// Refreshing replaces the token: the old one stops, the new one works.
+	rec = do(t, h, http.MethodPost, distToken,
+		map[string]string{"Content-Type": "application/x-www-form-urlencoded"},
+		"grant_type=refresh_token&refresh_token="+refresh)
+	wantStatus(t, rec, http.StatusOK)
+	renewed, _ := decodeObject(t, rec.Body.String())["access_token"].(string)
+	rec = do(t, h, http.MethodGet, "/distribution/api/v1/system/info", bearerAuth(bearer), "")
+	wantStatus(t, rec, http.StatusUnauthorized)
+	rec = do(t, h, http.MethodGet, "/distribution/api/v1/system/info", bearerAuth(renewed), "")
+	wantStatus(t, rec, http.StatusOK)
+	rec = do(t, h, http.MethodPost, distToken+"/revoke", formAdmin, "token="+renewed)
+	wantStatus(t, rec, http.StatusOK)
+	rec = do(t, h, http.MethodGet, "/distribution/api/v1/system/info", bearerAuth(renewed), "")
+	wantStatus(t, rec, http.StatusUnauthorized)
+
+	// By id: a token's own id revokes it, and then it is unknown.
+	rec = do(t, h, http.MethodPost, distToken, formAdmin, "")
+	wantStatus(t, rec, http.StatusOK)
+	byID, _ := decodeObject(t, rec.Body.String())["access_token"].(string)
+	rec = do(t, h, http.MethodGet, distToken, admin, "")
+	var list struct {
+		Tokens []struct {
+			ID string `json:"token_id"`
+		} `json:"tokens"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list.Tokens) != 1 {
+		t.Fatalf("list = %s, %v", rec.Body, err)
+	}
+	rec = do(t, h, http.MethodPost, distToken+"/revoke", formAdmin, "token_id="+list.Tokens[0].ID)
+	wantStatus(t, rec, http.StatusOK)
+	rec = do(t, h, http.MethodGet, "/distribution/api/v1/system/info", bearerAuth(byID), "")
+	wantStatus(t, rec, http.StatusUnauthorized)
+	rec = do(t, h, http.MethodPost, distToken+"/revoke", formAdmin, "token_id="+list.Tokens[0].ID)
+	wantStatus(t, rec, http.StatusNotFound)
+	wantDistributionEnvelope(t, rec, http.StatusNotFound)
 }
 
 // TestUnitDistributionSystemOperations: the four system operations answer

@@ -18,6 +18,11 @@
 //   - System: the Distribution version and service id (jfds@ over the
 //     instance's UUID), a bounded probe of the metadata store whose failure
 //     names the dependency alone, and the stored call_home_enabled.
+//   - Authoriser: the destination check distribution and its deletion run
+//     on the edges they selected, an administrator always and anyone else
+//     through access/api's DestinationPermissions.Covers; ActionDistribute
+//     and ActionDelete; TokenDescription, the mark of the tokens the
+//     Distribution token operation issues.
 //
 // Planned: bundles distributed to edge peers, with a tracker status that the
 // JFrog CLI can read (plan P15, task 2).
@@ -41,6 +46,8 @@
 //
 // # Status
 //
-// P15: the system operations (RB-01). Distribution rules, jobs and tracking
-// are implemented by later P15 tickets.
+// P15: the system operations (RB-01) and the destination Authoriser
+// (RB-09, #2091), which distribution (DIST-05) and its deletion (DIST-06)
+// call once they land. Distribution rules, jobs and tracking are
+// implemented by later P15 tickets.
 package distribution

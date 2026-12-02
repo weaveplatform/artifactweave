@@ -405,7 +405,8 @@ func accessUnset(a accessapi.API) bool {
 		a.NativeLogin == nil &&
 		a.Keys == nil && a.TrustedKeys == nil && a.BundleSigningKeys == nil &&
 		a.Identity == nil && a.Restrictions == nil &&
-		a.Projects == nil && a.Grants == nil && a.AnonymousAccess == nil && a.LDAP == nil &&
+		a.Projects == nil && a.Grants == nil && a.DestinationPermissions == nil &&
+		a.AnonymousAccess == nil && a.LDAP == nil &&
 		a.LDAPGroups == nil &&
 		a.Security == nil && a.IdentityApplier == nil
 }
@@ -1119,6 +1120,7 @@ func newAuthnOptions(
 ) accesshttp.AuthnOptions {
 	public := accesshttp.PublicRoutes()
 	maps.Copy(public, configurationhttp.PublicRoutes())
+	maps.Copy(public, releaseshttp.PublicRoutes())
 	return accesshttp.AuthnOptions{
 		Auth:               a,
 		Store:              st,

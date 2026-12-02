@@ -302,7 +302,8 @@
     "internal/releases/adapters/http": [
       "bundles_test.go",
       "distribution_test.go",
-      "errors_test.go"
+      "errors_test.go",
+      "security_test.go"
     ],
     "internal/retention/adapters/http": [
       "idempotency_test.go",

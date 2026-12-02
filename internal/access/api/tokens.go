@@ -14,6 +14,18 @@ import (
 // threshold that was neither forced revocable nor refreshable.
 var ErrNotRevocable = errors.New("token: token is not revocable")
 
+// The refusals of Tokens.Refresh, which the token service's own errors
+// cannot carry to a module that may not import it.
+var (
+	// ErrInvalidRefresh refuses an unknown, expired, revoked or malformed
+	// refresh token, or one that is not the token RefreshRequest.TokenID
+	// names; OAuth calls it invalid_grant.
+	ErrInvalidRefresh = errors.New("token: the refresh token is not valid")
+	// ErrRefreshOtherUser refuses a refresh token of another user than
+	// RefreshRequest.Username.
+	ErrRefreshOtherUser = errors.New("token: the refresh token belongs to another user")
+)
+
 // The token lifetimes that other modules apply to the tokens access issues
 // (decision 0005).
 const (
@@ -118,6 +130,36 @@ type IssuedToken struct {
 	// IssuedAt is when the token was issued, in whole seconds, as its iat
 	// claim carries it.
 	IssuedAt time.Time
+	// Scope is the scope the token was issued with, which a refresh keeps
+	// from the token it replaces.
+	Scope kernel.Scope
+}
+
+// RefreshRequest asks Tokens.Refresh to exchange a refresh token. It has
+// the fields of the token service's refresh check, so a refresh through
+// another module keeps every rule of the Access one.
+type RefreshRequest struct {
+	// RefreshToken is the refresh token, the credential of the exchange.
+	RefreshToken string
+	// Username, when set, must be the refreshed token's user, in any case.
+	Username string
+	// TokenID, when set, must be the refreshed token's id: the caller
+	// presented that token as the one being refreshed.
+	TokenID string
+}
+
+// TokenInfo is what a token listing shows of one stored token: never its
+// secrets.
+type TokenInfo struct {
+	ID string
+	// Subject is the token's subject, <issuer>/users/<name>.
+	Subject string
+	// Issuer is the service id that signed it.
+	Issuer   string
+	IssuedAt time.Time
+	// ExpiresAt is zero for a token that never expires.
+	ExpiresAt   time.Time
+	Refreshable bool
 }
 
 // Tokens issues and revokes access tokens (decision 0005). Each call uses ctx
@@ -150,4 +192,21 @@ type Tokens interface {
 	// DeleteExpired removes the records of tokens that expired before
 	// before and returns how many it removed; tokens that never expire stay.
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
+	// Refresh exchanges a refresh token for a new token with the same
+	// subject, scope, lifetime, description and options, and revokes the
+	// old one. It refuses with ErrInvalidRefresh, ErrRefreshOtherUser or
+	// kernel.ErrAPIRestricted.
+	Refresh(ctx context.Context, r RefreshRequest) (IssuedToken, error)
+	// List returns the stored tokens issued with description that have not
+	// expired, ordered by issue time. A module that issues its own tokens
+	// marks them with a description and lists them by it: a purpose would
+	// limit each user to one.
+	List(ctx context.Context, description string) ([]TokenInfo, error)
+	// RevokeID revokes the stored token with id: an error matching
+	// kernel.ErrNotFound when there is none, and ErrNotRevocable as
+	// RevokeValue.
+	RevokeID(ctx context.Context, id string) error
+	// RevokeRefresh revokes the stored token whose refresh token is raw,
+	// with RevokeValue's errors.
+	RevokeRefresh(ctx context.Context, raw string) error
 }
