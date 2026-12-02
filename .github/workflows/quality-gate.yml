@@ -1161,7 +1161,11 @@ jobs:
     needs: [impact]
     if: needs.impact.outputs.profile == 'full'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A clean run takes 12 to 16 minutes. The sbt image's bootstrap can spend
+    # two bounded attempts of up to 195 seconds and 60 seconds of pauses
+    # before its third (sbt.Dockerfile, #2139), and at 20 minutes the job was
+    # cancelled before a later attempt could run.
+    timeout-minutes: 30
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
