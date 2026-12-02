@@ -30,6 +30,8 @@ func runIdentity(t *testing.T, newStore Factory) {
 	t.Run("Certificates", func(t *testing.T) { testCertificates(t, newStore(t)) })
 	t.Run("TrustedKeys", func(t *testing.T) { testTrustedKeys(t, newStore(t)) })
 	t.Run("SigningKeys", func(t *testing.T) { testSigningKeys(t, newStore(t)) })
+	t.Run("BundleSigningKeys", func(t *testing.T) { testBundleSigningKeys(t, newStore(t)) })
+	t.Run("BundleKeysApartFromTokenKeys", func(t *testing.T) { testBundleKeysApart(t, newStore(t)) })
 }
 
 func user(i int, name string, groups ...string) model.User {
@@ -793,70 +795,44 @@ func testTrustedKeys(t *testing.T, s port.Store) {
 	storekit.Must(t, ks.CreateTrustedKey(ctx, trustedKey(5, "k5", "edge")))
 }
 
-func signingKey(alias string, isDefault bool) model.SigningKey {
+func signingKey(alias string) model.SigningKey {
 	return model.SigningKey{
 		Alias:      alias,
-		PublicKey:  "-----BEGIN PGP PUBLIC KEY BLOCK-----\n" + alias,
-		PrivateKey: "-----BEGIN PGP PRIVATE KEY BLOCK-----\n" + alias,
+		PublicKey:  "-----BEGIN PUBLIC KEY-----\n" + alias,
+		PrivateKey: "-----BEGIN PRIVATE KEY-----\n" + alias,
 		Passphrase: "pass-" + alias,
-		IsDefault:  isDefault,
 	}
 }
 
 func testSigningKeys(t *testing.T, s port.Store) {
 	ctx := context.Background()
 	ks := s.Keys()
-	_, err := ks.DefaultSigningKey(ctx)
-	storekit.WantErr(t, err, kernel.ErrNotFound)
-
-	storekit.Must(t, ks.PutSigningKey(ctx, signingKey("a", true)))
-	storekit.Must(t, ks.PutSigningKey(ctx, signingKey("c", false)))
-	storekit.Same(
-		t,
-		"SigningKey",
-		signingKey("a", true),
-		storekit.Get[model.SigningKey](t)(ks.SigningKey(ctx, "a")),
-	)
-	storekit.Same(
-		t,
-		"DefaultSigningKey",
-		signingKey("a", true),
-		storekit.Get[model.SigningKey](t)(ks.DefaultSigningKey(ctx)),
-	)
-
-	// A new default clears the old one.
-	storekit.Must(t, ks.PutSigningKey(ctx, signingKey("b", true)))
+	storekit.Must(t, ks.PutSigningKey(ctx, signingKey("b")))
+	storekit.Must(t, ks.PutSigningKey(ctx, signingKey("a")))
+	storekit.Same(t, "SigningKey", signingKey("a"), storekit.Get[model.SigningKey](t)(ks.SigningKey(ctx, "a")))
 	storekit.Same(
 		t,
 		"SigningKeys",
-		[]model.SigningKey{signingKey("a", false), signingKey("b", true), signingKey("c", false)},
+		[]model.SigningKey{signingKey("a"), signingKey("b")},
 		storekit.Get[[]model.SigningKey](t)(ks.SigningKeys(ctx)),
 	)
-	storekit.Same(
-		t,
-		"new default",
-		signingKey("b", true),
-		storekit.Get[model.SigningKey](t)(ks.DefaultSigningKey(ctx)),
-	)
 
-	// Replacing the default key keeps it the default.
-	b := signingKey("b", true)
+	// Put replaces a key in place.
+	b := signingKey("b")
 	b.PrivateKey, b.Passphrase = "rotated", ""
 	storekit.Must(t, ks.PutSigningKey(ctx, b))
 	storekit.Same(t, "replaced", b, storekit.Get[model.SigningKey](t)(ks.SigningKey(ctx, "b")))
-	storekit.Same(
-		t,
-		"still default",
-		b,
-		storekit.Get[model.SigningKey](t)(ks.DefaultSigningKey(ctx)),
-	)
 
-	_, err = ks.SigningKey(ctx, "nope")
+	_, err := ks.SigningKey(ctx, "nope")
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 	storekit.Must(t, ks.DeleteSigningKey(ctx, "b"))
 	storekit.WantErr(t, ks.DeleteSigningKey(ctx, "b"), kernel.ErrNotFound)
-	_, err = ks.DefaultSigningKey(ctx)
-	storekit.WantErr(t, err, kernel.ErrNotFound)
+	storekit.Same(
+		t,
+		"SigningKeys after delete",
+		[]model.SigningKey{signingKey("a")},
+		storekit.Get[[]model.SigningKey](t)(ks.SigningKeys(ctx)),
+	)
 }
 
 func testUserLockout(t *testing.T, s port.Store) {

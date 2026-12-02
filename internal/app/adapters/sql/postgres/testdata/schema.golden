@@ -352,6 +352,17 @@ column bundle_keeps.bundle_version text COLLATE "C" NOT NULL
 constraint bundle_keeps.bundle_keeps_bundle_name_bundle_version_fkey FOREIGN KEY (bundle_name, bundle_version) REFERENCES release_bundles(name, version) ON DELETE CASCADE
 constraint bundle_keeps.bundle_keeps_pkey PRIMARY KEY (bundle_name, bundle_version)
 index bundle_keeps.bundle_keeps_pkey CREATE UNIQUE INDEX bundle_keeps_pkey ON bundle_keeps USING btree (bundle_name, bundle_version)
+table bundle_signing_keys
+column bundle_signing_keys.alias text COLLATE "C" NOT NULL
+column bundle_signing_keys.public_key text NOT NULL
+column bundle_signing_keys.fingerprint text NOT NULL
+column bundle_signing_keys.private_key bytea
+column bundle_signing_keys.passphrase bytea
+column bundle_signing_keys.is_default boolean NOT NULL DEFAULT false
+column bundle_signing_keys.created_at bigint
+constraint bundle_signing_keys.bundle_signing_keys_pkey PRIMARY KEY (alias)
+index bundle_signing_keys.bundle_signing_keys_default CREATE UNIQUE INDEX bundle_signing_keys_default ON bundle_signing_keys USING btree (is_default) WHERE is_default
+index bundle_signing_keys.bundle_signing_keys_pkey CREATE UNIQUE INDEX bundle_signing_keys_pkey ON bundle_signing_keys USING btree (alias)
 table certificates
 column certificates.alias text COLLATE "C" NOT NULL
 column certificates.pem text NOT NULL DEFAULT ''::text
@@ -1206,7 +1217,6 @@ column signing_keys.alias text COLLATE "C" NOT NULL
 column signing_keys.public_key text NOT NULL DEFAULT ''::text
 column signing_keys.private_key bytea
 column signing_keys.passphrase bytea
-column signing_keys.is_default boolean NOT NULL DEFAULT false
 constraint signing_keys.signing_keys_pkey PRIMARY KEY (alias)
 index signing_keys.signing_keys_pkey CREATE UNIQUE INDEX signing_keys_pkey ON signing_keys USING btree (alias)
 table stream_resyncs

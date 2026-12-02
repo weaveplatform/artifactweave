@@ -28,6 +28,7 @@ index builds_latest builds CREATE INDEX builds_latest ON builds(project_key,name
 index bundle_artifacts_sha256 bundle_artifacts CREATE INDEX bundle_artifacts_sha256 ON bundle_artifacts(sha256)
 index bundle_audits_bundle bundle_audits CREATE INDEX bundle_audits_bundle ON bundle_audits(bundle_name,created_at,id)
 index bundle_audits_created bundle_audits CREATE INDEX bundle_audits_created ON bundle_audits(created_at,id)
+index bundle_signing_keys_default bundle_signing_keys CREATE UNIQUE INDEX bundle_signing_keys_default ON bundle_signing_keys(is_default)WHERE is_default
 index cleanup_pending cleanup_entries CREATE INDEX cleanup_pending ON cleanup_entries(run_id,version_id,state,is_lead,lead_rank,lead_tie,entity_id)
 index cleanup_runs_policy cleanup_runs CREATE INDEX cleanup_runs_policy ON cleanup_runs(policy_key,id)
 index cold_blob_replicas_member cold_blob_replicas CREATE INDEX cold_blob_replicas_member ON cold_blob_replicas(member,updated_at,sha256)
@@ -113,6 +114,7 @@ index sqlite_autoindex_builds_1 builds
 index sqlite_autoindex_bundle_artifacts_1 bundle_artifacts
 index sqlite_autoindex_bundle_exports_1 bundle_exports
 index sqlite_autoindex_bundle_keeps_1 bundle_keeps
+index sqlite_autoindex_bundle_signing_keys_1 bundle_signing_keys
 index sqlite_autoindex_certificates_1 certificates
 index sqlite_autoindex_cleanup_entries_1 cleanup_entries
 index sqlite_autoindex_cleanup_executions_1 cleanup_executions
@@ -254,6 +256,7 @@ table bundle_artifacts bundle_artifacts CREATE TABLE bundle_artifacts(bundle_nam
 table bundle_audits bundle_audits CREATE TABLE bundle_audits(id INTEGER PRIMARY KEY AUTOINCREMENT,bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,operation TEXT NOT NULL,created_at BIGINT,created_by TEXT NOT NULL DEFAULT '')
 table bundle_exports bundle_exports CREATE TABLE bundle_exports(bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,status TEXT NOT NULL DEFAULT '',archive_sha256 TEXT NOT NULL DEFAULT '',created_at BIGINT,PRIMARY KEY(bundle_name,bundle_version),FOREIGN KEY(bundle_name,bundle_version)REFERENCES release_bundles(name,version)ON DELETE CASCADE)
 table bundle_keeps bundle_keeps CREATE TABLE bundle_keeps(bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,PRIMARY KEY(bundle_name,bundle_version),FOREIGN KEY(bundle_name,bundle_version)REFERENCES release_bundles(name,version)ON DELETE CASCADE)
+table bundle_signing_keys bundle_signing_keys CREATE TABLE bundle_signing_keys(alias TEXT PRIMARY KEY,public_key TEXT NOT NULL,fingerprint TEXT NOT NULL,private_key BLOB,passphrase BLOB,is_default BOOLEAN NOT NULL DEFAULT FALSE,created_at BIGINT)
 table certificates certificates CREATE TABLE certificates(alias TEXT PRIMARY KEY,pem TEXT NOT NULL DEFAULT '',issued_to TEXT NOT NULL DEFAULT '',issued_by TEXT NOT NULL DEFAULT '',issued_on BIGINT,valid_until BIGINT,fingerprint TEXT NOT NULL DEFAULT '',private_key BLOB)
 table cleanup_entries cleanup_entries CREATE TABLE cleanup_entries(run_id BIGINT NOT NULL REFERENCES cleanup_runs(id),kind TEXT NOT NULL,entity_id BIGINT NOT NULL,version_id BIGINT NOT NULL,revision BIGINT NOT NULL,state TEXT NOT NULL,is_lead BOOLEAN NOT NULL,lead_rank BIGINT NOT NULL,lead_tie TEXT NOT NULL,snapshot TEXT NOT NULL,PRIMARY KEY(run_id,kind,entity_id))
 table cleanup_executions cleanup_executions CREATE TABLE cleanup_executions(run_id BIGINT PRIMARY KEY REFERENCES cleanup_runs(id),occurrence TEXT UNIQUE,snapshot TEXT NOT NULL)
@@ -324,7 +327,7 @@ table repository_secrets repository_secrets CREATE TABLE repository_secrets(repo
 table roles roles CREATE TABLE roles(project_key TEXT NOT NULL DEFAULT '',name TEXT NOT NULL,type TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',environments TEXT,actions TEXT,PRIMARY KEY(project_key,name))
 table schedules schedules CREATE TABLE schedules(kind TEXT NOT NULL,key TEXT NOT NULL,revision TEXT NOT NULL,expression TEXT NOT NULL,timezone TEXT NOT NULL,enabled BOOLEAN NOT NULL,next_fire BIGINT,PRIMARY KEY(kind,key))
 table settings settings CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)
-table signing_keys signing_keys CREATE TABLE signing_keys(alias TEXT PRIMARY KEY,public_key TEXT NOT NULL DEFAULT '',private_key BLOB,passphrase BLOB,is_default BOOLEAN NOT NULL DEFAULT FALSE)
+table signing_keys signing_keys CREATE TABLE signing_keys(alias TEXT PRIMARY KEY,public_key TEXT NOT NULL DEFAULT '',private_key BLOB,passphrase BLOB)
 table sqlite_sequence sqlite_sequence CREATE TABLE sqlite_sequence(name,seq)
 table stream_resyncs stream_resyncs CREATE TABLE stream_resyncs(origin TEXT NOT NULL,receiver TEXT NOT NULL,stream TEXT NOT NULL,position BIGINT NOT NULL DEFAULT 0,flagged_at BIGINT,run BIGINT NOT NULL DEFAULT 0,PRIMARY KEY(origin,receiver,stream))
 table stream_snapshot_entries stream_snapshot_entries CREATE TABLE stream_snapshot_entries(snapshot_id BIGINT NOT NULL,item_key TEXT NOT NULL,hlc_wall BIGINT NOT NULL,hlc_logical BIGINT NOT NULL,origin TEXT NOT NULL,deleted BOOLEAN NOT NULL DEFAULT FALSE,payload BLOB,blob_sha256 TEXT NOT NULL DEFAULT '',blob_size BIGINT NOT NULL DEFAULT 0,PRIMARY KEY(snapshot_id,item_key))

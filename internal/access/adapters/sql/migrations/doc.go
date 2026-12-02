@@ -28,12 +28,13 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 20 tables, which no other stream creates or references:
+//   - The stream owns 23 tables, which no other stream creates or references:
 //     users, user_groups, group_members, permissions, permission_grants,
 //     permission_targets, tokens, keypairs, certificates, trusted_keys,
-//     signing_keys, projects, roles, environments, project_members,
-//     project_repositories, project_repository_shares, api_restriction_audit,
-//     api_restrictions and project_authority_guard.
+//     signing_keys, bundle_signing_keys, projects, roles, environments,
+//     project_members, project_repositories, project_repository_shares,
+//     project_storage, api_restriction_audit, api_restrictions,
+//     project_authority_guard and identity_origins.
 //
 // # References
 //
@@ -56,6 +57,8 @@
 // Implemented P9d: the baseline (issue 994).
 // P11 adds project/policy/share authority and the short-transaction snapshot
 // guard; project-aware repository retrieval remains owned by issue 487.
+// P15 KEY-02 (#2085) adds 0009_bundle_signing_keys.sql: the release bundle
+// signing keys' own table, and signing_keys loses its unused is_default.
 //
 // # Testing
 //

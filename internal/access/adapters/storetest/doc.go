@@ -20,7 +20,10 @@
 //   - Factory and Run.
 //   - The subtests, one per concern, each on a store of its own:
 //     IdentityPages, Users, UserLockout, Groups, Memberships, Permissions,
-//     Tokens, Keypairs, Certificates, TrustedKeys, SigningKeys, Projects,
+//     Tokens, Keypairs, Certificates, TrustedKeys, SigningKeys,
+//     BundleSigningKeys (create, conflict, default exclusivity, rename and
+//     delete), BundleKeysApartFromTokenKeys (bundle key writes leave every
+//     token key row as it was), Projects,
 //     Roles, Environments, ProjectMembers, Assignments, APIRestrictions,
 //     APIRestrictionConcurrentAudit and PermissionPages (PermissionStore.Page,
 //     the Access v2 permissions list's page, #1408).
@@ -60,7 +63,8 @@
 // request 905). Moved here in P9d, which added Factory and Run. The
 // permission page cases came with store paging of the Access v2 list
 // (#1408). P14 AFED-01 (#2003) added the origin and change report cases
-// (identity_origins.go).
+// (identity_origins.go). P15 KEY-02 (#2085) added the bundle signing key
+// cases (bundle_keys.go) and dropped the signing key default.
 //
 // # Testing
 //

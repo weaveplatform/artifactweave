@@ -72,9 +72,14 @@ func TestUnitProject(t *testing.T) {
 }
 
 func TestUnitSigningKeyJSON(t *testing.T) {
-	raw, err := json.Marshal(model.SigningKey{Alias: "k", PrivateKey: "secret", Passphrase: "pass"})
-	if err != nil || strings.Contains(string(raw), "secret") ||
-		strings.Contains(string(raw), "pass") {
-		t.Errorf("signing key secrets leaked: %s %v", raw, err)
+	for _, v := range []any{
+		model.SigningKey{Alias: "k", PrivateKey: "secret", Passphrase: "pass"},
+		model.BundleSigningKey{Alias: "k", PrivateKey: "secret", Passphrase: "pass", IsDefault: true},
+	} {
+		raw, err := json.Marshal(v)
+		if err != nil || strings.Contains(string(raw), "secret") ||
+			strings.Contains(string(raw), "pass") {
+			t.Errorf("signing key secrets leaked: %s %v", raw, err)
+		}
 	}
 }

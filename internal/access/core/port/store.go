@@ -11,6 +11,7 @@ type Store interface {
 	Permissions() PermissionStore
 	Tokens() TokenStore
 	Keys() KeyStore
+	BundleKeys() BundleKeyStore
 	Projects() ProjectStore
 	APIRestrictions() APIRestrictionStore
 	Origins() OriginStore

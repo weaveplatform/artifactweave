@@ -7,21 +7,22 @@ package api
 // authenticator and Tokens without a token service; a caller tests the field
 // and answers as it does when that service is absent.
 type API struct {
-	Authenticator   Authenticator
-	Authorizer      Authorizer
-	Tokens          Tokens
-	TokenKeys       TokenKeys
-	NativeLogin     NativeLogin
-	Keys            Keys
-	TrustedKeys     TrustedKeys
-	Identity        Identity
-	Restrictions    Restrictions
-	Projects        Projects
-	Grants          Grants
-	AnonymousAccess AnonymousAccess
-	LDAP            LDAPSettings
-	LDAPGroups      LDAPGroupSettings
-	Security        SecurityPolicies
-	IdentityApplier IdentityApplier
-	Settings        Settings
+	Authenticator     Authenticator
+	Authorizer        Authorizer
+	Tokens            Tokens
+	TokenKeys         TokenKeys
+	NativeLogin       NativeLogin
+	Keys              Keys
+	TrustedKeys       TrustedKeys
+	BundleSigningKeys BundleSigningKeys
+	Identity          Identity
+	Restrictions      Restrictions
+	Projects          Projects
+	Grants            Grants
+	AnonymousAccess   AnonymousAccess
+	LDAP              LDAPSettings
+	LDAPGroups        LDAPGroupSettings
+	Security          SecurityPolicies
+	IdentityApplier   IdentityApplier
+	Settings          Settings
 }
