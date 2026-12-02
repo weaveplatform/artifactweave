@@ -8,6 +8,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
@@ -49,6 +50,11 @@ type Deps struct {
 	// TrustedKeys verifies bundle signatures (signing.Verifier) for an
 	// edge's distribution and an import.
 	TrustedKeys accessapi.TrustedKeys
+	// DistributionPeers lists the edges, and TrustedKeyPush carries the
+	// public halves of the bundle signing keys to them (KEY-04). Without
+	// either, propagation finds no edge and reports FAILURE.
+	DistributionPeers fedapi.DistributionPeers
+	TrustedKeyPush    fedapi.TrustedKeyPush
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
@@ -126,8 +132,13 @@ func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 }
 
 // Keys returns the bundle signing key service over Deps.BundleKeys, which
-// signs manifests too. No Propagator is bound until KEY-04.
-func (m *Module) Keys() *signing.Keys { return &signing.Keys{Store: m.deps.BundleKeys} }
+// signs manifests too and propagates the keys to the edges through
+// Deps.DistributionPeers and Deps.TrustedKeyPush.
+func (m *Module) Keys() *signing.Keys {
+	return &signing.Keys{Store: m.deps.BundleKeys, Propagator: signing.EdgePropagator{
+		Keys: m.deps.BundleKeys, Edges: m.deps.DistributionPeers, Push: m.deps.TrustedKeyPush, Log: m.deps.Log,
+	}}
+}
 
 // Verifier returns what checks a bundle signature against the trusted keys,
 // nil without Deps.TrustedKeys, which signing.Check refuses.

@@ -24,11 +24,13 @@
 //     next page, and the deletes, all an administrator's. A request to
 //     sign (sign_immediately or a passphrase) and the signed forms of a
 //     signed version answer 501 until signing is served.
-//   - DistributionAPI's six keys/pgp operations, over core/signing's Keys:
+//   - DistributionAPI's seven keys/pgp operations, over core/signing's Keys:
 //     the default key (404 without one), upload in the wrapped or the flat
 //     form answering the propagation report, the alias list with
 //     {alias, default, passphrase}, and read, rename (alias, or new_alias
-//     when alias is absent) and delete by alias, all an administrator's.
+//     when alias is absent) and delete by alias, and keys/pgp/propagate
+//     (one alias, or every key with all=true) answering the report, all an
+//     administrator's.
 //     Answers are built from a key's alias, public half and flags, never
 //     its private half or passphrase.
 //   - DistributionAPI's security operations (security.go), over Security:
@@ -88,7 +90,7 @@
 // P15: the Distribution system operations (RB-01), the release bundle v1
 // versions (RB-03), the Distribution permissions and tokens (RB-09,
 // #2091), the signing key operations (KEY-03), bundle retention v1
-// (RET-01, #2092) and the Artifactory bundle view (RB-06, #2089).
-// Signing, distribution and key propagation are implemented by later P15
-// tickets, and the lifecycle API by P24.
+// (RET-01, #2092), the Artifactory bundle view (RB-06, #2089) and key
+// propagation (KEY-04, #2096). Signing and distribution are implemented by
+// later P15 tickets, and the lifecycle API by P24.
 package releaseshttp

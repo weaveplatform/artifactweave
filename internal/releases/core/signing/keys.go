@@ -19,10 +19,6 @@ const (
 	StatusNoKey          = "NO_GPG_KEY_TO_PROPAGATE"
 )
 
-// MessageNoPropagator is the report's message when propagation was asked for
-// and no edge propagation is bound.
-const MessageNoPropagator = "no edge propagation is available"
-
 // Report is the outcome of pushing signing keys to the edges.
 type Report struct {
 	Message string
@@ -39,7 +35,8 @@ type ReportDetail struct {
 }
 
 // Propagator pushes the public halves of the keys with aliases to every
-// edge, which add them to the keys they trust. KEY-04 implements it.
+// edge, which add them to the keys they trust. EdgePropagator implements
+// it.
 type Propagator interface {
 	Propagate(ctx context.Context, aliases []string) (Report, error)
 }
@@ -88,8 +85,8 @@ func (u Upload) Normalise() (KeyPair, error) {
 }
 
 // Keys manages the bundle signing keys over the access module's store
-// (decision 0023), and signs with them. Propagator is nil until KEY-04
-// binds edge propagation.
+// (decision 0023), signs with them and propagates them to the edges. A nil
+// Propagator is an EdgePropagator over Store with no edge.
 type Keys struct {
 	Store      accessapi.BundleSigningKeys
 	Propagator Propagator
@@ -97,18 +94,15 @@ type Keys struct {
 
 // Upload stores the key u carries and answers the propagation report. The
 // first key, or one sent with SetAsDefault, becomes the default. Without
-// Propagate the report is PROPAGATION_NOT_REQUESTED. With it and no
-// Propagator the report is FAILURE; with FailOnPropagationFailure too, a
-// failed propagation leaves the key unstored and the upload is refused.
-// A taken alias and key material that does not check match
-// kernel.ErrInvalid.
+// Propagate the report is PROPAGATION_NOT_REQUESTED; with it the report is
+// the propagation's. With FailOnPropagationFailure too, a propagation that
+// is not SUCCESS removes the key again and the upload is refused with the
+// report's message. A taken alias and key material that does not check
+// match kernel.ErrInvalid.
 func (s Keys) Upload(ctx context.Context, u Upload) (Report, error) {
 	k, err := u.Normalise()
 	if err != nil {
 		return Report{}, err
-	}
-	if u.Propagate && s.Propagator == nil && u.FailOnPropagationFailure {
-		return Report{}, invalid("the key was not stored: " + MessageNoPropagator)
 	}
 	_, err = s.Store.Add(ctx, accessapi.BundleSigningKey{
 		Alias: k.Alias, PublicKey: k.PublicKey, PrivateKey: k.PrivateKey, Passphrase: k.Passphrase,
@@ -117,13 +111,10 @@ func (s Keys) Upload(ctx context.Context, u Upload) (Report, error) {
 	if err != nil {
 		return Report{}, refusal(err, k.Alias)
 	}
-	switch {
-	case !u.Propagate:
+	if !u.Propagate {
 		return Report{Status: StatusNotRequested}, nil
-	case s.Propagator == nil:
-		return Report{Status: StatusFailure, Message: MessageNoPropagator}, nil
 	}
-	report, err := s.Propagator.Propagate(ctx, []string{k.Alias})
+	report, err := s.propagator().Propagate(ctx, []string{k.Alias})
 	failed := err != nil || (report.Status != StatusSuccess && report.Status != StatusNotRequested)
 	if !failed || !u.FailOnPropagationFailure {
 		if err != nil {
@@ -138,7 +129,37 @@ func (s Keys) Upload(ctx context.Context, u Upload) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("signing: propagate key: %w", err)
 	}
-	return Report{}, invalid("the key was not stored: propagation to the edges failed")
+	return Report{}, invalid("the key was not stored: " + report.Message)
+}
+
+func (s Keys) propagator() Propagator {
+	if s.Propagator != nil {
+		return s.Propagator
+	}
+	return EdgePropagator{Keys: s.Store}
+}
+
+// Propagate pushes the key with alias, or every key when all is true (all
+// wins), to every edge and answers the report (keys/pgp/propagate). No key
+// to send, an unknown or empty alias included, is NO_GPG_KEY_TO_PROPAGATE.
+func (s Keys) Propagate(ctx context.Context, alias string, all bool) (Report, error) {
+	var aliases []string
+	switch {
+	case all:
+		keys, err := s.Store.List(ctx)
+		if err != nil {
+			return Report{}, fromAccess(err)
+		}
+		for _, k := range keys {
+			aliases = append(aliases, k.Alias)
+		}
+	case alias != "":
+		aliases = []string{alias}
+	}
+	if len(aliases) == 0 {
+		return Report{Status: StatusNoKey, Message: MessageNoKey}, nil
+	}
+	return s.propagator().Propagate(ctx, aliases) //nolint:wrapcheck // the propagator names what it read
 }
 
 // refusal maps the access store's errors: a taken alias is a refusal of the

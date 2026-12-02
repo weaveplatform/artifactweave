@@ -37,7 +37,11 @@
 // module's token keys (access/api TokenKeys) for access-federation, and,
 // once OpenTokenKeySharing has given it the signed peer client,
 // RegisterWork re-shares them to every access-federation peer at start and
-// after each rotation (ShareTokenKeysKind). OpenStreams builds the
+// after each rotation (ShareTokenKeysKind). Pairing also receives a
+// distribution peer's bundle signing keys into the access module's trusted
+// keys (access/api TrustedKeys), and TrustedKeyPush (federation/api) sends
+// this instance's to an edge through the signed peer client
+// OpenTrustedKeyPush gives it (KEY-04). OpenStreams builds the
 // stream delivery engine (core/sync) over the signed peer client and,
 // given the artifacts module's FederatedItems, registers the repo:<key>
 // stream kind (core/federated.Stream) and makes it the store's item feed;

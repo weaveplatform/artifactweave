@@ -31,6 +31,8 @@ const (
 	pgpKeyGet     = "GET " + pgpKeysRoute + "/{alias}"
 	pgpKeyRename  = "PUT " + pgpKeysRoute + "/{alias}"
 	pgpKeyDelete  = "DELETE " + pgpKeysRoute + "/{alias}"
+	// pgpKeyPropagate answers the report: with no edge, FAILURE.
+	pgpKeyPropagate = "POST " + pgpKeysRoute + "/propagate"
 )
 
 // pgpKeyBody is a key upload body: the flat form, or the wrapped form when
@@ -94,6 +96,12 @@ func bundleSigningKeyStatusRows() []statusCase {
 		{pgpKeyDelete, renamed, "", "", 401},
 		{pgpKeyDelete, renamed, "admin", "", 200},
 		{pgpKeyDelete, renamed, "admin", "", 404},
+
+		{pgpKeyPropagate, pgpKeysRoute + "/propagate?alias=status-flat", "admin", "", 200},
+		{pgpKeyPropagate, pgpKeysRoute + "/propagate?all=true", "admin", "", 200},
+		{pgpKeyPropagate, pgpKeysRoute + "/propagate?alias=status-flat", "user", "", 403},
+		{pgpKeyPropagate, pgpKeysRoute + "/propagate?alias=status-flat", "", "", 401},
+		{pgpKeyPropagate, pgpKeysRoute + "/propagate?alias=status-flat", "anonymous", "", 401},
 	}
 }
 
@@ -120,6 +128,7 @@ func bundleSigningKeyMatrixRows() []matrixRow {
 		row(pgpKeyGet, key, "", administrators, http.StatusOK).seeding(seededSigningKey),
 		row(pgpKeyRename, key, `{"alias":"m-{p}-renamed"}`, administrators, http.StatusOK).seeding(seededSigningKey),
 		row(pgpKeyDelete, key, "", administrators, http.StatusOK).seeding(seededSigningKey),
+		row(pgpKeyPropagate, pgpKeysRoute+"/propagate?alias=m-{p}", "", administrators, http.StatusOK).seeding(seededSigningKey),
 	}
 }
 
