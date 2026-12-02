@@ -21,8 +21,9 @@
 //   - The subtests, one per concern, each on a store of its own: Bundles,
 //     BundleRetention, RetentionConfig, AuditPage, RetentionCandidates
 //     (each rule, their union, keep marks, pattern, orders and paging, also
-//     checked against port.SelectCandidates), BundleExports and
-//     Distribution.
+//     checked against port.SelectCandidates), BundleExports,
+//     Distribution, and the receive store's Staging, StagedArtifacts and
+//     Receipts (receive.go).
 //
 // # Invariants
 //
@@ -54,7 +55,7 @@
 //
 // Implemented P2: the bundle and distribution cases, in the metadata
 // store's contract (pull request 3). Moved here in P9d, which added Factory
-// and Run.
+// and Run. P15 DIST-03 (#2095) added the receive store's cases.
 //
 // # Testing
 //

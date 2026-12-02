@@ -8,6 +8,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
@@ -44,6 +45,7 @@ type Deps struct {
 	// BundleItems removes a deleted source version's folder from its
 	// storing repository, on every delete path. Without it the Artifactory
 	// bundle view answers 501, as a router built without the module does.
+	// An edge also holds and places received content through it.
 	BundleItems artifactsapi.BundleItems
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
@@ -51,12 +53,25 @@ type Deps struct {
 	// Repositories and Work, with BundleItems, sign and store versions:
 	// the storing repository's check, the queue the store work item joins
 	// (RegisterWork registers its handler) and the copy into the
-	// repository. Without Repositories or Work, signing answers 501.
+	// repository. Without Repositories or Work, signing answers 501. On an
+	// edge the same three receive distributed versions: the target
+	// repositories, the queue the completion of a received job runs on,
+	// and the held content and its placement. Without all three
+	// API().Distribution is nil.
 	Repositories artifactsapi.Repositories
 	Work         *work.Queue
 	// TrustedKeys verifies bundle signatures (signing.Verifier) for an
 	// edge's distribution and an import.
 	TrustedKeys accessapi.TrustedKeys
+	// DistributionPeers lists the edges, and TrustedKeyPush carries the
+	// public halves of the bundle signing keys to them (KEY-04). Without
+	// either, propagation finds no edge and reports FAILURE.
+	DistributionPeers fedapi.DistributionPeers
+	TrustedKeyPush    fedapi.TrustedKeyPush
+	// Transport carries an edge's status entries back to the source;
+	// without it (until DIST-04 binds one) the outcome is recorded and
+	// read through DistributionApplier.Outcome alone.
+	Transport releasesapi.DistributionTransport
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
@@ -87,7 +102,28 @@ func New(d Deps) (*Module, error) {
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
-	return &Module{deps: d}, nil
+	m := &Module{deps: d}
+	if r := m.receiver(); r != nil {
+		m.api.Distribution = r
+	}
+	return m, nil
+}
+
+// receiver is the edge's receive service, nil without what it needs.
+func (m *Module) receiver() *distribution.Receiver {
+	if m.deps.Repositories == nil || m.deps.BundleItems == nil || m.deps.Work == nil {
+		return nil
+	}
+	r := &distribution.Receiver{
+		Store: m.deps.Store, Items: m.deps.BundleItems, Repositories: m.deps.Repositories,
+		Work: m.deps.Work, Transport: m.deps.Transport, Log: m.deps.Log,
+	}
+	// Set only when present: a nil TrustedKeys in the Verifier field would
+	// pass signing.Check's nil test and fail on first use.
+	if m.deps.TrustedKeys != nil {
+		r.Keys = m.deps.TrustedKeys
+	}
+	return r
 }
 
 // API returns the module's published contracts.
@@ -168,8 +204,9 @@ func (m *Module) bundles() *bundlev1.Service {
 }
 
 // RegisterWork registers the handler that stores signed versions
-// (bundlev1.StoreKind) before the application starts the queue. It leases
-// no work and starts no goroutine.
+// (bundlev1.StoreKind) and, when the module can receive, the completion of
+// received distribution jobs (distribution.ReceiveKind), before the
+// application starts the queue. It leases no work and starts no goroutine.
 func (m *Module) RegisterWork(queue *work.Queue) error {
 	if queue == nil || m.deps.BundleItems == nil {
 		return fmt.Errorf("release bundle storing needs a work queue and BundleItems: %w", kernel.ErrStore)
@@ -178,12 +215,22 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 	if err := queue.Handle(bundlev1.StoreKind, storer.Run); err != nil {
 		return fmt.Errorf("register release bundle storing: %w", err)
 	}
+	if r := m.receiver(); r != nil {
+		if err := queue.Handle(distribution.ReceiveKind, r.Run); err != nil {
+			return fmt.Errorf("register release bundle receiving: %w", err)
+		}
+	}
 	return nil
 }
 
 // Keys returns the bundle signing key service over Deps.BundleKeys, which
-// signs manifests too. No Propagator is bound until KEY-04.
-func (m *Module) Keys() *signing.Keys { return &signing.Keys{Store: m.deps.BundleKeys} }
+// signs manifests too and propagates the keys to the edges through
+// Deps.DistributionPeers and Deps.TrustedKeyPush.
+func (m *Module) Keys() *signing.Keys {
+	return &signing.Keys{Store: m.deps.BundleKeys, Propagator: signing.EdgePropagator{
+		Keys: m.deps.BundleKeys, Edges: m.deps.DistributionPeers, Push: m.deps.TrustedKeyPush, Log: m.deps.Log,
+	}}
+}
 
 // Verifier returns what checks a bundle signature against the trusted keys,
 // nil without Deps.TrustedKeys, which signing.Check refuses.

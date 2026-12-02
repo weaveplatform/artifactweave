@@ -195,6 +195,12 @@ type Service struct {
 	// KeyRemote sends token keys to peers for ShareTokenKeys; nil sends
 	// none.
 	KeyRemote KeyRemote
+	// TrustedKeys receives a distribution peer's public bundle signing
+	// keys (ReceiveTrustedKeys); nil answers it as a store fault.
+	TrustedKeys TrustedKeys
+	// TrustedKeyRemote sends public bundle signing keys to distribution
+	// peers (PushTrustedKeys); nil reaches none.
+	TrustedKeyRemote TrustedKeyRemote
 	// Site is this instance's distribution settings, which it reports to
 	// the peers it holds distribution with (decision 0023, "Edge role");
 	// an empty SiteName reports the instance id.

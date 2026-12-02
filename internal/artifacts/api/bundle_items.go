@@ -29,6 +29,16 @@ type BundlePut struct {
 	Properties map[string][]string
 }
 
+// BundleContent is content an edge received for a release bundle and holds
+// until the bundle is complete: its checksums as the source sent them and
+// its size.
+type BundleContent struct {
+	SHA256 string
+	SHA1   string
+	MD5    string
+	Size   int64
+}
+
 // BundleItems places and removes the content of release bundles: signing's
 // copy into a releasebundles storing repository, and an edge's placing and
 // removal of what it received (decision 0023). It is the only writer a
@@ -59,6 +69,20 @@ type BundleItems interface {
 	// can when it is on. Nothing at path is not an error; a folder at path
 	// is kernel.ErrConflict.
 	Delete(ctx context.Context, repository, path string) error
+	// Hold takes a reference on content the blob store holds, so garbage
+	// collection keeps it and Put finds it before any file refers to it:
+	// what an edge stages until the bundle is complete (DIST-03). Content
+	// the blob index already records keeps its recorded checksums; other
+	// content is recorded with c's. Each Hold takes one reference, which
+	// one Release drops. Errors: an error wrapping kernel.ErrInvalid when
+	// c has no SHA-256, the blob store does not hold the content, or the
+	// index records it with another size. Content garbage collection is
+	// removing at that moment is an error that is neither, which a retry
+	// after the content is fetched again clears.
+	Hold(ctx context.Context, c BundleContent) error
+	// Release drops one reference Hold took on the content sha256. Content
+	// with no reference left is collected as any unreferenced content is.
+	Release(ctx context.Context, sha256 string) error
 	// DeleteFolder removes the folder at path of the repository with
 	// everything below it, as Delete removes a file: the Artifactory view's
 	// delete of a source version's folder in its storing repository.

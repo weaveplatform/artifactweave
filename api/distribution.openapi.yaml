@@ -569,6 +569,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Propagating signing keys needs an administrator.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':

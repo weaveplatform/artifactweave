@@ -46,7 +46,9 @@
 //     DeleteBundle and DeleteBundleFolder with BundlePut) under the
 //     bundle-write marker, through the checksum deploy and the client
 //     delete paths, so the hooks, the item feed and the events see an
-//     ordinary local change.
+//     ordinary local change. HoldBundle and ReleaseBundle take and drop a
+//     blob index reference on staged content, indexing content the blob
+//     store holds but the index does not.
 //   - Derived work queued on the persistent work queue (decision 0033), and
 //     its runs: reindexes (Reindex, ReindexPath) and the remote cache
 //     cleanup (KindCacheCleanupSchedule, KindCacheCleanup).
@@ -115,7 +117,8 @@
 // Implemented P3 to P9c. Moved here in P9d. P11 adds typed durable producers
 // (events.go); gate.go remains P17. P15 RB-04 adds PutBundle and
 // DeleteBundle (bundle.go), the writes behind artifacts/api.BundleItems;
-// RB-06 (#2089) adds DeleteBundleFolder for a source version's folder.
+// RB-06 (#2089) adds DeleteBundleFolder for a source version's folder;
+// DIST-03 (#2095) adds HoldBundle and ReleaseBundle.
 // P15 DIST-02 (#2094) adds EdgeGate (edge.go): on an edge a client's write
 // into a local or federated repository other than artifactory-edge-uploads
 // is a 403.

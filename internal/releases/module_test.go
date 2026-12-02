@@ -10,12 +10,15 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
 // failingConfig is a store whose retention configuration cannot be read.
@@ -129,9 +132,17 @@ func (queueStore) WorkQueue() work.WorkQueue { return nil }
 
 type noItems struct{ artifactsapi.BundleItems }
 
+// noEdges is an edge listing with none, and a push that is never made.
+type noEdges struct{ fedapi.DistributionPeers }
+
+type noPush struct{}
+
+func (noPush) Push(context.Context, string, []fedapi.PublicKey) error { return nil }
+
 // TestUnitModuleSigningKeys: without BundleKeys the key operations answer
 // 501 and without TrustedKeys there is no verifier; with them the key
-// service and the verifier are access's.
+// service and the verifier are access's, and the key service propagates
+// over federation's edges and push.
 func TestUnitModuleSigningKeys(t *testing.T) {
 	m, err := New(Deps{Store: nothingStore{}})
 	if err != nil {
@@ -141,12 +152,18 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 		t.Fatalf("keys served without a store: %+v, %v", d.Keys, m.Verifier())
 	}
 	access := accesstest.New(t).API()
-	m, err = New(Deps{Store: nothingStore{}, BundleKeys: access.BundleSigningKeys, TrustedKeys: access.TrustedKeys})
+	edges, push := noEdges{}, noPush{}
+	m, err = New(Deps{
+		Store: nothingStore{}, BundleKeys: access.BundleSigningKeys, TrustedKeys: access.TrustedKeys,
+		DistributionPeers: edges, TrustedKeyPush: push,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	d, _ := m.HTTP()
-	if d.Keys == nil || d.Keys.Store != access.BundleSigningKeys || d.Keys.Propagator != nil {
+	p, ok := d.Keys.Propagator.(signing.EdgePropagator)
+	if d.Keys == nil || d.Keys.Store != access.BundleSigningKeys || !ok || p.Keys != access.BundleSigningKeys ||
+		p.Edges != edges || p.Push != push || p.Log == nil {
 		t.Fatalf("keys = %+v", d.Keys)
 	}
 	if m.Verifier() != access.TrustedKeys {
@@ -201,6 +218,79 @@ func TestUnitModuleSigning(t *testing.T) {
 }
 
 type noRepositories struct{ artifactsapi.Repositories }
+
+// TestUnitModuleReceives: the module receives distributed versions only
+// with the artifacts module's Repositories and BundleItems and the work
+// queue; then API().Distribution is bound and RegisterWork registers the
+// completion's handler beside the store kind's. Without them nothing is
+// bound and only the store kind is registered.
+func TestUnitModuleReceives(t *testing.T) {
+	db := inmem.New()
+	m, err := New(Deps{Store: db, BundleItems: noItems{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.API().Distribution != nil {
+		t.Fatal("receiving bound without its dependencies")
+	}
+	queue, err := work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := queue.RunDue(t.Context(), distribution.ReceiveKind); !errors.Is(err, work.ErrNoHandler) {
+		t.Fatalf("receiving registered without its dependencies: %v", err)
+	}
+	queue, err = work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	access := accesstest.New(t).API()
+	deps := Deps{
+		Store: db, Repositories: noRepositories{}, BundleItems: noItems{},
+		Work: queue, TrustedKeys: access.TrustedKeys,
+	}
+	m, err = New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, ok := m.API().Distribution.(*distribution.Receiver)
+	if !ok || r.Keys == nil || r.Store != db {
+		t.Fatalf("Distribution = %#v", m.API().Distribution)
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := queue.RunDue(t.Context(), distribution.ReceiveKind); err != nil || n != 0 {
+		t.Fatalf("RunDue = %d, %v", n, err)
+	}
+	deps.TrustedKeys = nil
+	m, err = New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := m.API().Distribution.(*distribution.Receiver); r.Keys != nil {
+		t.Fatal("a receiver without trusted keys has a verifier")
+	}
+	// A queue that already serves the receive kind refuses the module's.
+	taken, err := work.New(db, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := taken.Handle(distribution.ReceiveKind, r.Run); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(taken); !errors.Is(err, work.ErrDuplicateHandler) {
+		t.Fatalf("RegisterWork over a registered receive kind = %v", err)
+	}
+	deps.Work = nil
+	m, _ = New(deps)
+	if m.API().Distribution != nil {
+		t.Fatal("receiving bound without the queue")
+	}
+}
 
 type noQueries struct{}
 

@@ -28,7 +28,12 @@ const (
 	stPeerTokenKeys = "PUT /artifactweave/peer/v1/token-keys"
 	stPeerKeysURL   = "/artifactweave/peer/v1/token-keys"
 	stPeerKeysBody  = `{"token_keys":[]}`
-	stBaseURLBody   = `{"base_url":"https://absent.example"}`
+	// KEY-04's peer endpoint, refused like /token-keys without the
+	// protocol header.
+	stPeerTrustedKeys     = "PUT /artifactweave/peer/v1/trusted-keys"
+	stPeerTrustedKeysURL  = "/artifactweave/peer/v1/trusted-keys"
+	stPeerTrustedKeysBody = `{"keys":[]}`
+	stBaseURLBody         = `{"base_url":"https://absent.example"}`
 )
 
 var serviceTrustRoutes = map[string]bool{
@@ -42,7 +47,7 @@ var serviceTrustStatusPart = statusPart{
 	// reaches (peerRequest). A signed request runs in
 	// test/server/federation; one without the protocol header is refused
 	// before its signature is read, whoever sends it.
-	generated: map[string]bool{stPeerRedeem: true, stPeerCancel: true, stPeerTokenKeys: true},
+	generated: map[string]bool{stPeerRedeem: true, stPeerCancel: true, stPeerTokenKeys: true, stPeerTrustedKeys: true},
 	rows: func() []statusCase {
 		return []statusCase{
 			{stIssue, stPairing + stFederated, "admin", "", 200},
@@ -105,6 +110,8 @@ var serviceTrustStatusPart = statusPart{
 			{stPeerCancel, stPeerPair + "?use_case=federated-repo%2F%2A", "", "", 400},
 			{stPeerTokenKeys, stPeerKeysURL, "", stPeerKeysBody, 400},
 			{stPeerTokenKeys, stPeerKeysURL, "admin", stPeerKeysBody, 400},
+			{stPeerTrustedKeys, stPeerTrustedKeysURL, "", stPeerTrustedKeysBody, 400},
+			{stPeerTrustedKeys, stPeerTrustedKeysURL, "admin", stPeerTrustedKeysBody, 400},
 		}
 	},
 }
@@ -124,6 +131,7 @@ var serviceTrustMatrixPart = matrixPart{
 			{route: stPeerRedeem, path: stPeerPair, body: "{}", who: noCredentials, ok: 400, open: true},
 			{route: stPeerCancel, path: stPeerPair + "?use_case=federated-repo%2F%2A", who: noCredentials, ok: 400, open: true},
 			{route: stPeerTokenKeys, path: stPeerKeysURL, body: stPeerKeysBody, who: noCredentials, ok: 400, open: true},
+			{route: stPeerTrustedKeys, path: stPeerTrustedKeysURL, body: stPeerTrustedKeysBody, who: noCredentials, ok: 400, open: true},
 		}
 	},
 }

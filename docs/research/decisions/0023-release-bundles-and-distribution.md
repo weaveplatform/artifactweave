@@ -180,9 +180,10 @@ yet a stored passphrase must arrive somehow **[I]**. An upload needs an alias, t
 and the private key, which must form a pair that the passphrase unlocks; `vault_data`, a
 taken alias and anything missing answer 400. The first key, or one sent with
 `set_as_default`, becomes the default. Without `propagate_to_edge_nodes` the report is
-`PROPAGATION_NOT_REQUESTED`; with it, until KEY-04 (#2096) binds propagation, the report
-is `FAILURE` with "no edge propagation is available", and with
-`fail_on_propagation_failure` the key is not stored and the upload answers 400 **[I]**.
+`PROPAGATION_NOT_REQUESTED`; with it the key is propagated as `keys/pgp/propagate` does
+(below) and the answer is that report, and with `fail_on_propagation_failure` a report
+other than `SUCCESS` removes the key again and the upload answers 400 with the report's
+message **[I]**.
 Rename takes `alias`, or `new_alias` when `alias` is absent, keeps the material and the
 default flag, and answers 400 when neither is sent or the new alias is taken. The alias
 list answers `{alias, default, passphrase}`, `passphrase` saying only whether one is
@@ -194,7 +195,21 @@ method out **[I]**.
 
 **Trusted keys.** `keys/pgp/propagate` pushes the public key to edges, where it lands in
 the trusted key store (`/artifactory/api/security/keys/trusted`), which the access module
-owns behind an `access/api` contract; the v2 `key/propagate` waits for P24. Creating a trusted key
+owns behind an `access/api` contract; the v2 `key/propagate` waits for P24. KEY-04 (#2096)
+serves it: `alias` selects one key and `all=true` every key (`all` wins); an unknown alias
+or no key answers 200 with `NO_GPG_KEY_TO_PROPAGATE`. Every edge receives the selected
+keys' aliases and public halves, nothing else, in one signed `PUT /trusted-keys` on the
+peer API ([0021](0021-peer-trust-and-sync-protocol.md)), at most eight edges at once,
+each bounded by the peer client's timeout and outside any transaction. The edge adds them
+all or none; a key already trusted under its alias with the same fingerprint is kept, so a
+repeat succeeds without a second row, and another key under an alias fails that edge and
+leaves its keys as they were. The report has one detail per edge and key, `jpd_id` the
+peer's instance id and `name` its site name; the status is `SUCCESS` when every edge took
+the keys, `PARTIAL_SUCCESS` when some did and `FAILURE` when none did or there is no edge,
+and the message names each failed edge with its reason (unreachable, refused, conflict)
+and no key material. A push that one alias's conflict refuses whole, rather than per key,
+is artifactweave's own **[I]**, as are the message text and the reason classes **[I]**.
+`keys/pgp/propagate` is an administrator's (401 anonymous, 403 otherwise). Creating a trusted key
 answers 201: `artifactory_distribution_public_key` refuses any other status
 ([S] terraform-provider-artifactory 12.11.14, `resource_artifactory_distribution_public_key.go:189`),
 and accepts 204 or 200 on delete.
@@ -306,6 +321,24 @@ retries for ever. A work item per job ([0033](0033-persistent-work-queue.md)) gi
 `In queue` before the stream opens and dispatches in priority order. `abort` stops the
 job and the edge discards what it staged. A remote delete is a stream of the same kind
 whose entries name the version to remove.
+
+**Receipt as built (DIST-03).** The edge's applier stages by origin and stream, and each
+staged artifact takes a blob index reference (`BundleItems.Hold`) once its blob is in, so
+garbage collection keeps it and placement finds it by checksum; clearing a job drops the
+references. Completion does not run inside the engine's apply: the stores have no
+savepoints and a failed PostgreSQL statement aborts its transaction, so a refused placement
+there would stop the stream instead of reporting `Failed`. Once the manifest, the
+`complete` entry and every blob are in, the applier enqueues a `releases.receive-bundle`
+work item, whose run verifies (signature, the manifest's SHA-256, each artifact's
+checksums and properties against the manifest, the count), places and records the version
+(origin received, signed, created at receipt) in one transaction. A refusal rolls that back
+and a second transaction records `Failed` with its general error and file errors; a store
+fault retries, and the last attempt records `Failed` **[I]**. The receipt is stored by
+origin and stream, and its status entry is appended to the stream through
+`releases/api.DistributionTransport` once the transport is bound (DIST-04). A version the
+edge already holds with the same manifest digest completes again without change; any
+other existing version is refused **[I]**. Missing repositories are created local, of the
+first artifact's package type **[I]**.
 
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are

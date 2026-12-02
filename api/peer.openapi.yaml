@@ -803,6 +803,62 @@ paths:
       x-idempotency-natural:
         - header:Signature-Input
       x-cost: ordinary
+  /trusted-keys:
+    put:
+      description: >-
+        Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+      operationId: shareTrustedKeys
+      parameters:
+        - $ref: '#/components/parameters/PeerProtocol'
+        - $ref: '#/components/parameters/PeerDate'
+        - $ref: '#/components/parameters/PeerSignature'
+        - $ref: '#/components/parameters/PeerSignatureInput'
+        - $ref: '#/components/parameters/PeerContentDigest'
+      requestBody:
+        description: The caller's public keys.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareTrustedKeysRequest'
+      responses:
+        '204':
+          description: Every key is trusted under its alias.
+        '400':
+          description: >-
+            The body is malformed, a key is not one complete public key, an alias is blank or repeats, no key or more than 64 keys are sent, or the protocol major version is not this instance's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/PeerUnauthorized'
+        '403':
+          description: The caller does not hold `distribution` with this instance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: >-
+            Another key is trusted under one of the aliases; the message names the alias, and no key of the request is added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/PeerInternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Share trusted keys
+      tags:
+        - pairing
+      x-idempotency: natural
+      x-idempotency-natural:
+        - body:/keys
+      x-cost: ordinary
 components:
   headers:
     LinkNext:
@@ -1463,6 +1519,19 @@ components:
           allOf:
             - $ref: '#/components/schemas/TokenKeys'
           description: Required within this object. Every key the caller's tokens may be signed with now.
+    ShareTrustedKeysRequest:
+      type: object
+      description: >-
+        Public keys the calling instance signs release bundles with, which the receiver adds to the keys it trusts for verifying bundle signatures. Version 1.2. It never carries a private key or a passphrase.
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          maxItems: 64
+          description: Required within this object. One to 64 keys with distinct aliases.
+          items:
+            $ref: '#/components/schemas/TrustedPublicKey'
     SnapshotEntry:
       type: object
       description: >-
@@ -1549,6 +1618,19 @@ components:
         The sending instance's current and still-valid retired public token keys, at most 64. Since 1.1.
       items:
         $ref: '#/components/schemas/TokenKey'
+    TrustedPublicKey:
+      type: object
+      description: One public key and the alias the receiver stores it under. Version 1.2.
+      required: [alias, public_key]
+      properties:
+        alias:
+          type: string
+          minLength: 1
+          description: Required within this object. The alias of the key on the calling instance.
+        public_key:
+          type: string
+          minLength: 1
+          description: Required within this object. The armoured OpenPGP public key.
     UseCase:
       type: string
       description: >-

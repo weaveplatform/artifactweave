@@ -105,11 +105,14 @@ type Module struct {
 	probeInterval time.Duration
 	// keyRemote and keyLog are token key sharing's transport and log
 	// (OpenTokenKeySharing); pushMu guards them.
-	keyRemote     pairing.KeyRemote
-	keyLog        *slog.Logger
-	closed        bool
-	cleanup       *cleanup.Service
-	cleanupRemote cleanup.Remote
+	keyRemote pairing.KeyRemote
+	keyLog    *slog.Logger
+	// trustedKeyRemote is the transport TrustedKeyPush sends bundle
+	// signing keys through (OpenTrustedKeyPush); pushMu guards it.
+	trustedKeyRemote pairing.TrustedKeyRemote
+	closed           bool
+	cleanup          *cleanup.Service
+	cleanupRemote    cleanup.Remote
 	// jpds is the JPD view, nil when the store has no peer records.
 	jpds *topology.Service
 }

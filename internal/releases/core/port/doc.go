@@ -33,7 +33,11 @@
 //     SelectCandidates, MatchPattern and FoldASCII: retention's two rules,
 //     their union, the report's pattern and orders as pure functions, the
 //     contract the SQL query implements and the in-memory store runs.
-//   - Store: tx.Runner, Bundles and Distribution.
+//   - ReceiveStore: an edge's staged distribution jobs (Staged, PutStaged,
+//     StageArtifact, StagedArtifacts, WaitingOn, ClearStaging) and their
+//     receipts (Receipt, PutReceipt, DeleteReceipt), keyed by origin and
+//     stream.
+//   - Store: tx.Runner, Bundles, Distribution and Received.
 //
 // # Invariants
 //
@@ -72,13 +76,14 @@
 // store's in-memory, SQLite and PostgreSQL stores (pull request 3). Moved
 // here in P9d, where Store is declared. P15: List pages by offset
 // newest first and Latest answers a name's newest version, for the
-// version operations (RB-03).
+// version operations (RB-03); ReceiveStore holds what an edge receives
+// (DIST-03, #2095).
 //
 // # Testing
 //
 // The package declares only ports, so it has no tests of its own. The
-// metadata store's Bundles, BundleRetention, BundleExports and Distribution
-// contract subtests run the ports on its in-memory, SQLite and PostgreSQL
-// stores, and compile-time assertions in the in-memory and SQL stores'
+// metadata store's Bundles, BundleRetention, BundleExports, Distribution,
+// Staging, StagedArtifacts and Receipts contract subtests run the ports on
+// its in-memory, SQLite and PostgreSQL stores, and compile-time assertions in the in-memory and SQL stores'
 // tests show that both satisfy Store.
 package port

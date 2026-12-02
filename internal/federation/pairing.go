@@ -68,6 +68,13 @@ func (m *Module) Pairing(remote pairing.Remote) (*pairing.Service, error) {
 	if keys, ok := remote.(pairing.KeyRemote); ok {
 		svc.KeyRemote = keys
 	}
+	svc.TrustedKeys = m.deps.Access.TrustedKeys
+	m.pushMu.Lock()
+	svc.TrustedKeyRemote = m.trustedKeyRemote
+	m.pushMu.Unlock()
+	if keys, ok := remote.(pairing.TrustedKeyRemote); ok {
+		svc.TrustedKeyRemote = keys
+	}
 	return svc, nil
 }
 
