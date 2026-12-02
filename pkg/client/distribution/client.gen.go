@@ -319,6 +319,7 @@ func (e ReleaseBundleV1VersionReleaseNotesSyntax) Valid() bool {
 const (
 	OPEN   ReleaseBundleV1VersionState = "OPEN"
 	SIGNED ReleaseBundleV1VersionState = "SIGNED"
+	STORED ReleaseBundleV1VersionState = "STORED"
 )
 
 // Valid indicates whether the value is a known member of the ReleaseBundleV1VersionState enum.
@@ -327,6 +328,8 @@ func (e ReleaseBundleV1VersionState) Valid() bool {
 	case OPEN:
 		return true
 	case SIGNED:
+		return true
+	case STORED:
 		return true
 	default:
 		return false
@@ -1300,13 +1303,13 @@ type ReleaseBundleV1Version struct {
 		Syntax *ReleaseBundleV1VersionReleaseNotesSyntax `json:"syntax,omitempty"`
 	} `json:"release_notes,omitempty"`
 
-	// State Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported.
+	// State Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the artifacts and the signed manifest are copied into the storing repository.
 	State ReleaseBundleV1VersionState `json:"state"`
 
 	// Status Optional within this object. The version state; always the same value as state.
 	Status *string `json:"status,omitempty"`
 
-	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest, as the create body named it; absent for the instance default.
+	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest, as the create body named it; absent for the instance default until the version is signed, which records the repository it chose.
 	StoringRepository *string `json:"storing_repository,omitempty"`
 
 	// Version Required within this object. Version within the name.
@@ -1316,7 +1319,7 @@ type ReleaseBundleV1Version struct {
 // ReleaseBundleV1VersionReleaseNotesSyntax Optional within this object. Markup of content. Defaults to plain_text.
 type ReleaseBundleV1VersionReleaseNotesSyntax string
 
-// ReleaseBundleV1VersionState Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported.
+// ReleaseBundleV1VersionState Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the artifacts and the signed manifest are copied into the storing repository.
 type ReleaseBundleV1VersionState string
 
 // StuckDistribution A distribution stuck in a non-final state.
@@ -1665,7 +1668,7 @@ type DeleteReleaseBundleV1VersionParams struct {
 
 // GetReleaseBundleV1VersionDetailsParams defines parameters for GetReleaseBundleV1VersionDetails.
 type GetReleaseBundleV1VersionDetailsParams struct {
-	// Format Optional query parameter. json (the default) returns the version details; jws returns the signed manifest in JWS JSON serialization (header, payload, signature); jose returns it as a compact JWS string.
+	// Format Optional query parameter. json (the default) returns the version details; jws returns the signed manifest in the flattened JWS JSON serialization (protected, payload, signature); jose returns it as a compact JWS string.
 	Format *GetReleaseBundleV1VersionDetailsParamsFormat `form:"format,omitempty" json:"format,omitempty"`
 }
 
@@ -1680,7 +1683,7 @@ type UpdateReleaseBundleV1VersionParams struct {
 
 // SignReleaseBundleV1VersionJSONBody defines parameters for SignReleaseBundleV1Version.
 type SignReleaseBundleV1VersionJSONBody struct {
-	// StoringRepository Optional within this object. Release bundles repository that records the manifest; null or omitted means the instance default.
+	// StoringRepository Optional within this object. Release bundles repository that records the manifest; null or omitted means the version's storing_repository, else the instance default (release-bundles). It must be a local or federated releasebundles repository.
 	StoringRepository *string `json:"storing_repository,omitempty"`
 }
 
@@ -2297,7 +2300,7 @@ type ClientInterface interface {
 
 	// SignReleaseBundleV1VersionWithBody Sign a release bundle v1 version
 	//
-	// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+	// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2306,7 +2309,7 @@ type ClientInterface interface {
 
 	// SignReleaseBundleV1Version Sign a release bundle v1 version
 	//
-	// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+	// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3364,7 +3367,7 @@ func (c *Client) GetDistributionStatusDetailsByReleaseBundleV1TrackerId(ctx cont
 
 // SignReleaseBundleV1VersionWithBody Sign a release bundle v1 version
 //
-// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3383,7 +3386,7 @@ func (c *Client) SignReleaseBundleV1VersionWithBody(ctx context.Context, release
 
 // SignReleaseBundleV1Version Sign a release bundle v1 version
 //
-// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7333,7 +7336,7 @@ type ClientWithResponsesInterface interface {
 
 	// SignReleaseBundleV1VersionWithBodyWithResponse Sign a release bundle v1 version
 	//
-	// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+	// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7342,7 +7345,7 @@ type ClientWithResponsesInterface interface {
 
 	// SignReleaseBundleV1VersionWithResponse Sign a release bundle v1 version
 	//
-	// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+	// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10357,11 +10360,11 @@ type GetReleaseBundleV1VersionDetailsResponse struct {
 	HTTPResponse *http.Response
 	// ApplicationjoseJSON200 the response for an HTTP 200 `application/jose+json` response
 	ApplicationjoseJSON200 *struct {
-		// Header Required within this object. Base64url protected header.
-		Header string `json:"header"`
-
-		// Payload Required within this object. Base64url manifest.
+		// Payload Required within this object. Base64url JWS claims.
 		Payload string `json:"payload"`
+
+		// Protected Required within this object. Base64url protected header.
+		Protected string `json:"protected"`
 
 		// Signature Required within this object. Base64url signature.
 		Signature string `json:"signature"`
@@ -10386,11 +10389,11 @@ type GetReleaseBundleV1VersionDetailsResponse struct {
 
 // GetApplicationjoseJSON200 returns the response for an HTTP 200 `application/jose+json` response
 func (r GetReleaseBundleV1VersionDetailsResponse) GetApplicationjoseJSON200() *struct {
-	// Header Required within this object. Base64url protected header.
-	Header string `json:"header"`
-
-	// Payload Required within this object. Base64url manifest.
+	// Payload Required within this object. Base64url JWS claims.
 	Payload string `json:"payload"`
+
+	// Protected Required within this object. Base64url protected header.
+	Protected string `json:"protected"`
 
 	// Signature Required within this object. Base64url signature.
 	Signature string `json:"signature"`
@@ -10833,6 +10836,12 @@ type SignReleaseBundleV1VersionResponse struct {
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -10858,6 +10867,21 @@ func (r SignReleaseBundleV1VersionResponse) GetJSON400() *ErrorResponse {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r SignReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SignReleaseBundleV1VersionResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SignReleaseBundleV1VersionResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SignReleaseBundleV1VersionResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -13955,7 +13979,7 @@ func (c *ClientWithResponses) GetDistributionStatusDetailsByReleaseBundleV1Track
 
 // SignReleaseBundleV1VersionWithBodyWithResponse Sign a release bundle v1 version
 //
-// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13970,7 +13994,7 @@ func (c *ClientWithResponses) SignReleaseBundleV1VersionWithBodyWithResponse(ctx
 
 // SignReleaseBundleV1VersionWithResponse Sign a release bundle v1 version
 //
-// Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.
+// Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under <name>/<version>/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17713,11 +17737,11 @@ func ParseGetReleaseBundleV1VersionDetailsResponse(rsp *http.Response) (*GetRele
 	switch {
 	case rsp.Header.Get("Content-Type") == "application/jose+json" && rsp.StatusCode == 200:
 		var dest struct {
-			// Header Required within this object. Base64url protected header.
-			Header string `json:"header"`
-
-			// Payload Required within this object. Base64url manifest.
+			// Payload Required within this object. Base64url JWS claims.
 			Payload string `json:"payload"`
+
+			// Protected Required within this object. Base64url protected header.
+			Protected string `json:"protected"`
 
 			// Signature Required within this object. Base64url signature.
 			Signature string `json:"signature"`
@@ -18297,6 +18321,27 @@ func ParseSignReleaseBundleV1VersionResponse(rsp *http.Response) (*SignReleaseBu
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

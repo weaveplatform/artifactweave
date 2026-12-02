@@ -77,8 +77,8 @@
 // # Status
 //
 // P15: signing, verification and the key service (KEY-03), and edge
-// propagation (KEY-04). The sign operation with the stored manifest (RB-05)
-// is implemented by a later P15 ticket.
+// propagation (KEY-04); the module's sign operation with the stored
+// manifest (RB-05) signs through Keys.
 //
 // # Testing
 //

@@ -130,6 +130,10 @@ func (b bundleStore) Get(ctx context.Context, name, version string) (model.Relea
 	return b.get(ctx, name, version, false)
 }
 
+func (b bundleStore) GetForUpdate(ctx context.Context, name, version string) (model.ReleaseBundle, error) {
+	return b.get(ctx, name, version, true)
+}
+
 func (b bundleStore) Update(ctx context.Context, rb model.ReleaseBundle) error {
 	row := bundleRow(kernel.Normalise(rb))
 	sets := make([]string, 0, len(bundleCols)-2)

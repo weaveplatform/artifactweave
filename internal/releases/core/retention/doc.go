@@ -14,6 +14,9 @@
 // platform/schedule in the same transaction. Deletions go through
 // bundlev1.Service.Delete, the version delete path, so they have the same
 // effects as DELETE .../release_bundle/{name}/{version} (decision 0010).
+// With Items, a signed source version's folder in its storing repository
+// goes in the same transaction (bundlev1.RemoveStored), as the bundle
+// view's delete removes it.
 // The scheduled run receives the schedule's Trigger, whose lease fence it
 // calls last in each deletion's transaction.
 //

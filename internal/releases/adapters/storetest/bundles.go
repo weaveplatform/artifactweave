@@ -101,6 +101,15 @@ func testBundles(t *testing.T, s port.Store) {
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 	_, err = bs.Get(ctx, "app", "9.9")
 	storekit.WantErr(t, err, kernel.ErrNotFound)
+	// GetForUpdate reads as Get does, inside a transaction or outside one.
+	storekit.Same(t, "GetForUpdate", b, storekit.Get[model.ReleaseBundle](t)(bs.GetForUpdate(ctx, "app", "1.0")))
+	storekit.Must(t, s.Tx(ctx, func(ctx context.Context) error {
+		locked := storekit.Get[model.ReleaseBundle](t)(s.Bundles().GetForUpdate(ctx, "app", "1.0"))
+		storekit.Same(t, "GetForUpdate in a transaction", b, locked)
+		return nil
+	}))
+	_, err = bs.GetForUpdate(ctx, "app", "9.9")
+	storekit.WantErr(t, err, kernel.ErrNotFound)
 	_, err = bs.Artifacts(ctx, "app", "9.9")
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 

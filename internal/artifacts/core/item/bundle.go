@@ -1,6 +1,7 @@
 package item
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -18,14 +19,19 @@ type BundlePut struct {
 	Repo repo.Config
 	// Path is repository-relative.
 	Path string
-	// SHA256 names content the blob store already holds.
+	// SHA256 names content the blob store already holds; with Content it
+	// is optional and, when set, must be Content's.
 	SHA256 string
+	// Content, when not nil, is stored as the file's bytes instead.
+	Content []byte
 	// Properties become the file's whole property set.
 	Properties model.Properties
 }
 
 // PutBundle stores p's file from the content held under p.SHA256, by the
-// checksum deploy path, in ctx's transaction or one of its own, under the
+// checksum deploy path, or from p.Content by the deploy path as a file the
+// server writes itself (Deploy.Trusted), in ctx's transaction or one of
+// its own, under the
 // bundle-write marker (artifactevents.WithBundleWrite). Every hook a
 // client's deploy runs runs, and the item feed and events report it as a
 // local change. It checks no caller: its caller authorised the bundle
@@ -41,7 +47,7 @@ func (s *Service) PutBundle(ctx context.Context, p BundlePut) (model.Item, error
 	if _, _, _, err := kernel.SplitItemPath(full); err != nil {
 		return model.Item{}, fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
 	}
-	if strings.TrimSpace(p.SHA256) == "" {
+	if p.Content == nil && strings.TrimSpace(p.SHA256) == "" {
 		return model.Item{}, fmt.Errorf("%w: %w: a bundle file needs its SHA-256", kernel.ErrInvalid, ErrBadChecksum)
 	}
 	props := p.Properties
@@ -50,13 +56,25 @@ func (s *Service) PutBundle(ctx context.Context, p BundlePut) (model.Item, error
 		// which is what a whole set of none means.
 		props = model.Properties{}
 	}
-	stored, err := s.DeployByChecksum(artifactevents.WithBundleWrite(ctx), Deploy{
+	d := Deploy{
 		shouldReplaceProperties: true,
 		Target:                  Target{Repo: p.Repo, Path: full},
 		Declared:                kernel.Checksums{SHA256: p.SHA256},
 		Properties:              props,
-	})
+	}
+	var (
+		stored model.Item
+		err    error
+	)
+	if p.Content != nil {
+		d.Body, d.Trusted = bytes.NewReader(p.Content), true
+		stored, err = s.Deploy(artifactevents.WithBundleWrite(ctx), d)
+	} else {
+		stored, err = s.DeployByChecksum(artifactevents.WithBundleWrite(ctx), d)
+	}
 	switch {
+	case errors.Is(err, ErrChecksumMismatch):
+		return model.Item{}, fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
 	case errors.Is(err, ErrNoBlob), errors.Is(err, ErrBadChecksum):
 		return model.Item{}, fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
 	case errors.Is(err, ErrConflict):

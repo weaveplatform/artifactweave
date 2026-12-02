@@ -13,8 +13,9 @@
 // artifacts module's BundleQueries (without which the version operations
 // answer 501) and BundleItems (without which the Artifactory bundle view
 // answers 501), the access module's BundleSigningKeys (without which the
-// keys/pgp operations answer 501) and TrustedKeys, the instance's
-// jfrt@<uuid> identity and a logger. New refuses only a nil store and does
+// keys/pgp operations answer 501) and TrustedKeys, the artifacts module's
+// Repositories and the work queue (without which a sign answers 501), the
+// instance's jfrt@<uuid> identity and a logger. New refuses only a nil store and does
 // no I/O.
 //
 // # Outputs
@@ -29,6 +30,8 @@
 //   - Keys: the bundle signing key service (core/signing), which also signs
 //     manifests, and Verifier, the trusted keys a received signature is
 //     checked against.
+//   - RegisterWork: the handler that stores a signed version
+//     (core/bundlev1's Storer), registered on the runtime's queue.
 //   - ScheduleHandlers: the bundle retention run, which app merges into the
 //     shared scheduler's handlers at start.
 //
@@ -61,7 +64,7 @@
 // permissions and tokens (RB-09), the signing keys with manifest signing
 // and verification (KEY-03), their propagation to the edges through
 // federation/api's DistributionPeers and TrustedKeyPush (KEY-04), bundle
-// retention v1 (RET-01) and the Artifactory bundle view (RB-06). The sign operation and distribution are
-// implemented by later P15 tickets; release bundles v2 and lifecycle by
-// P24.
+// retention v1 (RET-01), the Artifactory bundle view (RB-06) and signing
+// and storing versions (RB-05). Distribution is implemented by later P15
+// tickets; release bundles v2 and lifecycle by P24.
 package releases

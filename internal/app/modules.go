@@ -165,6 +165,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		BundleItems: artifactsAPI.BundleItems, InstanceID: d.instanceID,
 		BundleKeys: accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),
+		Repositories: artifactsAPI.Repositories, Work: d.work,
 		Log: d.logging.Logger("artifactweave.releases"),
 	})
 	if err != nil {

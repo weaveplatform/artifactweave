@@ -9,8 +9,10 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
@@ -47,6 +49,12 @@ type Deps struct {
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
 	BundleKeys accessapi.BundleSigningKeys
+	// Repositories and Work, with BundleItems, sign and store versions:
+	// the storing repository's check, the queue the store work item joins
+	// (RegisterWork registers its handler) and the copy into the
+	// repository. Without Repositories or Work, signing answers 501.
+	Repositories artifactsapi.Repositories
+	Work         *work.Queue
 	// TrustedKeys verifies bundle signatures (signing.Verifier) for an
 	// edge's distribution and an import.
 	TrustedKeys accessapi.TrustedKeys
@@ -102,23 +110,35 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	}
 	dist := &releaseshttp.DistributionAPI{System: system, Security: security}
 	if m.deps.BundleQueries != nil {
-		dist.Bundles = &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
+		dist.Bundles = m.bundles()
 	}
 	if m.deps.BundleKeys != nil {
 		dist.Keys = m.Keys()
 	}
-	view := &releaseshttp.ReleaseBundlesAPI{Retention: &retention.Service{Store: m.deps.Store}}
+	view := &releaseshttp.ReleaseBundlesAPI{Retention: m.retention()}
 	if m.deps.BundleItems != nil {
 		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
 	}
 	return dist, view
 }
 
+// retention is the bundle retention service, which removes a deleted
+// version's stored folder when the module holds BundleItems.
+func (m *Module) retention() *retention.Service {
+	svc := &retention.Service{Store: m.deps.Store}
+	// Set only when present: a nil pointer in the interface field would
+	// pass the service's nil check and fail on first use.
+	if m.deps.BundleItems != nil {
+		svc.Items = m.deps.BundleItems
+	}
+	return svc
+}
+
 // ScheduleHandlers supplies the shared scheduler's bundle retention run,
 // which deletes in the handler: each deletion is a transaction of its own,
 // fenced by the occurrence's lease, so a large backlog drains over runs.
 func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
-	svc := retention.Service{Store: m.deps.Store}
+	svc := *m.retention()
 	return map[string]schedule.Handler{retention.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
 		n, err := svc.ScheduledRun(ctx, trigger)
 		if n > 0 {
@@ -129,6 +149,38 @@ func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 		}
 		return nil
 	}}
+}
+
+// bundles is the version service, able to sign when the module holds the
+// keys, the repositories and the queue.
+func (m *Module) bundles() *bundlev1.Service {
+	svc := &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
+	// Each is set only when present: a nil pointer in an interface field
+	// would pass CanSign and fail on first use.
+	if m.deps.BundleKeys != nil {
+		svc.Keys = m.deps.BundleKeys
+	}
+	if m.deps.Repositories != nil {
+		svc.Repositories = m.deps.Repositories
+	}
+	if m.deps.Work != nil {
+		svc.Work = m.deps.Work
+	}
+	return svc
+}
+
+// RegisterWork registers the handler that stores signed versions
+// (bundlev1.StoreKind) before the application starts the queue. It leases
+// no work and starts no goroutine.
+func (m *Module) RegisterWork(queue *work.Queue) error {
+	if queue == nil || m.deps.BundleItems == nil {
+		return fmt.Errorf("release bundle storing needs a work queue and BundleItems: %w", kernel.ErrStore)
+	}
+	storer := bundlev1.Storer{Store: m.deps.Store, Items: m.deps.BundleItems, Log: m.deps.Log}
+	if err := queue.Handle(bundlev1.StoreKind, storer.Run); err != nil {
+		return fmt.Errorf("register release bundle storing: %w", err)
+	}
+	return nil
 }
 
 // Keys returns the bundle signing key service over Deps.BundleKeys, which

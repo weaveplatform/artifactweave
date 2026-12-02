@@ -1044,6 +1044,14 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"test/server/federation/execution_runtime_test.go",
 		}
 	}
+	if path == "/distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/sign" {
+		return "release-bundle-signing", "singular: signing outside the transaction, then one locked transaction records SIGNED and enqueues the store work item; the worker copies artifacts in transactions of 100 and marks STORED in a last one", []string{
+			"internal/releases/adapters/http/sign.go",
+			"internal/releases/core/bundlev1/sign.go",
+			"internal/releases/core/bundlev1/store.go",
+			"internal/app/release_bundle_signing_test.go: TestAccReleaseBundleSigningOverStores",
+		}
+	}
 	// Only the version paths: the sign, scan and distribution paths under
 	// the same prefix are later tickets' and keep their own family.
 	if rest, ok := strings.CutPrefix(path, "/distribution/api/v1/release_bundle"); ok &&
