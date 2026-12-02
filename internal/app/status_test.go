@@ -137,6 +137,7 @@ func statusTable() []statusCase {
 		distributionSecurityStatusRows(),
 		releaseBundleStatusRows(),
 		bundleRetentionStatusRows(),
+		bundleSigningKeyStatusRows(),
 		partStatusRows(),
 	)
 }

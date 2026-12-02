@@ -860,6 +860,7 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/security/keys/trusted":                                       "administrator trusted keys, which the store reads whole",
 	"GET /artifactory/api/system/security/certificates":                                "administrator certificates, which the store reads whole",
 	"GET /artifactory/api/v2/repositories/batch":                                       "bounded by the repository names the request lists",
+	"GET /distribution/api/v1/keys/pgp/aliases":                                        "administrator bundle signing keys, which the store reads whole",
 	"GET /artifactory/api/v1/service_trust/pairings/{usecase}":                         "the instances paired for one use case, each paired by an administrator by hand, which the peer store reads whole",
 	"GET /artifactory/api/v2/security/permissions/groups/{groupName}":                  "the permissions naming one principal, which authorization reads whole for every request that principal makes",
 	"GET /artifactory/api/v2/security/permissions/users/{userName}":                    "the permissions naming one principal, which authorization reads whole for every request that principal makes",

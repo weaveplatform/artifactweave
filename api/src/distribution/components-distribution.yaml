@@ -634,6 +634,12 @@ components:
               description: Optional within this object. Name for the key pair; must be unique. Required when more
                 than one key is configured.
               type: string
+            passphrase:
+              description: Optional within this object. Passphrase that unlocks private_key, stored sealed and never
+                returned. Signing uses it when no X-GPG-PASSPHRASE is sent; the header takes precedence.
+              type: string
+              writeOnly: true
+              x-artifactweave-extension: true
             private_key:
               description: Optional within this object. ASCII-armoured private key, stored sealed and never returned.
                 Not combined with vault_data.
@@ -671,6 +677,12 @@ components:
                   type: string
               type: object
           type: object
+        passphrase:
+          description: 'Optional within this object. Flat form: passphrase that unlocks private_key, stored sealed
+            and never returned. Signing uses it when no X-GPG-PASSPHRASE is sent; the header takes precedence.'
+          type: string
+          writeOnly: true
+          x-artifactweave-extension: true
         private_key:
           description: 'Optional within this object. Flat form: ASCII-armoured private key, stored sealed and never
             returned.'
