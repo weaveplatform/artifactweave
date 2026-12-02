@@ -1625,17 +1625,26 @@
     "route": "DELETE /artifactory/api/release/bundles/source/{bundleName}/{bundleVersion}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteReleaseBundleVersion",
-    "state": "stub: 501",
-    "contract": "Deletes one version of a source release bundle: its signed manifest in the `releasebundles` repository and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires the delete action on release bundles.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:bundleName, path:bundleVersion",
+    "state": "implemented",
+    "contract": "Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.",
+    "handler": "internal/releases/adapters/http/artifactory_bundles.go: ReleaseBundlesAPI.DeleteReleaseBundleVersion",
+    "direct_calls": [
+      "artgen.DeleteReleaseBundleVersion200TextResponse",
+      "s.view",
+      "v.Delete"
+    ],
+    "review_family": "release-bundle-view",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:bundleName, path:bundleVersion: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/artifactory_bundles.go",
+      "internal/releases/core/bundlev1/view.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/app/release_bundle_view_test.go: TestUnitReleaseBundleView",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -8419,57 +8428,86 @@
     "route": "GET /artifactory/api/release/bundles",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getAllBundles",
-    "state": "stub: 501",
-    "contract": "Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; `type=target`, the default, lists bundles this instance received as an edge. Only bundles the caller may read are returned.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; a version not yet signed is not listed. `type=target`, the default, lists bundles this instance received as an edge. Requires an administrator.",
+    "handler": "internal/releases/adapters/http/artifactory_bundles.go: ReleaseBundlesAPI.GetAllBundles",
+    "direct_calls": [
+      "httpkit.BadRequestf",
+      "s.view",
+      "t.Valid",
+      "v.List"
+    ],
+    "review_family": "release-bundle-view",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: versions are grouped under their bundle's name, an object the answer orders by name while the store reads newest first, so every version of the side is read, in one transaction with its store job's status, before the first byte; an administrator's read; release-bundle-view: lists: every signed or received version newest first, read in store windows of kernel.MaxLimit within one transaction with each store job's status; version read: one version and its frozen artifact list per transaction; delete: the storing repository folder and the record in one transaction",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/artifactory_bundles.go",
+      "internal/releases/core/bundlev1/view.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/app/release_bundle_view_test.go: TestUnitReleaseBundleView",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /artifactory/api/release/bundles/{bundleName}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getAllBundleVersions",
-    "state": "stub: 501",
-    "contract": "Lists every version of one release bundle held on this instance, whether created here or received, newest first.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Lists every version of one release bundle held on this instance, whether created here or received, newest first. A version created here and not yet signed is not listed. Requires an administrator.",
+    "handler": "internal/releases/adapters/http/artifactory_bundles.go: ReleaseBundlesAPI.GetAllBundleVersions",
+    "direct_calls": [
+      "s.view",
+      "v.Versions"
+    ],
+    "review_family": "release-bundle-view",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.versions[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: one bundle's signed and received versions, read in one transaction with each store job's status so that offset windows shifting under a concurrent delete neither skip nor repeat a version, and a name with none answers 404 before any byte; an administrator's read; release-bundle-view: lists: every signed or received version newest first, read in store windows of kernel.MaxLimit within one transaction with each store job's status; version read: one version and its frozen artifact list per transaction; delete: the storing repository folder and the record in one transaction",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/artifactory_bundles.go",
+      "internal/releases/core/bundlev1/view.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/app/release_bundle_view_test.go: TestUnitReleaseBundleView",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /artifactory/api/release/bundles/{bundleName}/{bundleVersion}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getReleaseBundleVersion",
-    "state": "stub: 501",
-    "contract": "Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "state": "implemented",
+    "contract": "Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content. A version created here and not yet signed is not part of this view. Requires an administrator.",
+    "handler": "internal/releases/adapters/http/artifactory_bundles.go: ReleaseBundlesAPI.GetReleaseBundleVersion",
+    "direct_calls": [
+      "f.Valid",
+      "httpkit.BadRequestf",
+      "s.view",
+      "strings.NewReader",
+      "v.Get"
+    ],
+    "review_family": "release-bundle-view",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/artifactory_bundles.go",
+      "internal/releases/core/bundlev1/view.go",
+      "internal/releases/adapters/sql/bundles.go",
+      "internal/app/release_bundle_view_test.go: TestUnitReleaseBundleView",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

@@ -11570,28 +11570,28 @@ type ClientInterface interface {
 
 	// GetAllBundles List release bundles
 	//
-	// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; `type=target`, the default, lists bundles this instance received as an edge. Only bundles the caller may read are returned.
+	// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; a version not yet signed is not listed. `type=target`, the default, lists bundles this instance received as an edge. Requires an administrator.
 	//
 	// Corresponds with GET /api/release/bundles (the `GetAllBundles` operationId).
 	GetAllBundles(ctx context.Context, params *GetAllBundlesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteReleaseBundleVersion Delete a source release bundle version
 	//
-	// Deletes one version of a source release bundle: its signed manifest in the `releasebundles` repository and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires the delete action on release bundles.
+	// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
 	//
 	// Corresponds with DELETE /api/release/bundles/source/{bundleName}/{bundleVersion} (the `DeleteReleaseBundleVersion` operationId).
 	DeleteReleaseBundleVersion(ctx context.Context, bundleName string, bundleVersion string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAllBundleVersions List the versions of a release bundle
 	//
-	// Lists every version of one release bundle held on this instance, whether created here or received, newest first.
+	// Lists every version of one release bundle held on this instance, whether created here or received, newest first. A version created here and not yet signed is not listed. Requires an administrator.
 	//
 	// Corresponds with GET /api/release/bundles/{bundleName} (the `GetAllBundleVersions` operationId).
 	GetAllBundleVersions(ctx context.Context, bundleName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetReleaseBundleVersion Get a release bundle version
 	//
-	// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content.
+	// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content. A version created here and not yet signed is not part of this view. Requires an administrator.
 	//
 	// Corresponds with GET /api/release/bundles/{bundleName}/{bundleVersion} (the `GetReleaseBundleVersion` operationId).
 	GetReleaseBundleVersion(ctx context.Context, bundleName string, bundleVersion string, params *GetReleaseBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17550,7 +17550,7 @@ func (c *Client) GetPypiPackageVersionMetadataInJson(ctx context.Context, reposi
 
 // GetAllBundles List release bundles
 //
-// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; `type=target`, the default, lists bundles this instance received as an edge. Only bundles the caller may read are returned.
+// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; a version not yet signed is not listed. `type=target`, the default, lists bundles this instance received as an edge. Requires an administrator.
 //
 // Corresponds with GET /api/release/bundles (the `GetAllBundles` operationId).
 func (c *Client) GetAllBundles(ctx context.Context, params *GetAllBundlesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17567,7 +17567,7 @@ func (c *Client) GetAllBundles(ctx context.Context, params *GetAllBundlesParams,
 
 // DeleteReleaseBundleVersion Delete a source release bundle version
 //
-// Deletes one version of a source release bundle: its signed manifest in the `releasebundles` repository and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires the delete action on release bundles.
+// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
 //
 // Corresponds with DELETE /api/release/bundles/source/{bundleName}/{bundleVersion} (the `DeleteReleaseBundleVersion` operationId).
 func (c *Client) DeleteReleaseBundleVersion(ctx context.Context, bundleName string, bundleVersion string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17584,7 +17584,7 @@ func (c *Client) DeleteReleaseBundleVersion(ctx context.Context, bundleName stri
 
 // GetAllBundleVersions List the versions of a release bundle
 //
-// Lists every version of one release bundle held on this instance, whether created here or received, newest first.
+// Lists every version of one release bundle held on this instance, whether created here or received, newest first. A version created here and not yet signed is not listed. Requires an administrator.
 //
 // Corresponds with GET /api/release/bundles/{bundleName} (the `GetAllBundleVersions` operationId).
 func (c *Client) GetAllBundleVersions(ctx context.Context, bundleName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -17601,7 +17601,7 @@ func (c *Client) GetAllBundleVersions(ctx context.Context, bundleName string, re
 
 // GetReleaseBundleVersion Get a release bundle version
 //
-// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content.
+// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content. A version created here and not yet signed is not part of this view. Requires an administrator.
 //
 // Corresponds with GET /api/release/bundles/{bundleName}/{bundleVersion} (the `GetReleaseBundleVersion` operationId).
 func (c *Client) GetReleaseBundleVersion(ctx context.Context, bundleName string, bundleVersion string, params *GetReleaseBundleVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -42017,7 +42017,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetAllBundlesWithResponse List release bundles
 	//
-	// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; `type=target`, the default, lists bundles this instance received as an edge. Only bundles the caller may read are returned.
+	// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; a version not yet signed is not listed. `type=target`, the default, lists bundles this instance received as an edge. Requires an administrator.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42026,7 +42026,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteReleaseBundleVersionWithResponse Delete a source release bundle version
 	//
-	// Deletes one version of a source release bundle: its signed manifest in the `releasebundles` repository and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires the delete action on release bundles.
+	// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42035,7 +42035,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetAllBundleVersionsWithResponse List the versions of a release bundle
 	//
-	// Lists every version of one release bundle held on this instance, whether created here or received, newest first.
+	// Lists every version of one release bundle held on this instance, whether created here or received, newest first. A version created here and not yet signed is not listed. Requires an administrator.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42044,7 +42044,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetReleaseBundleVersionWithResponse Get a release bundle version
 	//
-	// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content.
+	// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content. A version created here and not yet signed is not part of this view. Requires an administrator.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -61004,13 +61004,15 @@ type GetAllBundlesResponse struct {
 			// Created Optional within this object. RFC 3339 time the version was created on the instance that signed it.
 			Created *time.Time `json:"created,omitempty"`
 
-			// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a received version is still arriving, and FAILED that receiving or storing failed.
+			// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a signed version is still being stored or a received version is still arriving, and FAILED that storing or receiving failed.
 			Status *string `json:"status,omitempty"`
 
 			// Version Optional within this object. The bundle version string.
 			Version *string `json:"version,omitempty"`
 		} `json:"bundles,omitempty"`
 	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -61034,7 +61036,7 @@ func (r GetAllBundlesResponse) GetJSON200() *struct {
 		// Created Optional within this object. RFC 3339 time the version was created on the instance that signed it.
 		Created *time.Time `json:"created,omitempty"`
 
-		// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a received version is still arriving, and FAILED that receiving or storing failed.
+		// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a signed version is still being stored or a received version is still arriving, and FAILED that storing or receiving failed.
 		Status *string `json:"status,omitempty"`
 
 		// Version Optional within this object. The bundle version string.
@@ -61042,6 +61044,11 @@ func (r GetAllBundlesResponse) GetJSON200() *struct {
 	} `json:"bundles,omitempty"`
 } {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetAllBundlesResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -61216,7 +61223,7 @@ type GetAllBundleVersionsResponse struct {
 			// Created Optional within this object. RFC 3339 time the version was created on the instance that signed it.
 			Created *time.Time `json:"created,omitempty"`
 
-			// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a received version is still arriving, and FAILED that receiving or storing failed.
+			// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a signed version is still being stored or a received version is still arriving, and FAILED that storing or receiving failed.
 			Status *string `json:"status,omitempty"`
 
 			// Version Optional within this object. The bundle version string.
@@ -61248,7 +61255,7 @@ func (r GetAllBundleVersionsResponse) GetJSON200() *struct {
 		// Created Optional within this object. RFC 3339 time the version was created on the instance that signed it.
 		Created *time.Time `json:"created,omitempty"`
 
-		// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a received version is still arriving, and FAILED that receiving or storing failed.
+		// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a signed version is still being stored or a received version is still arriving, and FAILED that storing or receiving failed.
 		Status *string `json:"status,omitempty"`
 
 		// Version Optional within this object. The bundle version string.
@@ -61342,9 +61349,15 @@ type GetReleaseBundleVersionResponse struct {
 			Checksum *string `json:"checksum,omitempty"`
 
 			// Props Optional within this object. Properties recorded with the artifact when the bundle was created, as key and values objects.
-			Props *[]map[string]interface{} `json:"props,omitempty"`
+			Props *[]struct {
+				// Key Optional within this object. Property key.
+				Key *string `json:"key,omitempty"`
 
-			// RepoPath Optional within this object. `<repo>/<path>` of the artifact on the source instance.
+				// Values Optional within this object. Property values.
+				Values *[]string `json:"values,omitempty"`
+			} `json:"props,omitempty"`
+
+			// RepoPath Optional within this object. `<repo>/<path>` the artifact is placed at on an edge, its target path.
 			RepoPath *string `json:"repo_path,omitempty"`
 		} `json:"artifacts,omitempty"`
 
@@ -61357,9 +61370,20 @@ type GetReleaseBundleVersionResponse struct {
 		// Name Optional within this object. Bundle name.
 		Name *string `json:"name,omitempty"`
 
+		// ReleaseNotes Optional within this object. The release notes given when the bundle was created.
+		ReleaseNotes *struct {
+			// Content Optional within this object. The notes' text.
+			Content *string `json:"content,omitempty"`
+
+			// Syntax Optional within this object. `markdown`, `asciidoc` or `plain_text`.
+			Syntax *string `json:"syntax,omitempty"`
+		} `json:"release_notes,omitempty"`
+
 		// Version Optional within this object. Bundle version.
 		Version *string `json:"version,omitempty"`
 	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -61386,9 +61410,15 @@ func (r GetReleaseBundleVersionResponse) GetJSON200() *struct {
 		Checksum *string `json:"checksum,omitempty"`
 
 		// Props Optional within this object. Properties recorded with the artifact when the bundle was created, as key and values objects.
-		Props *[]map[string]interface{} `json:"props,omitempty"`
+		Props *[]struct {
+			// Key Optional within this object. Property key.
+			Key *string `json:"key,omitempty"`
 
-		// RepoPath Optional within this object. `<repo>/<path>` of the artifact on the source instance.
+			// Values Optional within this object. Property values.
+			Values *[]string `json:"values,omitempty"`
+		} `json:"props,omitempty"`
+
+		// RepoPath Optional within this object. `<repo>/<path>` the artifact is placed at on an edge, its target path.
 		RepoPath *string `json:"repo_path,omitempty"`
 	} `json:"artifacts,omitempty"`
 
@@ -61401,10 +61431,24 @@ func (r GetReleaseBundleVersionResponse) GetJSON200() *struct {
 	// Name Optional within this object. Bundle name.
 	Name *string `json:"name,omitempty"`
 
+	// ReleaseNotes Optional within this object. The release notes given when the bundle was created.
+	ReleaseNotes *struct {
+		// Content Optional within this object. The notes' text.
+		Content *string `json:"content,omitempty"`
+
+		// Syntax Optional within this object. `markdown`, `asciidoc` or `plain_text`.
+		Syntax *string `json:"syntax,omitempty"`
+	} `json:"release_notes,omitempty"`
+
 	// Version Optional within this object. Bundle version.
 	Version *string `json:"version,omitempty"`
 } {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetReleaseBundleVersionResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -84362,7 +84406,7 @@ func (c *ClientWithResponses) GetPypiPackageVersionMetadataInJsonWithResponse(ct
 
 // GetAllBundlesWithResponse List release bundles
 //
-// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; `type=target`, the default, lists bundles this instance received as an edge. Only bundles the caller may read are returned.
+// Lists the release bundles v1 held on this instance, grouped by bundle name with every version. `type=source` lists bundles created and signed here for distribution to edges; a version not yet signed is not listed. `type=target`, the default, lists bundles this instance received as an edge. Requires an administrator.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -84377,7 +84421,7 @@ func (c *ClientWithResponses) GetAllBundlesWithResponse(ctx context.Context, par
 
 // DeleteReleaseBundleVersionWithResponse Delete a source release bundle version
 //
-// Deletes one version of a source release bundle: its signed manifest in the `releasebundles` repository and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires the delete action on release bundles.
+// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -84392,7 +84436,7 @@ func (c *ClientWithResponses) DeleteReleaseBundleVersionWithResponse(ctx context
 
 // GetAllBundleVersionsWithResponse List the versions of a release bundle
 //
-// Lists every version of one release bundle held on this instance, whether created here or received, newest first.
+// Lists every version of one release bundle held on this instance, whether created here or received, newest first. A version created here and not yet signed is not listed. Requires an administrator.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -84407,7 +84451,7 @@ func (c *ClientWithResponses) GetAllBundleVersionsWithResponse(ctx context.Conte
 
 // GetReleaseBundleVersionWithResponse Get a release bundle version
 //
-// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content.
+// Returns one release bundle version. With `format=json`, or without `format`, the response is the decoded manifest. With `format=jws` it is the signed manifest as a compact JSON Web Signature (`application/jose`), which an edge verifies against the distributing instance's public signing key before accepting any content. A version created here and not yet signed is not part of this view. Requires an administrator.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -108166,7 +108210,7 @@ func ParseGetAllBundlesResponse(rsp *http.Response) (*GetAllBundlesResponse, err
 				// Created Optional within this object. RFC 3339 time the version was created on the instance that signed it.
 				Created *time.Time `json:"created,omitempty"`
 
-				// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a received version is still arriving, and FAILED that receiving or storing failed.
+				// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a signed version is still being stored or a received version is still arriving, and FAILED that storing or receiving failed.
 				Status *string `json:"status,omitempty"`
 
 				// Version Optional within this object. The bundle version string.
@@ -108177,6 +108221,13 @@ func ParseGetAllBundlesResponse(rsp *http.Response) (*GetAllBundlesResponse, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
@@ -108402,7 +108453,7 @@ func ParseGetAllBundleVersionsResponse(rsp *http.Response) (*GetAllBundleVersion
 				// Created Optional within this object. RFC 3339 time the version was created on the instance that signed it.
 				Created *time.Time `json:"created,omitempty"`
 
-				// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a received version is still arriving, and FAILED that receiving or storing failed.
+				// Status Optional within this object. State of the version on this instance. COMPLETE means the version is fully stored, IN_PROGRESS that a signed version is still being stored or a received version is still arriving, and FAILED that storing or receiving failed.
 				Status *string `json:"status,omitempty"`
 
 				// Version Optional within this object. The bundle version string.
@@ -108534,9 +108585,15 @@ func ParseGetReleaseBundleVersionResponse(rsp *http.Response) (*GetReleaseBundle
 				Checksum *string `json:"checksum,omitempty"`
 
 				// Props Optional within this object. Properties recorded with the artifact when the bundle was created, as key and values objects.
-				Props *[]map[string]interface{} `json:"props,omitempty"`
+				Props *[]struct {
+					// Key Optional within this object. Property key.
+					Key *string `json:"key,omitempty"`
 
-				// RepoPath Optional within this object. `<repo>/<path>` of the artifact on the source instance.
+					// Values Optional within this object. Property values.
+					Values *[]string `json:"values,omitempty"`
+				} `json:"props,omitempty"`
+
+				// RepoPath Optional within this object. `<repo>/<path>` the artifact is placed at on an edge, its target path.
 				RepoPath *string `json:"repo_path,omitempty"`
 			} `json:"artifacts,omitempty"`
 
@@ -108549,6 +108606,15 @@ func ParseGetReleaseBundleVersionResponse(rsp *http.Response) (*GetReleaseBundle
 			// Name Optional within this object. Bundle name.
 			Name *string `json:"name,omitempty"`
 
+			// ReleaseNotes Optional within this object. The release notes given when the bundle was created.
+			ReleaseNotes *struct {
+				// Content Optional within this object. The notes' text.
+				Content *string `json:"content,omitempty"`
+
+				// Syntax Optional within this object. `markdown`, `asciidoc` or `plain_text`.
+				Syntax *string `json:"syntax,omitempty"`
+			} `json:"release_notes,omitempty"`
+
 			// Version Optional within this object. Bundle version.
 			Version *string `json:"version,omitempty"`
 		}
@@ -108556,6 +108622,13 @@ func ParseGetReleaseBundleVersionResponse(rsp *http.Response) (*GetReleaseBundle
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse

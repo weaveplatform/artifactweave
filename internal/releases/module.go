@@ -7,6 +7,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
@@ -14,18 +15,20 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
 
-// Store is the releases metadata plus the instance settings that hold the
-// Distribution settings. All methods share one unit of work.
+// Store is the releases metadata, the instance settings that hold the
+// Distribution settings, and the work queue whose store jobs the bundle
+// view reads. All methods share one unit of work.
 type Store interface {
 	port.Store
 	Settings() settings.SettingsStore
+	WorkQueue() work.WorkQueue
 }
 
 // Deps supplies the module's store, current access, the artifacts module's
-// bundle query resolution and the instance's identity. Access's
-// DestinationPermissions and Tokens serve the Distribution permissions and
-// tokens; without them those operations answer 501 and distribution stays
-// an administrator's.
+// bundle query resolution and content writes, and the instance's identity.
+// Access's DestinationPermissions and Tokens serve the Distribution
+// permissions and tokens; without them those operations answer 501 and
+// distribution stays an administrator's.
 type Deps struct {
 	Store  Store
 	Access accessapi.API
@@ -33,6 +36,10 @@ type Deps struct {
 	// it the version operations answer 501, as a router built without the
 	// module does.
 	BundleQueries artifactsapi.BundleQueries
+	// BundleItems removes a deleted source version's folder from its
+	// storing repository. Without it the Artifactory bundle view answers
+	// 501, as a router built without the module does.
+	BundleItems artifactsapi.BundleItems
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
@@ -82,5 +89,9 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if m.deps.BundleQueries != nil {
 		dist.Bundles = &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
 	}
-	return dist, &releaseshttp.ReleaseBundlesAPI{}
+	view := &releaseshttp.ReleaseBundlesAPI{}
+	if m.deps.BundleItems != nil {
+		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
+	}
+	return dist, view
 }

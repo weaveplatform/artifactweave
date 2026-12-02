@@ -161,7 +161,8 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		return modules{}, fmt.Errorf("retention: %w", err)
 	}
 	rel, err := releases.New(releases.Deps{
-		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries, InstanceID: d.instanceID,
+		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
+		BundleItems: artifactsAPI.BundleItems, InstanceID: d.instanceID,
 		Log: d.logging.Logger("artifactweave.releases"),
 	})
 	if err != nil {

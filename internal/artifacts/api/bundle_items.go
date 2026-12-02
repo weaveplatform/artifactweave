@@ -42,4 +42,10 @@ type BundleItems interface {
 	// can when it is on. Nothing at path is not an error; a folder at path
 	// is kernel.ErrConflict.
 	Delete(ctx context.Context, repository, path string) error
+	// DeleteFolder removes the folder at path of the repository with
+	// everything below it, as Delete removes a file: the Artifactory view's
+	// delete of a source version's folder in its storing repository.
+	// Nothing at path is not an error; a file at path is
+	// kernel.ErrConflict.
+	DeleteFolder(ctx context.Context, repository, path string) error
 }

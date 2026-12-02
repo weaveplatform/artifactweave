@@ -1,6 +1,6 @@
 // Package bundlev1 manages release bundle v1 versions: creation and update
-// from AQL queries, the frozen artifact list, and the reads and deletes of
-// the Distribution API.
+// from AQL queries, the frozen artifact list, the reads and deletes of the
+// Distribution API, and Artifactory's view of signed and received bundles.
 //
 // # Role
 //
@@ -13,7 +13,10 @@
 // properties and excluded property patterns). Each query resolves once,
 // as the caller, through artifacts/api.BundleQueries, so a version holds
 // only what its author may read (decision 0023). Versions and their
-// artifacts are stored through the module's port.Store.
+// artifacts are stored through the module's port.Store. View reads the
+// same store, the work queue's store jobs (StoreKind) for a signed
+// version's status, and removes a deleted version's folder through
+// artifacts/api.BundleItems.
 //
 // # Outputs
 //
@@ -26,6 +29,12 @@
 //     turn resolved items into the frozen artifact list sorted by target
 //     path. Mapping inputs are anchored regular expressions (RE2) and
 //     outputs expand $n Java-style; excluded property patterns are globs.
+//   - View: the Artifactory bundle view. List of one side (signed and
+//     stored source versions, or received ones) and Versions of one name
+//     from both, newest first with a ViewStatus each (COMPLETE,
+//     IN_PROGRESS, FAILED); Get of one version; Delete of a signed source
+//     version's storing repository folder and record in one transaction.
+//     OPEN versions are not part of the view.
 //
 // Planned: signing and the stored manifest (RB-05), storage in a
 // releasebundles repository and retention (plan P15).
@@ -47,7 +56,9 @@
 //
 // # Status
 //
-// P15: the version operations (RB-03). Signing, the signed forms and
-// storage in a releasebundles repository are implemented by later P15
-// tickets.
+// P15: the version operations (RB-03) and the Artifactory view (RB-06).
+// Signing, the signed forms and storage in a releasebundles repository
+// are implemented by later P15 tickets; until then nothing makes a version
+// SIGNED, so the view's source side stays empty, and DIST-03 records the
+// received versions its target side lists.
 package bundlev1

@@ -84,7 +84,7 @@ with `metrics`, and `trigger_xray_scan`).
 | v2 distribution (release bundles v2; 8 operations; stub in artifactweave) | `POST /distribution/api/v2/distribution/distribute/{name}/{version}`; `PUT .../abort/...`; `POST .../remote_delete/...`; `GET .../trackers/{name}/{version}[/{tracker}]`; `PUT .../{tracker}/priority`; key `GET .../key/{key_name}`, `POST .../key/propagate/{key_name}` | JFrog: distribute 200, 409 on duplicate; abort 202 or 204. artifactweave: 501 until P24 |
 | Signing keys | `GET/POST /distribution/api/v1/keys/pgp`; `GET .../aliases`; `GET/PUT/DELETE .../{alias}`; `POST .../propagate` | 200, 404 on unknown alias |
 | Export and import | `POST/DELETE /distribution/api/v1/export/release_bundle/{name}/{version}`, `GET .../status`; `POST /distribution/api/release/import`; `POST /artifactory/api/release/import`, `GET .../{name}/{version}/status` | export 202; import 200 (Distribution) or 202 (Artifactory) |
-| Artifactory bundle view | `GET /artifactory/api/release/bundles[/{name}[/{version}]]`; `DELETE .../source/{name}/{version}` | 200, 404 |
+| Artifactory bundle view | `GET /artifactory/api/release/bundles[/{name}[/{version}]]`; `DELETE .../source/{name}/{version}` | 200, 404; 400 for an unknown `type` or `format` (artifactweave) |
 | Bundle retention v1 | `GET/POST /artifactory/api/v1/bundle/retention/config`, `.../config/enable`; `POST .../delete`, `.../keep`, `.../report`; `GET .../audit` | 200, 400; 405 when the retention service is disabled |
 | Permissions | `GET /distribution/api/v1/security/permissions`, `GET/PUT/DELETE .../{name}` | put 200, 409 on conflict; delete 204 |
 | Tokens | `GET/POST /distribution/api/v1/security/token`, `POST .../revoke` | create 200 or 201 |
@@ -103,7 +103,7 @@ with `metrics`, and `trigger_xray_scan`).
 | Edge node | `{service_id, name, type}` | `GET .../edge_nodes?limit&include_source_artifactory` |
 | Distribution permission | `id, name, resourceType DESTINATION, distribution_destinations[{siteName, cityName, countryCodes[]}], principals{users{<name>: actions}, groups{...}}` | maps onto the Access v2 `destination` resource already in the internal permission shape ([0006](decisions/0006-authorization-native-permission-model.md)) |
 | Bundle retention config | `automatic, num_of_versions_to_keep_per_release_bundle, max_days_to_keep, cron_pattern, max_deletions_per_background_run` | audit entries `{bundle_name, bundle_version, operation DELETE|KEEP|UNKEEP, created, created_by}` |
-| Artifactory bundle view | `{bundles{<name>: [{version, created, status}]}}`; version detail `{name, version, description, created, artifacts[{repo_path, checksum, props[]}]}` | `type` query selects source or target bundles |
+| Artifactory bundle view | `{bundles{<name>: [{version, created, status}]}}`; version detail `{name, version, description, created, release_notes{syntax, content}, artifacts[{repo_path, checksum, props[{key, values}]}]}`, `repo_path` being the target path | `type` query selects source or target bundles; `status` is `COMPLETE`, with `IN_PROGRESS` and `FAILED` artifactweave's ([0023](decisions/0023-release-bundles-and-distribution.md#decision)) |
 
 ### Clients
 

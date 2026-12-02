@@ -8,6 +8,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // nothingStore is a Store whose every call panics, because its embedded
@@ -59,7 +60,26 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if d, _ := m.HTTP(); d.Bundles == nil || d.Bundles.Queries == nil {
 		t.Fatalf("versions not served: %+v", d.Bundles)
 	}
+	// Without bundle content writes the Artifactory view answers 501; with
+	// them it is served over the store and its work queue.
+	if releaseBundles.View != nil {
+		t.Fatal("the view served without bundle content writes")
+	}
+	m, err = New(Deps{Store: queueStore{}, BundleItems: noItems{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, r := m.HTTP(); r.View == nil || r.View.Items == nil || r.View.Store == nil {
+		t.Fatalf("view not served: %+v", r.View)
+	}
 }
+
+// queueStore is nothingStore with a work queue to hand out.
+type queueStore struct{ nothingStore }
+
+func (queueStore) WorkQueue() work.WorkQueue { return nil }
+
+type noItems struct{ artifactsapi.BundleItems }
 
 type noQueries struct{}
 

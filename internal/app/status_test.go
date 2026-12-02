@@ -136,6 +136,7 @@ func statusTable() []statusCase {
 		distributionStatusRows(),
 		distributionSecurityStatusRows(),
 		releaseBundleStatusRows(),
+		releaseBundleViewStatusRows(),
 		partStatusRows(),
 	)
 }

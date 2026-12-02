@@ -32,8 +32,13 @@
 //     The permissions, the list and the revocation are an administrator's.
 //   - PublicRoutes: token creation, which a refresh grant reaches without
 //     credentials.
-//   - ReleaseBundlesAPI: the Artifactory-side partial, which serves no
-//     operation yet.
+//   - ReleaseBundlesAPI (artifactory_bundles.go): the Artifactory bundle
+//     view over core/bundlev1's View, all an administrator's: the lists by
+//     side (type, target by default, 400 otherwise) grouped by name and of
+//     one name, each version with its view status; one version as its
+//     decoded manifest or, with format=jws, its stored compact JWS
+//     (application/jose, 404 while it holds none); and the source delete,
+//     200 text/plain.
 //   - KeepsSettingsBody, the request rule that keeps a settings update's raw
 //     body so that an unknown field is refused, and KeepsSearchQuery, which
 //     keeps the lists' raw query for their Link.
@@ -65,7 +70,7 @@
 // # Status
 //
 // P15: the Distribution system operations (RB-01), the release bundle
-// v1 versions (RB-03) and the Distribution permissions and tokens (RB-09,
-// #2091). Signing, distribution and the key operations are implemented
+// v1 versions (RB-03), the Distribution permissions and tokens (RB-09,
+// #2091) and the Artifactory bundle view (RB-06, #2089). Signing, distribution and the key operations are implemented
 // by later P15 tickets, and the lifecycle API by P24.
 package releaseshttp

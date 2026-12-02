@@ -164,6 +164,7 @@
       "projects_status_test.go",
       "registry_shared_test.go",
       "reindex_internal_test.go",
+      "release_bundle_view_test.go",
       "release_bundles_test.go",
       "replication_matrix_test.go",
       "replication_status_test.go",
@@ -301,6 +302,7 @@
       "subscriptions_test.go"
     ],
     "internal/releases/adapters/http": [
+      "artifactory_bundles_test.go",
       "bundles_test.go",
       "distribution_test.go",
       "errors_test.go",

@@ -867,6 +867,8 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/vcs/tags/{repoKey}/{userOrg}/{repo}":                         "the Git host's reference listing, read whole within the configured reference caps",
 	"POST /artifactory/api/docker/{repo-key}/v2/parentManifests":                       "manifest lists are grouped by digest with every tag holding them, known only once every tag of the image is read",
 	"POST /artifactory/api/search/buildArtifacts":                                      "the files of one build run, which that run's record names",
+	"GET /artifactory/api/release/bundles":                                             "versions are grouped under their bundle's name, an object the answer orders by name while the store reads newest first, so every version of the side is read, in one transaction with its store job's status, before the first byte; an administrator's read",
+	"GET /artifactory/api/release/bundles/{bundleName}":                                "one bundle's signed and received versions, read in one transaction with each store job's status so that offset windows shifting under a concurrent delete neither skip nor repeat a version, and a name with none answers 404 before any byte; an administrator's read",
 }
 
 // apiReviewCheckComplete holds every served complete operation to the
@@ -1052,6 +1054,16 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/releases/adapters/sql/bundles.go",
 			"internal/releases/adapters/storetest/bundles.go",
 			"internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+		}
+	}
+	// Only the view: import and retention under /api/release and
+	// /api/v1/bundle are other tickets' and keep their own family.
+	if strings.HasPrefix(path, "/artifactory/api/release/bundles") {
+		return "release-bundle-view", "lists: every signed or received version newest first, read in store windows of kernel.MaxLimit within one transaction with each store job's status; version read: one version and its frozen artifact list per transaction; delete: the storing repository folder and the record in one transaction", []string{
+			"internal/releases/adapters/http/artifactory_bundles.go",
+			"internal/releases/core/bundlev1/view.go",
+			"internal/releases/adapters/sql/bundles.go",
+			"internal/app/release_bundle_view_test.go: TestUnitReleaseBundleView",
 		}
 	}
 	if family, execution, evidence := apiReviewCleanupReports(path); family != "" {
