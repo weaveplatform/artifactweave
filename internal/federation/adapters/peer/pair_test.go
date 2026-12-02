@@ -70,6 +70,12 @@ func (s server) ShareTokenKeys(
 	return s.pair.ShareTokenKeys(ctx, req)
 }
 
+func (s server) ShareTrustedKeys(
+	ctx context.Context, req peergen.ShareTrustedKeysRequestObject,
+) (peergen.ShareTrustedKeysResponseObject, error) {
+	return s.pair.ShareTrustedKeys(ctx, req)
+}
+
 func (s server) ObserveRepositoryDownloads(ctx context.Context, req peergen.ObserveRepositoryDownloadsRequestObject) (peergen.ObserveRepositoryDownloadsResponseObject, error) {
 	if s.cleanup.Cleanup == nil {
 		return s.UnimplementedStrict.ObserveRepositoryDownloads(ctx, req)
@@ -134,7 +140,7 @@ func newNode(t *testing.T, observers ...peeradapter.CleanupReceiver) *instanceNo
 	}
 	peergen.HandlerWithOptions(
 		peergen.NewStrictHandlerWithOptions(server{
-			pair:    peeradapter.PairServer{Pairing: n.svc, Keys: n.svc},
+			pair:    peeradapter.PairServer{Pairing: n.svc, Keys: n.svc, TrustedKeys: n.svc},
 			status:  peeradapter.StatusServer{Status: n.svc, Version: "1.2.3"},
 			cleanup: peeradapter.RepositoryServer{Cleanup: observer},
 		}, nil, opts),

@@ -22644,20 +22644,31 @@
     "route": "POST /distribution/api/v1/keys/pgp/propagate",
     "spec": "distribution.openapi.yaml",
     "operation_id": "uploadAndPropagateGpgSigningKeysForDistribution",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Sends one key (`alias`) or every key (`all=true`) to every edge peer, which adds it to the keys it trusts for verifying signatures. Only public parts leave this instance.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
+    "handler": "internal/releases/adapters/http/keys.go: DistributionAPI.UploadAndPropagateGpgSigningKeysForDistribution",
+    "direct_calls": [
+      "distributiongen.UploadAndPropagateGpgSigningKeysForDistribution200JSONResponse",
+      "httpkit.Deref",
+      "s.keys",
+      "svc.Propagate"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.report.details[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26212,6 +26223,28 @@
     "review_family": "content-and-configuration",
     "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
     "retry": "natural on header:Signature-Input: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "PUT /artifactweave/peer/v1/trusted-keys",
+    "spec": "peer.openapi.yaml",
+    "operation_id": "shareTrustedKeys",
+    "state": "partial: handwritten override of generated operation",
+    "contract": "Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, \"Trusted keys\"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.",
+    "handler": "internal/app/router.go: handwritten routes precede generated handlers",
+    "review_family": "content-and-configuration",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on body:/keys: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "pagination_execution": "not a collection",
     "evidence": [

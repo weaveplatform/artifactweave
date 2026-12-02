@@ -416,6 +416,12 @@ type ShareTokenKeysRequest struct {
 	TokenKeys TokenKeys `json:"token_keys"`
 }
 
+// ShareTrustedKeysRequest Public keys the calling instance signs release bundles with, which the receiver adds to the keys it trusts for verifying bundle signatures. Version 1.2. It never carries a private key or a passphrase.
+type ShareTrustedKeysRequest struct {
+	// Keys Required within this object. One to 64 keys with distinct aliases.
+	Keys []TrustedPublicKey `json:"keys"`
+}
+
 // SnapshotEntry The current state of one item on the stream. Version 1.0; a later minor version may add fields, which the receiver ignores.
 type SnapshotEntry struct {
 	// Blob Optional within this object. The item's content, absent on a tombstone and on a folder.
@@ -469,6 +475,15 @@ type TokenKey struct {
 
 // TokenKeys The sending instance's current and still-valid retired public token keys, at most 64. Since 1.1.
 type TokenKeys = []TokenKey
+
+// TrustedPublicKey One public key and the alias the receiver stores it under. Version 1.2.
+type TrustedPublicKey struct {
+	// Alias Required within this object. The alias of the key on the calling instance.
+	Alias string `json:"alias"`
+
+	// PublicKey Required within this object. The armoured OpenPGP public key.
+	PublicKey string `json:"public_key"`
+}
 
 // UseCase A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming instance and accepts none from it; since 1.1, `access-federation` for Access Federation, whose pairing exchanges both instances' public token keys, and `platform-federation` for platform federation followers; since 1.2, `distribution` for release bundle distribution, whose pairing and status reads carry each instance's DistributionSite. Later minor versions add use cases.
 type UseCase string
@@ -752,6 +767,24 @@ type ShareTokenKeysParams struct {
 	ContentDigest PeerContentDigest `json:"Content-Digest"`
 }
 
+// ShareTrustedKeysParams defines parameters for ShareTrustedKeys.
+type ShareTrustedKeysParams struct {
+	// ArtifactweavePeerProtocol Required header parameter. The protocol version the sender speaks, as `<major>.<minor>`, for example `1.0`. A major version other than 1 answers 400 and is recorded on the sender's peer record. The answer carries the receiver's version in the same header.
+	ArtifactweavePeerProtocol PeerProtocol `json:"Artifactweave-Peer-Protocol"`
+
+	// Date Required header parameter. The time the sender signed the request, as an HTTP date (RFC 9110, section 5.6.7), covered by the signature. More than five minutes from the receiver's clock answers 401.
+	Date PeerDate `json:"Date"`
+
+	// Signature Required header parameter. The Ed25519 signature (RFC 9421) named in `Signature-Input`, for example `sig1=:<base64>:`. One that does not verify with the key recorded for its `keyid` answers 401.
+	Signature PeerSignature `json:"Signature"`
+
+	// SignatureInput Required header parameter. The signature's covered components and parameters (RFC 9421), for example `sig1=("@method" "@target-uri" "date" "content-digest");created=1700000000;keyid="jfrt@<uuid>";alg="ed25519";nonce="<random>"`. `keyid` is the sender's instance id; `content-digest` is covered exactly when the request has a body. A `nonce` the receiver has accepted within the last five minutes answers 401.
+	SignatureInput PeerSignatureInput `json:"Signature-Input"`
+
+	// ContentDigest Required header parameter. The SHA-256 digest of the request body (RFC 9530), for example `sha-256=:<base64>:`, covered by the signature. A digest that does not match the body answers 401.
+	ContentDigest PeerContentDigest `json:"Content-Digest"`
+}
+
 // RedeemPairingJSONRequestBody defines body for RedeemPairing for application/json ContentType.
 type RedeemPairingJSONRequestBody = PairRequest
 
@@ -772,6 +805,9 @@ type RequestResyncJSONRequestBody = ResyncRequest
 
 // ShareTokenKeysJSONRequestBody defines body for ShareTokenKeys for application/json ContentType.
 type ShareTokenKeysJSONRequestBody = ShareTokenKeysRequest
+
+// ShareTrustedKeysJSONRequestBody defines body for ShareTrustedKeys for application/json ContentType.
+type ShareTrustedKeysJSONRequestBody = ShareTrustedKeysRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1014,6 +1050,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
 	ShareTokenKeys(ctx context.Context, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareTrustedKeysWithBody Share trusted keys
+	//
+	// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+	ShareTrustedKeysWithBody(ctx context.Context, params *ShareTrustedKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareTrustedKeys Share trusted keys
+	//
+	// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+	ShareTrustedKeys(ctx context.Context, params *ShareTrustedKeysParams, body ShareTrustedKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetBlob Fetch a blob
@@ -1374,6 +1428,44 @@ func (c *Client) ShareTokenKeysWithBody(ctx context.Context, params *ShareTokenK
 // Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
 func (c *Client) ShareTokenKeys(ctx context.Context, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewShareTokenKeysRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareTrustedKeysWithBody Share trusted keys
+//
+// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+func (c *Client) ShareTrustedKeysWithBody(ctx context.Context, params *ShareTrustedKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareTrustedKeysRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareTrustedKeys Share trusted keys
+//
+// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+func (c *Client) ShareTrustedKeys(ctx context.Context, params *ShareTrustedKeysParams, body ShareTrustedKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareTrustedKeysRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2636,6 +2728,95 @@ func NewShareTokenKeysRequestWithBody(server string, params *ShareTokenKeysParam
 	return req, nil
 }
 
+// NewShareTrustedKeysRequest calls the generic ShareTrustedKeys builder with application/json body
+func NewShareTrustedKeysRequest(server string, params *ShareTrustedKeysParams, body ShareTrustedKeysJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewShareTrustedKeysRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewShareTrustedKeysRequestWithBody constructs an http.Request for the ShareTrustedKeys method, with any body, and a specified content type
+func NewShareTrustedKeysRequestWithBody(server string, params *ShareTrustedKeysParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/trusted-keys")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Artifactweave-Peer-Protocol", params.ArtifactweavePeerProtocol, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Artifactweave-Peer-Protocol", headerParam0)
+
+		var headerParam1 string
+
+		headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Date", params.Date, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Date", headerParam1)
+
+		var headerParam2 string
+
+		headerParam2, err = runtime.StyleParamWithOptions("simple", false, "Signature", params.Signature, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Signature", headerParam2)
+
+		var headerParam3 string
+
+		headerParam3, err = runtime.StyleParamWithOptions("simple", false, "Signature-Input", params.SignatureInput, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Signature-Input", headerParam3)
+
+		var headerParam4 string
+
+		headerParam4, err = runtime.StyleParamWithOptions("simple", false, "Content-Digest", params.ContentDigest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Content-Digest", headerParam4)
+
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2859,6 +3040,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /token-keys (the `ShareTokenKeys` operationId).
 	ShareTokenKeysWithResponse(ctx context.Context, params *ShareTokenKeysParams, body ShareTokenKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareTokenKeysResponse, error)
+
+	// ShareTrustedKeysWithBodyWithResponse Share trusted keys
+	//
+	// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+	ShareTrustedKeysWithBodyWithResponse(ctx context.Context, params *ShareTrustedKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareTrustedKeysResponse, error)
+
+	// ShareTrustedKeysWithResponse Share trusted keys
+	//
+	// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+	ShareTrustedKeysWithResponse(ctx context.Context, params *ShareTrustedKeysParams, body ShareTrustedKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareTrustedKeysResponse, error)
 }
 
 // GetBlobResponse429Headers the declared response headers of an HTTP 429 response for GetBlob
@@ -4209,6 +4408,107 @@ func (r ShareTokenKeysResponse) ContentType() string {
 	return ""
 }
 
+// ShareTrustedKeysResponse429Headers the declared response headers of an HTTP 429 response for ShareTrustedKeys
+type ShareTrustedKeysResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// ShareTrustedKeysResponse503Headers the declared response headers of an HTTP 503 response for ShareTrustedKeys
+type ShareTrustedKeysResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type ShareTrustedKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *PeerUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *PeerInternalError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ShareTrustedKeysResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ShareTrustedKeysResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ShareTrustedKeysResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ShareTrustedKeysResponse) GetJSON401() *PeerUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ShareTrustedKeysResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ShareTrustedKeysResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ShareTrustedKeysResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ShareTrustedKeysResponse) GetJSON500() *PeerInternalError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ShareTrustedKeysResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ShareTrustedKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ShareTrustedKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ShareTrustedKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ShareTrustedKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetBlobWithResponse Fetch a blob
 //
 // Returns content this instance holds, for a peer applying an event or a snapshot entry that refers to it. Only content that a stream the caller holds a use case for refers to is served.
@@ -4507,6 +4807,36 @@ func (c *ClientWithResponses) ShareTokenKeysWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseShareTokenKeysResponse(rsp)
+}
+
+// ShareTrustedKeysWithBodyWithResponse Share trusted keys
+//
+// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+func (c *ClientWithResponses) ShareTrustedKeysWithBodyWithResponse(ctx context.Context, params *ShareTrustedKeysParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareTrustedKeysResponse, error) {
+	rsp, err := c.ShareTrustedKeysWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareTrustedKeysResponse(rsp)
+}
+
+// ShareTrustedKeysWithResponse Share trusted keys
+//
+// Adds the calling instance's public bundle signing keys to the keys this instance trusts for verifying release bundle signatures (decision 0023, "Trusted keys"), each under its alias. The caller must hold `distribution` with this instance. A key already trusted under its alias with the same fingerprint is kept, so a repeat changes nothing. The keys are added together or not at all. Since 1.2.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /trusted-keys (the `ShareTrustedKeys` operationId).
+func (c *ClientWithResponses) ShareTrustedKeysWithResponse(ctx context.Context, params *ShareTrustedKeysParams, body ShareTrustedKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareTrustedKeysResponse, error) {
+	rsp, err := c.ShareTrustedKeys(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareTrustedKeysResponse(rsp)
 }
 
 // ParseGetBlobResponse parses an HTTP response from a GetBlobWithResponse call
@@ -6076,6 +6406,128 @@ func ParseShareTokenKeysResponse(rsp *http.Response) (*ShareTokenKeysResponse, e
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers ShareTokenKeysResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseShareTrustedKeysResponse parses an HTTP response from a ShareTrustedKeysWithResponse call
+func ParseShareTrustedKeysResponse(rsp *http.Response) (*ShareTrustedKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ShareTrustedKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest PeerUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest PeerInternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ShareTrustedKeysResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ShareTrustedKeysResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

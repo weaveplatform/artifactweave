@@ -1748,7 +1748,7 @@ func pairingAPIs(cfg RouterConfig) (federationhttp.ServiceTrustAPI, federationpe
 	if cfg.Federation != nil {
 		if svc, err := cfg.Federation.Pairing(cfg.PeerRemote); err == nil {
 			serviceTrust.Pairing, serviceTrust.Authorize = svc, svc.Authorize
-			pairServer.Pairing, pairServer.Keys = svc, svc
+			pairServer.Pairing, pairServer.Keys, pairServer.TrustedKeys = svc, svc, svc
 			statusServer = federationpeer.StatusServer{Status: svc, Version: buildinfo.Version()}
 		}
 	}
@@ -1793,6 +1793,19 @@ func (s peerService) ShareTokenKeys(
 		return s.UnimplementedStrict.ShareTokenKeys(ctx, req) //nolint:wrapcheck // the generated 501
 	}
 	return s.pair.ShareTokenKeys(ctx, req) //nolint:wrapcheck // as RedeemPairing
+}
+
+// ShareTrustedKeys adds a distribution peer's public bundle signing keys
+// to the trusted keys (KEY-04); without a pairing service it keeps the 501
+// stub.
+func (s peerService) ShareTrustedKeys(
+	ctx context.Context,
+	req peergen.ShareTrustedKeysRequestObject,
+) (peergen.ShareTrustedKeysResponseObject, error) {
+	if s.pair.TrustedKeys == nil {
+		return s.UnimplementedStrict.ShareTrustedKeys(ctx, req) //nolint:wrapcheck // the generated 501
+	}
+	return s.pair.ShareTrustedKeys(ctx, req) //nolint:wrapcheck // as RedeemPairing
 }
 
 // PutRepositoryConfiguration applies a member's federated repository

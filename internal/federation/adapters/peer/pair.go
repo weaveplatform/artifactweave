@@ -36,6 +36,8 @@ type PairServer struct {
 	FederatedBase func(ctx context.Context) (string, error)
 	// Keys receives PUT /token-keys; nil answers it 500.
 	Keys KeyService
+	// TrustedKeys receives PUT /trusted-keys; nil answers it 500.
+	TrustedKeys TrustedKeyService
 }
 
 const notSigned = "The request is not signed by the instance it names"

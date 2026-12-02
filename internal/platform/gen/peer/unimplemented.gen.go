@@ -65,3 +65,7 @@ func (UnimplementedStrict) GetSnapshot(context.Context, GetSnapshotRequestObject
 func (UnimplementedStrict) ShareTokenKeys(context.Context, ShareTokenKeysRequestObject) (ShareTokenKeysResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }
+
+func (UnimplementedStrict) ShareTrustedKeys(context.Context, ShareTrustedKeysRequestObject) (ShareTrustedKeysResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}

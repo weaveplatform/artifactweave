@@ -61,6 +61,23 @@ func (s DistributionAPI) SetGpgSigningKey(
 	return distributiongen.SetGpgSigningKey200JSONResponse(reportOf(report)), nil
 }
 
+// UploadAndPropagateGpgSigningKeysForDistribution pushes the key with
+// alias, or every key with all=true, to every edge and answers the
+// propagation report (KEY-04). Only public halves leave this instance.
+func (s DistributionAPI) UploadAndPropagateGpgSigningKeysForDistribution(
+	ctx context.Context, req distributiongen.UploadAndPropagateGpgSigningKeysForDistributionRequestObject,
+) (distributiongen.UploadAndPropagateGpgSigningKeysForDistributionResponseObject, error) {
+	svc, err := s.keys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	report, err := svc.Propagate(ctx, httpkit.Deref(req.Params.Alias), httpkit.Deref(req.Params.All))
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	return distributiongen.UploadAndPropagateGpgSigningKeysForDistribution200JSONResponse(reportOf(report)), nil
+}
+
 // uploadOf is the service's view of an upload body; bundlesigning.Upload chooses
 // between the two forms.
 func uploadOf(b distributiongen.GpgKeyUpload) bundlesigning.Upload {
