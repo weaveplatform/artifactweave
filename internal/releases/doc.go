@@ -12,8 +12,9 @@
 // and the instance settings), the access module's API, the artifacts
 // module's BundleQueries (without which the version operations answer 501),
 // the access module's BundleSigningKeys (without which the keys/pgp
-// operations answer 501) and TrustedKeys, the instance's jfrt@<uuid>
-// identity and a logger. New refuses only a nil store and does
+// operations answer 501) and TrustedKeys, the artifacts module's
+// Repositories and BundleItems and the work queue (without which a sign
+// answers 501), the instance's jfrt@<uuid> identity and a logger. New refuses only a nil store and does
 // no I/O.
 //
 // # Outputs
@@ -28,6 +29,8 @@
 //   - Keys: the bundle signing key service (core/signing), which also signs
 //     manifests, and Verifier, the trusted keys a received signature is
 //     checked against.
+//   - RegisterWork: the handler that stores a signed version
+//     (core/bundlev1's Storer), registered on the runtime's queue.
 //
 // The module's layers are its subpackages: api, core/bundlev1,
 // core/distribution and core/signing (P15), core/bundlev2 and core/lifecycle
@@ -56,7 +59,7 @@
 // P15: the module is assembled and serves the Distribution system operations
 // (RB-01), the release bundle v1 versions (RB-03), the Distribution
 // permissions and tokens (RB-09) and the signing keys with manifest signing
-// and verification (KEY-03). The sign operation and distribution are
-// implemented by later P15 tickets; release bundles v2 and lifecycle by
-// P24.
+// and verification (KEY-03), and signing and storing versions (RB-05).
+// Distribution is implemented by later P15 tickets; release bundles v2 and
+// lifecycle by P24.
 package releases

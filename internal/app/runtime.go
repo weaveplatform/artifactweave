@@ -260,7 +260,9 @@ func OpenRuntime(
 	if err := mods.events.RegisterWork(ctx); err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
-	if err := mods.retention.RegisterWork(queue); err != nil {
+	// Release bundle signing enqueues the copy of a signed version into its
+	// storing repository; its kind must be known before Run leases.
+	if err := registerWork(queue, mods.retention.RegisterWork, mods.releases.RegisterWork); err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
 	scheduler := &schedule.Service{Store: st}
@@ -426,4 +428,15 @@ func startConfiguration(ctx context.Context, cfg config.Config, st *appsql.Store
 		}
 	}
 	return applyBootstrap(ctx, cfg, st, logs.Logger("artifactweave"))
+}
+
+// registerWork registers each module's work handlers on queue, stopping at
+// the first refusal.
+func registerWork(queue *work.Queue, register ...func(*work.Queue) error) error {
+	for _, r := range register {
+		if err := r(queue); err != nil {
+			return err
+		}
+	}
+	return nil
 }

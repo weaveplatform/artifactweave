@@ -9,6 +9,8 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // nothingStore is a Store whose every call panics, because its embedded
@@ -86,6 +88,56 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 		t.Fatal("verifier is not access's trusted keys")
 	}
 }
+
+// queueStore is a work.Store that is never asked for anything here:
+// constructing a queue and registering a handler do no I/O.
+type queueStore struct{ work.Store }
+
+func (queueStore) WorkQueue() work.WorkQueue { return nil }
+
+// TestUnitModuleSigning: the version service signs only with the keys,
+// the repositories and the queue; RegisterWork needs a queue and
+// BundleItems, and registers the store kind once.
+func TestUnitModuleSigning(t *testing.T) {
+	m, err := New(Deps{Store: nothingStore{}, BundleQueries: noQueries{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := m.HTTP(); d.Bundles.CanSign() {
+		t.Fatal("versions sign without keys, repositories and a queue")
+	}
+	if err := m.RegisterWork(nil); !errors.Is(err, kernel.ErrStore) {
+		t.Fatalf("RegisterWork without a queue = %v", err)
+	}
+	queue, err := work.New(queueStore{}, work.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(queue); !errors.Is(err, kernel.ErrStore) {
+		t.Fatalf("RegisterWork without BundleItems = %v", err)
+	}
+	access := accesstest.New(t).API()
+	m, err = New(Deps{
+		Store: nothingStore{}, BundleQueries: noQueries{}, BundleKeys: access.BundleSigningKeys,
+		Repositories: noRepositories{}, BundleItems: noItems{}, Work: queue,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := m.HTTP(); !d.Bundles.CanSign() {
+		t.Fatal("versions cannot sign")
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RegisterWork(queue); !errors.Is(err, work.ErrDuplicateHandler) {
+		t.Fatalf("second RegisterWork = %v", err)
+	}
+}
+
+type noRepositories struct{ artifactsapi.Repositories }
+
+type noItems struct{ artifactsapi.BundleItems }
 
 type noQueries struct{}
 

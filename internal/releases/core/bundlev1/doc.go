@@ -26,9 +26,18 @@
 //     turn resolved items into the frozen artifact list sorted by target
 //     path. Mapping inputs are anchored regular expressions (RE2) and
 //     outputs expand $n Java-style; excluded property patterns are globs.
+//   - Service.Sign, and Create or Update with Content.Sign: the version
+//     signed with the default bundle signing key (Keys), recorded SIGNED
+//     with a StoreKind work item (Work) in one transaction that re-reads
+//     it under a lock; ErrNoSigningKey without a key, ErrChanged when the
+//     version changed while it was signed. The storing repository must be
+//     a local or federated releasebundles one (Repositories).
+//   - Storer, StoreKind's handler: the artifacts copied by SHA-256 to
+//     <storing repository>/StoreKey/<target path> in transactions of
+//     Batch, then ManifestFile and JWSFile and the STORED state in a last
+//     one. Content collected since the version froze parks the item.
 //
-// Planned: signing and the stored manifest (RB-05), storage in a
-// releasebundles repository and retention (plan P15).
+// Planned: retention (plan P15).
 //
 // # References
 //
@@ -47,7 +56,15 @@
 //
 // # Status
 //
-// P15: the version operations (RB-03). Signing, the signed forms and
-// storage in a releasebundles repository are implemented by later P15
-// tickets.
+// P15: the version operations (RB-03), signing and storage in a
+// releasebundles repository (RB-05). Retention is implemented by a later
+// P15 ticket.
+//
+// # Testing
+//
+// Unit tests over the module's in-memory store, with fake repositories,
+// items and a recording queue; sign_test.go verifies the OpenPGP
+// signature and the JWS against the key's public half. internal/app's
+// TestAccReleaseBundleSigningOverStores runs the work item on SQLite and
+// PostgreSQL.
 package bundlev1

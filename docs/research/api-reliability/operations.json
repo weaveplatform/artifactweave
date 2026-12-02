@@ -12642,14 +12642,12 @@
     "contract": "Returns a version's details and artifact list. With `format=jws` or `format=jose` the signed manifest is returned instead, as the compact JWS string or the JOSE JSON serialisation, which is what edges verify; those formats need a signed version.",
     "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.GetReleaseBundleV1VersionDetails",
     "direct_calls": [
-      "apierror.New",
       "distributiongen.GetReleaseBundleV1VersionDetails200JSONResponse",
       "distributiongen.GetReleaseBundleV1VersionDetailsParamsFormat",
       "format.Valid",
       "httpkit.BadRequestf",
       "s.bundles",
-      "svc.Get",
-      "v.Bundle.State.Editable"
+      "svc.Get"
     ],
     "review_family": "release-bundle-versions",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
@@ -15105,6 +15103,7 @@
     "contract": "Answers with the sha256 of the version's signed manifest in the X-Checksum-Sha256 header and no body. Edges and clients use it to compare versions without downloading them.",
     "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.GetReleaseBundleV1VersionSha256",
     "direct_calls": [
+      "httpkit.PtrTo",
       "s.bundles",
       "svc.Get",
       "v.Bundle.State.Editable"
@@ -22577,7 +22576,7 @@
     "direct_calls": [
       "distributiongen.CreateReleaseBundleV1Version200JSONResponse",
       "httpkit.Deref",
-      "s.bundles",
+      "s.versionService",
       "svc.Create"
     ],
     "review_family": "release-bundle-versions",
@@ -22603,20 +22602,29 @@
     "route": "POST /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/sign",
     "spec": "distribution.openapi.yaml",
     "operation_id": "signReleaseBundleV1Version",
-    "state": "stub: 501",
-    "contract": "Signs an OPEN version with the default GPG key, or with the key whose passphrase is sent in X-GPG-PASSPHRASE, producing a JWS over the manifest, and records the manifest in the storing repository. A version must be signed before it can be distributed or exported and is immutable afterwards. Signing an already signed version is rejected with 400.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:release_bundle_name, path:release_bundle_version",
+    "state": "implemented",
+    "contract": "Signs an OPEN version with the default GPG key, unlocked by the passphrase sent in X-GPG-PASSPHRASE or else the stored one, producing a detached signature and a JWS over the manifest, and answers SIGNED with the manifest's SHA-256. A version must be signed before it can be distributed or exported and is immutable afterwards. The signed manifest and a copy of every artifact are then recorded in the storing repository under \u003cname\u003e/\u003cversion\u003e/ in the background, after which the version reads STORED. Signing an already signed version is rejected with 400.",
+    "handler": "internal/releases/adapters/http/sign.go: DistributionAPI.SignReleaseBundleV1Version",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.signer",
+      "svc.Sign"
+    ],
+    "review_family": "release-bundle-signing",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:release_bundle_name, path:release_bundle_version: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.artifacts[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/sign.go",
+      "internal/releases/core/bundlev1/sign.go",
+      "internal/releases/core/bundlev1/store.go",
+      "internal/app/release_bundle_signing_test.go: TestAccReleaseBundleSigningOverStores",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26144,7 +26152,7 @@
       "distributiongen.ReleaseBundleCreationReleaseNotesSyntax",
       "httpkit.Deref",
       "httpkit.PtrTo",
-      "s.bundles",
+      "s.versionService",
       "svc.Update"
     ],
     "review_family": "release-bundle-versions",

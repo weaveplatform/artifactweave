@@ -50,6 +50,10 @@ type BundleStore interface {
 	Create(ctx context.Context, b model.ReleaseBundle, artifacts []model.BundleArtifact) error
 	// Get returns one bundle version.
 	Get(ctx context.Context, name, version string) (model.ReleaseBundle, error)
+	// GetForUpdate is Get that, inside a transaction, also locks the
+	// version until it ends, so that a change decided on its state (an
+	// update of an OPEN version, signing) cannot interleave with another.
+	GetForUpdate(ctx context.Context, name, version string) (model.ReleaseBundle, error)
 	// Update replaces the bundle's record; its artifacts are unchanged.
 	Update(ctx context.Context, b model.ReleaseBundle) error
 	// ReplaceArtifacts replaces the artifact list of an open bundle;

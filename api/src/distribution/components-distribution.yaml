@@ -1192,10 +1192,12 @@ components:
           type: object
         state:
           description: Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version
-            is immutable and can be distributed or exported.
+            is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the
+            artifacts and the signed manifest are copied into the storing repository.
           enum:
           - OPEN
           - SIGNED
+          - STORED
           type: string
         status:
           description: Optional within this object. The version state; always the same value as state.
@@ -1203,7 +1205,8 @@ components:
           x-unverified: true
         storing_repository:
           description: Optional within this object. Release bundles repository that records the signed manifest,
-            as the create body named it; absent for the instance default.
+            as the create body named it; absent for the instance default until the version is signed, which records
+            the repository it chose.
           type: string
           x-unverified: true
         version:

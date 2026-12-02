@@ -41,14 +41,6 @@ func (s DistributionAPI) bundles(ctx context.Context) (*bundlev1.Service, error)
 	return s.Bundles, nil
 }
 
-// signing reports whether a create or update asks for the version to be
-// signed in the same call: sign_immediately, or a passphrase, which the
-// spec says signs too. Signing is RB-05's, and until it lands such a
-// request answers 501 rather than storing an unsigned version.
-func signing(sign *bool, passphrase *string) bool {
-	return httpkit.Deref(sign) || httpkit.Deref(passphrase) != ""
-}
-
 // contentOf is the service's view of a create or update body.
 func contentOf(body distributiongen.ReleaseBundleCreation) (bundlev1.Content, error) {
 	c := bundlev1.Content{
@@ -134,24 +126,36 @@ func versionBody(v bundlev1.Version) distributiongen.ReleaseBundleV1Version {
 	return out
 }
 
+// versionService is the version service for a create or update, which
+// must be able to sign when sign asks for it: 501 otherwise.
+func (s DistributionAPI) versionService(ctx context.Context, sign bool) (*bundlev1.Service, error) {
+	if sign {
+		return s.signer(ctx)
+	}
+	return s.bundles(ctx)
+}
+
 // CreateReleaseBundleV1Version creates a version, 201, or returns the one
-// a dry run would create, 200: the only answers jf ds rbc accepts.
+// a dry run would create, 200: the only answers jf ds rbc accepts. With
+// sign_immediately or a passphrase the version is stored signed, and the
+// 201 carries the manifest's SHA-256 in X-Checksum-Sha256, which jf ds rbc
+// --sign reads ([S] jfrog-client-go distribution/services/create.go:72); a
+// dry run signs nothing and sends no digest.
 func (s DistributionAPI) CreateReleaseBundleV1Version(
 	ctx context.Context,
 	req distributiongen.CreateReleaseBundleV1VersionRequestObject,
 ) (distributiongen.CreateReleaseBundleV1VersionResponseObject, error) {
-	svc, err := s.bundles(ctx)
+	body := httpkit.Deref(req.Body)
+	sign := signing(body.SignImmediately, req.Params.XGPGPASSPHRASE)
+	svc, err := s.versionService(ctx, sign && !httpkit.Deref(body.DryRun))
 	if err != nil {
 		return nil, err
-	}
-	body := httpkit.Deref(req.Body)
-	if signing(body.SignImmediately, req.Params.XGPGPASSPHRASE) {
-		return nil, apierror.ErrNotImplemented
 	}
 	c, err := contentOf(body)
 	if err != nil {
 		return nil, err
 	}
+	c.Sign, c.Passphrase = sign, httpkit.Deref(req.Params.XGPGPASSPHRASE)
 	v, err := svc.Create(ctx, body.Name, body.Version, httpkit.Deref(req.Params.Project), c)
 	if err != nil {
 		return nil, apiError(ctx, err)
@@ -159,22 +163,24 @@ func (s DistributionAPI) CreateReleaseBundleV1Version(
 	if c.DryRun {
 		return distributiongen.CreateReleaseBundleV1Version200JSONResponse(versionBody(v)), nil
 	}
-	return distributiongen.CreateReleaseBundleV1Version201JSONResponse{Body: versionBody(v)}, nil
+	return distributiongen.CreateReleaseBundleV1Version201JSONResponse{
+		Body:    versionBody(v),
+		Headers: distributiongen.CreateReleaseBundleV1Version201ResponseHeaders{XChecksumSha256: digestOf(v, sign)},
+	}, nil
 }
 
 // UpdateReleaseBundleV1Version replaces an OPEN version's content, 200; a
-// signed one answers 400.
+// signed one answers 400. With sign_immediately or a passphrase it is
+// signed in the same transaction and the 200 carries X-Checksum-Sha256.
 func (s DistributionAPI) UpdateReleaseBundleV1Version(
 	ctx context.Context,
 	req distributiongen.UpdateReleaseBundleV1VersionRequestObject,
 ) (distributiongen.UpdateReleaseBundleV1VersionResponseObject, error) {
-	svc, err := s.bundles(ctx)
+	u := httpkit.Deref(req.Body)
+	sign := signing(u.SignImmediately, req.Params.XGPGPASSPHRASE)
+	svc, err := s.versionService(ctx, sign && !httpkit.Deref(u.DryRun))
 	if err != nil {
 		return nil, err
-	}
-	u := httpkit.Deref(req.Body)
-	if signing(u.SignImmediately, req.Params.XGPGPASSPHRASE) {
-		return nil, apierror.ErrNotImplemented
 	}
 	// The update body is the create body without name and version; its
 	// spec has the same type, its release notes a syntax type of their own.
@@ -194,16 +200,19 @@ func (s DistributionAPI) UpdateReleaseBundleV1Version(
 	if err != nil {
 		return nil, err
 	}
+	c.Sign, c.Passphrase = sign, httpkit.Deref(req.Params.XGPGPASSPHRASE)
 	v, err := svc.Update(ctx, req.ReleaseBundleName, req.ReleaseBundleVersion, c)
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
-	return distributiongen.UpdateReleaseBundleV1Version200JSONResponse{Body: versionBody(v)}, nil
+	return distributiongen.UpdateReleaseBundleV1Version200JSONResponse{
+		Body:    versionBody(v),
+		Headers: distributiongen.UpdateReleaseBundleV1Version200ResponseHeaders{XChecksumSha256: digestOf(v, sign && !c.DryRun)},
+	}, nil
 }
 
-// GetReleaseBundleV1VersionDetails answers a version. Its signed forms need
-// a signed version: an OPEN one answers 404, and a signed one 501 until
-// RB-05 serves them.
+// GetReleaseBundleV1VersionDetails answers a version, or with format jws or
+// jose a signed version's JWS (signedForm); an OPEN one has none, 404.
 func (s DistributionAPI) GetReleaseBundleV1VersionDetails(
 	ctx context.Context,
 	req distributiongen.GetReleaseBundleV1VersionDetailsRequestObject,
@@ -223,18 +232,15 @@ func (s DistributionAPI) GetReleaseBundleV1VersionDetails(
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
-	if format != "json" {
-		if v.Bundle.State.Editable() {
-			return nil, apierror.New(http.StatusNotFound, "The release bundle version is not signed")
-		}
-		return nil, apierror.ErrNotImplemented
+	if format != distributiongen.Json {
+		return signedForm(v, format)
 	}
 	return distributiongen.GetReleaseBundleV1VersionDetails200JSONResponse(versionBody(v)), nil
 }
 
-// GetReleaseBundleV1VersionSha256 answers HEAD: 404 for an unknown or OPEN
-// version, which has no signed manifest, and 501 for a signed one until
-// RB-05 sends its digest.
+// GetReleaseBundleV1VersionSha256 answers HEAD: the signed manifest's
+// SHA-256 in X-Checksum-Sha256 for a signed or stored version, 404 for an
+// unknown or OPEN one, which has no signed manifest.
 func (s DistributionAPI) GetReleaseBundleV1VersionSha256(
 	ctx context.Context,
 	req distributiongen.GetReleaseBundleV1VersionSha256RequestObject,
@@ -247,10 +253,14 @@ func (s DistributionAPI) GetReleaseBundleV1VersionSha256(
 	if err != nil {
 		return nil, apiError(ctx, err)
 	}
-	if v.Bundle.State.Editable() {
+	if v.Bundle.State.Editable() || v.Bundle.ManifestSHA256 == "" {
 		return distributiongen.GetReleaseBundleV1VersionSha256404Response{}, nil
 	}
-	return nil, apierror.ErrNotImplemented
+	return distributiongen.GetReleaseBundleV1VersionSha256200Response{
+		Headers: distributiongen.GetReleaseBundleV1VersionSha256200ResponseHeaders{
+			XChecksumSha256: httpkit.PtrTo(v.Bundle.ManifestSHA256),
+		},
+	}, nil
 }
 
 // GetLatestReleaseBundleV1Version answers the name's newest version.

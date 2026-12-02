@@ -63,3 +63,42 @@ Feature: Release bundle v1 versions
     Then the response status is 404
     When I GET "/artifactory/rb-local/app/a.jar" as admin
     Then the response status is 200
+
+  # jf ds rbs posts .../sign and needs 200 with X-Checksum-Sha256, which
+  # --detailed-summary prints; the version is SIGNED at once and STORED
+  # once its work item has copied it into release-bundles (decision 0023).
+  # The stored manifest's SHA-256 is the digest the client printed.
+  Scenario: jf ds rbs signs a version and the server stores it
+    Given I upload a generated GPG signing key "rb-key" locked with passphrase "rb-acc-pass" as admin
+    When I run jf "ds rbc app 1.0 rb-local/app/(*).jar --target prod/{1}.jar --url {platform}/distribution/ --user admin --password {password}"
+    Then the command succeeds
+    When I run jf "ds rbs app 1.0 --passphrase rb-acc-pass --repo release-bundles --detailed-summary --url {platform}/distribution/ --user admin --password {password}"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    And I keep the JSON field "sha256" of the output as "digest"
+    When I HEAD "/distribution/api/v1/release_bundle/app/1.0" as admin
+    Then the response status is 200
+    And the response header "X-Checksum-Sha256" is the kept value "digest"
+    And within 30 seconds the body of GET "/distribution/api/v1/release_bundle/app/1.0" as admin contains "STORED"
+    When I GET "/artifactory/api/storage/release-bundles/app/1.0/release-bundle.json" as admin
+    Then the response status is 200
+    And the JSON field "checksums.sha256" is the kept value "digest"
+    When I GET "/artifactory/release-bundles/app/1.0/prod/a.jar" as admin
+    Then the response status is 200
+    # A signed version is immutable: a second sign and an update fail.
+    When I run jf "ds rbs app 1.0 --passphrase rb-acc-pass --url {platform}/distribution/ --user admin --password {password}"
+    Then the command fails
+    When I run jf "ds rbu app 1.0 rb-local/app/a.jar --url {platform}/distribution/ --user admin --password {password}"
+    Then the command fails
+
+  # jf ds rbc --sign sets sign_immediately and reads the same header.
+  Scenario: jf ds rbc --sign creates a signed version
+    Given I upload a generated GPG signing key "rb-key" locked with passphrase "rb-acc-pass" as admin
+    When I run jf "ds rbc app 2.0 rb-local/app/*.jar --sign --passphrase rb-acc-pass --detailed-summary --url {platform}/distribution/ --user admin --password {password}"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    And I keep the JSON field "sha256" of the output as "digest"
+    When I HEAD "/distribution/api/v1/release_bundle/app/2.0" as admin
+    Then the response status is 200
+    And the response header "X-Checksum-Sha256" is the kept value "digest"
+    And within 30 seconds the body of GET "/distribution/api/v1/release_bundle/app/2.0" as admin contains "STORED"

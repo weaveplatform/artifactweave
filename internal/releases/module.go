@@ -2,11 +2,14 @@ package releases
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
@@ -37,6 +40,13 @@ type Deps struct {
 	// BundleKeys keeps the bundle signing keys. Without it the keys/pgp
 	// operations answer 501.
 	BundleKeys accessapi.BundleSigningKeys
+	// Repositories, BundleItems and Work sign and store versions: the
+	// storing repository's check, the copy into it, and the queue the
+	// store work item joins (RegisterWork registers its handler). Without
+	// Repositories or Work, signing answers 501.
+	Repositories artifactsapi.Repositories
+	BundleItems  artifactsapi.BundleItems
+	Work         *work.Queue
 	// TrustedKeys verifies bundle signatures (signing.Verifier) for an
 	// edge's distribution and an import.
 	TrustedKeys accessapi.TrustedKeys
@@ -87,12 +97,44 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	}
 	dist := &releaseshttp.DistributionAPI{System: system, Security: security}
 	if m.deps.BundleQueries != nil {
-		dist.Bundles = &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
+		dist.Bundles = m.bundles()
 	}
 	if m.deps.BundleKeys != nil {
 		dist.Keys = m.Keys()
 	}
 	return dist, &releaseshttp.ReleaseBundlesAPI{}
+}
+
+// bundles is the version service, able to sign when the module holds the
+// keys, the repositories and the queue.
+func (m *Module) bundles() *bundlev1.Service {
+	svc := &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
+	// Each is set only when present: a nil pointer in an interface field
+	// would pass CanSign and fail on first use.
+	if m.deps.BundleKeys != nil {
+		svc.Keys = m.deps.BundleKeys
+	}
+	if m.deps.Repositories != nil {
+		svc.Repositories = m.deps.Repositories
+	}
+	if m.deps.Work != nil {
+		svc.Work = m.deps.Work
+	}
+	return svc
+}
+
+// RegisterWork registers the handler that stores signed versions
+// (bundlev1.StoreKind) before the application starts the queue. It leases
+// no work and starts no goroutine.
+func (m *Module) RegisterWork(queue *work.Queue) error {
+	if queue == nil || m.deps.BundleItems == nil {
+		return fmt.Errorf("release bundle storing needs a work queue and BundleItems: %w", kernel.ErrStore)
+	}
+	storer := bundlev1.Storer{Store: m.deps.Store, Items: m.deps.BundleItems, Log: m.deps.Log}
+	if err := queue.Handle(bundlev1.StoreKind, storer.Run); err != nil {
+		return fmt.Errorf("register release bundle storing: %w", err)
+	}
+	return nil
 }
 
 // Keys returns the bundle signing key service over Deps.BundleKeys, which
