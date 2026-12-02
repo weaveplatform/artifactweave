@@ -210,6 +210,13 @@ type KeyStore interface {
 	// CreateTrustedKey stores k; kernel.ErrConflict when the kid or alias
 	// exists.
 	CreateTrustedKey(ctx context.Context, k model.TrustedKey) error
+	// EnsureTrustedKey stores k unless a key already holds k.Alias, and
+	// returns the key under the alias with whether it is k, just stored. A
+	// taken alias is not an error: inside a PostgreSQL transaction a unique
+	// violation aborts the whole transaction, so a concurrent writer of the
+	// alias must not make the caller's transaction fail (#2130).
+	// kernel.ErrConflict only when k.Kid is taken; k.Alias must be set.
+	EnsureTrustedKey(ctx context.Context, k model.TrustedKey) (model.TrustedKey, bool, error)
 	// TrustedKey returns the trusted key with kid.
 	TrustedKey(ctx context.Context, kid string) (model.TrustedKey, error)
 	// TrustedKeys returns every trusted key ordered by kid.
