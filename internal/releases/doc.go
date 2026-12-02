@@ -16,7 +16,8 @@
 // keys/pgp operations answer 501) and TrustedKeys, the artifacts module's
 // Repositories and the work queue (without which a sign answers 501, and
 // which with BundleItems an edge needs to receive distributed versions),
-// the DistributionTransport (nil until DIST-04), the instance's jfrt@<uuid>
+// the DistributionTransport (app binds federation's distribution stream
+// transport, DIST-04), the instance's jfrt@<uuid>
 // identity and a logger. New refuses only a nil store and does no I/O.
 //
 // # Outputs

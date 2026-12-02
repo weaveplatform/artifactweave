@@ -68,9 +68,10 @@ type Deps struct {
 	// either, propagation finds no edge and reports FAILURE.
 	DistributionPeers fedapi.DistributionPeers
 	TrustedKeyPush    fedapi.TrustedKeyPush
-	// Transport carries an edge's status entries back to the source;
-	// without it (until DIST-04 binds one) the outcome is recorded and
-	// read through DistributionApplier.Outcome alone.
+	// Transport carries an edge's status entries back to the source: app
+	// binds federation's distribution stream (DIST-04). Without it the
+	// outcome is recorded and read through DistributionApplier.Outcome
+	// alone.
 	Transport releasesapi.DistributionTransport
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.

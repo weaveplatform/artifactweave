@@ -337,6 +337,7 @@ internal/
 │   │   ├── federated/                     member management, conflict rule, lag, replay (P13)
 │   │   ├── replication/                   single push and pull (P11), multi-push and event (P37)
 │   │   ├── accessfed/                     users, groups, permissions over peers (P14)
+│   │   ├── distfed/                       release bundle distribution jobs over peers (P15)
 │   │   ├── topology/                      pfed, grid (P14)
 │   │   └── port/                          ← pkg/store/peers.go (InstanceStore PeerStore FederationStore PlatformStore),
 │   │                                        pkg/store/operations.go (ReplicationStore), pkg/types/{peer,federation,platform,replica}.go

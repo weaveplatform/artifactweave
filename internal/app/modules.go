@@ -72,6 +72,10 @@ type moduleDeps struct {
 	// blobs is the hot tier's blob store.
 	blobs blob.Store
 	work  *work.Queue
+	// transport is the distribution transport the releases module appends
+	// an edge's status entries through, bound once federation's streams
+	// open; nil leaves the module without one.
+	transport *boundTransport
 	// events is the shared local bus. Consumers register during module
 	// assembly; OpenRuntime registers durable cursors before starting Work.
 	events *events.Bus
@@ -160,14 +164,20 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	if err != nil {
 		return modules{}, fmt.Errorf("retention: %w", err)
 	}
-	rel, err := releases.New(releases.Deps{
+	relDeps := releases.Deps{
 		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
 		BundleItems: artifactsAPI.BundleItems, InstanceID: d.instanceID,
 		BundleKeys: accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),
 		Repositories: artifactsAPI.Repositories, Work: d.work,
 		Log: d.logging.Logger("artifactweave.releases"),
-	})
+	}
+	if d.transport != nil {
+		// Only when set: a nil *boundTransport in the interface would pass
+		// the module's nil test and fail every status entry.
+		relDeps.Transport = d.transport
+	}
+	rel, err := releases.New(relDeps)
 	if err != nil {
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}

@@ -108,5 +108,8 @@
 // pairing with token key sharing P14 (AFED-02, #2004); distribution pairing
 // with the edge's report of its role and location, and DistributionPeers,
 // P15 (DIST-01, #2084); the edge's refusals of replication and federation,
-// and EdgeReport at start, P15 (DIST-02, #2094).
+// and EdgeReport at start, P15 (DIST-02, #2094); the distribution stream
+// kind (core/distfed) with its DistributionTransport, registered by
+// OpenStreams over the releases module's applier, with the dispatch
+// priority composed per stream kind, P15 (DIST-04, #2097).
 package federation
