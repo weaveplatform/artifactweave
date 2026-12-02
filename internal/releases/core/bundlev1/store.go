@@ -47,7 +47,10 @@ type Storer struct {
 }
 
 // Run is the StoreKind handler. A version that is gone, OPEN or already
-// STORED needs nothing. An artifact whose content was collected after the
+// STORED needs nothing, nor does a version received from a source
+// (DIST-03): it is SIGNED but this instance never signed it, and an item
+// left for a deleted source version of the same name and version must not
+// copy the received one into a storing repository. An artifact whose content was collected after the
 // version froze its list leaves the version SIGNED and fails the item for
 // good (work.ErrPermanent), naming the artifact; the version is still
 // immutable and signed.
@@ -62,7 +65,7 @@ func (s Storer) Run(ctx context.Context, item work.WorkItem) error {
 		return nil
 	case err != nil:
 		return fmt.Errorf("read release bundle %s/%s: %w", req.Name, req.Version, err)
-	case b.State != model.BundleSigned:
+	case b.State != model.BundleSigned || b.Origin != model.BundleSource:
 		return nil
 	}
 	arts, err := s.Store.Bundles().Artifacts(ctx, req.Name, req.Version)
@@ -86,7 +89,7 @@ func (s Storer) Run(ctx context.Context, item work.WorkItem) error {
 				return errGone
 			case err != nil:
 				return fmt.Errorf("read release bundle %s/%s: %w", b.Name, b.Version, err)
-			case cur.State != model.BundleSigned:
+			case cur.State != model.BundleSigned || cur.Origin != model.BundleSource:
 				return errGone
 			}
 			for _, a := range chunk {
@@ -109,7 +112,7 @@ func (s Storer) Run(ctx context.Context, item work.WorkItem) error {
 			return nil
 		case err != nil:
 			return fmt.Errorf("read release bundle %s/%s: %w", b.Name, b.Version, err)
-		case cur.State != model.BundleSigned:
+		case cur.State != model.BundleSigned || cur.Origin != model.BundleSource:
 			return nil
 		}
 		for _, f := range []struct {

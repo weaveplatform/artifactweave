@@ -13,8 +13,15 @@
 //
 // # Outputs
 //
-//   - API, the struct of contracts releases.Module.API returns. It holds
-//     none yet; each P15 ticket that needs a contract adds it here.
+//   - API, the struct of contracts releases.Module.API returns. Each P15
+//     ticket that needs a contract adds it here.
+//   - Distribution (distribution.go): DistributionApplier, the edge's side
+//     of a distribution stream, which the peer engine's applier calls;
+//     DistributionTransport, the source's side (bound by DIST-04);
+//     StatusSink; the stream's Entry with its types and payloads
+//     (ManifestEntry, ArtifactEntry, CompleteEntry, AbortEntry,
+//     StatusEntry), NewEntry and Decode; the job statuses and general
+//     error texts the edge reports.
 //
 // Planned (target layout, line 350): releases.go with the Bundles,
 // Lifecycle and Distribution contracts, and events.go with BundleCreated,
@@ -38,6 +45,7 @@
 //
 // # Status
 //
-// P15: the API struct (RB-01). Its contracts are implemented by later P15
-// tickets and P24.
+// P15: the API struct (RB-01); the distribution stream's contracts and
+// Distribution, an edge's receiver (DIST-03, #2095). Other contracts are
+// implemented by later P15 tickets and P24.
 package api

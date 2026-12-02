@@ -355,6 +355,23 @@ column bundle_keeps.bundle_version text COLLATE "C" NOT NULL
 constraint bundle_keeps.bundle_keeps_bundle_name_bundle_version_fkey FOREIGN KEY (bundle_name, bundle_version) REFERENCES release_bundles(name, version) ON DELETE CASCADE
 constraint bundle_keeps.bundle_keeps_pkey PRIMARY KEY (bundle_name, bundle_version)
 index bundle_keeps.bundle_keeps_pkey CREATE UNIQUE INDEX bundle_keeps_pkey ON bundle_keeps USING btree (bundle_name, bundle_version)
+table bundle_receipts
+column bundle_receipts.origin text COLLATE "C" NOT NULL
+column bundle_receipts.stream text COLLATE "C" NOT NULL
+column bundle_receipts.status text NOT NULL
+column bundle_receipts.tracker_id bigint NOT NULL DEFAULT 0
+column bundle_receipts.bundle_name text NOT NULL DEFAULT ''::text
+column bundle_receipts.bundle_version text NOT NULL DEFAULT ''::text
+column bundle_receipts.general_error text NOT NULL DEFAULT ''::text
+column bundle_receipts.file_errors text
+column bundle_receipts.total_files bigint NOT NULL DEFAULT 0
+column bundle_receipts.total_bytes bigint NOT NULL DEFAULT 0
+column bundle_receipts.distributed_files bigint NOT NULL DEFAULT 0
+column bundle_receipts.distributed_bytes bigint NOT NULL DEFAULT 0
+column bundle_receipts.finished_at bigint
+constraint bundle_receipts.bundle_receipts_pkey PRIMARY KEY (origin, stream)
+constraint bundle_receipts.bundle_receipts_status_check CHECK ((status = ANY (ARRAY['IN_PROGRESS'::text, 'NOT_EXPORTED'::text, 'FAILED'::text, 'COMPLETED'::text])))
+index bundle_receipts.bundle_receipts_pkey CREATE UNIQUE INDEX bundle_receipts_pkey ON bundle_receipts USING btree (origin, stream)
 table bundle_retention_config
 column bundle_retention_config.id integer NOT NULL
 column bundle_retention_config.automatic boolean NOT NULL DEFAULT false
@@ -377,6 +394,41 @@ column bundle_signing_keys.created_at bigint
 constraint bundle_signing_keys.bundle_signing_keys_pkey PRIMARY KEY (alias)
 index bundle_signing_keys.bundle_signing_keys_default CREATE UNIQUE INDEX bundle_signing_keys_default ON bundle_signing_keys USING btree (is_default) WHERE is_default
 index bundle_signing_keys.bundle_signing_keys_pkey CREATE UNIQUE INDEX bundle_signing_keys_pkey ON bundle_signing_keys USING btree (alias)
+table bundle_staged_artifacts
+column bundle_staged_artifacts.origin text COLLATE "C" NOT NULL
+column bundle_staged_artifacts.stream text COLLATE "C" NOT NULL
+column bundle_staged_artifacts.repository text COLLATE "C" NOT NULL
+column bundle_staged_artifacts.path text COLLATE "C" NOT NULL
+column bundle_staged_artifacts.package_type text NOT NULL DEFAULT ''::text
+column bundle_staged_artifacts.props text
+column bundle_staged_artifacts.sha256 text NOT NULL DEFAULT ''::text
+column bundle_staged_artifacts.sha1 text NOT NULL DEFAULT ''::text
+column bundle_staged_artifacts.md5 text NOT NULL DEFAULT ''::text
+column bundle_staged_artifacts.size bigint NOT NULL DEFAULT 0
+column bundle_staged_artifacts.held boolean NOT NULL DEFAULT false
+constraint bundle_staged_artifacts.bundle_staged_artifacts_origin_stream_fkey FOREIGN KEY (origin, stream) REFERENCES bundle_staged_manifests(origin, stream) ON DELETE CASCADE
+constraint bundle_staged_artifacts.bundle_staged_artifacts_pkey PRIMARY KEY (origin, stream, repository, path)
+index bundle_staged_artifacts.bundle_staged_artifacts_pkey CREATE UNIQUE INDEX bundle_staged_artifacts_pkey ON bundle_staged_artifacts USING btree (origin, stream, repository, path)
+index bundle_staged_artifacts.bundle_staged_artifacts_waiting CREATE INDEX bundle_staged_artifacts_waiting ON bundle_staged_artifacts USING btree (stream, sha256, held)
+table bundle_staged_manifests
+column bundle_staged_manifests.origin text COLLATE "C" NOT NULL
+column bundle_staged_manifests.stream text COLLATE "C" NOT NULL
+column bundle_staged_manifests.tracker_id bigint NOT NULL DEFAULT 0
+column bundle_staged_manifests.bundle_name text NOT NULL DEFAULT ''::text
+column bundle_staged_manifests.bundle_version text NOT NULL DEFAULT ''::text
+column bundle_staged_manifests.manifest bytea
+column bundle_staged_manifests.signature bytea
+column bundle_staged_manifests.manifest_jws text NOT NULL DEFAULT ''::text
+column bundle_staged_manifests.description text NOT NULL DEFAULT ''::text
+column bundle_staged_manifests.notes text
+column bundle_staged_manifests.auto_create_repos boolean NOT NULL DEFAULT false
+column bundle_staged_manifests.source_artifactory_id text NOT NULL DEFAULT ''::text
+column bundle_staged_manifests.completed boolean NOT NULL DEFAULT false
+column bundle_staged_manifests.artifact_count integer NOT NULL DEFAULT 0
+column bundle_staged_manifests.manifest_sha256 text NOT NULL DEFAULT ''::text
+column bundle_staged_manifests.updated_at bigint
+constraint bundle_staged_manifests.bundle_staged_manifests_pkey PRIMARY KEY (origin, stream)
+index bundle_staged_manifests.bundle_staged_manifests_pkey CREATE UNIQUE INDEX bundle_staged_manifests_pkey ON bundle_staged_manifests USING btree (origin, stream)
 table certificates
 column certificates.alias text COLLATE "C" NOT NULL
 column certificates.pem text NOT NULL DEFAULT ''::text

@@ -76,6 +76,9 @@
 //     under the bundle-write marker, in the caller's transaction and
 //     without a caller permission check (its callers authorise the bundle
 //     operation first). ErrNoContent is a checksum no stored blob has.
+//     Hold and Release, with BundleContent, reference and unreference
+//     content an edge has staged, so garbage collection keeps it and the
+//     checksum deploy finds it.
 //   - BundleQueries, with BundleItem: a release bundle's items.find query
 //     resolved as the caller in the context into the files it selects, with
 //     their checksums, sizes and properties, through the same find path as
@@ -145,7 +148,8 @@
 // FederatedItems implemented P13 (FED-02, issue #1931). BundleQueries
 // implemented P15 (RB-02, issue #2082) by internal/artifacts's binding over
 // core/search's BundleQuery. BundleItems implemented P15 (RB-04, issue
-// #2083); its DeleteFolder by RB-06 (#2089).
+// #2083); its DeleteFolder by RB-06 (#2089), and Hold and Release by
+// DIST-03 (#2095).
 //
 // # Testing
 //

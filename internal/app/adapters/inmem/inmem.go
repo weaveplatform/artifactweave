@@ -295,6 +295,9 @@ func (s *Store) Bundles() relport.BundleStore { return s.releases.Bundles() }
 // Distribution is the releases module's distribution store.
 func (s *Store) Distribution() relport.DistributionStore { return s.releases.Distribution() }
 
+// Received is the releases module's store of what an edge receives.
+func (s *Store) Received() relport.ReceiveStore { return s.releases.Received() }
+
 // Workers is the workers module's worker store.
 func (s *Store) Workers() wrkport.WorkerStore { return s.workers.Workers() }
 
