@@ -32,6 +32,7 @@ index bundle_audits_created_by bundle_audits CREATE INDEX bundle_audits_created_
 index bundle_audits_operation bundle_audits CREATE INDEX bundle_audits_operation ON bundle_audits(operation,created_at,id)
 index bundle_audits_version bundle_audits CREATE INDEX bundle_audits_version ON bundle_audits(bundle_version,created_at,id)
 index bundle_signing_keys_default bundle_signing_keys CREATE UNIQUE INDEX bundle_signing_keys_default ON bundle_signing_keys(is_default)WHERE is_default
+index bundle_staged_artifacts_waiting bundle_staged_artifacts CREATE INDEX bundle_staged_artifacts_waiting ON bundle_staged_artifacts(stream,sha256,held)
 index cleanup_pending cleanup_entries CREATE INDEX cleanup_pending ON cleanup_entries(run_id,version_id,state,is_lead,lead_rank,lead_tie,entity_id)
 index cleanup_runs_policy cleanup_runs CREATE INDEX cleanup_runs_policy ON cleanup_runs(policy_key,id)
 index cold_blob_replicas_member cold_blob_replicas CREATE INDEX cold_blob_replicas_member ON cold_blob_replicas(member,updated_at,sha256)
@@ -117,7 +118,10 @@ index sqlite_autoindex_builds_1 builds
 index sqlite_autoindex_bundle_artifacts_1 bundle_artifacts
 index sqlite_autoindex_bundle_exports_1 bundle_exports
 index sqlite_autoindex_bundle_keeps_1 bundle_keeps
+index sqlite_autoindex_bundle_receipts_1 bundle_receipts
 index sqlite_autoindex_bundle_signing_keys_1 bundle_signing_keys
+index sqlite_autoindex_bundle_staged_artifacts_1 bundle_staged_artifacts
+index sqlite_autoindex_bundle_staged_manifests_1 bundle_staged_manifests
 index sqlite_autoindex_certificates_1 certificates
 index sqlite_autoindex_cleanup_entries_1 cleanup_entries
 index sqlite_autoindex_cleanup_executions_1 cleanup_executions
@@ -259,8 +263,11 @@ table bundle_artifacts bundle_artifacts CREATE TABLE bundle_artifacts(bundle_nam
 table bundle_audits bundle_audits CREATE TABLE bundle_audits(id INTEGER PRIMARY KEY AUTOINCREMENT,bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,operation TEXT NOT NULL,created_at BIGINT,created_by TEXT NOT NULL DEFAULT '')
 table bundle_exports bundle_exports CREATE TABLE bundle_exports(bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,status TEXT NOT NULL DEFAULT '',archive_sha256 TEXT NOT NULL DEFAULT '',created_at BIGINT,PRIMARY KEY(bundle_name,bundle_version),FOREIGN KEY(bundle_name,bundle_version)REFERENCES release_bundles(name,version)ON DELETE CASCADE)
 table bundle_keeps bundle_keeps CREATE TABLE bundle_keeps(bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,PRIMARY KEY(bundle_name,bundle_version),FOREIGN KEY(bundle_name,bundle_version)REFERENCES release_bundles(name,version)ON DELETE CASCADE)
+table bundle_receipts bundle_receipts CREATE TABLE bundle_receipts(origin TEXT NOT NULL,stream TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN('IN_PROGRESS','NOT_EXPORTED','FAILED','COMPLETED')),tracker_id BIGINT NOT NULL DEFAULT 0,bundle_name TEXT NOT NULL DEFAULT '',bundle_version TEXT NOT NULL DEFAULT '',general_error TEXT NOT NULL DEFAULT '',file_errors TEXT,total_files BIGINT NOT NULL DEFAULT 0,total_bytes BIGINT NOT NULL DEFAULT 0,distributed_files BIGINT NOT NULL DEFAULT 0,distributed_bytes BIGINT NOT NULL DEFAULT 0,finished_at BIGINT,PRIMARY KEY(origin,stream))
 table bundle_retention_config bundle_retention_config CREATE TABLE bundle_retention_config(id INTEGER PRIMARY KEY CHECK(id = 1),automatic BOOLEAN NOT NULL DEFAULT FALSE,num_of_versions_to_keep INTEGER NOT NULL DEFAULT 0,max_days_to_keep INTEGER NOT NULL DEFAULT 0,cron_pattern TEXT NOT NULL DEFAULT '',max_deletions_per_background_run INTEGER NOT NULL DEFAULT 0,enabled BOOLEAN NOT NULL DEFAULT FALSE)
 table bundle_signing_keys bundle_signing_keys CREATE TABLE bundle_signing_keys(alias TEXT PRIMARY KEY,public_key TEXT NOT NULL,fingerprint TEXT NOT NULL,private_key BLOB,passphrase BLOB,is_default BOOLEAN NOT NULL DEFAULT FALSE,created_at BIGINT)
+table bundle_staged_artifacts bundle_staged_artifacts CREATE TABLE bundle_staged_artifacts(origin TEXT NOT NULL,stream TEXT NOT NULL,repository TEXT NOT NULL,path TEXT NOT NULL,package_type TEXT NOT NULL DEFAULT '',props TEXT,sha256 TEXT NOT NULL DEFAULT '',sha1 TEXT NOT NULL DEFAULT '',md5 TEXT NOT NULL DEFAULT '',size BIGINT NOT NULL DEFAULT 0,held BOOLEAN NOT NULL DEFAULT FALSE,PRIMARY KEY(origin,stream,repository,path),FOREIGN KEY(origin,stream)REFERENCES bundle_staged_manifests(origin,stream)ON DELETE CASCADE)
+table bundle_staged_manifests bundle_staged_manifests CREATE TABLE bundle_staged_manifests(origin TEXT NOT NULL,stream TEXT NOT NULL,tracker_id BIGINT NOT NULL DEFAULT 0,bundle_name TEXT NOT NULL DEFAULT '',bundle_version TEXT NOT NULL DEFAULT '',manifest BLOB,signature BLOB,manifest_jws TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',notes TEXT,auto_create_repos BOOLEAN NOT NULL DEFAULT FALSE,source_artifactory_id TEXT NOT NULL DEFAULT '',completed BOOLEAN NOT NULL DEFAULT FALSE,artifact_count INTEGER NOT NULL DEFAULT 0,manifest_sha256 TEXT NOT NULL DEFAULT '',updated_at BIGINT,PRIMARY KEY(origin,stream))
 table certificates certificates CREATE TABLE certificates(alias TEXT PRIMARY KEY,pem TEXT NOT NULL DEFAULT '',issued_to TEXT NOT NULL DEFAULT '',issued_by TEXT NOT NULL DEFAULT '',issued_on BIGINT,valid_until BIGINT,fingerprint TEXT NOT NULL DEFAULT '',private_key BLOB)
 table cleanup_entries cleanup_entries CREATE TABLE cleanup_entries(run_id BIGINT NOT NULL REFERENCES cleanup_runs(id),kind TEXT NOT NULL,entity_id BIGINT NOT NULL,version_id BIGINT NOT NULL,revision BIGINT NOT NULL,state TEXT NOT NULL,is_lead BOOLEAN NOT NULL,lead_rank BIGINT NOT NULL,lead_tie TEXT NOT NULL,snapshot TEXT NOT NULL,PRIMARY KEY(run_id,kind,entity_id))
 table cleanup_executions cleanup_executions CREATE TABLE cleanup_executions(run_id BIGINT PRIMARY KEY REFERENCES cleanup_runs(id),occurrence TEXT UNIQUE,snapshot TEXT NOT NULL)

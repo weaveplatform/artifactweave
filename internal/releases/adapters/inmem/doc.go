@@ -19,16 +19,17 @@
 //
 // # Outputs
 //
-//   - Store, from New, with Bundles and Distribution, and memtx's Tx,
-//     AfterCommit and Close.
+//   - Store, from New, with Bundles, Distribution and Received, and memtx's
+//     Tx, AfterCommit and Close.
 //
 // # Invariants
 //
 //   - The rows live in tables of the shared memtx.Store under the SQL
 //     tables' names (release_bundles, bundle_artifacts, bundle_keeps,
 //     bundle_audits, bundle_exports, bundle_retention_config,
-//     distribution_trackers and
-//     distribution_jobs), so every call joins the transaction that the
+//     distribution_trackers, distribution_jobs, bundle_staged_manifests,
+//     bundle_staged_artifacts and bundle_receipts), so every call joins the
+//     transaction that the
 //     caller's context carries, whichever module's store began it.
 //   - Deleting a bundle deletes its artifacts, keep and export in the same
 //     call, as the SQL tables' cascades do; its retention audits stay.
@@ -55,7 +56,7 @@
 // Implemented P2: the bundle and distribution stores, as the metadata
 // store's (pull request 3). Moved here in P9d, which added Store and New. The
 // services that call them arrive with P15; RB-03 added the newest-first
-// offset List and Latest.
+// offset List and Latest, and DIST-03 (#2095) the receive store (receive.go).
 //
 // # Testing
 //

@@ -27,8 +27,9 @@ func (s ReleaseBundlesAPI) view(ctx context.Context) (*bundlev1.View, error) {
 	return s.View, nil
 }
 
-// viewEntry is one listed version: its version, its creation time on the
-// instance that signed it, and its view status.
+// viewEntry is one listed version: its version, its creation time (for a
+// source version on this instance, for a received one its receipt here,
+// as decision 0023's retention text has it), and its view status.
 type viewEntry = struct {
 	Created *time.Time `json:"created,omitempty"`
 	Status  *string    `json:"status,omitempty"`

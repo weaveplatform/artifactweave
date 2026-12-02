@@ -72,3 +72,24 @@ func TestUnitRetentionDeleteRemovesStoredFolder(t *testing.T) {
 		t.Fatalf("a failed folder delete removed the record: %v", err)
 	}
 }
+
+// TestUnitRetentionDeleteLeavesReceivedContent: a version an edge received
+// (DIST-03) is SIGNED but was never stored here, so retention deletes its
+// record and no folder in any storing repository.
+func TestUnitRetentionDeleteLeavesReceivedContent(t *testing.T) {
+	svc, _, _, ctx := world(t)
+	items := &folders{}
+	svc.Items = items
+	must(t, svc.Store.Bundles().Create(ctx, model.ReleaseBundle{
+		Name: "app", Version: "1", State: model.BundleSigned, Origin: model.BundleReceived,
+		Created: start.AddDate(0, 0, -5),
+	}, nil))
+	must(t, svc.SetEnabled(ctx, true))
+	n, err := svc.Delete(ctx, []retention.Ref{{"app", "1"}}, false)
+	if err != nil || n != 1 || len(items.deleted) != 0 {
+		t.Fatalf("deleted %d, folders %v, %v; want 1, none", n, items.deleted, err)
+	}
+	if _, err := svc.Store.Bundles().Get(ctx, "app", "1"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the received record stayed: %v", err)
+	}
+}
