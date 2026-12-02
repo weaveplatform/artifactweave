@@ -1,6 +1,11 @@
 package api
 
 // API is the releases module's published contracts, which the module binds
-// in its constructor. It declares none yet: the distribution applier and
-// transport and the bundle reader arrive with the tickets that need them.
-type API struct{}
+// in its constructor.
+type API struct {
+	// Distribution applies distribution stream entries on an edge (DIST-03),
+	// for DIST-04's stream kind; nil when the module was built without what
+	// receiving needs (the artifacts module's BundleItems and Repositories,
+	// and the work queue).
+	Distribution DistributionApplier
+}
