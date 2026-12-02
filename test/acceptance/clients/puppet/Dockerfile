@@ -1,4 +1,4 @@
-# Client pins: Puppet 8.10.0 on Ruby 3.3.13.
+# Client pins: Puppet 8.10.0 on Ruby 3.3.14.
 # Puppet 8.10.0, the newest Puppet gem, installs on Ruby 3.4 but cannot
 # extract a module archive there: Puppet::Util.safe_posix_fork closes every
 # descriptor it lists in /proc/self/fd, including the one its own Dir.foreach
@@ -11,6 +11,6 @@
 # It has a directory of its own because Dependabot's entry for it keeps it
 # below Ruby 3.4, which an entry shared with the other Ruby images would do to
 # them too. The job builds it as artifactweave-accept-puppet.
-FROM ruby:3.3.13-slim@sha256:db3ad6dd68a886d51a187fb9bf486052f2976cdbe3b750169c25092aba1297fa
+FROM ruby:3.3.14-slim@sha256:cda9dadf8f3f78c2e0021dc2932170ddf461ff1269ab96e0f931320a315c7b7c
 RUN gem install --no-document puppet -v 8.10.0 && puppet --version
 ENTRYPOINT ["puppet"]
