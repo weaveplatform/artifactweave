@@ -150,6 +150,9 @@ type Receiver struct {
 	// Repositories writes without consumer lifecycles: Apply reconciles
 	// membership itself, without queueing configSync back to the sender.
 	Repositories artifactsapi.Repositories
+	// EdgeRole refuses every configuration a member sends: an edge holds no
+	// federated repositories (decision 0023, "Edge role").
+	EdgeRole bool
 }
 
 // Errors Apply reports besides *RefusalError, which the peer API answers
@@ -183,6 +186,9 @@ func (r Receiver) Apply(ctx context.Context, caller model.Peer, repoKey string, 
 	}
 	if c.Class != repo.Federated {
 		return refuse("The configuration is not a federated repository")
+	}
+	if r.EdgeRole {
+		return &RefusalError{Message: artifactsapi.MsgEdgeFederation}
 	}
 	st := r.Membership.Store
 	//nolint:wrapcheck // each step names what failed, and refusals keep their type

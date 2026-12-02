@@ -114,6 +114,9 @@
 // Implemented P3 to P9c. Moved here in P9d. P11 adds typed durable producers
 // (events.go); gate.go remains P17. P15 RB-04 adds PutBundle and
 // DeleteBundle (bundle.go), the writes behind artifacts/api.BundleItems.
+// P15 DIST-02 (#2094) adds EdgeGate (edge.go): on an edge a client's write
+// into a local or federated repository other than artifactory-edge-uploads
+// is a 403.
 //
 // # Testing
 //

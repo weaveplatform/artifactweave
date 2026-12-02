@@ -77,6 +77,9 @@ type Options struct {
 	// manifest pushes and mounts write through the item service; nil means
 	// the generic handler, which indexes no image or tag.
 	Formats format.Registry
+	// EdgeRole refuses every push to a repository an edge keeps read-only
+	// (registry.Service.EdgeRole).
+	EdgeRole bool
 	// ServeBlob answers a GET or HEAD of a blob's item in a repository with
 	// the server's download, which sends a file's headers, applies the
 	// download redirect policy to a GET (decision 0029) and counts the
@@ -155,10 +158,11 @@ func New(o Options) *Registry {
 	if o.Store != nil && o.Blobs != nil {
 		g.blobs = o.Blobs
 		g.uploads = &registry.Service{
-			Store:   o.Store,
-			Blobs:   o.Blobs,
-			Now:     o.Now,
-			Formats: o.Formats,
+			Store:    o.Store,
+			Blobs:    o.Blobs,
+			Now:      o.Now,
+			Formats:  o.Formats,
+			EdgeRole: o.EdgeRole,
 		}
 		g.serveBlob = o.ServeBlob
 		if g.serveBlob == nil {

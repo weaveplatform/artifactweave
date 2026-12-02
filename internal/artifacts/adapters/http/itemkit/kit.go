@@ -67,6 +67,12 @@ type Deps struct {
 	// Access is the access module's API: the authorizer behind ItemCaller
 	// and AccessFor, the key pairs and the reindex authentication.
 	Access accessapi.API
+	// EdgeRole makes this instance an edge (distribution.edge_role): the
+	// item service it builds refuses a client's write into every local or
+	// federated repository but artifactory-edge-uploads (item.Service
+	// .EdgeRole), and the repositories API applies the edge's refusals
+	// (decision 0023, "Edge role").
+	EdgeRole bool
 	// EnforceIdenticalChecksumDeploy makes a checksum deploy over a file
 	// with the same content need the delete permission (MayBeIdentical).
 	EnforceIdenticalChecksumDeploy bool

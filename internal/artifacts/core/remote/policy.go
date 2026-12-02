@@ -89,6 +89,9 @@ type Policy struct {
 	// GuardAuthority joins publication's transaction before a source, work or
 	// admission lock. CheckCurrent still refreshes the credential and policy.
 	GuardAuthority func(context.Context) error
+	// EdgeRole refuses, on an edge, a read that would ask the upstream of a
+	// remote repository that is not a Smart Remote (edgeRefusal).
+	EdgeRole bool
 	// Key is a stable keyring-derived HMAC key, never a logged cache identifier.
 	Key           []byte
 	Now           func() time.Time
@@ -224,9 +227,9 @@ func (p *Policy) Read(
 	responseCtx := ctx
 	ctx, cancel := MetadataContext(ctx, q)
 	defer cancel()
-	release, err := p.Acquire(ctx, q.Repo.Key)
+	release, err := p.admitUpstream(ctx, q, opts.Revision)
 	if err != nil {
-		return source.Result{}, PolicyError(err)
+		return source.Result{}, err
 	}
 	defer release()
 	// Checked before the read joins a flight: 7.x checks the deploy path

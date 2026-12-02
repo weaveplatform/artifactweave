@@ -82,6 +82,11 @@ type Stream struct {
 	// Now dates the items a full sync creates without their original
 	// creation time; nil is time.Now.
 	Now func() time.Time
+	// EdgeRole stops every federated repository on an edge from sending or
+	// applying changes: ItemChanged appends nothing and AllowsStream refuses
+	// every repository stream in both directions. One that predates the
+	// role stays defined and readable (decision 0023, "Edge role"; [I]).
+	EdgeRole bool
 }
 
 var (
@@ -227,6 +232,9 @@ func (s Stream) References(ctx context.Context, stream, sha256 string) (bool, er
 // the change replaces, so the change orders after everything this
 // instance knew of the item, and the members agree that it wins.
 func (s Stream) ItemChanged(ctx context.Context, c artifactsapi.ItemChange) error {
+	if s.EdgeRole {
+		return nil
+	}
 	ms, err := s.Store.Federation().Members(ctx, c.Repository)
 	if err != nil {
 		return fmt.Errorf("members of %s: %w", c.Repository, err)

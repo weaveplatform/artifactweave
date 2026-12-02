@@ -71,9 +71,14 @@ func (s SystemAPI) PatchConfiguration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := conf.Apply(ctx, p, time.Now(), false)
+	var refused *apierror.Error
 	switch {
 	case errors.Is(err, configapi.ErrInvalid):
 		fail(httpkit.BadRequestf("%s", err.Error()))
+		return
+	case errors.As(err, &refused) && refused.Status == http.StatusForbidden:
+		// An edge's refusal to delete artifactory-edge-uploads keeps its 403.
+		fail(refused)
 		return
 	case err != nil:
 		fail(s.internalError(ctx, "apply configuration", err))

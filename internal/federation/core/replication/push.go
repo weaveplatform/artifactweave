@@ -60,6 +60,9 @@ func (p Push) Start(ctx context.Context, request PushRequest, admit func(context
 	if err := p.available(); err != nil {
 		return model.PushRun{}, err
 	}
+	if err := p.Configurations.edgeRefusal(); err != nil {
+		return model.PushRun{}, err
+	}
 	caller, err := kernel.RequireAuthenticated(ctx)
 	if err != nil {
 		return model.PushRun{}, fmt.Errorf("push admission caller: %w", err)

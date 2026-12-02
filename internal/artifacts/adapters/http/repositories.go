@@ -816,6 +816,9 @@ func (s ArtifactoryAPI) createRepository(
 	if err != nil {
 		return nil, fmt.Errorf("repositories: %w", err)
 	}
+	if err := s.edgeRefusal(c, nil, created); err != nil {
+		return nil, err
+	}
 	if err := repos.CheckKeypairs(ctx, s.cfg.Access.Keys, c); err != nil {
 		return nil, fmt.Errorf("repositories: %w", err)
 	}
@@ -916,6 +919,9 @@ func (s ArtifactoryAPI) createMultipleRepositories(
 		var made []repo.Config
 		if prepared[i], made, err = repos.PlanP2Virtual(prepared[i], known); err != nil {
 			return nil, fmt.Errorf("repositories: %w", err)
+		}
+		if err := s.edgeRefusal(prepared[i], nil, made); err != nil {
+			return nil, err
 		}
 		created = append(created, made...)
 		known = append(known, made...)
@@ -1050,6 +1056,9 @@ func (s ArtifactoryAPI) updateRepositoryConfiguration(
 	}
 	created, err := s.checkReferences(ctx, st, &updated, &stored, sendsP2URLs(patch), nil)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.edgeRefusal(updated, &stored, created); err != nil {
 		return nil, err
 	}
 	if err := createdRepositoryPermissions(ctx, created); err != nil {
@@ -1234,6 +1243,9 @@ func (s ArtifactoryAPI) updateMultipleRepositories(
 		if err != nil {
 			return nil, err
 		}
+		if err := s.edgeRefusal(c, &stored, made); err != nil {
+			return nil, err
+		}
 		created = append(created, made...)
 		before = append(before, stored)
 		updated = append(updated, c)
@@ -1277,12 +1289,34 @@ func failed(key, msg string) artgen.RemoveRepositoryFailureReport {
 	}
 }
 
+// edgeRefusal is, on an edge, the 400 that refuses saving c, a create when
+// stored is nil, or one of the P2 remote repositories its save creates
+// (repos.EdgeRefusal); nil off an edge.
+func (s ArtifactoryAPI) edgeRefusal(c repo.Config, stored *repo.Config, created []repo.Config) error {
+	if !s.cfg.EdgeRole {
+		return nil
+	}
+	if err := repos.EdgeRefusal(c, stored); err != nil {
+		return fmt.Errorf("repositories: %w", err)
+	}
+	for _, r := range created {
+		if err := repos.EdgeRefusal(r, nil); err != nil {
+			return fmt.Errorf("repositories: %w", err)
+		}
+	}
+	return nil
+}
+
 // refuseDelete returns the message that refuses a delete of key before
 // anything is deleted, and whether it is a 403 rather than a 400: the
-// build-info repository is a 403, a blank key, the trash can and the support
-// bundle repository a 400. ok is false for any other key.
-func refuseDelete(key string) (msg string, forbidden, ok bool) {
+// build-info repository and, on an edge, artifactory-edge-uploads are a
+// 403, a blank key, the trash can and the support bundle repository a 400.
+// ok is false for any other key.
+func refuseDelete(key string, edge bool) (msg string, forbidden, ok bool) {
 	switch {
+	case edge && strings.EqualFold(key, artifactsapi.EdgeUploadsRepository):
+		// 7.161.26 EdgeUploadReposConfigInterceptor.java:86-88.
+		return artifactsapi.MsgEdgeUploadsDelete, true, true
 	case strings.EqualFold(key, accessapi.BuildInfoRepository):
 		// Keys are unique without case, so any spelling names this one
 		// repository, and the message names it by its stored key.
@@ -1340,7 +1374,7 @@ func (s ArtifactoryAPI) deleteRepository(
 	if err := s.existingRepositoryPermission(ctx, st, key, accessapi.RepositoryDelete); err != nil {
 		return nil, err
 	}
-	if msg, forbidden, ok := refuseDelete(key); ok {
+	if msg, forbidden, ok := refuseDelete(key, s.cfg.EdgeRole); ok {
 		if forbidden {
 			return artgen.DeleteRepository403JSONResponse(failed(key, msg)), nil
 		}
@@ -1407,7 +1441,7 @@ func (s ArtifactoryAPI) DeleteRepositories(
 	// late in the list leaves the earlier ones in place. The first refused
 	// key decides between 403 and 400.
 	for _, key := range keys {
-		if msg, forbidden, ok := refuseDelete(key); ok {
+		if msg, forbidden, ok := refuseDelete(key, s.cfg.EdgeRole); ok {
 			if forbidden {
 				return failFast403(msg), nil
 			}

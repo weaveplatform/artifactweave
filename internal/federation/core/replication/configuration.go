@@ -86,8 +86,12 @@ type Service struct {
 	UserQueryLimit int
 	// ScheduleAuthor supplies a verified reference in tests/composition. Nil
 	// uses the authenticated request principal already checked by Authorize.
-	ScheduleAuthor   func(context.Context) (kernel.CredentialReference, error)
-	Now              func() time.Time
+	ScheduleAuthor func(context.Context) (kernel.CredentialReference, error)
+	Now            func() time.Time
+	// EdgeRole refuses saving a replication and starting a run with ErrEdge,
+	// and Worker.Execute runs none: an edge keeps the configuration it
+	// holds and replicates nothing (decision 0023, "Edge role").
+	EdgeRole         bool
 	executionOptions *model.ExecutionOptions
 }
 
@@ -182,6 +186,9 @@ func (s Service) Update(ctx context.Context, key string, in Input) error {
 
 func (s Service) save(ctx context.Context, key string, in Input, replace bool) error {
 	return s.run(ctx, func(ctx context.Context, policy Policy) error {
+		if err := s.edgeRefusal(); err != nil {
+			return err
+		}
 		repository, err := s.repository(ctx, key, policy)
 		if err != nil {
 			return err

@@ -361,7 +361,7 @@ func dockerRepo(ctx context.Context, st itemkit.Store, key string) (repo.Config,
 // registry returns the service that writes items on behalf of Docker
 // promotion, with the same format hooks, and settings, as items.
 func (s DockerAPI) registry(st itemkit.Store) *registry.Service {
-	svc := &registry.Service{Store: st, Blobs: s.Blobs, Formats: s.Format}
+	svc := &registry.Service{Store: st, Blobs: s.Blobs, Formats: s.Format, EdgeRole: s.EdgeRole}
 	if s.Work != nil {
 		svc.Work = s.Work
 	}

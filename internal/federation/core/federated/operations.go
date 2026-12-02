@@ -33,6 +33,23 @@ type Operations struct {
 	// without it. A func, since the module hands out operations before the
 	// runtime builds the engine.
 	Streams func() *streamsync.Engine
+	// EdgeRole refuses converting a repository to federated and reconnect
+	// on an edge, which holds no federated repositories (edgeRefusal).
+	EdgeRole bool
+}
+
+// edgeRefusal is, on an edge, the 400 that refuses an administrator's
+// federation operation with 7.161.26's message (FederatedRepoResource
+// .java:698-701); a caller who may not run the operations gets that
+// refusal first. nil off an edge.
+func (o Operations) edgeRefusal(ctx context.Context) error {
+	if !o.EdgeRole {
+		return nil
+	}
+	if err := o.Authorize(ctx); err != nil {
+		return err
+	}
+	return &RefusalError{Message: artifactsapi.MsgEdgeFederation}
 }
 
 // Administrator refuses a caller who may not run the operations, as each
@@ -87,6 +104,9 @@ func (o Operations) ConfigSync(ctx context.Context, key string) error {
 // the target of push replication from the same source, which members it
 // replicates to would become.
 func (o Operations) Migrate(ctx context.Context, key string) error {
+	if err := o.edgeRefusal(ctx); err != nil {
+		return err
+	}
 	return o.tx(ctx, func(ctx context.Context) error {
 		c, err := o.Repositories.Get(ctx, key)
 		switch {
