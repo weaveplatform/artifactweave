@@ -1,28 +1,30 @@
 package releases
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
-	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
-	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
-// Store is the releases metadata, the instance settings that hold the
-// Distribution settings, and the work queue whose store jobs the bundle
-// view reads. All methods share one unit of work.
+// Store is the releases metadata, the schedule positions and work queue
+// bundle retention schedules through and whose store jobs the bundle view
+// reads, and the instance settings that hold the Distribution settings.
+// All methods share one unit of work.
 type Store interface {
-	port.Store
+	retention.Store
 	Settings() settings.SettingsStore
-	WorkQueue() work.WorkQueue
 }
 
 // Deps supplies the module's store, current access, the artifacts module's
@@ -99,11 +101,28 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if m.deps.BundleKeys != nil {
 		dist.Keys = m.Keys()
 	}
-	view := &releaseshttp.ReleaseBundlesAPI{}
+	view := &releaseshttp.ReleaseBundlesAPI{Retention: &retention.Service{Store: m.deps.Store}}
 	if m.deps.BundleItems != nil {
 		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
 	}
 	return dist, view
+}
+
+// ScheduleHandlers supplies the shared scheduler's bundle retention run,
+// which deletes in the handler: each deletion is a transaction of its own,
+// fenced by the occurrence's lease, so a large backlog drains over runs.
+func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
+	svc := retention.Service{Store: m.deps.Store}
+	return map[string]schedule.Handler{retention.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
+		n, err := svc.ScheduledRun(ctx, trigger)
+		if n > 0 {
+			m.deps.Log.InfoContext(ctx, "bundle retention deleted versions", "deleted", n)
+		}
+		if err != nil {
+			return fmt.Errorf("bundle retention run: %w", err)
+		}
+		return nil
+	}}
 }
 
 // Keys returns the bundle signing key service over Deps.BundleKeys, which

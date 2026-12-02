@@ -50,6 +50,9 @@ func bundleStore(t *testing.T) (*relsql.Store, int64) {
 	return s, tr.ID
 }
 
+// pageErr returns the error of a paged read, as listErr does.
+func pageErr[V any](_ []V, _ int, err error) error { return err }
+
 // listErr returns the error of a List call, so the call can stand as an
 // entry of the map that sqltest.Fails takes.
 func listErr(_ []model.ReleaseBundle, _ bool, err error) error { return err }
@@ -75,7 +78,10 @@ func TestAccReleasesClosedDatabase(t *testing.T) {
 		"Bundles.SetKeep":          b.SetKeep(ctx, "app", "1", true),
 		"Bundles.Kept":             sqltest.Err(b.Kept(ctx, "app", "1")),
 		"Bundles.AddAudit":         b.AddAudit(ctx, model.BundleRetentionAudit{}),
-		"Bundles.Audits":           sqltest.Err(b.Audits(ctx, "app")),
+		"Bundles.AuditPage":        pageErr(b.AuditPage(ctx, port.AuditQuery{})),
+		"Bundles.RetentionConfig":  sqltest.Err(b.RetentionConfig(ctx)),
+		"Bundles.PutRetention":     b.PutRetentionConfig(ctx, model.BundleRetentionConfig{}),
+		"Bundles.Candidates":       pageErr(b.Candidates(ctx, port.CandidateQuery{KeepNewest: 1})),
 		"Bundles.PutExport":        b.PutExport(ctx, model.BundleExport{}),
 		"Bundles.Export":           sqltest.Err(b.Export(ctx, "app", "1")),
 		"Bundles.DeleteExport":     b.DeleteExport(ctx, "app", "1"),
@@ -100,6 +106,7 @@ func TestAccReleasesCorruptRows(t *testing.T) {
 		"UPDATE release_bundles SET notes = '{'",
 		"UPDATE bundle_artifacts SET props = '{'",
 		"UPDATE bundle_audits SET created_at = 'x'",
+		"UPDATE bundle_retention_config SET num_of_versions_to_keep = 'x'",
 		"UPDATE distribution_trackers SET rules = '{'",
 		"UPDATE distribution_jobs SET started_at = 'x'",
 	)
@@ -108,7 +115,8 @@ func TestAccReleasesCorruptRows(t *testing.T) {
 		"Bundles.List":          listErr(b.List(ctx, port.BundleFilter{}, port.BundlePage{})),
 		"Bundles.Latest":        sqltest.Err(b.Latest(ctx, "app")),
 		"Bundles.Artifacts":     sqltest.Err(b.Artifacts(ctx, "app", "1")),
-		"Bundles.Audits":        sqltest.Err(b.Audits(ctx, "")),
+		"Bundles.AuditPage":     pageErr(b.AuditPage(ctx, port.AuditQuery{})),
+		"Bundles.Retention":     sqltest.Err(b.RetentionConfig(ctx)),
 		"Distribution.Tracker":  sqltest.Err(d.Tracker(ctx, tracker)),
 		"Distribution.Trackers": sqltest.Err(d.Trackers(ctx, "", "")),
 		"Distribution.Jobs":     sqltest.Err(d.Jobs(ctx, tracker)),

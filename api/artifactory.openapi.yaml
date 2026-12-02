@@ -17768,6 +17768,15 @@ paths:
                     type: integer
                 type: object
           description: One page of history entries.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The request was malformed or a value is invalid, for example a negative offset.
         '401':
           content:
             application/json:
@@ -18088,6 +18097,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A listed version does not exist; nothing was deleted.
         '405':
           content:
             application/json:
@@ -18183,6 +18198,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A listed version does not exist; no marking was changed.
         '405':
           content:
             application/json:
@@ -18310,6 +18331,9 @@ paths:
                     type: integer
                 type: object
           description: One page of candidates.
+          headers:
+            Link:
+              $ref: '#/components/headers/LinkNext'
         '400':
           content:
             application/json:

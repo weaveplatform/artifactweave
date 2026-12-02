@@ -22,7 +22,9 @@
 //   - ReleaseBundle with BundleState (with Editable) and BundleOrigin;
 //     BundleSpec with BundleQuery, PathMapping and PropertyValues;
 //     ReleaseNotes; BundleArtifact; BundleExport.
-//   - BundleRetentionConfig, BundleRetentionAudit and BundleOperation.
+//   - BundleRetentionConfig (its tags the configuration's wire names),
+//     RetentionRule, RetentionCandidate, BundleRetentionAudit and
+//     BundleOperation.
 //   - DistributionTracker with TrackerKind, DistributionJob, JobStatus with
 //     TrackerStatus, and DistributionTarget and DistributionRule with
 //     Matches and SelectTargets.
@@ -63,7 +65,8 @@
 // shared domain types (pull request 3). Moved here in P9d. The behaviour that
 // uses them arrives with P15; RB-03 added BundleSpec's excluded property
 // patterns and ReleaseBundle's manifest, distributor, archive and source
-// fields.
+// fields; RET-01 gave the retention configuration its wire names and added
+// the rules and candidates.
 //
 // # Testing
 //

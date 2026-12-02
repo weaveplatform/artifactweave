@@ -8,6 +8,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
 )
 
 // apiError maps a releases error to the answer a client gets. The router
@@ -24,6 +26,12 @@ func apiError(ctx context.Context, err error) error {
 		return nil
 	case errors.As(err, &typed):
 		return err
+	case errors.Is(err, retention.ErrDisabled):
+		// JFrog answers retention's keep, report, delete and audit with 405
+		// while the service is disabled.
+		return apierror.New(http.StatusMethodNotAllowed, "Release bundle retention is disabled")
+	case errors.Is(err, bundlev1.ErrKept):
+		return apierror.New(http.StatusForbidden, err.Error())
 	case errors.Is(err, kernel.ErrNotFound):
 		return apierror.New(http.StatusNotFound, "Not found")
 	case errors.Is(err, kernel.ErrConflict):

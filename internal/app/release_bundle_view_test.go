@@ -242,3 +242,47 @@ func wantArtifactoryEnvelope(t *testing.T, rec *httptest.ResponseRecorder, statu
 		t.Errorf("body %s is not the Artifactory envelope for %d", rec.Body, status)
 	}
 }
+
+// TestUnitReleaseBundleViewDeleteKept: while retention is enabled, the
+// source delete of a version marked keep answers 403 (RET-01's guard in the
+// version service) and the folder removal it made first rolls back with
+// the refused record delete; with retention disabled the same delete goes
+// through, as keep marks are then not enforced.
+func TestUnitReleaseBundleViewDeleteKept(t *testing.T) {
+	db := inmem.New()
+	h := releaseBundleRouter(t, db)
+	ctx := t.Context()
+	c := repo.Config{Key: viewStoreKey, Class: repo.Local, PackageType: repo.ReleaseBundles}
+	if err := db.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Bundles().Create(ctx, model.ReleaseBundle{
+		Name: "kept", Version: "1", State: model.BundleStored, Origin: model.BundleSource, StoringRepository: viewStoreKey,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	putItem(t, db, viewStoreKey, "kept/1/release-bundle.json.jws", nil)
+	if err := db.Bundles().SetKeep(ctx, "kept", "1", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	admin := basic("admin", "pw")
+	rec := do(t, h, http.MethodDelete, viewRoute+"/source/kept/1", admin, "")
+	wantArtifactoryEnvelope(t, rec, http.StatusForbidden)
+	if _, err := db.Bundles().Get(ctx, "kept", "1"); err != nil {
+		t.Fatalf("a refused delete removed the record: %v", err)
+	}
+	if _, err := db.Items().Get(ctx, viewStoreKey, false, "kept/1/release-bundle.json.jws"); err != nil {
+		t.Fatalf("a refused delete removed the stored manifest: %v", err)
+	}
+	if err := db.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	rec = do(t, h, http.MethodDelete, viewRoute+"/source/kept/1", admin, "")
+	wantStatus(t, rec, http.StatusOK)
+	if _, err := db.Items().Get(ctx, viewStoreKey, false, "kept/1"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the version's folder stayed: %v", err)
+	}
+}

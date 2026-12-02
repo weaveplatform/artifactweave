@@ -75114,6 +75114,11 @@ func (r RestoreItemFromTrashCanResponse) ContentType() string {
 	return ""
 }
 
+// GetRetentionOperationsHistoryResponse200Headers the declared response headers of an HTTP 200 response for GetRetentionOperationsHistory
+type GetRetentionOperationsHistoryResponse200Headers struct {
+	Link *string
+}
+
 // GetRetentionOperationsHistoryResponse429Headers the declared response headers of an HTTP 429 response for GetRetentionOperationsHistory
 type GetRetentionOperationsHistoryResponse429Headers struct {
 	RateLimit       *string
@@ -75154,6 +75159,8 @@ type GetRetentionOperationsHistoryResponse struct {
 		// Total Optional within this object. Number of entries across all pages, for paging.
 		Total *int `json:"total,omitempty"`
 	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -75166,6 +75173,8 @@ type GetRetentionOperationsHistoryResponse struct {
 	JSON500 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetRetentionOperationsHistoryResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetRetentionOperationsHistoryResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -75196,6 +75205,11 @@ func (r GetRetentionOperationsHistoryResponse) GetJSON200() *struct {
 	Total *int `json:"total,omitempty"`
 } {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRetentionOperationsHistoryResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -75694,6 +75708,8 @@ type DeleteReleaseBundlesResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON405 the response for an HTTP 405 `application/json` response
 	JSON405 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -75726,6 +75742,11 @@ func (r DeleteReleaseBundlesResponse) GetJSON401() *ErrorResponse {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DeleteReleaseBundlesResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteReleaseBundlesResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON405 returns the response for an HTTP 405 `application/json` response
@@ -75802,6 +75823,8 @@ type MarkReleaseBundlesToKeepOrDontKeepResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON405 the response for an HTTP 405 `application/json` response
 	JSON405 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -75834,6 +75857,11 @@ func (r MarkReleaseBundlesToKeepOrDontKeepResponse) GetJSON401() *ErrorResponse 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r MarkReleaseBundlesToKeepOrDontKeepResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MarkReleaseBundlesToKeepOrDontKeepResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON405 returns the response for an HTTP 405 `application/json` response
@@ -75883,6 +75911,11 @@ func (r MarkReleaseBundlesToKeepOrDontKeepResponse) ContentType() string {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
 	return ""
+}
+
+// GetConfiguredRetentionPoliciesListResponse200Headers the declared response headers of an HTTP 200 response for GetConfiguredRetentionPoliciesList
+type GetConfiguredRetentionPoliciesListResponse200Headers struct {
+	Link *string
 }
 
 // GetConfiguredRetentionPoliciesListResponse429Headers the declared response headers of an HTTP 429 response for GetConfiguredRetentionPoliciesList
@@ -75939,6 +75972,8 @@ type GetConfiguredRetentionPoliciesListResponse struct {
 	JSON500 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetConfiguredRetentionPoliciesListResponse200Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetConfiguredRetentionPoliciesListResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
@@ -124999,6 +125034,13 @@ func ParseGetRetentionOperationsHistoryResponse(rsp *http.Response) (*GetRetenti
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -125044,6 +125086,16 @@ func ParseGetRetentionOperationsHistoryResponse(rsp *http.Response) (*GetRetenti
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers GetRetentionOperationsHistoryResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetRetentionOperationsHistoryResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
@@ -125611,6 +125663,13 @@ func ParseDeleteReleaseBundlesResponse(rsp *http.Response) (*DeleteReleaseBundle
 		}
 		response.JSON403 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -125736,6 +125795,13 @@ func ParseMarkReleaseBundlesToKeepOrDontKeepResponse(rsp *http.Response) (*MarkR
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest ErrorResponse
@@ -125915,6 +125981,16 @@ func ParseGetConfiguredRetentionPoliciesListResponse(rsp *http.Response) (*GetCo
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers GetConfiguredRetentionPoliciesListResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetConfiguredRetentionPoliciesListResponse429Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {

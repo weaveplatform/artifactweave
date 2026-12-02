@@ -39,16 +39,25 @@
 //     The permissions, the list and the revocation are an administrator's.
 //   - PublicRoutes: token creation, which a refresh grant reaches without
 //     credentials.
-//   - ReleaseBundlesAPI (artifactory_bundles.go): the Artifactory bundle
-//     view over core/bundlev1's View, all an administrator's: the lists by
-//     side (type, target by default, 400 otherwise) grouped by name and of
-//     one name, each version with its view status; one version as its
-//     decoded manifest or, with format=jws, its stored compact JWS
-//     (application/jose, 404 while it holds none); and the source delete,
-//     200 text/plain.
+//   - ReleaseBundlesAPI: the Artifactory-side partial.
+//   - Its bundle view (artifactory_bundles.go) over core/bundlev1's View,
+//     all an administrator's: the lists by side (type, target by default,
+//     400 otherwise) grouped by name and of one name, each version with its
+//     view status; one version as its decoded manifest or, with format=jws,
+//     its stored compact JWS (application/jose, 404 while it holds none);
+//     and the source delete, 200 text/plain.
+//   - Its eight bundle retention v1 operations over core/retention's
+//     Service, all an administrator's: the configuration and its
+//     enablement, keep marks, the report and audit paged by offset with a
+//     total and a Link to the next page, and delete; keep, report, delete
+//     and audit answer 405 while retention is disabled.
 //   - KeepsSettingsBody, the request rule that keeps a settings update's raw
-//     body so that an unknown field is refused, and KeepsSearchQuery, which
-//     keeps the lists' raw query for their Link.
+//     body so that an unknown field is refused, and the retention enable
+//     body so that a missing enable is refused, and KeepsSearchQuery, which
+//     keeps the lists', the report's and the audit's raw query for their
+//     Link.
+//   - apiError answers a kept version's direct delete while retention is
+//     enabled with 403, and retention while disabled with 405.
 //
 // Both partials are composed into the app router's strict servers at depth
 // 1, over the generated stubs (decision 0044, composition and HTTP). Their
@@ -78,7 +87,8 @@
 //
 // P15: the Distribution system operations (RB-01), the release bundle v1
 // versions (RB-03), the Distribution permissions and tokens (RB-09,
-// #2091), the signing key operations (KEY-03) and the Artifactory bundle
-// view (RB-06, #2089). Signing, distribution and key propagation are
-// implemented by later P15 tickets, and the lifecycle API by P24.
+// #2091), the signing key operations (KEY-03), bundle retention v1
+// (RET-01, #2092) and the Artifactory bundle view (RB-06, #2089).
+// Signing, distribution and key propagation are implemented by later P15
+// tickets, and the lifecycle API by P24.
 package releaseshttp

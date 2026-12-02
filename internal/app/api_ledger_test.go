@@ -1067,6 +1067,15 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/app/release_bundle_view_test.go: TestUnitReleaseBundleView",
 		}
 	}
+	if strings.HasPrefix(path, "/artifactory/api/v1/bundle/retention/") {
+		return "release-bundle-retention", "report: both rules as one SQL query (ROW_NUMBER per bundle name for the version rule, created_at for the age rule) with pattern, keep filter, order, OFFSET and LIMIT plus a COUNT; audit: indexed ORDER BY field, created_at, id with OFFSET and LIMIT plus a COUNT; next Link while offset+page < total; configuration, enable and keep singular in one transaction; delete and the scheduled run one transaction per version", []string{
+			"internal/releases/adapters/http/retention.go",
+			"internal/releases/core/retention/service.go",
+			"internal/releases/adapters/sql/retention.go",
+			"internal/releases/adapters/storetest/retention.go",
+			"internal/releases/adapters/http/retention_test.go: TestUnitRetentionOperations",
+		}
+	}
 	if family, execution, evidence := apiReviewCleanupReports(path); family != "" {
 		return family, execution, evidence
 	}

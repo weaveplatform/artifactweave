@@ -18,11 +18,16 @@ import (
 // links name.
 const bundlesPath = "/distribution/api/v1/release_bundle"
 
-// KeepsSearchQuery reports whether r is a release bundle list, whose raw
-// query the router keeps (httpkit.RawSearchQuery) so the next link repeats
-// every parameter the client sent.
+// KeepsSearchQuery reports whether r is a release bundle list or a page of
+// the retention report or audit, whose raw query the router keeps
+// (httpkit.RawSearchQuery) so the next link repeats every parameter the
+// client sent.
 func KeepsSearchQuery(r *http.Request) bool {
-	if r.Method != http.MethodGet {
+	switch {
+	case r.Method == http.MethodPost && r.URL.Path == retentionReportPath,
+		r.Method == http.MethodGet && r.URL.Path == retentionAuditPath:
+		return true
+	case r.Method != http.MethodGet:
 		return false
 	}
 	rest, ok := strings.CutPrefix(r.URL.Path, bundlesPath)
