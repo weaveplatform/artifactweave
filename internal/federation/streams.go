@@ -76,7 +76,7 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 		}
 		k := federated.Stream{
 			Store: ms.Store, Engine: e, Items: o.Items, Repositories: m.deps.Repositories,
-			SelfBase: ms.SelfBase, Log: o.Log,
+			SelfBase: ms.SelfBase, Log: o.Log, EdgeRole: m.deps.Distribution.EdgeRole,
 		}
 		e.Priority = federated.Priority(ms.Store.Settings())
 		if err := e.Kinds.Register(k); err != nil {

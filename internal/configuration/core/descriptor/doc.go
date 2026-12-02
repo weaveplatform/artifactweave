@@ -161,10 +161,13 @@
 // the lock and encryption policies or the LDAP group settings, which
 // 7.x keeps in Access. Issue 1902 binds config apply and
 // the bootstrap descriptor with the installation's Settings, so they refuse
-// a urlBase at or above a CDN host as PATCH does.
+// a urlBase at or above a CDN host as PATCH does. P15 DIST-02 (#2094): on
+// an edge a patch may not delete artifactory-edge-uploads (403), and one
+// that saves repositories creates it first when it is absent.
 //
 // # Testing
 //
+//   - edge_test.go: the edge's delete refusal and its uploads repository.
 //   - parse_test.go: the documented keys and spellings, JFrog's example, the
 //     count of values, nulls only on strings, the legacy type flags only
 //     the repositories API takes, and the refused sections and errors.

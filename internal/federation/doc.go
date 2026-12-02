@@ -103,5 +103,6 @@
 // peer liveness P13 (#1949); access-federation and platform-federation
 // pairing with token key sharing P14 (AFED-02, #2004); distribution pairing
 // with the edge's report of its role and location, and DistributionPeers,
-// P15 (DIST-01, #2084).
+// P15 (DIST-01, #2084); the edge's refusals of replication and federation,
+// and EdgeReport at start, P15 (DIST-02, #2094).
 package federation

@@ -205,6 +205,7 @@ func (s *Kit) Items(st Store) *item.Service {
 		Keys:             s.Access.Keys,
 		Formats:          s.Format,
 		ReindexAuthorize: reindexauth.New(s.Access.Authenticator, s.Access.Authorizer),
+		EdgeRole:         s.EdgeRole,
 	}
 	if s.Access.Projects != nil {
 		svc.GuardAuthority = s.Access.Projects.Guard

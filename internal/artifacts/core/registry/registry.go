@@ -58,6 +58,10 @@ type Service struct {
 	// 0032); nil means the generic handler and the store's queue.
 	Formats format.Registry
 	Work    item.Enqueuer
+	// EdgeRole makes every push to a repository an edge keeps read-only
+	// answer the item service's edge refusal (item.Service.EdgeRole), from
+	// the upload's first request.
+	EdgeRole bool
 
 	// locks serialise one session's requests in this process, striped by
 	// session id so the set stays bounded however many uploads run. Two
@@ -106,7 +110,7 @@ func (s *Service) now() time.Time {
 
 func (s *Service) items() *item.Service {
 	return &item.Service{
-		Store: s.Store, Blobs: s.Blobs, Now: s.Now, Formats: s.Formats, Work: s.Work,
+		Store: s.Store, Blobs: s.Blobs, Now: s.Now, Formats: s.Formats, Work: s.Work, EdgeRole: s.EdgeRole,
 	}
 }
 
@@ -120,6 +124,9 @@ func (s *Service) lock(id string) func() {
 
 // Begin opens a session for o and returns its id.
 func (s *Service) Begin(ctx context.Context, o Owner) (string, error) {
+	if err := s.items().EdgeGate(ctx, o.Repo, false); err != nil {
+		return "", err //nolint:wrapcheck // the RejectionError is the answer
+	}
 	up, err := s.Blobs.BeginUpload(ctx)
 	if err != nil {
 		return "", fmt.Errorf("registry: begin upload: %w", err)

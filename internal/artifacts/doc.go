@@ -111,6 +111,8 @@
 // stay in the server; the multipart upload service and the garbage
 // collector stay built by app. P15 RB-02 (#2082) binds BundleQueries, and
 // RB-04 (#2083) binds BundleItems, the release bundle content writes.
+// DIST-02 (#2094) applies the edge role: the repositories binding's
+// refusals, the remote policies' and EnsureEdgeUploads at start.
 //
 // # Testing
 //

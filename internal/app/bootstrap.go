@@ -84,10 +84,14 @@ func ApplyDescriptor(
 // Authenticator or Authorizer, which only the export and the logger
 // administration recheck, and no loggers.
 func configurationOver(st *appsql.Store, installation configapi.Settings) configapi.API {
+	repositories := repos.NewRepositories(st, access.KeysOf(st), access.ProjectsOf(st),
+		configuration.RepositoryLifecycle(st), federation.MembershipLifecycle(st, installation.BaseURL, st.Repos().Get))
+	if installation.EdgeRole {
+		repositories = repos.OnEdge(repositories)
+	}
 	return descriptor.NewAPI(descriptor.Deps{
-		Tx: st,
-		Repositories: repos.NewRepositories(st, access.KeysOf(st), access.ProjectsOf(st),
-			configuration.RepositoryLifecycle(st), federation.MembershipLifecycle(st, installation.BaseURL, st.Repos().Get)),
+		Tx:              st,
+		Repositories:    repositories,
 		Layouts:         layout.Checker{},
 		Configs:         st.Configs(),
 		AnonymousAccess: access.AnonymousAccessOf(st),

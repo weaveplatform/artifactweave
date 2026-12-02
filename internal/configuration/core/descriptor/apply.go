@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
+	"strings"
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -68,7 +70,7 @@ func Apply(
 
 func applyPlan(ctx context.Context, d Deps, p *Patch, now time.Time, dryRun bool) (configapi.Result, error) {
 	res := configapi.Result{Changes: p.Changes, DryRun: dryRun}
-	deletes, writes, repositories, err := planRepos(ctx, d.Repositories, p.Repos, &res)
+	deletes, writes, repositories, err := planRepos(ctx, d.Repositories, d.Settings.EdgeRole, p.Repos, &res)
 	if err != nil {
 		return res, err
 	}
@@ -127,6 +129,9 @@ func applyPlan(ctx context.Context, d Deps, p *Patch, now time.Time, dryRun bool
 					return fmt.Errorf("%s: queue its reindex: %w", op.name, err)
 				}
 			}
+		}
+		if err := ensureEdgeUploads(ctx, d.Repositories, d.Settings.EdgeRole, len(deletes)+len(writes)); err != nil {
+			return err
 		}
 		for _, op := range configs {
 			if op.shouldDelete {
@@ -189,10 +194,12 @@ func planAnonymous(ctx context.Context, d Deps, p *Patch, res *configapi.Result)
 // planRepos works out the repository changes against the state the patch
 // leaves behind: a virtual repository may list members created by the same
 // patch, and a member it deletes is dropped from a virtual repository the
-// patch updates (repos.CheckMembers) as from every other (Remove).
+// patch updates (repos.CheckMembers) as from every other (Remove). On an
+// edge a delete of artifactory-edge-uploads answers 403.
 func planRepos(
 	ctx context.Context,
 	repos artifactsapi.Repositories,
+	edge bool,
 	changes []RepoChange,
 	res *configapi.Result,
 ) ([]string, []repoOp, map[string]bool, error) {
@@ -214,6 +221,9 @@ func planRepos(
 		}
 		cur, ok := stored[c.Key]
 		switch {
+		case edge && strings.EqualFold(c.Key, artifactsapi.EdgeUploadsRepository):
+			// 7.161.26 EdgeUploadReposConfigInterceptor.java:86-88.
+			return nil, nil, nil, apierror.New(http.StatusForbidden, artifactsapi.MsgEdgeUploadsDelete)
 		case repos.Protected(c.Key):
 			return nil, nil, nil, fmt.Errorf(
 				"%w: %s: this repository cannot be deleted",
@@ -337,6 +347,26 @@ func planRepo(
 		return repoOp{}, false, err
 	}
 	return repoOp{shouldCreate: true, cfg: cfg}, true, nil
+}
+
+// ensureEdgeUploads creates artifactory-edge-uploads, inside the patch's
+// transaction, when the patch saves repositories (saved is how many) on an
+// edge and left no repository under its key, as an edge's every repository
+// save does (7.161.26 EdgeUploadReposConfigInterceptor.java:76-82). A
+// repository of another kind under the key is kept, as at start.
+func ensureEdgeUploads(ctx context.Context, repos artifactsapi.Repositories, edge bool, saved int) error {
+	if !edge || saved == 0 {
+		return nil
+	}
+	_, err := repos.Get(ctx, artifactsapi.EdgeUploadsRepository)
+	if !errors.Is(err, kernel.ErrNotFound) {
+		return err //nolint:wrapcheck // the read names itself; nil when present
+	}
+	// A conflict is a key taken in another case, kept as at start.
+	if err := repos.Create(ctx, artifactsapi.EdgeUploads()); err != nil && !errors.Is(err, kernel.ErrConflict) {
+		return fmt.Errorf("%s: %w", artifactsapi.EdgeUploadsRepository, err)
+	}
+	return nil
 }
 
 func sameJSON(a, b any) (bool, error) {
