@@ -56,7 +56,11 @@ var serviceTrustStatusPart = statusPart{
 			{stIssue, stPairing + stUnknown, "user", "", 403},
 			// A use case a later phase serves keeps today's 501, whoever
 			// asks.
-			{stIssue, stPairing + "distribution", "user", "", 501},
+			{stIssue, stPairing + "mission-control", "user", "", 501},
+			// P15 serves distribution (DIST-01).
+			{stIssue, stPairing + "distribution", "admin", "", 200},
+			{stIssue, stPairing + "distribution", "user", "", 403},
+			{stAccessIssue, stAccessPair + "distribution", "admin", "", 200},
 			// P14 serves access-federation and platform-federation (AFED-02).
 			{stIssue, stPairing + "access-federation", "admin", "", 200},
 			{stIssue, stPairing + "access-federation", "user", "", 403},
@@ -79,12 +83,15 @@ var serviceTrustStatusPart = statusPart{
 			{stPairings, stList + stFederated, "user", "", 403},
 			{stPairings, stList + stUnknown, "admin", "", 404},
 			{stPairings, stList + "platform-federation", "admin", "", 200},
-			{stPairings, stList + "distribution", "admin", "", 501},
+			{stPairings, stList + "distribution", "admin", "", 200},
+			{stPairings, stList + "distribution", "user", "", 403},
 			{stRevoke, stRevokePath + stFederated, "admin", "", 200},
 			{stRevoke, stRevokePath + stFederated, "", "", 401},
 			{stRevoke, stRevokePath + stFederated, "user", "", 403},
 			{stRevoke, stRevokePath + stUnknown, "admin", "", 404},
-			{stRevoke, stRevokePath + "distribution", "admin", "", 501},
+			{stRevoke, stRevokePath + "distribution", "admin", "", 200},
+			{stRevoke, stRevokePath + "bridge", "admin", "", 501},
+
 			{stExchange, "/artifactory/api/v1/service_trust/exchange", "admin", "{}", 400},
 			{stExchange, "/artifactory/api/v1/service_trust/exchange", "user", "{}", 400},
 			{stAccessIssue, stAccessPair + stFederated, "admin", "", 200},

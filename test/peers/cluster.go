@@ -86,6 +86,12 @@ type Options struct {
 	// PeerProbeInterval is each instance's federation.peer_probe_interval,
 	// how often it reads its peers' status; zero keeps the default.
 	PeerProbeInterval time.Duration
+	// Distribution gives instance i, from 0 in start order, its
+	// configuration's distribution section: the keys edge_role, site_name,
+	// city_name and country_code, edge_role a bool and the others strings. Nil,
+	// or a nil or empty map for i, leaves the section out, so the instance
+	// runs with the defaults. SetDistribution changes it for a restart.
+	Distribution func(i int) map[string]any
 }
 
 // Cluster is a set of artifactweave instances, each in its own OS process
@@ -155,6 +161,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			cluster:       c,
 			probe:         opts.PeerProbeInterval,
 			retention:     opts.Retention,
+			distribution:  distributionOf(opts, i),
 			work:          filepath.Join(work, name),
 			done:          make(chan struct{}),
 			// Both relays listen before any instance starts: the ingress
@@ -450,8 +457,14 @@ type Instance struct {
 	// peer_probe_interval and outbox_retention, left out when zero.
 	probe     time.Duration
 	retention time.Duration
-	work      string
-	dsn       string
+	// distribution is the configuration's distribution section, left out
+	// when empty (Options.Distribution, SetDistribution).
+	distribution map[string]any
+	// origins are the private origins the configuration allows, kept so
+	// SetDistribution can write the same configuration again.
+	origins []string
+	work    string
+	dsn     string
 	// config is the configuration file the instance process loads.
 	config string
 	// ingress forwards URL to addr; egress is the instance's platform
@@ -655,15 +668,16 @@ func (c *Cluster) sendHeader(
 // instanceConfig is the strict YAML the instance process loads with
 // config.Load, as serve loads --config; only the keys a cluster sets.
 type instanceConfig struct {
-	Listen     string            `yaml:"listen"`
-	BaseURL    string            `yaml:"base_url"`
-	DataDir    string            `yaml:"data_dir"`
-	MasterKey  string            `yaml:"master_key"`
-	Database   map[string]string `yaml:"database"`
-	Bootstrap  map[string]string `yaml:"bootstrap"`
-	Log        map[string]string `yaml:"log"`
-	Remote     map[string]any    `yaml:"remote"`
-	Federation map[string]string `yaml:"federation,omitempty"`
+	Listen       string            `yaml:"listen"`
+	BaseURL      string            `yaml:"base_url"`
+	DataDir      string            `yaml:"data_dir"`
+	MasterKey    string            `yaml:"master_key"`
+	Database     map[string]string `yaml:"database"`
+	Bootstrap    map[string]string `yaml:"bootstrap"`
+	Log          map[string]string `yaml:"log"`
+	Remote       map[string]any    `yaml:"remote"`
+	Federation   map[string]string `yaml:"federation,omitempty"`
+	Distribution map[string]any    `yaml:"distribution,omitempty"`
 }
 
 func (in *Instance) start(origins []string) error {
@@ -683,35 +697,11 @@ func (in *Instance) startOnce(origins []string) error {
 	if err != nil {
 		return err
 	}
-	in.addr = addr
-	database := map[string]string{"driver": string(SQLite)}
-	if in.dsn != "" {
-		database = map[string]string{"driver": string(Postgres), "dsn": in.dsn}
-	}
-	federation := map[string]string{}
-	if in.probe > 0 {
-		federation["peer_probe_interval"] = in.probe.String()
-	}
-	if in.retention > 0 {
-		federation["outbox_retention"] = in.retention.String()
-	}
-	data, err := yaml.Marshal(instanceConfig{
-		Listen: addr, BaseURL: in.URL, DataDir: in.DataDir,
-		MasterKey:  in.masterKey,
-		Database:   database,
-		Bootstrap:  map[string]string{"admin_password": in.AdminPassword},
-		Log:        map[string]string{"level": "debug", "format": "text"},
-		Remote:     map[string]any{"allowed_private_origins": origins},
-		Federation: federation,
-	})
-	if err != nil {
+	in.addr, in.origins = addr, origins
+	if err := in.writeConfig(); err != nil {
 		return err
 	}
-	path := filepath.Join(in.work, "artifactweave.yaml")
-	if err := os.WriteFile(path, data, 0o600); err != nil {
-		return err
-	}
-	in.config = path
+	path := in.config
 	log, err := in.openLog()
 	if err != nil {
 		return err
@@ -731,6 +721,65 @@ func (in *Instance) startOnce(origins []string) error {
 		return fmt.Errorf("%s: %w; its log is %s", in.Name, err, in.logPath)
 	}
 	return nil
+}
+
+// writeConfig writes the configuration file the instance process loads
+// and records its path in in.config.
+func (in *Instance) writeConfig() error {
+	database := map[string]string{"driver": string(SQLite)}
+	if in.dsn != "" {
+		database = map[string]string{"driver": string(Postgres), "dsn": in.dsn}
+	}
+	federation := map[string]string{}
+	if in.probe > 0 {
+		federation["peer_probe_interval"] = in.probe.String()
+	}
+	if in.retention > 0 {
+		federation["outbox_retention"] = in.retention.String()
+	}
+	data, err := yaml.Marshal(instanceConfig{
+		Listen: in.addr, BaseURL: in.URL, DataDir: in.DataDir,
+		MasterKey:    in.masterKey,
+		Database:     database,
+		Bootstrap:    map[string]string{"admin_password": in.AdminPassword},
+		Log:          map[string]string{"level": "debug", "format": "text"},
+		Remote:       map[string]any{"allowed_private_origins": in.origins},
+		Federation:   federation,
+		Distribution: in.distribution,
+	})
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(in.work, "artifactweave.yaml")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return err
+	}
+	in.config = path
+	return nil
+}
+
+// distributionOf is instance i's distribution section from opts.
+func distributionOf(opts Options, i int) map[string]any {
+	if opts.Distribution == nil {
+		return nil
+	}
+	return opts.Distribution(i)
+}
+
+// SetDistribution replaces the stopped instance's distribution section,
+// which takes effect when Restart starts it again; nil leaves the section
+// out. A running instance fails t, as it would not see the change.
+func (in *Instance) SetDistribution(t testing.TB, settings map[string]any) {
+	t.Helper()
+	select {
+	case <-in.done:
+	default:
+		t.Fatalf("peers: %s is still running; stop it before changing its configuration", in.Name)
+	}
+	in.distribution = settings
+	if err := in.writeConfig(); err != nil {
+		t.Fatalf("peers: write %s's configuration: %v", in.Name, err)
+	}
 }
 
 func (in *Instance) openLog() (*os.File, error) {

@@ -65,6 +65,7 @@ func (e CleanupCoordinationRequestAction) Valid() bool {
 // Defines values for UseCase.
 const (
 	AccessFederation   UseCase = "access-federation"
+	Distribution       UseCase = "distribution"
 	FederatedRepo      UseCase = "federated-repo/*"
 	FederatedRepor     UseCase = "federated-repo/r"
 	PlatformFederation UseCase = "platform-federation"
@@ -74,6 +75,8 @@ const (
 func (e UseCase) Valid() bool {
 	switch e {
 	case AccessFederation:
+		return true
+	case Distribution:
 		return true
 	case FederatedRepo:
 		return true
@@ -236,6 +239,21 @@ type CleanupVersion struct {
 	Version string `json:"version"`
 }
 
+// DistributionSite What the sending instance reports of its own distribution settings to an instance it holds `distribution` with: whether it is an edge, and its site name and location. The sender's configuration is the authority; the receiver records the report on its peer record and offers no way to set it. Since 1.2.
+type DistributionSite struct {
+	// CityName Optional within this object. The sender's `distribution.city_name`; absent or empty when not set.
+	CityName *string `json:"city_name,omitempty"`
+
+	// CountryCode Optional within this object. The sender's `distribution.country_code`, an assigned ISO 3166-1 alpha-2 code in upper case; absent or empty when not set.
+	CountryCode *string `json:"country_code,omitempty"`
+
+	// EdgeRole Required within this object. The sender's `distribution.edge_role`, true for an edge.
+	EdgeRole bool `json:"edge_role"`
+
+	// SiteName Required within this object. The sender's `distribution.site_name`, its instance id when that is not set. Distribution rules match it with `site_name`.
+	SiteName string `json:"site_name"`
+}
+
 // ErrorResponse The flat error envelope of every peer answer other than a success. Version 1.0; a later minor version may add fields, which callers ignore.
 type ErrorResponse struct {
 	// Code Required within this object. A symbolic code naming the status, such as BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, GONE or NOT_IMPLEMENTED.
@@ -313,13 +331,16 @@ type PairRequest struct {
 	// BaseUrl Required within this object. The redeeming instance's base URL without `/artifactory`, for example `https://eu.example.com`. The issuing instance sends its own peer requests under `<base_url>/artifactweave/peer/v1`.
 	BaseUrl string `json:"base_url"`
 
+	// Distribution Optional within this object. Required for `distribution`, where its absence answers 400: the redeeming instance's report of its distribution settings, which the issuer records. Since 1.2.
+	Distribution *DistributionSite `json:"distribution,omitempty"`
+
 	// InstanceId Required within this object. The redeeming instance's id, the `jfrt@<uuid>` value its `/artifactory/api/system/service_id` serves. It is the `keyid` of this request's signature and of every later request the redeeming instance signs.
 	InstanceId string `json:"instance_id"`
 
 	// Nonce Required within this object. The nonce the pairing token carries, exactly as the token encodes it. It names the use case the token was issued for and is redeemed once, within 300 seconds of issue.
 	Nonce string `json:"nonce"`
 
-	// ProtocolVersion Required within this object. The protocol version the redeeming instance speaks, as `<major>.<minor>`. A major version other than the issuer's answers 400, as does a version below 1.1 redeeming a token for `access-federation` or `platform-federation`.
+	// ProtocolVersion Required within this object. The protocol version the redeeming instance speaks, as `<major>.<minor>`. A major version other than the issuer's answers 400, as does a version below 1.1 redeeming a token for `access-federation` or `platform-federation`, and one below 1.2 redeeming a token for `distribution`.
 	ProtocolVersion string `json:"protocol_version"`
 
 	// PublicKey Required within this object. The redeeming instance's Ed25519 public key (RFC 8032), the 32 key bytes in padded standard base64 (RFC 4648, section 4). This request's signature verifies with it, and every later request from this instance must.
@@ -333,6 +354,9 @@ type PairRequest struct {
 type PairResponse struct {
 	// BaseUrl Required within this object. The issuing instance's base URL without `/artifactory`, the one the pairing token carries.
 	BaseUrl string `json:"base_url"`
+
+	// Distribution Optional within this object. Present for `distribution` only: the issuing instance's report of its distribution settings, which the redeeming instance records. Since 1.2.
+	Distribution *DistributionSite `json:"distribution,omitempty"`
 
 	// InstanceId Required within this object. The issuing instance's `jfrt@<uuid>` id, the `keyid` of its signatures.
 	InstanceId string `json:"instance_id"`
@@ -352,6 +376,9 @@ type PairResponse struct {
 
 // PeerStatus This instance as the calling peer sees it. Version 1.0; a later minor version may add fields, which the caller ignores.
 type PeerStatus struct {
+	// Distribution Optional within this object. Present when the caller holds `distribution` with this instance: this instance's report of its distribution settings, which the caller records in place of the one it holds. Since 1.2.
+	Distribution *DistributionSite `json:"distribution,omitempty"`
+
 	// InstanceId Required within this object. This instance's `jfrt@<uuid>` id.
 	InstanceId string `json:"instance_id"`
 
@@ -443,7 +470,7 @@ type TokenKey struct {
 // TokenKeys The sending instance's current and still-valid retired public token keys, at most 64. Since 1.1.
 type TokenKeys = []TokenKey
 
-// UseCase A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming instance and accepts none from it; since 1.1, `access-federation` for Access Federation, whose pairing exchanges both instances' public token keys, and `platform-federation` for platform federation followers. Later minor versions add use cases.
+// UseCase A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming instance and accepts none from it; since 1.1, `access-federation` for Access Federation, whose pairing exchanges both instances' public token keys, and `platform-federation` for platform federation followers; since 1.2, `distribution` for release bundle distribution, whose pairing and status reads carry each instance's DistributionSite. Later minor versions add use cases.
 type UseCase string
 
 // IdempotencyKey defines model for IdempotencyKey.
@@ -604,6 +631,18 @@ type ObserveRepositoryDownloadsParams struct {
 
 // GetPeerStatusParams defines parameters for GetPeerStatus.
 type GetPeerStatusParams struct {
+	// EdgeRole Optional query parameter. The caller's DistributionSite `edge_role`. Since 1.2.
+	EdgeRole *bool `form:"edge_role,omitempty" json:"edge_role,omitempty"`
+
+	// SiteName Optional query parameter. The caller's DistributionSite `site_name`. Since 1.2.
+	SiteName *string `form:"site_name,omitempty" json:"site_name,omitempty"`
+
+	// CityName Optional query parameter. The caller's DistributionSite `city_name`. Since 1.2.
+	CityName *string `form:"city_name,omitempty" json:"city_name,omitempty"`
+
+	// CountryCode Optional query parameter. The caller's DistributionSite `country_code`. Since 1.2.
+	CountryCode *string `form:"country_code,omitempty" json:"country_code,omitempty"`
+
 	// ArtifactweavePeerProtocol Required header parameter. The protocol version the sender speaks, as `<major>.<minor>`, for example `1.0`. A major version other than 1 answers 400 and is recorded on the sender's peer record. The answer carries the receiver's version in the same header.
 	ArtifactweavePeerProtocol PeerProtocol `json:"Artifactweave-Peer-Protocol"`
 
@@ -817,14 +856,14 @@ type ClientInterface interface {
 
 	// CancelPairing Cancel a trust
 	//
-	// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors. Not implemented; answers 501.
+	// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors.
 	//
 	// Corresponds with DELETE /pair (the `CancelPairing` operationId).
 	CancelPairing(ctx context.Context, params *CancelPairingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RedeemPairingWithBody Redeem a pairing token
 	//
-	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -833,7 +872,7 @@ type ClientInterface interface {
 
 	// RedeemPairing Redeem a pairing token
 	//
-	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -903,7 +942,7 @@ type ClientInterface interface {
 
 	// GetPeerStatus Read a peer's liveness and version
 	//
-	// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically.
+	// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically. A caller holding `distribution` sends its own DistributionSite in the query, which the signature covers as part of the target URI, and this instance records it in place of the one it holds, so a source that cannot reach a pulling edge still follows what the edge reports. A query without `site_name`, or one that is not a valid DistributionSite, is ignored.
 	//
 	// Corresponds with GET /status (the `GetPeerStatus` operationId).
 	GetPeerStatus(ctx context.Context, params *GetPeerStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -996,7 +1035,7 @@ func (c *Client) GetBlob(ctx context.Context, sha256 string, params *GetBlobPara
 
 // CancelPairing Cancel a trust
 //
-// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors. Not implemented; answers 501.
+// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors.
 //
 // Corresponds with DELETE /pair (the `CancelPairing` operationId).
 func (c *Client) CancelPairing(ctx context.Context, params *CancelPairingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1013,7 +1052,7 @@ func (c *Client) CancelPairing(ctx context.Context, params *CancelPairingParams,
 
 // RedeemPairingWithBody Redeem a pairing token
 //
-// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1032,7 +1071,7 @@ func (c *Client) RedeemPairingWithBody(ctx context.Context, params *RedeemPairin
 
 // RedeemPairing Redeem a pairing token
 //
-// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1182,7 +1221,7 @@ func (c *Client) ObserveRepositoryDownloads(ctx context.Context, repoKey string,
 
 // GetPeerStatus Read a peer's liveness and version
 //
-// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically.
+// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically. A caller holding `distribution` sends its own DistributionSite in the query, which the signature covers as part of the target URI, and this instance records it in place of the one it holds, so a source that cannot reach a pulling edge still follows what the edge reports. A query without `site_name`, or one that is not a valid DistributionSite, is ignored.
 //
 // Corresponds with GET /status (the `GetPeerStatus` operationId).
 func (c *Client) GetPeerStatus(ctx context.Context, params *GetPeerStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1979,6 +2018,69 @@ func NewGetPeerStatusRequest(server string, params *GetPeerStatusParams) (*http.
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.EdgeRole != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "edge_role", *params.EdgeRole, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SiteName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "site_name", *params.SiteName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CityName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "city_name", *params.CityName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CountryCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "country_code", *params.CountryCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
@@ -2589,7 +2691,7 @@ type ClientWithResponsesInterface interface {
 
 	// CancelPairingWithResponse Cancel a trust
 	//
-	// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors. Not implemented; answers 501.
+	// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -2598,7 +2700,7 @@ type ClientWithResponsesInterface interface {
 
 	// RedeemPairingWithBodyWithResponse Redeem a pairing token
 	//
-	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2607,7 +2709,7 @@ type ClientWithResponsesInterface interface {
 
 	// RedeemPairingWithResponse Redeem a pairing token
 	//
-	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+	// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2679,7 +2781,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetPeerStatusWithResponse Read a peer's liveness and version
 	//
-	// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically.
+	// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically. A caller holding `distribution` sends its own DistributionSite in the query, which the signature covers as part of the target URI, and this instance records it in place of the one it holds, so a source that cannot reach a pulling edge still follows what the edge reports. A query without `site_name`, or one that is not a valid DistributionSite, is ignored.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4124,7 +4226,7 @@ func (c *ClientWithResponses) GetBlobWithResponse(ctx context.Context, sha256 st
 
 // CancelPairingWithResponse Cancel a trust
 //
-// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors. Not implemented; answers 501.
+// Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use case from its record of the caller; a peer left with no use case is removed with its stream cursors.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -4139,7 +4241,7 @@ func (c *ClientWithResponses) CancelPairingWithResponse(ctx context.Context, par
 
 // RedeemPairingWithBodyWithResponse Redeem a pairing token
 //
-// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4154,7 +4256,7 @@ func (c *ClientWithResponses) RedeemPairingWithBodyWithResponse(ctx context.Cont
 
 // RedeemPairingWithResponse Redeem a pairing token
 //
-// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires. Not implemented; answers 501.
+// Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has not seen before, so the signature proves the caller holds that key. The receiver records the caller as a peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded, from the same instance with the same key, answers 200 with the same body until the token expires.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4274,7 +4376,7 @@ func (c *ClientWithResponses) ObserveRepositoryDownloadsWithResponse(ctx context
 
 // GetPeerStatusWithResponse Read a peer's liveness and version
 //
-// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically.
+// Answers a signed liveness and version read. A peer that answers is online for the use cases it lists; a peer whose answer does not verify, or that refuses the caller's signature, is unauthorized. The caller measures the clock skew between the two instances from `time`. Each instance reads every paired peer's status periodically. A caller holding `distribution` sends its own DistributionSite in the query, which the signature covers as part of the target URI, and this instance records it in place of the one it holds, so a source that cannot reach a pulling edge still follows what the edge reports. A query without `site_name`, or one that is not a valid DistributionSite, is ignored.
 //
 // Returns a wrapper object for the known response body format(s).
 //

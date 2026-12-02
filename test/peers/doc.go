@@ -95,5 +95,7 @@
 // pairing scenarios here; FED-01 (issue 1930), FED-02 (issue 1931), issue
 // 1949 and FED-04 (issue 1932) added theirs. The other peer and federation
 // scenarios come with their tickets. P14 QUA-01 (issue 2013) added the
-// integrated platform federation scenarios.
+// integrated platform federation scenarios. P15 DIST-01 (issue 2084) added
+// Options.Distribution, SetDistribution, PairDistribution and
+// DistributionPeers, and the distribution pairing scenarios.
 package peers

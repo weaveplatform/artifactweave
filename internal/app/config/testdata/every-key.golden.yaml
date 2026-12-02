@@ -214,3 +214,8 @@ virtual:
     metadata_cache:
         max_entries: 2000
         max_size: 64MiB
+distribution:
+    edge_role: true
+    site_name: edge-eu
+    city_name: Lisbon
+    country_code: PT

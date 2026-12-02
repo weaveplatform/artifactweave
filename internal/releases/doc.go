@@ -1,23 +1,29 @@
-// Package releases will be the releases module: release bundles v1 and v2,
+// Package releases is the releases module: release bundles v1 and v2,
 // lifecycle stages, promotion and distribution to edges.
 //
 // # Role
 //
 // releases module, module root. Only app imports a module root; other modules
-// reach releases through releases/api (decision 0044, dependency rules). Its
-// storage skeleton (the module's ports, models and store adapters) sits in
-// subpackages ahead of its phase; skeleton modules get no constructor until
-// then (decision 0044, composition and HTTP).
+// reach releases through releases/api (decision 0044, dependency rules).
 //
 // # Inputs
 //
-// None yet. Planned: the Deps that app passes to New.
+// Deps, which app passes to New: the module's Store (the releases stores
+// and the instance settings), the access module's API, the instance's
+// jfrt@<uuid> identity and a logger. New refuses only a nil store and does
+// no I/O.
 //
 // # Outputs
 //
-// None yet. Planned: module.go with New(Deps). The module's layers are its
-// subpackages: api, core/bundlev1, core/distribution and core/signing (P15),
-// core/bundlev2 and core/lifecycle (P24), and adapters/http (P15, P24).
+//   - API: the module's releasesapi.API.
+//   - HTTP: the partial strict servers app composes into its router, the
+//     Distribution spec's (releaseshttp.DistributionAPI) and the
+//     Artifactory spec's release bundle operations
+//     (releaseshttp.ReleaseBundlesAPI).
+//
+// The module's layers are its subpackages: api, core/bundlev1,
+// core/distribution and core/signing (P15), core/bundlev2 and core/lifecycle
+// (P24), and adapters/http (P15, P24).
 //
 // # References
 //
@@ -39,5 +45,7 @@
 //
 // # Status
 //
-// Placeholder: implemented by P15, P24.
+// P15: the module is assembled and serves the Distribution system operations
+// (RB-01). Bundles, signing and distribution are implemented by later P15
+// tickets; release bundles v2 and lifecycle by P24.
 package releases

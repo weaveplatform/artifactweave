@@ -63,6 +63,11 @@
 //   - A key pair delete clears the repositories' references to the pair and
 //     deletes it in one store transaction: a failure at any step leaves
 //     both as they were.
+//   - The trusted key operations are administrator-only and check the caller
+//     before the store is reached. A create answers 201 with the key text
+//     byte for byte as sent, the only status and body
+//     artifactory_distribution_public_key accepts, and no refusal echoes key
+//     material.
 //   - Statuses, envelopes and error and log text are what JFrog's clients
 //     and the operators' logs read, so they stay byte-identical.
 //   - accessState, which both partials embed, defines no method named after
@@ -110,6 +115,10 @@
 // search and refresh answer 501. Create a Group and Replace or Create a
 // Group import one directory group by name (import_from_ldap_group_setting)
 // the same way, through Sync's FindNamed and PublishNamed.
+// P15 KEY-01 (#2080) serves the trusted keys
+// (/artifactory/api/security/keys/trusted: list, create with the key in
+// public_key or the provider's key, and delete by kid) through
+// access/core/trusted.
 //
 // # Testing
 //
@@ -119,7 +128,11 @@
 // connection test without a directory client and with a failure that names
 // no LDAP step; TestUnitLDAPGroupAnswers each group handler's answers and
 // refusals over a scripted directory, and TestUnitLDAPGroupImportAnswers
-// the group create and replace import. The route suites under test/server/access
+// the group create and replace import. TestUnitTrustedKeys,
+// TestUnitTrustedKeyRefusals, TestUnitTrustedKeysAdminOnly and
+// TestUnitTrustedKeysStoreFailure cover the trusted key answers, both body
+// forms, every 400, the administrator gate and a store failure. The route
+// suites under test/server/access
 // and the router's guards in app (its status, principal and ledger tables)
 // reach the handlers through the router.
 package accesshttp

@@ -51,6 +51,7 @@ python3 -I "$here/check-general-security.py" --inventory "$root"
 python3 -I "$here/check-ldap-groups.py" --inventory "$root"
 python3 -I "$here/check-p12.py" --inventory "$root"
 python3 -I "$here/check-p13.py" --inventory "$root"
+python3 -I "$here/check-p15.py" --inventory "$root"
 scenarios=("$@")
 [ ${#scenarios[@]} -gt 0 ] || scenarios=(deploy/artifactweave/terraform/repositories)
 if [ -n "${TERRAFORM_WORK:-}" ]; then
@@ -764,6 +765,30 @@ apply_trashcan() {
 	tf plan -detailed-exitcode
 }
 
+# The trusted distribution keys: two fresh keys from tools/gpgkey, one
+# configured with tab-indented armour, which the provider strips before
+# sending. The plain key is then dropped from state and imported by alias,
+# as the provider's import does; an indented key is not, since import reads
+# the stored key without the tabs and the plan would replace it.
+apply_distribution_keys() {
+	export P15_LEDGER="$work/p15-steps.jsonl" TF_VAR_alias_prefix=tf-distribution
+	(cd "$root" && GOWORK=off go run ./tools/gpgkey "$work/distribution-plain")
+	(cd "$root" && GOWORK=off go run ./tools/gpgkey "$work/distribution-indented")
+	TF_VAR_public_key=$(cat "$work/distribution-plain/public.asc")
+	TF_VAR_indented_public_key=$(cat "$work/distribution-indented/public.asc")
+	export TF_VAR_public_key TF_VAR_indented_public_key
+	tf apply -auto-approve
+	python3 -I "$here/check-p15.py" --step apply
+	tf plan -detailed-exitcode
+	python3 -I "$here/check-p15.py" --step plan
+	python3 -I "$here/check-p15.py" --check
+	tf state rm artifactory_distribution_public_key.plain
+	tf import artifactory_distribution_public_key.plain "$TF_VAR_alias_prefix-plain"
+	python3 -I "$here/check-p15.py" --step import
+	tf plan -detailed-exitcode
+	python3 -I "$here/check-p15.py" --step import-plan
+}
+
 for scenario in "${scenarios[@]}"; do
 	dir="$work/scenarios/$scenario"
 	case $scenario in
@@ -783,6 +808,7 @@ for scenario in "${scenarios[@]}"; do
 	deploy/artifactweave/terraform/ldap-groups) apply_ldap_groups ;;
 	deploy/artifactweave/terraform/trashcan) apply_trashcan ;;
 	deploy/artifactweave/terraform/federated-repositories) apply_federated_repositories ;;
+	deploy/artifactweave/terraform/distribution-keys) apply_distribution_keys ;;
 	*)
 		echo "run.sh has no apply steps for $scenario" >&2
 		exit 1
@@ -798,6 +824,13 @@ for scenario in "${scenarios[@]}"; do
 		tf state list >"$work/p13-remaining-resources.txt"
 		test ! -s "$work/p13-remaining-resources.txt"
 		unset TF_VAR_description TF_VAR_name_prefix
+	fi
+	if [ "$scenario" = deploy/artifactweave/terraform/distribution-keys ]; then
+		python3 -I "$here/check-p15.py" --step destroy
+		python3 -I "$here/check-p15.py" --deleted
+		tf state list >"$work/p15-remaining-resources.txt"
+		test ! -s "$work/p15-remaining-resources.txt"
+		unset TF_VAR_public_key TF_VAR_indented_public_key TF_VAR_alias_prefix
 	fi
 	p12_step destroy
 	case $scenario in
@@ -850,3 +883,5 @@ done
 python3 -I "$here/check-p12.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"
 
 python3 -I "$here/check-p13.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"
+
+python3 -I "$here/check-p15.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"

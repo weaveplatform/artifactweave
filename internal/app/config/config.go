@@ -121,6 +121,7 @@ type Config struct {
 	API               apilimit.Options `yaml:"api"`
 	XZ                XZ               `yaml:"xz"`
 	Virtual           Virtual          `yaml:"virtual"`
+	Distribution      Distribution     `yaml:"distribution"`
 }
 
 // Federation sizes stream delivery between peers (decision 0021).
@@ -446,6 +447,7 @@ func Load(opts LoadOptions) (Config, error) {
 			return Config{}, err
 		}
 	}
+	cfg.Distribution.normalize()
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -547,6 +549,10 @@ var keys = append(append([]string{
 	"xz.dictionary_budget",
 	"virtual.metadata_cache.max_entries",
 	"virtual.metadata_cache.max_size",
+	"distribution.edge_role",
+	"distribution.site_name",
+	"distribution.city_name",
+	"distribution.country_code",
 }, blobKeys("blob")...), blobKeys("cold_blob")...)
 
 func envName(key string) string {
@@ -646,6 +652,7 @@ func boolKeys(cfg *Config) map[string]*bool {
 		"conda.shards_enabled":                                         &cfg.Conda.ShardsEnabled,
 		"debian.metadata_validation":                                   &cfg.Debian.MetadataValidation,
 		"pypi.core_metadata":                                           &cfg.PyPI.CoreMetadata,
+		"distribution.edge_role":                                       &cfg.Distribution.EdgeRole,
 	}
 }
 
@@ -662,6 +669,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"nuget.":        func(sub, key, value string) error { return setNuGet(&cfg.NuGet, sub, key, value) },
 		"remote.":       func(sub, key, value string) error { return setRemote(&cfg.Remote, sub, key, value) },
 		"xz.":           func(sub, key, value string) error { return setXZ(&cfg.XZ, sub, key, value) },
+		"distribution.": func(sub, key, value string) error { return setDistribution(&cfg.Distribution, sub, key, value) },
 		"virtual.": func(sub, key, value string) error {
 			return setVirtual(&cfg.Virtual, sub, key, value)
 		},
@@ -786,6 +794,8 @@ func (c Config) Validate() error {
 	errs = append(errs, c.Maven.validate()...)
 	errs = append(errs, c.NuGet.validate()...)
 	errs = append(errs, c.Virtual.validate()...)
+	errs = append(errs, c.Distribution.validate()...)
+
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":
 	default:

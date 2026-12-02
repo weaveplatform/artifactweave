@@ -238,12 +238,12 @@ func OpenRuntime(
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
-	eventBus, err := openEventBus(ctx, st, queue)
+	eventBus, instanceID, err := openEventBus(ctx, st, queue)
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
 	mods, err := buildModules(cfg, moduleDeps{
-		store: st, keys: keys, auth: authenticator, tokens: tokens,
+		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
 		blobs: hot.store, work: queue, events: eventBus, gc: collector, log: log, logging: logs,
 	})
 	if err != nil {

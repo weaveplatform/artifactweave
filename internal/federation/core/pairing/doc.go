@@ -66,11 +66,18 @@
 //     refuses the issuer's answer tells it to drop the record.
 //   - An unredeemed token is never cancelled; it expires, and Prune clears
 //     the expired nonces.
-//   - federated-repo/*, federated-repo/r, platform-federation and
-//     access-federation are paired (model.PairingFor); the handlers answer
-//     the other use cases. The last two need peer protocol 1.1
+//   - federated-repo/*, federated-repo/r, platform-federation,
+//     access-federation and distribution are paired (model.PairingFor); the
+//     handlers answer the other use cases. platform-federation and
+//     access-federation need peer protocol 1.1 and distribution 1.2
 //     (UseCase.MinProtocolMinor): an older redeemer is refused before its
 //     nonce is spent, an older issuer's answer before any trust is kept.
+//   - A peer's distribution role and location are only ever what it
+//     reported of its own settings (Service.Site on its side): at
+//     distribution pairing, which refuses a missing or invalid report, and
+//     in a verified status read either way round, which records only a
+//     valid report that changed. Pairing another use case keeps it; nothing
+//     else writes it.
 //   - A follower id is held only by the redeeming side of a
 //     platform-federation pairing (model.Peer.FollowerID), by one peer at
 //     most, and goes with that use case. A taken id is refused before the
@@ -112,7 +119,9 @@
 // Implemented P13 (PEER-02); liveness P13 (#1949); access-federation and
 // platform-federation pairing with token key sharing P14 (AFED-02, #2004);
 // pfed follower JPDs P14 (TOPO-02, #2008); a removed follower leaves every
-// platform federation that named it (TOPO-03, #2009).
+// platform federation that named it (TOPO-03, #2009); distribution pairing
+// on protocol 1.2, the DistributionSite report at pairing and in status
+// reads, and the DistributionPeers edge listing P15 (DIST-01, #2084).
 //
 // # Testing
 //
@@ -147,4 +156,11 @@
 //   - federations_test.go: TestUnitRemovedFollowerLeavesFederations takes
 //     a follower removed through pfed, or unpaired by the follower, out of
 //     every federation that named it, and a store fault removes nothing.
+//   - distribution_test.go: TestUnitDistributionPairingReports exchanges
+//     the reports whichever side issues and keeps them across another use
+//     case; TestUnitDistributionMinorVersion refuses 1.1 on either side
+//     while the older use cases pair; TestUnitDistributionInvalidReports
+//     refuses missing and invalid reports; TestUnitDistributionStatusRefresh
+//     records changes from a probe and from a pulled peer's read;
+//     TestUnitDistributionPeers lists edges, one edge and Self.
 package pairing

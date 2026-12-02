@@ -52,7 +52,8 @@
 // # Status
 //
 // Implemented P13 (PEER-03): request and answer signing, verification,
-// replay and skew checks, and the protocol version.
+// replay and skew checks, and the protocol version, 1.2 since P15 DIST-01
+// (#2084).
 //
 // # Testing
 //

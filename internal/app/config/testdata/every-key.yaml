@@ -138,3 +138,8 @@ federation:
 native_login:
   enabled: true
   origin: https://login.example.com
+distribution:
+  edge_role: true
+  site_name: edge-eu
+  city_name: Lisbon
+  country_code: pt

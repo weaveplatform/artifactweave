@@ -36,13 +36,19 @@ components:
           description: >-
             Required within this object. The protocol version the redeeming instance speaks, as `<major>.<minor>`.
             A major version other than the issuer's answers 400, as does a version below 1.1 redeeming a token for
-            `access-federation` or `platform-federation`.
+            `access-federation` or `platform-federation`, and one below 1.2 redeeming a token for `distribution`.
         token_keys:
           allOf:
             - $ref: '#/components/schemas/TokenKeys'
           description: >-
             Optional within this object. Required for `access-federation`, where its absence answers 400: the
             redeeming instance's public token keys, which the issuer imports. Since 1.1.
+        distribution:
+          allOf:
+            - $ref: '#/components/schemas/DistributionSite'
+          description: >-
+            Optional within this object. Required for `distribution`, where its absence answers 400: the redeeming
+            instance's report of its distribution settings, which the issuer records. Since 1.2.
     PairResponse:
       type: object
       description: >-
@@ -78,6 +84,12 @@ components:
           description: >-
             Optional within this object. Present for `access-federation` only: the issuing instance's public token
             keys, which the redeeming instance imports. Since 1.1.
+        distribution:
+          allOf:
+            - $ref: '#/components/schemas/DistributionSite'
+          description: >-
+            Optional within this object. Present for `distribution` only: the issuing instance's report of its
+            distribution settings, which the redeeming instance records. Since 1.2.
     ShareTokenKeysRequest:
       type: object
       description: >-
@@ -145,8 +157,7 @@ paths:
         Redeems a pairing token's nonce. The request is signed with the key in public_key, which the receiver has
         not seen before, so the signature proves the caller holds that key. The receiver records the caller as a
         peer holding the token's use case and answers with its own identity. A repeat of a redeem that succeeded,
-        from the same instance with the same key, answers 200 with the same body until the token expires. Not
-        implemented; answers 501.
+        from the same instance with the same key, answers 200 with the same body until the token expires.
       operationId: redeemPairing
       parameters:
         - $ref: '#/components/parameters/PeerProtocol'
@@ -171,7 +182,8 @@ paths:
         '400':
           description: >-
             The body is malformed, public_key is not 32 bytes of base64, or the protocol major version is not this
-            instance's.
+            instance's; or the token's use case needs a later minor version, or a `distribution` redeem carries no
+            valid `distribution`. A refusal leaves the nonce unspent.
           content:
             application/json:
               schema:
@@ -203,8 +215,8 @@ paths:
     delete:
       description: >-
         Tells this instance that the calling peer cancelled their trust for use_case. This instance drops the use
-        case from its record of the caller; a peer left with no use case is removed with its stream cursors. Not
-        implemented; answers 501.
+        case from its record of the caller; a peer left with no use case is removed with its stream cursors.
+
       operationId: cancelPairing
       parameters:
         - $ref: '#/components/parameters/PeerProtocol'

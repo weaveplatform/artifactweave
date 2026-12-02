@@ -252,8 +252,9 @@ paths:
       x-cost: expensive
   /api/v2/distribution/key/propagate/{key_name}:
     post:
-      description: Sends the named key's public part to every edge peer, which adds it to the keys it trusts for
+      description: 'Sends the named key''s public part to every edge peer, which adds it to the keys it trusts for
         verifying release bundle signatures. Run it after adding or rotating the signing key and before distributing.
+        Not served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).'
       operationId: propagatePublicSigningKey
       parameters:
       - description: Required path parameter. Name of the signing key in the keypair store.
@@ -290,7 +291,8 @@ paths:
       x-cost: expensive
   /api/v2/distribution/key/{key_name}:
     get:
-      description: Returns the ASCII-armoured public part of the named key from the keypair store, as plain text.
+      description: 'Returns the ASCII-armoured public part of the named key from the keypair store, as plain text. Not
+        served yet: answers 501 in the Distribution envelope until P24 (Lifecycle and release bundles v2).'
       operationId: getPublicSigningKeyForDistribution
       parameters:
       - description: Required path parameter. Name of the signing key in the keypair store.

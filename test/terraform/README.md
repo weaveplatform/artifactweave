@@ -181,6 +181,16 @@ usage report (`POST /artifactory/api/system/usage`) for each of its 102 resource
 those are ordinary requests ([decision 0043](../../docs/research/decisions/0043-api-reliability.md#classes-moved-since)),
 so the run keeps the default request rates.
 
+The required `distribution-keys` reference applies two `artifactory_distribution_public_key`
+resources from fresh `tools/gpgkey` keys, one with tab-indented armour, which the provider
+strips before it sends a key. `check-p15.py --check` reads the trusted key list and compares
+each alias's fingerprint with one it computes from the input and the stored key with the
+text sent. The plain key is then removed from state, imported by alias and must plan empty;
+the indented key is not imported, because the provider's import reads the stored key
+without the tabs and the plan would replace it. After the destroy, `--deleted` requires both
+aliases gone, and `--complete` fails a run that skipped a step and writes
+`p15-provider-evidence.json` beside the coverage. `P15LedgerTest` covers the checker.
+
 The `federated-repositories` reference qualifies 35 pinned provider resources on three
 owned instances. `federated-driver.sh` starts two additional children with the same connection
 ownership forwarders, pairs all members, and keeps each child's coverage separate until it

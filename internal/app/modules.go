@@ -24,6 +24,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases"
 	"github.com/weaveplatform/artifactweave/internal/retention"
 )
 
@@ -35,6 +36,7 @@ type modules struct {
 	configuration *configuration.Module
 	retention     *retention.Module
 	federation    *federation.Module
+	releases      *releases.Module
 	events        *events.Bus
 	notifications *notifications.Module
 }
@@ -49,6 +51,7 @@ type moduleStore interface {
 	notifications.Store
 	retention.Store
 	federation.Store
+	releases.Store
 }
 
 // moduleDeps is what OpenRuntime opens before the modules and buildModules
@@ -57,6 +60,9 @@ type moduleDeps struct {
 	store moduleStore
 	// keys is the master key's keyring, nil without a master key.
 	keys *crypt.Keyring
+	// instanceID is the instance's jfrt@<uuid> identity, which openTokens
+	// established before the modules are built.
+	instanceID string
 	// auth and tokens are the authenticator and the token service that the
 	// access module binds. Opening them reads the store and crypto/rand, so
 	// OpenRuntime opens them at their places in the start-up order, before
@@ -76,9 +82,9 @@ type moduleDeps struct {
 	logging *logging.Control
 }
 
-// buildModules builds the access, artifacts, configuration, notifications and retention modules over
-// d with cfg's settings, in that order, each over the APIs of the ones
-// before it. The constructors do no I/O, so building them once the work
+// buildModules builds the access, federation, artifacts, configuration,
+// notifications, retention and releases modules over d with cfg's settings,
+// in that order, each over the APIs of the ones before it. The constructors do no I/O, so building them once the work
 // queue is open moves none of OpenRuntime's I/O; a constructor's refusal is
 // returned wrapped with its module's name.
 func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
@@ -104,6 +110,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		Store:             d.store, Access: accessAPI, Ownership: repos.NewProjectRepositoryLookup(d.store),
 		Repositories: repos.NewRepositories(d.store, accessAPI.Keys, accessAPI.Projects),
 		BaseURL:      cfg.BaseURL,
+		Distribution: cfg.DistributionSite(),
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("federation: %w", err)
@@ -152,7 +159,17 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	if err != nil {
 		return modules{}, fmt.Errorf("retention: %w", err)
 	}
-	return modules{access: acc, artifacts: art, configuration: conf, retention: ret, federation: fed, events: d.events, notifications: notify}, nil
+	rel, err := releases.New(releases.Deps{
+		Store: d.store, Access: accessAPI, InstanceID: d.instanceID,
+		Log: d.logging.Logger("artifactweave.releases"),
+	})
+	if err != nil {
+		return modules{}, fmt.Errorf("releases: %w", err)
+	}
+	return modules{
+		access: acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
+		events: d.events, notifications: notify,
+	}, nil
 }
 
 // tokenKeyBits is the access-token RSA key size OpenRuntime uses when its

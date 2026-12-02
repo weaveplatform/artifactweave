@@ -178,6 +178,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		Virtual: Virtual{MetadataCache: VirtualMetadataCache{
 			MaxEntries: 2000, MaxSize: 64 << 20,
 		}},
+		Distribution: Distribution{EdgeRole: true, SiteName: "edge-eu", CityName: "Lisbon", CountryCode: "PT"},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
 		t.Fatal(diff)
@@ -247,6 +248,8 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		cfg.ColdBlob.S3.CDN.CloudFront.PathPrefix != "true" ||
 		cfg.Blob.Azure.CDN.FrontDoor.Endpoint != "true" ||
 		cfg.ColdBlob.Azure.CDN.FrontDoor.PathPrefix != "true" ||
+		!cfg.Distribution.EdgeRole || cfg.Distribution.SiteName != "true" ||
+		cfg.Distribution.CityName != "true" || cfg.Distribution.CountryCode != "true" ||
 		cfg.Blob.GCS.CDN.CloudCDN.KeyName != "true" ||
 		cfg.ColdBlob.GCS.CDN.CloudCDN.KeyFile != "true" {
 		t.Fatalf("env keys not applied: %+v", cfg)
