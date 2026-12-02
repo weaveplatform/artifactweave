@@ -15,6 +15,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	bundlesigning "github.com/weaveplatform/artifactweave/internal/releases/core/signing"
@@ -125,6 +126,9 @@ func TestUnitGpgKeysWithoutModule(t *testing.T) {
 	wantStatus(t, err, http.StatusNotImplemented)
 	_, err = s.DeleteGpgKeyByAlias(ctx, distributiongen.DeleteGpgKeyByAliasRequestObject{})
 	wantStatus(t, err, http.StatusNotImplemented)
+	_, err = s.UploadAndPropagateGpgSigningKeysForDistribution(ctx,
+		distributiongen.UploadAndPropagateGpgSigningKeysForDistributionRequestObject{})
+	wantStatus(t, err, http.StatusNotImplemented)
 }
 
 // TestUnitGpgKeysAdminOnly: every key operation answers 401 without a user
@@ -152,7 +156,93 @@ func TestUnitGpgKeysAdminOnly(t *testing.T) {
 		wantStatus(t, err, tc.want)
 		_, err = s.DeleteGpgKeyByAlias(tc.ctx, distributiongen.DeleteGpgKeyByAliasRequestObject{Alias: "a"})
 		wantStatus(t, err, tc.want)
+		_, err = s.UploadAndPropagateGpgSigningKeysForDistribution(tc.ctx,
+			distributiongen.UploadAndPropagateGpgSigningKeysForDistributionRequestObject{})
+		wantStatus(t, err, tc.want)
 	}
+}
+
+// edgePush is one edge that takes every push, recording the keys it got.
+type edgePush struct{ got []fedapi.PublicKey }
+
+func (e *edgePush) Edges(context.Context) ([]fedapi.DistributionPeer, error) {
+	return []fedapi.DistributionPeer{{InstanceID: "jfrt@edge", SiteName: "edge-pt", EdgeRole: true}}, nil
+}
+
+func (e *edgePush) Edge(context.Context, string) (fedapi.DistributionPeer, error) {
+	return fedapi.DistributionPeer{}, nil
+}
+
+func (e *edgePush) Self(context.Context) (fedapi.DistributionPeer, error) {
+	return fedapi.DistributionPeer{}, nil
+}
+
+func (e *edgePush) Push(_ context.Context, _ string, keys []fedapi.PublicKey) error {
+	e.got = append(e.got, keys...)
+	return nil
+}
+
+// TestUnitGpgKeysPropagate: keys/pgp/propagate answers the report for one
+// alias, for all=true, and NO_GPG_KEY_TO_PROPAGATE for an unknown alias or
+// none; only the public half reaches the edge, and no answer carries a
+// private key or passphrase.
+func TestUnitGpgKeysPropagate(t *testing.T) {
+	store := accesstest.New(t).API().BundleSigningKeys
+	edge := &edgePush{}
+	s := DistributionAPI{Keys: &bundlesigning.Keys{Store: store, Propagator: bundlesigning.EdgePropagator{
+		Keys: store, Edges: edge, Push: edge,
+	}}}
+	ctx := as(t.Context(), admin)
+	one, two := newArmouredKey(t, "first secret"), newArmouredKey(t, "")
+	scan := &secretScan{t: t, secrets: []string{one.private, two.private, "first secret"}}
+	for _, b := range []*distributiongen.GpgKeyUpload{wrappedBody("one", one, "first secret"), flatBody("two", two, nil)} {
+		_, err := s.SetGpgSigningKey(ctx, distributiongen.SetGpgSigningKeyRequestObject{Body: b})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	propagate := func(params distributiongen.UploadAndPropagateGpgSigningKeysForDistributionParams) string {
+		t.Helper()
+		res, err := s.UploadAndPropagateGpgSigningKeysForDistribution(ctx,
+			distributiongen.UploadAndPropagateGpgSigningKeysForDistributionRequestObject{Params: params})
+		scan.check(res, err)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mustJSON(t, res)
+	}
+	detail := func(alias string) string {
+		return `{"jpd_id":"jfrt@edge","key_alias":"` + alias + `","name":"edge-pt","status":"SUCCESS"}`
+	}
+	if got, want := propagate(distributiongen.UploadAndPropagateGpgSigningKeysForDistributionParams{Alias: httpkit.PtrTo("one")}),
+		`{"report":{"details":[`+detail("one")+`],"status":"SUCCESS"}}`; got != want {
+		t.Fatalf("alias = %s, want %s", got, want)
+	}
+	if got, want := propagate(distributiongen.UploadAndPropagateGpgSigningKeysForDistributionParams{
+		Alias: httpkit.PtrTo("none"), All: httpkit.PtrTo(true),
+	}), `{"report":{"details":[`+detail("one")+`,`+detail("two")+`],"status":"SUCCESS"}}`; got != want {
+		t.Fatalf("all = %s, want %s", got, want)
+	}
+	noKey := `{"report":{"message":"no signing key matched","status":"NO_GPG_KEY_TO_PROPAGATE"}}`
+	if got := propagate(distributiongen.UploadAndPropagateGpgSigningKeysForDistributionParams{Alias: httpkit.PtrTo("none")}); got != noKey {
+		t.Fatalf("unknown alias = %s", got)
+	}
+	if got := propagate(distributiongen.UploadAndPropagateGpgSigningKeysForDistributionParams{}); got != noKey {
+		t.Fatalf("no alias = %s", got)
+	}
+	sent, _ := json.Marshal(edge.got)
+	if len(edge.got) != 3 || !strings.Contains(string(sent), "PUBLIC KEY") {
+		t.Fatalf("pushed %d keys", len(edge.got))
+	}
+	(&secretScan{t: t, secrets: scan.secrets}).check(edge.got, nil)
+
+	broken := DistributionAPI{Keys: &bundlesigning.Keys{Store: &brokenList{BundleSigningKeys: store}}}
+	var noted error
+	_, err := broken.UploadAndPropagateGpgSigningKeysForDistribution(httpkit.WithCause(ctx, &noted),
+		distributiongen.UploadAndPropagateGpgSigningKeysForDistributionRequestObject{
+			Params: distributiongen.UploadAndPropagateGpgSigningKeysForDistributionParams{All: httpkit.PtrTo(true)},
+		})
+	wantStatus(t, err, http.StatusInternalServerError)
 }
 
 // TestUnitGpgKeys: an administrator uploads keys in the wrapped and the
@@ -211,7 +301,7 @@ func TestUnitGpgKeys(t *testing.T) {
 		"set_as_default": true, "propagate_to_edge_nodes": true,
 	})})
 	scan.check(up, err)
-	wantReport(t, up, `{"report":{"message":"no edge propagation is available","status":"FAILURE"}}`)
+	wantReport(t, up, `{"report":{"message":"there is no edge to propagate to","status":"FAILURE"}}`)
 
 	list, err := s.GetAllGpgKeyAliases(ctx, distributiongen.GetAllGpgKeyAliasesRequestObject{})
 	scan.check(list, err)

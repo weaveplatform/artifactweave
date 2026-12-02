@@ -50,6 +50,13 @@
 //     (pairing.Remote): it calls both and sorts failures into unreachable,
 //     unverified and a status the issuer refused with.
 //
+//   - PairServer serves PUT /trusted-keys (KEY-04, since 1.2): a caller
+//     holding distribution here has its public bundle signing keys added
+//     to the trusted keys (TrustedKeyService), all or none: 401 unsigned,
+//     403 without distribution, 409 naming the alias that holds another
+//     key, 400 for a refused list. PairRemote.ShareTrustedKeys sends
+//     aliases and public keys alone (pairing.TrustedKeyRemote).
+//
 //   - StatusServer serves GET /status, the verified caller's view of this
 //     instance (#1949). StatusRemote is the pairing service's status read
 //     (pairing.StatusRemote): an answer whose signature does not verify,
@@ -79,7 +86,8 @@
 // the middleware are PEER-04's, PEER-05's and FED-01's. FED-07 adds the
 // bounded cleanup observations and durable exclusion coordination. P15
 // DIST-01 (#2084) carries the DistributionSite report in /pair and
-// /status (site.go).
+// /status (site.go). P15 KEY-04 (#2096) serves /trusted-keys
+// (trustedkeys.go).
 //
 // # Testing
 //
@@ -90,5 +98,10 @@
 // instances through their signed peer APIs and refuses spent nonces,
 // unreachable and forged issuers and requests not signed by the instance
 // they name. status_test.go reads a paired instance's status over the
-// signed transport and sorts each failure.
+// signed transport and sorts each failure. trustedkeys_test.go pushes keys
+// from a source to an edge paired for distribution, checks the body on
+// the wire holds aliases and public keys alone, reads a signed 409 as a
+// conflict and a federated-repo/* peer's signed 403, and maps each
+// server refusal (TestUnitTrustedKeysOverSignedTransport,
+// TestUnitTrustedKeyServerRefusals).
 package peer

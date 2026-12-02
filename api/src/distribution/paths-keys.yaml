@@ -146,6 +146,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Propagating signing keys needs an administrator.
       summary: Propagate GPG keys to edges
       tags:
       - signing-keys

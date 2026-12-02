@@ -1,7 +1,8 @@
 // Package api publishes federation's cross-module contracts: cleanup
 // observation, the topology read of the JPDs and the distribution edges
-// (DistributionPeers, distribution.go). Other peer, repository and
-// replication contracts remain planned.
+// (DistributionPeers, distribution.go), and the push of public bundle
+// signing keys to an edge (TrustedKeyPush, trusted_keys.go). Other peer,
+// repository and replication contracts remain planned.
 //
 // # Role
 //
@@ -21,7 +22,10 @@
 // estate module, and the Grid topologies with each site's status
 // (SiteStatusOf maps a JPD status to a site status), for Grid monitoring
 // and topology-linked repositories; the module binds it in its
-// constructor. Other planned
+// constructor. DistributionPeers lists the edges and TrustedKeyPush sends
+// them PublicKey values, alias and public half only, its failures
+// matching ErrPeerUnreachable, ErrPeerRefused or ErrPeerConflict, which
+// key propagation reports (KEY-04). Other planned
 // contracts (target layout, line 333) are federation.go with the Peers,
 // FederatedRepos and Replications contracts, and events.go.
 //

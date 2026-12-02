@@ -229,6 +229,7 @@ leaves it out. Its operations:
 | `POST /pair` | Redeem a pairing nonce (step 2 above); natural on the nonce, so a lost answer can be fetched again until the token expires. |
 | `DELETE /pair?use_case=` | Cancel a trust (step 5); 204 whether or not the caller held the use case. |
 | `PUT /token-keys` | 1.1: replace the token keys the receiver holds from an `access-federation` caller with `{token_keys}`, at most 64; 204, 403 when the caller does not hold `access-federation`. Natural on the signature, since a repeat sets the same keys. |
+| `PUT /trusted-keys` | 1.2: add a `distribution` caller's public bundle signing keys `{keys[{alias, public_key}]}`, 1 to 64 with distinct aliases, to the receiver's trusted keys ([0023](0023-release-bundles-and-distribution.md), KEY-04), all or none in one transaction; 204, 403 when the caller does not hold `distribution`, 409 naming the alias when another key is trusted under it. A key already trusted under its alias with the same fingerprint is kept, so the operation is natural on the body. |
 | `POST /streams/{stream}/events` | Push `{origin, from_seq, events[]}`; 200 `{origin, stream, applied_seq}`, or 409 with `expected_seq`. |
 | `GET /streams/{stream}/events?after=&limit=` | Pull mode, paged by `after` (cursor class, next `next_after`). `after` also acknowledges, so the sender keeps a cursor for a peer that pulls; 410 once the range is pruned. |
 | `GET /streams/{stream}/snapshot?cursor=&limit=` | Full sync, paged by an opaque cursor, every page stating the snapshot's `sequence`; 410 when the snapshot is gone. |

@@ -65,9 +65,10 @@
 // P15: the module is assembled and serves the Distribution system operations
 // (RB-01), the release bundle v1 versions (RB-03), the Distribution
 // permissions and tokens (RB-09), the signing keys with manifest signing
-// and verification (KEY-03), bundle retention v1 (RET-01), the Artifactory
-// bundle view (RB-06), signing and storing versions (RB-05) and an edge's
-// receipt of distributed versions (DIST-03). Distribution from the source
-// is implemented by later P15 tickets; release bundles v2 and lifecycle by
-// P24.
+// and verification (KEY-03), their propagation to the edges through
+// federation/api's DistributionPeers and TrustedKeyPush (KEY-04), bundle
+// retention v1 (RET-01), the Artifactory bundle view (RB-06), signing and
+// storing versions (RB-05) and an edge's receipt of distributed versions
+// (DIST-03). Distribution from the source is implemented by later P15
+// tickets; release bundles v2 and lifecycle by P24.
 package releases
