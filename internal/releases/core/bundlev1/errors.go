@@ -29,6 +29,14 @@ func (e *invalidError) Unwrap() []error {
 // retention is enabled; the handlers answer it with 403.
 var ErrKept = errors.New("the release bundle version is marked keep and retention is enabled")
 
+// archiveRefusal answers a delete with archive=true (DV-213). 7.x documents
+// the flag only as "whether to archive instead of permanently delete" and
+// no source says where an archived version goes or how it comes back;
+// archiving is P16's cold-storage tier. Deleting anyway would destroy the
+// version the caller asked to keep, so the refusal comes before anything
+// is read or removed, and the version stays as it was.
+const archiveRefusal = "archive is not supported: artifactweave archives no release bundle version (DV-213)"
+
 func invalidf(format string, a ...any) error {
 	return &invalidError{msg: fmt.Sprintf(format, a...)}
 }

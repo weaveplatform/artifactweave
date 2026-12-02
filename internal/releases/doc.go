@@ -70,6 +70,8 @@
 // federation/api's DistributionPeers and TrustedKeyPush (KEY-04), bundle
 // retention v1 (RET-01), the Artifactory bundle view (RB-06), signing and
 // storing versions (RB-05) and an edge's receipt of distributed versions
-// (DIST-03). Distribution from the source is implemented by later P15
+// (DIST-03). The deletes' archive flag has no established 7.x effect, so
+// archive=true is refused with 400 until P16 (RET-02, DV-213).
+// Distribution from the source is implemented by later P15
 // tickets; release bundles v2 and lifecycle by P24.
 package releases

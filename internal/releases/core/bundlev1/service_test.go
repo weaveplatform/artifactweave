@@ -333,7 +333,7 @@ func TestUnitServiceDeletes(t *testing.T) {
 	if _, err := f.svc.Create(ctx, "lib", "1", "", content("a")); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.Delete(ctx, "lib", "1", true); err != nil {
+	if err := f.svc.Delete(ctx, "lib", "1", false); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.svc.Delete(ctx, "lib", "1", false); !errors.Is(err, kernel.ErrNotFound) {
@@ -347,6 +347,31 @@ func TestUnitServiceDeletes(t *testing.T) {
 	}
 	if err := f.svc.DeleteAll(ctx, "app", false); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("DeleteAll of no bundle: %v", err)
+	}
+}
+
+// archive=true is refused by both deletes before anything is read, for an
+// existing version and an absent one alike, and leaves every version in
+// place (DV-213).
+func TestUnitServiceDeleteRefusesArchive(t *testing.T) {
+	f := newFixture(t)
+	ctx := admin(t)
+	if _, err := f.svc.Create(ctx, "app", "1", "", content("a")); err != nil {
+		t.Fatal(err)
+	}
+	refusals := map[string]error{
+		"Delete":                 f.svc.Delete(ctx, "app", "1", true),
+		"Delete absent":          f.svc.Delete(ctx, "app", "9", true),
+		"DeleteAll":              f.svc.DeleteAll(ctx, "app", true),
+		"DeleteAll of no bundle": f.svc.DeleteAll(ctx, "none", true),
+	}
+	for call, err := range refusals {
+		if !errors.Is(err, kernel.ErrInvalid) || err.Error() != archiveRefusal {
+			t.Errorf("%s with archive: %v", call, err)
+		}
+	}
+	if _, err := f.svc.Get(ctx, "app", "1"); err != nil {
+		t.Fatalf("the refused deletes removed the version: %v", err)
 	}
 }
 

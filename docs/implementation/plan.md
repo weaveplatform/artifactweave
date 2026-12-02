@@ -1645,7 +1645,7 @@ Distribution to edges (0023, 0021):
 
 Retention and archive (0023):
 - RET-01: bundle retention v1, eight operations: configuration, enable (405 when disabled), keep marks, report, delete, audit and the cron run.
-- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its P16 dependency. Accepting the flag without effect does not close it.
+- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its P16 dependency. Accepting the flag without effect does not close it. Result: no source establishes the effect, so `archive=true` answers 400 and deletes nothing until P16 (DV-213).
 
 Qualification:
 - QUA-01: source-and-edge `acceptance-peers` scenarios for every exit criterion, on SQLite and PostgreSQL, driven by `jf ds`, including a manifest altered in transit.

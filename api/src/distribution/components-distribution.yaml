@@ -1104,7 +1104,8 @@ components:
         carry the version state.
       properties:
         archived:
-          description: Optional within this object. Whether the version is archived. Always false.
+          description: Optional within this object. Whether the version is archived. Always false, as artifactweave
+            archives no release bundle version (DV-213).
           type: boolean
         artifacts:
           description: Optional within this object. The artifacts the version pins.
