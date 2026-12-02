@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
@@ -73,6 +75,23 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	}
 	if got := distributionAPI.System.ServiceID(); got != "jfds@01234567-89ab-4cde-8f01-23456789abcd" {
 		t.Fatalf("service id %q", got)
+	}
+	// Without access contracts the security operations and the authoriser
+	// fall back: 501, and administrators alone.
+	if s := distributionAPI.Security; s.Permissions != nil || s.Tokens != nil || s.Identity != nil {
+		t.Fatalf("security without access = %+v", s)
+	}
+	if m.Authoriser().Permissions != nil {
+		t.Fatal("authoriser without access has permissions")
+	}
+
+	tokens := &accessapitest.Tokens{}
+	m, err = New(Deps{Store: nothingStore{}, Access: accessapi.API{Tokens: tokens}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := m.HTTP(); d.Security.Tokens != tokens {
+		t.Fatalf("security = %+v, want access's tokens", d.Security)
 	}
 	// Without bundle query resolution the versions answer 501; with it they
 	// are served over the same store.

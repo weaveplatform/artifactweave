@@ -50,7 +50,7 @@ func (m *Module) Operations() (federated.Operations, error) {
 	}
 	return federated.Operations{
 		Membership: ms, Repositories: m.deps.Repositories, Authorize: m.deps.pairingAdministrator,
-		Streams: m.Streams,
+		Streams: m.Streams, EdgeRole: m.deps.Distribution.EdgeRole,
 	}, nil
 }
 
@@ -61,7 +61,7 @@ func (m *Module) Receiver() (federated.Receiver, error) {
 	if err != nil {
 		return federated.Receiver{}, err
 	}
-	return federated.Receiver{Membership: ms, Repositories: m.deps.Repositories}, nil
+	return federated.Receiver{Membership: ms, Repositories: m.deps.Repositories, EdgeRole: m.deps.Distribution.EdgeRole}, nil
 }
 
 // OpenConfigSync gives the module the transport configSync sends members

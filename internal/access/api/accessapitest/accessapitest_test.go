@@ -380,6 +380,18 @@ func TestUnitTokens(t *testing.T) {
 	if n, err := tk.DeleteExpired(ctx, cutoff); n != 0 || err != nil {
 		t.Errorf("DeleteExpired = %d, %v; want 0, nil", n, err)
 	}
+	if _, err := tk.Refresh(ctx, accessapi.RefreshRequest{RefreshToken: "r"}); !errors.Is(err, accessapi.ErrInvalidRefresh) {
+		t.Errorf("Refresh = %v, want ErrInvalidRefresh", err)
+	}
+	if infos, err := tk.List(ctx, "distribution"); infos != nil || err != nil {
+		t.Errorf("List = %v, %v; want nothing", infos, err)
+	}
+	if err := tk.RevokeID(ctx, "token-1"); err != nil {
+		t.Errorf("RevokeID = %v", err)
+	}
+	if err := tk.RevokeRefresh(ctx, "refresh-token-3"); err != nil {
+		t.Errorf("RevokeRefresh = %v", err)
+	}
 	calls := tk.Calls()
 	want := accessapitest.TokenCalls{
 		Issue: []accessapi.TokenRequest{
@@ -393,6 +405,10 @@ func TestUnitTokens(t *testing.T) {
 		RevokeValue:       []string{"access-token-1"},
 		EncryptedPassword: []string{"ann", "ann"},
 		DeleteExpired:     []time.Time{cutoff},
+		Refresh:           []accessapi.RefreshRequest{{RefreshToken: "r"}},
+		List:              []string{"distribution"},
+		RevokeID:          []string{"token-1"},
+		RevokeRefresh:     []string{"refresh-token-3"},
 	}
 	if !reflect.DeepEqual(calls, want) {
 		t.Errorf("Calls = %+v, want %+v", calls, want)
@@ -416,15 +432,30 @@ func TestUnitTokens(t *testing.T) {
 	scripted.RevokeValueFunc = func(context.Context, string) error { return errBoom }
 	scripted.EncryptedPasswordFunc = func(context.Context, string) (string, error) { return "pw", errBoom }
 	scripted.DeleteExpiredFunc = func(context.Context, time.Time) (int64, error) { return 7, errBoom }
+	scripted.RefreshFunc = func(context.Context, accessapi.RefreshRequest) (accessapi.IssuedToken, error) {
+		return accessapi.IssuedToken{TokenID: "refreshed"}, errBoom
+	}
+	scripted.ListFunc = func(context.Context, string) ([]accessapi.TokenInfo, error) {
+		return []accessapi.TokenInfo{{ID: "listed"}}, errBoom
+	}
+	scripted.RevokeIDFunc = func(context.Context, string) error { return errBoom }
+	scripted.RevokeRefreshFunc = func(context.Context, string) error { return errBoom }
 	issued, err1 := scripted.Issue(ctx, accessapi.TokenRequest{Username: "ann"})
 	registry, err2 := scripted.IssueRegistry(ctx, accessapi.RegistryTokenRequest{Username: "ann"})
 	err3 := scripted.RevokeValue(ctx, "raw")
 	pw, err4 := scripted.EncryptedPassword(ctx, "ann")
 	n, err5 := scripted.DeleteExpired(ctx, cutoff)
+	refreshed, err6 := scripted.Refresh(ctx, accessapi.RefreshRequest{})
+	listed, err7 := scripted.List(ctx, "d")
+	err8 := scripted.RevokeID(ctx, "id")
+	err9 := scripted.RevokeRefresh(ctx, "raw")
+	if refreshed.TokenID != "refreshed" || len(listed) != 1 || listed[0].ID != "listed" {
+		t.Errorf("functions' answers = %+v, %+v", refreshed, listed)
+	}
 	if issued.TokenID != "1" || registry.TokenID != "registry" || pw != "pw" || n != 7 {
 		t.Errorf("functions' answers = %q, %q, %q, %d", issued.TokenID, registry.TokenID, pw, n)
 	}
-	for i, err := range []error{err1, err2, err3, err4, err5} {
+	for i, err := range []error{err1, err2, err3, err4, err5, err6, err7, err8, err9} {
 		if err != errBoom { //nolint:errorlint // the function's own error, returned as it is
 			t.Errorf("call %d error = %v, want the function's", i, err)
 		}

@@ -140,6 +140,7 @@ func (d Deps) configurations() replication.Service {
 		Repositories: d.Repositories, Authorize: d.currentPolicy, Zone: d.Zone,
 		Schedules:      d.Store.Schedules(),
 		UserQueryLimit: d.UserQueryLimit,
+		EdgeRole:       d.Distribution.EdgeRole,
 		ProxyExists: func(ctx context.Context, key string) error {
 			_, err := d.Store.Configs().Get(ctx, configdoc.ConfigProxy, key)
 			if err != nil {

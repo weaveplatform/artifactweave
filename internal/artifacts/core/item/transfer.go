@@ -98,6 +98,16 @@ type step struct {
 // transaction; a dry run stops after the plan.
 func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, error) {
 	var res TransferResult
+	// A move removes what it carries from its source, so on an edge it is
+	// a write of both repositories.
+	if err := s.EdgeGate(ctx, t.To.Repo, t.To.Cached); err != nil {
+		return res, err
+	}
+	if t.Move {
+		if err := s.EdgeGate(ctx, t.From.Repo, t.From.Cached); err != nil {
+			return res, err
+		}
+	}
 	steps, err := s.plan(ctx, t, &res)
 	if err != nil {
 		return res, err

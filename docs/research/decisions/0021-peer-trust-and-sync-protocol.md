@@ -374,7 +374,13 @@ takes a new snapshot. An operator starts runs through FED-04's `fullSync` and
 `forceFullSync` on the sender, which asks each member with `POST
 /streams/{stream}/resync` to start one from it (`Engine.FullSync` on the member); a
 forced request restarts a normal run that is under way, since the pages it applied kept
-what a forced run discards.
+what a forced run discards. On a stream whose sender selects each receiver's snapshot
+(the access stream, [0025](0025-platform-federation-and-topology.md)), any request stops
+the run under way (`STOPPED`) and starts a new one from a new snapshot: the sender asks
+because the snapshot it would take now differs from the one being read, as when a target
+is registered again with `force_override` (#2120). A request and the run's own
+transactions lock the stream's applied position before they read the run, so neither
+overwrites the other's change of it.
 
 **Conflict rule.** Where a stream accepts writes on more than one instance (federated
 repositories), each event carries its hybrid logical clock timestamp and origin. For the

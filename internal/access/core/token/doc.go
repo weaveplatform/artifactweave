@@ -23,7 +23,8 @@
 //   - Refresh and RefreshAs: a refresh token, and for RefreshAs the user
 //     and token it must belong to (RefreshCheck).
 //   - Verify and VerifyExpired: a token as a client presents it.
-//   - Revoke: a token id; RevokeValue: a token as a client presents it.
+//   - Revoke: a token id; RevokeValue: a token as a client presents it;
+//     RevokeRefresh: a refresh token.
 //   - EncryptedPassword: a user name. Rotate: nothing.
 //   - ImportPeerKeys: a paired peer's instance id and its shared token
 //     keys; PeerKeys and DropPeerKeys: a peer's instance id; OnRotate: a
@@ -95,7 +96,8 @@
 // restrictions on issuance and refresh came with retry safety and bounded
 // API execution (pull request 905). Moved here in P9d, where New takes Store.
 // Peer token keys and record origins came with access-federation pairing
-// in P14 (#2004).
+// in P14 (#2004). RevokeRefresh came with the Distribution token
+// revocation in P15 (#2091).
 //
 // # Testing
 //

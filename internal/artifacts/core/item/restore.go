@@ -32,6 +32,9 @@ func (s *Service) Restore(
 	rec model.TrashRecord,
 	by string,
 ) (model.Item, error) {
+	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
+		return model.Item{}, err
+	}
 	var restored model.Item
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
 		ctx = artifactevents.WithActor(ctx, by)

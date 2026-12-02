@@ -606,6 +606,7 @@ func matrixTable() []matrixRow {
 		debianSnapshotMatrixRows(),
 		vcsMatrixRows(),
 		distributionMatrixRows(),
+		distributionSecurityMatrixRows(),
 		releaseBundleMatrixRows(),
 		bundleRetentionMatrixRows(),
 		partMatrixRows(),
@@ -1824,7 +1825,7 @@ func newMatrixFixture(t *testing.T) *matrixFixture {
 		CompatVersion: "7.155.0", Store: db, Blobs: blobs, Auth: a, PasswordHash: testHash, OnClose: t.Cleanup,
 		Keys:     support.TerraformBackendKeys(t),
 		Tokens:   tokens,
-		Releases: releasesFor(t, db),
+		Releases: releasesFor(t, db, tokens),
 		Multipart: &multipart.Service{
 			Store: db, Blobs: blobs, Dir: t.TempDir(), Restrictions: restrictionsOver(t, db),
 		},

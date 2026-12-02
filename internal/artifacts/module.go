@@ -102,6 +102,13 @@ type Deps struct {
 	// app passes it in. A NIM model remote calls it on every cached read, so
 	// it must be set.
 	PrepareNIMModelUpload func(source.Request, *item.CacheUpload)
+	// EdgeRole is distribution.edge_role: the module's Repositories apply an
+	// edge's refusals of remote and federated repositories (repos.OnEdge),
+	// and its remote repositories that are not Smart Remotes refuse reads
+	// that would ask their upstream (remote.Policy.EdgeRole). The module's
+	// own item service makes the server's writes, so it takes no edge gate;
+	// the HTTP item kit's does (decision 0023, "Edge role").
+	EdgeRole bool
 }
 
 // Module is the artifacts module as app holds it: its API, the item service
@@ -117,6 +124,7 @@ type Module struct {
 	gc                    *gc.Collector
 	log                   *slog.Logger
 	prepareNIMModelUpload func(source.Request, *item.CacheUpload)
+	edgeRole              bool
 	allowedPrivateOrigins []string
 	api                   artifactsapi.API
 	// items runs the formats' derived work, and the remote policies ingest
@@ -172,6 +180,7 @@ func New(d Deps) (*Module, error) {
 		gc:                    d.GC,
 		log:                   log,
 		prepareNIMModelUpload: d.PrepareNIMModelUpload,
+		edgeRole:              d.EdgeRole,
 		allowedPrivateOrigins: d.Settings.AllowedPrivateOrigins,
 		api: artifactsapi.API{
 			Lifetimes:    repos.NewRepositoryLifetimes(d.Store),
@@ -195,6 +204,9 @@ func New(d Deps) (*Module, error) {
 		},
 	}
 	m.items.GuardAuthority = m.guardAuthority
+	if d.EdgeRole {
+		m.api.Repositories = repos.OnEdge(m.api.Repositories)
+	}
 	m.api.PackageIndex = pkgindex.NewReader(d.Store, formats.For, m.items)
 	m.api.TransferSource = transfer.Source{
 		Store: d.Store, Blobs: d.Blobs, Guard: m.guardAuthority, Current: m.currentTransferCaller,
@@ -611,11 +623,13 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 			}
 		},
 		ProjectResponse: nuget.ProjectEmptyFeed,
+		EdgeRole:        m.edgeRole,
 	}
 	registryPolicy := &remote.Policy{
 		Store: m.store, Blobs: m.blobs, Items: m.items,
 		Options: resolver.Options, CheckCurrent: checkCurrent(true), Key: key,
 		GitFetch: cocoapods.FetchCocoaPodsGit, ProjectResponse: nuget.ProjectEmptyFeed,
+		EdgeRole: m.edgeRole,
 	}
 	policy.GuardAuthority = m.guardAuthority
 	registryPolicy.GuardAuthority = m.guardAuthority
@@ -752,4 +766,19 @@ func (m *Module) CleanupExclusions() artifactsapi.CleanupExclusions {
 		return store.CleanupExclusions()
 	}
 	return nil
+}
+
+// EnsureEdgeUploads creates artifactory-edge-uploads on an edge when no
+// repository has its key, and logs each remote repository that is not a
+// Smart Remote, which stays defined and is refused at use (repos
+// .EnsureEdgeUploads, repos.ReportEdge). app calls it at start, before the
+// bootstrap descriptor saves any repository configuration and before the
+// work queue runs; the module need not be built yet. A failed read or
+// create of the store is the only error: configuration an edge may not
+// hold never stops the start (decision 0023, "Edge role").
+func EnsureEdgeUploads(ctx context.Context, st interface{ Repos() port.RepoStore }, log *slog.Logger) error {
+	if err := repos.EnsureEdgeUploads(ctx, st.Repos(), log); err != nil {
+		return err //nolint:wrapcheck // names the repository
+	}
+	return repos.ReportEdge(ctx, st.Repos(), log) //nolint:wrapcheck // names what it lists
 }

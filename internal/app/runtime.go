@@ -164,7 +164,7 @@ func OpenRuntime(
 	if err := seedPrincipals(ctx, cfg, st, opts.PasswordHash, log); err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
-	if err := applyBootstrap(ctx, cfg, st, log); err != nil {
+	if err := startConfiguration(ctx, cfg, st, logs); err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
 	tokens, err := openTokens(ctx, st, opts.TokenKeyBits)
@@ -250,6 +250,7 @@ func OpenRuntime(
 		return nil, errors.Join(err, st.Close())
 	}
 	art := mods.artifacts
+	mods.federation.EdgeReport(ctx, logs.Logger("artifactweave.federation"))
 	// The formats' derived work runs through the artifacts module's item
 	// service, with the format settings the server writes with, and its
 	// kinds must be known before Run leases.
@@ -414,4 +415,17 @@ func (rt *Runtime) Close(ctx context.Context) error {
 		return fmt.Errorf("close: %w", err)
 	}
 	return nil
+}
+
+// startConfiguration applies the start's configuration after the principals
+// are seeded. An edge creates artifactory-edge-uploads before the bootstrap
+// descriptor saves any repository; what it may not hold stays stored and is
+// only logged, so the role never stops a start (decision 0023).
+func startConfiguration(ctx context.Context, cfg config.Config, st *appsql.Store, logs *logging.Control) error {
+	if cfg.Distribution.EdgeRole {
+		if err := artifacts.EnsureEdgeUploads(ctx, st, logs.Logger("artifactweave.artifacts")); err != nil {
+			return err //nolint:wrapcheck // names the repository and the step
+		}
+	}
+	return applyBootstrap(ctx, cfg, st, logs.Logger("artifactweave"))
 }

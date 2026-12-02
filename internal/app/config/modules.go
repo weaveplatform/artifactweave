@@ -85,5 +85,6 @@ func (c Config) Configuration() configapi.Settings {
 		DockerSubdomainMatch: c.Docker.SubdomainMatch,
 		BaseURL:              c.BaseURL,
 		CDNHosts:             c.cdnHosts(),
+		EdgeRole:             c.Distribution.EdgeRole,
 	}
 }

@@ -92,6 +92,10 @@
 //     token signing keys. Add checks the key material and derives the
 //     fingerprint, the first key becomes the default, and the keys come
 //     back unsealed for signing, never serialised.
+//   - DestinationPermissions, with DestinationPermission and Destination:
+//     Distribution's permissions, the destination sections of the stored
+//     permissions, and Covers, whether a principal may distribute to or
+//     delete from an edge.
 //   - Identity, with UserInfo and its Enabled rule: reading user accounts
 //     and the groups new users join.
 //   - Restrictions: checking a user's temporary API restriction.
@@ -198,6 +202,13 @@
 // P15 KEY-01 (#2080) adds trusted_keys.go: TrustedKeys and TrustedKey, with
 // the API's TrustedKeys field, which KEY-04 (#2096) writes propagated keys
 // through and DIST-03 (#2095) verifies received manifests through.
+// P15 RB-09 (#2091) adds destinations.go: DestinationPermissions (with
+// Covers), DestinationPermission, Destination and its Matches, NarrowedToken
+// (the token-mint narrowing rule, for a module that may not read a
+// principal's token project), and the API's
+// DestinationPermissions field; and to Tokens, Refresh, List, RevokeID and
+// RevokeRefresh with RefreshRequest, TokenInfo, ErrInvalidRefresh,
+// ErrRefreshOtherUser and IssuedToken.Scope.
 // P15 KEY-02 (#2085) adds bundle_signing_keys.go: BundleSigningKeys and
 // BundleSigningKey, with the API's BundleSigningKeys field, which KEY-03
 // (#2087) signs bundles and serves keys/pgp through. The module root's
@@ -209,6 +220,9 @@
 //   - TestUnitActionsSpellings, TestUnitActionsJSON: the three spellings of
 //     every action, case-insensitive Access names, ErrUnknownAction, and the
 //     JSON form.
+//   - TestUnitDestinationMatches: a destination matches an edge as a
+//     distribution rule does, with "*" matching any city or country;
+//     TestUnitNarrowedToken: which tokens are narrower than their user.
 //   - TestUnitIsReferenceToken, TestUnitLooksLikeToken: the reference-token
 //     form and how a Basic password is told apart from a token.
 //   - TestUnitUserInfoEnabled: which account statuses may act.

@@ -269,6 +269,9 @@ func (s *Service) Annotate(
 	set model.Properties,
 	remove []string,
 ) error {
+	if err := s.EdgeGate(ctx, c, it.Cached); err != nil {
+		return err
+	}
 	return s.annotate(ctx, c, it, set, remove, true)
 }
 

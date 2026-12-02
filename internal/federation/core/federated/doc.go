@@ -93,5 +93,7 @@
 // operations implemented (FED-04, issue #1932); receivers and connection states
 // implemented (FED-03, issue #1933); failed binaries implemented (FED-06,
 // issue #1935); members derived from a Grid topology implemented (P14
-// TOPO-06, issue #2012); the rest of P13 to follow.
+// TOPO-06, issue #2012); the rest of P13 to follow. On an edge (P15
+// DIST-02, #2094) migrate, reconnect and a member's configuration are
+// refused, and a federated repository neither sends nor applies changes.
 package federated

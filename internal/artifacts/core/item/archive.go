@@ -140,6 +140,9 @@ type explodeFile struct {
 // fails to write an entry, returns its own error, which the routes answer
 // 500.
 func (s *Service) Explode(ctx context.Context, d Explode) (model.Item, error) {
+	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
+		return model.Item{}, err
+	}
 	declared, err := ParseChecksums(d.Declared)
 	if err != nil {
 		return model.Item{}, err
