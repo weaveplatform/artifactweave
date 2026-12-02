@@ -23,11 +23,16 @@
 // # Outputs
 //
 //   - BundleStore: Create, Get, Update, ReplaceArtifacts, Delete, List
-//     (newest first, with whether more follow), Latest and Artifacts; SetKeep, Kept, AddAudit and Audits; PutExport, Export and
+//     (newest first, with whether more follow), Latest and Artifacts; SetKeep, Kept, AddAudit and AuditPage;
+//     RetentionConfig, PutRetentionConfig and Candidates; PutExport, Export and
 //     DeleteExport.
 //   - DistributionStore: CreateTracker, Tracker, UpdateTracker and
 //     Trackers; PutJob, Jobs and JobsForPeer.
 //   - BundleFilter and BundlePage.
+//   - AuditQuery and CandidateQuery with their Normalize, and
+//     SelectCandidates, MatchPattern and FoldASCII: retention's two rules,
+//     their union, the report's pattern and orders as pure functions, the
+//     contract the SQL query implements and the in-memory store runs.
 //   - Store: tx.Runner, Bundles and Distribution.
 //
 // # Invariants

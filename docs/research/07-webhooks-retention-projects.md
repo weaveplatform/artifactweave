@@ -203,9 +203,11 @@ define the later vendor report fields or authorize deletion.
 
 Cold-storage archive policies (`/artifactory/api/retention/archive/*`, Enterprise+) and
 smart archiving (`/artifactory/api/archive/v2/*`, Cloud only, 7.111+) answer 501. Release
-bundle v1 retention (`/artifactory/api/v1/bundle/retention/*`, Distribution) answers 501
-until P15 serves its eight operations
-([0023](decisions/0023-release-bundles-and-distribution.md#decision)).
+bundle v1 retention (`/artifactory/api/v1/bundle/retention/*`, Distribution) serves its
+eight operations from P15 (RET-01): configuration, enablement, keep marks, the report,
+deletion, the audit and the scheduled run, in the releases module
+([0023](decisions/0023-release-bundles-and-distribution.md#decision), "Retention v1 as
+served").
 
 ## Projects (`/access/api/v1/projects`)
 

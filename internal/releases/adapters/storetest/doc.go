@@ -19,7 +19,10 @@
 //
 //   - Factory and Run.
 //   - The subtests, one per concern, each on a store of its own: Bundles,
-//     BundleRetention, BundleExports and Distribution.
+//     BundleRetention, RetentionConfig, AuditPage, RetentionCandidates
+//     (each rule, their union, keep marks, pattern, orders and paging, also
+//     checked against port.SelectCandidates), BundleExports and
+//     Distribution.
 //
 // # Invariants
 //

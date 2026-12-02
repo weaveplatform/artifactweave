@@ -1,6 +1,7 @@
 package releases
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -8,20 +9,22 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
-	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
-// Store is the releases metadata plus the instance settings that hold the
-// Distribution settings. All methods share one unit of work.
+// Store is the releases metadata, the schedule positions and work queue
+// bundle retention schedules through, and the instance settings that hold
+// the Distribution settings. All methods share one unit of work.
 type Store interface {
-	port.Store
+	retention.Store
 	Settings() settings.SettingsStore
 }
 
@@ -102,7 +105,24 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if m.deps.BundleKeys != nil {
 		dist.Keys = m.Keys()
 	}
-	return dist, &releaseshttp.ReleaseBundlesAPI{}
+	return dist, &releaseshttp.ReleaseBundlesAPI{Retention: &retention.Service{Store: m.deps.Store}}
+}
+
+// ScheduleHandlers supplies the shared scheduler's bundle retention run,
+// which deletes in the handler: each deletion is a transaction of its own,
+// fenced by the occurrence's lease, so a large backlog drains over runs.
+func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
+	svc := retention.Service{Store: m.deps.Store}
+	return map[string]schedule.Handler{retention.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
+		n, err := svc.ScheduledRun(ctx, trigger)
+		if n > 0 {
+			m.deps.Log.InfoContext(ctx, "bundle retention deleted versions", "deleted", n)
+		}
+		if err != nil {
+			return fmt.Errorf("bundle retention run: %w", err)
+		}
+		return nil
+	}}
 }
 
 // bundles is the version service, able to sign when the module holds the

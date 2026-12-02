@@ -86,9 +86,22 @@ type BundleStore interface {
 	// AddAudit records a retention operation. The bundle need not exist:
 	// the audit outlives the versions retention deletes.
 	AddAudit(ctx context.Context, a model.BundleRetentionAudit) error
-	// Audits returns a bundle's retention operations ("" for every bundle),
-	// newest first by Created.
-	Audits(ctx context.Context, name string) ([]model.BundleRetentionAudit, error)
+	// AuditPage returns one window of the retention audit in q's order, and
+	// how many entries the audit holds in all; kernel.ErrInvalid for a
+	// query Normalize refuses.
+	AuditPage(ctx context.Context, q AuditQuery) ([]model.BundleRetentionAudit, int, error)
+
+	// RetentionConfig returns the retention singleton: retention off,
+	// nothing automatic, both rules and the deletion cap zero and no cron
+	// until PutRetentionConfig first stores it.
+	RetentionConfig(ctx context.Context) (model.BundleRetentionConfig, error)
+	// PutRetentionConfig replaces the retention singleton.
+	PutRetentionConfig(ctx context.Context, c model.BundleRetentionConfig) error
+	// Candidates returns one window of the versions q selects and lists,
+	// with their keep marks, as SelectCandidates gives it over every stored
+	// version, and how many q lists in all; kernel.ErrInvalid for a query
+	// Normalize refuses.
+	Candidates(ctx context.Context, q CandidateQuery) ([]model.RetentionCandidate, int, error)
 
 	// PutExport creates or replaces a bundle version's export record;
 	// kernel.ErrNotFound when the bundle does not exist.

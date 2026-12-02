@@ -8,10 +8,56 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
+	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
 )
+
+// failingConfig is a store whose retention configuration cannot be read.
+type failingConfig struct{ *inmem.Store }
+
+type failingBundles struct{ port.BundleStore }
+
+var errConfig = errors.New("configuration unreadable")
+
+func (failingConfig) Bundles() port.BundleStore { return failingBundles{} }
+
+func (failingBundles) RetentionConfig(context.Context) (model.BundleRetentionConfig, error) {
+	return model.BundleRetentionConfig{}, errConfig
+}
+
+// TestUnitScheduleHandlersRunRetention: the module supplies the retention
+// run under its schedule kind; disabled, a run deletes nothing, and a
+// failure reaches the scheduler.
+func TestUnitScheduleHandlersRunRetention(t *testing.T) {
+	db := inmem.New()
+	m, err := New(Deps{Store: db})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := m.ScheduleHandlers()[retention.ScheduleKind]
+	if run == nil {
+		t.Fatal("no retention handler")
+	}
+	if err := run(t.Context(), schedule.Trigger{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, rb := m.HTTP(); rb.Retention == nil {
+		t.Fatal("retention not served")
+	}
+	m, err = New(Deps{Store: failingConfig{db}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.ScheduleHandlers()[retention.ScheduleKind](t.Context(), schedule.Trigger{}); !errors.Is(err, errConfig) {
+		t.Fatalf("a failed run = %v", err)
+	}
+}
 
 // nothingStore is a Store whose every call panics, because its embedded
 // Store is nil: New over it succeeding shows construction does no I/O.

@@ -62,7 +62,10 @@
 // store's (pull request 3). Moved here in P9d, which added Store, New and
 // Module. P15: migration 0002 adds a version's manifest digest and JWS,
 // distributor, archive flag and source instance, and a (name, created_at)
-// index for the newest-first lists (RB-03).
+// index for the newest-first lists (RB-03). Migration 0005 adds the
+// retention singleton, the audit's order_by indexes and, on PostgreSQL,
+// bytewise collation of the audit's sort columns; Candidates ranks versions
+// per bundle name with ROW_NUMBER (RET-01).
 //
 // # Testing
 //

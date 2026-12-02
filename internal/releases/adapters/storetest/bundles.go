@@ -15,6 +15,9 @@ import (
 func runBundles(t *testing.T, newStore Factory) {
 	t.Run("Bundles", func(t *testing.T) { testBundles(t, newStore(t)) })
 	t.Run("BundleRetention", func(t *testing.T) { testBundleRetention(t, newStore(t)) })
+	t.Run("RetentionConfig", func(t *testing.T) { testRetentionConfig(t, newStore(t)) })
+	t.Run("AuditPage", func(t *testing.T) { testAuditPage(t, newStore(t)) })
+	t.Run("RetentionCandidates", func(t *testing.T) { testRetentionCandidates(t, newStore(t)) })
 	t.Run("BundleExports", func(t *testing.T) { testBundleExports(t, newStore(t)) })
 	t.Run("Distribution", func(t *testing.T) { testDistribution(t, newStore(t)) })
 }
@@ -308,18 +311,13 @@ func testBundleRetention(t *testing.T, s port.Store) {
 	for _, a := range audits {
 		storekit.Must(t, bs.AddAudit(ctx, a))
 	}
-	storekit.Same(t, "Audits(app)", []model.BundleRetentionAudit{audits[1], audits[3], audits[0]},
-		storekit.Get[[]model.BundleRetentionAudit](t)(bs.Audits(ctx, "app")))
-	storekit.Same(
-		t,
-		"Audits()",
-		[]model.BundleRetentionAudit{audits[1], audits[2], audits[3], audits[0]},
-		storekit.Get[[]model.BundleRetentionAudit](t)(bs.Audits(ctx, "")),
-	)
+	page, _, err := bs.AuditPage(ctx, port.AuditQuery{})
+	storekit.Must(t, err)
+	storekit.Same(t, "AuditPage newest first", []model.BundleRetentionAudit{audits[1], audits[2], audits[3], audits[0]}, page)
 	// The trail outlives the versions it names.
 	storekit.Must(t, bs.Delete(ctx, "app", "1.0"))
-	if n := len(storekit.Get[[]model.BundleRetentionAudit](t)(bs.Audits(ctx, "app"))); n != 3 {
-		t.Fatalf("%d audits after deleting the bundle, want 3", n)
+	if _, total, err := bs.AuditPage(ctx, port.AuditQuery{}); err != nil || total != 4 {
+		t.Fatalf("%d audits after deleting the bundle, %v; want 4", total, err)
 	}
 }
 

@@ -31,8 +31,10 @@
 //     checked against.
 //   - RegisterWork: the handler that stores a signed version
 //     (core/bundlev1's Storer), registered on the runtime's queue.
+//   - ScheduleHandlers: the bundle retention run, which app merges into the
+//     shared scheduler's handlers at start.
 //
-// The module's layers are its subpackages: api, core/bundlev1,
+// The module's layers are its subpackages: api, core/bundlev1, core/retention,
 // core/distribution and core/signing (P15), core/bundlev2 and core/lifecycle
 // (P24), and adapters/http (P15, P24).
 //
@@ -58,8 +60,8 @@
 //
 // P15: the module is assembled and serves the Distribution system operations
 // (RB-01), the release bundle v1 versions (RB-03), the Distribution
-// permissions and tokens (RB-09) and the signing keys with manifest signing
-// and verification (KEY-03), and signing and storing versions (RB-05).
-// Distribution is implemented by later P15 tickets; release bundles v2 and
-// lifecycle by P24.
+// permissions and tokens (RB-09), the signing keys with manifest signing
+// and verification (KEY-03), bundle retention v1 (RET-01) and signing and
+// storing versions (RB-05). Distribution is implemented by later P15
+// tickets; release bundles v2 and lifecycle by P24.
 package releases

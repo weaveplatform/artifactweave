@@ -301,18 +301,43 @@ func (s Service) ListByName(ctx context.Context, name string, offset int) ([]mod
 	return page, more, nil
 }
 
+// guardKept refuses, with ErrKept, to delete a version marked keep while
+// retention is enabled; with retention disabled keep marks are not
+// enforced, as JFrog's retention service documents. An unknown version is
+// kernel.ErrNotFound.
+func (s Service) guardKept(ctx context.Context, name, version string) error {
+	kept, err := s.Store.Bundles().Kept(ctx, name, version)
+	if err != nil || !kept {
+		return err //nolint:wrapcheck // a store sentinel
+	}
+	cfg, err := s.Store.Bundles().RetentionConfig(ctx)
+	if err != nil {
+		return err //nolint:wrapcheck // a store sentinel
+	}
+	if cfg.Enabled {
+		return fmt.Errorf("release bundle %s/%s: %w", name, version, ErrKept)
+	}
+	return nil
+}
+
 // Delete removes one version with its artifact list, keep mark and export.
-// Its artifacts stay in their repositories and edges keep their copies.
-// archive is accepted and has no effect yet (RET-02 gives it one).
+// Its artifacts stay in their repositories and edges keep their copies. A
+// version marked keep is refused with ErrKept while retention is enabled.
+// archive is accepted and has no effect yet (RET-02 gives it one). It joins
+// the transaction ctx carries, so a retention deletion takes this path.
 func (s Service) Delete(ctx context.Context, name, version string, archive bool) error {
 	_ = archive
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
+		if err := s.guardKept(ctx, name, version); err != nil {
+			return err
+		}
 		return s.Store.Bundles().Delete(ctx, name, version) //nolint:wrapcheck // a store sentinel
 	})
 }
 
 // DeleteAll removes every version of name as Delete removes one, in one
-// transaction; kernel.ErrNotFound when name has no version.
+// transaction; kernel.ErrNotFound when name has no version, and ErrKept,
+// deleting none, when retention is enabled and one is marked keep.
 func (s Service) DeleteAll(ctx context.Context, name string, archive bool) error {
 	_ = archive
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
@@ -326,6 +351,9 @@ func (s Service) DeleteAll(ctx context.Context, name string, archive bool) error
 				return err //nolint:wrapcheck // a store sentinel
 			}
 			for _, b := range page {
+				if err := s.guardKept(ctx, b.Name, b.Version); err != nil {
+					return err
+				}
 				if err := bs.Delete(ctx, b.Name, b.Version); err != nil {
 					return err //nolint:wrapcheck // a store sentinel
 				}
