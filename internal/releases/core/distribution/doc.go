@@ -1,6 +1,6 @@
-// Package distribution distributes release bundles to edges: distribution
-// rules, jobs and their tracking. Today it holds the Distribution service's
-// system operations and an edge's receipt of distributed versions.
+// Package distribution distributes release bundles to edges: the
+// Distribution service's system operations, a source's distribution and
+// its trackers, and an edge's receipt of distributed versions.
 //
 // # Role
 //
@@ -12,8 +12,10 @@
 // store's settings, and takes the instance's identity from the module's Deps.
 // Receiver takes a distribution stream's entries from the peer engine,
 // the edge's trusted keys, and the artifacts module's BundleItems and
-// Repositories. Planned: distribution rules and jobs, and the edges they target: peers
-// paired for the distribution use case (decision 0023; plan P15, task 2).
+// Repositories. Distributor takes the signed versions in the module store,
+// the edges federation/api's DistributionPeers lists, the
+// DistributionTransport that carries each job, the source repositories'
+// package types, and the edges' status entries as the StatusSink.
 //
 // # Outputs
 //
@@ -38,14 +40,26 @@
 //     back and records Failed with its general and file errors. Either
 //     outcome is appended to the stream as a status entry once a
 //     DistributionTransport is bound.
+//   - Distributor: Distribute selects the edge-role peers the rules match
+//     and, unless a dry run, writes a tracker under a drawn 63-bit id with
+//     one In queue job per edge at its rule's priority, opens each job's
+//     stream high priority first and appends the manifest, the artifacts
+//     and complete, in one transaction. Received, the StatusSink, records
+//     an edge's Completed or Failed once per job and settles the tracker.
+//     Abort cancels the version's active jobs and records them aborted.
+//     Trackers and Tracker read the TrackerViews the status reads answer,
+//     a queued job In progress once its manifest is acknowledged;
+//     EdgeNodes lists the edges, this instance first when asked.
 //
 // The completion runs as a work item, not inside Apply: the stores have no
 // savepoints, and a failed statement aborts a PostgreSQL transaction, so a
 // refused placement inside the engine's transaction would stop the stream
 // rather than report Failed.
 //
-// Planned: bundles distributed to edge peers, with a tracker status that the
-// JFrog CLI can read (plan P15, task 2).
+// Tracker ids are drawn from crypto/rand, not counted: an edge names a job's
+// stream distribution:<tracker>:<edge> and refuses a second source's stream
+// of the same name, so two sources counting from 1 would collide on their
+// first job. FriendlyID numbers a version's trackers from 1 for people.
 //
 // # References
 //
@@ -66,9 +80,8 @@
 //
 // # Status
 //
-// P15: the system operations (RB-01) and the destination Authoriser
-// (RB-09, #2091), which distribution (DIST-05) and its deletion (DIST-06)
-// call once they land; the edge's receiver (DIST-03, #2095). Distribution
-// rules, jobs and tracking are
-// implemented by later P15 tickets.
+// P15: the system operations (RB-01), the destination Authoriser (RB-09,
+// #2091), the edge's receiver (DIST-03, #2095) and distribution with its
+// trackers, abort and status (DIST-05, #2099). Deletion from edges is
+// DIST-06's.
 package distribution

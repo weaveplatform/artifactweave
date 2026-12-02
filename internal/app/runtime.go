@@ -128,9 +128,9 @@ type RuntimeOptions struct {
 	// manifest) or drive the transport itself. Production passes none.
 	DistributionTransport func(releasesapi.DistributionTransport) releasesapi.DistributionTransport
 	// DistributionSink, when set, records the status entries edges return
-	// to this instance as a source. Production passes none until releases'
-	// distribution (DIST-05) supplies its own; a status entry is then
-	// logged and skipped.
+	// to this instance as a source instead of the releases module's
+	// distribution (DIST-05): a test instance's seam for driving the
+	// transport without trackers. Production passes none.
 	DistributionSink releasesapi.StatusSink
 }
 
@@ -335,7 +335,7 @@ func OpenRuntime(
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
 		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
 		probeInterval: cfg.Federation.PeerProbeInterval, items: art.API().FederatedItems, feed: st, identityFeed: st,
-		distribution: mods.releases.API().Distribution, distributionSink: opts.DistributionSink,
+		distribution: mods.releases.API().Distribution, distributionSink: distributionSink(opts, mods),
 	}); err != nil {
 		stop()
 		mods.federation.Close()

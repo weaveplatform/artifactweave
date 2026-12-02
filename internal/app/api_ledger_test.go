@@ -833,43 +833,47 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/federation/status/stateList":          "the complete nested federation/member report uses one metadata snapshot and filters its member states after aggregation",
 	"GET /artifactory/api/federation/inconsistentRepos":         "the complete drift result is withheld until signed member comparisons finish and current administrator authority is checked again",
 
-	"GET /artifactory/api/federation/status/connectionStates/{repoKey}":                "membership is capped at ten including self; the complete connection list has at most nine peer rows",
-	"GET /artifactory/api/cleanup/policies/view":                                       "administrator-defined configuration in the authorized global/project scope, with current labels and last-run/schedule metadata under one authority transaction; commit or visibility failure must not publish a partial overview",
-	"GET /artifactory/api/replications/{repoKey}":                                      "one repository's single configured target is authorized and redacted under its metadata guard before publication; legacy multi-target configurations are rejected, never published as a list",
-	"GET /event/api/v1/subscriptions":                                                  "complete configuration snapshot is authorized, secret-redacted and committed before response bytes; visibility or commit failure must not expose a partial list; no keyset or constant-memory claim",
-	"GET /artifactory/api/cleanup/packages/policies":                                   "administrator-defined policy configuration, read whole within the explicitly authorized global or project scope",
-	"GET /access/api/v1/environments":                                                  "administrator-defined environments, which the store reads whole",
-	"GET /distribution/api/v1/security/permissions":                                    "administrator-defined permissions, read whole through access/api's DestinationPermissions and kept when they have a destination section; Distribution documents no paging",
-	"GET /distribution/api/v1/security/token":                                          "access/api's Tokens.List keeps the tokens marked as Distribution's by their description, which the store does not index, so the list is read a store page at a time before any byte; an administrator's read, and Distribution documents no paging",
-	"GET /access/api/v1/oidc":                                                          "administrator OIDC configurations, which the store reads whole",
-	"GET /access/api/v1/oidc/{provider_name}/identity_mappings":                        "one provider's identity mappings, administrator configuration the store reads whole",
-	"GET /access/api/v1/ldap/settings":                                                 "administrator LDAP connections, read whole after the authority recheck in one guarded transaction",
-	"GET /access/api/v1/ldap/groups":                                                   "administrator LDAP group settings, read whole after the authority recheck in one guarded transaction",
-	"POST /access/api/v1/ldap/groups/search":                                           "the directory's answer, at most 10000 groups, each given its status in a later guarded transaction before any byte is written",
-	"GET /access/api/v1/roles":                                                         "administrator-defined roles, which the store reads whole",
-	"GET /access/api/v1/projects":                                                      "administrator-defined projects, filtered against current project administration under one guarded metadata snapshot",
-	"GET /access/api/v1/projects/{projectKey}/environments":                            "one project's configured environments, bounded by its environment limit and read whole",
-	"GET /access/api/v1/projects/{projectKey}/roles":                                   "one project's configured roles and current global definitions, combined and checked for ambiguous names before publication",
-	"GET /access/api/v1/projects/{projectKey}/users":                                   "one project's direct user-role assignments, read with current management authority in one guarded metadata snapshot",
-	"GET /access/api/v1/projects/{projectKey}/groups":                                  "one project's direct group-role assignments, read with current management authority in one guarded metadata snapshot",
-	"GET /artifactory/api/builds/buildArtifacts/{buildName}/{buildNumber}/{buildRepo}": "the files of one build run, which that run's record names",
-	"GET /artifactory/api/repositories/configurations":                                 "repository configurations, bounded by configuration and grouped by class",
-	"GET /artifactory/api/search/gavc":                                                 "local hits merge with an upstream's answer, deduplicated by path, and the result limit applies after the merge",
-	"GET /artifactory/api/search/versions":                                             "versions are ordered newest first in Mercury order, known only once every version is read",
-	"GET /artifactory/api/security/keypair":                                            "administrator key pairs, which the store reads whole",
-	"GET /artifactory/api/security/keys/trusted":                                       "administrator trusted keys, which the store reads whole",
-	"GET /artifactory/api/system/security/certificates":                                "administrator certificates, which the store reads whole",
-	"GET /artifactory/api/v2/repositories/batch":                                       "bounded by the repository names the request lists",
-	"GET /distribution/api/v1/keys/pgp/aliases":                                        "administrator bundle signing keys, which the store reads whole",
-	"GET /artifactory/api/v1/service_trust/pairings/{usecase}":                         "the instances paired for one use case, each paired by an administrator by hand, which the peer store reads whole",
-	"GET /artifactory/api/v2/security/permissions/groups/{groupName}":                  "the permissions naming one principal, which authorization reads whole for every request that principal makes",
-	"GET /artifactory/api/v2/security/permissions/users/{userName}":                    "the permissions naming one principal, which authorization reads whole for every request that principal makes",
-	"GET /artifactory/api/vcs/branches/{repoKey}/{userOrg}/{repo}":                     "the Git host's reference listing, read whole within the configured reference caps",
-	"GET /artifactory/api/vcs/tags/{repoKey}/{userOrg}/{repo}":                         "the Git host's reference listing, read whole within the configured reference caps",
-	"POST /artifactory/api/docker/{repo-key}/v2/parentManifests":                       "manifest lists are grouped by digest with every tag holding them, known only once every tag of the image is read",
-	"POST /artifactory/api/search/buildArtifacts":                                      "the files of one build run, which that run's record names",
-	"GET /artifactory/api/release/bundles":                                             "versions are grouped under their bundle's name, an object the answer orders by name while the store reads newest first, so every version of the side is read, in one transaction with its store job's status, before the first byte; an administrator's read",
-	"GET /artifactory/api/release/bundles/{bundleName}":                                "one bundle's signed and received versions, read in one transaction with each store job's status so that offset windows shifting under a concurrent delete neither skip nor repeat a version, and a name with none answers 404 before any byte; an administrator's read",
+	"GET /artifactory/api/federation/status/connectionStates/{repoKey}":                                   "membership is capped at ten including self; the complete connection list has at most nine peer rows",
+	"GET /artifactory/api/cleanup/policies/view":                                                          "administrator-defined configuration in the authorized global/project scope, with current labels and last-run/schedule metadata under one authority transaction; commit or visibility failure must not publish a partial overview",
+	"GET /artifactory/api/replications/{repoKey}":                                                         "one repository's single configured target is authorized and redacted under its metadata guard before publication; legacy multi-target configurations are rejected, never published as a list",
+	"GET /event/api/v1/subscriptions":                                                                     "complete configuration snapshot is authorized, secret-redacted and committed before response bytes; visibility or commit failure must not expose a partial list; no keyset or constant-memory claim",
+	"GET /artifactory/api/cleanup/packages/policies":                                                      "administrator-defined policy configuration, read whole within the explicitly authorized global or project scope",
+	"GET /access/api/v1/environments":                                                                     "administrator-defined environments, which the store reads whole",
+	"GET /distribution/api/v1/security/permissions":                                                       "administrator-defined permissions, read whole through access/api's DestinationPermissions and kept when they have a destination section; Distribution documents no paging",
+	"GET /distribution/api/v1/security/token":                                                             "access/api's Tokens.List keeps the tokens marked as Distribution's by their description, which the store does not index, so the list is read a store page at a time before any byte; an administrator's read, and Distribution documents no paging",
+	"GET /access/api/v1/oidc":                                                                             "administrator OIDC configurations, which the store reads whole",
+	"GET /access/api/v1/oidc/{provider_name}/identity_mappings":                                           "one provider's identity mappings, administrator configuration the store reads whole",
+	"GET /access/api/v1/ldap/settings":                                                                    "administrator LDAP connections, read whole after the authority recheck in one guarded transaction",
+	"GET /access/api/v1/ldap/groups":                                                                      "administrator LDAP group settings, read whole after the authority recheck in one guarded transaction",
+	"POST /access/api/v1/ldap/groups/search":                                                              "the directory's answer, at most 10000 groups, each given its status in a later guarded transaction before any byte is written",
+	"GET /access/api/v1/roles":                                                                            "administrator-defined roles, which the store reads whole",
+	"GET /access/api/v1/projects":                                                                         "administrator-defined projects, filtered against current project administration under one guarded metadata snapshot",
+	"GET /access/api/v1/projects/{projectKey}/environments":                                               "one project's configured environments, bounded by its environment limit and read whole",
+	"GET /access/api/v1/projects/{projectKey}/roles":                                                      "one project's configured roles and current global definitions, combined and checked for ambiguous names before publication",
+	"GET /access/api/v1/projects/{projectKey}/users":                                                      "one project's direct user-role assignments, read with current management authority in one guarded metadata snapshot",
+	"GET /access/api/v1/projects/{projectKey}/groups":                                                     "one project's direct group-role assignments, read with current management authority in one guarded metadata snapshot",
+	"GET /artifactory/api/builds/buildArtifacts/{buildName}/{buildNumber}/{buildRepo}":                    "the files of one build run, which that run's record names",
+	"GET /artifactory/api/repositories/configurations":                                                    "repository configurations, bounded by configuration and grouped by class",
+	"GET /artifactory/api/search/gavc":                                                                    "local hits merge with an upstream's answer, deduplicated by path, and the result limit applies after the merge",
+	"GET /artifactory/api/search/versions":                                                                "versions are ordered newest first in Mercury order, known only once every version is read",
+	"GET /artifactory/api/security/keypair":                                                               "administrator key pairs, which the store reads whole",
+	"GET /artifactory/api/security/keys/trusted":                                                          "administrator trusted keys, which the store reads whole",
+	"GET /artifactory/api/system/security/certificates":                                                   "administrator certificates, which the store reads whole",
+	"GET /artifactory/api/v2/repositories/batch":                                                          "bounded by the repository names the request lists",
+	"GET /distribution/api/v1/keys/pgp/aliases":                                                           "administrator bundle signing keys, which the store reads whole",
+	"GET /distribution/api/v1/distribution/edge_nodes":                                                    "the instances paired for distribution in the edge role, each paired by an administrator by hand, which federation's DistributionPeers reads whole; include_source_artifactory puts this instance first and limit caps the answer",
+	"GET /distribution/api/v1/release_bundle/distribution":                                                "each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging",
+	"GET /distribution/api/v1/release_bundle/{release_bundle_name}/distribution":                          "each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging",
+	"GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution": "one version's trackers; each one's status is known only once its jobs and each queued job's stream progress are read, and the 404 for a caller who started none is decided only once all are read; Distribution documents no paging",
+	"GET /artifactory/api/v1/service_trust/pairings/{usecase}":                                            "the instances paired for one use case, each paired by an administrator by hand, which the peer store reads whole",
+	"GET /artifactory/api/v2/security/permissions/groups/{groupName}":                                     "the permissions naming one principal, which authorization reads whole for every request that principal makes",
+	"GET /artifactory/api/v2/security/permissions/users/{userName}":                                       "the permissions naming one principal, which authorization reads whole for every request that principal makes",
+	"GET /artifactory/api/vcs/branches/{repoKey}/{userOrg}/{repo}":                                        "the Git host's reference listing, read whole within the configured reference caps",
+	"GET /artifactory/api/vcs/tags/{repoKey}/{userOrg}/{repo}":                                            "the Git host's reference listing, read whole within the configured reference caps",
+	"POST /artifactory/api/docker/{repo-key}/v2/parentManifests":                                          "manifest lists are grouped by digest with every tag holding them, known only once every tag of the image is read",
+	"POST /artifactory/api/search/buildArtifacts":                                                         "the files of one build run, which that run's record names",
+	"GET /artifactory/api/release/bundles":                                                                "versions are grouped under their bundle's name, an object the answer orders by name while the store reads newest first, so every version of the side is read, in one transaction with its store job's status, before the first byte; an administrator's read",
+	"GET /artifactory/api/release/bundles/{bundleName}":                                                   "one bundle's signed and received versions, read in one transaction with each store job's status so that offset windows shifting under a concurrent delete neither skip nor repeat a version, and a name with none answers 404 before any byte; an administrator's read",
 }
 
 // apiReviewCheckComplete holds every served complete operation to the
@@ -1050,6 +1054,16 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/releases/core/bundlev1/sign.go",
 			"internal/releases/core/bundlev1/store.go",
 			"internal/app/release_bundle_signing_test.go: TestAccReleaseBundleSigningOverStores",
+		}
+	}
+	if distributionPath(path) {
+		return "release-bundle-distribution", "distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole", []string{
+			"internal/releases/adapters/http/distribute.go",
+			"internal/releases/core/distribution/distribute.go",
+			"internal/releases/core/distribution/status.go",
+			"internal/releases/adapters/sql/distribution.go",
+			"internal/releases/adapters/storetest/distribution.go",
+			"internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
 		}
 	}
 	// Only the version paths: the sign, scan and distribution paths under
@@ -1550,4 +1564,21 @@ func apiReviewCleanupCoordination(e *apiReviewOperation) {
 		"internal/federation/core/cleanup/coordination_receiver.go",
 		"internal/federation/adapters/peer/cleanup.go",
 	)
+}
+
+// distributionPath reports whether path is one of DIST-05's seven
+// distribution operations (#2099): distribute, abort, the edge list and
+// the four tracker status reads.
+func distributionPath(path string) bool {
+	switch path {
+	case "/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}",
+		"/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/abort",
+		"/distribution/api/v1/distribution/edge_nodes",
+		"/distribution/api/v1/release_bundle/distribution",
+		"/distribution/api/v1/release_bundle/{release_bundle_name}/distribution",
+		"/distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution",
+		"/distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution/{distribution_tracker}":
+		return true
+	}
+	return false
 }

@@ -68,8 +68,10 @@ type Deps struct {
 	// either, propagation finds no edge and reports FAILURE.
 	DistributionPeers fedapi.DistributionPeers
 	TrustedKeyPush    fedapi.TrustedKeyPush
-	// Transport carries an edge's status entries back to the source: app
-	// binds federation's distribution stream (DIST-04). Without it the
+	// Transport carries a source's jobs to its edges and an edge's status
+	// entries back: app binds federation's distribution stream (DIST-04).
+	// Without it, or without DistributionPeers, the distribution
+	// operations answer 501, API().StatusSink is nil, and an edge's
 	// outcome is recorded and read through DistributionApplier.Outcome
 	// alone.
 	Transport releasesapi.DistributionTransport
@@ -107,7 +109,28 @@ func New(d Deps) (*Module, error) {
 	if r := m.receiver(); r != nil {
 		m.api.Distribution = r
 	}
+	if dist := m.distributor(); dist != nil {
+		m.api.StatusSink = dist
+	}
 	return m, nil
+}
+
+// distributor is the source's distribution service, nil without the
+// transport and the edges it needs.
+func (m *Module) distributor() *distribution.Distributor {
+	if m.deps.Transport == nil || m.deps.DistributionPeers == nil {
+		return nil
+	}
+	d := &distribution.Distributor{
+		Store: m.deps.Store, Peers: m.deps.DistributionPeers, Transport: m.deps.Transport,
+		Authoriser: m.Authoriser(), InstanceID: m.deps.InstanceID, Log: m.deps.Log,
+	}
+	// Set only when present: a nil Repositories in the interface field
+	// would pass the service's nil check and fail on first use.
+	if m.deps.Repositories != nil {
+		d.Repositories = m.deps.Repositories
+	}
+	return d
 }
 
 // receiver is the edge's receive service, nil without what it needs.
@@ -146,6 +169,7 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	if m.deps.BundleKeys != nil {
 		dist.Keys = m.Keys()
 	}
+	dist.Distributor = m.distributor()
 	view := &releaseshttp.ReleaseBundlesAPI{Retention: m.retention()}
 	if m.deps.BundleItems != nil {
 		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}

@@ -309,6 +309,7 @@
     "internal/releases/adapters/http": [
       "artifactory_bundles_test.go",
       "bundles_test.go",
+      "distribute_test.go",
       "distribution_test.go",
       "errors_test.go",
       "keys_test.go",

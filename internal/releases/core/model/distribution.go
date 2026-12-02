@@ -118,28 +118,90 @@ type DistributionTarget struct {
 	CountryCode    string
 }
 
-// DistributionRule selects targets; empty fields match everything. SiteName
-// accepts '*' wildcards as JFrog's rules do.
+// DistributionPriority is a distribution's or a rule's priority, the wire's
+// DistributionPriorityLevel: high work is dispatched before medium and
+// medium before low.
+type DistributionPriority string
+
+// Distribution priorities.
+const (
+	PriorityLow    DistributionPriority = "low"
+	PriorityMedium DistributionPriority = "medium"
+	PriorityHigh   DistributionPriority = "high"
+)
+
+// Valid reports whether p is one of the three levels or unset.
+func (p DistributionPriority) Valid() bool {
+	switch p {
+	case "", PriorityLow, PriorityMedium, PriorityHigh:
+		return true
+	}
+	return false
+}
+
+// Or returns p, or base when p is unset, and PriorityMedium, the wire's
+// default, when both are.
+func (p DistributionPriority) Or(base DistributionPriority) DistributionPriority {
+	switch {
+	case p != "":
+		return p
+	case base != "":
+		return base
+	}
+	return PriorityMedium
+}
+
+// Level ranks p from 0 (low) to 2 (high), the numbers releases/api's
+// PriorityLow to PriorityHigh give the transport; unset is medium.
+func (p DistributionPriority) Level() int {
+	switch p {
+	case PriorityLow:
+		return 0
+	case PriorityHigh:
+		return 2
+	}
+	return 1
+}
+
+// PriorityOfLevel is Level's inverse; a level outside 0 to 2 is the nearest.
+func PriorityOfLevel(level int) DistributionPriority {
+	switch {
+	case level <= 0:
+		return PriorityLow
+	case level >= 2:
+		return PriorityHigh
+	}
+	return PriorityMedium
+}
+
+// AnyValue is the rule value that matches every edge.
+const AnyValue = "*"
+
+// DistributionRule selects targets. Its fields combine with AND, and an
+// omitted field or AnyValue matches every edge, as the spec's
+// DistributionRule allows for each of them. SiteName also takes '*'
+// wildcards as JFrog's rules do. Priority, when set, overrides the
+// request's base priority for the targets the rule selects.
 type DistributionRule struct {
-	SiteName     string   `json:"site_name,omitempty"`
-	CityName     string   `json:"city_name,omitempty"`
-	CountryCodes []string `json:"country_codes,omitempty"`
-	Priority     int      `json:"priority,omitempty"`
+	SiteName     string               `json:"site_name,omitempty"`
+	CityName     string               `json:"city_name,omitempty"`
+	CountryCodes []string             `json:"country_codes,omitempty"`
+	Priority     DistributionPriority `json:"priority,omitempty"`
 }
 
 // Matches reports whether t satisfies the rule.
 func (r DistributionRule) Matches(t DistributionTarget) bool {
-	if r.SiteName != "" {
+	if r.SiteName != "" && r.SiteName != AnyValue {
 		ok, err := path.Match(r.SiteName, t.SiteName)
 		if err != nil || !ok {
 			return false
 		}
 	}
-	if r.CityName != "" && !strings.EqualFold(r.CityName, t.CityName) {
+	if r.CityName != "" && r.CityName != AnyValue && !strings.EqualFold(r.CityName, t.CityName) {
 		return false
 	}
 	if len(r.CountryCodes) > 0 && !slices.ContainsFunc(r.CountryCodes, func(c string) bool {
-		return strings.EqualFold(c, t.CountryCode)
+		return c == AnyValue || strings.EqualFold(c, t.CountryCode)
 	}) {
 		return false
 	}
@@ -157,6 +219,17 @@ func SelectTargets(rules []DistributionRule, targets []DistributionTarget) []Dis
 	return out
 }
 
+// TargetPriority is the priority t is sent with: that of the first rule
+// that matches t and sets one, else base, else PriorityMedium.
+func TargetPriority(rules []DistributionRule, base DistributionPriority, t DistributionTarget) DistributionPriority {
+	for _, r := range rules {
+		if r.Priority != "" && r.Matches(t) {
+			return r.Priority
+		}
+	}
+	return base.Or(PriorityMedium)
+}
+
 // TrackerKind is what a distribution tracker does.
 type TrackerKind string
 
@@ -168,8 +241,9 @@ const (
 
 // JobStatus is the state of a tracker or of one per-target job. The strings
 // are Distribution's display values as jfrog-client-go and the archived REST
-// examples show them (research 17); Aborted is artifactweave's, reported after
-// an abort request because no published example shows that state.
+// examples show them (research 17). JobAborted is artifactweave's internal
+// state for a job an abort stopped; DistributionJob.Wire sends it as
+// JobFailed, so it never reaches a client (decision 0023, "Tracker status").
 type JobStatus string
 
 // Job statuses.
@@ -182,19 +256,41 @@ const (
 	JobAborted        JobStatus = "Aborted"
 )
 
-// DistributionTracker is one distribute or delete request (int64 id on the
-// wire) with its selection rules.
+// GeneralAborted is the general error an aborted job is sent with
+// (decision 0023, "Tracker status"), the text of releases/api's
+// GeneralAborted, which an edge reports for the same job.
+const GeneralAborted = "Distribution aborted"
+
+// Final reports whether s is an outcome nothing later changes.
+func (s JobStatus) Final() bool {
+	return s == JobCompleted || s == JobFailed || s == JobAborted
+}
+
+// DistributionTracker is one distribute or delete request with its
+// selection rules. ID is the int64 id on the wire, which the source draws
+// at random rather than counts: an edge names a job's stream
+// distribution:<tracker>:<edge> whichever source sent it, and refuses a
+// stream another source holds, so two sources counting from 1 would block
+// each other. FriendlyID is the tracker's short sequential number among its
+// version's trackers, for people.
 type DistributionTracker struct {
 	ID                            int64
+	FriendlyID                    int64
 	BundleName                    string
 	BundleVersion                 string
 	Kind                          TrackerKind
 	DryRun                        bool
 	AutoCreateMissingRepositories bool
 	Rules                         []DistributionRule
-	Status                        JobStatus
-	Created                       time.Time
-	CreatedBy                     string
+	// Priority is the request's base priority.
+	Priority DistributionPriority
+	Status   JobStatus
+	Created  time.Time
+	// CreatedBy is the user who started the distribution, which the reads
+	// send as distributed_by.
+	CreatedBy string
+	// Finished is when the last of its jobs became final; zero until then.
+	Finished time.Time
 }
 
 // DistributionJob is one tracker's work for one target, carried on its own
@@ -202,33 +298,66 @@ type DistributionTracker struct {
 type DistributionJob struct {
 	TrackerID      int64
 	PeerInstanceID string
-	Status         JobStatus
-	Priority       int
-	Started        time.Time
-	Finished       time.Time
-	Error          string
+	// SiteName is the target's site name when the job was created, the
+	// name the tracker reads give the edge.
+	SiteName string
+	// Stream is the job's distribution stream, empty until it is opened.
+	Stream           string
+	Status           JobStatus
+	Priority         DistributionPriority
+	Started          time.Time
+	Finished         time.Time
+	GeneralError     string
+	TotalFiles       int64
+	TotalBytes       int64
+	DistributedFiles int64
+	DistributedBytes int64
+	FileErrors       []string
+	FilesInProgress  []string
 }
 
-// TrackerStatus summarises job statuses: failed if any failed, in progress
-// while any is running or queued, completed when all completed.
+// Wire is the job's status and general error as a client reads them: an
+// aborted job is Failed with GeneralAborted [I], so no word other than
+// Distribution's five reaches the wire.
+func (j DistributionJob) Wire() (JobStatus, string) {
+	if j.Status == JobAborted {
+		return JobFailed, GeneralAborted
+	}
+	return j.Status, j.GeneralError
+}
+
+// TrackerStatus summarises job statuses as decision 0023 fixes it: Failed if
+// any job failed or was aborted; otherwise In progress if any is in
+// progress; otherwise In queue if any is queued; otherwise Completed when
+// every job completed. A tracker without jobs, or with a job not yet
+// distributed and none further on, is Not distributed.
 func TrackerStatus(jobs []DistributionJob) JobStatus {
 	if len(jobs) == 0 {
 		return JobNotDistributed
 	}
-	status := JobCompleted
+	var progress, queued, pending bool
 	for _, j := range jobs {
 		switch j.Status {
-		case JobFailed:
+		case JobFailed, JobAborted:
 			return JobFailed
-		case JobAborted:
-			status = JobAborted
-		case JobInProgress, JobInQueue, JobNotDistributed:
-			if status != JobAborted {
-				status = JobInProgress
-			}
+		case JobInProgress:
+			progress = true
+		case JobInQueue:
+			queued = true
+		case JobCompleted:
+		default:
+			pending = true
 		}
 	}
-	return status
+	switch {
+	case progress:
+		return JobInProgress
+	case queued:
+		return JobInQueue
+	case pending:
+		return JobNotDistributed
+	}
+	return JobCompleted
 }
 
 // BundleExport is an exported bundle archive.

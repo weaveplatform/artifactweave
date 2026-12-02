@@ -26,8 +26,9 @@
 //     (newest first, with whether more follow), Latest and Artifacts; SetKeep, Kept, AddAudit and AuditPage;
 //     RetentionConfig, PutRetentionConfig and Candidates; PutExport, Export and
 //     DeleteExport.
-//   - DistributionStore: CreateTracker, Tracker, UpdateTracker and
-//     Trackers; PutJob, Jobs and JobsForPeer.
+//   - DistributionStore: CreateTracker (a caller-drawn or assigned ID and
+//     the version's next FriendlyID), Tracker, UpdateTracker and Trackers;
+//     PutJob, Jobs, JobsForPeer and JobByStream.
 //   - BundleFilter and BundlePage.
 //   - AuditQuery and CandidateQuery with their Normalize, and
 //     SelectCandidates, MatchPattern and FoldASCII: retention's two rules,

@@ -561,11 +561,20 @@ column distribution_jobs.status text NOT NULL DEFAULT ''::text
 column distribution_jobs.priority integer NOT NULL DEFAULT 0
 column distribution_jobs.started_at bigint
 column distribution_jobs.finished_at bigint
-column distribution_jobs.error text NOT NULL DEFAULT ''::text
+column distribution_jobs.general_error text NOT NULL DEFAULT ''::text
+column distribution_jobs.site_name text NOT NULL DEFAULT ''::text
+column distribution_jobs.stream text COLLATE "C" NOT NULL DEFAULT ''::text
+column distribution_jobs.total_files bigint NOT NULL DEFAULT 0
+column distribution_jobs.total_bytes bigint NOT NULL DEFAULT 0
+column distribution_jobs.distributed_files bigint NOT NULL DEFAULT 0
+column distribution_jobs.distributed_bytes bigint NOT NULL DEFAULT 0
+column distribution_jobs.file_errors text
+column distribution_jobs.files_in_progress text
 constraint distribution_jobs.distribution_jobs_pkey PRIMARY KEY (tracker_id, peer)
 constraint distribution_jobs.distribution_jobs_tracker_id_fkey FOREIGN KEY (tracker_id) REFERENCES distribution_trackers(id) ON DELETE CASCADE
 index distribution_jobs.distribution_jobs_peer CREATE INDEX distribution_jobs_peer ON distribution_jobs USING btree (peer, tracker_id)
 index distribution_jobs.distribution_jobs_pkey CREATE UNIQUE INDEX distribution_jobs_pkey ON distribution_jobs USING btree (tracker_id, peer)
+index distribution_jobs.distribution_jobs_stream CREATE INDEX distribution_jobs_stream ON distribution_jobs USING btree (stream)
 table distribution_streams
 column distribution_streams.stream text COLLATE "C" NOT NULL
 column distribution_streams.peer text NOT NULL
@@ -588,8 +597,12 @@ column distribution_trackers.status text NOT NULL DEFAULT ''::text
 column distribution_trackers.created_at bigint
 column distribution_trackers.created_by text NOT NULL DEFAULT ''::text
 column distribution_trackers.rules text
+column distribution_trackers.friendly_id bigint NOT NULL DEFAULT 0
+column distribution_trackers.priority integer NOT NULL DEFAULT 1
+column distribution_trackers.finished_at bigint
 constraint distribution_trackers.distribution_trackers_pkey PRIMARY KEY (id)
 index distribution_trackers.distribution_trackers_bundle CREATE INDEX distribution_trackers_bundle ON distribution_trackers USING btree (bundle_name, bundle_version, id)
+index distribution_trackers.distribution_trackers_created CREATE INDEX distribution_trackers_created ON distribution_trackers USING btree (created_at, friendly_id, id)
 index distribution_trackers.distribution_trackers_pkey CREATE UNIQUE INDEX distribution_trackers_pkey ON distribution_trackers USING btree (id)
 sequence distribution_trackers.distribution_trackers_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1 NO CYCLE OWNED BY distribution_trackers.id
 table environments

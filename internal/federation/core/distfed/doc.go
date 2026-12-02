@@ -56,7 +56,7 @@
 //
 // The stream kind, Transport and Retire implemented (DIST-04, issue #2097).
 // Releases' distribution (DIST-05) opens and fills the jobs and supplies
-// the StatusSink; until then a status entry is logged and skipped. A
+// the StatusSink; without a sink a status entry is logged and skipped. A
 // stream is pushed: an edge cannot pull a job whose first entry it has not
 // received, since it does not know the stream exists.
 //

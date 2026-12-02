@@ -17,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 )
 
 // releasesFor builds the releases module over db with db's instance
@@ -41,8 +42,11 @@ func releasesWith(t *testing.T, db *inmem.Store, tokens *token.Service, blobs bl
 	if err != nil {
 		t.Fatal(err)
 	}
+	// An unbound transport, as the runtime's is until federation opens its
+	// streams: distribution is served, and a real distribution fails at its
+	// first stream, which no edge in these stores reaches.
 	mods, err := buildModules(config.Default(), moduleDeps{
-		store: db, instanceID: id, tokens: tokens, blobs: blobs, work: queue,
+		store: db, instanceID: id, tokens: tokens, blobs: blobs, work: queue, transport: &boundTransport{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -461,5 +465,121 @@ func wantDistributionEnvelope(t *testing.T, rec *httptest.ResponseRecorder, stat
 	}
 	if body.StatusCode != status || body.Message == "" || len(body.Errors) != 1 || body.Errors[0].Status != status {
 		t.Errorf("body %s is not the Distribution envelope for %d", rec.Body, status)
+	}
+}
+
+// The distribution and status routes (DIST-05).
+const (
+	distOps         = "/distribution/api/v1/distribution"
+	distDistribute  = "POST " + distOps + "/{release_bundle_name}/{release_bundle_version}"
+	distAbort       = "PUT " + distOps + "/{release_bundle_name}/{release_bundle_version}/abort"
+	distEdgeNodes   = "GET " + distOps + "/edge_nodes"
+	distStatus      = "/distribution/api/v1/release_bundle"
+	distStatusAll   = "GET " + distStatus + "/distribution"
+	distStatusName  = "GET " + distStatus + "/{release_bundle_name}/distribution"
+	distStatusVer   = "GET " + distStatus + "/{release_bundle_name}/{release_bundle_version}/distribution"
+	distStatusTrack = "GET " + distStatus + "/{release_bundle_name}/{release_bundle_version}/distribution/{distribution_tracker}"
+	distRulesBody   = `{"distribution_rules":[{"site_name":"*"}]}`
+)
+
+// distributeStatusRows: distribution and abort are refused before any read
+// to a caller no destination permission lets distribute; the edge list and
+// the tracker reads answer anyone signed in, and a caller without an
+// administrator's view does not learn of a version it has no tracker of.
+// No version d-absent exists.
+func distributeStatusRows() []statusCase {
+	const (
+		version = distOps + "/d-absent/1"
+		tracker = distStatus + "/d-absent/1/distribution/1"
+	)
+	return []statusCase{
+		{distDistribute, version, "admin", distRulesBody, 404},
+		{distDistribute, version, "admin", `{"distribution_rules":"all"}`, 400},
+		{distDistribute, version, "user", distRulesBody, 403},
+		{distDistribute, version, "", distRulesBody, 401},
+		{distDistribute, version, "anonymous", distRulesBody, 401},
+		{distAbort, version + "/abort", "admin", "", 404},
+		{distAbort, version + "/abort", "user", "", 403},
+		{distAbort, version + "/abort", "", "", 401},
+		{distEdgeNodes, distOps + "/edge_nodes?include_source_artifactory=true", "admin", "", 200},
+		{distEdgeNodes, distOps + "/edge_nodes", "user", "", 200},
+		{distEdgeNodes, distOps + "/edge_nodes?limit=-1", "user", "", 400},
+		{distEdgeNodes, distOps + "/edge_nodes", "", "", 401},
+		{distEdgeNodes, distOps + "/edge_nodes", "anonymous", "", 401},
+		{distStatusAll, distStatus + "/distribution", "admin", "", 200},
+		{distStatusAll, distStatus + "/distribution", "user", "", 200},
+		{distStatusAll, distStatus + "/distribution", "", "", 401},
+		{distStatusName, distStatus + "/d-absent/distribution", "admin", "", 200},
+		{distStatusName, distStatus + "/d-absent/distribution", "user", "", 200},
+		{distStatusName, distStatus + "/d-absent/distribution", "anonymous", "", 401},
+		{distStatusVer, distStatus + "/d-absent/1/distribution", "admin", "", 404},
+		{distStatusVer, distStatus + "/d-absent/1/distribution", "user", "", 404},
+		{distStatusVer, distStatus + "/d-absent/1/distribution", "", "", 401},
+		{distStatusTrack, tracker, "admin", "", 404},
+		{distStatusTrack, tracker, "user", "", 404},
+		{distStatusTrack, distStatus + "/d-absent/1/distribution/x", "admin", "", 400},
+		{distStatusTrack, tracker, "", "", 401},
+	}
+}
+
+// distributeMatrixRows: distributing and aborting d-{p}/1, which does not
+// exist, is refused before the read to all but an administrator, who
+// learns it does not exist; the reads answer anyone signed in, and the
+// version reads 404 when no tracker of the caller's names it.
+func distributeMatrixRows() []matrixRow {
+	return []matrixRow{
+		row(distDistribute, distOps+"/d-{p}/1", distRulesBody, administrators, http.StatusNotFound),
+		row(distAbort, distOps+"/d-{p}/1/abort", "", administrators, http.StatusNotFound),
+		at(distEdgeNodes, "", signedIn, http.StatusOK),
+		at(distStatusAll, "", signedIn, http.StatusOK),
+		row(distStatusName, distStatus+"/d-{p}/distribution", "", signedIn, http.StatusOK),
+		row(distStatusVer, distStatus+"/d-{p}/1/distribution", "", signedIn, http.StatusNotFound),
+		row(distStatusTrack, distStatus+"/d-{p}/1/distribution/1", "", signedIn, http.StatusNotFound),
+	}
+}
+
+// TestUnitDistributionOperationsServed: through the router the seven
+// operations reach distribution rather than 501: a signed version with no
+// edge to select answers 400 in the Distribution envelope, the edge list
+// leads with this instance, and an unknown tracker answers 404.
+func TestUnitDistributionOperationsServed(t *testing.T) {
+	db := inmem.New()
+	h := distributionRouterOver(t, db)
+	if err := db.Bundles().Create(t.Context(), model.ReleaseBundle{
+		Name: "app", Version: "1", State: model.BundleSigned, Origin: model.BundleSource,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	admin := map[string]string{"Authorization": basic("admin", "pw")["Authorization"], "Content-Type": "application/json"}
+	for _, dry := range []string{"true", "false"} {
+		rec := do(t, h, http.MethodPost, distOps+"/app/1", admin, `{"dry_run":`+dry+`,"distribution_rules":[{"site_name":"*"}]}`)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "The distribution rules select no edge") {
+			t.Fatalf("dry_run %s: %d %s", dry, rec.Code, rec.Body)
+		}
+		wantDistributionEnvelope(t, rec, http.StatusBadRequest)
+	}
+	rec := do(t, h, http.MethodGet, distOps+"/edge_nodes?include_source_artifactory=true", admin, "")
+	var nodes struct {
+		EdgeNodes []struct {
+			Type string `json:"type"`
+		} `json:"edge_nodes"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &nodes) != nil ||
+		len(nodes.EdgeNodes) != 1 || nodes.EdgeNodes[0].Type != "artifactory" {
+		t.Fatalf("edge nodes: %d %s", rec.Code, rec.Body)
+	}
+	for path, want := range map[string]int{
+		distStatus + "/distribution":         http.StatusOK,
+		distStatus + "/app/distribution":     http.StatusOK,
+		distStatus + "/app/1/distribution":   http.StatusOK,
+		distStatus + "/app/1/distribution/1": http.StatusNotFound,
+		distStatus + "/app/2/distribution":   http.StatusNotFound,
+	} {
+		if rec := do(t, h, http.MethodGet, path, admin, ""); rec.Code != want {
+			t.Errorf("GET %s: %d %s, want %d", path, rec.Code, rec.Body, want)
+		}
+	}
+	if rec := do(t, h, http.MethodPut, distOps+"/app/1/abort", admin, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("abort with nothing active: %d %s", rec.Code, rec.Body)
 	}
 }

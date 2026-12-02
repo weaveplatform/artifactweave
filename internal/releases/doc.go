@@ -23,7 +23,9 @@
 // # Outputs
 //
 //   - API: the module's releasesapi.API, whose Distribution is the edge's
-//     receiver (core/distribution) when its dependencies are given.
+//     receiver (core/distribution) when its dependencies are given, and
+//     whose StatusSink is the source's distribution when the
+//     DistributionTransport and DistributionPeers are.
 //   - RegisterWork: the receiver's completion handler on the work queue.
 //   - Authoriser: the destination check for distribution and its deletion,
 //     over the access module's DestinationPermissions.
@@ -70,6 +72,7 @@
 // federation/api's DistributionPeers and TrustedKeyPush (KEY-04), bundle
 // retention v1 (RET-01), the Artifactory bundle view (RB-06), signing and
 // storing versions (RB-05) and an edge's receipt of distributed versions
-// (DIST-03). Distribution from the source is implemented by later P15
-// tickets; release bundles v2 and lifecycle by P24.
+// (DIST-03), and distribution from the source with its trackers, abort and
+// status (DIST-05). Deletion from edges is DIST-06's; release bundles v2
+// and lifecycle are P24's.
 package releases
