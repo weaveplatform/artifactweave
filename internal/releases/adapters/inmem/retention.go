@@ -86,8 +86,9 @@ func (b bundleStore) Candidates(
 		total int
 	)
 	err := b.s.Do(ctx, func() error {
-		var history []model.RetentionCandidate
-		for _, v := range b.bundles().Sorted(nil, nil) {
+		versions := b.bundles().Sorted(nil, nil)
+		history := make([]model.RetentionCandidate, 0, len(versions))
+		for _, v := range versions {
 			history = append(history, model.RetentionCandidate{
 				BundleName: v.Name, BundleVersion: v.Version, Created: v.Created,
 				Keep: b.keeps().Has(bundleKey{v.Name, v.Version}),

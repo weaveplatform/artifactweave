@@ -302,12 +302,12 @@ func testBundleRetention(t *testing.T, s port.Store) {
 	for _, a := range audits {
 		storekit.Must(t, bs.AddAudit(ctx, a))
 	}
-	page, total, err := bs.AuditPage(ctx, port.AuditQuery{})
+	page, _, err := bs.AuditPage(ctx, port.AuditQuery{})
 	storekit.Must(t, err)
 	storekit.Same(t, "AuditPage newest first", []model.BundleRetentionAudit{audits[1], audits[2], audits[3], audits[0]}, page)
 	// The trail outlives the versions it names.
 	storekit.Must(t, bs.Delete(ctx, "app", "1.0"))
-	if _, total, err = bs.AuditPage(ctx, port.AuditQuery{}); err != nil || total != 4 {
+	if _, total, err := bs.AuditPage(ctx, port.AuditQuery{}); err != nil || total != 4 {
 		t.Fatalf("%d audits after deleting the bundle, %v; want 4", total, err)
 	}
 }
