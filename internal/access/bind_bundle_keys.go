@@ -22,16 +22,14 @@ var _ accessapi.BundleSigningKeys = bundleKeys{}
 // bundleKeys binds the release bundle signing key store (decision 0023),
 // checking what Add and Rename are given. The store's errors pass through
 // unwrapped, so errors.Is with kernel.ErrConflict and kernel.ErrNotFound
-// still applies.
-type bundleKeys struct {
-	st  port.Store
-	now func() time.Time
-}
+// still applies. It holds the store alone, with no clock field: app compares
+// access APIs with reflect.DeepEqual, which never finds two funcs equal.
+type bundleKeys struct{ st port.Store }
 
 // BundleSigningKeysOf returns the BundleSigningKeys binding over st alone,
 // for code that holds a store before any module exists.
 func BundleSigningKeysOf(st port.Store) accessapi.BundleSigningKeys {
-	return bundleKeys{st: st, now: time.Now}
+	return bundleKeys{st: st}
 }
 
 // The armour header of one public key block; CheckPublic admits several
@@ -54,7 +52,7 @@ func (b bundleKeys) Add(ctx context.Context, k accessapi.BundleSigningKey) (acce
 		Alias: k.Alias, PublicKey: k.PublicKey, Fingerprint: fingerprint,
 		PrivateKey: k.PrivateKey, Passphrase: k.Passphrase,
 		// The SQL column holds microseconds, so Add answers what Get reads.
-		Created: b.now().UTC().Truncate(time.Microsecond),
+		Created: time.Now().UTC().Truncate(time.Microsecond),
 	}
 	err = b.st.Tx(ctx, func(ctx context.Context) error {
 		bs := b.st.BundleKeys()
