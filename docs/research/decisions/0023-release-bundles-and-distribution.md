@@ -63,6 +63,20 @@ being trimmed **[I]**.
 `dry_run` resolves and returns the list without storing. Updates are allowed only before
 signing.
 
+Every version operation is an administrator's, and a refusal comes before any query
+runs. A dry run of a version that exists answers 409, as the create would **[I]**. A query
+that selects nothing answers 400 **[I]**. An artifact two queries select is kept once, as
+the first selected it, and two sources mapping to one target path answer 400 **[I]**.
+Mapping inputs are anchored regular expressions with RE2 semantics, and outputs expand
+`$n` as Java's `Matcher` does **[I]**; `added_props` values merge with the artifact's own
+**[I]**, after the spec's and the query's `exclude_props_patterns` (globs where `*`
+matches any run) remove keys. Until signing is served, `sign_immediately` or an
+`X-GPG-PASSPHRASE` on a create or update, and a signed version's `jws`/`jose` form and
+HEAD digest, answer 501; an `OPEN` version's signed forms answer 404 **[I]**. The two
+lists are newest first by creation and page by `start_pos` in windows of 100, with a
+`Link` to the next page ([0043](0043-api-reliability.md)) **[I]**; the by-name list and
+DeleteAll answer 404 for a name with no version.
+
 **States.** There are three: `OPEN` (created, editable), `SIGNED` (manifest signed,
 immutable) and `STORED` (artifacts copied into the storing repository, so the bundle
 survives deletion of its sources). There is no `READY_FOR_DISTRIBUTION`: no source shows

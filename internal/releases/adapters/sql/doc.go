@@ -60,7 +60,9 @@
 //
 // Implemented P2: the bundle and distribution stores, as the metadata
 // store's (pull request 3). Moved here in P9d, which added Store, New and
-// Module. The services that call them arrive with P15.
+// Module. P15: migration 0002 adds a version's manifest digest and JWS,
+// distributor, archive flag and source instance, and a (name, created_at)
+// index for the newest-first lists (RB-03).
 //
 // # Testing
 //

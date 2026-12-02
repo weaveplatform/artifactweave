@@ -1,0 +1,299 @@
+package bundlev1
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"time"
+
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+)
+
+// ListPage is how many versions one list answer holds: Distribution's
+// start_pos has no size beside it, so the window is fixed.
+const ListPage = kernel.DefaultLimit
+
+// queryName is the pattern the spec gives query_name.
+var queryName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.:-]{1,31}$`)
+
+// Service creates, updates, reads, lists and deletes release bundle v1
+// versions (decision 0023, "Bundles" and "States"). Callers authorise
+// before calling it; it resolves queries as the principal in ctx.
+type Service struct {
+	Store port.Store
+	// Queries resolves the creation spec's AQL as the caller.
+	Queries artifactsapi.BundleQueries
+	// Now is the clock; time.Now when nil.
+	Now func() time.Time
+}
+
+// Content is what a create or update sets: everything but the name and
+// version, which the create body or the update path names.
+type Content struct {
+	Description       string
+	Notes             model.ReleaseNotes
+	StoringRepository string
+	Spec              model.BundleSpec
+	// SourceArtifactoryID is the deprecated spec field, kept as sent.
+	SourceArtifactoryID string
+	// DryRun resolves the version and returns it without storing it.
+	DryRun bool
+}
+
+// Version is a version with its frozen artifact list.
+type Version struct {
+	Bundle    model.ReleaseBundle
+	Artifacts []model.BundleArtifact
+}
+
+// ErrSigned is the refusal to change a version that is no longer OPEN.
+var ErrSigned = invalidf("the version is already signed")
+
+func (s Service) now() time.Time {
+	if s.Now == nil {
+		return time.Now()
+	}
+	return s.Now()
+}
+
+// validate checks c's spec, as the client sent it, before anything is read.
+func validate(spec model.BundleSpec) error {
+	if len(spec.Queries) == 0 {
+		return invalidf("spec.queries must hold at least one query")
+	}
+	for i, q := range spec.Queries {
+		if q.AQL == "" {
+			return invalidf("query %d has no aql", i+1)
+		}
+		if q.Name != "" && !queryName.MatchString(q.Name) {
+			return invalidf("query_name %q must be 2 to 32 characters, a letter followed by letters, "+
+				"digits or any of _-.: ", q.Name)
+		}
+		for _, p := range q.AddedProps {
+			if p.Key == "" {
+				return invalidf("query %d adds a property without a key", i+1)
+			}
+		}
+		if _, err := compileMappings(q.Mappings); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// resolve runs every query of spec as the caller and assembles the frozen
+// list. It opens no transaction, so a slow query holds no write lock (rule
+// 11). A query that selects nothing is kernel.ErrInvalid.
+func (s Service) resolve(ctx context.Context, spec model.BundleSpec) ([]model.BundleArtifact, error) {
+	resolved := make([][]artifactsapi.BundleItem, len(spec.Queries))
+	for i, q := range spec.Queries {
+		items, err := s.Queries.Resolve(ctx, q.AQL)
+		if err != nil {
+			return nil, queryError(i, err)
+		}
+		if len(items) == 0 {
+			return nil, invalidf("query %d selects no artifacts", i+1)
+		}
+		resolved[i] = items
+	}
+	return Assemble(spec, resolved)
+}
+
+// Create resolves c's queries as the caller and stores name/version OPEN,
+// created now by the caller, or, on a dry run, returns it unstored. An
+// empty name or version or an invalid spec is kernel.ErrInvalid, and an
+// existing version kernel.ErrConflict, both before any query runs.
+func (s Service) Create(ctx context.Context, name, version, projectKey string, c Content) (Version, error) {
+	if name == "" || version == "" {
+		return Version{}, invalidf("a release bundle needs a name and a version")
+	}
+	if err := validate(c.Spec); err != nil {
+		return Version{}, err
+	}
+	switch _, err := s.Store.Bundles().Get(ctx, name, version); {
+	case err == nil:
+		return Version{}, fmt.Errorf("release bundle %s/%s already exists: %w", name, version, kernel.ErrConflict)
+	case !errors.Is(err, kernel.ErrNotFound):
+		return Version{}, err //nolint:wrapcheck // a store error
+	}
+	artifacts, err := s.resolve(ctx, c.Spec)
+	if err != nil {
+		return Version{}, err
+	}
+	caller, _ := kernel.FromContext(ctx)
+	b := model.ReleaseBundle{
+		Name: name, Version: version, Description: c.Description, Notes: c.Notes,
+		StoringRepository: c.StoringRepository, State: model.BundleOpen, Spec: c.Spec,
+		ProjectKey: projectKey, Origin: model.BundleSource,
+		Created: s.now().UTC().Truncate(time.Microsecond), CreatedBy: caller.Name,
+		SourceArtifactoryID: c.SourceArtifactoryID,
+	}
+	if c.DryRun {
+		return Version{Bundle: b, Artifacts: owned(b, artifacts)}, nil
+	}
+	if err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		return s.Store.Bundles().Create(ctx, b, artifacts)
+	}); err != nil {
+		return Version{}, err //nolint:wrapcheck // a store sentinel
+	}
+	return Version{Bundle: b, Artifacts: owned(b, artifacts)}, nil
+}
+
+// Update re-resolves c's queries as the caller and replaces an OPEN
+// version's content and artifact list, keeping its creation fields; a dry
+// run returns the result unstored. An unknown version is
+// kernel.ErrNotFound and one no longer OPEN is ErrSigned, both before any
+// query runs.
+func (s Service) Update(ctx context.Context, name, version string, c Content) (Version, error) {
+	if err := validate(c.Spec); err != nil {
+		return Version{}, err
+	}
+	cur, err := s.Store.Bundles().Get(ctx, name, version)
+	if err != nil {
+		return Version{}, err //nolint:wrapcheck // a store sentinel
+	}
+	if !cur.State.Editable() {
+		return Version{}, ErrSigned
+	}
+	artifacts, err := s.resolve(ctx, c.Spec)
+	if err != nil {
+		return Version{}, err
+	}
+	next := func(cur model.ReleaseBundle) model.ReleaseBundle {
+		cur.Description, cur.Notes, cur.StoringRepository = c.Description, c.Notes, c.StoringRepository
+		cur.Spec, cur.SourceArtifactoryID = c.Spec, c.SourceArtifactoryID
+		return cur
+	}
+	if c.DryRun {
+		b := next(cur)
+		return Version{Bundle: b, Artifacts: owned(b, artifacts)}, nil
+	}
+	var b model.ReleaseBundle
+	err = s.Store.Tx(ctx, func(ctx context.Context) error {
+		// Signing may have happened while the queries ran.
+		cur, err := s.Store.Bundles().Get(ctx, name, version)
+		if err != nil {
+			return err //nolint:wrapcheck // a store sentinel
+		}
+		if !cur.State.Editable() {
+			return ErrSigned
+		}
+		b = next(cur)
+		if err := s.Store.Bundles().Update(ctx, b); err != nil {
+			return err //nolint:wrapcheck // a store sentinel
+		}
+		return s.Store.Bundles().ReplaceArtifacts(ctx, name, version, artifacts) //nolint:wrapcheck // a store sentinel
+	})
+	if err != nil {
+		return Version{}, err //nolint:wrapcheck // a store sentinel or ErrSigned
+	}
+	return Version{Bundle: b, Artifacts: owned(b, artifacts)}, nil
+}
+
+// owned sets each artifact's bundle fields to b's, as the store returns them.
+func owned(b model.ReleaseBundle, artifacts []model.BundleArtifact) []model.BundleArtifact {
+	for i := range artifacts {
+		artifacts[i].BundleName, artifacts[i].BundleVersion = b.Name, b.Version
+	}
+	return artifacts
+}
+
+// read returns b with its artifact list, read in one transaction.
+func (s Service) read(ctx context.Context, get func(context.Context) (model.ReleaseBundle, error)) (Version, error) {
+	var v Version
+	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		b, err := get(ctx)
+		if err != nil {
+			return err
+		}
+		artifacts, err := s.Store.Bundles().Artifacts(ctx, b.Name, b.Version)
+		v = Version{Bundle: b, Artifacts: artifacts}
+		return err //nolint:wrapcheck // a store sentinel
+	})
+	return v, err //nolint:wrapcheck // a store sentinel
+}
+
+// Get returns one version; kernel.ErrNotFound when it does not exist.
+func (s Service) Get(ctx context.Context, name, version string) (Version, error) {
+	return s.read(ctx, func(ctx context.Context) (model.ReleaseBundle, error) {
+		return s.Store.Bundles().Get(ctx, name, version) //nolint:wrapcheck // a store sentinel
+	})
+}
+
+// Latest returns name's newest version; kernel.ErrNotFound when name has
+// none.
+func (s Service) Latest(ctx context.Context, name string) (Version, error) {
+	return s.read(ctx, func(ctx context.Context) (model.ReleaseBundle, error) {
+		return s.Store.Bundles().Latest(ctx, name) //nolint:wrapcheck // a store sentinel
+	})
+}
+
+// List returns ListPage versions of every bundle from offset on, newest
+// first, and whether more follow.
+func (s Service) List(ctx context.Context, offset int) ([]model.ReleaseBundle, bool, error) {
+	return s.Store.Bundles().List(ctx, port.BundleFilter{}, port.BundlePage{Offset: offset, Limit: ListPage}) //nolint:wrapcheck // a store sentinel
+}
+
+// ListByName returns ListPage of name's versions from offset on, newest
+// first, and whether more follow; kernel.ErrNotFound when name has no
+// version.
+func (s Service) ListByName(ctx context.Context, name string, offset int) ([]model.ReleaseBundle, bool, error) {
+	page, more, err := s.Store.Bundles().List(ctx, port.BundleFilter{Name: name},
+		port.BundlePage{Offset: offset, Limit: ListPage})
+	if err != nil {
+		return nil, false, err //nolint:wrapcheck // a store sentinel
+	}
+	if len(page) == 0 {
+		// An empty page is a 404 only when the name has no version at all,
+		// not when start_pos is past the end of an existing bundle's list.
+		if _, err := s.Store.Bundles().Latest(ctx, name); err != nil {
+			return nil, false, err //nolint:wrapcheck // a store sentinel
+		}
+	}
+	return page, more, nil
+}
+
+// Delete removes one version with its artifact list, keep mark and export.
+// Its artifacts stay in their repositories and edges keep their copies.
+// archive is accepted and has no effect yet (RET-02 gives it one).
+func (s Service) Delete(ctx context.Context, name, version string, archive bool) error {
+	_ = archive
+	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
+		return s.Store.Bundles().Delete(ctx, name, version) //nolint:wrapcheck // a store sentinel
+	})
+}
+
+// DeleteAll removes every version of name as Delete removes one, in one
+// transaction; kernel.ErrNotFound when name has no version.
+func (s Service) DeleteAll(ctx context.Context, name string, archive bool) error {
+	_ = archive
+	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
+		bs := s.Store.Bundles()
+		deleted := 0
+		for {
+			// Deleting shifts the next versions to the front, so every pass
+			// reads the first window.
+			page, more, err := bs.List(ctx, port.BundleFilter{Name: name}, port.BundlePage{})
+			if err != nil {
+				return err //nolint:wrapcheck // a store sentinel
+			}
+			for _, b := range page {
+				if err := bs.Delete(ctx, b.Name, b.Version); err != nil {
+					return err //nolint:wrapcheck // a store sentinel
+				}
+			}
+			deleted += len(page)
+			if !more {
+				break
+			}
+		}
+		if deleted == 0 {
+			return fmt.Errorf("release bundle %s: %w", name, kernel.ErrNotFound)
+		}
+		return nil
+	})
+}

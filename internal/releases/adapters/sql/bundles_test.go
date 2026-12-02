@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	relsql "github.com/weaveplatform/artifactweave/internal/releases/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -51,6 +50,10 @@ func bundleStore(t *testing.T) (*relsql.Store, int64) {
 	return s, tr.ID
 }
 
+// listErr returns the error of a List call, so the call can stand as an
+// entry of the map that sqltest.Fails takes.
+func listErr(_ []model.ReleaseBundle, _ bool, err error) error { return err }
+
 func TestAccReleasesClosedDatabase(t *testing.T) {
 	s := relsql.New(sqltest.OpenSQLite(t, relsql.Module))
 	if err := s.Close(); err != nil {
@@ -66,7 +69,8 @@ func TestAccReleasesClosedDatabase(t *testing.T) {
 		"Bundles.Update":           b.Update(ctx, rb),
 		"Bundles.ReplaceArtifacts": b.ReplaceArtifacts(ctx, "app", "1", nil),
 		"Bundles.Delete":           b.Delete(ctx, "app", "1"),
-		"Bundles.List":             sqltest.Err3(b.List(ctx, port.BundleFilter{}, kernel.Page{})),
+		"Bundles.List":             listErr(b.List(ctx, port.BundleFilter{}, port.BundlePage{})),
+		"Bundles.Latest":           sqltest.Err(b.Latest(ctx, "app")),
 		"Bundles.Artifacts":        sqltest.Err(b.Artifacts(ctx, "app", "1")),
 		"Bundles.SetKeep":          b.SetKeep(ctx, "app", "1", true),
 		"Bundles.Kept":             sqltest.Err(b.Kept(ctx, "app", "1")),
@@ -101,7 +105,8 @@ func TestAccReleasesCorruptRows(t *testing.T) {
 	)
 	sqltest.Fails(t, map[string]error{
 		"Bundles.Get":           sqltest.Err(b.Get(ctx, "app", "1")),
-		"Bundles.List":          sqltest.Err3(b.List(ctx, port.BundleFilter{}, kernel.Page{})),
+		"Bundles.List":          listErr(b.List(ctx, port.BundleFilter{}, port.BundlePage{})),
+		"Bundles.Latest":        sqltest.Err(b.Latest(ctx, "app")),
 		"Bundles.Artifacts":     sqltest.Err(b.Artifacts(ctx, "app", "1")),
 		"Bundles.Audits":        sqltest.Err(b.Audits(ctx, "")),
 		"Distribution.Tracker":  sqltest.Err(d.Tracker(ctx, tracker)),

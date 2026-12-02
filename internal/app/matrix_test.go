@@ -606,6 +606,7 @@ func matrixTable() []matrixRow {
 		debianSnapshotMatrixRows(),
 		vcsMatrixRows(),
 		distributionMatrixRows(),
+		releaseBundleMatrixRows(),
 		partMatrixRows(),
 	)
 }

@@ -1,0 +1,382 @@
+package releaseshttp
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+)
+
+// bundlesPath is the release bundle v1 collection, which the lists' next
+// links name.
+const bundlesPath = "/distribution/api/v1/release_bundle"
+
+// KeepsSearchQuery reports whether r is a release bundle list, whose raw
+// query the router keeps (httpkit.RawSearchQuery) so the next link repeats
+// every parameter the client sent.
+func KeepsSearchQuery(r *http.Request) bool {
+	if r.Method != http.MethodGet {
+		return false
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, bundlesPath)
+	return ok && (rest == "" || strings.Count(rest, "/") == 1 && len(rest) > 1)
+}
+
+func (s DistributionAPI) bundles(ctx context.Context) (*bundlev1.Service, error) {
+	if s.Bundles == nil {
+		return nil, apierror.ErrNotImplemented
+	}
+	// Every version operation is an administrator's: decision 0023 names no
+	// other permission for local bundle administration (baseline rule 10).
+	if err := adminOnly(ctx); err != nil {
+		return nil, err
+	}
+	return s.Bundles, nil
+}
+
+// signing reports whether a create or update asks for the version to be
+// signed in the same call: sign_immediately, or a passphrase, which the
+// spec says signs too. Signing is RB-05's, and until it lands such a
+// request answers 501 rather than storing an unsigned version.
+func signing(sign *bool, passphrase *string) bool {
+	return httpkit.Deref(sign) || httpkit.Deref(passphrase) != ""
+}
+
+// contentOf is the service's view of a create or update body.
+func contentOf(body distributiongen.ReleaseBundleCreation) (bundlev1.Content, error) {
+	c := bundlev1.Content{
+		Description:         httpkit.Deref(body.Description),
+		StoringRepository:   httpkit.Deref(body.StoringRepository),
+		SourceArtifactoryID: httpkit.Deref(body.Spec.SourceArtifactoryId),
+		DryRun:              httpkit.Deref(body.DryRun),
+	}
+	if n := body.ReleaseNotes; n != nil {
+		syntax := distributiongen.ReleaseBundleCreationReleaseNotesSyntax("plain_text")
+		if n.Syntax != nil {
+			syntax = *n.Syntax
+		}
+		if !syntax.Valid() {
+			return c, httpkit.BadRequestf("release_notes.syntax %q is not markdown, asciidoc or plain_text", syntax)
+		}
+		c.Notes = model.ReleaseNotes{Syntax: string(syntax), Content: n.Content}
+	}
+	c.Spec.ExcludePropsPatterns = httpkit.DerefSlice(body.Spec.ExcludePropsPatterns)
+	for _, q := range body.Spec.Queries {
+		bq := model.BundleQuery{
+			Name: httpkit.Deref(q.QueryName), AQL: q.Aql,
+			ExcludePropsPatterns: httpkit.DerefSlice(q.ExcludePropsPatterns),
+		}
+		for _, m := range httpkit.Deref(q.Mappings) {
+			bq.Mappings = append(bq.Mappings, model.PathMapping{Input: m.Input, Output: m.Output})
+		}
+		for _, p := range httpkit.Deref(q.AddedProps) {
+			bq.AddedProps = append(bq.AddedProps, model.PropertyValues{Key: p.Key, Values: httpkit.DerefSlice(p.Values)})
+		}
+		c.Spec.Queries = append(c.Spec.Queries, bq)
+	}
+	return c, nil
+}
+
+// sized returns a slice of n of the element type p points to a slice of,
+// so the generated bodies' anonymous element types need not be spelt out.
+func sized[E any](_ *[]E, n int) []E { return make([]E, n) }
+
+// versionBody is a version as Distribution sends it, with state and status
+// both holding its state (decision 0023, "States").
+func versionBody(v bundlev1.Version) distributiongen.ReleaseBundleV1Version {
+	b := v.Bundle
+	out := distributiongen.ReleaseBundleV1Version{
+		Name: b.Name, Version: b.Version,
+		State: distributiongen.ReleaseBundleV1VersionState(b.State), Status: httpkit.PtrTo(string(b.State)),
+		CreatedBy: httpkit.PtrTo(b.CreatedBy), Archived: httpkit.PtrTo(b.Archived),
+	}
+	if !b.Created.IsZero() {
+		out.Created = httpkit.PtrTo(b.Created.UTC())
+	}
+	if b.DistributedBy != "" {
+		out.DistributedBy = httpkit.PtrTo(b.DistributedBy)
+	}
+	if b.Description != "" {
+		out.Description = httpkit.PtrTo(b.Description)
+	}
+	if b.StoringRepository != "" {
+		out.StoringRepository = httpkit.PtrTo(b.StoringRepository)
+	}
+	if b.Notes.Content != "" {
+		out.ReleaseNotes = &struct {
+			Content string                                                    `json:"content"`
+			Syntax  *distributiongen.ReleaseBundleV1VersionReleaseNotesSyntax `json:"syntax,omitempty"`
+		}{
+			Content: b.Notes.Content,
+			Syntax:  httpkit.PtrTo(distributiongen.ReleaseBundleV1VersionReleaseNotesSyntax(b.Notes.Syntax)),
+		}
+	}
+	artifacts := sized(out.Artifacts, len(v.Artifacts))
+	for i, a := range v.Artifacts {
+		e := &artifacts[i]
+		e.Checksum = httpkit.PtrTo(a.Checksums.SHA256)
+		e.SourceRepoPath, e.RepoPath = httpkit.PtrTo(a.SourcePath), httpkit.PtrTo(a.SourcePath)
+		e.TargetRepoPath = httpkit.PtrTo(a.TargetPath)
+		props := sized(e.Props, len(a.Props))
+		for j, p := range a.Props {
+			props[j].Key, props[j].Values = httpkit.PtrTo(p.Key), httpkit.PtrTo(append([]string{}, p.Values...))
+		}
+		e.Props = &props
+	}
+	out.Artifacts = &artifacts
+	return out
+}
+
+// CreateReleaseBundleV1Version creates a version, 201, or returns the one
+// a dry run would create, 200: the only answers jf ds rbc accepts.
+func (s DistributionAPI) CreateReleaseBundleV1Version(
+	ctx context.Context,
+	req distributiongen.CreateReleaseBundleV1VersionRequestObject,
+) (distributiongen.CreateReleaseBundleV1VersionResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := httpkit.Deref(req.Body)
+	if signing(body.SignImmediately, req.Params.XGPGPASSPHRASE) {
+		return nil, apierror.ErrNotImplemented
+	}
+	c, err := contentOf(body)
+	if err != nil {
+		return nil, err
+	}
+	v, err := svc.Create(ctx, body.Name, body.Version, httpkit.Deref(req.Params.Project), c)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	if c.DryRun {
+		return distributiongen.CreateReleaseBundleV1Version200JSONResponse(versionBody(v)), nil
+	}
+	return distributiongen.CreateReleaseBundleV1Version201JSONResponse{Body: versionBody(v)}, nil
+}
+
+// UpdateReleaseBundleV1Version replaces an OPEN version's content, 200; a
+// signed one answers 400.
+func (s DistributionAPI) UpdateReleaseBundleV1Version(
+	ctx context.Context,
+	req distributiongen.UpdateReleaseBundleV1VersionRequestObject,
+) (distributiongen.UpdateReleaseBundleV1VersionResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	u := httpkit.Deref(req.Body)
+	if signing(u.SignImmediately, req.Params.XGPGPASSPHRASE) {
+		return nil, apierror.ErrNotImplemented
+	}
+	// The update body is the create body without name and version; its
+	// spec has the same type, its release notes a syntax type of their own.
+	body := distributiongen.ReleaseBundleCreation{
+		Description: u.Description, DryRun: u.DryRun, Spec: u.Spec, StoringRepository: u.StoringRepository,
+	}
+	if u.ReleaseNotes != nil {
+		body.ReleaseNotes = &struct {
+			Content string                                                   `json:"content"`
+			Syntax  *distributiongen.ReleaseBundleCreationReleaseNotesSyntax `json:"syntax,omitempty"`
+		}{Content: u.ReleaseNotes.Content}
+		if u.ReleaseNotes.Syntax != nil {
+			body.ReleaseNotes.Syntax = httpkit.PtrTo(distributiongen.ReleaseBundleCreationReleaseNotesSyntax(*u.ReleaseNotes.Syntax))
+		}
+	}
+	c, err := contentOf(body)
+	if err != nil {
+		return nil, err
+	}
+	v, err := svc.Update(ctx, req.ReleaseBundleName, req.ReleaseBundleVersion, c)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	return distributiongen.UpdateReleaseBundleV1Version200JSONResponse{Body: versionBody(v)}, nil
+}
+
+// GetReleaseBundleV1VersionDetails answers a version. Its signed forms need
+// a signed version: an OPEN one answers 404, and a signed one 501 until
+// RB-05 serves them.
+func (s DistributionAPI) GetReleaseBundleV1VersionDetails(
+	ctx context.Context,
+	req distributiongen.GetReleaseBundleV1VersionDetailsRequestObject,
+) (distributiongen.GetReleaseBundleV1VersionDetailsResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	format := distributiongen.GetReleaseBundleV1VersionDetailsParamsFormat("json")
+	if req.Params.Format != nil {
+		format = *req.Params.Format
+	}
+	if !format.Valid() {
+		return nil, httpkit.BadRequestf("format %q is not json, jws or jose", format)
+	}
+	v, err := svc.Get(ctx, req.ReleaseBundleName, req.ReleaseBundleVersion)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	if format != "json" {
+		if v.Bundle.State.Editable() {
+			return nil, apierror.New(http.StatusNotFound, "The release bundle version is not signed")
+		}
+		return nil, apierror.ErrNotImplemented
+	}
+	return distributiongen.GetReleaseBundleV1VersionDetails200JSONResponse(versionBody(v)), nil
+}
+
+// GetReleaseBundleV1VersionSha256 answers HEAD: 404 for an unknown or OPEN
+// version, which has no signed manifest, and 501 for a signed one until
+// RB-05 sends its digest.
+func (s DistributionAPI) GetReleaseBundleV1VersionSha256(
+	ctx context.Context,
+	req distributiongen.GetReleaseBundleV1VersionSha256RequestObject,
+) (distributiongen.GetReleaseBundleV1VersionSha256ResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := svc.Get(ctx, req.ReleaseBundleName, req.ReleaseBundleVersion)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	if v.Bundle.State.Editable() {
+		return distributiongen.GetReleaseBundleV1VersionSha256404Response{}, nil
+	}
+	return nil, apierror.ErrNotImplemented
+}
+
+// GetLatestReleaseBundleV1Version answers the name's newest version.
+func (s DistributionAPI) GetLatestReleaseBundleV1Version(
+	ctx context.Context,
+	req distributiongen.GetLatestReleaseBundleV1VersionRequestObject,
+) (distributiongen.GetLatestReleaseBundleV1VersionResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := svc.Latest(ctx, req.ReleaseBundleName)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	return distributiongen.GetLatestReleaseBundleV1Version200JSONResponse(versionBody(v)), nil
+}
+
+// nextLink names the page after one of n versions from offset, keeping
+// the query the client sent; nil on the last page.
+func nextLink(ctx context.Context, path string, offset, n int, more bool) *string {
+	if !more {
+		return nil
+	}
+	return httpkit.PtrTo(httpkit.NextLink(path, httpkit.RawSearchQuery(ctx), "start_pos", strconv.Itoa(offset+n)))
+}
+
+// startPos is a list's start_pos, 0 when absent; a negative one is 400.
+func startPos(p *int) (int, error) {
+	offset := httpkit.Deref(p)
+	if offset < 0 {
+		return 0, httpkit.BadRequestf("start_pos %d is negative", offset)
+	}
+	return offset, nil
+}
+
+// GetAllBundles lists every version newest first, a page from start_pos.
+func (s DistributionAPI) GetAllBundles(
+	ctx context.Context,
+	req distributiongen.GetAllBundlesRequestObject,
+) (distributiongen.GetAllBundlesResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	offset, err := startPos(req.Params.StartPos)
+	if err != nil {
+		return nil, err
+	}
+	page, more, err := svc.List(ctx, offset)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	out := distributiongen.GetAllBundles200JSONResponse{}
+	out.Body = sized(&out.Body, len(page))
+	for i, b := range page {
+		state := string(b.State)
+		out.Body[i].Name, out.Body[i].Version = httpkit.PtrTo(b.Name), httpkit.PtrTo(b.Version)
+		out.Body[i].State, out.Body[i].Status = &state, &state
+	}
+	out.Headers.Link = nextLink(ctx, bundlesPath, offset, len(page), more)
+	return out, nil
+}
+
+// GetReleaseBundleV1VersionsByName lists a name's versions newest first, a
+// page from start_pos; 404 when the name has none.
+func (s DistributionAPI) GetReleaseBundleV1VersionsByName(
+	ctx context.Context,
+	req distributiongen.GetReleaseBundleV1VersionsByNameRequestObject,
+) (distributiongen.GetReleaseBundleV1VersionsByNameResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	offset, err := startPos(req.Params.StartPos)
+	if err != nil {
+		return nil, err
+	}
+	page, more, err := svc.ListByName(ctx, req.ReleaseBundleName, offset)
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	out := distributiongen.GetReleaseBundleV1VersionsByName200JSONResponse{}
+	out.Body = sized(&out.Body, len(page))
+	for i, b := range page {
+		state := string(b.State)
+		out.Body[i].Version, out.Body[i].State, out.Body[i].Status = httpkit.PtrTo(b.Version), &state, &state
+		if !b.Created.IsZero() {
+			out.Body[i].Created = httpkit.PtrTo(b.Created.UTC())
+		}
+	}
+	path := bundlesPath + "/" + url.PathEscape(req.ReleaseBundleName)
+	out.Headers.Link = nextLink(ctx, path, offset, len(page), more)
+	return out, nil
+}
+
+// DeleteReleaseBundleV1Version deletes one version, 204, which jf ds rbdel
+// --delete-from-dist sends when no distribution rule is given. The
+// artifacts stay in their repositories.
+func (s DistributionAPI) DeleteReleaseBundleV1Version(
+	ctx context.Context,
+	req distributiongen.DeleteReleaseBundleV1VersionRequestObject,
+) (distributiongen.DeleteReleaseBundleV1VersionResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = svc.Delete(ctx, req.ReleaseBundleName, req.ReleaseBundleVersion, httpkit.Deref(req.Params.Archive))
+	if err != nil {
+		return nil, apiError(ctx, err)
+	}
+	return distributiongen.DeleteReleaseBundleV1Version204Response{}, nil
+}
+
+// DeleteAllReleaseBundleV1Versions deletes every version of a name, 204;
+// 404 when it has none.
+func (s DistributionAPI) DeleteAllReleaseBundleV1Versions(
+	ctx context.Context,
+	req distributiongen.DeleteAllReleaseBundleV1VersionsRequestObject,
+) (distributiongen.DeleteAllReleaseBundleV1VersionsResponseObject, error) {
+	svc, err := s.bundles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := svc.DeleteAll(ctx, req.ReleaseBundleName, httpkit.Deref(req.Params.Archive)); err != nil {
+		return nil, apiError(ctx, err)
+	}
+	return distributiongen.DeleteAllReleaseBundleV1Versions204Response{}, nil
+}

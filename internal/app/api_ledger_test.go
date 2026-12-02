@@ -1039,6 +1039,19 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"test/server/federation/execution_runtime_test.go",
 		}
 	}
+	// Only the version paths: the sign, scan and distribution paths under
+	// the same prefix are later tickets' and keep their own family.
+	if rest, ok := strings.CutPrefix(path, "/distribution/api/v1/release_bundle"); ok &&
+		!strings.Contains(rest, "/distribution") && !strings.HasSuffix(rest, "/sign") &&
+		!strings.HasSuffix(rest, "/trigger_xray_scan") {
+		return "release-bundle-versions", "lists: created DESC, name, version in SQL with OFFSET start_pos and LIMIT 100+1; next Link when another row exists; other operations singular, one version and its frozen artifact list per transaction", []string{
+			"internal/releases/adapters/http/bundles.go",
+			"internal/releases/core/bundlev1/service.go",
+			"internal/releases/adapters/sql/bundles.go",
+			"internal/releases/adapters/storetest/bundles.go",
+			"internal/app/release_bundles_test.go: TestUnitReleaseBundleListsPage",
+		}
+	}
 	if family, execution, evidence := apiReviewCleanupReports(path); family != "" {
 		return family, execution, evidence
 	}

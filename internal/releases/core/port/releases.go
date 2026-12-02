@@ -2,6 +2,7 @@ package port
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -12,6 +13,32 @@ type BundleFilter struct {
 	Name       string
 	Origin     model.BundleOrigin
 	ProjectKey string
+}
+
+// BundlePage is one window of a newest-first bundle listing, chosen by
+// position as Distribution's start_pos chooses it.
+type BundlePage struct {
+	// Offset is how many matching versions come before the window; a
+	// negative one is kernel.ErrInvalid.
+	Offset int
+	// Limit bounds the window: kernel.DefaultLimit when zero or negative,
+	// capped at kernel.MaxLimit.
+	Limit int
+}
+
+// Normalize applies the default and maximum limit and refuses a negative
+// offset, as every store's List does.
+func (p BundlePage) Normalize() (BundlePage, error) {
+	if p.Offset < 0 {
+		return p, fmt.Errorf("bundle list offset %d is negative: %w", p.Offset, kernel.ErrInvalid)
+	}
+	switch {
+	case p.Limit <= 0:
+		p.Limit = kernel.DefaultLimit
+	case p.Limit > kernel.MaxLimit:
+		p.Limit = kernel.MaxLimit
+	}
+	return p, nil
 }
 
 // BundleStore persists release bundles v1 (decision 0023) with their frozen
@@ -36,8 +63,12 @@ type BundleStore interface {
 	// Delete removes the bundle version with its artifacts, keep mark and
 	// export; the audit trail is kept.
 	Delete(ctx context.Context, name, version string) error
-	// List returns matching bundles ordered by (name, version).
-	List(ctx context.Context, f BundleFilter, p kernel.Page) ([]model.ReleaseBundle, string, error)
+	// List returns one window of the matching bundles, newest first by
+	// Created and then by (name, version), and whether more follow it.
+	List(ctx context.Context, f BundleFilter, p BundlePage) ([]model.ReleaseBundle, bool, error)
+	// Latest returns name's newest version, the first List would return
+	// for it; kernel.ErrNotFound when name has no version.
+	Latest(ctx context.Context, name string) (model.ReleaseBundle, error)
 	// Artifacts returns a bundle's artifacts ordered by target path;
 	// kernel.ErrNotFound when the bundle does not exist.
 	Artifacts(ctx context.Context, name, version string) ([]model.BundleArtifact, error)
