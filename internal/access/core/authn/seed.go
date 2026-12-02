@@ -71,11 +71,11 @@ func Seeded(ctx context.Context, st interface{ Settings() settings.SettingsStore
 
 // Seed creates, in one transaction, the admin user with adminPassword, the
 // anonymous user, the readers group, the Anything and Any Remote
-// permissions and the artifactory-build-info repository, then marks the
-// store seeded. It reports whether this call seeded: false when the store
+// permissions and the artifactory-build-info and release-bundles
+// repositories, then marks the store seeded. It reports whether this call seeded: false when the store
 // already was, including when another instance sharing the database won a
-// race to seed it first. The repository belongs to the artifacts module,
-// so the seed creates it through repos, which must work over st: Create
+// race to seed it first. The repositories belong to the artifacts module,
+// so the seed creates them through repos, which must work over st: Create
 // gets the transaction's context and joins the transaction as the other
 // creates do.
 func Seed(
@@ -190,12 +190,24 @@ func seed(
 			return fmt.Errorf("permission %s: %w", p.Name, err)
 		}
 	}
-	buildInfo := repo.Config{
-		Key: accessapi.BuildInfoRepository, Class: repo.Local, PackageType: repo.BuildInfo,
-		Description: "Build Info repository", RepoLayoutRef: repo.LayoutSimple,
-	}
-	if err := repos.Create(ctx, *repo.Defaults(&buildInfo)); err != nil {
-		return fmt.Errorf("repository %s: %w", accessapi.BuildInfoRepository, err)
+	// The system repositories, which the repositories API cannot create:
+	// build-info's package type is in no allowed list, and the release
+	// bundles key is reserved. Signing stores a bundle's artifacts in the
+	// latter (decision 0023); its description is [I], as 7.x's is in no
+	// source.
+	for _, c := range []repo.Config{
+		{
+			Key: accessapi.BuildInfoRepository, Class: repo.Local, PackageType: repo.BuildInfo,
+			Description: "Build Info repository", RepoLayoutRef: repo.LayoutSimple,
+		},
+		{
+			Key: accessapi.ReleaseBundlesRepository, Class: repo.Local, PackageType: repo.ReleaseBundles,
+			Description: "Release Bundles repository", RepoLayoutRef: repo.LayoutSimple,
+		},
+	} {
+		if err := repos.Create(ctx, *repo.Defaults(&c)); err != nil {
+			return fmt.Errorf("repository %s: %w", c.Key, err)
+		}
 	}
 	if err := st.Settings().
 		Put(ctx, settings.SettingSeeded, seedMarker{Version: 1, At: now}); err != nil {

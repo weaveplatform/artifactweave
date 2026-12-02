@@ -166,6 +166,17 @@ func TestAccListRepositories(t *testing.T) {
 		got[0].PackageType != "BuildInfo" {
 		t.Fatalf("build-info: %+v", got)
 	}
+	jsonBody(
+		t,
+		w.do("GET", "/artifactory/api/repositories?packageType=ReleaseBundles", "admin", ""),
+		&got,
+	)
+	if len(got) != 1 || got[0] != (entry{
+		Key: "release-bundles", Type: "LOCAL", PackageType: "ReleaseBundles",
+		URL: "https://reg.example/artifactory/release-bundles", Description: "Release Bundles repository",
+	}) {
+		t.Fatalf("release bundles: %+v", got)
+	}
 	jsonBody(t, w.do("GET", "/artifactory/api/repositories?project=proj", "admin", ""), &got)
 	if len(got) != 1 || got[0].Key != "npm-remote" {
 		t.Fatalf("project filter %+v", got)
@@ -180,7 +191,9 @@ func TestAccListRepositories(t *testing.T) {
 	}
 	rec = w.do("GET", "/artifactory/api/repositories", "reader", "", "Accept", mediaDetails)
 	jsonBody(t, rec, &got)
-	if rec.Header().Get("Content-Type") != mediaDetails || len(got) != 4 {
+	// The four readable: the two created, and the build-info and release
+	// bundles system repositories.
+	if rec.Header().Get("Content-Type") != mediaDetails || len(got) != 5 {
 		t.Fatalf("reader with vendor type: %s %+v", rec.Header().Get("Content-Type"), got)
 	}
 	w.fail["list"] = true
@@ -423,12 +436,14 @@ func TestAccAllConfigurationsAndExistence(t *testing.T) {
 		mediaConfigs,
 	)
 	jsonBody(t, rec, &groups)
-	// The seeded build-info repository is local as well.
-	if rec.Header().Get("Content-Type") != mediaConfigs || len(groups["LOCAL"]) != 2 ||
+	// The seeded build-info and release bundles repositories are local as
+	// well; RELEASE_BUNDLE stays empty [I].
+	if rec.Header().Get("Content-Type") != mediaConfigs || len(groups["LOCAL"]) != 3 ||
 		len(groups["REMOTE"]) != 1 || groups["REMOTE"][0]["password"] != nil ||
 		len(
 			groups["VIRTUAL"],
-		) != 1 || len(groups["FEDERATED"]) != 1 || groups["RELEASE_BUNDLE"] == nil {
+		) != 1 || len(groups["FEDERATED"]) != 1 || groups["RELEASE_BUNDLE"] == nil ||
+		len(groups["RELEASE_BUNDLE"]) != 0 {
 		t.Fatalf("groups %s", rec.Body)
 	}
 	// Each entry has the v2 read's fields for its package type (#457).
@@ -1150,7 +1165,8 @@ func TestAccDeleteRepository(t *testing.T) {
 		t.Fatalf("forbidden %+v", failure)
 	}
 	// The build-info repository is a 403 in any spelling, named by its key;
-	// the trash can and the support bundle repository are a 400.
+	// the trash can, the support bundle and the release bundles repositories
+	// are a 400.
 	for _, c := range []struct {
 		key  string
 		code int
@@ -1160,6 +1176,8 @@ func TestAccDeleteRepository(t *testing.T) {
 		{"Artifactory-Build-Info", 403, buildInfoBlocked},
 		{"auto-trashcan", 400, msgProtected},
 		{"JFrog-Support-Bundle", 400, msgProtected},
+		{api.ReleaseBundlesRepository, 400, msgProtected},
+		{"Release-Bundles", 400, msgProtected},
 	} {
 		rec := w.do("DELETE", "/artifactory/api/repositories/"+c.key, "admin", "")
 		jsonBody(t, rec, &failure)

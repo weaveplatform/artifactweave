@@ -95,6 +95,11 @@ func checkSeeded(t *testing.T, st SeedStore, repos *seedRepositories, password s
 		bi.RepoLayoutRef != repo.LayoutSimple {
 		t.Fatalf("build-info repository = %+v, %v", bi, err)
 	}
+	rb, err := repos.Get(ctx, accessapi.ReleaseBundlesRepository)
+	if err != nil || rb.Class != repo.Local || rb.PackageType != repo.ReleaseBundles ||
+		rb.RepoLayoutRef != repo.LayoutSimple || rb.Description != "Release Bundles repository" {
+		t.Fatalf("release bundles repository = %+v, %v", rb, err)
+	}
 	if seeded, err := Seeded(ctx, st); !seeded || err != nil {
 		t.Fatalf("Seeded = %v, %v", seeded, err)
 	}
@@ -216,6 +221,11 @@ func TestUnitSeedErrors(t *testing.T) {
 		"repository": func(_ SeedStore, repos *seedRepositories) error {
 			return repos.Create(ctx, repo.Config{
 				Key: accessapi.BuildInfoRepository, Class: repo.Local, PackageType: repo.Generic,
+			})
+		},
+		"release bundles repository": func(_ SeedStore, repos *seedRepositories) error {
+			return repos.Create(ctx, repo.Config{
+				Key: accessapi.ReleaseBundlesRepository, Class: repo.Local, PackageType: repo.Generic,
 			})
 		},
 	} {

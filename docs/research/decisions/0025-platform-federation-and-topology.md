@@ -55,12 +55,19 @@ artifactweave instance known through the peer protocol
 reported with `local: true`). JPD status is derived from the peer's last successful
 signed exchange and protocol compatibility: `ONLINE`, `OFFLINE` (no exchange within the
 stale window), `PARTIAL` (some use cases failing), `UNAUTHORIZED` (signature or pairing
-rejected). Location (`city_name`, `country_code`) and a display name are attributes of the
-peer record set by the administrator. A JPD's status is derived again when it is read, so a peer
-unseen past the stale window reads `OFFLINE` before the next status read records it; a
-JPD without a display name is named by its instance id, and the local instance, which
-has no record of its own, is named by its id, has no location and is always `ONLINE`.
-A follower JPD without a display name is named by its follower id.
+rejected). Location (`city_name`, `country_code`) and a display name are each instance's own
+`distribution.city_name`, `distribution.country_code` and `distribution.site_name` settings
+([0023](0023-release-bundles-and-distribution.md), "Edge role"): a peer's are what it last
+reported over `distribution` pairing, and the local instance's are its own configuration, so
+an instance lists itself as its peers list it ([#2111](https://github.com/weaveplatform/artifactweave/issues/2111)).
+A JPD's status is derived again when it is read, so a peer unseen past the stale window
+reads `OFFLINE` before the next status read records it; a JPD without a display name is
+named by its instance id, a JPD without a location shows empty `city_name` and
+`country_code`, and the local instance, which has no record of its own, is always `ONLINE`.
+A follower JPD without a display name is named by its follower id. In JFrog, a JPD's name
+and location are required when it is registered (`POST /mc/api/v1/jpds`,
+[Add JPD](https://docs.jfrog.com/administration/reference/addjpd-1.md)), so 7.x documents
+no JPD without them; the empty location is artifactweave's **[I]**.
 
 **Access Federation.** A target registered through `/access/api/v1/system/federation`
 must be a peer paired for `access-federation`. The source streams changes to users,

@@ -52,11 +52,12 @@ func gridJPD(t *testing.T, in *peers.Instance, id string) (string, string, strin
 // testDistributionPairing pairs a source and an edge for distribution on
 // peer protocol 1.2 (DIST-01, #2084). The edge's own distribution section
 // is the authority: the source records what the edge reported, its role,
-// site, city and upper-cased country, shows it in the Grid JPD view and
-// lists the edge among DistributionPeers.Edges, while the edge records the
-// source's default site name, its instance id. Restarted in another city,
-// the edge's report reaches the source at the next status read. Unpaired,
-// the edge leaves Edges.
+// site, city and upper-cased country, shows it in the Grid JPD view as the
+// edge's own view of itself does (#2111), and lists the edge among
+// DistributionPeers.Edges, while the edge records the source's default
+// site name, its instance id. Restarted in another city, the edge's report
+// reaches the source at the next status read. Unpaired, the edge leaves
+// Edges.
 func testDistributionPairing(t *testing.T, driver peers.Driver) {
 	c := peers.Start(t, peers.Options{
 		Instances: 2, Driver: driver, PeerProbeInterval: probeInterval,
@@ -93,6 +94,14 @@ func testDistributionPairing(t *testing.T, driver peers.Driver) {
 	if name, city, country := gridJPD(t, src, edgeID); name != "edge-pt" || city != "Lisbon" || country != "PT" {
 		t.Fatalf("source's Grid view of the edge: %s %s %s", name, city, country)
 	}
+	// Each lists itself as its peer lists it (#2111): the edge by its
+	// configured site and location, the source by its id, with none.
+	if name, city, country := gridJPD(t, edge, edgeID); name != "edge-pt" || city != "Lisbon" || country != "PT" {
+		t.Fatalf("edge's Grid view of itself: %s %s %s", name, city, country)
+	}
+	if name, city, country := gridJPD(t, src, srcID); name != srcID || city != "" || country != "" {
+		t.Fatalf("source's Grid view of itself: %s %s %s", name, city, country)
+	}
 
 	// The edge restarts in Porto; one status read later the source has it.
 	c.Stop(1)
@@ -101,6 +110,9 @@ func testDistributionPairing(t *testing.T, driver peers.Driver) {
 	awaitPeer(t, src, edgeID, "the edge in Porto", func(p model.Peer) bool { return p.CityName == "Porto" })
 	if name, city, _ := gridJPD(t, src, edgeID); name != "edge-pt" || city != "Porto" {
 		t.Fatalf("source's Grid view after the restart: %s %s", name, city)
+	}
+	if name, city, _ := gridJPD(t, edge, edgeID); name != "edge-pt" || city != "Porto" {
+		t.Fatalf("edge's Grid view of itself after the restart: %s %s", name, city)
 	}
 
 	// Unpaired, the edge is no longer one, on either side.

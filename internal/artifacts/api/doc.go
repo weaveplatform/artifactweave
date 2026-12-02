@@ -70,6 +70,11 @@
 //   - FederatedItems: another member's change applied to a federated
 //     repository in the caller's transaction, with the format's hooks and
 //     without being reported back to the ItemFeed.
+//   - BundleItems, with BundlePut: release bundle content placed or removed
+//     by SHA-256 for signing and distribution, as an ordinary local change
+//     under the bundle-write marker, in the caller's transaction and
+//     without a caller permission check (its callers authorise the bundle
+//     operation first).
 //   - BundleQueries, with BundleItem: a release bundle's items.find query
 //     resolved as the caller in the context into the files it selects, with
 //     their checksums, sizes and properties, through the same find path as
@@ -138,7 +143,8 @@
 // retains policy interpretation, run state and reporting. ItemFeed and
 // FederatedItems implemented P13 (FED-02, issue #1931). BundleQueries
 // implemented P15 (RB-02, issue #2082) by internal/artifacts's binding over
-// core/search's BundleQuery.
+// core/search's BundleQuery. BundleItems implemented P15 (RB-04, issue
+// #2083).
 //
 // # Testing
 //
