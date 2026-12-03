@@ -153,6 +153,17 @@ func (e *Engine) Dispatch(ctx context.Context, peerID, stream string) error {
 		switch {
 		case errors.As(err, &conflict):
 			applied = conflict.Expected - 1
+			if applied > head {
+				// head was read before the push. Entries appended while it
+				// was in flight, and a snapshot of them the peer took and
+				// applied meanwhile, put the peer past that head without
+				// being past the outbox (#2122): only the head now says.
+				fresh, rerr := e.Store.Outbox().LastSeq(ctx, self, stream)
+				if rerr != nil {
+					return fmt.Errorf("stream %s head: %w", stream, rerr)
+				}
+				head = fresh
+			}
 			if applied < 0 || applied > head {
 				// The peer claims entries this outbox never held: its state
 				// is not this stream's, and only a full sync can say which.
@@ -248,7 +259,19 @@ func (e *Engine) sent(ctx context.Context, c outbox.PeerCursor, entries []outbox
 }
 
 // fail records err on the cursor, keeping its position, and returns it.
+// A cursor the peer moved past c's position while the push was in flight,
+// through a full sync's catch-up pull (acknowledge), is left as stored:
+// the failure is of a position the peer has left, and writing c back
+// would undo that acknowledgement and report the entries it covers as
+// failed until a later push succeeds (#2122).
 func (e *Engine) fail(ctx context.Context, c outbox.PeerCursor, err error) error {
+	stored, cerr := e.cursor(ctx, c.PeerInstanceID, c.Stream)
+	if cerr != nil {
+		return errors.Join(err, cerr)
+	}
+	if stored.AckedSeq > c.AckedSeq {
+		return fmt.Errorf("push %s to %s: %w", c.Stream, c.PeerInstanceID, err)
+	}
 	c.LastError = err.Error()
 	if perr := e.Store.Outbox().PutCursor(ctx, c); perr != nil {
 		return errors.Join(err, fmt.Errorf("store peer %s cursor: %w", c.PeerInstanceID, perr))

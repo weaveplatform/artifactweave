@@ -134,6 +134,10 @@ type FederationStore interface {
 	// MembersWithPeer returns every membership naming peer, ordered by
 	// repository.
 	MembersWithPeer(ctx context.Context, peer string) ([]model.FederationMember, error)
+	// MemberRepositories returns the key of every repository with at least
+	// one member, ordered. It reads the memberships alone, so a member
+	// whose peer record is gone still names its repository.
+	MemberRepositories(ctx context.Context) ([]string, error)
 
 	// CreateFullSync stores r and returns it with its assigned ID.
 	CreateFullSync(ctx context.Context, r model.FullSyncRun) (model.FullSyncRun, error)

@@ -322,6 +322,21 @@ func (f federationStore) MembersWithPeer(
 	return out, err
 }
 
+func (f federationStore) MemberRepositories(ctx context.Context) ([]string, error) {
+	var out []string
+	err := f.s.Do(ctx, func() error {
+		for _, m := range f.members().Sorted(nil, func(a, b model.FederationMember) int {
+			return strings.Compare(a.RepoKey, b.RepoKey)
+		}) {
+			if len(out) == 0 || out[len(out)-1] != m.RepoKey {
+				out = append(out, m.RepoKey)
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (f federationStore) CreateFullSync(
 	ctx context.Context,
 	r model.FullSyncRun,
