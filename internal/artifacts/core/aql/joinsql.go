@@ -1,6 +1,7 @@
 package aql
 
 import (
+	"fmt"
 	"strconv"
 )
 
@@ -29,6 +30,13 @@ func (c *compiler) joined(j *Joined) error {
 	if len(p.nodes) == 0 {
 		// Only a hand-built Joined names no path: nothing to join.
 		return c.node(j.Criteria)
+	}
+	for _, n := range p.nodes {
+		if n.rel.isRelease() {
+			// The release rows are the releases module's; BindReleases
+			// rewrites an items query's release criteria before it compiles.
+			return fmt.Errorf("%w: field path %q (release rows are not joined in SQL)", ErrUnsupported, n.path)
+		}
 	}
 	inner := p.inner(j.Criteria)
 	for _, n := range p.nodes {

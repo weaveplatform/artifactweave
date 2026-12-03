@@ -22,7 +22,9 @@
 //     the work queue, the garbage collector app builds over its multipart
 //     and registry upload services, the Settings, the logger, and
 //     PrepareNIMModelUpload, NIM's upload preparation, which lives in an
-//     ecosystem http package that the module root may not import.
+//     ecosystem http package that the module root may not import, and
+//     Releases, the releases module's store-only BundleReader for the AQL
+//     release domains, which ReleaseBundles hands the router.
 //
 // # Outputs
 //

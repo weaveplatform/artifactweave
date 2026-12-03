@@ -14,20 +14,31 @@ const (
 	DomainItems Domain = iota
 	DomainBuilds
 	DomainPromotions
+	DomainReleases
+	DomainReleaseArtifacts
 )
 
-// String is the domain as a query spells it: "items", "builds" or
-// "build.promotions". A value that names no domain reads as items, the
-// zero value.
+// String is the domain as a query spells it: "items", "builds",
+// "build.promotions", "releases" or "release_artifacts". A value that names
+// no domain reads as items, the zero value.
 func (d Domain) String() string {
 	switch d {
 	case DomainBuilds:
 		return "builds"
 	case DomainPromotions:
 		return "build.promotions"
+	case DomainReleases:
+		return "releases"
+	case DomainReleaseArtifacts:
+		return "release_artifacts"
 	}
 	return "items"
 }
+
+// Releases reports whether d is one of the release bundle domains, which
+// are evaluated over a BundleReader's rows (SelectReleases), not by a
+// store's search.
+func (d Domain) Releases() bool { return d == DomainReleases || d == DomainReleaseArtifacts }
 
 // rel is the domain a relation path reaches, named as paths name it:
 // "artifact.module.build" from items steps through artifact and module to
@@ -41,6 +52,8 @@ const (
 	relModule
 	relArtifact
 	relDependency
+	relRelease
+	relReleaseArtifact
 )
 
 // rel is the domain of the rows d finds.
@@ -50,6 +63,10 @@ func (d Domain) rel() rel {
 		return relBuild
 	case DomainPromotions:
 		return relPromotion
+	case DomainReleases:
+		return relRelease
+	case DomainReleaseArtifacts:
+		return relReleaseArtifact
 	}
 	return relItem
 }
@@ -68,6 +85,7 @@ func (d Domain) table() string {
 var relNames = map[string]rel{
 	"item": relItem, "build": relBuild, "promotion": relPromotion,
 	"module": relModule, "artifact": relArtifact, "dependency": relDependency,
+	"release": relRelease, "release_artifact": relReleaseArtifact,
 }
 
 // relSteps lists where a relation path may step from each domain. An item
@@ -82,6 +100,52 @@ var relSteps = map[rel][]rel{
 	relBuild:      {relModule, relPromotion},
 	relPromotion:  {relBuild},
 }
+
+// releaseSteps lists where a relation path may step from the release
+// domains (aql-entities-fields-reference names release and item as path
+// names): a version to its artifacts and back, and an artifact to the item
+// at its path and back, as Artifactory's AqlTableGraph links
+// artifact_bundles, bundle_files and nodes. An item reached from a release
+// row steps no further into the builds.
+var releaseSteps = map[rel][]rel{
+	relRelease:         {relReleaseArtifact},
+	relReleaseArtifact: {relRelease, relItem},
+	relItem:            {relReleaseArtifact},
+}
+
+// itemReleaseSteps are the steps an items query takes into the release
+// domains: from the found item to the release artifacts at its path, and
+// on to their version, which the 7.x AQL architecture diagram draws as
+// Item and Release Artifact linked both ways (artifactory-query-language).
+// Only the found item steps there (canStep), so a build path never reaches
+// a release row and a release path never steps back into items: the
+// release rows are read from the releases module and bound in memory
+// (BindReleases), not joined in the item store's SQL.
+var itemReleaseSteps = map[rel][]rel{
+	relItem:            {relReleaseArtifact},
+	relReleaseArtifact: {relRelease},
+}
+
+// steps is the step table of paths from the primary domain primary.
+func steps(primary rel) map[rel][]rel {
+	if primary.isRelease() {
+		return releaseSteps
+	}
+	return relSteps
+}
+
+// canStep reports whether a relation path from primary, at domain at after
+// taken steps, may step on to next.
+func canStep(primary, at rel, taken int, next rel) bool {
+	if slices.Contains(steps(primary)[at], next) {
+		return true
+	}
+	return primary == relItem && (taken == 0 || at.isRelease()) &&
+		slices.Contains(itemReleaseSteps[at], next)
+}
+
+// isRelease reports whether r is a release domain.
+func (r rel) isRelease() bool { return r == relRelease || r == relReleaseArtifact }
 
 // relFields are the fields of the build domains by kind (research 22
 // §1.1); item fields are fieldKinds. A dependency's name is its id, and its
@@ -103,18 +167,37 @@ var relFields = map[rel]map[string]kind{
 	relDependency: {
 		"name": kindText, "scope": kindText, "type": kindText, "sha1": kindText, "md5": kindText,
 	},
+	// The fields of aql-entities-fields-reference's "Release Domain
+	// Fields" and "Release Artifact Fields". It types created a String;
+	// Artifactory 6.20 declares it a date (AqlPhysicalFieldEnum
+	// releaseBundleCreated), which is how it is compared here, so $before
+	// and $last work on it as on a build's.
+	relRelease: {
+		"name": kindText, "version": kindText, "status": kindText, "created": kindTime,
+		"signature": kindText, "type": kindText, "storing_repo": kindText, "keep": kindNumber,
+		"source_service_id": kindText,
+	},
+	relReleaseArtifact: {"path": kindText},
 }
 
-// buildFieldOrder and promotionFieldOrder are the order results render the
-// fields of a builds and a build.promotions query: alphabetical, because
-// Artifactory's result rows serialise their properties alphabetically
-// (AqlRestResult.Row), as "build.<field>" and "build.promotion.<field>".
+// buildFieldOrder, promotionFieldOrder, releaseFieldOrder and
+// releaseArtifactFieldOrder are the order results render the fields of a
+// builds, build.promotions, releases and release_artifacts query:
+// alphabetical, because Artifactory's result rows serialise their
+// properties alphabetically (AqlRestResult.Row), as "build.<field>",
+// "build.promotion.<field>", "release.<field>" and
+// "release_artifact.<field>".
 var (
 	buildFieldOrder = []string{
 		"created", "created_by", "modified", "modified_by", "name", "number", "repo",
 		"started", "url",
 	}
 	promotionFieldOrder = []string{"comment", "created", "created_by", "repo", "status", "user"}
+	releaseFieldOrder   = []string{
+		"created", "keep", "name", "signature", "source_service_id", "status", "storing_repo",
+		"type", "version",
+	}
+	releaseArtifactFieldOrder = []string{"path"}
 )
 
 // fieldKind returns the kind of field f of r.
@@ -139,17 +222,17 @@ func (r rel) hasProperties() bool { return r == relItem || r == relBuild || r ==
 // step from.
 func splitPath(from rel, key string) (path string, to rel, rest string, stepped bool) {
 	to, rest = from, key
-	var steps []string
+	var taken []string
 	for {
 		seg, after, more := strings.Cut(rest, ".")
 		next, ok := relNames[seg]
-		if !more || !ok || !slices.Contains(relSteps[to], next) {
+		if !more || !ok || !canStep(from, to, len(taken), next) {
 			break
 		}
-		steps = append(steps, seg)
+		taken = append(taken, seg)
 		to, rest = next, after
 	}
-	return strings.Join(steps, "."), to, rest, len(steps) > 0
+	return strings.Join(taken, "."), to, rest, len(taken) > 0
 }
 
 // pathRel is the domain a path from the primary domain reaches: the domain

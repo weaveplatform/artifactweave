@@ -22,6 +22,11 @@
 //     (ManifestEntry, ArtifactEntry, CompleteEntry, AbortEntry,
 //     StatusEntry), NewEntry and Decode; the job statuses and general
 //     error texts the edge reports.
+//   - Bundles (bundles.go): BundleReader, the release bundle v1 versions
+//     the Artifactory bundle view holds, with ReleaseRow and
+//     ReleaseArtifactRow, which the artifacts module's AQL releases and
+//     release_artifacts domains read (RB-08). The module root's BundlesOf
+//     binds it over the store.
 //
 // Planned (target layout, line 350): releases.go with the Bundles,
 // Lifecycle and Distribution contracts, and events.go with BundleCreated,
@@ -46,6 +51,7 @@
 // # Status
 //
 // P15: the API struct (RB-01); the distribution stream's contracts and
-// Distribution, an edge's receiver (DIST-03, #2095). Other contracts are
+// Distribution, an edge's receiver (DIST-03, #2095); BundleReader (RB-08,
+// #2090). Other contracts are
 // implemented by later P15 tickets and P24.
 package api

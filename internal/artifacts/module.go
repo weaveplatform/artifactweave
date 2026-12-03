@@ -40,6 +40,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
 
 // errNoStore refuses Deps without a store, which every service the module
@@ -109,6 +110,11 @@ type Deps struct {
 	// own item service makes the server's writes, so it takes no edge gate;
 	// the HTTP item kit's does (decision 0023, "Edge role").
 	EdgeRole bool
+	// Releases reads the release bundle versions the AQL releases and
+	// release_artifacts domains answer over. app builds this module before
+	// the releases module, so it passes releases.BundlesOf, a store-only
+	// reader. Nil leaves those domains refused with 400.
+	Releases releasesapi.BundleReader
 }
 
 // Module is the artifacts module as app holds it: its API, the item service
@@ -125,6 +131,7 @@ type Module struct {
 	log                   *slog.Logger
 	prepareNIMModelUpload func(source.Request, *item.CacheUpload)
 	edgeRole              bool
+	releases              releasesapi.BundleReader
 	allowedPrivateOrigins []string
 	api                   artifactsapi.API
 	// items runs the formats' derived work, and the remote policies ingest
@@ -181,6 +188,7 @@ func New(d Deps) (*Module, error) {
 		log:                   log,
 		prepareNIMModelUpload: d.PrepareNIMModelUpload,
 		edgeRole:              d.EdgeRole,
+		releases:              d.Releases,
 		allowedPrivateOrigins: d.Settings.AllowedPrivateOrigins,
 		api: artifactsapi.API{
 			Lifetimes:    repos.NewRepositoryLifetimes(d.Store),
@@ -371,6 +379,9 @@ type contentCaller struct {
 
 // VirtualCache is shared by protocol reads and member-write invalidation.
 func (m *Module) VirtualCache() *virtual.Cache { return m.virtualCache }
+
+// ReleaseBundles is Deps.Releases, which the router hands the AQL handler.
+func (m *Module) ReleaseBundles() releasesapi.BundleReader { return m.releases }
 
 // FormatSettings returns the formats' options that New built, which the
 // server writes with and the Debian snapshot work takes.

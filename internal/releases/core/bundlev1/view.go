@@ -138,6 +138,44 @@ func (v View) Versions(ctx context.Context, name string) ([]ViewEntry, error) {
 	return out, err
 }
 
+// Window returns up to limit of the view's versions from either side,
+// newest first, reading the store's listing from offset on, and the
+// offset after the last version it read; more is false once the listing
+// has no version after it. The offsets count the store's versions, OPEN
+// ones included, so a caller pages by passing next back. Each store window
+// is read on its own, so a change between calls can shift a version across
+// the boundary, as any offset paging does. A limit of zero or less is
+// kernel.DefaultLimit.
+func (v View) Window(ctx context.Context, offset, limit int) (out []ViewEntry, next int, more bool, err error) {
+	if limit <= 0 {
+		limit = kernel.DefaultLimit
+	}
+	for {
+		page, pageMore, err := v.Store.Bundles().List(ctx, port.BundleFilter{},
+			port.BundlePage{Offset: offset, Limit: limit})
+		if err != nil {
+			return nil, 0, false, err //nolint:wrapcheck // a store sentinel
+		}
+		for i, b := range page {
+			if !visible(b) {
+				continue
+			}
+			s, err := v.status(ctx, b)
+			if err != nil {
+				return nil, 0, false, err
+			}
+			out = append(out, ViewEntry{Bundle: b, Status: s})
+			if len(out) == limit {
+				return out, offset + i + 1, i+1 < len(page) || pageMore, nil
+			}
+		}
+		offset += len(page)
+		if !pageMore || len(page) == 0 {
+			return out, offset, false, nil
+		}
+	}
+}
+
 // Get returns one version of the view with its artifact list;
 // kernel.ErrNotFound when the view does not hold it.
 func (v View) Get(ctx context.Context, name, version string) (Version, error) {

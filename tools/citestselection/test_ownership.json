@@ -167,6 +167,7 @@
       "projects_status_test.go",
       "registry_shared_test.go",
       "reindex_internal_test.go",
+      "release_bundle_aql_test.go",
       "release_bundle_receive_test.go",
       "release_bundle_signing_test.go",
       "release_bundle_view_test.go",
@@ -210,6 +211,7 @@
     ],
     "internal/artifacts/adapters/http": [
       "aql_related_test.go",
+      "aql_releases_test.go",
       "aql_transitive_peer_test.go",
       "aql_transitive_test.go",
       "fixture_test.go",
