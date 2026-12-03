@@ -116,24 +116,21 @@ func key(stream string) (string, bool) {
 	return rest, err == nil && kind == model.StreamRepository
 }
 
-// Streams lists the streams of every repository with members.
+// Streams lists the streams of every repository with members. They are
+// read from the memberships, not reached through the paired peers: a
+// repository that still lists a member whose peer was unpaired would
+// otherwise drop out of the walk, and pruning, which walks these streams,
+// would keep its entries past the retention window (#2148).
 func (s Stream) Streams(ctx context.Context) ([]string, error) {
-	peers, err := s.Store.Peers().List(ctx, port.PeerFilter{})
+	keys, err := s.Store.Federation().MemberRepositories(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("federated repository streams: %w", err)
 	}
-	var out []string
-	for _, p := range peers {
-		ms, err := s.Store.Federation().MembersWithPeer(ctx, p.InstanceID)
-		if err != nil {
-			return nil, fmt.Errorf("federated repository streams: %w", err)
-		}
-		for _, m := range ms {
-			out = append(out, model.RepositoryStream(m.RepoKey))
-		}
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, model.RepositoryStream(k))
 	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
+	return out, nil
 }
 
 // Subscribers lists every member of the stream's repository, disabled

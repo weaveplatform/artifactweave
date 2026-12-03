@@ -330,9 +330,16 @@ so concurrent or retried batches apply an entry once; a blob is fetched before t
 transaction, never inside it. A peer record's `delivery` is `push` (the default), `pull`
 (this instance pulls the peer's stream because the peer cannot reach it, and still pushes
 its own) or `pulled` (the peer pulls; nothing is pushed to it). A pull's `after`
-acknowledges, and never moves the cursor back. Retention is
+acknowledges, and never moves the cursor back. A 409 whose expected sequence lies past
+the head the push was built from is checked against the outbox's head again before the
+peer is reported ahead of it: a snapshot the peer took while the push was in flight can
+cover entries appended meanwhile, and the sender resumes from there (#2122). A push that
+fails after the peer acknowledged past its start, through a full sync's catch-up pull,
+leaves that acknowledgement and records no failure on it. Retention is
 `federation.outbox_retention`; a peer whose position falls below what was pruned is
-recorded in `stream_resyncs` and its pull answers 410, for PEER-05 to resync.
+recorded in `stream_resyncs` and its pull answers 410, for PEER-05 to resync. Pruning
+walks every federated repository's stream from its memberships, so a repository whose
+member's peer was unpaired is still pruned (#2148).
 
 **Full sync.** A receiver that is behind the window, or that an operator asks to resync,
 requests a snapshot of the stream: `GET /artifactweave/peer/v1/streams/{stream}/snapshot`

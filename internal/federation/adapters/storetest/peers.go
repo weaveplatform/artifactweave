@@ -565,6 +565,8 @@ func testFederationMembers(t *testing.T, s port.Store) {
 	}
 	storekit.Same(t, "Members of a repository with none", []model.FederationMember(nil),
 		storekit.Get[[]model.FederationMember](t)(fs.Members(ctx, "r1")))
+	storekit.Same(t, "MemberRepositories with none", []string(nil),
+		storekit.Get[[]string](t)(fs.MemberRepositories(ctx)))
 
 	// RepoKey on the input is overwritten by the repository being set; the
 	// mode is kept as given.
@@ -582,6 +584,10 @@ func testFederationMembers(t *testing.T, s port.Store) {
 	storekit.Must(t, fs.SetMembers(ctx, "r2", []model.FederationMember{r2a}))
 	storekit.Same(t, "MembersWithPeer", []model.FederationMember{a, r2a},
 		storekit.Get[[]model.FederationMember](t)(fs.MembersWithPeer(ctx, peerID(1))))
+	// No peer record backs these members, as after an unpairing that left
+	// the repositories listing them (#2148): they still name both, once.
+	storekit.Same(t, "MemberRepositories", []string{"r1", "r2"},
+		storekit.Get[[]string](t)(fs.MemberRepositories(ctx)))
 
 	// Invalid sets change nothing.
 	storekit.WantErr(
@@ -618,6 +624,8 @@ func testFederationMembers(t *testing.T, s port.Store) {
 	)
 	storekit.Same(t, "MembersWithPeer after clearing", []model.FederationMember{r2a},
 		storekit.Get[[]model.FederationMember](t)(fs.MembersWithPeer(ctx, peerID(1))))
+	storekit.Same(t, "MemberRepositories after clearing", []string{"r2"},
+		storekit.Get[[]string](t)(fs.MemberRepositories(ctx)))
 }
 
 func testFullSyncs(t *testing.T, s port.Store) {

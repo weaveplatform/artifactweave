@@ -47,7 +47,8 @@
 //     one nonce exactly one is admitted; Prune drops expired hashes. It is a
 //     table, so a replay is refused across a restart and across nodes that
 //     share the database.
-//   - FederationStore: SetMembers, Members and MembersWithPeer;
+//   - FederationStore: SetMembers, Members, MembersWithPeer and
+//     MemberRepositories;
 //     CreateFullSync, FullSync, UpdateFullSync and FullSyncs.
 //   - PlatformStore: PutAccessTarget, AccessTarget, AccessTargets and
 //     DeleteAccessTarget; PutFederation (a federation name is unique),

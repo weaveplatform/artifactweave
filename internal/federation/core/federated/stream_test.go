@@ -425,6 +425,36 @@ func TestUnitStreamMembership(t *testing.T) {
 	}
 }
 
+// TestUnitStreamListsRepositoryOfUnpairedMember lists the stream of a
+// repository whose only member's peer was unpaired, so pruning still
+// reaches its entries and removes those past retention (#2148).
+func TestUnitStreamListsRepositoryOfUnpairedMember(t *testing.T) {
+	f := newStreamFixture(t)
+	ctx := t.Context()
+	if err := f.s.Federation().SetMembers(ctx, "gone", []model.FederationMember{
+		{PeerInstanceID: "z", BaseURL: "https://z.example", RemoteRepoKey: "gone", Enabled: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(f.k.Streams(ctx)); !slices.Equal(got, []string{"repo:fed", "repo:gone"}) {
+		t.Fatalf("streams = %v", got)
+	}
+	if err := f.k.ItemChanged(ctx, artifactsapi.ItemChange{Repository: "gone", Path: "a", Folder: true}); err != nil {
+		t.Fatal(err)
+	}
+	self := must(f.s.Instance().Get(ctx)).InstanceID
+	if es := must(f.s.Outbox().Read(ctx, self, "repo:gone", 0, 10)); len(es) != 1 {
+		t.Fatalf("entries before pruning = %+v", es)
+	}
+	f.clock = t0.Add(streamsync.DefaultRetention + time.Hour)
+	if err := f.e.Prune(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if es := must(f.s.Outbox().Read(ctx, self, "repo:gone", 0, 10)); len(es) != 0 {
+		t.Fatalf("entries past retention kept = %+v", es)
+	}
+}
+
 // TestStreamPruneTombstones removes tombstones older than retention only.
 func TestUnitStreamPruneTombstones(t *testing.T) {
 	f := newStreamFixture(t)

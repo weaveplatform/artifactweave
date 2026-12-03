@@ -403,6 +403,23 @@ func (f federationStore) MembersWithPeer(
 	return f.members(ctx, "peer", "repo_key", peer)
 }
 
+func (f federationStore) MemberRepositories(ctx context.Context) ([]string, error) {
+	var out []string
+	err := f.s.Rows(
+		ctx,
+		"list federated repositories",
+		"SELECT DISTINCT repo_key FROM federation_members ORDER BY repo_key",
+		nil,
+		func(r *sql.Rows) error {
+			var k string
+			err := r.Scan(&k)
+			out = append(out, k)
+			return err //nolint:wrapcheck // wrapped by Rows
+		},
+	)
+	return out, err
+}
+
 const fullSyncCols = "repo_key, peer, forced, snapshot_seq, started_at, finished_at, status, result_paths, " +
 	"stream, phase, page_cursor, last_key, message"
 
