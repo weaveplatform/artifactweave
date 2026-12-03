@@ -3,11 +3,14 @@ package retention_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
 )
@@ -91,5 +94,28 @@ func TestUnitRetentionDeleteLeavesReceivedContent(t *testing.T) {
 	}
 	if _, err := svc.Store.Bundles().Get(ctx, "app", "1"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("the received record stayed: %v", err)
+	}
+}
+
+// TestUnitRetentionDeleteRemovesExportArchive: deleting a version removes
+// its export archive from the export directory with the record, as every
+// version delete does; another version's archive stays.
+func TestUnitRetentionDeleteRemovesExportArchive(t *testing.T) {
+	svc, _, _, ctx := world(t)
+	svc.ExportDir = t.TempDir()
+	signed(t, svc, "app", "1", model.BundleStored, "rb")
+	signed(t, svc, "app", "2", model.BundleStored, "rb")
+	for _, v := range []string{"1", "2"} {
+		must(t, os.WriteFile(filepath.Join(svc.ExportDir, bundlev1.ExportFile("app", v)), []byte("zip"), 0o600))
+	}
+	must(t, svc.SetEnabled(ctx, true))
+	if n, err := svc.Delete(ctx, []retention.Ref{{"app", "1"}}, false); err != nil || n != 1 {
+		t.Fatalf("deleted %d, %v", n, err)
+	}
+	if _, err := os.Stat(filepath.Join(svc.ExportDir, "app-1.zip")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the deleted version's archive stayed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(svc.ExportDir, "app-2.zip")); err != nil {
+		t.Fatalf("another version's archive went: %v", err)
 	}
 }
