@@ -99,8 +99,8 @@ func TestUnitDistributionWildcards(t *testing.T) {
 }
 
 // TestUnitDistributionPriority: a rule's priority overrides the base for
-// the targets it selects, the base applies to the rest, and medium is the
-// default.
+// the targets it selects, a later matching rule's overrides an earlier
+// one's, the base applies to the rest, and medium is the default.
 func TestUnitDistributionPriority(t *testing.T) {
 	lisbon := model.DistributionTarget{SiteName: "lisbon", CountryCode: "PT"}
 	paris := model.DistributionTarget{SiteName: "paris", CountryCode: "FR"}
@@ -116,6 +116,17 @@ func TestUnitDistributionPriority(t *testing.T) {
 	}
 	if got := model.TargetPriority(rules, "", paris); got != model.PriorityMedium {
 		t.Errorf("default: %s", got)
+	}
+	// Two matching rules set a priority: the later one's wins (#2157); a
+	// later rule that sets none does not reset it.
+	overlap := []model.DistributionRule{
+		{CountryCodes: []string{"PT"}, Priority: model.PriorityHigh},
+		{SiteName: "lis*", Priority: model.PriorityLow},
+		{SiteName: "paris", Priority: model.PriorityMedium},
+		{SiteName: "*"},
+	}
+	if got := model.TargetPriority(overlap, model.PriorityMedium, lisbon); got != model.PriorityLow {
+		t.Errorf("lisbon, two matching rules: %s", got)
 	}
 	for p, level := range map[model.DistributionPriority]int{
 		model.PriorityLow: 0, model.PriorityMedium: 1, model.PriorityHigh: 2, "": 1,

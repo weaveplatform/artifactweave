@@ -39,4 +39,8 @@ type ReceiveStore interface {
 	PutReceipt(ctx context.Context, r model.BundleReceipt) error
 	// DeleteReceipt removes the receipt; none is not an error.
 	DeleteReceipt(ctx context.Context, origin, stream string) error
+
+	// Jobs lists every job that is staged or has a receipt, once each,
+	// ordered by model.CompareReceivedJobs.
+	Jobs(ctx context.Context) ([]model.ReceivedJob, error)
 }

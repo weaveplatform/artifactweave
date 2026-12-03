@@ -39,10 +39,13 @@
 //     received); and writes the receipt. A refusal rolls the placement
 //     back and records Failed with its general and file errors. Either
 //     outcome is appended to the stream as a status entry once a
-//     DistributionTransport is bound.
+//     DistributionTransport is bound. Expire fails a job whose stream the
+//     federation kind found idle with GeneralLost, releasing its holds,
+//     and Jobs lists every staged or finished job for its sweep (#2136).
 //   - Distributor: Distribute selects the edge-role peers the rules match
 //     and, unless a dry run, writes a tracker under a drawn 63-bit id with
-//     one In queue job per edge at its rule's priority, opens each job's
+//     one In queue job per edge at the last matching rule's priority
+//     (model.TargetPriority, #2157), opens each job's
 //     stream high priority first and appends the manifest, the artifacts
 //     and complete, in one transaction. Received, the StatusSink, records
 //     an edge's Completed or Failed once per job and settles the tracker.
@@ -118,6 +121,7 @@
 // #2091), the edge's receiver (DIST-03, #2095) and distribution with its
 // trackers, abort and status (DIST-05, #2099), remote delete from the
 // edges (DIST-06, #2100), the placing of imported versions (RB-07,
-// #2098), and dynamic distribution and the maintenance operations
-// (DIST-07, #2101).
+// #2098), dynamic distribution and the maintenance operations
+// (DIST-07, #2101), the expiry of a lost job's staging (#2136) and the
+// last matching rule's priority (#2157).
 package distribution

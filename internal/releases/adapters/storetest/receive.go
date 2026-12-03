@@ -15,6 +15,7 @@ func runReceive(t *testing.T, newStore Factory) {
 	t.Run("Staging", func(t *testing.T) { testStaging(t, newStore(t)) })
 	t.Run("StagedArtifacts", func(t *testing.T) { testStagedArtifacts(t, newStore(t)) })
 	t.Run("Receipts", func(t *testing.T) { testReceipts(t, newStore(t)) })
+	t.Run("Jobs", func(t *testing.T) { testJobs(t, newStore(t)) })
 }
 
 // fxStaged is a staged job with every field set.
@@ -141,4 +142,24 @@ func testReceipts(t *testing.T, s port.Store) {
 	_, err = rs.Receipt(ctx, rc.Origin, rc.Stream)
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 	storekit.Must(t, rs.DeleteReceipt(ctx, rc.Origin, rc.Stream))
+}
+
+// testJobs: the jobs list names each staged job and each receipt once,
+// a job with both once, ordered by stream and then origin byte-wise (#2136).
+func testJobs(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	rs := s.Received()
+	storekit.Same(t, "Jobs of none", 0, len(storekit.Get[[]model.ReceivedJob](t)(rs.Jobs(ctx))))
+	storekit.Must(t, rs.PutStaged(ctx, fxStaged("jfrt@b", "distribution:2:e")))
+	storekit.Must(t, rs.PutStaged(ctx, fxStaged("jfrt@a", "distribution:1:e")))
+	// "Z" sorts before "d" byte-wise, as every dialect must list it.
+	storekit.Must(t, rs.PutReceipt(ctx, model.BundleReceipt{Origin: "jfrt@a", Stream: "Zdistribution:3:e", Status: model.ImportCompleted}))
+	storekit.Must(t, rs.PutReceipt(ctx, model.BundleReceipt{Origin: "jfrt@a", Stream: "distribution:1:e", Status: model.ImportFailed}))
+	storekit.Must(t, rs.PutReceipt(ctx, model.BundleReceipt{Origin: "jfrt@0", Stream: "distribution:1:e", Status: model.ImportFailed}))
+	storekit.Same(t, "Jobs", []model.ReceivedJob{
+		{Origin: "jfrt@a", Stream: "Zdistribution:3:e"},
+		{Origin: "jfrt@0", Stream: "distribution:1:e"},
+		{Origin: "jfrt@a", Stream: "distribution:1:e"},
+		{Origin: "jfrt@b", Stream: "distribution:2:e"},
+	}, storekit.Get[[]model.ReceivedJob](t)(rs.Jobs(ctx)))
 }

@@ -130,6 +130,13 @@ func (r faultyReceived) DeleteReceipt(ctx context.Context, origin, stream string
 	return r.ReceiveStore.DeleteReceipt(ctx, origin, stream) //nolint:wrapcheck // passed through
 }
 
+func (r faultyReceived) Jobs(ctx context.Context) ([]model.ReceivedJob, error) {
+	if err := r.f.hit("Jobs"); err != nil {
+		return nil, err
+	}
+	return r.ReceiveStore.Jobs(ctx) //nolint:wrapcheck // passed through
+}
+
 type faultyItems struct {
 	*fakeItems
 	f *faults
@@ -210,6 +217,12 @@ func scenario(t *testing.T, g *rig) []error {
 	const third = "distribution:9:jfrt@edge"
 	do(g.r.Apply(ctx, origin, third, entry(t, releasesapi.EntryArtifact, a), true))
 	do(g.r.Apply(ctx, origin, third, entry(t, releasesapi.EntryAbort, releasesapi.AbortEntry{V: 1}), true))
+
+	const fourth = "distribution:10:jfrt@edge"
+	do(g.r.Apply(ctx, origin, fourth, entry(t, releasesapi.EntryArtifact, a), true))
+	do(g.r.Expire(ctx, origin, fourth))
+	_, err = g.r.Jobs(ctx)
+	do(err)
 	return errs
 }
 
@@ -219,7 +232,7 @@ func scenario(t *testing.T, g *rig) []error {
 func TestUnitReceiveFaults(t *testing.T) {
 	methods := []string{
 		"Staged", "PutStaged", "StageArtifact", "StagedArtifacts", "WaitingOn", "ClearStaging",
-		"Receipt", "PutReceipt", "DeleteReceipt", "Bundles.Get", "Bundles.Create",
+		"Receipt", "PutReceipt", "DeleteReceipt", "Jobs", "Bundles.Get", "Bundles.Create",
 		"Release", "Enqueue", "Append",
 	}
 	for _, method := range methods {

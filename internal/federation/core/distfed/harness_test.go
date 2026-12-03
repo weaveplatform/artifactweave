@@ -2,6 +2,7 @@ package distfed_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,6 +12,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	gosync "sync"
 	"testing"
 	"time"
@@ -182,6 +184,42 @@ func (a *applier) Discard(_ context.Context, origin, stream string) error {
 	delete(a.jobs, jobKey{origin, stream})
 	a.discarded = append(a.discarded, stream)
 	return nil
+}
+
+// Expire fails an unfinished job with GeneralLost, as releases' does.
+func (a *applier) Expire(ctx context.Context, origin, stream string) error {
+	a.mu.Lock()
+	j := a.job(origin, stream)
+	done := j.outcome != nil
+	a.mu.Unlock()
+	if done {
+		return nil
+	}
+	return a.finish(ctx, origin, stream, releasesapi.StatusEntry{
+		V: 1, Status: releasesapi.StatusFailed, GeneralError: releasesapi.GeneralLost,
+	})
+}
+
+// Jobs lists every job the applier keeps, by stream then origin.
+func (a *applier) Jobs(context.Context) ([]releasesapi.ReceivedJob, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]releasesapi.ReceivedJob, 0, len(a.jobs))
+	for k := range a.jobs {
+		out = append(out, releasesapi.ReceivedJob{Origin: k.origin, Stream: k.stream})
+	}
+	slices.SortFunc(out, func(x, y releasesapi.ReceivedJob) int {
+		return cmp.Or(strings.Compare(x.Stream, y.Stream), strings.Compare(x.Origin, y.Origin))
+	})
+	return out, nil
+}
+
+// keeps reports whether the applier keeps origin's job on stream.
+func (a *applier) keeps(origin, stream string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	_, ok := a.jobs[jobKey{origin, stream}]
+	return ok
 }
 
 func (a *applier) applied(stream string) []string {

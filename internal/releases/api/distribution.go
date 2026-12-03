@@ -48,7 +48,20 @@ const (
 	GeneralExists           = "Release bundle %s/%s already exists on this instance"
 	GeneralRemoval          = "Failed to remove the release bundle's artifacts"
 	GeneralNotReceived      = "Release bundle %s/%s was not received from a source"
+	// GeneralLost is the general error of a job whose stream no longer
+	// reaches its other end [I]: the source records it when it can no
+	// longer deliver the job, and the edge when the stream has carried
+	// nothing for the outbox retention window (#2136). No published 7.x
+	// text covers either.
+	GeneralLost = "Distribution stream lost"
 )
+
+// ReceivedJob names one source's job on one stream on the edge
+// (DistributionApplier.Jobs).
+type ReceivedJob struct {
+	Origin string
+	Stream string
+}
 
 // Entry is one distribution stream entry: its type, its JSON payload, and
 // the content an artifact entry carries, which travels by SHA-256 through
@@ -221,6 +234,16 @@ type DistributionApplier interface {
 	// references and its recorded outcome. The kind calls it once the
 	// stream is gone, after which no entry of it arrives again.
 	Discard(ctx context.Context, origin, stream string) error
+	// Expire ends origin's unfinished job on stream as Failed with
+	// GeneralLost: what it staged and its content references go, and its
+	// status entry is appended as any outcome's is. The kind calls it once
+	// the stream has carried nothing for the outbox retention window, by
+	// which time the source has lost the job (#2136). A finished job is
+	// left as it is.
+	Expire(ctx context.Context, origin, stream string) error
+	// Jobs lists every job this edge has staged or holds a receipt of, so
+	// that the kind can discard those whose stream it no longer registers.
+	Jobs(ctx context.Context) ([]ReceivedJob, error)
 }
 
 // The job priorities DistributionTransport.Open takes, lowest first: a

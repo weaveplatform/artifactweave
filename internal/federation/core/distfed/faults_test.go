@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/distfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
@@ -66,6 +67,13 @@ func (s faultyStreams) Close(ctx context.Context, stream string) error {
 		return err
 	}
 	return s.DistributionStreamStore.Close(ctx, stream) //nolint:wrapcheck // the fault fixture
+}
+
+func (s faultyStreams) Touch(ctx context.Context, stream string, at time.Time) error {
+	if err := s.f.err("Touch"); err != nil {
+		return err
+	}
+	return s.DistributionStreamStore.Touch(ctx, stream, at) //nolint:wrapcheck // the fault fixture
 }
 
 func (s faultyStreams) Delete(ctx context.Context, stream string) error {
@@ -267,10 +275,51 @@ func TestUnitDistributionStoreFaults(t *testing.T) {
 			t.Fatal(err)
 		}
 		k := edge.kind
-		k.Applier = failingApplier{edge.applier}
+		k.Applier = failingApplier{applier: edge.applier}
 		if err := k.Retire(ctx); err == nil {
 			t.Error("Retire past a failed discard")
 		}
+	})
+
+	t.Run("edge idle", func(t *testing.T) {
+		// An edge with an unfinished job, idle past the window.
+		idle := func(t *testing.T) (*node, *node, string) {
+			t.Helper()
+			w, src, edge := cluster(t)
+			stream := src.open(1, edge, 0)
+			src.appendEntry(stream, releasesapi.EntryManifest, releasesapi.ManifestEntry{V: 1})
+			w.settle(t)
+			w.advance(retention + time.Minute)
+			return src, edge, stream
+		}
+		src, edge, stream := idle(t)
+		k, tr := failing(edge, "Touch")
+		wantErr(t, "Retire Touch", k.Retire(ctx))
+		wantErr(t, "Publish Touch", k.Publish(ctx, stream, "none", 1))
+		wantErr(t, "Apply Touch", k.Apply(ctx, outbox.OutboxEntry{
+			Stream: stream, Origin: src.id, Seq: 2, EventType: releasesapi.EntryComplete,
+		}, true))
+		wantErr(t, "Append Touch", tr.Append(ctx, stream, entry))
+		k = edge.kind
+		k.Applier = failingApplier{applier: edge.applier}
+		wantErr(t, "Retire with a failing Expire", k.Retire(ctx))
+		k.Applier = failingApplier{applier: edge.applier, outcome: true}
+		wantErr(t, "Retire with a failing Outcome", k.Retire(ctx))
+		k.Applier = failingApplier{applier: edge.applier, publish: true}
+		wantErr(t, "Publish with a failing applier", k.Publish(ctx, stream, "none", 1))
+		k.Applier = failingApplier{applier: edge.applier, jobs: true}
+		wantErr(t, "Retire with a failing Jobs", k.Retire(ctx))
+
+		// The sweep's own read of a registration, and its discard.
+		_, edge, _ = idle(t)
+		if err := edge.applier.Apply(ctx, "jfrt@other", model.DistributionStream(3, edge.id), entry, true); err != nil {
+			t.Fatal(err)
+		}
+		k, _ = failing(edge, "Get")
+		wantErr(t, "Retire Get", k.Retire(ctx))
+		k = edge.kind
+		k.Applier = failingApplier{applier: edge.applier}
+		wantErr(t, "Retire with a failing sweep Discard", k.Retire(ctx))
 	})
 
 	t.Run("lost", func(t *testing.T) {
@@ -294,7 +343,34 @@ func TestUnitDistributionStoreFaults(t *testing.T) {
 	})
 }
 
-// failingApplier fails Discard.
-type failingApplier struct{ *applier }
+// failingApplier fails Discard and Expire, and Outcome, Publish and Jobs
+// when asked to.
+type failingApplier struct {
+	*applier
+	outcome, publish, jobs bool
+}
 
 func (failingApplier) Discard(context.Context, string, string) error { return errBoom }
+
+func (failingApplier) Expire(context.Context, string, string) error { return errBoom }
+
+func (a failingApplier) Outcome(ctx context.Context, origin, stream string) (releasesapi.StatusEntry, bool, error) {
+	if a.outcome {
+		return releasesapi.StatusEntry{}, false, errBoom
+	}
+	return a.applier.Outcome(ctx, origin, stream)
+}
+
+func (a failingApplier) Publish(ctx context.Context, stream, sha string, size int64) error {
+	if a.publish {
+		return errBoom
+	}
+	return a.applier.Publish(ctx, stream, sha, size)
+}
+
+func (a failingApplier) Jobs(ctx context.Context) ([]releasesapi.ReceivedJob, error) {
+	if a.jobs {
+		return nil, errBoom
+	}
+	return a.applier.Jobs(ctx)
+}

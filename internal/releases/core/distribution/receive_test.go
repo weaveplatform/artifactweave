@@ -767,6 +767,54 @@ func TestUnitReceiveAbort(t *testing.T) {
 	}
 }
 
+// A job the stream kind expires (#2136) fails with GeneralLost, releases
+// every hold and clears its staging, appending its status once; its
+// queued completion then does nothing. Expiring a finished job keeps its
+// outcome. Jobs names each staged or finished job, and none once
+// discarded.
+func TestUnitReceiveExpire(t *testing.T) {
+	g := newRig(t, "libs")
+	j := newJob(art("libs", "a.bin", "a"), art("libs", "b.bin", "b"))
+	g.apply(t, j.manifestEntry(t, j.manifest()), true)
+	g.apply(t, entry(t, releasesapi.EntryArtifact, j.arts[0]), true)
+	g.apply(t, entry(t, releasesapi.EntryArtifact, j.arts[1]), true)
+	g.apply(t, j.completeEntry(t), true)
+	jobs, err := g.r.Jobs(t.Context())
+	if err != nil || !slices.Equal(jobs, []releasesapi.ReceivedJob{{Origin: origin, Stream: stream}}) {
+		t.Fatalf("Jobs = %+v, %v", jobs, err)
+	}
+	if err := g.r.Expire(t.Context(), origin, stream); err != nil {
+		t.Fatal(err)
+	}
+	g.wantFailed(t, j, releasesapi.GeneralLost)
+	if g.run(t, false) != 1 || len(g.appended(t)) != 1 {
+		t.Fatalf("appended %+v", g.appended(t))
+	}
+	if err := g.r.Expire(t.Context(), origin, stream); err != nil || len(g.appended(t)) != 1 {
+		t.Fatalf("a second expiry: %v, %+v", err, g.appended(t))
+	}
+	jobs, err = g.r.Jobs(t.Context())
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("Jobs of a finished job = %+v, %v", jobs, err)
+	}
+	if err := g.r.Discard(t.Context(), origin, stream); err != nil {
+		t.Fatal(err)
+	}
+	if jobs, err = g.r.Jobs(t.Context()); err != nil || len(jobs) != 0 {
+		t.Fatalf("Jobs once discarded = %+v, %v", jobs, err)
+	}
+
+	g = newRig(t, "libs")
+	g.send(t, j)
+	g.run(t, false)
+	if err := g.r.Expire(t.Context(), origin, stream); err != nil {
+		t.Fatal(err)
+	}
+	if s := g.outcome(t); s.Status != releasesapi.StatusCompleted {
+		t.Fatalf("an expiry after completion: %+v", s)
+	}
+}
+
 // A placement the artifacts module refuses halfway rolls every placement
 // of the job back and fails it with the file's reason; a store failure is
 // returned for the queue to retry, and recorded as the failure on the

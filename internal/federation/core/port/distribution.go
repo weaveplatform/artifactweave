@@ -2,6 +2,7 @@ package port
 
 import (
 	"context"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 )
@@ -19,6 +20,9 @@ type DistributionStreamStore interface {
 	// Close marks the stream closed; kernel.ErrNotFound when it is not
 	// registered. Closing a closed stream is not an error.
 	Close(ctx context.Context, stream string) error
+	// Touch records at as the stream's Touched; a stream not registered
+	// is not an error.
+	Touch(ctx context.Context, stream string, at time.Time) error
 	// Delete removes the registration; none is not an error.
 	Delete(ctx context.Context, stream string) error
 }
