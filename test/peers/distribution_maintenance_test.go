@@ -204,6 +204,11 @@ func testDistributionMaintenance(t *testing.T, driver peers.Driver) {
 	if list := stuck(); len(list) != 0 {
 		t.Fatalf("stuck after the unlock: %+v", list)
 	}
+	// The pause lets a push the source began before the unlock fail while
+	// the edge is still cut off; one that reached the edge after the heal
+	// would deliver what it read, as a push in flight at any abort does
+	// (the DIST-05 distribute scenario pauses for the same reason).
+	time.Sleep(2 * time.Second)
 	c.Heal(0, 1)
 	// The edge reports the job once the healed stream reaches it; the
 	// source's record of the unlock stands, and the withdrawn entries
