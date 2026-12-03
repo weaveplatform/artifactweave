@@ -685,6 +685,40 @@ scoped to the distribution actions.
 they describe. Receiver-observed delivery is qualified by P19a after P19 captures the
 transport contract.
 
+**Events as built (DIST-08).** `internal/releases/api/events.go` names each topic
+`<domain>.<event_type>`, the domain and event type a webhook subscription names, and
+`internal/releases/core/events` stages it on the module event stream through
+`outbox.Stage`, in the transaction of the write it describes, keyed
+`release_bundle:<name>:<version>`, `distribution:<tracker>` or
+`distribution:<tracker>:<peer>`. Research 07 lists the event types without saying which
+side emits them, so the split follows the domain names **[I]**: `release_bundle`,
+`distribution` and `destination` are the source's, and `artifactory_release_bundle` is
+the edge's own record.
+
+| Topic | Staged by |
+|---|---|
+| `release_bundle.created` | a create that stores the version (not a dry run) |
+| `release_bundle.signed` | a sign, and a create or update that signs |
+| `release_bundle.deleted` | every delete through the version delete path: Distribution's delete and delete-all, the Artifactory bundle view's, retention's and `on_success: delete` |
+| `distribution.distribute_started`, `delete_started` | the transaction that creates a tracker (not a dry run) |
+| `distribution.distribute_completed`, `distribute_failed`, `distribute_aborted`, `delete_completed`, `delete_failed` | the write that makes a tracker's last job final, once: completed when every job completed, aborted when an abort or `STOP_ALL` ended a distribution, failed otherwise (a delete has no aborted type, so an aborted delete failed) |
+| `destination.received` | an edge's status completing a distribution job |
+| `destination.delete_started` | a delete tracker's creation, once per job **[I]** |
+| `destination.delete_completed`, `delete_failed` | an edge's status, an abort, `UNLOCK_STUCK` or `STOP_ALL` ending a delete job |
+| `artifactory_release_bundle.received` | the edge's completion that places and records a distributed version |
+| `artifactory_release_bundle.delete_started` | the edge staging a delete entry, once |
+| `artifactory_release_bundle.delete_completed`, `delete_failed` | the edge's completion, refusal or abort of a remote delete |
+
+A distribution that fails on an edge has no `destination` or `artifactory_release_bundle`
+event; its tracker's `distribute_failed` or `distribute_aborted` reports it. An import
+(`RB-07`) stages none: it is not a distribution. Each emission is tied to the state
+change, so a dry run, a refusal, a write that rolls back and a redelivered entry or
+status stage nothing. Payloads (`BundleEvent`, `DistributionEvent`, `DestinationEvent`,
+`ArtifactoryBundleEvent`) hold the version, time, public actor, bundle name, version and
+project key, the tracker, its kind, status and sites, the edge or source and a failure's
+general error; never a signature, key, passphrase or manifest bytes. Nothing consumes
+them before P19a's delivery (#1767).
+
 ### Retained operations
 
 Sixteen operations keep their 501 in the Distribution envelope after P15. An unavailable

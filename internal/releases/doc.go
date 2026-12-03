@@ -46,7 +46,7 @@
 //     exists.
 //
 // The module's layers are its subpackages: api, core/bundlev1, core/retention,
-// core/distribution and core/signing (P15), core/bundlev2 and core/lifecycle
+// core/distribution, core/signing and core/events (P15), core/bundlev2 and core/lifecycle
 // (P24), and adapters/http (P15, P24).
 //
 // # References
@@ -80,7 +80,9 @@
 // distribution from the source with its trackers, abort and status
 // (DIST-05), its remote delete from the edges (DIST-06), release bundle
 // export and import (RB-07), and dynamic distribution with the
-// maintenance operations (DIST-07). The deletes' archive flag has no
+// maintenance operations (DIST-07), and the typed release_bundle,
+// distribution, artifactory_release_bundle and destination events,
+// committed with their writes (DIST-08). The deletes' archive flag has no
 // established 7.x effect, so archive=true is refused with 400 until P16
 // (RET-02, DV-213). Release bundles v2 and lifecycle are P24's.
 package releases

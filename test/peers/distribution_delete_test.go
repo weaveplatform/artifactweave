@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/test/clienttest"
 	"github.com/weaveplatform/artifactweave/test/peers"
 )
@@ -163,6 +165,16 @@ func testDistributionRemoteDelete(t *testing.T, driver peers.Driver) {
 	if got := folderStatus("dist/shared"); got != http.StatusOK {
 		t.Fatalf("dist/shared, which still holds a.bin, after the delete: %d", got)
 	}
+	// The cycle's module events (DIST-08), each committed with its write:
+	// the source's version, tracker and per-edge events, and the edge's
+	// own record, in order; the dry runs staged none.
+	wantEvents(t, src, "app", "1",
+		releasesapi.ReleaseBundleCreated, releasesapi.ReleaseBundleSigned,
+		releasesapi.DistributionDistributeStarted, releasesapi.DestinationReceived, releasesapi.DistributionDistributeCompleted,
+		releasesapi.DistributionDeleteStarted, releasesapi.DestinationDeleteStarted, releasesapi.DestinationDeleteCompleted,
+		releasesapi.DistributionDeleteCompleted, releasesapi.ReleaseBundleDeleted)
+	wantEvents(t, edge, "app", "1", releasesapi.ArtifactoryBundleReceived,
+		releasesapi.ArtifactoryBundleDeleteStarted, releasesapi.ArtifactoryBundleDeleteCompleted)
 
 	// on_success keep: the edge no longer serves the files, nor the
 	// folders they leave empty, and the source keeps the version.
@@ -206,4 +218,20 @@ func testDistributionRemoteDelete(t *testing.T, driver peers.Driver) {
 	}
 	expect(t, src, http.MethodGet, "/distribution/api/v1/release_bundle/part/1", "", http.StatusOK)
 	awaitFile(t, []*peers.Instance{edge}, "dist/part/b.bin", "b.bin content")
+	// The aborted delete failed on the source, and the version stayed; the
+	// edge, which never received the delete entry, records no delete.
+	wantEvents(t, src, "part", "1",
+		releasesapi.ReleaseBundleCreated, releasesapi.ReleaseBundleSigned,
+		releasesapi.DistributionDistributeStarted, releasesapi.DestinationReceived, releasesapi.DistributionDistributeCompleted,
+		releasesapi.DistributionDeleteStarted, releasesapi.DestinationDeleteStarted, releasesapi.DestinationDeleteFailed,
+		releasesapi.DistributionDeleteFailed)
+	wantEvents(t, edge, "part", "1", releasesapi.ArtifactoryBundleReceived)
+}
+
+// wantEvents checks the topics of in's module events naming name/version.
+func wantEvents(t *testing.T, in *peers.Instance, name, version string, want ...string) {
+	t.Helper()
+	if got := in.BundleEvents(t, name, version); !slices.Equal(got, want) {
+		t.Fatalf("%s/%s's events on %s: %v, want %v", name, version, in.Name, got, want)
+	}
 }
