@@ -418,6 +418,54 @@ first, as `artifactory`, when `include_source_artifactory` is set **[I]**. Unkno
 answer 404 `Distribution tracker {id} of release bundle {name}/{version} does not exist`
 **[I]**.
 
+**Remote delete as built (DIST-06).** `Distributor.Delete` serves
+`POST .../distribution/{name}/{version}/delete`. The version must be one distribute
+accepts: unknown answers 404 and an `OPEN` or received version 400, with distribute's
+texts. `on_success` is `keep` (the default) or `delete`; any other value answers 400
+`on_success "{value}" is not keep or delete` **[I]**. Rules select edges as distribute's
+do; without rules, the request selects every edge that still reports the edge role and
+holds a completed distribute job of the version **[I]**, and no such edge answers 400
+`Release bundle {name}/{version} was distributed to no edge` **[I]**. A selected edge
+with a distribution of the version still queued or running answers 400
+`Release bundle {name}/{version} is still being distributed to {site}` **[I]**, on a dry run
+too: the two jobs travel on separate streams, which nothing orders, so the edge could
+complete the delete as a no-op and then place the version. Abort the distribution first. `jf ds rbdel` with no
+flags sends one empty rule ([S] jfrog-cli-artifactory `distribution/cli/distribute.go:10-18`,
+jfrog-client-go `utils/distribution/distribute.go:111-116`), which matches every edge. A dry run answers 200 with the sites
+and writes nothing. Otherwise one transaction locks the version and writes a tracker of
+kind `delete` (sent as `delete_release_bundle_version`) with one `In queue` job per edge at
+the first matching rule's priority, or `medium`. It opens each job's
+`distribution:<tracker>:<edge>` stream and appends a `distribution.delete` entry naming
+the tracker, name and version, then `complete`. The answer is 202 with `{"id"}` and the
+sites. The caller must be an administrator or hold a destination permission granting
+`delete` on every selected edge; one whose permissions grant `delete` on no edge is
+refused 403 before the version is read.
+
+On the edge a delete entry stages the job like a distribution, with nothing to hold, and
+`complete` queues the same `releases.receive-bundle` work item. Its run locks the version
+and removes each of the version's files through `BundleItems.Delete` (the distribution
+marker, so the edge's read-only repositories admit it). It keeps a file whose target path
+another received version also lists **[I]**, then removes the version's record and
+reports `Completed`, counting the version's files. A version the edge does not hold
+completes without change. A version the edge created itself fails with
+`Release bundle {name}/{version} was not received from a source` **[I]**. A file
+`BundleItems` refuses rolls every removal back and fails the job with `Failed to remove
+the release bundle's artifacts` and the file's error **[I]**. A store failure retries,
+and its last attempt records that failure. Folders the files leave empty stay.
+
+The source's job states, status words, abort and `Failed` mapping are distribute's. A
+queued delete job reads `In progress` once the edge acknowledges its delete entry, and its
+counters are the version's until the edge reports. With `on_success: delete`, the status
+that makes every job `Completed` queues a `releases.remove-distributed-version` work item.
+Its run deletes the version through the version delete path (see "Deleting a stored
+version"), so a version kept from retention stays, and is logged. A tracker with a
+`Failed` or aborted job never queues the item. The tracker outlives the version, as
+JFrog's do. The version's distribution read
+(`GET .../release_bundle/{name}/{version}/distribution`) answers 404 once the version is
+gone, for every caller, and 200 while it exists. That 404 is what `jf ds rbdel --sync`
+polls for ([S] `deleteremote.go:108-124`), so `--sync` returns only with
+`--delete-from-dist`. The tracker read keeps answering.
+
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are
 specified for parity and answer 501 in the Distribution envelope. P24

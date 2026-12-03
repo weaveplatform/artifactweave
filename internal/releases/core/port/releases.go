@@ -76,6 +76,11 @@ type BundleStore interface {
 	// Artifacts returns a bundle's artifacts ordered by target path;
 	// kernel.ErrNotFound when the bundle does not exist.
 	Artifacts(ctx context.Context, name, version string) ([]model.BundleArtifact, error)
+	// SharedPaths returns, ordered, the target paths of name/version's
+	// artifacts that another version of origin also lists: on an edge, the
+	// files a remote delete keeps for the received versions still placed
+	// there. None when the bundle does not exist.
+	SharedPaths(ctx context.Context, name, version string, origin model.BundleOrigin) ([]string, error)
 
 	// SetKeep marks or unmarks a bundle version as kept from retention;
 	// marking twice or unmarking an unmarked version is not an error.

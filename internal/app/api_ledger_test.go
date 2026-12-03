@@ -1057,9 +1057,10 @@ func apiReviewPersistence(path string) (string, string, []string) {
 		}
 	}
 	if distributionPath(path) {
-		return "release-bundle-distribution", "distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole", []string{
+		return "release-bundle-distribution", "distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole", []string{
 			"internal/releases/adapters/http/distribute.go",
 			"internal/releases/core/distribution/distribute.go",
+			"internal/releases/core/distribution/delete.go",
 			"internal/releases/core/distribution/status.go",
 			"internal/releases/adapters/sql/distribution.go",
 			"internal/releases/adapters/storetest/distribution.go",
@@ -1568,11 +1569,12 @@ func apiReviewCleanupCoordination(e *apiReviewOperation) {
 
 // distributionPath reports whether path is one of DIST-05's seven
 // distribution operations (#2099): distribute, abort, the edge list and
-// the four tracker status reads.
+// the four tracker status reads, or DIST-06's remote delete (#2100).
 func distributionPath(path string) bool {
 	switch path {
 	case "/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}",
 		"/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/abort",
+		"/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/delete",
 		"/distribution/api/v1/distribution/edge_nodes",
 		"/distribution/api/v1/release_bundle/distribution",
 		"/distribution/api/v1/release_bundle/{release_bundle_name}/distribution",

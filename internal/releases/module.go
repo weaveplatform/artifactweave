@@ -130,6 +130,15 @@ func (m *Module) distributor() *distribution.Distributor {
 	if m.deps.Repositories != nil {
 		d.Repositories = m.deps.Repositories
 	}
+	if m.deps.Work != nil {
+		d.Work = m.deps.Work
+	}
+	// A remote delete's on_success delete takes the version delete path, so
+	// a kept version stays and the stored folder goes with the record.
+	versions := m.bundles()
+	d.RemoveSource = func(ctx context.Context, name, version string) error {
+		return versions.Delete(ctx, name, version, false)
+	}
 	return d
 }
 
@@ -247,6 +256,11 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 	if r := m.receiver(); r != nil {
 		if err := queue.Handle(distribution.ReceiveKind, r.Run); err != nil {
 			return fmt.Errorf("register release bundle receiving: %w", err)
+		}
+	}
+	if d := m.distributor(); d != nil {
+		if err := queue.Handle(distribution.RemoveSourceKind, d.RunRemoveSource); err != nil {
+			return fmt.Errorf("register distributed version removal: %w", err)
 		}
 	}
 	return nil

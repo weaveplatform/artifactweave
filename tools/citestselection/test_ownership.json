@@ -315,6 +315,7 @@
       "distribution_test.go",
       "errors_test.go",
       "keys_test.go",
+      "remote_delete_test.go",
       "retention_test.go",
       "security_test.go",
       "sign_test.go"

@@ -176,3 +176,23 @@ Feature: Release bundle v1 versions
     Then the response status is 200
     And the JSON field "edge_nodes" has 1 entries
     And the JSON field "edge_nodes.0.type" equals "artifactory"
+
+  # jf ds rbdel with rules posts .../distribution/{name}/{version}/delete
+  # (DIST-06). With no paired edge the rules select none: the dry run and
+  # the real run are refused with 400 and the reason, and the version stays,
+  # so its distribution read still answers 200.
+  Scenario: jf ds rbdel from edges without a paired edge is refused
+    Given I upload a generated GPG signing key "rb-key" locked with passphrase "rb-acc-pass" as admin
+    When I run jf "ds rbc app 4.0 rb-local/app/*.jar --sign --passphrase rb-acc-pass --url {platform}/distribution/ --user admin --password {password}"
+    Then the command succeeds
+    When I run jf "ds rbdel app 4.0 --site * --dry-run --quiet --url {platform}/distribution/ --user admin --password {password}"
+    Then the command fails
+    And the output contains "The distribution rules select no edge"
+    And the server answered no request with 500 since the last command
+    When I run jf "ds rbdel app 4.0 --site * --delete-from-dist --sync --max-wait-minutes 1 --quiet --url {platform}/distribution/ --user admin --password {password}"
+    Then the command fails
+    And the output contains "The distribution rules select no edge"
+    And the server answered no request with 500 since the last command
+    When I GET "/distribution/api/v1/release_bundle/app/4.0/distribution" as admin
+    Then the response status is 200
+    And the response body contains "[]"

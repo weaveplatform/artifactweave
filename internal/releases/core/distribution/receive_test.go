@@ -74,7 +74,16 @@ func (f *fakeItems) Put(ctx context.Context, p artifactsapi.BundlePut) error {
 	})
 }
 
-func (f *fakeItems) Delete(context.Context, string, string) error { return nil }
+// Delete removes the placed file; a path in fail answers that error.
+func (f *fakeItems) Delete(ctx context.Context, repository, path string) error {
+	return f.db.Do(ctx, func() error {
+		if err := f.fail[repository+"/"+path]; err != nil {
+			return err
+		}
+		f.placed().Del(repository + "/" + path)
+		return nil
+	})
+}
 
 func (f *fakeItems) DeleteFolder(context.Context, string, string) error { return nil }
 
@@ -835,7 +844,7 @@ func TestUnitReceiveEntries(t *testing.T) {
 	a := art("libs", "a.bin", "a")
 	for name, e := range map[string]releasesapi.Entry{
 		"status": entry(t, releasesapi.EntryStatus, releasesapi.StatusEntry{V: 1}),
-		"later":  {Type: "distribution.delete", Payload: []byte(`{"v":2}`)},
+		"later":  {Type: "distribution.later", Payload: []byte(`{"v":2}`)},
 	} {
 		if err := g.r.Apply(ctx, origin, stream, e, true); err != nil || g.staged(t) {
 			t.Fatalf("%s: %v", name, err)

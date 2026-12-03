@@ -10,15 +10,16 @@ import (
 
 // The entry types of a distribution stream, distribution:<tracker>:<edge>
 // (decision 0023, "Transfer"). The source appends a manifest, one artifact
-// per file and complete, or abort; the edge answers with status. The
-// strings are on the wire and in every instance's outbox, so they never
-// change. DIST-06 adds a delete type for remote delete.
+// per file and complete, or abort; a remote delete appends delete and
+// complete (DIST-06). The edge answers with status. The strings are on the
+// wire and in every instance's outbox, so they never change.
 const (
 	EntryManifest = "distribution.manifest"
 	EntryArtifact = "distribution.artifact"
 	EntryComplete = "distribution.complete"
 	EntryAbort    = "distribution.abort"
 	EntryStatus   = "distribution.status"
+	EntryDelete   = "distribution.delete"
 )
 
 // PayloadVersion is the version each entry's payload states in "v". An
@@ -45,6 +46,8 @@ const (
 	GeneralMissingRepo      = "Missing repository %s"
 	GeneralPlacement        = "Failed to place the release bundle's artifacts"
 	GeneralExists           = "Release bundle %s/%s already exists on this instance"
+	GeneralRemoval          = "Failed to remove the release bundle's artifacts"
+	GeneralNotReceived      = "Release bundle %s/%s was not received from a source"
 )
 
 // Entry is one distribution stream entry: its type, its JSON payload, and
@@ -112,6 +115,17 @@ type CompleteEntry struct {
 	V              int    `json:"v"`
 	ArtifactCount  int    `json:"artifact_count"`
 	ManifestSHA256 string `json:"manifest_sha256"`
+}
+
+// DeleteEntry opens a remote delete job (DIST-06): the edge removes the
+// version it received as Name and Version, with its artifacts that no other
+// received version lists, once the complete entry that follows arrives. A
+// version the edge does not hold completes without change.
+type DeleteEntry struct {
+	V         int    `json:"v"`
+	TrackerID int64  `json:"tracker_id"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
 }
 
 // AbortEntry abandons a job: the edge discards what it staged and records
@@ -184,8 +198,9 @@ func Decode(e Entry, v any) error {
 // appended to the stream through DistributionTransport.Append when the
 // module is given one.
 type DistributionApplier interface {
-	// Apply stages, completes or aborts origin's job on stream. held says
-	// whether an artifact entry's content is in the blob store; content
+	// Apply stages, completes or aborts origin's job on stream; a delete
+	// entry stages a remote delete, which completes as a received job
+	// does. held says whether an artifact entry's content is in the blob store; content
 	// that is not waits for Publish. An entry of a finished job changes
 	// nothing, so a redelivered entry or complete never places twice. A
 	// status entry, or a type this instance does not know, is skipped. A

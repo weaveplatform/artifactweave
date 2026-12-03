@@ -91,6 +91,7 @@ var generatedRoutes = map[string]bool{
 	"DELETE /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}":                                  true,
 	"POST /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}":                                      true,
 	"PUT /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/abort":                                 true,
+	"POST /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/delete":                               true,
 	"GET /distribution/api/v1/distribution/edge_nodes":                                                                           true,
 	"GET /distribution/api/v1/release_bundle/distribution":                                                                       true,
 	"GET /distribution/api/v1/release_bundle/{release_bundle_name}/distribution":                                                 true,

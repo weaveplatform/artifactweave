@@ -50,6 +50,9 @@ type StagedBundle struct {
 	Notes               ReleaseNotes
 	AutoCreate          bool
 	SourceArtifactoryID string
+	// Remove marks a remote delete job (DIST-06): its delete entry named
+	// Name and Version, and it carries no manifest or artifacts.
+	Remove bool
 	// Completed is set by the complete entry, with its artifact count and
 	// manifest SHA-256.
 	Completed      bool

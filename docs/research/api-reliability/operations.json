@@ -12412,10 +12412,11 @@
     "response_collections": [
       "200 application/json.edge_nodes[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the instances paired for distribution in the edge role, each paired by an administrator by hand, which federation's DistributionPeers reads whole; include_source_artifactory puts this instance first and limit caps the answer; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the instances paired for distribution in the edge role, each paired by an administrator by hand, which federation's DistributionPeers reads whole; include_source_artifactory puts this instance first and limit caps the answer; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
       "internal/releases/adapters/storetest/distribution.go",
@@ -12631,10 +12632,11 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
       "internal/releases/adapters/storetest/distribution.go",
@@ -12727,10 +12729,11 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
       "internal/releases/adapters/storetest/distribution.go",
@@ -12790,10 +12793,11 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: one version's trackers; each one's status is known only once its jobs and each queued job's stream progress are read, and the 404 for a caller who started none is decided only once all are read; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: one version's trackers; each one's status is known only once its jobs and each queued job's stream progress are read, and the 404 for a caller who started none is decided only once all are read; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
       "internal/releases/adapters/storetest/distribution.go",
@@ -12827,6 +12831,7 @@
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
       "internal/releases/adapters/storetest/distribution.go",
@@ -22614,6 +22619,7 @@
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
       "internal/releases/adapters/storetest/distribution.go",
@@ -22626,21 +22632,37 @@
     "route": "POST /distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/delete",
     "spec": "distribution.openapi.yaml",
     "operation_id": "deleteReleaseBundleV1VersionFromDistributionEdges",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Removes a distributed version from the edges the rules select. Each edge deletes the version and the artifacts that no other version on that edge still needs. With `on_success=delete` the version is also deleted here once every selected edge has confirmed. With `dry_run` the selected edges are returned and nothing changes.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "handler": "internal/releases/adapters/http/distribute.go: DistributionAPI.DeleteReleaseBundleV1VersionFromDistributionEdges",
+    "direct_calls": [
+      "d.Delete",
+      "distributiongen.DeleteReleaseBundleV1VersionFromDistributionEdges200JSONResponse",
+      "distributiongen.DeleteReleaseBundleV1VersionFromDistributionEdges202JSONResponse",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "model.OnSuccess",
+      "s.distributor"
+    ],
+    "review_family": "release-bundle-distribution",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.sites[]",
       "202 application/json.sites[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/distribute.go",
+      "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/status.go",
+      "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/storetest/distribution.go",
+      "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26351,6 +26373,7 @@
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
       "internal/releases/adapters/storetest/distribution.go",

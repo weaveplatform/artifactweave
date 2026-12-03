@@ -178,6 +178,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/DistributionResponse'
           description: Deletion started; poll the tracker named by `id`.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version is not signed or was received from another instance, `on_success` is not `keep`
+            or `delete`, the rules select no edge, without rules no edge completed a distribution of it, or the
+            version is still being distributed to a selected edge.
         '401':
           content:
             application/json:
@@ -190,6 +198,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller has no destination permission with `delete` covering one of the selected edges.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version does not exist.
       summary: Delete a release bundle v1 version from edges
       tags:
       - distribution
