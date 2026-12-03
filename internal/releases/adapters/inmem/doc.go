@@ -27,7 +27,8 @@
 //   - The rows live in tables of the shared memtx.Store under the SQL
 //     tables' names (release_bundles, bundle_artifacts, bundle_keeps,
 //     bundle_audits, bundle_exports, bundle_retention_config,
-//     distribution_trackers, distribution_jobs, bundle_staged_manifests,
+//     distribution_trackers, distribution_jobs,
+//     distribution_maintenance_tokens, bundle_staged_manifests,
 //     bundle_staged_artifacts and bundle_receipts), so every call joins the
 //     transaction that the
 //     caller's context carries, whichever module's store began it.

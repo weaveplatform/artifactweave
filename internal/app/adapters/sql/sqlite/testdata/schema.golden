@@ -46,6 +46,7 @@ index distribution_jobs_peer distribution_jobs CREATE INDEX distribution_jobs_pe
 index distribution_jobs_stream distribution_jobs CREATE INDEX distribution_jobs_stream ON distribution_jobs(stream)
 index distribution_trackers_bundle distribution_trackers CREATE INDEX distribution_trackers_bundle ON distribution_trackers(bundle_name,bundle_version,id)
 index distribution_trackers_created distribution_trackers CREATE INDEX distribution_trackers_created ON distribution_trackers(created_at,friendly_id,id)
+index distribution_trackers_unfinished distribution_trackers CREATE INDEX distribution_trackers_unfinished ON distribution_trackers(created_at,id)WHERE finished_at IS NULL
 index environments_project environments CREATE INDEX environments_project ON environments(project_key,name)
 index federation_item_stamps_sha256 federation_item_stamps CREATE INDEX federation_item_stamps_sha256 ON federation_item_stamps(repo_key,sha256)
 index federation_item_stamps_tombstones federation_item_stamps CREATE INDEX federation_item_stamps_tombstones ON federation_item_stamps(deleted,hlc_wall)
@@ -136,6 +137,7 @@ index sqlite_autoindex_cold_blobs_1 cold_blobs
 index sqlite_autoindex_config_documents_1 config_documents
 index sqlite_autoindex_config_secrets_1 config_secrets
 index sqlite_autoindex_distribution_jobs_1 distribution_jobs
+index sqlite_autoindex_distribution_maintenance_tokens_1 distribution_maintenance_tokens
 index sqlite_autoindex_distribution_streams_1 distribution_streams
 index sqlite_autoindex_environments_1 environments
 index sqlite_autoindex_failed_blob_fetches_1 failed_blob_fetches
@@ -283,6 +285,7 @@ table cold_blobs cold_blobs CREATE TABLE cold_blobs(sha256 TEXT PRIMARY KEY,sha5
 table config_documents config_documents CREATE TABLE config_documents(kind TEXT NOT NULL,key TEXT NOT NULL,enabled BOOLEAN NOT NULL DEFAULT FALSE,document TEXT,updated_at BIGINT,PRIMARY KEY(kind,key))
 table config_secrets config_secrets CREATE TABLE config_secrets(kind TEXT NOT NULL,key TEXT NOT NULL,name TEXT NOT NULL,value BLOB,PRIMARY KEY(kind,key,name),FOREIGN KEY(kind,key)REFERENCES config_documents(kind,key)ON DELETE CASCADE)
 table distribution_jobs distribution_jobs CREATE TABLE distribution_jobs(tracker_id BIGINT NOT NULL REFERENCES distribution_trackers(id)ON DELETE CASCADE,peer TEXT NOT NULL,status TEXT NOT NULL DEFAULT '',priority INTEGER NOT NULL DEFAULT 0,started_at BIGINT,finished_at BIGINT,general_error TEXT NOT NULL DEFAULT '',site_name TEXT NOT NULL DEFAULT '',stream TEXT NOT NULL DEFAULT '',total_files BIGINT NOT NULL DEFAULT 0,total_bytes BIGINT NOT NULL DEFAULT 0,distributed_files BIGINT NOT NULL DEFAULT 0,distributed_bytes BIGINT NOT NULL DEFAULT 0,file_errors TEXT,files_in_progress TEXT,PRIMARY KEY(tracker_id,peer))
+table distribution_maintenance_tokens distribution_maintenance_tokens CREATE TABLE distribution_maintenance_tokens(token_hash TEXT PRIMARY KEY,action TEXT NOT NULL CHECK(action IN('UNLOCK_STUCK','STOP_ALL')),expires_at BIGINT NOT NULL)
 table distribution_streams distribution_streams CREATE TABLE distribution_streams(stream TEXT PRIMARY KEY,peer TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN('source','edge')),priority INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'open' CHECK(state IN('open','closed')),created_at BIGINT)
 table distribution_trackers distribution_trackers CREATE TABLE distribution_trackers(id INTEGER PRIMARY KEY AUTOINCREMENT,bundle_name TEXT NOT NULL,bundle_version TEXT NOT NULL,kind TEXT NOT NULL,dry_run BOOLEAN NOT NULL DEFAULT FALSE,auto_create_repos BOOLEAN NOT NULL DEFAULT FALSE,status TEXT NOT NULL DEFAULT '',created_at BIGINT,created_by TEXT NOT NULL DEFAULT '',rules TEXT,friendly_id BIGINT NOT NULL DEFAULT 0,priority INTEGER NOT NULL DEFAULT 1,finished_at BIGINT,on_success TEXT NOT NULL DEFAULT '')
 table environments environments CREATE TABLE environments(name TEXT PRIMARY KEY,project_key TEXT NOT NULL DEFAULT '')
