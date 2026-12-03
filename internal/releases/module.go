@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -19,6 +20,7 @@ import (
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/retention"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
@@ -80,6 +82,11 @@ type Deps struct {
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
+	// StuckAfter is how long a distribution job may wait for its edge
+	// before it is stuck (distribution.Distributor.StuckAfter):
+	// distribution.DefaultStuckAfter when zero, as in production. A test
+	// instance shortens it so a partitioned edge shows as stuck.
+	StuckAfter time.Duration
 	// Blobs is the blob store an export reads artifact content from and
 	// an import writes it to. ExportDir is where exports are written;
 	// ImportDir, distribution.import_dir, the only place an import reads
@@ -150,6 +157,15 @@ func (m *Module) distributor() *distribution.Distributor {
 	d.RemoveSource = func(ctx context.Context, name, version string) error {
 		return versions.Delete(ctx, name, version, false)
 	}
+	// A dynamic distribution creates its version as a create with
+	// sign_immediately would, so it answers 501 where signing does.
+	if m.deps.BundleQueries != nil && versions.CanSign() {
+		d.CreateSigned = func(ctx context.Context, name, version, projectKey string, spec model.BundleSpec, passphrase string) error {
+			_, err := versions.Create(ctx, name, version, projectKey, bundlev1.Content{Spec: spec, Sign: true, Passphrase: passphrase})
+			return err //nolint:wrapcheck // the create path's refusals answer as they would on create
+		}
+	}
+	d.StuckAfter = m.deps.StuckAfter
 	return d
 }
 

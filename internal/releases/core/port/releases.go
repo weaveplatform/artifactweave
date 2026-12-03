@@ -3,6 +3,7 @@ package port
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -153,4 +154,21 @@ type DistributionStore interface {
 		peer string,
 		statuses []model.JobStatus,
 	) ([]model.DistributionJob, error)
+
+	// Unfinished returns the trackers without a finish time, oldest first
+	// by Created and then by ID: those with a job not yet final.
+	Unfinished(ctx context.Context) ([]model.DistributionTracker, error)
+	// CreatedBetween returns the trackers created at or after from and
+	// before to, oldest first by Created and then by ID.
+	CreatedBetween(ctx context.Context, from, to time.Time) ([]model.DistributionTracker, error)
+
+	// PutMaintenanceToken stores an issued maintenance token;
+	// kernel.ErrConflict when its hash is stored already.
+	PutMaintenanceToken(ctx context.Context, t model.MaintenanceToken) error
+	// TakeMaintenanceToken removes the token with hash and returns it, so
+	// a second take of it is kernel.ErrNotFound, as is a hash never
+	// stored. Expiry is the caller's to check.
+	TakeMaintenanceToken(ctx context.Context, hash string) (model.MaintenanceToken, error)
+	// PruneMaintenanceTokens removes the tokens that expired before now.
+	PruneMaintenanceTokens(ctx context.Context, now time.Time) error
 }

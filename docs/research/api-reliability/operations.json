@@ -12433,14 +12433,18 @@
     "response_collections": [
       "200 application/json.edge_nodes[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the instances paired for distribution in the edge role, each paired by an administrator by hand, which federation's DistributionPeers reads whole; include_source_artifactory puts this instance first and limit caps the answer; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the instances paired for distribution in the edge role, each paired by an administrator by hand, which federation's DistributionPeers reads whole; include_source_artifactory puts this instance first and limit caps the answer; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; dynamic distribute: the selection, then the version created and signed in its own transaction, then distribute's, the version removed again if that fails; distributeByLastDays: the window's trackers (created_at, id), then one distribute per version; maintenance: a token issued in one transaction and redeemed in the one that runs UNLOCK_STUCK or STOP_ALL over the unfinished trackers (created_at, id) and their jobs; stuck_distributions: the unfinished trackers and their jobs, read whole; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
@@ -12563,37 +12567,69 @@
     "route": "GET /distribution/api/v1/maintenance/generate_token/{actionType}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "generateMaintenanceExecutionToken",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Issues a single-use token for one maintenance action. The token expires after 3 minutes and must be sent as the body of the execute operation. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (secret-response)",
+    "handler": "internal/releases/adapters/http/maintenance.go: DistributionAPI.GenerateMaintenanceExecutionToken",
+    "direct_calls": [
+      "d.IssueToken",
+      "model.MaintenanceAction",
+      "s.maintenance"
+    ],
+    "review_family": "release-bundle-distribution",
+    "effects": "single-use maintenance token issuance even on GET; secret response; only the token's SHA-256, action and expiry are stored",
+    "retry": "none (secret-response): no retry protection; the answer carries a credential no replay stores; never blindly repeat; list credentials and revoke any not received",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/distribute.go",
+      "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
+      "internal/releases/core/distribution/status.go",
+      "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
+      "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
+      "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /distribution/api/v1/maintenance/stuck_distributions",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getStuckDistributions",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "handler": "internal/releases/adapters/http/maintenance.go: DistributionAPI.GetStuckDistributions",
+    "direct_calls": [
+      "d.StuckDistributions",
+      "distributiongen.GetStuckDistributions200JSONResponse",
+      "s.maintenance"
+    ],
+    "review_family": "release-bundle-distribution",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the unfinished trackers, oldest first, each stuck only once its jobs and their streams' acknowledgements are read; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; dynamic distribute: the selection, then the version created and signed in its own transaction, then distribute's, the version removed again if that fails; distributeByLastDays: the window's trackers (created_at, id), then one distribute per version; maintenance: a token issued in one transaction and redeemed in the one that runs UNLOCK_STUCK or STOP_ALL over the unfinished trackers (created_at, id) and their jobs; stuck_distributions: the unfinished trackers and their jobs, read whole; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/distribute.go",
+      "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
+      "internal/releases/core/distribution/status.go",
+      "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
+      "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
+      "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -12664,14 +12700,18 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; dynamic distribute: the selection, then the version created and signed in its own transaction, then distribute's, the version removed again if that fails; distributeByLastDays: the window's trackers (created_at, id), then one distribute per version; maintenance: a token issued in one transaction and redeemed in the one that runs UNLOCK_STUCK or STOP_ALL over the unfinished trackers (created_at, id) and their jobs; stuck_distributions: the unfinished trackers and their jobs, read whole; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
@@ -12761,14 +12801,18 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; dynamic distribute: the selection, then the version created and signed in its own transaction, then distribute's, the version removed again if that fails; distributeByLastDays: the window's trackers (created_at, id), then one distribute per version; maintenance: a token issued in one transaction and redeemed in the one that runs UNLOCK_STUCK or STOP_ALL over the unfinished trackers (created_at, id) and their jobs; stuck_distributions: the unfinished trackers and their jobs, read whole; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
@@ -12825,14 +12869,18 @@
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: one version's trackers; each one's status is known only once its jobs and each queued job's stream progress are read, and the 404 for a caller who started none is decided only once all are read; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: one version's trackers; each one's status is known only once its jobs and each queued job's stream progress are read, and the 404 for a caller who started none is decided only once all are read; Distribution documents no paging; release-bundle-distribution: distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; dynamic distribute: the selection, then the version created and signed in its own transaction, then distribute's, the version removed again if that fails; distributeByLastDays: the window's trackers (created_at, id), then one distribute per version; maintenance: a token issued in one transaction and redeemed in the one that runs UNLOCK_STUCK or STOP_ALL over the unfinished trackers (created_at, id) and their jobs; stuck_distributions: the unfinished trackers and their jobs, read whole; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
@@ -12864,9 +12912,13 @@
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
@@ -22674,9 +22726,13 @@
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
@@ -22711,9 +22767,13 @@
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
@@ -22723,20 +22783,38 @@
     "route": "POST /distribution/api/v1/dynamic/distribute",
     "spec": "distribution.openapi.yaml",
     "operation_id": "distributeDynamicReleaseBundleV1",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Creates a release bundle version from the spec with a generated name and version, signs it with the default GPG key and distributes it to the edges the rules select, all in one request. The rules and edge requirements are those of the ordinary distribute operation.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "handler": "internal/releases/adapters/http/maintenance.go: DistributionAPI.DistributeDynamicReleaseBundleV1",
+    "direct_calls": [
+      "d.Dynamic",
+      "errors.Is",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "s.distributor"
+    ],
+    "review_family": "release-bundle-distribution",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "202 application/json.sites[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/distribute.go",
+      "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
+      "internal/releases/core/distribution/status.go",
+      "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
+      "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
+      "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -22831,37 +22909,77 @@
     "route": "POST /distribution/api/v1/maintenance/distributeByLastDays",
     "spec": "distribution.openapi.yaml",
     "operation_id": "distributeByLastDays",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Redistributes to one edge every release bundle version distributed in a window of days ending on `date`, for example after the edge was rebuilt. The window length runs from 1 to the configured maximum, 7 by default. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "handler": "internal/releases/adapters/http/maintenance.go: DistributionAPI.DistributeByLastDays",
+    "direct_calls": [
+      "d.RedistributeLastDays",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "model.DistributionPriority",
+      "s.maintenance"
+    ],
+    "review_family": "release-bundle-distribution",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.triggered[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/distribute.go",
+      "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
+      "internal/releases/core/distribution/status.go",
+      "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
+      "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
+      "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /distribution/api/v1/maintenance/execute/{actionType}",
     "spec": "distribution.openapi.yaml",
     "operation_id": "executeMaintenanceAction",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (protocol-reconciliation)",
+    "handler": "internal/releases/adapters/http/maintenance.go: DistributionAPI.ExecuteMaintenanceAction",
+    "direct_calls": [
+      "d.StopAll",
+      "d.Unlock",
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "httpkit.PtrTo",
+      "model.MaintenanceAction",
+      "out.FromForceStopAllReport",
+      "out.FromUnlockStuckReport",
+      "s.maintenance"
+    ],
+    "review_family": "release-bundle-distribution",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (protocol-reconciliation): no retry protection; reconcile through the protocol's own identifiers and status operations; its clients send no key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/distribute.go",
+      "internal/releases/core/distribution/distribute.go",
+      "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
+      "internal/releases/core/distribution/status.go",
+      "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
+      "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
+      "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -26437,9 +26555,13 @@
       "internal/releases/adapters/http/distribute.go",
       "internal/releases/core/distribution/distribute.go",
       "internal/releases/core/distribution/delete.go",
+      "internal/releases/core/distribution/dynamic.go",
+      "internal/releases/core/distribution/maintenance.go",
       "internal/releases/core/distribution/status.go",
       "internal/releases/adapters/sql/distribution.go",
+      "internal/releases/adapters/sql/maintenance.go",
       "internal/releases/adapters/storetest/distribution.go",
+      "internal/releases/adapters/storetest/maintenance.go",
       "internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"

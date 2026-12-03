@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
@@ -84,6 +85,9 @@ type moduleDeps struct {
 	gc      *gc.Collector
 	log     *slog.Logger
 	logging *logging.Control
+	// stuckAfter is RuntimeOptions.DistributionStuckAfter, zero in
+	// production.
+	stuckAfter time.Duration
 }
 
 // buildModules builds the access, federation, artifacts, configuration,
@@ -172,7 +176,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		BundleItems: artifactsAPI.BundleItems, InstanceID: d.instanceID,
 		BundleKeys: accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),
-		Repositories: artifactsAPI.Repositories, Work: d.work,
+		Repositories: artifactsAPI.Repositories, Work: d.work, StuckAfter: d.stuckAfter,
 		Blobs: d.blobs, ExportDir: cfg.DistributionExportDir(), ImportDir: cfg.DistributionImportDir(),
 		Log: d.logging.Logger("artifactweave.releases"),
 	}

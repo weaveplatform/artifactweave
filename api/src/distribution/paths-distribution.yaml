@@ -244,7 +244,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The spec or rules are invalid, or signing failed.
+          description: The spec or rules are invalid, the rules select no edge, a query selects no artifact, or signing
+            failed. Nothing is created.
         '401':
           content:
             application/json:

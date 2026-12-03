@@ -1,7 +1,7 @@
 // Package sql is the SQL implementation of the releases module's stores:
 // release bundles v1 with their artifacts, keeps, retention audits and
-// exports, and the distribution trackers with their per-peer jobs, with the
-// module's registration with the SQL layer.
+// exports, the distribution trackers with their per-peer jobs and the
+// maintenance tokens, with the module's registration with the SQL layer.
 //
 // # Role
 //

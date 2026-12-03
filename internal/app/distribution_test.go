@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
+	relport "github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
 
 // releasesFor builds the releases module over db with db's instance
@@ -494,6 +495,61 @@ const (
 	distRulesBody   = `{"distribution_rules":[{"site_name":"*"}]}`
 )
 
+// The dynamic distribution and maintenance routes (DIST-07).
+const (
+	distDynamic     = "POST /distribution/api/v1/dynamic/distribute"
+	maintOps        = "/distribution/api/v1/maintenance"
+	maintLastDays   = "POST " + maintOps + "/distributeByLastDays"
+	maintExecute    = "POST " + maintOps + "/execute/{actionType}"
+	maintToken      = "GET " + maintOps + "/generate_token/{actionType}"
+	maintStuck      = "GET " + maintOps + "/stuck_distributions"
+	distDynamicBody = `{"distribution_rules":[{"site_name":"*"}],"spec":{"queries":[{"aql":"items.find({\"repo\":\"libs\"})"}]}}`
+	lastDaysBody    = `{"date":"2026-12-02","lastNumberOfDays":7,"edgeName":"edge-pt"}`
+)
+
+// maintenanceStatusRows: every maintenance operation, and dynamic
+// distribution, which creates a version, is an administrator's. With no
+// edge paired, a dynamic distribution and a redistribution answer 400, as
+// do an unknown action and a missing or unknown token.
+func maintenanceStatusRows() []statusCase {
+	return []statusCase{
+		{distDynamic, "/distribution/api/v1/dynamic/distribute", "admin", distDynamicBody, 400},
+		{distDynamic, "/distribution/api/v1/dynamic/distribute", "admin", `{"distribution_rules":[]}`, 400},
+		{distDynamic, "/distribution/api/v1/dynamic/distribute", "user", distDynamicBody, 403},
+		{distDynamic, "/distribution/api/v1/dynamic/distribute", "", distDynamicBody, 401},
+		{maintLastDays, maintOps + "/distributeByLastDays", "admin", lastDaysBody, 400},
+		{maintLastDays, maintOps + "/distributeByLastDays", "admin", `{"date":"2/12/2026","lastNumberOfDays":1,"edgeName":"e"}`, 400},
+		{maintLastDays, maintOps + "/distributeByLastDays", "user", lastDaysBody, 403},
+		{maintLastDays, maintOps + "/distributeByLastDays", "", lastDaysBody, 401},
+		{maintToken, maintOps + "/generate_token/STOP_ALL", "admin", "", 200},
+		{maintToken, maintOps + "/generate_token/RESTART", "admin", "", 400},
+		{maintToken, maintOps + "/generate_token/STOP_ALL", "user", "", 403},
+		{maintToken, maintOps + "/generate_token/STOP_ALL", "", "", 401},
+		{maintExecute, maintOps + "/execute/UNLOCK_STUCK", "admin", "", 400},
+		{maintExecute, maintOps + "/execute/UNLOCK_STUCK?dryRun=false", "admin", "unknown", 400},
+		{maintExecute, maintOps + "/execute/RESTART", "admin", "unknown", 400},
+		{maintExecute, maintOps + "/execute/STOP_ALL", "user", "unknown", 403},
+		{maintExecute, maintOps + "/execute/STOP_ALL", "", "unknown", 401},
+		{maintStuck, maintOps + "/stuck_distributions", "admin", "", 200},
+		{maintStuck, maintOps + "/stuck_distributions", "user", "", 403},
+		{maintStuck, maintOps + "/stuck_distributions", "", "", 401},
+		{maintStuck, maintOps + "/stuck_distributions", "anonymous", "", 401},
+	}
+}
+
+// maintenanceMatrixRows: only administrators reach the maintenance
+// operations and dynamic distribution; with no edge paired the two that
+// distribute answer them 400, as execute does without a token.
+func maintenanceMatrixRows() []matrixRow {
+	return []matrixRow{
+		at(distDynamic, distDynamicBody, administrators, http.StatusBadRequest),
+		at(maintLastDays, lastDaysBody, administrators, http.StatusBadRequest),
+		row(maintToken, maintOps+"/generate_token/UNLOCK_STUCK", "", administrators, http.StatusOK),
+		row(maintExecute, maintOps+"/execute/UNLOCK_STUCK", "", administrators, http.StatusBadRequest),
+		at(maintStuck, "", administrators, http.StatusOK),
+	}
+}
+
 // distributeStatusRows: distribution and abort are refused before any read
 // to a caller no destination permission lets distribute; the edge list and
 // the tracker reads answer anyone signed in, and a caller without an
@@ -604,5 +660,43 @@ func TestUnitDistributionOperationsServed(t *testing.T) {
 	}
 	if rec := do(t, h, http.MethodPut, distOps+"/app/1/abort", admin, ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("abort with nothing active: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestUnitMaintenanceOperationsServed: through the router the token answer
+// is JSON, execute takes it as a plain-text body once and answers 202 with
+// the dry run's report, a reused token answers 400 in the Distribution
+// envelope, and a dynamic distribution with no edge to select answers 400
+// and creates no version.
+func TestUnitMaintenanceOperationsServed(t *testing.T) {
+	db := inmem.New()
+	h := distributionRouterOver(t, db)
+	admin := basic("admin", "pw")
+	rec := do(t, h, http.MethodGet, maintOps+"/generate_token/STOP_ALL", admin, "")
+	var issued struct {
+		Token string `json:"token"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &issued) != nil || issued.Token == "" {
+		t.Fatalf("token: %d %s", rec.Code, rec.Body)
+	}
+	text := map[string]string{"Authorization": admin["Authorization"], "Content-Type": "text/plain"}
+	rec = do(t, h, http.MethodPost, maintOps+"/execute/STOP_ALL", text, issued.Token)
+	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), `"tasksQueueFlushed":false`) {
+		t.Fatalf("execute: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(t, h, http.MethodPost, maintOps+"/execute/STOP_ALL", text, issued.Token)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unknown or was already used") {
+		t.Fatalf("a reused token: %d %s", rec.Code, rec.Body)
+	}
+	wantDistributionEnvelope(t, rec, http.StatusBadRequest)
+
+	jsonBody := map[string]string{"Authorization": admin["Authorization"], "Content-Type": "application/json"}
+	rec = do(t, h, http.MethodPost, "/distribution/api/v1/dynamic/distribute", jsonBody, distDynamicBody)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "The distribution rules select no edge") {
+		t.Fatalf("dynamic: %d %s", rec.Code, rec.Body)
+	}
+	wantDistributionEnvelope(t, rec, http.StatusBadRequest)
+	if page, _, err := db.Bundles().List(t.Context(), relport.BundleFilter{}, relport.BundlePage{}); err != nil || len(page) != 0 {
+		t.Fatalf("versions after a refused dynamic distribution: %+v, %v", page, err)
 	}
 }

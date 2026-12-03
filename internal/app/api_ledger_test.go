@@ -508,6 +508,9 @@ func apiReviewPolicy(e *apiReviewOperation) {
 			e.Effects, e.Retry = "token issuance/rotation/revocation; secret response", "no replay storage and no key support; reconcile; never blindly repeat issuance/refresh"
 		}
 	}
+	if path == "/distribution/api/v1/maintenance/generate_token/{actionType}" {
+		e.Effects = "single-use maintenance token issuance even on GET; secret response; only the token's SHA-256, action and expiry are stored"
+	}
 	if e.Family == "cleanup-reports" {
 		e.Effects = "current-authorized policy/run metadata and saved outcome reads; original project lifetime retained; no artifact deletion, upstream request or restoration of saved execution credentials"
 		if e.OperationID == "downloadCleanupPolicyRunReport" {
@@ -862,6 +865,7 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/v2/repositories/batch":                                                          "bounded by the repository names the request lists",
 	"GET /distribution/api/v1/keys/pgp/aliases":                                                           "administrator bundle signing keys, which the store reads whole",
 	"GET /distribution/api/v1/distribution/edge_nodes":                                                    "the instances paired for distribution in the edge role, each paired by an administrator by hand, which federation's DistributionPeers reads whole; include_source_artifactory puts this instance first and limit caps the answer",
+	"GET /distribution/api/v1/maintenance/stuck_distributions":                                            "the unfinished trackers, oldest first, each stuck only once its jobs and their streams' acknowledgements are read; Distribution documents no paging",
 	"GET /distribution/api/v1/release_bundle/distribution":                                                "each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging",
 	"GET /distribution/api/v1/release_bundle/{release_bundle_name}/distribution":                          "each tracker's status is known only once its jobs and each queued job's stream progress are read, and a caller who is not an administrator sees only the trackers they started; Distribution documents no paging",
 	"GET /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/distribution": "one version's trackers; each one's status is known only once its jobs and each queued job's stream progress are read, and the 404 for a caller who started none is decided only once all are read; Distribution documents no paging",
@@ -1057,13 +1061,17 @@ func apiReviewPersistence(path string) (string, string, []string) {
 		}
 	}
 	if distributionPath(path) {
-		return "release-bundle-distribution", "distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole", []string{
+		return "release-bundle-distribution", "distribute: the selection outside the transaction, then one transaction locks the version, creates the tracker and its jobs and opens and fills each job's stream; dynamic distribute: the selection, then the version created and signed in its own transaction, then distribute's, the version removed again if that fails; distributeByLastDays: the window's trackers (created_at, id), then one distribute per version; maintenance: a token issued in one transaction and redeemed in the one that runs UNLOCK_STUCK or STOP_ALL over the unfinished trackers (created_at, id) and their jobs; stuck_distributions: the unfinished trackers and their jobs, read whole; remote delete: the selection outside the transaction, then one transaction locks the version, creates the delete tracker and its jobs and opens each job's stream with its delete and complete entries, and with on_success delete a work item deletes the version through the version delete path once every job completed; abort: one transaction cancels every active job of the version; the status reads: the trackers newest first (created_at, friendly_id, id) and each one's jobs, read whole; edge_nodes: the paired edges, read whole", []string{
 			"internal/releases/adapters/http/distribute.go",
 			"internal/releases/core/distribution/distribute.go",
 			"internal/releases/core/distribution/delete.go",
+			"internal/releases/core/distribution/dynamic.go",
+			"internal/releases/core/distribution/maintenance.go",
 			"internal/releases/core/distribution/status.go",
 			"internal/releases/adapters/sql/distribution.go",
+			"internal/releases/adapters/sql/maintenance.go",
 			"internal/releases/adapters/storetest/distribution.go",
+			"internal/releases/adapters/storetest/maintenance.go",
 			"internal/app/distribution_test.go: TestUnitDistributionOperationsServed",
 		}
 	}
@@ -1569,10 +1577,16 @@ func apiReviewCleanupCoordination(e *apiReviewOperation) {
 
 // distributionPath reports whether path is one of DIST-05's seven
 // distribution operations (#2099): distribute, abort, the edge list and
-// the four tracker status reads, or DIST-06's remote delete (#2100).
+// the four tracker status reads, DIST-06's remote delete (#2100), or
+// DIST-07's dynamic distribution and four maintenance operations (#2101).
 func distributionPath(path string) bool {
 	switch path {
 	case "/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}",
+		"/distribution/api/v1/dynamic/distribute",
+		"/distribution/api/v1/maintenance/distributeByLastDays",
+		"/distribution/api/v1/maintenance/execute/{actionType}",
+		"/distribution/api/v1/maintenance/generate_token/{actionType}",
+		"/distribution/api/v1/maintenance/stuck_distributions",
 		"/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/abort",
 		"/distribution/api/v1/distribution/{release_bundle_name}/{release_bundle_version}/delete",
 		"/distribution/api/v1/distribution/edge_nodes",

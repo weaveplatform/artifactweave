@@ -470,6 +470,68 @@ gone, for every caller, and 200 while it exists. That 404 is what `jf ds rbdel -
 polls for ([S] `deleteremote.go:108-124`), so `--sync` returns only with
 `--delete-from-dist`. The tracker read keeps answering.
 
+**Dynamic distribution and maintenance as built (DIST-07).**
+`POST /distribution/api/v1/dynamic/distribute`
+([reference](https://docs.jfrog.com/artifactory/reference/distributedynamicreleasebundlev1.md))
+creates, signs and distributes a version in one call. Only administrators are served, as
+for creating a version **[I]**. The request carries `distribution_rules` and a `spec` in
+the create body's shape, and the passphrase in `X-GPG-PASSPHRASE`. It has no dry run and
+no `auto_create_missing_repositories`, so the edge must hold the target repositories.
+The rules select edges first: no rule answers 400
+`A dynamic distribution needs at least one distribution rule` **[I]**, and rules that
+select no edge answer distribute's 400 before anything is written. The tracker id is
+then drawn and names the version `dynamic-<tracker>`, version `1` **[I]**: JFrog
+documents the answer's `name` and `version` but not how they are formed. The version is
+created and signed through the create path, whose refusals keep their own answers, and
+distributed as `distribute` does under that tracker id. Should the distribution fail to
+start, the version is removed again. The answer is 202 with `id`, `sites`, `name` and
+`version`. A runtime that cannot sign answers 501, as signing does.
+
+The four maintenance operations require an administrator, as JFrog documents; a user is
+refused 403 and anonymous 401.
+
+- `GET .../maintenance/generate_token/{actionType}` answers 200 `{"token"}`: 32 random
+  bytes, base64url **[I]**. Only its SHA-256 is stored (`distribution_maintenance_tokens`,
+  releases migration 0008), for that action alone, for three minutes **[I]**. Expired
+  tokens are pruned as one is issued.
+- `POST .../maintenance/execute/{actionType}?dryRun=` takes the token as a plain-text
+  body, redeems it once and runs the action in the same transaction. `dryRun` defaults to
+  `true`, as JFrog documents, and a dry run changes nothing but the token. A missing,
+  unknown or used token, an expired one, and one issued for the other action answer 400
+  `A maintenance token is required`, `The maintenance token is unknown or was already
+  used`, `The maintenance token expired` and `The maintenance token is for {issued}, not
+  {action}` **[I]**. A token refused for the wrong action still runs its own. Both
+  actions answer 202 with JFrog's report shapes.
+- A tracker is stuck when one of its jobs that is not final started an hour or more
+  ago **[I]** and reads no further than `In queue`: its edge has acknowledged none of its
+  entries, or its stream is gone **[I]**. A distribution still moving is never stuck,
+  however long it takes. `GET .../maintenance/stuck_distributions` lists them oldest
+  first as `RBV1` entries, `IN_PROGRESS` when the tracker reads `In progress` and
+  `QUEUED` otherwise. `UNLOCK_STUCK` fails each such job with `general_error`
+  `Unlocked by maintenance` **[I]**, cancelling its stream, and settles the tracker. Its
+  report is the stuck list, with `unlocked` set on a run.
+- `STOP_ALL` aborts every job that is not final, as `abort` does (sent as `Failed` with
+  `Distribution aborted`), and every unfinished tracker ends `Failed`. JFrog's flush of
+  the task queue is served by cancelling each job's stream, which withdraws the entries
+  its edge has not acknowledged **[I]**; `tasksQueueFlushed` is `true` on a run.
+  `affectedTrackers` counts the unfinished trackers, `affectedEdgeTrackers` their jobs
+  that are not final, and `affectedEdgeTrackerArtifacts` those jobs' files not yet
+  distributed **[I]**.
+- `POST .../maintenance/distributeByLastDays` redistributes to one edge, named by its
+  reported site name (an unknown name answers 400 `Edge "{name}" is unknown` **[I]**),
+  each version with a `distribute` tracker created in the `lastNumberOfDays` days ending
+  with `date`, UTC **[I]**, one of whose jobs completed **[I]**. `lastNumberOfDays` is 1
+  to 7, JFrog's default maximum, which artifactweave does not make configurable **[I]**.
+  A `date` that is not `YYYY-MM-DD` answers 400. Each version is distributed once,
+  oldest first, as `distribute` does, at the request's `priority` and
+  `auto_create_missing_repositories`; one deleted since is skipped. The answer is 200
+  `{"totalTriggered", "triggered"}`, each entry `<storing repository>/<name>/<version>`,
+  JFrog's documented format.
+
+A late status from an edge never changes a job maintenance ended, as for `abort`. The
+stuck list and `STOP_ALL` read the unfinished trackers through the partial index
+`distribution_trackers_unfinished`, and the window reads trackers by `created_at`.
+
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are
 specified for parity and answer 501 in the Distribution envelope. P24

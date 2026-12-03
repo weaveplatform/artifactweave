@@ -82,8 +82,18 @@ type Distributor struct {
 	// Without Work it runs in the transaction that records the last
 	// status, and without RemoveSource the version stays and is logged.
 	RemoveSource func(ctx context.Context, name, version string) error
-	Work         Enqueuer
-	Log          *slog.Logger
+	// CreateSigned creates name/version from spec, resolving its queries as
+	// the caller in ctx, and signs it with the default signing key in the
+	// transaction that stores it (bundlev1.Service.Create with Sign), for a
+	// dynamic distribution. Without it dynamic distribution is
+	// ErrNoDynamic. RemoveSource removes the version again when its
+	// distribution does not start.
+	CreateSigned func(ctx context.Context, name, version, projectKey string, spec model.BundleSpec, passphrase string) error
+	// StuckAfter is how long a job may go without its edge acknowledging
+	// anything before its tracker is stuck; DefaultStuckAfter when zero.
+	StuckAfter time.Duration
+	Work       Enqueuer
+	Log        *slog.Logger
 }
 
 var _ releasesapi.StatusSink = (*Distributor)(nil)
@@ -108,6 +118,14 @@ type Request struct {
 	Priority   model.DistributionPriority
 	DryRun     bool
 	AutoCreate bool
+	// tracker is the id a dynamic distribution drew before it named the
+	// version after it; zero draws one.
+	tracker int64
+	// edge, when set, is the one edge a redistribution by last days sends
+	// to, selected by its instance id rather than by Rules, which record
+	// it for the reads: a site name is matched as a pattern, and an edge's
+	// could hold one's wildcard.
+	edge string
 }
 
 // Site is one edge a distribution selected or an abort signalled, the
@@ -155,7 +173,7 @@ func (d *Distributor) Distribute(ctx context.Context, p kernel.Principal, name, 
 	if err != nil {
 		return Result{}, err
 	}
-	targets, err := d.selectTargets(ctx, req.Rules)
+	targets, err := d.targetsOf(ctx, req)
 	if err != nil {
 		return Result{}, err
 	}
@@ -290,6 +308,24 @@ func (d *Distributor) targets(ctx context.Context) ([]model.DistributionTarget, 
 	return out, nil
 }
 
+// targetsOf returns the edge req names, or else the edges its rules
+// select; neither is a Refusal.
+func (d *Distributor) targetsOf(ctx context.Context, req Request) ([]model.DistributionTarget, error) {
+	if req.edge == "" {
+		return d.selectTargets(ctx, req.Rules)
+	}
+	edges, err := d.targets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range edges {
+		if e.PeerInstanceID == req.edge {
+			return []model.DistributionTarget{e}, nil
+		}
+	}
+	return nil, refuse(kernel.ErrInvalid, "The distribution rules select no edge")
+}
+
 // selectTargets returns the edges rules select; none is a Refusal.
 func (d *Distributor) selectTargets(ctx context.Context, rules []model.DistributionRule) ([]model.DistributionTarget, error) {
 	edges, err := d.targets(ctx)
@@ -396,9 +432,12 @@ func (d *Distributor) create(
 	ctx context.Context, p kernel.Principal, b model.ReleaseBundle, req Request,
 	targets []model.DistributionTarget, arts []model.BundleArtifact,
 ) (model.DistributionTracker, []model.DistributionJob, error) {
-	id, err := d.drawID(ctx)
-	if err != nil {
-		return model.DistributionTracker{}, nil, err
+	id := req.tracker
+	if id == 0 {
+		var err error
+		if id, err = d.drawID(ctx); err != nil {
+			return model.DistributionTracker{}, nil, err
+		}
 	}
 	var bytes int64
 	for _, a := range arts {

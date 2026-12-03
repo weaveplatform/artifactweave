@@ -132,6 +132,11 @@ type RuntimeOptions struct {
 	// distribution (DIST-05): a test instance's seam for driving the
 	// transport without trackers. Production passes none.
 	DistributionSink releasesapi.StatusSink
+	// DistributionStuckAfter, when set, is how long a distribution job may
+	// wait for its edge before the maintenance operations list it as stuck:
+	// a test instance's seam, so a scenario partitions an edge for seconds
+	// rather than the hour production waits. Production passes none.
+	DistributionStuckAfter time.Duration
 }
 
 // withDefaults returns o with each zero field set to the package default.
@@ -257,6 +262,7 @@ func OpenRuntime(
 	mods, err := buildModules(cfg, moduleDeps{
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
 		blobs: hot.store, work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
+		stuckAfter: opts.DistributionStuckAfter,
 	})
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
