@@ -32,6 +32,10 @@ type DistributionAPI struct {
 	// Distributor serves distribution to edges: distribute, abort, the
 	// edge list and the tracker status reads.
 	Distributor *distribution.Distributor
+	// Exports and Imports serve export to an archive and import from the
+	// import directory (export.go).
+	Exports *bundlev1.Exporter
+	Imports *bundlev1.Importer
 }
 
 func (s DistributionAPI) system() (distribution.System, error) {

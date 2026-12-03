@@ -61630,6 +61630,9 @@ type GetReleaseBundleVersionImportStatusResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
+		// Message Optional within this object. Why the import failed, with FAILED.
+		Message *string `json:"message,omitempty"`
+
 		// Status Optional within this object. IN_PROGRESS while the import runs, COMPLETED once the version is stored, FAILED when validation or storage failed, and NOT_EXPORTED when no import of that name and version has been started. NOT_EXPORTED takes the place that NOT_TRIGGERED has in the export status.
 		Status *GetReleaseBundleVersionImportStatus200JSONResponseBodyStatus `json:"status,omitempty"`
 	}
@@ -61653,6 +61656,9 @@ type GetReleaseBundleVersionImportStatusResponse struct {
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetReleaseBundleVersionImportStatusResponse) GetJSON200() *struct {
+	// Message Optional within this object. Why the import failed, with FAILED.
+	Message *string `json:"message,omitempty"`
+
 	// Status Optional within this object. IN_PROGRESS while the import runs, COMPLETED once the version is stored, FAILED when validation or storage failed, and NOT_EXPORTED when no import of that name and version has been started. NOT_EXPORTED takes the place that NOT_TRIGGERED has in the export status.
 	Status *GetReleaseBundleVersionImportStatus200JSONResponseBodyStatus `json:"status,omitempty"`
 } {
@@ -108901,6 +108907,9 @@ func ParseGetReleaseBundleVersionImportStatusResponse(rsp *http.Response) (*GetR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
+			// Message Optional within this object. Why the import failed, with FAILED.
+			Message *string `json:"message,omitempty"`
+
 			// Status Optional within this object. IN_PROGRESS while the import runs, COMPLETED once the version is stored, FAILED when validation or storage failed, and NOT_EXPORTED when no import of that name and version has been started. NOT_EXPORTED takes the place that NOT_TRIGGERED has in the export status.
 			Status *GetReleaseBundleVersionImportStatus200JSONResponseBodyStatus `json:"status,omitempty"`
 		}

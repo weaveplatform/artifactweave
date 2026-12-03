@@ -553,6 +553,7 @@ var keys = append(append([]string{
 	"distribution.site_name",
 	"distribution.city_name",
 	"distribution.country_code",
+	"distribution.import_dir",
 }, blobKeys("blob")...), blobKeys("cold_blob")...)
 
 func envName(key string) string {

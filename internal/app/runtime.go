@@ -169,7 +169,7 @@ func OpenRuntime(
 	// work queue's workers included, so it is set before they start.
 	xzfile.SetBudget(int64(cfg.XZ.DictionaryBudget))
 	settings := cfg.Artifacts()
-	keys, err := Keyring(cfg)
+	keys, err := releaseBundleDirsAndKeyring(cfg)
 	if err != nil {
 		return nil, err
 	}

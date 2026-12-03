@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	blobfs "github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -26,14 +27,19 @@ import (
 // so its bundle queries resolve through the artifacts module over the
 // same store and its security operations through the access module. Its
 // work queue is never run: signing enqueues the storing of a version,
-// which releasesWorking's tests run.
+// which releasesWorking's tests run. Its blob store and its export and
+// import directories are its own, under a temporary data directory.
 func releasesFor(t *testing.T, db *inmem.Store, tokens *token.Service) *releases.Module {
 	t.Helper()
 	queue, err := work.New(db, work.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return releasesWith(t, db, tokens, nil, queue)
+	blobs, err := blobfs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return releasesWith(t, db, tokens, blobs, queue)
 }
 
 // releasesWith is releasesFor over blobs and queue.
@@ -46,7 +52,12 @@ func releasesWith(t *testing.T, db *inmem.Store, tokens *token.Service, blobs bl
 	// An unbound transport, as the runtime's is until federation opens its
 	// streams: distribution is served, and a real distribution fails at its
 	// first stream, which no edge in these stores reaches.
-	mods, err := buildModules(config.Default(), moduleDeps{
+	cfg := config.Default()
+	cfg.DataDir = t.TempDir()
+	if err := releaseBundleDirs(cfg); err != nil {
+		t.Fatal(err)
+	}
+	mods, err := buildModules(cfg, moduleDeps{
 		store: db, instanceID: id, tokens: tokens, blobs: blobs, work: queue, transport: &boundTransport{},
 	})
 	if err != nil {

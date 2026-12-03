@@ -3,6 +3,7 @@ package inmem
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -290,6 +291,9 @@ func (b bundleStore) AddAudit(ctx context.Context, a model.BundleRetentionAudit)
 }
 
 func (b bundleStore) PutExport(ctx context.Context, e model.BundleExport) error {
+	if !e.Status.Valid() {
+		return fmt.Errorf("release bundle export status %q: %w", e.Status, kernel.ErrInvalid)
+	}
 	return b.s.Do(ctx, func() error {
 		key := bundleKey{e.BundleName, e.BundleVersion}
 		if !b.bundles().Has(key) {

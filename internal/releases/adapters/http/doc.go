@@ -111,6 +111,7 @@
 // #2091), the signing key operations (KEY-03), bundle retention v1
 // (RET-01, #2092), the Artifactory bundle view (RB-06, #2089), signing
 // (RB-05), key propagation (KEY-04, #2096) and distribution with its
-// trackers (DIST-05, #2099) and remote delete from the edges (DIST-06,
-// #2100). The lifecycle API is P24's.
+// trackers (DIST-05, #2099), remote delete from the edges (DIST-06,
+// #2100), and export and import (RB-07, #2098) in export.go. The
+// lifecycle API is P24's.
 package releaseshttp
