@@ -61,7 +61,7 @@ the entry point.
 - P11 owns subscription administration and shared event foundations; P19a owns
   observed delivery behavior. Domains whose products are not yet implemented produce no events until their owning phases land: P24/P25 supply Lifecycle
   and AppTrust producers, while P15 supplies release-bundle and Distribution events
-  ([0023](0023-release-bundles-and-distribution.md)). Those phases prove their committed
+  ([0023](0023-release-bundles-and-distribution.md), "Events as built", DIST-08). Those phases prove their committed
   producer events; P19a qualifies the delivered pre-observation producers through its transport, and later phases prove delivery
   through that existing transport; accepting a subscription alone does not complete
   an event domain ([capability roadmap](../../implementation/capability-roadmap.md)).

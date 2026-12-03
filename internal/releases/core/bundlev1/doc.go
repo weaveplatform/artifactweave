@@ -92,7 +92,10 @@
 // signing and storage in a releasebundles repository (RB-05), and the
 // deletes' refusal of archive=true (RET-02), and export and import
 // (RB-07, #2098). DIST-03
-// records the received versions the view's target side lists.
+// records the received versions the view's target side lists. DIST-08
+// (#2102) stages release_bundle created, signed and deleted in the
+// transactions of Create, Sign (and a create or update that signs) and
+// every delete.
 //
 // # Testing
 //

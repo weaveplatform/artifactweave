@@ -28,10 +28,15 @@
 //     ReleaseArtifactRow, which the artifacts module's AQL releases and
 //     release_artifacts domains read (RB-08). The module root's BundlesOf
 //     binds it over the store.
+//   - Events (events.go): the module event topics of the release_bundle,
+//     distribution, artifactory_release_bundle and destination webhook
+//     domains, <domain>.<event type>, and their payloads (BundleEvent,
+//     DistributionEvent, DestinationEvent, ArtifactoryBundleEvent with
+//     EventMetadata, EventBundle and EventSite), which P19a's delivery
+//     (#1767) consumes as module topics (DIST-08).
 //
 // Planned (target layout, line 350): releases.go with the Bundles,
-// Lifecycle and Distribution contracts, and events.go with BundleCreated,
-// Promoted and Distributed.
+// Lifecycle and Distribution contracts, and P24's Lifecycle events.
 //
 // # References
 //
@@ -54,6 +59,8 @@
 // P15: the API struct (RB-01); the distribution stream's contracts and
 // Distribution, an edge's receiver (DIST-03, #2095); BundleReader (RB-08,
 // #2090); StatusSink, the source's distribution (DIST-05, #2099); the
-// delete entry of a remote delete (DIST-06, #2100). Other contracts are
-// implemented by later P15 tickets and P24.
+// delete entry of a remote delete (DIST-06, #2100); the release_bundle,
+// distribution, artifactory_release_bundle and destination events
+// (DIST-08, #2102). Other contracts are implemented by later P15 tickets
+// and P24.
 package api

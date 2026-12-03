@@ -40,7 +40,9 @@
 //     StageArtifact, StagedArtifacts, WaitingOn, ClearStaging) and their
 //     receipts (Receipt, PutReceipt, DeleteReceipt), keyed by origin and
 //     stream.
-//   - Store: tx.Runner, Bundles, Distribution and Received.
+//   - Store: tx.Runner, Bundles, Distribution and Received, and the
+//     platform's Instance and Events, the module event stream the
+//     module's events are staged on (DIST-08).
 //
 // # Invariants
 //

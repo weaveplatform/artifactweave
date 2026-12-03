@@ -8,6 +8,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 )
 
 // distributionPairing is the Artifactory service_trust pairing endpoint
@@ -58,4 +60,47 @@ func (in *Instance) DistributionPeers(t testing.TB) fedapi.DistributionPeers {
 		t.Fatalf("peers: %s's store has no peer records", in.Name)
 	}
 	return peers
+}
+
+// bundleEventsConsumer is the consumer BundleEvents reads the module event
+// stream as. Registering it records a position and nothing acknowledges
+// past it, so the scenario's events stay readable however often it reads.
+const bundleEventsConsumer = "peers-release-events"
+
+// BundleEvents is the test hook into the instance's module event stream
+// (DIST-08): the topics of the releases module's events that name
+// name/version, in the order they committed. The instance must be running,
+// as for Peer.
+func (in *Instance) BundleEvents(t testing.TB, name, version string) []string {
+	t.Helper()
+	ctx := t.Context()
+	st := in.openStore(t)
+	origin, err := instance.EnsureID(ctx, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Events().RegisterConsumer(ctx, origin, bundleEventsConsumer); err != nil {
+		t.Fatal(err)
+	}
+	page, _, err := st.Events().Next(ctx, origin, bundleEventsConsumer, kernel.MaxLimit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page) == kernel.MaxLimit {
+		t.Fatalf("peers: %s holds %d module events or more", in.Name, kernel.MaxLimit)
+	}
+	var out []string
+	for _, e := range page {
+		var p struct {
+			Bundle struct {
+				Name    string `json:"name"`
+				Version string `json:"version"`
+			} `json:"bundle"`
+		}
+		if json.Unmarshal(e.Payload, &p) != nil || p.Bundle.Name != name || p.Bundle.Version != version {
+			continue
+		}
+		out = append(out, e.Topic)
+	}
+	return out
 }

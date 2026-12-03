@@ -108,7 +108,10 @@ P11 service producers emit internal events; the P19a delivery engine serializes 
 `build` and `user` events. WEB-02 serves the five protected subscription CRUD operations;
 configuration can be enabled and round-tripped without starting delivery. Subscription
 test execution and troubleshooting retain their generated 501 owners. Release/Distribution producers belong to
-P15, archive/restore to P16, RBv2 to P24, AppTrust to P25, Xray to P26 and Curation to
+P15: the releases module stages typed `release_bundle`, `distribution`, `artifactory_release_bundle` and
+`destination` events (topics `<domain>.<event_type>` in `internal/releases/api/events.go`) in the transaction
+of each write they describe, the source emitting the first, second and fourth and the edge the third **[I]**
+([0023](decisions/0023-release-bundles-and-distribution.md#decision), "Events as built"; DIST-08). Archive/restore belongs to P16, RBv2 to P24, AppTrust to P25, Xray to P26 and Curation to
 P27. P20 maps every accepted domain to its producer and executable delivery test;
 accepting a domain that never fires is not its completion criterion. Additional
 estate/pipeline integration events belong to P40 under the

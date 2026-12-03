@@ -11,6 +11,8 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
@@ -120,6 +122,9 @@ func (s Service) Sign(ctx context.Context, name, version string, storing *string
 			return err //nolint:wrapcheck // a store sentinel
 		}
 		b = cur
+		if err := events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleSigned, b, b.SignedAt); err != nil {
+			return err //nolint:wrapcheck // Emit names the topic
+		}
 		return s.enqueueStore(ctx, name, version)
 	})
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
@@ -291,9 +292,17 @@ func (r *Receiver) stageDelete(ctx context.Context, origin, stream string, e rel
 	if err != nil {
 		return err
 	}
+	// A redelivered delete entry finds the job already staged as a delete,
+	// which started once.
+	first := !b.Remove
 	b.TrackerID, b.Name, b.Version, b.Remove = d.TrackerID, d.Name, d.Version, true
 	if err := r.putStaged(ctx, b); err != nil {
 		return err
+	}
+	if first {
+		if err := r.emit(ctx, releasesapi.ArtifactoryBundleDeleteStarted, b, "", r.now()); err != nil {
+			return err
+		}
 	}
 	return r.ready(ctx, origin, stream)
 }
@@ -831,6 +840,9 @@ func (r *Receiver) finish(ctx context.Context, origin, stream string, ref *refus
 	if err := r.Store.Received().PutReceipt(ctx, rc); err != nil {
 		return fmt.Errorf("record the receipt of %s: %w", stream, err)
 	}
+	if err := r.ended(ctx, b, rc); err != nil {
+		return err
+	}
 	if r.Transport == nil {
 		return nil
 	}
@@ -842,6 +854,36 @@ func (r *Receiver) finish(ctx context.Context, origin, stream string, ref *refus
 		return fmt.Errorf("append the status of %s: %w", stream, err)
 	}
 	return nil
+}
+
+// ended stages the edge's event of the job its receipt rc ends, written
+// once since a finished job's entries change nothing: received for a
+// distribution placed, delete_completed or delete_failed for a remote
+// delete. A distribution that failed or was aborted placed nothing, so
+// the edge records no event of it.
+func (r *Receiver) ended(ctx context.Context, b model.StagedBundle, rc model.BundleReceipt) error {
+	var topic string
+	switch {
+	case b.Remove && rc.Status == model.ImportCompleted:
+		topic = releasesapi.ArtifactoryBundleDeleteCompleted
+	case b.Remove:
+		topic = releasesapi.ArtifactoryBundleDeleteFailed
+	case rc.Status == model.ImportCompleted:
+		topic = releasesapi.ArtifactoryBundleReceived
+	default:
+		return nil
+	}
+	return r.emit(ctx, topic, b, rc.GeneralError, rc.Finished)
+}
+
+// emit stages an artifactory_release_bundle event of the job b.
+func (r *Receiver) emit(ctx context.Context, topic string, b model.StagedBundle, general string, at time.Time) error {
+	//nolint:wrapcheck // Emit names the topic
+	return events.Emit(ctx, r.Store, topic, events.TrackerKey(b.TrackerID, b.Origin), at, releasesapi.ArtifactoryBundleEvent{
+		EventMetadata: events.Metadata(ctx, "", at),
+		Bundle:        releasesapi.EventBundle{Name: b.Name, Version: b.Version},
+		TrackerID:     b.TrackerID, Source: b.Origin, Error: general,
+	})
 }
 
 // transient reports a failure a later run may not meet again: the store's
