@@ -366,7 +366,8 @@ func (s DistributionAPI) GetReleaseBundleV1VersionsByName(
 // --delete-from-dist sends when no distribution rule is given. A signed
 // version's folder in its storing repository goes with it, as JFrog's
 // Distribution delete removes the stored copy (decision 0023); the
-// artifacts it selected stay in their repositories.
+// artifacts it selected stay in their repositories. archive=true answers
+// 400 and deletes nothing (DV-213); jf never sends it.
 func (s DistributionAPI) DeleteReleaseBundleV1Version(
 	ctx context.Context,
 	req distributiongen.DeleteReleaseBundleV1VersionRequestObject,
@@ -383,7 +384,7 @@ func (s DistributionAPI) DeleteReleaseBundleV1Version(
 }
 
 // DeleteAllReleaseBundleV1Versions deletes every version of a name, 204;
-// 404 when it has none.
+// 404 when it has none; 400 with archive=true, deleting none (DV-213).
 func (s DistributionAPI) DeleteAllReleaseBundleV1Versions(
 	ctx context.Context,
 	req distributiongen.DeleteAllReleaseBundleV1VersionsRequestObject,

@@ -60,7 +60,8 @@
 //
 // # Status
 //
-// P15: RET-01 serves retention v1. The archive flag of a delete is RET-02's.
+// P15: RET-01 serves retention v1. Its deletes never archive: RET-02 refuses
+// the Distribution deletes' archive flag (DV-213).
 //
 // # Testing
 //

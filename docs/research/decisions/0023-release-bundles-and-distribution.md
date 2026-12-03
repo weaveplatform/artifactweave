@@ -440,10 +440,18 @@ the Artifactory bundle view holds
 **Archive flag.** `DELETE .../release_bundle/{name}/{version}` takes an `archive` query
 that JFrog describes only as "whether to archive instead of permanently delete"
 ([reference](https://docs.jfrog.com/artifactory/reference/deletereleasebundlev1version.md)),
-and versions carry `archived`. P15 researches the flag's 7.x meaning from JFrog's
-documentation, release notes, knowledge base, public Jira and client source (RET-02),
-then implements the intended effect, or records a deviation that names its P16
-dependency. Accepting the flag without its effect does not close it.
+and versions carry `archived`. RET-02 searched JFrog's documentation, release notes,
+knowledge base, public Jira, jfrog-client-go and `jf ds rbdel`, the archived REST pages
+and the 7.161.26 source
+([research 16](../16-enterprise-products.md#the-bundle-delete-archive-flag)). None says
+where an archived version goes or how it is read or restored. No client sends the
+flag, and 7.x archives packages, not release bundles v1 **[I]**. So both deletes answer
+`archive=true` with 400
+`archive is not supported: artifactweave archives no release bundle version (DV-213)`,
+after the usual 401 and 403 and before the version is looked up, and delete nothing.
+`archive=false` or no flag deletes as before, and `archived` is always false
+([DV-213](../../implementation/deviations.md#api-behaviour)). P16's cold tier
+([0024](0024-cold-storage-tier.md)) delivers the effect once P19's capture shows it.
 
 **Permissions and tokens.** Distribution permissions (resource type `DESTINATION`) are
 projections of the internal Access v2 permission's `destination` resource
@@ -489,6 +497,12 @@ expects. The role stays a setting, where JFrog's Edge is a licence edition, beca
 artifactweave has no editions (DV-007); the features an Edge edition lacks beyond those
 restrictions are left alone ([DV-212](../../implementation/deviations.md#hosting)).
 
+`archive=true` is refused rather than accepted because the caller asks to keep the
+version, and no source says how 7.x keeps it. Deleting it would lose what the caller
+meant to keep. Answering 204 and keeping the version under an invented archive would
+create a state that P16 might then have to undo
+([DV-213](../../implementation/deviations.md#api-behaviour)).
+
 Alternatives considered:
 
 - *One long-lived stream per edge.* A failed or aborted job would block every later
@@ -518,8 +532,9 @@ Alternatives considered:
   0021 refuses a 1.0 peer for the P14 use cases.
 - Release bundles v2 and their distribution operations remain unimplemented until P24;
   P20 inventories the full operation set, including key, tracker and priority APIs.
-- The `archive` flag stays an open P15 item until RET-02 closes it with an effect or a
-  deviation.
+- The `archive` flag has no effect in P15: `archive=true` is refused with 400 and
+  deletes nothing (DV-213). P16 gives it the archiving effect, and what that effect is
+  stays **[I]** on #216 until P19 captures a live Distribution.
 
 ## Verification
 
@@ -549,6 +564,10 @@ Alternatives considered:
 - Deleting a stored version: [KB] <https://jfrog.com/help/r/distribution-how-to-delete-the-release-bundle-along-with-artifacts-from-the-release-bundle-repo-via-ui-or-jfrog-cli>,
   [J] RTFACT-18630, RTFACT-17545 and RTFACT-26968,
   <https://docs.jfrog.com/artifactory/docs/release-bundle-v1-tasks.md>
+- Archive flag: <https://docs.jfrog.com/artifactory/reference/deletereleasebundlev1version.md>,
+  <https://docs.jfrog.com/artifactory/reference/deleteallreleasebundlev1versions.md>,
+  [J] RTFACT-30465, and the sources in
+  [research 16](../16-enterprise-products.md#the-bundle-delete-archive-flag)
 - jfrog-client-go at `45c51cfca4f7`, which `jf` 2.131.0 pins: <https://github.com/jfrog/jfrog-client-go/tree/45c51cfca4f7/distribution/services>
 - Artifactory Edge: <https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md>
 - RFC 4880, OpenPGP: <https://www.rfc-editor.org/rfc/rfc4880>

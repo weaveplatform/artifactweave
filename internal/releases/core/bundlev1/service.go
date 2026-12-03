@@ -331,11 +331,14 @@ func (s Service) guardKept(ctx context.Context, name, version string) error {
 // its stored copy in Artifactory's release-bundles repository too
 // (decision 0023, "Sign and store"). Its artifacts stay in their
 // repositories and edges keep their copies. A version marked keep is
-// refused with ErrKept while retention is enabled. archive is accepted and
-// has no effect yet (RET-02 gives it one). It joins the transaction ctx
-// carries, so the bundle view's and retention's deletes take this path.
+// refused with ErrKept while retention is enabled. archive=true is refused
+// with kernel.ErrInvalid and deletes nothing (archiveRefusal). It joins the
+// transaction ctx carries, so the bundle view's and retention's deletes
+// take this path.
 func (s Service) Delete(ctx context.Context, name, version string, archive bool) error {
-	_ = archive
+	if archive {
+		return invalidf(archiveRefusal)
+	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
 		return s.deleteOne(ctx, name, version)
 	})
@@ -364,8 +367,11 @@ func (s Service) deleteOne(ctx context.Context, name, version string) error {
 // DeleteAll removes every version of name as Delete removes one, in one
 // transaction; kernel.ErrNotFound when name has no version, and ErrKept,
 // deleting none, when retention is enabled and one is marked keep.
+// archive=true is refused as Delete refuses it, deleting none.
 func (s Service) DeleteAll(ctx context.Context, name string, archive bool) error {
-	_ = archive
+	if archive {
+		return invalidf(archiveRefusal)
+	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
 		bs := s.Store.Bundles()
 		deleted := 0
