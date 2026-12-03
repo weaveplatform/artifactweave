@@ -57,6 +57,9 @@
 //     the export directory as ExportFile under a temporary name, renamed
 //     and recorded COMPLETED in one transaction; Status reads
 //     NOT_EXPORTED without a record; Delete removes the record and file.
+//     A version delete (Service.Delete and DeleteAll, which the view and
+//     retention use) takes the record with the row and removes the file
+//     once it commits (Service.ExportDir).
 //   - Importer: reads an archive (OpenArchive, bounded by ArchiveLimits)
 //     by plain file name from the import directory only, through os.Root
 //     so a link cannot lead out; every content is checked against its

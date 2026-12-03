@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"time"
 
@@ -42,6 +44,11 @@ type Service struct {
 	// Delete or DeleteAll, so without it the folder outlives the record
 	// and nothing can list or remove it again.
 	Items artifactsapi.BundleItems
+	// ExportDir is the export directory (Exporter.Dir). A deleted
+	// version's export record goes with its row; its archive is removed
+	// from here once the delete commits, so no archive outlives the record
+	// that names it. Empty leaves archives alone.
+	ExportDir string
 }
 
 // Content is what a create or update sets: everything but the name and
@@ -374,6 +381,13 @@ func (s Service) deleteOne(ctx context.Context, name, version string) error {
 	}
 	if err := s.Store.Bundles().Delete(ctx, name, version); err != nil {
 		return err //nolint:wrapcheck // a store sentinel
+	}
+	if s.ExportDir != "" {
+		// After the commit, not in the transaction: a delete that rolls
+		// back keeps a COMPLETED export whose archive must still be there.
+		// The file may never have been written, so its absence is fine.
+		file := filepath.Join(s.ExportDir, ExportFile(name, version))
+		s.Store.AfterCommit(ctx, func() { _ = os.Remove(file) })
 	}
 	return events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleDeleted, b, s.now()) //nolint:wrapcheck // Emit names the topic
 }

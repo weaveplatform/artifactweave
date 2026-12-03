@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
@@ -474,5 +476,21 @@ func testReleaseBundleExportImport(t *testing.T, backend string) {
 		if strings.HasPrefix(e.Name(), ".upload-") {
 			t.Fatalf("a spooled archive stayed: %s", e.Name())
 		}
+	}
+
+	// Deleting an exported version removes its export record and archive
+	// with it; another version's archive stays.
+	exported := func(version string) string {
+		return filepath.Join(src.cfg.DistributionExportDir(), bundlev1.ExportFile("app", version))
+	}
+	call(src, http.MethodDelete, bundlesRoute+"/app/2", "", http.StatusNoContent)
+	if _, err := os.Stat(exported("2")); !os.IsNotExist(err) {
+		t.Fatalf("the deleted version's archive stayed: %v", err)
+	}
+	if _, err := src.rt.Store.Bundles().Export(ctx, "app", "2"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("the deleted version's export record: %v", err)
+	}
+	if _, err := os.Stat(exported("3")); err != nil {
+		t.Fatalf("another version's archive went: %v", err)
 	}
 }

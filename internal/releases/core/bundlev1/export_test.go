@@ -392,3 +392,78 @@ func TestUnitExportImportDefaults(t *testing.T) {
 		t.Fatal("custom limits")
 	}
 }
+
+// TestUnitVersionDeleteRemovesExport: a version delete, through Delete,
+// the view's Delete or DeleteAll, takes the export record with the row and
+// removes the archive once it commits; a delete that rolls back keeps
+// both, and without an export directory the archive is left alone.
+func TestUnitVersionDeleteRemovesExport(t *testing.T) {
+	ctx := t.Context()
+	exported := func(t *testing.T) (Exporter, port.Store, string) {
+		t.Helper()
+		e, q, st, _ := exportFixture(t)
+		if err := e.Start(ctx, "app", "1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.Run(ctx, q.items[0]); err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(e.Dir, ExportFile("app", "1"))
+		if _, err := os.Stat(file); err != nil || exportStatus(t, e, "app", "1") != model.ExportCompleted {
+			t.Fatalf("not exported: %v", err)
+		}
+		return e, st, file
+	}
+	gone := func(t *testing.T, e Exporter, file string) {
+		t.Helper()
+		if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("the archive stayed: %v", err)
+		}
+		if got := exportStatus(t, e, "app", "1"); got != model.ExportNotExported {
+			t.Fatalf("the record stayed: %s", got)
+		}
+	}
+	t.Run("delete", func(t *testing.T) {
+		e, st, file := exported(t)
+		svc := Service{Store: st, ExportDir: e.Dir}
+		rollback := errors.New("rolled back")
+		if err := st.Tx(ctx, func(ctx context.Context) error {
+			if err := svc.Delete(ctx, "app", "1", false); err != nil {
+				return err
+			}
+			return rollback
+		}); !errors.Is(err, rollback) {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(file); err != nil || exportStatus(t, e, "app", "1") != model.ExportCompleted {
+			t.Fatalf("a rolled back delete lost the export: %v", err)
+		}
+		if err := svc.Delete(ctx, "app", "1", false); err != nil {
+			t.Fatal(err)
+		}
+		gone(t, e, file)
+	})
+	t.Run("view", func(t *testing.T) {
+		e, st, file := exported(t)
+		if err := (View{Store: st, ExportDir: e.Dir}).Delete(ctx, "app", "1"); err != nil {
+			t.Fatal(err)
+		}
+		gone(t, e, file)
+	})
+	t.Run("delete all", func(t *testing.T) {
+		e, st, file := exported(t)
+		if err := (Service{Store: st, ExportDir: e.Dir}).DeleteAll(ctx, "app", false); err != nil {
+			t.Fatal(err)
+		}
+		gone(t, e, file)
+	})
+	t.Run("no directory", func(t *testing.T) {
+		_, st, file := exported(t)
+		if err := (Service{Store: st}).Delete(ctx, "app", "1", false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(file); err != nil {
+			t.Fatalf("an archive was removed without the directory: %v", err)
+		}
+	})
+}

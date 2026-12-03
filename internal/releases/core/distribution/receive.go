@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -62,8 +63,13 @@ type Receiver struct {
 	// Transport, when set, carries each status entry back on the job's
 	// stream, in the transaction that records it.
 	Transport releasesapi.DistributionTransport
-	Now       func() time.Time
-	Log       *slog.Logger
+	// ExportArchive names a version's export archive (bundlev1's export
+	// directory and file name). A remote delete removes it once the
+	// version's record is gone, as every version delete does; nil leaves
+	// archives alone.
+	ExportArchive func(name, version string) string
+	Now           func() time.Time
+	Log           *slog.Logger
 }
 
 var _ releasesapi.DistributionApplier = (*Receiver)(nil)
@@ -608,6 +614,12 @@ func (r *Receiver) remove(ctx context.Context, b model.StagedBundle) error {
 	}
 	if err := r.Store.Bundles().Delete(ctx, b.Name, b.Version); err != nil {
 		return fmt.Errorf("remove release bundle %s/%s: %w", b.Name, b.Version, err)
+	}
+	if r.ExportArchive != nil {
+		// After the commit: a removal that rolls back keeps the export
+		// record, whose archive must still be there.
+		file := r.ExportArchive(b.Name, b.Version)
+		r.Store.AfterCommit(ctx, func() { _ = os.Remove(file) })
 	}
 	return r.finish(ctx, b.Origin, b.Stream, nil, &t)
 }
