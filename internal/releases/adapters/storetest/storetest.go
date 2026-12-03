@@ -13,10 +13,11 @@ type Factory func(t *testing.T) port.Store
 // Run runs the releases contract on stores from newStore, one subtest per
 // concern, each on a store of its own: Bundles, BundleRetention,
 // RetentionConfig, AuditPage, RetentionCandidates, BundleExports,
-// Distribution, and what an edge receives: Staging, StagedArtifacts and
-// Receipts.
+// Distribution, DistributionWindows and MaintenanceTokens, and what an edge
+// receives: Staging, StagedArtifacts and Receipts.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runBundles(t, newStore)
+	runMaintenance(t, newStore)
 	runReceive(t, newStore)
 }

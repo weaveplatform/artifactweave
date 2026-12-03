@@ -59,6 +59,20 @@
 //     a queued job In progress once its first entry is acknowledged, and
 //     a version read answers 404 once the version is gone; EdgeNodes lists
 //     the edges, this instance first when asked.
+//   - Distributor's dynamic distribution and maintenance (DIST-07):
+//     Dynamic selects the edges, draws the tracker id, creates and signs
+//     the version dynamic-<tracker>/1 [I] through CreateSigned and
+//     distributes it under that id, removing it again should the
+//     distribution fail to start. StuckDistributions lists the trackers
+//     with a job queued StuckAfter or longer with nothing acknowledged
+//     [I]. IssueToken issues a single-use, three-minute token for one
+//     action, storing only its SHA-256; Unlock (UNLOCK_STUCK) and StopAll
+//     (STOP_ALL) redeem it in the transaction that fails the stuck jobs
+//     with "Unlocked by maintenance" [I] or aborts every job that is not
+//     final, cancelling their streams, unless a dry run.
+//     RedistributeLastDays distributes to one edge each version
+//     distributed and completed somewhere in a window of up to seven UTC
+//     days [I].
 //   - Receiver's remote delete: a delete entry and complete stage a job
 //     that the ReceiveKind work item completes by removing the received
 //     version's files through BundleItems.Delete, keeping each one another
@@ -97,6 +111,7 @@
 //
 // P15: the system operations (RB-01), the destination Authoriser (RB-09,
 // #2091), the edge's receiver (DIST-03, #2095) and distribution with its
-// trackers, abort and status (DIST-05, #2099), and remote delete from
-// the edges (DIST-06, #2100).
+// trackers, abort and status (DIST-05, #2099), remote delete from the
+// edges (DIST-06, #2100), and dynamic distribution and the maintenance
+// operations (DIST-07, #2101).
 package distribution

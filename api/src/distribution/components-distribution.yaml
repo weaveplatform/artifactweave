@@ -159,7 +159,8 @@ components:
           description: Optional within this object. Number of distributions started.
           type: integer
         triggered:
-          description: Optional within this object. The versions redistributed, one entry each.
+          description: Optional within this object. The versions redistributed, one entry each, as
+            `<storing repository>/<name>/<version>`.
           items:
             type: string
           type: array

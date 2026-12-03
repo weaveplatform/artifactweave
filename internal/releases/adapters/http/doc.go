@@ -45,6 +45,13 @@
 //     tracker and the tracker-id read in the union of that object and
 //     DistributionProgress. A refusal answers its 400 or 404 with the
 //     reason; without the Distributor every one answers 501.
+//   - DistributionAPI's dynamic distribution and maintenance operations
+//     (maintenance.go), over the Distributor and an administrator's only:
+//     dynamic/distribute (202 with {"id"}, the sites and the generated name
+//     and version; 501 when the module cannot sign), the token issue, the
+//     execution of UNLOCK_STUCK or STOP_ALL with the token as a plain-text
+//     body (dryRun true by default, 202 with the action's report), the stuck
+//     list and distributeByLastDays (200 with the triggered versions).
 //   - DistributionAPI's security operations (security.go), over Security:
 //     the destination permissions, projections of the Access permissions'
 //     destination sections through access/api's DestinationPermissions,

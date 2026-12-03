@@ -632,7 +632,7 @@ type DistributeByLastDaysResult struct {
 	// TotalTriggered Optional within this object. Number of distributions started.
 	TotalTriggered *int `json:"totalTriggered,omitempty"`
 
-	// Triggered Optional within this object. The versions redistributed, one entry each.
+	// Triggered Optional within this object. The versions redistributed, one entry each, as `<storing repository>/<name>/<version>`.
 	Triggered *[]string `json:"triggered,omitempty"`
 }
 
