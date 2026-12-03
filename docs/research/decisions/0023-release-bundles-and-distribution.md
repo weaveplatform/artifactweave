@@ -464,7 +464,9 @@ is disabled keep marks are not enforced.
 storing behaviour: the `release-bundles` system repository, a format handler, and write
 restrictions under which only signing and distribution place content there. It also
 delivers the AQL `releases` and `release_artifacts` domains, which
-[0012](0012-search-and-aql.md) answers with 400 until then.
+[0012](0012-search-and-aql.md) answered with 400 until then and serves over the versions
+the Artifactory bundle view holds
+([#2090](https://github.com/weaveplatform/artifactweave/issues/2090)).
 
 **Archive flag.** `DELETE .../release_bundle/{name}/{version}` takes an `archive` query
 that JFrog describes only as "whether to archive instead of permanently delete"

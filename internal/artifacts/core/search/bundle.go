@@ -100,9 +100,14 @@ func (b BundleQuery) Files(ctx context.Context, text string) ([]aql.Hit, error) 
 // bundleForm refuses what a bundle query cannot be: another domain, an
 // action, a transitive search of remote upstreams or an include of another
 // domain's fields. Criteria that reach other domains only select items,
-// which stays allowed.
+// which stays allowed, except criteria on the release domains: a bundle's
+// query reads no release rows, so it keeps the parse error it had before
+// items queries reached them, checked first as Parse checked it.
 func bundleForm(q *aql.Query) error {
 	switch {
+	case q.ReachesReleases():
+		err := q.ReleasePathError()
+		return invalid(AQLMessage(err), err)
 	case q.Domain != aql.DomainItems:
 		return invalid(fmt.Sprintf("release bundle queries must be items.find queries, not %s.find", q.Domain), nil)
 	case q.Action != aql.Find:

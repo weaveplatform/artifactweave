@@ -100,6 +100,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/retention"
 	retentionhttp "github.com/weaveplatform/artifactweave/internal/retention/adapters/http"
 )
@@ -248,6 +249,11 @@ type RouterConfig struct {
 	// release bundle operations. Nil, as in a router built for routing
 	// alone, leaves every one of them answering 501.
 	Releases *releases.Module
+	// ReleaseBundles reads the release bundle versions the AQL releases and
+	// release_artifacts domains answer over: the artifacts module's
+	// Deps.Releases. Nil reads them through Releases when it is set, and
+	// without either the domains answer 400, as before they were served.
+	ReleaseBundles releasesapi.BundleReader
 	// PeerRemote is the signed peer client pairing calls other instances
 	// through (decision 0021); nil refuses a redeem or an unpair with 500.
 	PeerRemote pairing.Remote
@@ -666,6 +672,7 @@ func artifactsDeps(cfg RouterConfig) artifactshttp.Deps {
 		Mirrors:                     cfg.Mirrors,
 		BlobLocation:                cfg.BlobLocation,
 		AQL:                         cfg.AQL,
+		Releases:                    releaseBundles(cfg),
 		Search:                      cfg.Search,
 		AllowDuplicateBuildEntries:  cfg.AllowDuplicateBuildEntries,
 		FolderDownloadMaxConcurrent: cfg.FolderDownloadMaxConcurrent,
@@ -674,6 +681,20 @@ func artifactsDeps(cfg RouterConfig) artifactshttp.Deps {
 		NPMMaxPublishSize:           cfg.NPMMaxPublishSize,
 		VirtualCache:                cfg.VirtualCache,
 	}
+}
+
+// releaseBundles is the AQL release domains' reader: cfg.ReleaseBundles, or
+// the releases module's when a router is assembled with the module alone,
+// as runtime assembly reads the same store. A nil reader must not become a
+// non-nil interface, so it is returned untyped.
+func releaseBundles(cfg RouterConfig) releasesapi.BundleReader {
+	switch {
+	case cfg.ReleaseBundles != nil:
+		return cfg.ReleaseBundles
+	case cfg.Releases != nil:
+		return cfg.Releases.Bundles()
+	}
+	return nil
 }
 
 // newArtifactoryAPI returns the artifacts partial over cfg, whose item kit

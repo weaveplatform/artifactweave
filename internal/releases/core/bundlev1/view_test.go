@@ -360,6 +360,49 @@ func TestUnitViewFailures(t *testing.T) {
 	}
 }
 
+// Window pages the view from both sides, newest first, skipping OPEN
+// versions while counting them in the store offsets it returns; the last
+// window reports no more. A zero limit reads the default window, and the
+// store's and the work queue's failures come back.
+func TestUnitViewWindow(t *testing.T) {
+	v, _, st := viewFixture(t)
+	ctx := t.Context()
+	var got []string
+	offset, windows := 0, 0
+	for more := true; more; windows++ {
+		var page []ViewEntry
+		var err error
+		page, offset, more, err = v.Window(ctx, offset, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, versions(page)...)
+	}
+	want := []string{
+		"edge/1 COMPLETE", "app/r1 COMPLETE", "lib/1 IN_PROGRESS", "app/5 IN_PROGRESS",
+		"app/3 IN_PROGRESS", "app/2 FAILED", "app/1 COMPLETE",
+	}
+	if !slices.Equal(got, want) || windows != 4 || offset != 8 {
+		t.Fatalf("windows %d to offset %d: %v", windows, offset, got)
+	}
+	all, next, more, err := v.Window(ctx, 0, 0)
+	if err != nil || len(all) != 7 || next != 8 || more {
+		t.Fatalf("default window: %v, %d, %v, %v", versions(all), next, more, err)
+	}
+	// Exactly the last visible version ends the listing.
+	last, next, more, err := v.Window(ctx, 7, 1)
+	if err != nil || !slices.Equal(versions(last), []string{"app/1 COMPLETE"}) || next != 8 || more {
+		t.Fatalf("last window: %v, %d, %v, %v", versions(last), next, more, err)
+	}
+	boom := errors.New("boom")
+	if _, _, _, err := (View{Store: failingStore{st, boom}}).Window(ctx, 0, 2); !errors.Is(err, boom) {
+		t.Fatalf("a failing list: %v", err)
+	}
+	if _, _, _, err := (View{Store: st, Work: fakeWork{err: boom}}).Window(ctx, 0, 3); !errors.Is(err, boom) {
+		t.Fatalf("a failing work queue: %v", err)
+	}
+}
+
 // A version of an origin the view does not know is not part of it.
 func TestUnitViewUnknownOrigin(t *testing.T) {
 	if visible(model.ReleaseBundle{State: model.BundleStored}) {
