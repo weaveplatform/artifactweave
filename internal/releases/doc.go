@@ -38,6 +38,10 @@
 //     (core/bundlev1's Storer), registered on the runtime's queue.
 //   - ScheduleHandlers: the bundle retention run, which app merges into the
 //     shared scheduler's handlers at start.
+//   - BundlesOf and Bundles: the releasesapi.BundleReader of the versions
+//     the Artifactory bundle view holds, over a store alone, which app gives
+//     the artifacts module for the AQL release domains before this module
+//     exists.
 //
 // The module's layers are its subpackages: api, core/bundlev1, core/retention,
 // core/distribution and core/signing (P15), core/bundlev2 and core/lifecycle
@@ -69,7 +73,7 @@
 // and verification (KEY-03), their propagation to the edges through
 // federation/api's DistributionPeers and TrustedKeyPush (KEY-04), bundle
 // retention v1 (RET-01), the Artifactory bundle view (RB-06), signing and
-// storing versions (RB-05) and an edge's receipt of distributed versions
-// (DIST-03). Distribution from the source is implemented by later P15
+// storing versions (RB-05), an edge's receipt of distributed versions
+// (DIST-03) and the reader of the AQL release domains (RB-08). Distribution from the source is implemented by later P15
 // tickets; release bundles v2 and lifecycle by P24.
 package releases

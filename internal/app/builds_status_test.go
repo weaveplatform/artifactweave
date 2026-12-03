@@ -221,6 +221,15 @@ func aqlStatusRows() []statusCase {
 		{aqlOp, path, "admin", `item.infos.find()`, 400},
 		{aqlOp, path, "admin", `items.find({"name":"` + strings.Repeat("a", 6000) + `"})`, 400},
 		{aqlOp, path, "anonymous", `items.find({},{})`, 403},
+		// The release domains (#2090) are an administrator's.
+		{aqlOp, path, "admin", `releases.find({"name":"st-none"})`, 200},
+		{aqlOp, path, "admin", `release_artifacts.find().include("path","item.name")`, 200},
+		{aqlOp, path, "admin", `releases.find({"nosuch":"a"})`, 400},
+		{aqlOp, path, "user", `releases.find()`, 403},
+		{aqlOp, path, "user", `release_artifacts.find()`, 403},
+		{aqlOp, path, "anonymous", `releases.find()`, 403},
+		{aqlOp, path, "admin", `items.find({"release_artifact.release.name":"st-none"})`, 200},
+		{aqlOp, path, "user", `items.find({"release_artifact.release.name":"st-none"})`, 403},
 	}
 }
 

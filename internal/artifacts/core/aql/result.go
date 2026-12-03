@@ -34,6 +34,7 @@ type Row struct {
 	fields                    []Field
 	hit                       Hit
 	build                     *BuildHit
+	found                     *row // a releases or release_artifacts row
 	shouldIncludeVirtualRepos bool
 	shouldIncludeProperties   bool
 	keys                      []string
@@ -113,8 +114,12 @@ func (r Row) MarshalJSON() ([]byte, error) {
 // Artifactory leaves out null fields; numbers are always present. An item
 // without a statistics record renders no "stats".
 func (r Row) write(b *bytes.Buffer) {
-	if r.build != nil {
+	switch {
+	case r.build != nil:
 		r.writeBuild(b)
+		return
+	case r.found != nil:
+		r.writeFound(b, r.found)
 		return
 	}
 	it := r.hit.Item
@@ -187,13 +192,14 @@ func (r Row) write(b *bytes.Buffer) {
 }
 
 // writeBuild renders a run's fields as "build.<field>", or a promotion's
-// as "build.promotion.<field>" (Artifactory's AqlRestResult names). Empty
-// texts and missing times are left out, as for items.
-func (r Row) writeBuild(b *bytes.Buffer) {
-	found, prefix := hitRow(r.build), "build."
-	if found.rel == relPromotion {
-		prefix = "build.promotion."
-	}
+// as "build.promotion.<field>" (Artifactory's AqlRestResult names), as
+// writeFound renders them.
+func (r Row) writeBuild(b *bytes.Buffer) { r.writeFound(b, hitRow(r.build)) }
+
+// writeFound renders the found row of a domain other than items under its
+// domain's names (renderKey). Empty texts and missing times are left out,
+// as for items.
+func (r Row) writeFound(b *bytes.Buffer, found *row) {
 	b.WriteByte('{')
 	first := true
 	put := func(key string, v any) {
@@ -207,7 +213,7 @@ func (r Row) writeBuild(b *bytes.Buffer) {
 	}
 	for _, f := range r.fields {
 		if v, ok := relValue(found, string(f)); ok {
-			put(prefix+string(f), v)
+			put(renderKey(found.rel, string(f)), v)
 		}
 	}
 	for _, p := range r.related.parts() {
@@ -253,7 +259,7 @@ func (rr *relRow) render() (obj []byte, data bool) {
 	}
 	for _, f := range rr.node.fields {
 		if v, ok := relValue(rr.r, f); ok {
-			put(relFieldPrefixes[rr.node.rel]+f, v)
+			put(renderKey(rr.node.rel, f), v)
 		}
 	}
 	for _, p := range rr.parts() {

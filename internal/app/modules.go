@@ -127,6 +127,9 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		// package, where NIM's upload preparation lives; app may.
 		PrepareNIMModelUpload: nimmodelhttp.PrepareUpload,
 		EdgeRole:              cfg.Distribution.EdgeRole,
+		// The releases module is built after this one, so the AQL release
+		// domains read its store through the store-only reader.
+		Releases: releases.BundlesOf(d.store),
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("artifacts: %w", err)

@@ -127,6 +127,10 @@ func (m *Module) receiver() *distribution.Receiver {
 	return r
 }
 
+// Bundles returns BundlesOf over the module's store, for a router assembled
+// with the module but without the artifacts module's reader.
+func (m *Module) Bundles() releasesapi.BundleReader { return BundlesOf(m.deps.Store) }
+
 // API returns the module's published contracts.
 func (m *Module) API() releasesapi.API { return m.api }
 
