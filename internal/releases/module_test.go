@@ -3,6 +3,7 @@ package releases
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
@@ -334,6 +335,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 		}
 	}
 	deps.Blobs, deps.ExportDir, deps.ImportDir, deps.Work = blobs, t.TempDir(), t.TempDir(), newQueue()
+	deps.BundleQueries = noQueries{}
 	if m, err = New(deps); err != nil {
 		t.Fatal(err)
 	}
@@ -341,6 +343,15 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	if d.Exports == nil || d.Exports.Dir != deps.ExportDir || d.Imports == nil || v.Imports == nil ||
 		v.Imports.Dir != deps.ImportDir || v.Imports.Applier == nil {
 		t.Fatalf("served %+v %+v", d.Exports, v.Imports)
+	}
+	// Every version delete removes the export archive: the version service
+	// (which the Distribution deletes and a remote delete's on_success
+	// removal use), the view, retention and the edge's remote delete.
+	r, _ := m.API().Distribution.(*distribution.Receiver)
+	if d.Bundles == nil || d.Bundles.ExportDir != deps.ExportDir || v.View == nil || v.View.ExportDir != deps.ExportDir ||
+		v.Retention == nil || v.Retention.ExportDir != deps.ExportDir || r == nil || r.ExportArchive == nil ||
+		r.ExportArchive("app", "1") != filepath.Join(deps.ExportDir, "app-1.zip") {
+		t.Fatal("a version delete path does not remove export archives")
 	}
 	if err := m.RegisterWork(deps.Work); err != nil {
 		t.Fatal(err)
