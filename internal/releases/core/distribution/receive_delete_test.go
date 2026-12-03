@@ -3,6 +3,8 @@ package distribution
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -231,4 +233,30 @@ func TestUnitReceiveDeleteRefusals(t *testing.T) {
 			t.Fatal("an aborted delete removed a file")
 		}
 	})
+}
+
+// A remote delete removes the received version's export archive once the
+// version's record is gone, as every version delete does; another
+// version's archive stays.
+func TestUnitReceiveDeleteRemovesTheExportArchive(t *testing.T) {
+	g := newRig(t, "libs")
+	dir := t.TempDir()
+	g.r.ExportArchive = func(name, version string) string { return filepath.Join(dir, name+"-"+version+".zip") }
+	g.hold(t, "app", "1.0", model.BundleReceived, "libs/a.bin")
+	g.hold(t, "app", "2.0", model.BundleReceived, "libs/b.bin")
+	for _, v := range []string{"1.0", "2.0"} {
+		if err := os.WriteFile(filepath.Join(dir, "app-"+v+".zip"), []byte("zip"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g.sendDelete(t, "app", "1.0")
+	if n := g.run(t, false); n != 1 {
+		t.Fatalf("ran %d completions", n)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "app-1.0.zip")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the removed version's archive stayed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "app-2.0.zip")); err != nil {
+		t.Fatalf("another version's archive went: %v", err)
+	}
 }

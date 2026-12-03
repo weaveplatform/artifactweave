@@ -49,6 +49,10 @@ type Service struct {
 	// version delete does (bundlev1.RemoveStored). Without it the folder
 	// stays.
 	Items artifactsapi.BundleItems
+	// ExportDir is the export directory a deleted version's archive is
+	// removed from, as every version delete removes it
+	// (bundlev1.Service.ExportDir).
+	ExportDir string
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 }
@@ -360,7 +364,7 @@ func (s Service) deleteOne(ctx context.Context, r Ref, by string, fence func(con
 		if err != nil {
 			return err //nolint:wrapcheck // a store sentinel
 		}
-		versions := bundlev1.Service{Store: s.Store, Now: s.Now}
+		versions := bundlev1.Service{Store: s.Store, Now: s.Now, ExportDir: s.ExportDir}
 		// Set only when present: a nil pointer in the interface field would
 		// pass the service's nil check and fail on first use.
 		if s.Items != nil {

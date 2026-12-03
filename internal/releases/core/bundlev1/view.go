@@ -53,6 +53,9 @@ type View struct {
 	// Items removes a deleted source version's folder from its storing
 	// repository.
 	Items artifactsapi.BundleItems
+	// ExportDir is the export directory a deleted version's archive is
+	// removed from (Service.ExportDir).
+	ExportDir string
 }
 
 // visible reports whether b is part of the view. An OPEN source version
@@ -205,7 +208,7 @@ func (v View) Delete(ctx context.Context, name, version string) error {
 		if b.Origin != model.BundleSource || !visible(b) {
 			return fmt.Errorf("source release bundle %s/%s: %w", name, version, kernel.ErrNotFound)
 		}
-		return Service{Store: v.Store, Items: v.Items}.Delete(ctx, name, version, false)
+		return Service{Store: v.Store, Items: v.Items, ExportDir: v.ExportDir}.Delete(ctx, name, version, false)
 	})
 }
 

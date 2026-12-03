@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"path/filepath"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -166,6 +167,11 @@ func (m *Module) receiver() *distribution.Receiver {
 	if m.deps.TrustedKeys != nil {
 		r.Keys = m.deps.TrustedKeys
 	}
+	if dir := m.deps.ExportDir; dir != "" {
+		r.ExportArchive = func(name, version string) string {
+			return filepath.Join(dir, bundlev1.ExportFile(name, version))
+		}
+	}
 	return r
 }
 
@@ -196,7 +202,9 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 	dist.Exports, dist.Imports = m.exporter(), m.importer()
 	view := &releaseshttp.ReleaseBundlesAPI{Retention: m.retention(), Imports: m.importer()}
 	if m.deps.BundleItems != nil {
-		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
+		view.View = &bundlev1.View{
+			Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems, ExportDir: m.deps.ExportDir,
+		}
 	}
 	return dist, view
 }
@@ -228,7 +236,7 @@ func (m *Module) importer() *bundlev1.Importer {
 // retention is the bundle retention service, which removes a deleted
 // version's stored folder when the module holds BundleItems.
 func (m *Module) retention() *retention.Service {
-	svc := &retention.Service{Store: m.deps.Store}
+	svc := &retention.Service{Store: m.deps.Store, ExportDir: m.deps.ExportDir}
 	// Set only when present: a nil pointer in the interface field would
 	// pass the service's nil check and fail on first use.
 	if m.deps.BundleItems != nil {
@@ -258,7 +266,7 @@ func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 // keys, the repositories and the queue, and to remove a deleted version's
 // stored folder when it holds BundleItems.
 func (m *Module) bundles() *bundlev1.Service {
-	svc := &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries}
+	svc := &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries, ExportDir: m.deps.ExportDir}
 	// Each is set only when present: a nil pointer in an interface field
 	// would pass CanSign and fail on first use.
 	if m.deps.BundleKeys != nil {
