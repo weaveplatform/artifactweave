@@ -760,6 +760,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version does not exist, or the caller may not read it.
       summary: List distribution statuses of a version
       tags:
       - release-bundles
@@ -781,14 +787,21 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DistributionProgress'
-          description: The tracker and its per-edge progress.
+                $ref: '#/components/schemas/DistributionTrackerStatus'
+          description: The tracker and its per-edge progress, in both the older status object's fields (`sites[]`)
+            and DistributionProgress's (`edge_nodes[]`).
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version or the tracker does not exist, or the caller may not read it.
       summary: Get a distribution tracker
       tags:
       - release-bundles

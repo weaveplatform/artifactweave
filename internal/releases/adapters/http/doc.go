@@ -37,6 +37,14 @@
 //     administrator's.
 //     Answers are built from a key's alias, public half and flags, never
 //     its private half or passphrase.
+//   - DistributionAPI's distribution operations (distribute.go), over
+//     core/distribution's Distributor: distribute (a dry run 200 with the
+//     selected sites, otherwise 202 with {"id"} and the sites), abort (202
+//     with the edges signalled, 204 when nothing was active), edge_nodes,
+//     the three list reads in the older DistributionStatus object per
+//     tracker and the tracker-id read in the union of that object and
+//     DistributionProgress. A refusal answers its 400 or 404 with the
+//     reason; without the Distributor every one answers 501.
 //   - DistributionAPI's security operations (security.go), over Security:
 //     the destination permissions, projections of the Access permissions'
 //     destination sections through access/api's DestinationPermissions,
@@ -95,6 +103,7 @@
 // versions (RB-03), the Distribution permissions and tokens (RB-09,
 // #2091), the signing key operations (KEY-03), bundle retention v1
 // (RET-01, #2092), the Artifactory bundle view (RB-06, #2089), signing
-// (RB-05) and key propagation (KEY-04, #2096). Distribution is implemented by
-// later P15 tickets, and the lifecycle API by P24.
+// (RB-05), key propagation (KEY-04, #2096) and distribution with its
+// trackers (DIST-05, #2099). Deletion from edges is DIST-06's, and the
+// lifecycle API P24's.
 package releaseshttp

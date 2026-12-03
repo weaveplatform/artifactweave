@@ -64,7 +64,7 @@
 // a forgotten stream's outbox records deleted (#2137) and an abort's
 // withdrawal of unacknowledged entries (#2144).
 // Releases' distribution (DIST-05) opens and fills the jobs and supplies
-// the StatusSink; until then a status entry is logged and skipped. A
+// the StatusSink; without a sink a status entry is logged and skipped. A
 // stream is pushed: an edge cannot pull a job whose first entry it has not
 // received, since it does not know the stream exists.
 //

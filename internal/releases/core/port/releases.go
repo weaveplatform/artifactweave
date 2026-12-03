@@ -115,20 +115,25 @@ type BundleStore interface {
 // DistributionStore persists distribution trackers and their per-target
 // jobs.
 type DistributionStore interface {
-	// CreateTracker stores t with its jobs and returns it with its assigned
-	// ID; the jobs' TrackerID is set to it. kernel.ErrConflict when two jobs
-	// name the same peer.
+	// CreateTracker stores t with its jobs and returns it with its ID (t.ID
+	// when set, else one the store assigns) and its FriendlyID, one more
+	// than the highest of its version's trackers; the jobs' TrackerID is set
+	// to the ID. kernel.ErrConflict when two jobs name the same peer or the
+	// ID is taken.
 	CreateTracker(
 		ctx context.Context, t model.DistributionTracker, jobs []model.DistributionJob,
 	) (model.DistributionTracker, error)
 	// Tracker returns the tracker with id.
 	Tracker(ctx context.Context, id int64) (model.DistributionTracker, error)
-	// UpdateTracker replaces a tracker.
+	// UpdateTracker replaces a tracker; its FriendlyID is kept.
 	UpdateTracker(ctx context.Context, t model.DistributionTracker) error
-	// Trackers returns a bundle version's trackers newest first. An empty
-	// version selects every version of name, and an empty name every
-	// bundle.
+	// Trackers returns a bundle version's trackers newest first, by Created
+	// and then by FriendlyID and ID. An empty version selects every version
+	// of name, and an empty name every bundle.
 	Trackers(ctx context.Context, name, version string) ([]model.DistributionTracker, error)
+	// JobByStream returns the job whose Stream is stream;
+	// kernel.ErrNotFound when none is.
+	JobByStream(ctx context.Context, stream string) (model.DistributionJob, error)
 	// PutJob creates or replaces the job (j.TrackerID, j.PeerInstanceID);
 	// kernel.ErrNotFound when the tracker does not exist.
 	PutJob(ctx context.Context, j model.DistributionJob) error

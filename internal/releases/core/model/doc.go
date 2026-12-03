@@ -25,9 +25,10 @@
 //   - BundleRetentionConfig (its tags the configuration's wire names),
 //     RetentionRule, RetentionCandidate, BundleRetentionAudit and
 //     BundleOperation.
-//   - DistributionTracker with TrackerKind, DistributionJob, JobStatus with
-//     TrackerStatus, and DistributionTarget and DistributionRule with
-//     Matches and SelectTargets.
+//   - DistributionTracker with TrackerKind, DistributionJob with Wire,
+//     JobStatus with Final and TrackerStatus, DistributionPriority with
+//     Or, Level and PriorityOfLevel, and DistributionTarget and
+//     DistributionRule with Matches, SelectTargets and TargetPriority.
 //   - What an edge receives (receive.go): StagedBundle and StagedArtifact,
 //     a job's staging, and BundleReceipt, its outcome, with ImportStatus
 //     (research 17 §5's four values, with Valid).
@@ -37,9 +38,10 @@
 //   - Signing freezes a bundle version: only an OPEN bundle is Editable.
 //   - Job statuses are Distribution's display strings, as jfrog-client-go
 //     and the archived REST examples show them (research 17), except
-//     Aborted, artifactweave's own, which no published example shows.
-//   - A rule's empty fields match every target, and its site name takes '*'
-//     wildcards, as JFrog's rules do.
+//     Aborted, artifactweave's own, which Wire sends as Failed with
+//     GeneralAborted, so it never reaches the wire.
+//   - A rule's omitted fields and '*' match every target, and its site name
+//     takes '*' wildcards, as JFrog's rules do.
 //
 // # References
 //
@@ -70,11 +72,15 @@
 // patterns and ReleaseBundle's manifest, distributor, archive and source
 // fields; RET-01 gave the retention configuration its wire names and added
 // the rules and candidates; DIST-03 (#2095) added the receive values.
+// DIST-05 (#2099) typed the priority, made '*' match any value of every rule
+// field, and gave TrackerStatus decision 0023's order with In queue and the
+// aborted job's wire mapping.
 //
 // # Testing
 //
 //   - distribution_test.go: TestUnitDistribution (Editable, rule matching
-//     and target selection, and tracker status from its jobs).
+//     and target selection, priorities, tracker status from its jobs and
+//     the wire mapping).
 //
 // The metadata store's Bundles, BundleRetention, BundleExports and
 // Distribution contract subtests store and read these values on its

@@ -67,7 +67,11 @@
 // bytewise collation of the audit's sort columns; Candidates ranks versions
 // per bundle name with ROW_NUMBER (RET-01). Migration 0003, reserved for
 // DIST-03 (#2095) and landed after 0005, adds the receive store's staging
-// and receipt tables (receive.go).
+// and receipt tables (receive.go). Migration 0004, reserved for DIST-05
+// (#2099) and landed after 0005, adds a tracker's friendly id, base
+// priority and finish time and a job's site name, stream, counters, file
+// errors and files in progress, renames the job's error to general_error,
+// and indexes jobs by stream; trackers list newest first by created_at.
 //
 // # Testing
 //

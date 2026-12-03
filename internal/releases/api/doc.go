@@ -18,7 +18,8 @@
 //   - Distribution (distribution.go): DistributionApplier, the edge's side
 //     of a distribution stream, which the peer engine's applier calls;
 //     DistributionTransport, the source's side (bound by DIST-04);
-//     StatusSink; the stream's Entry with its types and payloads
+//     StatusSink, which API.StatusSink fills with the source's
+//     distribution (DIST-05); the stream's Entry with its types and payloads
 //     (ManifestEntry, ArtifactEntry, CompleteEntry, AbortEntry,
 //     StatusEntry), NewEntry and Decode; the job statuses and general
 //     error texts the edge reports.
@@ -52,6 +53,7 @@
 //
 // P15: the API struct (RB-01); the distribution stream's contracts and
 // Distribution, an edge's receiver (DIST-03, #2095); BundleReader (RB-08,
-// #2090). Other contracts are
+// #2090); StatusSink, the source's distribution (DIST-05, #2099). Other
+// contracts are
 // implemented by later P15 tickets and P24.
 package api

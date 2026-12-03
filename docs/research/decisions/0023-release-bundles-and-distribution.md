@@ -376,6 +376,48 @@ before it acknowledged them), or that is no longer a distribution peer, fails it
 Streams are pushed; an edge that pulls from its source does not learn of a job before its
 first entry.
 
+**Distribution as built (DIST-05).** `internal/releases/core/distribution`'s
+`Distributor` serves distribute, abort, `edge_nodes` and the four status reads. A version
+distributes once it is `SIGNED` or `STORED` and was created here; otherwise the answer is
+400 (`Release bundle {name}/{version} is not signed` or `... was received from another
+instance`), and an unknown version 404 (`Release bundle {name}/{version} does not exist`)
+**[I]**. Rules select from the peers paired for distribution that report the edge role, so
+a peer that stopped reporting it is not selected **[I]**; `*` or an omitted field matches
+any site, city or country code. No selected edge answers 400 `The distribution rules select
+no edge`, and an unknown priority 400 `Priority "{value}" is not low, medium or high`
+**[I]**. A dry run answers 200 with the sites and writes nothing. Otherwise one transaction
+writes the tracker with one `In queue` job per edge, at the first matching rule's priority
+over the request's (`medium` by default), opens the edges' streams high priority first and
+appends the manifest, each artifact and `complete`; the answer is 202 with `{"id"}` and the
+sites. Tracker ids are drawn at random as positive 63-bit numbers, redrawn while taken,
+because the stream name `distribution:<tracker>:<edge>` must not repeat across the sources
+an edge serves (see DIST-04 above): two sources counting from 1 would collide on their
+first job. `distribution_friendly_id` numbers a version's trackers from 1 **[I]**.
+
+A queued job reads `In progress` once the edge acknowledges its manifest, with
+`distributed_files` the artifacts acknowledged after it and `files_in_progress` those sent
+but not acknowledged; the edge's status entry then records `Completed` or `Failed` with its
+counters and errors, once per job, and a word the edge sends that is not a status records
+`Failed` naming it **[I]**. The tracker's status follows the order of "Tracker status"
+above, and its `finish_time` is set when every job is final; while it runs, `duration` is
+measured to the read **[I]**. Abort cancels every queued or running job of the version
+(`DistributionTransport.Cancel`) and records it aborted, read as `Failed` with
+`Distribution aborted`; 202 names the edges signalled, 204 means nothing was active, and an
+edge's later report does not change an aborted job. Cancel appends the abort after what the
+stream already holds, so an edge that had received nothing still receives and places the
+whole job before the abort reaches it; the source's tracker keeps the abort.
+
+Distribute and abort are an administrator's, or need a destination permission that covers
+every selected edge; a caller whose permissions cover no edge is refused 403 before the
+version is read. The status reads and `edge_nodes` need a signed-in caller. An
+administrator reads every tracker; anyone else reads only the trackers they started, and a
+by-version list or tracker read of anything else answers 404, so `jf ds rbd --sync` works
+for the distributor without disclosing other trackers **[I]**. `created_by` is the
+version's creator and `distributed_by` the distributor. `edge_nodes` lists this instance
+first, as `artifactory`, when `include_source_artifactory` is set **[I]**. Unknown trackers
+answer 404 `Distribution tracker {id} of release bundle {name}/{version} does not exist`
+**[I]**.
+
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are
 specified for parity and answer 501 in the Distribution envelope. P24

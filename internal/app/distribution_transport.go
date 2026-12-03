@@ -96,3 +96,13 @@ func (b *boundTransport) Close(ctx context.Context, stream string) error {
 	}
 	return t.Close(ctx, stream) //nolint:wrapcheck // the transport names the stream
 }
+
+// distributionSink is the sink federation hands edges' status entries to:
+// the test seam's when a test instance passes one, else the releases
+// module's distribution, nil when the module has none.
+func distributionSink(opts RuntimeOptions, mods modules) releasesapi.StatusSink {
+	if opts.DistributionSink != nil {
+		return opts.DistributionSink
+	}
+	return mods.releases.API().StatusSink
+}

@@ -29,6 +29,9 @@ type DistributionAPI struct {
 	Bundles *bundlev1.Service
 	// Keys serves the bundle signing keys (keys/pgp).
 	Keys *bundlesigning.Keys
+	// Distributor serves distribution to edges: distribute, abort, the
+	// edge list and the tracker status reads.
+	Distributor *distribution.Distributor
 }
 
 func (s DistributionAPI) system() (distribution.System, error) {

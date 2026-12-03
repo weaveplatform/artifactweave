@@ -8,4 +8,8 @@ type API struct {
 	// receiving needs (the artifacts module's BundleItems and Repositories,
 	// and the work queue).
 	Distribution DistributionApplier
+	// StatusSink records the status entries edges return on the source
+	// (DIST-05), for DIST-04's stream kind; nil when the module was built
+	// without a DistributionTransport or DistributionPeers.
+	StatusSink StatusSink
 }

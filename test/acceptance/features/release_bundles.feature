@@ -148,3 +148,31 @@ Feature: Release bundle v1 versions
     Then the response status is 200
     And the response header "X-Checksum-Sha256" is the kept value "digest"
     And within 30 seconds the body of GET "/distribution/api/v1/release_bundle/app/2.0" as admin contains "STORED"
+
+  # jf ds rbd posts .../distribution/{name}/{version} (DIST-05). An
+  # instance without a paired edge selects none: the dry run and the real
+  # run are refused with 400 and the reason, and no tracker is written, so
+  # the version's tracker list is empty and a tracker read answers 404.
+  # The edges, from this instance alone, read 200.
+  Scenario: jf ds rbd without a paired edge is refused
+    Given I upload a generated GPG signing key "rb-key" locked with passphrase "rb-acc-pass" as admin
+    When I run jf "ds rbc app 3.0 rb-local/app/*.jar --sign --passphrase rb-acc-pass --url {platform}/distribution/ --user admin --password {password}"
+    Then the command succeeds
+    When I run jf "ds rbd app 3.0 --site * --dry-run --url {platform}/distribution/ --user admin --password {password}"
+    Then the command fails
+    And the output contains "The distribution rules select no edge"
+    And the server answered no request with 500 since the last command
+    When I run jf "ds rbd app 3.0 --site * --sync --max-wait-minutes 1 --url {platform}/distribution/ --user admin --password {password}"
+    Then the command fails
+    And the output contains "The distribution rules select no edge"
+    And the server answered no request with 500 since the last command
+    When I GET "/distribution/api/v1/release_bundle/app/3.0/distribution" as admin
+    Then the response status is 200
+    And the response body contains "[]"
+    When I GET "/distribution/api/v1/release_bundle/app/3.0/distribution/1" as admin
+    Then the response status is 404
+    And the response body contains "Distribution tracker 1 of release bundle app/3.0 does not exist"
+    When I GET "/distribution/api/v1/distribution/edge_nodes?include_source_artifactory=true" as admin
+    Then the response status is 200
+    And the JSON field "edge_nodes" has 1 entries
+    And the JSON field "edge_nodes.0.type" equals "artifactory"

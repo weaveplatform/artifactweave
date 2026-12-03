@@ -140,6 +140,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DistributionResponse'
           description: Distribution started; poll the tracker named by `id`.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version is not signed, a priority is not low, medium or high, or the rules select no edge.
         '401':
           content:
             application/json:
@@ -152,6 +158,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller has no destination permission covering one of the selected edges.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -193,6 +205,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission this operation needs. Distribution administration needs an administrator; distributing and deleting need a destination permission covering every selected edge.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -1596,6 +1614,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version does not exist, or the caller may not read it.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -1621,14 +1645,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DistributionProgress'
-          description: The tracker and its per-edge progress.
+                $ref: '#/components/schemas/DistributionTrackerStatus'
+          description: The tracker and its per-edge progress, in both the older status object's fields (`sites[]`) and DistributionProgress's (`edge_nodes[]`).
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version or the tracker does not exist, or the caller may not read it.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -3194,6 +3224,23 @@ components:
           type: array
           uniqueItems: true
       type: object
+    DistributionEdgeNodeStatus:
+      description: Progress toward one edge.
+      properties:
+        name:
+          description: Optional within this object. Name of the edge peer.
+          type: string
+        priority:
+          allOf:
+            - $ref: '#/components/schemas/DistributionPriorityLevel'
+          description: Optional within this object. Priority in force for this edge.
+        service_id:
+          description: Optional within this object. Service id of the edge peer.
+          type: string
+        status:
+          description: Optional within this object. Status of the transfer to this edge, for example In progress, Completed or Failed.
+          type: string
+      type: object
     DistributionPriorityLevel:
       default: medium
       description: 'Scheduling priority of a distribution: high work is sent before medium and medium before low. Defaults to medium.'
@@ -3263,22 +3310,7 @@ components:
         edge_nodes:
           description: Optional within this object. One entry per target edge.
           items:
-            description: Progress toward one edge.
-            properties:
-              name:
-                description: Optional within this object. Name of the edge peer.
-                type: string
-              priority:
-                allOf:
-                  - $ref: '#/components/schemas/DistributionPriorityLevel'
-                description: Optional within this object. Priority in force for this edge.
-              service_id:
-                description: Optional within this object. Service id of the edge peer.
-                type: string
-              status:
-                description: Optional within this object. Status of the transfer to this edge, for example In progress, Completed or Failed.
-                type: string
-            type: object
+            $ref: '#/components/schemas/DistributionEdgeNodeStatus'
           type: array
         priority:
           allOf:
@@ -3309,6 +3341,10 @@ components:
           default: false
           description: Optional within this object. When true the response lists the selected edges and nothing is sent. Defaults to false.
           type: boolean
+        priority:
+          allOf:
+            - $ref: '#/components/schemas/DistributionPriorityLevel'
+          description: Optional within this object. Base priority of the distribution; a rule's own priority overrides it for the edges that rule selects. Defaults to medium.
       type: object
     DistributionResponse:
       description: The tracker created for a distribute or delete request.
@@ -3341,6 +3377,63 @@ components:
         site_name:
           description: Optional within this object. Name of the edge peer, or `*`.
           type: string
+      type: object
+    DistributionSiteStatus:
+      description: Progress on one target instance.
+      properties:
+        distributed_bytes:
+          description: Optional within this object. Bytes transferred so far.
+          format: int64
+          type: integer
+        distributed_files:
+          description: Optional within this object. Files transferred so far.
+          format: int64
+          type: integer
+        file_errors:
+          description: Optional within this object. Per-file errors, one string each.
+          items:
+            description: One error.
+            type: string
+          type: array
+        files_in_progress:
+          description: Optional within this object. Paths still being transferred.
+          items:
+            description: One path.
+            type: string
+          type: array
+        general_error:
+          description: Optional within this object. Why the target failed, when it did; empty otherwise.
+          type: string
+        status:
+          description: Optional within this object. Status on this target.
+          enum:
+            - Not distributed
+            - In progress
+            - In queue
+            - Completed
+            - Failed
+          type: string
+        target_artifactory:
+          description: Optional within this object. The target instance.
+          properties:
+            name:
+              description: Optional within this object. Name of the target as configured.
+              type: string
+            service_id:
+              description: Optional within this object. Service id of the target, the peer's instance id in the form `jfrt@<uuid>`.
+              type: string
+            type:
+              description: Optional within this object. Role of the target; always `edge`.
+              type: string
+          type: object
+        total_bytes:
+          description: Optional within this object. Bytes to transfer.
+          format: int64
+          type: integer
+        total_files:
+          description: Optional within this object. Files to transfer.
+          format: int64
+          type: integer
       type: object
     DistributionStatus:
       description: One distribution (or remote delete) of a version and its per-target progress.
@@ -3381,62 +3474,7 @@ components:
         sites:
           description: Optional within this object. Progress per target instance.
           items:
-            description: Progress on one target instance.
-            properties:
-              distributed_bytes:
-                description: Optional within this object. Bytes transferred so far.
-                format: int64
-                type: integer
-              distributed_files:
-                description: Optional within this object. Files transferred so far.
-                format: int64
-                type: integer
-              file_errors:
-                description: Optional within this object. Per-file errors, one string each.
-                items:
-                  description: One error.
-                  type: string
-                type: array
-              files_in_progress:
-                description: Optional within this object. Paths still being transferred.
-                items:
-                  description: One path.
-                  type: string
-                type: array
-              general_error:
-                description: Optional within this object. Why the target failed, when it did; empty otherwise.
-                type: string
-              status:
-                description: Optional within this object. Status on this target.
-                enum:
-                  - Not distributed
-                  - In progress
-                  - In queue
-                  - Completed
-                  - Failed
-                type: string
-              target_artifactory:
-                description: Optional within this object. The target instance.
-                properties:
-                  name:
-                    description: Optional within this object. Name of the target as configured.
-                    type: string
-                  service_id:
-                    description: Optional within this object. Service id of the target, the peer's instance id in the form `jfrt@<uuid>`.
-                    type: string
-                  type:
-                    description: Optional within this object. Role of the target; always `edge`.
-                    type: string
-                type: object
-              total_bytes:
-                description: Optional within this object. Bytes to transfer.
-                format: int64
-                type: integer
-              total_files:
-                description: Optional within this object. Files to transfer.
-                format: int64
-                type: integer
-            type: object
+            $ref: '#/components/schemas/DistributionSiteStatus'
           type: array
         start_time:
           description: Optional within this object. When the distribution started, RFC 3339.
@@ -3503,6 +3541,81 @@ components:
         type:
           description: Optional within this object. distribute or delete.
           type: string
+      type: object
+    DistributionTrackerStatus:
+      description: 'One distribution tracker as its tracker-id read answers it: the older status object jfrog-client-go parses there (`sites[]`) and the documented `DistributionProgress` (`edge_nodes[]`) in one object. Every status, at the top level, per site and per edge node, is one of Not distributed, In queue, In progress, Completed and Failed; an aborted transfer reads Failed with general_error `Distribution aborted`.'
+      properties:
+        created_by:
+          description: Optional within this object. User who created the version.
+          type: string
+        distributed_by:
+          description: Optional within this object. User who started the distribution.
+          type: string
+        distribution_friendly_id:
+          description: Optional within this object. Short sequential number of the tracker among its version's.
+          format: int64
+          type: integer
+        distribution_id:
+          description: Required within this object. Id of the tracker; the id a distribute or delete call returned.
+          format: int64
+          type: integer
+        distribution_rules:
+          description: Optional within this object. The rules the targets were selected by.
+          items:
+            $ref: '#/components/schemas/DistributionRule'
+          type: array
+        duration:
+          description: Optional within this object. Running time in milliseconds.
+          format: int64
+          type: integer
+        edge_nodes:
+          description: Optional within this object. One entry per target edge.
+          items:
+            $ref: '#/components/schemas/DistributionEdgeNodeStatus'
+          type: array
+        finish_time:
+          description: Optional within this object. When it finished, RFC 3339; absent while running.
+          format: date-time
+          type: string
+        priority:
+          allOf:
+            - $ref: '#/components/schemas/DistributionPriorityLevel'
+          description: Optional within this object. Base priority of the distribution.
+        release_bundle_name:
+          description: Optional within this object. Name of the bundle.
+          type: string
+        release_bundle_version:
+          description: Optional within this object. Version of the bundle.
+          type: string
+        sites:
+          description: Optional within this object. Progress per target instance.
+          items:
+            $ref: '#/components/schemas/DistributionSiteStatus'
+          type: array
+        start_time:
+          description: Optional within this object. When the distribution started, RFC 3339.
+          format: date-time
+          type: string
+        started:
+          description: Optional within this object. When the distribution started, RFC 3339.
+          type: string
+        status:
+          description: Optional within this object. Overall status.
+          enum:
+            - Not distributed
+            - In progress
+            - In queue
+            - Completed
+            - Failed
+          type: string
+        type:
+          description: Optional within this object. distribute, or delete_release_bundle_version for a remote delete.
+          enum:
+            - distribute
+            - delete_release_bundle_version
+          type: string
+      required:
+        - distribution_id
       type: object
     DynamicDistributionRequest:
       description: The content of a generated bundle and where to send it.

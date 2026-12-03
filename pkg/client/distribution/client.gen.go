@@ -132,27 +132,27 @@ func (e DistributionPriorityUpdateResult) Valid() bool {
 	}
 }
 
-// Defines values for DistributionStatusSitesStatus.
+// Defines values for DistributionSiteStatusStatus.
 const (
-	DistributionStatusSitesStatusCompleted      DistributionStatusSitesStatus = "Completed"
-	DistributionStatusSitesStatusFailed         DistributionStatusSitesStatus = "Failed"
-	DistributionStatusSitesStatusInProgress     DistributionStatusSitesStatus = "In progress"
-	DistributionStatusSitesStatusInQueue        DistributionStatusSitesStatus = "In queue"
-	DistributionStatusSitesStatusNotDistributed DistributionStatusSitesStatus = "Not distributed"
+	DistributionSiteStatusStatusCompleted      DistributionSiteStatusStatus = "Completed"
+	DistributionSiteStatusStatusFailed         DistributionSiteStatusStatus = "Failed"
+	DistributionSiteStatusStatusInProgress     DistributionSiteStatusStatus = "In progress"
+	DistributionSiteStatusStatusInQueue        DistributionSiteStatusStatus = "In queue"
+	DistributionSiteStatusStatusNotDistributed DistributionSiteStatusStatus = "Not distributed"
 )
 
-// Valid indicates whether the value is a known member of the DistributionStatusSitesStatus enum.
-func (e DistributionStatusSitesStatus) Valid() bool {
+// Valid indicates whether the value is a known member of the DistributionSiteStatusStatus enum.
+func (e DistributionSiteStatusStatus) Valid() bool {
 	switch e {
-	case DistributionStatusSitesStatusCompleted:
+	case DistributionSiteStatusStatusCompleted:
 		return true
-	case DistributionStatusSitesStatusFailed:
+	case DistributionSiteStatusStatusFailed:
 		return true
-	case DistributionStatusSitesStatusInProgress:
+	case DistributionSiteStatusStatusInProgress:
 		return true
-	case DistributionStatusSitesStatusInQueue:
+	case DistributionSiteStatusStatusInQueue:
 		return true
-	case DistributionStatusSitesStatusNotDistributed:
+	case DistributionSiteStatusStatusNotDistributed:
 		return true
 	default:
 		return false
@@ -198,6 +198,51 @@ func (e DistributionStatusType) Valid() bool {
 	case DistributionStatusTypeDeleteReleaseBundleVersion:
 		return true
 	case DistributionStatusTypeDistribute:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DistributionTrackerStatusStatus.
+const (
+	DistributionTrackerStatusStatusCompleted      DistributionTrackerStatusStatus = "Completed"
+	DistributionTrackerStatusStatusFailed         DistributionTrackerStatusStatus = "Failed"
+	DistributionTrackerStatusStatusInProgress     DistributionTrackerStatusStatus = "In progress"
+	DistributionTrackerStatusStatusInQueue        DistributionTrackerStatusStatus = "In queue"
+	DistributionTrackerStatusStatusNotDistributed DistributionTrackerStatusStatus = "Not distributed"
+)
+
+// Valid indicates whether the value is a known member of the DistributionTrackerStatusStatus enum.
+func (e DistributionTrackerStatusStatus) Valid() bool {
+	switch e {
+	case DistributionTrackerStatusStatusCompleted:
+		return true
+	case DistributionTrackerStatusStatusFailed:
+		return true
+	case DistributionTrackerStatusStatusInProgress:
+		return true
+	case DistributionTrackerStatusStatusInQueue:
+		return true
+	case DistributionTrackerStatusStatusNotDistributed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DistributionTrackerStatusType.
+const (
+	DistributionTrackerStatusTypeDeleteReleaseBundleVersion DistributionTrackerStatusType = "delete_release_bundle_version"
+	DistributionTrackerStatusTypeDistribute                 DistributionTrackerStatusType = "distribute"
+)
+
+// Valid indicates whether the value is a known member of the DistributionTrackerStatusType enum.
+func (e DistributionTrackerStatusType) Valid() bool {
+	switch e {
+	case DistributionTrackerStatusTypeDeleteReleaseBundleVersion:
+		return true
+	case DistributionTrackerStatusTypeDistribute:
 		return true
 	default:
 		return false
@@ -591,6 +636,21 @@ type DistributeByLastDaysResult struct {
 	Triggered *[]string `json:"triggered,omitempty"`
 }
 
+// DistributionEdgeNodeStatus Progress toward one edge.
+type DistributionEdgeNodeStatus struct {
+	// Name Optional within this object. Name of the edge peer.
+	Name *string `json:"name,omitempty"`
+
+	// Priority Optional within this object. Priority in force for this edge.
+	Priority *DistributionPriorityLevel `json:"priority,omitempty"`
+
+	// ServiceId Optional within this object. Service id of the edge peer.
+	ServiceId *string `json:"service_id,omitempty"`
+
+	// Status Optional within this object. Status of the transfer to this edge, for example In progress, Completed or Failed.
+	Status *string `json:"status,omitempty"`
+}
+
 // DistributionPriorityLevel Scheduling priority of a distribution: high work is sent before medium and medium before low. Defaults to medium.
 type DistributionPriorityLevel string
 
@@ -636,19 +696,7 @@ type DistributionProgress struct {
 	DistributionId *int64 `json:"distribution_id,omitempty"`
 
 	// EdgeNodes Optional within this object. One entry per target edge.
-	EdgeNodes *[]struct {
-		// Name Optional within this object. Name of the edge peer.
-		Name *string `json:"name,omitempty"`
-
-		// Priority Optional within this object. Priority in force for this edge.
-		Priority *DistributionPriorityLevel `json:"priority,omitempty"`
-
-		// ServiceId Optional within this object. Service id of the edge peer.
-		ServiceId *string `json:"service_id,omitempty"`
-
-		// Status Optional within this object. Status of the transfer to this edge, for example In progress, Completed or Failed.
-		Status *string `json:"status,omitempty"`
-	} `json:"edge_nodes,omitempty"`
+	EdgeNodes *[]DistributionEdgeNodeStatus `json:"edge_nodes,omitempty"`
 
 	// Priority Optional within this object. Base priority of the distribution.
 	Priority *DistributionPriorityLevel `json:"priority,omitempty"`
@@ -673,6 +721,9 @@ type DistributionRequest struct {
 
 	// DryRun Optional within this object. When true the response lists the selected edges and nothing is sent. Defaults to false.
 	DryRun *bool `json:"dry_run,omitempty"`
+
+	// Priority Optional within this object. Base priority of the distribution; a rule's own priority overrides it for the edges that rule selects. Defaults to medium.
+	Priority *DistributionPriorityLevel `json:"priority,omitempty"`
 }
 
 // DistributionResponse The tracker created for a distribute or delete request.
@@ -698,6 +749,48 @@ type DistributionRule struct {
 	// SiteName Optional within this object. Name of the edge peer, or `*`.
 	SiteName *string `json:"site_name,omitempty"`
 }
+
+// DistributionSiteStatus Progress on one target instance.
+type DistributionSiteStatus struct {
+	// DistributedBytes Optional within this object. Bytes transferred so far.
+	DistributedBytes *int64 `json:"distributed_bytes,omitempty"`
+
+	// DistributedFiles Optional within this object. Files transferred so far.
+	DistributedFiles *int64 `json:"distributed_files,omitempty"`
+
+	// FileErrors Optional within this object. Per-file errors, one string each.
+	FileErrors *[]string `json:"file_errors,omitempty"`
+
+	// FilesInProgress Optional within this object. Paths still being transferred.
+	FilesInProgress *[]string `json:"files_in_progress,omitempty"`
+
+	// GeneralError Optional within this object. Why the target failed, when it did; empty otherwise.
+	GeneralError *string `json:"general_error,omitempty"`
+
+	// Status Optional within this object. Status on this target.
+	Status *DistributionSiteStatusStatus `json:"status,omitempty"`
+
+	// TargetArtifactory Optional within this object. The target instance.
+	TargetArtifactory *struct {
+		// Name Optional within this object. Name of the target as configured.
+		Name *string `json:"name,omitempty"`
+
+		// ServiceId Optional within this object. Service id of the target, the peer's instance id in the form `jfrt@<uuid>`.
+		ServiceId *string `json:"service_id,omitempty"`
+
+		// Type Optional within this object. Role of the target; always `edge`.
+		Type *string `json:"type,omitempty"`
+	} `json:"target_artifactory,omitempty"`
+
+	// TotalBytes Optional within this object. Bytes to transfer.
+	TotalBytes *int64 `json:"total_bytes,omitempty"`
+
+	// TotalFiles Optional within this object. Files to transfer.
+	TotalFiles *int64 `json:"total_files,omitempty"`
+}
+
+// DistributionSiteStatusStatus Optional within this object. Status on this target.
+type DistributionSiteStatusStatus string
 
 // DistributionStatus One distribution (or remote delete) of a version and its per-target progress.
 type DistributionStatus struct {
@@ -729,43 +822,7 @@ type DistributionStatus struct {
 	ReleaseBundleVersion *string `json:"release_bundle_version,omitempty"`
 
 	// Sites Optional within this object. Progress per target instance.
-	Sites *[]struct {
-		// DistributedBytes Optional within this object. Bytes transferred so far.
-		DistributedBytes *int64 `json:"distributed_bytes,omitempty"`
-
-		// DistributedFiles Optional within this object. Files transferred so far.
-		DistributedFiles *int64 `json:"distributed_files,omitempty"`
-
-		// FileErrors Optional within this object. Per-file errors, one string each.
-		FileErrors *[]string `json:"file_errors,omitempty"`
-
-		// FilesInProgress Optional within this object. Paths still being transferred.
-		FilesInProgress *[]string `json:"files_in_progress,omitempty"`
-
-		// GeneralError Optional within this object. Why the target failed, when it did; empty otherwise.
-		GeneralError *string `json:"general_error,omitempty"`
-
-		// Status Optional within this object. Status on this target.
-		Status *DistributionStatusSitesStatus `json:"status,omitempty"`
-
-		// TargetArtifactory Optional within this object. The target instance.
-		TargetArtifactory *struct {
-			// Name Optional within this object. Name of the target as configured.
-			Name *string `json:"name,omitempty"`
-
-			// ServiceId Optional within this object. Service id of the target, the peer's instance id in the form `jfrt@<uuid>`.
-			ServiceId *string `json:"service_id,omitempty"`
-
-			// Type Optional within this object. Role of the target; always `edge`.
-			Type *string `json:"type,omitempty"`
-		} `json:"target_artifactory,omitempty"`
-
-		// TotalBytes Optional within this object. Bytes to transfer.
-		TotalBytes *int64 `json:"total_bytes,omitempty"`
-
-		// TotalFiles Optional within this object. Files to transfer.
-		TotalFiles *int64 `json:"total_files,omitempty"`
-	} `json:"sites,omitempty"`
+	Sites *[]DistributionSiteStatus `json:"sites,omitempty"`
 
 	// StartTime Optional within this object. When the distribution started, RFC 3339.
 	StartTime *time.Time `json:"start_time,omitempty"`
@@ -776,9 +833,6 @@ type DistributionStatus struct {
 	// Type Optional within this object. distribute, or delete_release_bundle_version for a remote delete.
 	Type *DistributionStatusType `json:"type,omitempty"`
 }
-
-// DistributionStatusSitesStatus Optional within this object. Status on this target.
-type DistributionStatusSitesStatus string
 
 // DistributionStatusStatus Optional within this object. Overall status, the worst of the targets' statuses.
 type DistributionStatusStatus string
@@ -824,6 +878,63 @@ type DistributionTrackerSimple struct {
 	// Type Optional within this object. distribute or delete.
 	Type *string `json:"type,omitempty"`
 }
+
+// DistributionTrackerStatus One distribution tracker as its tracker-id read answers it: the older status object jfrog-client-go parses there (`sites[]`) and the documented `DistributionProgress` (`edge_nodes[]`) in one object. Every status, at the top level, per site and per edge node, is one of Not distributed, In queue, In progress, Completed and Failed; an aborted transfer reads Failed with general_error `Distribution aborted`.
+type DistributionTrackerStatus struct {
+	// CreatedBy Optional within this object. User who created the version.
+	CreatedBy *string `json:"created_by,omitempty"`
+
+	// DistributedBy Optional within this object. User who started the distribution.
+	DistributedBy *string `json:"distributed_by,omitempty"`
+
+	// DistributionFriendlyId Optional within this object. Short sequential number of the tracker among its version's.
+	DistributionFriendlyId *int64 `json:"distribution_friendly_id,omitempty"`
+
+	// DistributionId Required within this object. Id of the tracker; the id a distribute or delete call returned.
+	DistributionId int64 `json:"distribution_id"`
+
+	// DistributionRules Optional within this object. The rules the targets were selected by.
+	DistributionRules *[]DistributionRule `json:"distribution_rules,omitempty"`
+
+	// Duration Optional within this object. Running time in milliseconds.
+	Duration *int64 `json:"duration,omitempty"`
+
+	// EdgeNodes Optional within this object. One entry per target edge.
+	EdgeNodes *[]DistributionEdgeNodeStatus `json:"edge_nodes,omitempty"`
+
+	// FinishTime Optional within this object. When it finished, RFC 3339; absent while running.
+	FinishTime *time.Time `json:"finish_time,omitempty"`
+
+	// Priority Optional within this object. Base priority of the distribution.
+	Priority *DistributionPriorityLevel `json:"priority,omitempty"`
+
+	// ReleaseBundleName Optional within this object. Name of the bundle.
+	ReleaseBundleName *string `json:"release_bundle_name,omitempty"`
+
+	// ReleaseBundleVersion Optional within this object. Version of the bundle.
+	ReleaseBundleVersion *string `json:"release_bundle_version,omitempty"`
+
+	// Sites Optional within this object. Progress per target instance.
+	Sites *[]DistributionSiteStatus `json:"sites,omitempty"`
+
+	// StartTime Optional within this object. When the distribution started, RFC 3339.
+	StartTime *time.Time `json:"start_time,omitempty"`
+
+	// Started Optional within this object. When the distribution started, RFC 3339.
+	Started *string `json:"started,omitempty"`
+
+	// Status Optional within this object. Overall status.
+	Status *DistributionTrackerStatusStatus `json:"status,omitempty"`
+
+	// Type Optional within this object. distribute, or delete_release_bundle_version for a remote delete.
+	Type *DistributionTrackerStatusType `json:"type,omitempty"`
+}
+
+// DistributionTrackerStatusStatus Optional within this object. Overall status.
+type DistributionTrackerStatusStatus string
+
+// DistributionTrackerStatusType Optional within this object. distribute, or delete_release_bundle_version for a remote delete.
+type DistributionTrackerStatusType string
 
 // DynamicDistributionRequest The content of a generated bundle and where to send it.
 type DynamicDistributionRequest struct {
@@ -7869,10 +7980,14 @@ type DistributeReleaseBundleV1VersionResponse struct {
 	JSON200 *DistributionResponse
 	// JSON202 the response for an HTTP 202 `application/json` response
 	JSON202 *DistributionResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -7893,6 +8008,11 @@ func (r DistributeReleaseBundleV1VersionResponse) GetJSON202() *DistributionResp
 	return r.JSON202
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DistributeReleaseBundleV1VersionResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r DistributeReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
@@ -7901,6 +8021,11 @@ func (r DistributeReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DistributeReleaseBundleV1VersionResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DistributeReleaseBundleV1VersionResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -7965,6 +8090,8 @@ type AbortReleaseBundleV1DistributionResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -7988,6 +8115,11 @@ func (r AbortReleaseBundleV1DistributionResponse) GetJSON401() *ErrorResponse {
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r AbortReleaseBundleV1DistributionResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AbortReleaseBundleV1DistributionResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -10683,6 +10815,8 @@ type GetDistributionStatusDetailsByReleaseBundleV1VersionResponse struct {
 	JSON200 *[]DistributionStatus
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -10701,6 +10835,11 @@ func (r GetDistributionStatusDetailsByReleaseBundleV1VersionResponse) GetJSON200
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetDistributionStatusDetailsByReleaseBundleV1VersionResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDistributionStatusDetailsByReleaseBundleV1VersionResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -10760,9 +10899,11 @@ type GetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *DistributionProgress
+	JSON200 *DistributionTrackerStatus
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -10774,13 +10915,18 @@ type GetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse) GetJSON200() *DistributionProgress {
+func (r GetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse) GetJSON200() *DistributionTrackerStatus {
 	return r.JSON200
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -14787,6 +14933,13 @@ func ParseDistributeReleaseBundleV1VersionResponse(rsp *http.Response) (*Distrib
 		}
 		response.JSON202 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -14800,6 +14953,13 @@ func ParseDistributeReleaseBundleV1VersionResponse(rsp *http.Response) (*Distrib
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -14908,6 +15068,13 @@ func ParseAbortReleaseBundleV1DistributionResponse(rsp *http.Response) (*AbortRe
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -18147,6 +18314,13 @@ func ParseGetDistributionStatusDetailsByReleaseBundleV1VersionResponse(rsp *http
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -18232,7 +18406,7 @@ func ParseGetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse(rsp *ht
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest DistributionProgress
+		var dest DistributionTrackerStatus
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -18244,6 +18418,13 @@ func ParseGetDistributionStatusDetailsByReleaseBundleV1TrackerIdResponse(rsp *ht
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
