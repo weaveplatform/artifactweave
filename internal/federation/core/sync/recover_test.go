@@ -124,6 +124,40 @@ func TestUnitForgetPeer(t *testing.T) {
 	}
 }
 
+// Abandon drops the entries no peer was sent and keeps the numbering, so a
+// receiver that applied earlier entries finds the gap rather than a
+// sequence it already holds; failures surface, and an empty stream is
+// nothing to drop.
+func TestUnitAbandonDropsHeldEntries(t *testing.T) {
+	w, a, b := pushed(t)
+	ctx := t.Context()
+	w.faults.down[b.id] = true
+	a.put("k", "1")
+	a.put("k", "2")
+	if err := a.engine.Abandon(ctx, stream); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(a.store.Outbox().Read(ctx, a.id, stream, 0, 0)); len(got) != 0 {
+		t.Fatalf("entries after Abandon: %+v", got)
+	}
+	if head := must(a.store.Outbox().LastSeq(ctx, a.id, stream)); head != 2 {
+		t.Fatalf("head after Abandon = %d, want 2", head)
+	}
+	if got := a.put("k", "3"); got.Seq != 3 {
+		t.Fatalf("next entry %d, want 3", got.Seq)
+	}
+	if err := a.engine.Abandon(ctx, "test:empty"); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Instance.ID", "Outbox.LastSeq", "Outbox.Prune"} {
+		w.inject.arm(name, 0)
+		if err := a.engine.Abandon(ctx, stream); !errors.Is(err, errBoom) {
+			t.Errorf("Abandon past a failed %s: %v", name, err)
+		}
+	}
+	w.inject.arm("", 0)
+}
+
 // A stream of higher priority is queued ahead of the others, so under
 // contention its dispatcher runs first.
 func TestUnitPriorityDispatchesFirst(t *testing.T) {

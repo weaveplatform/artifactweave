@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -24,6 +25,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	relmodel "github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
@@ -68,6 +70,12 @@ type distAppend struct {
 type distStreams struct {
 	Jobs    []model.DistributionJob `json:"jobs"`
 	Cursors []string                `json:"cursors"`
+}
+
+// distRecords is a /records answer.
+type distRecords struct {
+	Numbered bool  `json:"numbered"`
+	Applied  int64 `json:"applied"`
 }
 
 // TestAccDistributionStreamInstance is the production runtime with a test
@@ -144,6 +152,35 @@ func TestAccDistributionStreamInstance(t *testing.T) {
 			sink.mu.Lock()
 			defer sink.mu.Unlock()
 			_ = json.NewEncoder(w).Encode(sink.got)
+		})
+		// /records answers whether this instance keeps any outbox record of
+		// a stream: its numbering as origin, or its applied position on the
+		// peer's entries.
+		r.Get("/records", func(w http.ResponseWriter, req *http.Request) {
+			q := req.URL.Query()
+			var out distRecords
+			streams, err := rt.Store.Outbox().Streams(req.Context(), q.Get("self"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out.Numbered = slices.Contains(streams, q.Get("stream"))
+			m, err := rt.Store.Outbox().Applied(req.Context(), q.Get("peer"), q.Get("stream"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out.Applied = m.LastSeq
+			_ = json.NewEncoder(w).Encode(out)
+		})
+		// /blob answers whether this instance's blob store holds content.
+		r.Get("/blob", func(w http.ResponseWriter, req *http.Request) {
+			_, err := rt.Blobs.Stat(req.Context(), req.URL.Query().Get("sha256"))
+			if err != nil && !errors.Is(err, blob.ErrNotFound) {
+				fail(w, err)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(err == nil)
 		})
 		r.Get("/streams", func(w http.ResponseWriter, req *http.Request) {
 			var out distStreams
@@ -351,8 +388,10 @@ func TestAccDistributionStreamPostgres(t *testing.T) {
 // the source, so nothing is fetched again. A job whose edge is partitioned
 // midway completes after healing, and one cancelled while the edge is
 // partitioned is discarded there once healed, the edge reporting it
-// aborted. Closed, every stream is acknowledged, pruned and forgotten on
-// both sides: no registration and no cursor remain.
+// aborted. One cancelled before the edge acknowledged any of it is
+// withdrawn: the edge holds nothing of it and reports it aborted (#2144).
+// Closed, every stream is acknowledged, pruned and forgotten on both sides:
+// no registration, cursor, numbering or applied position remains (#2137).
 func testDistributionStream(t *testing.T, driver peers.Driver) {
 	c := peers.Start(t, peers.Options{
 		Instances: 2, Driver: driver, Retention: time.Minute, InstanceTest: "TestAccDistributionStreamInstance",
@@ -373,7 +412,9 @@ func testDistributionStream(t *testing.T, driver peers.Driver) {
 	}
 	do(t, edge, http.MethodPost, trustedKeys, string(trust), http.StatusCreated)
 	do(t, src, http.MethodPut, "/artifactory/api/repositories/libs", `{"rclass":"local","packageType":"generic"}`, http.StatusOK)
-	files := map[string]string{"a.bin": "first content", "b.bin": "second content", "c.bin": "after the partition"}
+	files := map[string]string{
+		"a.bin": "first content", "b.bin": "second content", "c.bin": "after the partition", "d.bin": "never distributed",
+	}
 	for f, content := range files {
 		do(t, src, http.MethodPut, "/artifactory/libs/"+f, content, http.StatusCreated)
 	}
@@ -445,8 +486,34 @@ func testDistributionStream(t *testing.T, driver peers.Driver) {
 	}
 	awaitFile(t, []*peers.Instance{edge}, "dist/"+fourth.target("c.bin"), "")
 
+	// Cancelled before the edge acknowledged any entry: every entry is
+	// withdrawn, so once healed the edge receives the abort in their place
+	// and the content they named is no longer served. It fetches and
+	// places nothing and reports the job aborted; before #2144 it fetched
+	// the content, staged it and could place it before the abort. The pause lets a push the source attempted
+	// before the cancel fail while the edge is still cut off: one that
+	// read the entries before the cancel and reached the edge after the
+	// heal would deliver them, as a push in flight at any abort does, and
+	// the abort that follows discards them.
+	c.Partition(0, 1)
+	fifth := newJob(1005, "5", "d.bin")
+	fifth.open(releasesapi.PriorityMedium)
+	fifth.rest(fifth.manifest())
+	distControl(t, src, http.MethodPost, "/cancel?stream="+fifth.stream, nil, nil)
+	time.Sleep(2 * time.Second)
+	c.Heal(0, 1)
+	if s := fifth.status(); s.Status != releasesapi.StatusFailed || s.GeneralError != releasesapi.GeneralAborted {
+		t.Fatalf("status of the job cancelled before it started: %+v", s)
+	}
+	absent(t, []*peers.Instance{edge}, "dist/"+fifth.target("d.bin"))
+	var held bool
+	distControl(t, edge, http.MethodGet, "/blob?sha256="+sha256Of(t, src, "libs/d.bin"), nil, &held)
+	if held {
+		t.Fatal("the edge fetched the content of a job withdrawn before it started")
+	}
+
 	// Each job's status reached the sink once.
-	for _, j := range []*distJob{first, second, third, fourth} {
+	for _, j := range []*distJob{first, second, third, fourth, fifth} {
 		if got := statusesOf(t, src, j.stream); len(got) != 1 {
 			t.Fatalf("statuses of %s: %+v", j.stream, got)
 		}
@@ -462,5 +529,19 @@ func testDistributionStream(t *testing.T, driver peers.Driver) {
 			distControl(t, in, http.MethodGet, "/streams", nil, &got)
 			return len(got.Jobs) == 0 && len(got.Cursors) == 0, fmt.Sprintf("%+v", got)
 		})
+	}
+	srcID := src.Identity(t).InstanceID
+	for _, j := range []*distJob{first, second, third, fourth, fifth} {
+		for _, side := range []struct {
+			in         *peers.Instance
+			self, peer string
+		}{{src, srcID, edgeID}, {edge, edgeID, srcID}} {
+			var got distRecords
+			distControl(t, side.in, http.MethodGet,
+				"/records?self="+side.self+"&peer="+side.peer+"&stream="+j.stream, nil, &got)
+			if got.Numbered || got.Applied != 0 {
+				t.Errorf("%s keeps records of %s: %+v", side.in.Name, j.stream, got)
+			}
+		}
 	}
 }

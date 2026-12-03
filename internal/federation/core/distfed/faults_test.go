@@ -101,18 +101,18 @@ func (o faultyOutbox) Cursor(ctx context.Context, peer, stream string) (outbox.P
 	return o.OutboxStore.Cursor(ctx, peer, stream) //nolint:wrapcheck // the fault fixture
 }
 
-func (o faultyOutbox) Prune(ctx context.Context, origin, stream string, upTo int64) (int64, error) {
-	if err := o.f.err("Prune"); err != nil {
+func (o faultyOutbox) Withhold(ctx context.Context, origin, stream string, after int64) (int64, error) {
+	if err := o.f.err("Withhold"); err != nil {
 		return 0, err
 	}
-	return o.OutboxStore.Prune(ctx, origin, stream, upTo) //nolint:wrapcheck // the fault fixture
+	return o.OutboxStore.Withhold(ctx, origin, stream, after) //nolint:wrapcheck // the fault fixture
 }
 
-func (o faultyOutbox) ClearFailedFetches(ctx context.Context, stream string) error {
-	if err := o.f.err("ClearFailedFetches"); err != nil {
+func (o faultyOutbox) DeleteStream(ctx context.Context, stream string) error {
+	if err := o.f.err("DeleteStream"); err != nil {
 		return err
 	}
-	return o.OutboxStore.ClearFailedFetches(ctx, stream) //nolint:wrapcheck // the fault fixture
+	return o.OutboxStore.DeleteStream(ctx, stream) //nolint:wrapcheck // the fault fixture
 }
 
 type faultyPeers struct {
@@ -227,6 +227,9 @@ func TestUnitDistributionStoreFaults(t *testing.T) {
 		_, tr = failing(src, "Cursor")
 		_, _, err = tr.Progress(ctx, stream)
 		wantErr(t, "Progress", err)
+		wantErr(t, "Cancel", tr.Cancel(ctx, stream))
+		_, tr = failing(src, "Withhold")
+		wantErr(t, "Cancel", tr.Cancel(ctx, stream))
 		_, tr = failing(src, "PeerGet")
 		_, err = tr.Open(ctx, 2, edge.id, 0)
 		wantErr(t, "Open", err)
@@ -245,7 +248,7 @@ func TestUnitDistributionStoreFaults(t *testing.T) {
 			k, _ := failing(edge, name)
 			wantErr(t, "Retire "+name, k.Retire(ctx))
 		}
-		for _, name := range []string{"Read", "Delete", "ClearFailedFetches"} {
+		for _, name := range []string{"Read", "Delete", "DeleteStream"} {
 			_, _, edge, _ := delivered(t)
 			if err := edge.kind.Retire(ctx); err != nil {
 				t.Fatal(err)
@@ -271,7 +274,7 @@ func TestUnitDistributionStoreFaults(t *testing.T) {
 	})
 
 	t.Run("lost", func(t *testing.T) {
-		for _, name := range []string{"LastSeq", "Prune"} {
+		for _, name := range []string{"DeleteStream"} {
 			_, src, edge := cluster(t)
 			stream := src.open(1, edge, 0)
 			src.appendEntry(stream, releasesapi.EntryManifest, releasesapi.ManifestEntry{V: 1})

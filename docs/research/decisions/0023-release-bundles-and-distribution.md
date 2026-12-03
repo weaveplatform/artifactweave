@@ -347,7 +347,9 @@ deliver, prune and serve blobs and the outbox cannot tell when a stream has ende
 source registers at `Open`; the edge at the stream's first entry, from whichever
 distribution peer sends it first, so a second source using the same tracker id is refused
 until the first job is gone: tracker ids must not repeat across a source's history, and
-`Open` refuses a stream name used before. Only that peer exchanges the stream, and the
+`Open` refuses a stream name still in use. A forgotten stream leaves no record behind, so
+`Open` cannot see its name; tracker ids are drawn at random, which keeps one from
+returning. Only that peer exchanges the stream, and the
 source sends only while the edge still reports the edge role. The edge's applier appends
 its status entry through the transport when the job finishes (DIST-03), so the kind does
 not append one after `Apply`; the source hands each status entry to
@@ -358,7 +360,16 @@ ahead per level; the dispatch work item is queued by the first entry, so `Progre
 reads 0 and 0 while the job is in queue. A periodic `federation.distribution-retire` run
 closes the edge's stream once its status entry is acknowledged and forgets a closed
 stream on either side once every entry is acknowledged and pruned (peer cursor, full-sync
-flags, failed fetches, registration, and on the edge the job's receipt). A source's open
+flags, the stream's outbox numbering and applied positions, failed fetches, registration,
+and on the edge the job's receipt), so no row of a finished job outlives it
+([#2137](https://github.com/weaveplatform/artifactweave/issues/2137)). An abort withdraws
+the entries the edge has not acknowledged before its `abort` entry: each stays in its place
+as a withheld entry that carries nothing, so the edge's position moves past it and the
+content it named is no longer served. An edge that had not started the job receives the
+abort alone and places nothing; one that had started discards its staging
+([#2144](https://github.com/weaveplatform/artifactweave/issues/2144)). An entry already
+applied whose acknowledgement had not come back was received regardless, and the abort
+discards it. A source's open
 stream whose edge was flagged for a full sync (entries pruned at the retention window
 before it acknowledged them), or that is no longer a distribution peer, fails its job with
 `general_error` `Distribution stream lost` **[I]** and is forgotten rather than retried.

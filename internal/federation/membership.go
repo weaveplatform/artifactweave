@@ -36,6 +36,9 @@ func (d Deps) membership() (federated.Membership, error) {
 		ms.Dropped = func(ctx context.Context, key, peer string) error {
 			return e.Forget(ctx, peer, model.RepositoryStream(key)) //nolint:wrapcheck // the engine names the stream
 		}
+		ms.Ended = func(ctx context.Context, key string) error {
+			return e.Abandon(ctx, model.RepositoryStream(key)) //nolint:wrapcheck // the engine names the stream
+		}
 	}
 	return ms, nil
 }

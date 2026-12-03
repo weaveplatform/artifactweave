@@ -38,10 +38,16 @@
 // Retire (RetireKind, run as often as pruning) ends streams: the edge
 // closes its stream once its status entry is acknowledged, the source when
 // releases closes it or Cancel does, and a closed stream is forgotten on
-// each side once every entry is acknowledged and pruned. Until then it
-// stays listed, so its blobs stay fetchable and pruning reaches its
-// entries. A source's open stream whose edge was flagged for a full sync
-// fails its job with GeneralLost [I] instead of retrying.
+// each side once every entry is acknowledged and pruned, with every record
+// the outbox keeps of it (#2137). Until then it stays listed, so its blobs
+// stay fetchable and pruning reaches its entries. A source's open stream
+// whose edge was flagged for a full sync fails its job with GeneralLost
+// [I] instead of retrying.
+//
+// Cancel withdraws the entries the edge has not acknowledged before it
+// appends the abort, each kept in its place as a withheld entry (#2144): an
+// edge that had not started the job places nothing, and one that had
+// discards its staging.
 //
 // # References
 //
@@ -54,7 +60,9 @@
 //
 // # Status
 //
-// The stream kind, Transport and Retire implemented (DIST-04, issue #2097).
+// The stream kind, Transport and Retire implemented (DIST-04, issue #2097);
+// a forgotten stream's outbox records deleted (#2137) and an abort's
+// withdrawal of unacknowledged entries (#2144).
 // Releases' distribution (DIST-05) opens and fills the jobs and supplies
 // the StatusSink; until then a status entry is logged and skipped. A
 // stream is pushed: an edge cannot pull a job whose first entry it has not

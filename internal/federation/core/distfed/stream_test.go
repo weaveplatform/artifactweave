@@ -253,8 +253,30 @@ func TestUnitDistributionLifetime(t *testing.T) {
 		}
 	}
 	fetchable(false)
+	forgotten(t, stream, src, edge)
 	if _, _, err := src.transport.Progress(ctx, stream); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("progress once forgotten: %v", err)
+	}
+}
+
+// forgotten checks that no node keeps a record of stream in its outbox: no
+// numbering of either origin, no applied position and no failed fetch
+// (#2137).
+func forgotten(t *testing.T, stream string, nodes ...*node) {
+	t.Helper()
+	ctx := t.Context()
+	for _, n := range nodes {
+		for _, origin := range nodes {
+			if seq := must(n.store.Outbox().LastSeq(ctx, origin.id, stream)); seq != 0 {
+				t.Errorf("%s keeps %s's numbering of %s at %d", n.id, origin.id, stream, seq)
+			}
+			if m := must(n.store.Outbox().Applied(ctx, origin.id, stream)); m.LastSeq != 0 {
+				t.Errorf("%s keeps its applied position on %s's %s: %d", n.id, origin.id, stream, m.LastSeq)
+			}
+		}
+		if f := must(n.store.Outbox().FailedFetches(ctx, stream)); len(f) != 0 {
+			t.Errorf("%s keeps failed fetches of %s: %+v", n.id, stream, f)
+		}
 	}
 }
 
@@ -294,8 +316,9 @@ func TestUnitDistributionClosedUnacknowledged(t *testing.T) {
 }
 
 // TestUnitDistributionCancelOffline: Cancel while the edge is offline
-// delivers the abort once it is back, after what it had not acknowledged;
-// the edge discards and reports the job aborted.
+// withdraws what it had not acknowledged and delivers the abort once it is
+// back; the edge, which had staged the manifest, discards and reports the
+// job aborted.
 func TestUnitDistributionCancelOffline(t *testing.T) {
 	w, src, edge := cluster(t)
 	stream := src.open(1, edge, releasesapi.PriorityHigh)
@@ -318,9 +341,51 @@ func TestUnitDistributionCancelOffline(t *testing.T) {
 	w.down[edge.id] = false
 	w.advance(streamsync.SweepInterval)
 	w.settle(t)
-	want := []string{releasesapi.EntryManifest, releasesapi.EntryArtifact, releasesapi.EntryAbort}
+	want := []string{releasesapi.EntryManifest, releasesapi.EntryAbort}
 	if got := edge.applier.applied(stream); !slices.Equal(got, want) {
 		t.Fatalf("edge applied %v", got)
+	}
+	got := src.sink.all()
+	if len(got) != 1 || got[0].status.Status != releasesapi.StatusFailed || got[0].status.GeneralError != releasesapi.GeneralAborted {
+		t.Fatalf("sink got %+v", got)
+	}
+	w.tidy(t)
+	if len(src.jobs())+len(edge.jobs()) != 0 {
+		t.Fatalf("streams left: %+v %+v", src.jobs(), edge.jobs())
+	}
+}
+
+// TestUnitDistributionCancelUnstarted: a job cancelled before its edge
+// acknowledged any entry reaches the edge as the abort alone, each
+// withdrawn entry moving its position on in place: it stages, fetches and
+// places nothing, and reports the job aborted once. The source's entries
+// no longer refer to the content.
+func TestUnitDistributionCancelUnstarted(t *testing.T) {
+	w, src, edge := cluster(t)
+	ctx := t.Context()
+	w.down[edge.id] = true
+	stream := src.open(1, edge, releasesapi.PriorityMedium)
+	src.fill(stream, "never sent")
+	w.settle(t)
+	if err := src.transport.Cancel(ctx, stream); err != nil {
+		t.Fatal(err)
+	}
+	caller := must(src.store.Peers().Get(ctx, edge.id))
+	if rc, _, err := src.engine.Blob(ctx, caller, src.put("never sent")); err == nil {
+		_ = rc.Close()
+		t.Fatal("a withdrawn entry's content is still fetchable")
+	}
+	w.down[edge.id] = false
+	w.advance(streamsync.SweepInterval)
+	w.settle(t)
+	if got := edge.applier.applied(stream); !slices.Equal(got, []string{releasesapi.EntryAbort}) {
+		t.Fatalf("edge applied %v", got)
+	}
+	if _, err := edge.blobs.Stat(ctx, src.put("never sent")); err == nil {
+		t.Fatal("the edge fetched a withdrawn entry's content")
+	}
+	if sent, acked := must2(src.transport.Progress(ctx, stream)); acked != sent || acked != 4 {
+		t.Fatalf("progress after the abort: %d %d", sent, acked)
 	}
 	got := src.sink.all()
 	if len(got) != 1 || got[0].status.Status != releasesapi.StatusFailed || got[0].status.GeneralError != releasesapi.GeneralAborted {

@@ -29,6 +29,19 @@ type OutboxStore interface {
 	// additionally obeys EventStore.PruneAcknowledged, including its no-consumer
 	// retention rule; peer streams keep their existing pruning behavior.
 	Prune(ctx context.Context, origin, stream string, upTo int64) (int64, error)
+	// Withhold replaces each of origin's entries of a stream with Seq above
+	// after by its withheld form, EventWithheld with no payload or blob, and
+	// returns how many it replaced. Each keeps its Seq, clock time and
+	// creation, so a receiver's position moves past it, and nothing it
+	// carried is sent any more. kernel.ErrInvalid for an empty stream or
+	// ModuleEventStream.
+	Withhold(ctx context.Context, origin, stream string, after int64) (int64, error)
+	// DeleteStream removes every record of a stream that no instance
+	// exchanges any more: every origin's entries and sequence on it, every
+	// peer's cursor, every applied position and every failed fetch. Its
+	// numbering ends with it: a later append starts again at 1.
+	// kernel.ErrInvalid for an empty stream or ModuleEventStream.
+	DeleteStream(ctx context.Context, stream string) error
 
 	// PutCursor creates or replaces a peer's position in a stream.
 	PutCursor(ctx context.Context, c PeerCursor) error

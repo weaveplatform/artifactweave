@@ -108,11 +108,9 @@ type Reconciler interface {
 }
 
 // EventWithheld is the event type of an entry a Selector keeps from a
-// peer. It keeps the entry's sequence and clock time and carries nothing
-// else, so the peer's position still moves past it and a receiver, which
-// skips a type it does not subscribe to, applies nothing. The string is on
-// the wire, so it never changes.
-const EventWithheld = "stream.withheld"
+// peer (outbox.EventWithheld): the peer's position moves past it and the
+// peer applies nothing.
+const EventWithheld = outbox.EventWithheld
 
 // Recipients is the part of a kind that sends a stream to fewer peers
 // than it exchanges it with: the access stream (AFED-03) is received from
@@ -176,12 +174,7 @@ func selectEntries(ctx context.Context, k Kind, stream, peer string, entries []o
 }
 
 // Withheld is en as a peer that does not receive it is sent it.
-func Withheld(en outbox.OutboxEntry) outbox.OutboxEntry {
-	return outbox.OutboxEntry{
-		Stream: en.Stream, Origin: en.Origin, Seq: en.Seq, Time: en.Time, Created: en.Created,
-		EventType: EventWithheld,
-	}
-}
+func Withheld(en outbox.OutboxEntry) outbox.OutboxEntry { return outbox.Withheld(en) }
 
 // KindOf is the name of the kind stream belongs to.
 func KindOf(stream string) string {
