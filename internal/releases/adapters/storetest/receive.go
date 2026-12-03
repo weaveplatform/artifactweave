@@ -54,6 +54,7 @@ func testStaging(t *testing.T, s port.Store) {
 		return nil
 	}))
 	b.Completed, b.ArtifactCount, b.ManifestSHA256, b.Notes = false, 0, "", model.ReleaseNotes{}
+	b.Remove = true
 	storekit.Must(t, rs.PutStaged(ctx, b))
 	storekit.Same(t, "Staged replaced", storekit.Want(b), storekit.Get[model.StagedBundle](t)(rs.Staged(ctx, b.Origin, b.Stream)))
 	empty := model.StagedBundle{Origin: "jfrt@b", Stream: "distribution:1:e", Updated: storekit.At(2)}

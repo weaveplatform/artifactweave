@@ -479,10 +479,11 @@ func wantDistributionEnvelope(t *testing.T, rec *httptest.ResponseRecorder, stat
 	}
 }
 
-// The distribution and status routes (DIST-05).
+// The distribution and status routes (DIST-05) and remote delete (DIST-06).
 const (
 	distOps         = "/distribution/api/v1/distribution"
 	distDistribute  = "POST " + distOps + "/{release_bundle_name}/{release_bundle_version}"
+	distDelete      = "POST " + distOps + "/{release_bundle_name}/{release_bundle_version}/delete"
 	distAbort       = "PUT " + distOps + "/{release_bundle_name}/{release_bundle_version}/abort"
 	distEdgeNodes   = "GET " + distOps + "/edge_nodes"
 	distStatus      = "/distribution/api/v1/release_bundle"
@@ -509,6 +510,10 @@ func distributeStatusRows() []statusCase {
 		{distDistribute, version, "user", distRulesBody, 403},
 		{distDistribute, version, "", distRulesBody, 401},
 		{distDistribute, version, "anonymous", distRulesBody, 401},
+		{distDelete, version + "/delete", "admin", "{}", 404},
+		{distDelete, version + "/delete", "admin", `{"on_success":"never"}`, 400},
+		{distDelete, version + "/delete", "user", "{}", 403},
+		{distDelete, version + "/delete", "", "{}", 401},
 		{distAbort, version + "/abort", "admin", "", 404},
 		{distAbort, version + "/abort", "user", "", 403},
 		{distAbort, version + "/abort", "", "", 401},
@@ -533,13 +538,14 @@ func distributeStatusRows() []statusCase {
 	}
 }
 
-// distributeMatrixRows: distributing and aborting d-{p}/1, which does not
+// distributeMatrixRows: distributing, deleting and aborting d-{p}/1, which does not
 // exist, is refused before the read to all but an administrator, who
 // learns it does not exist; the reads answer anyone signed in, and the
 // version reads 404 when no tracker of the caller's names it.
 func distributeMatrixRows() []matrixRow {
 	return []matrixRow{
 		row(distDistribute, distOps+"/d-{p}/1", distRulesBody, administrators, http.StatusNotFound),
+		row(distDelete, distOps+"/d-{p}/1/delete", "{}", administrators, http.StatusNotFound),
 		row(distAbort, distOps+"/d-{p}/1/abort", "", administrators, http.StatusNotFound),
 		at(distEdgeNodes, "", signedIn, http.StatusOK),
 		at(distStatusAll, "", signedIn, http.StatusOK),
@@ -549,10 +555,11 @@ func distributeMatrixRows() []matrixRow {
 	}
 }
 
-// TestUnitDistributionOperationsServed: through the router the seven
+// TestUnitDistributionOperationsServed: through the router the eight
 // operations reach distribution rather than 501: a signed version with no
-// edge to select answers 400 in the Distribution envelope, the edge list
-// leads with this instance, and an unknown tracker answers 404.
+// edge to select answers 400 in the Distribution envelope, for a
+// distribution and a remote delete, the edge list leads with this
+// instance, and an unknown tracker answers 404.
 func TestUnitDistributionOperationsServed(t *testing.T) {
 	db := inmem.New()
 	h := distributionRouterOver(t, db)
@@ -566,6 +573,11 @@ func TestUnitDistributionOperationsServed(t *testing.T) {
 		rec := do(t, h, http.MethodPost, distOps+"/app/1", admin, `{"dry_run":`+dry+`,"distribution_rules":[{"site_name":"*"}]}`)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "The distribution rules select no edge") {
 			t.Fatalf("dry_run %s: %d %s", dry, rec.Code, rec.Body)
+		}
+		wantDistributionEnvelope(t, rec, http.StatusBadRequest)
+		rec = do(t, h, http.MethodPost, distOps+"/app/1/delete", admin, `{"dry_run":`+dry+`,"on_success":"delete"}`)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Release bundle app/1 was distributed to no edge") {
+			t.Fatalf("remote delete, dry_run %s: %d %s", dry, rec.Code, rec.Body)
 		}
 		wantDistributionEnvelope(t, rec, http.StatusBadRequest)
 	}

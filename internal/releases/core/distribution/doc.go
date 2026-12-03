@@ -47,9 +47,24 @@
 //     and complete, in one transaction. Received, the StatusSink, records
 //     an edge's Completed or Failed once per job and settles the tracker.
 //     Abort cancels the version's active jobs and records them aborted.
+//     Delete, a remote delete (DIST-06), selects the edges the rules
+//     select, or without rules those holding a completed distribution of
+//     the version [I], refuses while a distribution of the version to one
+//     of them is active [I], and writes a delete tracker whose jobs' streams
+//     carry a delete entry and complete; with on_success delete, the last
+//     job's Completed queues a RemoveSourceKind work item, whose run
+//     (RunRemoveSource) deletes the version through RemoveSource, the
+//     version delete path, leaving a version that path refuses.
 //     Trackers and Tracker read the TrackerViews the status reads answer,
-//     a queued job In progress once its manifest is acknowledged;
-//     EdgeNodes lists the edges, this instance first when asked.
+//     a queued job In progress once its first entry is acknowledged, and
+//     a version read answers 404 once the version is gone; EdgeNodes lists
+//     the edges, this instance first when asked.
+//   - Receiver's remote delete: a delete entry and complete stage a job
+//     that the ReceiveKind work item completes by removing the received
+//     version's files through BundleItems.Delete, keeping each one another
+//     received version lists [I] (BundleStore.SharedPaths), then the
+//     folders those removals left empty (BundleItems.PruneFolder), and its
+//     record; a version the edge does not hold completes without change.
 //   - Receiver.CheckImport and PlaceImport: an imported archive's version
 //     through the same verification and placing as a received one, with
 //     content the importer already wrote, never creating a repository;
@@ -87,7 +102,7 @@
 //
 // P15: the system operations (RB-01), the destination Authoriser (RB-09,
 // #2091), the edge's receiver (DIST-03, #2095) and distribution with its
-// trackers, abort and status (DIST-05, #2099), and the placing of
-// imported versions (RB-07, #2098). Deletion from edges is
-// DIST-06's.
+// trackers, abort and status (DIST-05, #2099), remote delete from the
+// edges (DIST-06, #2100), and the placing of imported versions (RB-07,
+// #2098).
 package distribution

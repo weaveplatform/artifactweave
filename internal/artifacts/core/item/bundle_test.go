@@ -173,6 +173,57 @@ func TestUnitDeleteBundleFolder(t *testing.T) {
 	}
 }
 
+// PruneBundleFolder removes the emptied folder and each emptied one above
+// it, stopping at a folder that still holds an item and
+// never removing a file or the root.
+func TestUnitPruneBundleFolder(t *testing.T) {
+	ctx := t.Context()
+	w, _, _, held := bundleWorld(t)
+	for _, p := range []string{"a/b/c/one.txt", "a/keep.txt", "f/g/two.txt"} {
+		if _, err := w.svc.PutBundle(ctx, BundlePut{Repo: w.loc, Path: p, SHA256: held.Actual.SHA256}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range []string{"a/b/c/one.txt", "f/g/two.txt"} {
+		if err := w.svc.DeleteBundle(ctx, w.loc, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.svc.PruneBundleFolder(ctx, w.loc, "a/b/c"); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]bool{"a/b/c": false, "a/b": false, "a": true, "a/keep.txt": true} {
+		if _, ok := w.get(w.loc, p); ok != want {
+			t.Fatalf("%s present %v, want %v", p, ok, want)
+		}
+	}
+	// A folder already gone still lets its emptied parents go.
+	if err := w.svc.DeleteBundleFolder(ctx, w.loc, "f/g"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.PruneBundleFolder(ctx, w.loc, "/f/g/"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := w.get(w.loc, "f"); ok {
+		t.Fatal("the emptied parent of a missing folder was kept")
+	}
+	for _, p := range []string{"a/keep.txt", "", "/", "."} {
+		if err := w.svc.PruneBundleFolder(ctx, w.loc, p); err != nil {
+			t.Fatalf("prune %q: %v", p, err)
+		}
+	}
+	if _, ok := w.get(w.loc, "a/keep.txt"); !ok {
+		t.Fatal("a prune removed a file")
+	}
+	if err := w.svc.PruneBundleFolder(ctx, w.loc, "a/../b"); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("a bad path: %v", err)
+	}
+	remote := *repo.Defaults(&repo.Config{Key: "rem", Class: repo.Remote, URL: "https://example.com"})
+	if err := w.svc.PruneBundleFolder(ctx, remote, "a"); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("a remote: %v", err)
+	}
+}
+
 // PutBundle's and DeleteBundle's documented errors.
 func TestUnitBundleErrors(t *testing.T) {
 	ctx := t.Context()

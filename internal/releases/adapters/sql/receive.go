@@ -22,7 +22,7 @@ var (
 	stagedCols = []string{
 		"origin", "stream", "tracker_id", "bundle_name", "bundle_version", "manifest", "signature",
 		"manifest_jws", "description", "notes", "auto_create_repos", "source_artifactory_id",
-		"completed", "artifact_count", "manifest_sha256", "updated_at",
+		"completed", "artifact_count", "manifest_sha256", "updated_at", "removal",
 	}
 	stagedArtifactCols = []string{
 		"origin", "stream", "repository", "path", "package_type", "props",
@@ -46,7 +46,7 @@ func (r receiveStore) Staged(ctx context.Context, origin, stream string) (model.
 	err := r.s.Q(ctx).QueryRowContext(ctx, r.s.Dialect().Rebind(q), origin, stream).Scan(
 		&b.Origin, &b.Stream, &b.TrackerID, &b.Name, &b.Version, &b.Manifest, &b.Signature,
 		&b.ManifestJWS, &b.Description, &notes, &b.AutoCreate, &b.SourceArtifactoryID,
-		&b.Completed, &b.ArtifactCount, &b.ManifestSHA256, &updated)
+		&b.Completed, &b.ArtifactCount, &b.ManifestSHA256, &updated, &b.Remove)
 	if err == nil {
 		b.Updated = dialect.FromMicros(updated)
 		err = dialect.FromJSON(notes, &b.Notes)
@@ -61,7 +61,7 @@ func (r receiveStore) PutStaged(ctx context.Context, b model.StagedBundle) error
 		b.Origin, b.Stream, b.TrackerID, b.Name, b.Version, dialect.EntBytes(b.Manifest),
 		dialect.EntBytes(b.Signature), b.ManifestJWS, b.Description, dialect.MustJSON(b.Notes),
 		b.AutoCreate, b.SourceArtifactoryID, b.Completed, b.ArtifactCount, b.ManifestSHA256,
-		dialect.Micros(b.Updated))
+		dialect.Micros(b.Updated), b.Remove)
 	return err
 }
 

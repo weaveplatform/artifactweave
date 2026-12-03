@@ -20,6 +20,35 @@ func runBundles(t *testing.T, newStore Factory) {
 	t.Run("RetentionCandidates", func(t *testing.T) { testRetentionCandidates(t, newStore(t)) })
 	t.Run("BundleExports", func(t *testing.T) { testBundleExports(t, newStore(t)) })
 	t.Run("Distribution", func(t *testing.T) { testDistribution(t, newStore(t)) })
+	t.Run("SharedPaths", func(t *testing.T) { testSharedPaths(t, newStore(t)) })
+}
+
+// testSharedPaths: a version's target paths that another version of the
+// origin asked also lists, in order; the version's own list does not
+// count, and an unknown version shares nothing.
+func testSharedPaths(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	bs := s.Bundles()
+	put := func(name, version string, o model.BundleOrigin, targets ...string) {
+		t.Helper()
+		b := fxBundle(name, version)
+		b.Origin = o
+		arts := make([]model.BundleArtifact, len(targets))
+		for i, target := range targets {
+			arts[i] = fxArtifact(target, i+1)
+		}
+		storekit.Must(t, bs.Create(ctx, b, arts))
+	}
+	put("app", "1", model.BundleReceived, "prod/z.bin", "prod/a.bin", "prod/b.bin", "prod/c.bin")
+	put("app", "2", model.BundleReceived, "prod/b.bin", "prod/z.bin")
+	put("lib", "1", model.BundleReceived, "prod/z.bin")
+	put("own", "1", model.BundleSource, "prod/a.bin")
+	storekit.Same(t, "SharedPaths", []string{"prod/b.bin", "prod/z.bin"},
+		storekit.Get[[]string](t)(bs.SharedPaths(ctx, "app", "1", model.BundleReceived)))
+	storekit.Same(t, "SharedPaths of the source origin", []string{"prod/a.bin"},
+		storekit.Get[[]string](t)(bs.SharedPaths(ctx, "app", "1", model.BundleSource)))
+	storekit.Same(t, "SharedPaths of an unknown version", 0,
+		len(storekit.Get[[]string](t)(bs.SharedPaths(ctx, "app", "9", model.BundleReceived))))
 }
 
 // fxBundle builds an open release bundle version.

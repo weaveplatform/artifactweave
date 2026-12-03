@@ -49,6 +49,8 @@ func (*fakeItems) Hold(context.Context, artifactsapi.BundleContent) error { retu
 
 func (*fakeItems) Release(context.Context, string) error { return nil }
 
+func (*fakeItems) PruneFolder(context.Context, string, string) error { return nil }
+
 func (f *fakeItems) DeleteFolder(_ context.Context, repository, path string) error {
 	if f.err != nil {
 		return f.err

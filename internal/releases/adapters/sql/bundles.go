@@ -289,6 +289,29 @@ func (b bundleStore) Artifacts(
 	return out, err
 }
 
+func (b bundleStore) SharedPaths(
+	ctx context.Context, name, version string, origin model.BundleOrigin,
+) ([]string, error) {
+	var out []string
+	err := b.s.Rows(ctx, "list shared bundle artifact paths",
+		"SELECT a.target_path FROM bundle_artifacts a WHERE a.bundle_name = ? AND a.bundle_version = ?"+
+			" AND EXISTS (SELECT 1 FROM bundle_artifacts o JOIN release_bundles r"+
+			" ON r.name = o.bundle_name AND r.version = o.bundle_version"+
+			" WHERE o.target_path = a.target_path AND r.origin = ?"+
+			" AND (o.bundle_name <> a.bundle_name OR o.bundle_version <> a.bundle_version))"+
+			" ORDER BY a.target_path",
+		[]any{name, version, string(origin)},
+		func(r *sql.Rows) error {
+			var p string
+			if err := r.Scan(&p); err != nil {
+				return err //nolint:wrapcheck // wrapped by Rows
+			}
+			out = append(out, p)
+			return nil
+		})
+	return out, err
+}
+
 func (b bundleStore) SetKeep(ctx context.Context, name, version string, keep bool) error {
 	return b.s.Tx(ctx, func(ctx context.Context) error {
 		if err := b.requireBundle(ctx, name, version); err != nil {

@@ -41,14 +41,15 @@ func visible(p kernel.Principal, t model.DistributionTracker) bool {
 // Trackers lists the trackers p may read, newest first: every bundle's
 // when name is empty, name's every version's when version is empty, else
 // name/version's. A version read answers a Refusal of kernel.ErrNotFound
-// for a version that does not exist, and for a caller who is not an
-// administrator and started none of its trackers, so neither learns more
-// than the other (baseline rule 10).
+// for a version that does not exist, though its trackers outlive it, which
+// a remote delete's --sync waits for (DIST-06), and for a caller who is
+// not an administrator and started none of its trackers, so neither learns
+// more than the other (baseline rule 10).
 func (d *Distributor) Trackers(ctx context.Context, p kernel.Principal, name, version string) ([]TrackerView, error) {
 	if p.Anonymous || p.Name == "" {
 		return nil, kernel.ErrUnauthenticated
 	}
-	if version != "" && p.Admin {
+	if version != "" {
 		if _, err := d.Store.Bundles().Get(ctx, name, version); errors.Is(err, kernel.ErrNotFound) {
 			return nil, unknownVersion(name, version)
 		} else if err != nil {
@@ -136,8 +137,9 @@ func (r *reader) view(ctx context.Context, t model.DistributionTracker) (Tracker
 // progress, its distributed files and bytes those of the artifact entries
 // acknowledged and its files in progress those sent and not yet
 // acknowledged. The entries follow the version's artifacts in order, as
-// Distribute appends them. A stream the transport no longer knows leaves
-// the job as recorded.
+// Distribute appends them. A delete job's counters stay as recorded until
+// the edge reports. A stream the transport no longer knows leaves the job
+// as recorded.
 func (r *reader) progress(ctx context.Context, t model.DistributionTracker, j *model.DistributionJob) error {
 	if j.Status != model.JobInQueue || j.Stream == "" || r.d.Transport == nil {
 		return nil
@@ -150,6 +152,10 @@ func (r *reader) progress(ctx context.Context, t model.DistributionTracker, j *m
 		return fmt.Errorf("progress of %s: %w", j.Stream, err)
 	}
 	if acked < 1 {
+		return nil
+	}
+	if t.Kind == model.TrackerDelete {
+		j.Status = model.JobInProgress
 		return nil
 	}
 	arts, err := r.versionArtifacts(ctx, t)

@@ -239,6 +239,18 @@ const (
 	TrackerDelete     TrackerKind = "delete"
 )
 
+// OnSuccess is what a remote delete does with the source's version once
+// every edge it selected has removed it (decision 0023, "Distribution").
+type OnSuccess string
+
+// Remote delete outcomes for the source's version. OnSuccessKeep, the
+// wire's default, leaves it; OnSuccessDelete deletes it through the
+// version delete path once every job completed.
+const (
+	OnSuccessKeep   OnSuccess = "keep"
+	OnSuccessDelete OnSuccess = "delete"
+)
+
 // JobStatus is the state of a tracker or of one per-target job. The strings
 // are Distribution's display values as jfrog-client-go and the archived REST
 // examples show them (research 17). JobAborted is artifactweave's internal
@@ -291,6 +303,9 @@ type DistributionTracker struct {
 	CreatedBy string
 	// Finished is when the last of its jobs became final; zero until then.
 	Finished time.Time
+	// OnSuccess is a delete tracker's choice for the source's version;
+	// empty on a distribute tracker.
+	OnSuccess OnSuccess
 }
 
 // DistributionJob is one tracker's work for one target, carried on its own

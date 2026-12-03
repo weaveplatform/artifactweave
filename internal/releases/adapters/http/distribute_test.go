@@ -143,9 +143,15 @@ func TestUnitDistributionOperationsWithoutService(t *testing.T) {
 	}
 }
 
-// distributionCalls calls each of the seven operations on app/1.
+// distributionCalls calls each of the eight operations on app/1.
 func distributionCalls(s DistributionAPI) map[string]func(context.Context) (any, error) {
 	return map[string]func(context.Context) (any, error){
+		"delete": func(ctx context.Context) (any, error) {
+			return s.DeleteReleaseBundleV1VersionFromDistributionEdges(ctx,
+				distributiongen.DeleteReleaseBundleV1VersionFromDistributionEdgesRequestObject{
+					ReleaseBundleName: "app", ReleaseBundleVersion: "1", Body: &distributiongen.DeleteReleaseBundleRequest{},
+				})
+		},
 		"distribute": func(ctx context.Context) (any, error) {
 			return s.DistributeReleaseBundleV1Version(ctx, distributiongen.DistributeReleaseBundleV1VersionRequestObject{
 				ReleaseBundleName: "app", ReleaseBundleVersion: "1", Body: &distributiongen.DistributionRequest{},

@@ -74,6 +74,36 @@ func (s DistributionAPI) DistributeReleaseBundleV1Version(
 	return distributiongen.DistributeReleaseBundleV1Version202JSONResponse(out), nil
 }
 
+// DeleteReleaseBundleV1VersionFromDistributionEdges removes a distributed
+// version from the edges its rules select, and with on_success delete from
+// this instance once every edge has: 200 with the selection on a dry run,
+// which changes nothing, and 202 with the delete tracker's id otherwise,
+// the only answers jfrog-client-go accepts (decision 0023, "Status
+// codes").
+func (s DistributionAPI) DeleteReleaseBundleV1VersionFromDistributionEdges(
+	ctx context.Context, req distributiongen.DeleteReleaseBundleV1VersionFromDistributionEdgesRequestObject,
+) (distributiongen.DeleteReleaseBundleV1VersionFromDistributionEdgesResponseObject, error) {
+	d, p, err := s.distributor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := httpkit.Deref(req.Body)
+	r := distribution.DeleteRequest{Rules: rulesOf(httpkit.Deref(body.DistributionRules)), DryRun: httpkit.Deref(body.DryRun)}
+	if body.OnSuccess != nil {
+		r.OnSuccess = model.OnSuccess(*body.OnSuccess)
+	}
+	res, err := d.Delete(ctx, p, req.ReleaseBundleName, req.ReleaseBundleVersion, r)
+	if err != nil {
+		return nil, distError(ctx, err)
+	}
+	out := distributiongen.DistributionResponse{Sites: httpkit.PtrTo(sitesBody(res.Sites))}
+	if r.DryRun {
+		return distributiongen.DeleteReleaseBundleV1VersionFromDistributionEdges200JSONResponse(out), nil
+	}
+	out.Id = httpkit.PtrTo(res.Tracker)
+	return distributiongen.DeleteReleaseBundleV1VersionFromDistributionEdges202JSONResponse(out), nil
+}
+
 // AbortReleaseBundleV1Distribution stops the version's active jobs: 202
 // with the edges signalled, 204 when nothing was active.
 func (s DistributionAPI) AbortReleaseBundleV1Distribution(

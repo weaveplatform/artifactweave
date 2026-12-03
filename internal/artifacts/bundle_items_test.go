@@ -128,4 +128,19 @@ func TestUnitBundleItems(t *testing.T) {
 	if err := bi.DeleteFolder(ctx, "missing", "a"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Fatalf("folder delete from a missing repository: %v", err)
 	}
+	if err := bi.Put(ctx, artifactsapi.BundlePut{Repository: "release-bundles", Path: "app/2/x/a.bin", SHA256: held.Actual.SHA256}); err != nil {
+		t.Fatal(err)
+	}
+	if err := bi.Delete(ctx, "release-bundles", "app/2/x/a.bin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := bi.PruneFolder(ctx, "release-bundles", "app/2/x"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Items().Get(ctx, "release-bundles", false, "app"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("after the prune: %v", err)
+	}
+	if err := bi.PruneFolder(ctx, "missing", "a"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("prune in a missing repository: %v", err)
+	}
 }

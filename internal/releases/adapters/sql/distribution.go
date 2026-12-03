@@ -17,17 +17,17 @@ type distributionStore struct{ s *Store }
 // once, by CreateTracker.
 var trackerCols = []string{
 	"bundle_name", "bundle_version", "kind", "dry_run", "auto_create_repos",
-	"status", "created_at", "created_by", "rules", "priority", "finished_at",
+	"status", "created_at", "created_by", "rules", "priority", "finished_at", "on_success",
 }
 
 const trackerSelect = "SELECT id, friendly_id, bundle_name, bundle_version, kind, dry_run, auto_create_repos," +
-	" status, created_at, created_by, rules, priority, finished_at FROM distribution_trackers"
+	" status, created_at, created_by, rules, priority, finished_at, on_success FROM distribution_trackers"
 
 func trackerRow(t model.DistributionTracker) []any {
 	return []any{
 		t.BundleName, t.BundleVersion, string(t.Kind), t.DryRun, t.AutoCreateMissingRepositories,
 		string(t.Status), dialect.Micros(t.Created), t.CreatedBy, dialect.MustJSON(t.Rules),
-		t.Priority.Level(), dialect.Micros(t.Finished),
+		t.Priority.Level(), dialect.Micros(t.Finished), string(t.OnSuccess),
 	}
 }
 
@@ -35,15 +35,16 @@ func scanTracker(r dialect.EntRow) (model.DistributionTracker, error) {
 	var (
 		t                 model.DistributionTracker
 		kind, status      string
+		onSuccess         string
 		created, finished sql.NullInt64
 		rules             sql.NullString
 		priority          int
 	)
 	if err := r.Scan(&t.ID, &t.FriendlyID, &t.BundleName, &t.BundleVersion, &kind, &t.DryRun,
-		&t.AutoCreateMissingRepositories, &status, &created, &t.CreatedBy, &rules, &priority, &finished); err != nil {
+		&t.AutoCreateMissingRepositories, &status, &created, &t.CreatedBy, &rules, &priority, &finished, &onSuccess); err != nil {
 		return t, err //nolint:wrapcheck // wrapped by the caller
 	}
-	t.Kind, t.Status = model.TrackerKind(kind), model.JobStatus(status)
+	t.Kind, t.Status, t.OnSuccess = model.TrackerKind(kind), model.JobStatus(status), model.OnSuccess(onSuccess)
 	t.Created, t.Finished = dialect.FromMicros(created), dialect.FromMicros(finished)
 	t.Priority = model.PriorityOfLevel(priority)
 	return t, dialect.FromJSON(rules, &t.Rules)

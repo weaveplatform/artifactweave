@@ -23,7 +23,9 @@
 // # Outputs
 //
 //   - BundleStore: Create, Get, Update, ReplaceArtifacts, Delete, List
-//     (newest first, with whether more follow), Latest and Artifacts; SetKeep, Kept, AddAudit and AuditPage;
+//     (newest first, with whether more follow), Latest, Artifacts and
+//     SharedPaths (a version's target paths another version of an origin
+//     also lists); SetKeep, Kept, AddAudit and AuditPage;
 //     RetentionConfig, PutRetentionConfig and Candidates; PutExport, Export and
 //     DeleteExport.
 //   - DistributionStore: CreateTracker (a caller-drawn or assigned ID and

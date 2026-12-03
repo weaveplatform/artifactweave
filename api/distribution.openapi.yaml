@@ -251,6 +251,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DistributionResponse'
           description: Deletion started; poll the tracker named by `id`.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version is not signed or was received from another instance, `on_success` is not `keep` or `delete`, the rules select no edge, without rules no edge completed a distribution of it, or the version is still being distributed to a selected edge.
         '401':
           content:
             application/json:
@@ -263,6 +269,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: The caller has no destination permission with `delete` covering one of the selected edges.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version does not exist.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -3134,7 +3146,7 @@ components:
       description: Which edges should remove a distributed version.
       properties:
         distribution_rules:
-          description: Optional within this object. Rules selecting the edges; an edge matching any rule is selected. Only peers paired as edges can match.
+          description: Optional within this object. Rules selecting the edges; an edge matching any rule is selected. Only peers paired as edges can match. Without rules, every edge that completed a distribution of the version is selected.
           items:
             $ref: '#/components/schemas/DistributionRule'
           type: array

@@ -28,6 +28,13 @@ func fxTracker(name, version string, i int) model.DistributionTracker {
 	}
 }
 
+// fxDeleteTracker is a remote delete tracker of a bundle version.
+func fxDeleteTracker(name, version string, i int) model.DistributionTracker {
+	t := fxTracker(name, version, i)
+	t.Kind, t.OnSuccess = model.TrackerDelete, model.OnSuccessDelete
+	return t
+}
+
 func testDistribution(t *testing.T, s port.Store) {
 	ctx := context.Background()
 	ds := s.Distribution()
@@ -66,7 +73,10 @@ func testDistribution(t *testing.T, s port.Store) {
 	t2 := storekit.Get[model.DistributionTracker](t)(ds.CreateTracker(ctx, fxTracker("app", "1.0", 2), nil))
 	t3 := storekit.Get[model.DistributionTracker](t)(ds.CreateTracker(ctx, fxTracker("app", "2.0", 3),
 		[]model.DistributionJob{{PeerInstanceID: "edge-a", Status: model.JobFailed, GeneralError: "unreachable", Priority: model.PriorityLow}}))
-	t4 := storekit.Get[model.DistributionTracker](t)(ds.CreateTracker(ctx, fxTracker("lib", "1", 4), nil))
+	t4 := storekit.Get[model.DistributionTracker](t)(ds.CreateTracker(ctx, fxDeleteTracker("lib", "1", 4), nil))
+	if t4.Kind != model.TrackerDelete || t4.OnSuccess != model.OnSuccessDelete {
+		t.Fatalf("delete tracker %+v", t4)
+	}
 	if t2.FriendlyID != 2 || t3.FriendlyID != 1 || t4.FriendlyID != 1 {
 		t.Fatalf("friendly ids %d %d %d, want 2 1 1: each version numbers its own", t2.FriendlyID, t3.FriendlyID, t4.FriendlyID)
 	}

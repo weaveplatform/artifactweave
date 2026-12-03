@@ -43,7 +43,8 @@ components:
       properties:
         distribution_rules:
           description: Optional within this object. Rules selecting the edges; an edge matching any rule is selected.
-            Only peers paired as edges can match.
+            Only peers paired as edges can match. Without rules, every edge that completed a distribution of the
+            version is selected.
           items:
             $ref: '#/components/schemas/DistributionRule'
           type: array

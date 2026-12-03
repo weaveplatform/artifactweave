@@ -57,6 +57,8 @@ func (f *storedItems) Delete(context.Context, string, string) error { return nil
 
 func (f *storedItems) DeleteFolder(context.Context, string, string) error { return nil }
 
+func (f *storedItems) PruneFolder(context.Context, string, string) error { return nil }
+
 func (f *storedItems) Hold(context.Context, artifactsapi.BundleContent) error { return nil }
 
 func (f *storedItems) Release(context.Context, string) error { return nil }
