@@ -134,6 +134,31 @@ func (e *Engine) Forget(ctx context.Context, peer, stream string) error {
 	return nil
 }
 
+// Abandon removes this instance's entries of stream, which it sends to no
+// peer any more: a federated repository deleted, created anew or made
+// local. No kind lists such a stream, so pruning would never reach them.
+// The numbering stays: a member that applied the earlier entries of a
+// repository federated again under the same key then finds the gap and
+// resynchronises, rather than being sent sequence numbers it has already
+// applied. The caller's transaction carries it.
+func (e *Engine) Abandon(ctx context.Context, stream string) error {
+	self, err := e.self(ctx)
+	if err != nil {
+		return err
+	}
+	head, err := e.Store.Outbox().LastSeq(ctx, self, stream)
+	if err != nil {
+		return fmt.Errorf("stream %s head: %w", stream, err)
+	}
+	if head == 0 {
+		return nil
+	}
+	if _, err := e.Store.Outbox().Prune(ctx, self, stream, head); err != nil {
+		return fmt.Errorf("prune %s through %d: %w", stream, head, err)
+	}
+	return nil
+}
+
 // lead is how far ahead of now stream's dispatchers and pulls are queued:
 // PriorityLead for each step of its Priority.
 func (e *Engine) lead(ctx context.Context, stream string) time.Duration {

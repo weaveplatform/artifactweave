@@ -123,9 +123,9 @@ with `metrics`, and `trigger_xray_scan`).
   ([Artifactory Edge](https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md)).
   P15's edge role, `distribution.edge_role`, follows those restrictions
   ([0023](decisions/0023-release-bundles-and-distribution.md#decision)).
-- P15 researches the 7.x meaning of the bundle-delete `archive` flag, then implements
-  the intended effect or records a deviation with its P16 dependency (RET-02);
-  acceptance alone cannot close it. P15 plans imports from `distribution.import_dir`
+- The bundle-delete `archive` flag has no established 7.x meaning, so `archive=true`
+  answers 400 and deletes nothing until P16 (DV-213, [below](#the-bundle-delete-archive-flag)).
+  P15 plans imports from `distribution.import_dir`
   (default `<data_dir>/import`); no Distribution import runtime exists yet.
 - In 7.x release bundles v1 remain available but are not forward-compatible with release
   bundles v2 (7.63.5, [legacy notes](https://releases.jfrog.io/artifactory/legacydocs/Artifactory-Self-Managed-Release-Notes-End-of-Life.pdf)). The Replicator for v1 was deprecated in
@@ -137,6 +137,36 @@ with `metrics`, and `trigger_xray_scan`).
   `DELETE /api/release/bundles/{name}/{version}`, which the API reference does not
   document **[I]** ([7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed),
   [API index](https://docs.jfrog.com/artifactory/reference/release-bundles-v1-api/llms.txt)).
+
+### The bundle-delete archive flag
+
+RET-02 (#2093), checked on 2026-12-02. Distribution's Delete Release Bundle V1 Version
+and Delete All Release Bundle V1 Versions take an `archive` boolean query. Labels: [S]
+seen in source, [D] documented, [J] JFrog client source or JFrog's Jira, [KB] knowledge
+base, [I] inferred. Sources in the order read:
+
+| Source | What it says about `archive` |
+|---|---|
+| Current API reference, [Delete Release Bundle V1 Version](https://docs.jfrog.com/artifactory/reference/deletereleasebundlev1version.md) and [Delete All Release Bundle V1 Versions](https://docs.jfrog.com/artifactory/reference/deleteallreleasebundlev1versions.md) (both updated 2026-08-05) | [D] One line on each: "Whether to archive instead of permanently delete". The responses are 204, 401 and 403 whatever the flag |
+| The other Distribution v1 pages: the version reads ([by name](https://docs.jfrog.com/artifactory/reference/getreleasebundlev1versionsbyname.md), [details](https://docs.jfrog.com/artifactory/reference/getreleasebundlev1versiondetails.md), [latest](https://docs.jfrog.com/artifactory/reference/getlatestreleasebundlev1version.md), [all](https://docs.jfrog.com/artifactory/reference/getallbundles-1.md)), [Release Bundle (v1) Tasks](https://docs.jfrog.com/artifactory/docs/release-bundle-v1-tasks.md), [Distribution CLI](https://docs.jfrog.com/artifactory/docs/distribution-through-cli.md), the retention and cleanup pages | [D] Nothing. No read shows an `archived` field or filters on one, no page lists, restores or describes an archived version, and the UI's version delete has no archive choice. Received bundles deleted by cleanup "cannot be retrieved" |
+| Distribution and Artifactory release notes, self-managed and SaaS, and the known-issues pages (updated 2026-11-22 to 2026-11-26) | [D] Nothing: "archive" appears with release bundles only for air-gap export files and the Linux archive installer |
+| Knowledge base | [KB] Nothing. ["How to delete the release bundle along with artifacts from the release bundle repo"](https://jfrog.com/help/r/distribution-how-to-delete-the-release-bundle-along-with-artifacts-from-the-release-bundle-repo-via-ui-or-jfrog-cli) (2025-07-22) deletes with `--delete-from-dist` and never mentions archiving |
+| Public Jira, `text ~ "archive" AND text ~ "release bundle"` and `project = DIST AND text ~ "archive"` through `/rest/api/3/search/jql` | [J] No issue concerns the flag; DIST shows no public issue. [RTFACT-30465](https://jfrog.atlassian.net/browse/RTFACT-30465), open since 2024-04-17, asks that archiving to cold storage keep a release bundle in the active instance marked _Archived_ and restore it with its build info: a request, not a behaviour |
+| jfrog-client-go at `45c51cfca4f7` ([`deletelocal.go`](https://github.com/jfrog/jfrog-client-go/blob/45c51cfca4f7/distribution/services/deletelocal.go), `deleteremote.go`) and `jf ds rbdel` | [J] Neither sends it: the local delete is a bare `DELETE api/v1/release_bundle/{name}/{version}` expecting 204, and `rbdel` has no archive option. No file under `distribution/` mentions archiving |
+| Archived Distribution REST pages ([2021-06-23](https://web.archive.org/web/20210623060352/https://www.jfrog.com/confluence/display/JFROG/Distribution+REST+API), [2023-01-28](https://web.archive.org/web/20230128035857/https://www.jfrog.com/confluence/display/JFROG/Distribution+REST+API)) | [D] Both deletes are documented without the flag: "Deletes specific release bundle version on JFrog Distribution only", 204 or 404. Every version example carries `"archived": false`; none shows `true` or says when it would be |
+| The 7.161.26 OSS source | [S] Archive policies exist for packages only (`PackageArchivePolicy`, `PackageArchivePolicyDtoMapper`). `PolicyItemType.RELEASE_BUNDLE` with `PolicyType.ARCHIVE` appears only in `PolicyDaoTest`; release bundle policies are cleanup policies. Distribution's own source is not public |
+| [Retention Policies](https://docs.jfrog.com/administration/docs/retention-policies.md) and [Smart Archiving](https://docs.jfrog.com/administration/docs/archive.md) | [D] Release bundles v2 get cleanup policies from 7.104; archiving covers packages, and self-hosted smart archiving is "Available soon". Neither mentions release bundles v1 |
+
+**Meaning.** The flag asks that the version not be deleted for good, and versions report
+`archived`. Nothing says where an archived version is kept, whether it stays readable,
+listable or distributable, or how it comes back. In 7.x, archiving is the cold-storage
+feature, which covers packages and not release bundles v1 **[I]**. The effect cannot be
+established, so RET-02 takes outcome B: `archive=true` answers 400 on both deletes and
+deletes nothing; `false` or no flag deletes as before, and `archived` stays false
+(DV-213). Refusing keeps what the caller asked to keep. Deleting on `archive=true`
+would destroy it. No client sends the flag, so `jf ds rbdel` is unaffected. P16, which
+owns the cold tier ([0024](decisions/0024-cold-storage-tier.md)), delivers the effect
+once P19's capture of a live Distribution shows it.
 
 Timing: P15.
 

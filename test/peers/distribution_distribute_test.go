@@ -268,8 +268,9 @@ func testDistributionDistribute(t *testing.T, driver peers.Driver) {
 
 	// Queued while the edge is partitioned, then aborted: 202 with the
 	// edge, then 204 with nothing active. The job reads Failed with
-	// "Distribution aborted" at once and stays so once the edge is healed,
-	// whatever the edge later reports.
+	// "Distribution aborted" at once and stays so once the edge is healed.
+	// The abort withdraws the entries the edge never received (#2144), so
+	// the healed edge places nothing.
 	create(src, "app", "4")
 	c.Partition(0, 1)
 	expect(t, src, http.MethodPost, "/distribution/api/v1/distribution/app/4",
@@ -289,9 +290,14 @@ func testDistributionDistribute(t *testing.T, driver peers.Driver) {
 		}
 	}
 	aborted()
+	// The pause lets a push the source began before the abort fail while
+	// the edge is still cut off; one that reached the edge after the heal
+	// would deliver what it read, as a push in flight at any abort does.
+	time.Sleep(2 * time.Second)
 	c.Heal(0, 1)
 	// The edge reports the job once the healed stream reaches it; the
 	// source's record of the abort stands.
 	time.Sleep(3 * time.Second)
 	aborted()
+	absent(t, []*peers.Instance{edge}, "dist/app/4/a.bin")
 }

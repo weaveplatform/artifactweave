@@ -28,9 +28,10 @@ const GeneralLost = "Distribution stream lost"
 //     entry.
 //   - A closed stream whose entries are all pruned, which needs the peer to
 //     have acknowledged them, is forgotten on both sides: the peer's cursor
-//     and the full-sync flags go (Engine.Forget) with its failed blob
-//     fetches and its registration, and on the edge the job's receipt
-//     (DistributionApplier.Discard).
+//     and the full-sync flags go (Engine.Forget) with every outbox record
+//     of the stream (its numbering, the applied positions and the failed
+//     blob fetches) and its registration, and on the edge the job's
+//     receipt (DistributionApplier.Discard).
 //   - A source's open stream whose edge was flagged for a full sync, or
 //     that is no longer a distribution peer, fails its job with GeneralLost
 //     through the Sink and is forgotten with its remaining entries, so it
@@ -71,7 +72,7 @@ func (s Stream) retire(ctx context.Context, stream string) error {
 			return fmt.Errorf("full-sync flag of %s on %s: %w", j.Peer, stream, err)
 		}
 		if err == nil || gone {
-			return s.lose(ctx, self, j)
+			return s.lose(ctx, j)
 		}
 	case model.DistributionEdge:
 		if gone {
@@ -122,9 +123,9 @@ func (s Stream) answered(ctx context.Context, self string, j model.DistributionJ
 }
 
 // lose fails the source's open job with GeneralLost and forgets its stream
-// with the entries it still holds. A closed job's outcome is the source's
+// with the entries it still holds (forget). A closed job's outcome is the source's
 // already, so it is forgotten without one.
-func (s Stream) lose(ctx context.Context, self string, j model.DistributionJob) error {
+func (s Stream) lose(ctx context.Context, j model.DistributionJob) error {
 	if j.State == model.DistributionOpen {
 		s.log().WarnContext(ctx, "distribution stream lost: its job fails", "stream", j.Stream, "edge", j.Peer)
 		if s.Sink != nil {
@@ -135,25 +136,26 @@ func (s Stream) lose(ctx context.Context, self string, j model.DistributionJob) 
 			}
 		}
 	}
-	head, err := s.Store.Outbox().LastSeq(ctx, self, j.Stream)
-	if err != nil {
-		return fmt.Errorf("stream %s head: %w", j.Stream, err)
-	}
-	if head > 0 {
-		if _, err := s.Store.Outbox().Prune(ctx, self, j.Stream, head); err != nil {
-			return fmt.Errorf("prune %s through %d: %w", j.Stream, head, err)
-		}
-	}
 	return s.forget(ctx, j)
 }
 
-// forget ends this instance's exchange of the stream.
+// forget ends this instance's exchange of the stream. Beyond the engine's
+// cursor and full-sync flags, every record the outbox keeps of the stream
+// goes (outbox.OutboxStore.DeleteStream): the entries still held, the
+// stream's numbering on both origins, the applied positions and the
+// failed fetches. Kept, they would add rows with every job for as long as
+// the instance runs (#2137). Tracker ids are drawn at random, so a
+// forgotten stream's name does not come back. An entry the source sends
+// again after the edge forgot the stream, its acknowledgement lost for
+// longer than the edge took to close and prune the stream, starts the job
+// afresh there; the edge completes a version it holds with the same
+// manifest again without change.
 func (s Stream) forget(ctx context.Context, j model.DistributionJob) error {
 	if err := s.Engine.Forget(ctx, j.Peer, j.Stream); err != nil {
 		return err //nolint:wrapcheck // the engine names the stream
 	}
-	if err := s.Store.Outbox().ClearFailedFetches(ctx, j.Stream); err != nil {
-		return fmt.Errorf("clear the failed fetches of %s: %w", j.Stream, err)
+	if err := s.Store.Outbox().DeleteStream(ctx, j.Stream); err != nil {
+		return fmt.Errorf("delete the records of %s: %w", j.Stream, err)
 	}
 	if j.Role == model.DistributionEdge && s.Applier != nil {
 		if err := s.Applier.Discard(ctx, j.Peer, j.Stream); err != nil {

@@ -123,6 +123,37 @@ func (o outboxStore) Prune(ctx context.Context, origin, stream string, upTo int6
 	return n, err
 }
 
+func (o outboxStore) Withhold(ctx context.Context, origin, stream string, after int64) (int64, error) {
+	if err := outbox.ValidStream(stream); err != nil {
+		return 0, err //nolint:wrapcheck // ValidStream names the stream
+	}
+	var n int64
+	err := o.s.Do(ctx, func() error {
+		for _, e := range o.entries().All(func(k outboxKey, _ outbox.OutboxEntry) bool {
+			return k.origin == origin && k.stream == stream && k.seq > after
+		}, nil) {
+			o.entries().Put(outboxKey{origin, stream, e.Seq}, outbox.Withheld(e))
+			n++
+		}
+		return nil
+	})
+	return n, err
+}
+
+func (o outboxStore) DeleteStream(ctx context.Context, stream string) error {
+	if err := outbox.ValidStream(stream); err != nil {
+		return err //nolint:wrapcheck // ValidStream names the stream
+	}
+	return o.s.Do(ctx, func() error {
+		o.entries().DeleteWhere(func(k outboxKey, _ outbox.OutboxEntry) bool { return k.stream == stream })
+		o.seqs().DeleteWhere(func(k peersPair, _ int64) bool { return k.b == stream })
+		o.cursors().DeleteWhere(func(k peersPair, _ outbox.PeerCursor) bool { return k.b == stream })
+		o.applied().DeleteWhere(func(k peersPair, _ outbox.AppliedMarker) bool { return k.b == stream })
+		o.failed().DeleteWhere(func(k peersPair, _ outbox.FailedBlobFetch) bool { return k.a == stream })
+		return nil
+	})
+}
+
 func (o outboxStore) PutCursor(ctx context.Context, c outbox.PeerCursor) error {
 	return o.s.Do(ctx, func() error {
 		o.cursors().Put(peersPair{c.PeerInstanceID, c.Stream}, c)

@@ -84,10 +84,15 @@ func (t Transport) Wake(ctx context.Context, stream string) error {
 	return t.Stream.Engine.Wake(ctx, stream) //nolint:wrapcheck // the engine names the stream
 }
 
-// Cancel appends an abort entry, wakes the stream and closes it, in one
-// transaction. The engine still sends what the edge has not acknowledged,
-// so an edge that was offline gets the abort after the rest and discards
-// its staging.
+// Cancel withdraws the entries the edge has not acknowledged, appends an
+// abort entry, wakes the stream and closes it, in one transaction. Each
+// withdrawn entry keeps its place as a withheld entry
+// (outbox.OutboxStore.Withhold), so the edge's position moves past it
+// without a gap and it carries nothing: an edge that had not started the
+// job applies nothing but the abort and places nothing, and an edge that
+// had started it discards its staging. An entry sent and applied before
+// its acknowledgement came back was received regardless; the abort that
+// follows discards it.
 func (t Transport) Cancel(ctx context.Context, stream string) error {
 	s := t.Stream
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
@@ -102,6 +107,9 @@ func (t Transport) Cancel(ctx context.Context, stream string) error {
 		case j.State != model.DistributionOpen:
 			return nil
 		}
+		if err := t.withdraw(ctx, j); err != nil {
+			return err
+		}
 		abort, err := releasesapi.NewEntry(releasesapi.EntryAbort, releasesapi.AbortEntry{V: releasesapi.PayloadVersion})
 		if err != nil {
 			return err //nolint:wrapcheck // NewEntry names the entry
@@ -114,6 +122,23 @@ func (t Transport) Cancel(ctx context.Context, stream string) error {
 		}
 		return t.Close(ctx, stream)
 	})
+}
+
+// withdraw withholds j's entries past the edge's acknowledged position.
+func (t Transport) withdraw(ctx context.Context, j model.DistributionJob) error {
+	s := t.Stream
+	self, err := s.Engine.Self(ctx)
+	if err != nil {
+		return err //nolint:wrapcheck // the engine names what it read
+	}
+	c, err := s.Store.Outbox().Cursor(ctx, j.Peer, j.Stream)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("peer %s cursor on %s: %w", j.Peer, j.Stream, err)
+	}
+	if _, err := s.Store.Outbox().Withhold(ctx, self, j.Stream, c.AckedSeq); err != nil {
+		return fmt.Errorf("withdraw %s after %d: %w", j.Stream, c.AckedSeq, err)
+	}
+	return nil
 }
 
 // Progress reads the stream's peer cursor: the highest sequence sent and

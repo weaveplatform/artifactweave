@@ -84,6 +84,12 @@ type Membership struct {
 	// every member that hears of the change, not only from the stream's
 	// subscribers.
 	Dropped func(ctx context.Context, key, peer string) error
+	// Ended, when set, runs in the transaction that clears repository
+	// key's federation (Clear, or Reconcile of another class), so the
+	// stream delivery engine drops the entries it still holds for the
+	// repository's stream (streamsync.Engine.Abandon): with no members the
+	// stream is listed nowhere, and pruning would never reach them.
+	Ended func(ctx context.Context, key string) error
 }
 
 // SelfBase is this instance's own member base URL: federatedRepoUrlBase,
@@ -324,8 +330,9 @@ func sameMembers(a, b []model.FederationMember) bool {
 	})
 }
 
-// Clear drops a repository's members, conflict-rule stamps and failed fetches,
-// when it is deleted, created anew or converted to a local repository.
+// Clear drops a repository's members, conflict-rule stamps, failed fetches
+// and, through Ended, the outbox entries still held for its stream, when it
+// is deleted, created anew or converted to a local repository.
 func (m Membership) Clear(ctx context.Context, key string) error {
 	before, err := m.Store.Federation().Members(ctx, key)
 	if err != nil {
@@ -346,6 +353,11 @@ func (m Membership) clearContent(ctx context.Context, key string) error {
 	}
 	if err := m.Store.Outbox().ClearFailedFetches(ctx, model.RepositoryStream(key)); err != nil {
 		return fmt.Errorf("clear federated repository failed binaries: %w", err)
+	}
+	if m.Ended != nil {
+		if err := m.Ended(ctx, key); err != nil {
+			return err
+		}
 	}
 	return nil
 }

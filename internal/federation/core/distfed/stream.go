@@ -225,8 +225,8 @@ func (s Stream) References(ctx context.Context, stream, sha256 string) (bool, er
 }
 
 // Apply applies the peer's entry. On the edge a job's first entry
-// registers its stream with the source as its peer, and every entry goes
-// to the Applier, which also appends the job's status entry once it has
+// registers its stream with the source as its peer, and every entry but a
+// withheld one goes to the Applier, which also appends the job's status entry once it has
 // one (DistributionTransport.Append). On the source the edge's status entry
 // goes to the Sink, inside this transaction, so the engine's applied
 // position makes the hand-over exactly once.
@@ -246,6 +246,11 @@ func (s Stream) Apply(ctx context.Context, en outbox.OutboxEntry, held bool) err
 	}
 	if j.Role == model.DistributionSource {
 		return s.received(ctx, en)
+	}
+	if en.EventType == outbox.EventWithheld {
+		// An entry the source withdrew when it cancelled the job (Cancel):
+		// it moves the position on and carries nothing to stage.
+		return nil
 	}
 	if err := s.Applier.Apply(ctx, en.Origin, en.Stream, entryOf(en), held); err != nil {
 		return fmt.Errorf("apply %s %d: %w", en.Stream, en.Seq, err)

@@ -127,6 +127,29 @@ func (o outboxStore) Prune(ctx context.Context, origin, stream string, upTo int6
 		"DELETE FROM outbox WHERE origin = ? AND stream = ? AND seq <= ?", origin, stream, upTo)
 }
 
+func (o outboxStore) Withhold(ctx context.Context, origin, stream string, after int64) (int64, error) {
+	if err := outbox.ValidStream(stream); err != nil {
+		return 0, err //nolint:wrapcheck // ValidStream names the stream
+	}
+	return o.s.Exec(ctx, "withhold outbox entries", "UPDATE outbox SET event_type = ?, payload = NULL, "+
+		"blob_sha256 = '', blob_size = 0 WHERE origin = ? AND stream = ? AND seq > ?",
+		outbox.EventWithheld, origin, stream, after)
+}
+
+func (o outboxStore) DeleteStream(ctx context.Context, stream string) error {
+	if err := outbox.ValidStream(stream); err != nil {
+		return err //nolint:wrapcheck // ValidStream names the stream
+	}
+	return o.s.Tx(ctx, func(ctx context.Context) error {
+		for _, table := range []string{"outbox", "outbox_sequences", "peer_cursors", "applied_markers", "failed_blob_fetches"} {
+			if _, err := o.s.Exec(ctx, "delete stream "+stream, "DELETE FROM "+table+" WHERE stream = ?", stream); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 const peerCursorCols = "peer, stream, acked_seq, sent_seq, last_sent_at, last_error"
 
 func scanPeerCursor(r dialect.PeersScanner) (outbox.PeerCursor, error) {

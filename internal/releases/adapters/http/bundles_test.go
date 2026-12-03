@@ -354,7 +354,7 @@ func TestUnitBundlesRefusals(t *testing.T) {
 
 // TestUnitBundlesPageAndDelete: a dry run answers 200 and stores nothing;
 // the lists page by start_pos with a Link while more follow, the by-name
-// Link escaping the name; the deletes answer 204.
+// Link escaping the name; the deletes answer 204, or 400 with archive=true.
 func TestUnitBundlesPageAndDelete(t *testing.T) {
 	s, st, _ := bundlesAPI(t)
 	ctx := as(t.Context(), admin)
@@ -405,8 +405,25 @@ func TestUnitBundlesPageAndDelete(t *testing.T) {
 		t.Fatalf("last page %+v", tail)
 	}
 
+	// archive=true answers 400 on both deletes and removes nothing (DV-213).
+	_, err = s.DeleteReleaseBundleV1Version(ctx, distributiongen.DeleteReleaseBundleV1VersionRequestObject{
+		ReleaseBundleName: "a b", ReleaseBundleVersion: "0",
+		Params: distributiongen.DeleteReleaseBundleV1VersionParams{Archive: httpkit.PtrTo(true)},
+	})
+	wantStatus(t, err, http.StatusBadRequest)
+	_, err = s.DeleteAllReleaseBundleV1Versions(ctx, distributiongen.DeleteAllReleaseBundleV1VersionsRequestObject{
+		ReleaseBundleName: "a b", Params: distributiongen.DeleteAllReleaseBundleV1VersionsParams{Archive: httpkit.PtrTo(true)},
+	})
+	wantStatus(t, err, http.StatusBadRequest)
+	for _, v := range []string{"0", strconv.Itoa(bundlev1.ListPage)} {
+		if _, err := st.Bundles().Get(ctx, "a b", v); err != nil {
+			t.Fatalf("an archive delete removed version %s: %v", v, err)
+		}
+	}
+
 	if _, err := s.DeleteReleaseBundleV1Version(ctx, distributiongen.DeleteReleaseBundleV1VersionRequestObject{
 		ReleaseBundleName: "a b", ReleaseBundleVersion: "0",
+		Params: distributiongen.DeleteReleaseBundleV1VersionParams{Archive: httpkit.PtrTo(false)},
 	}); err != nil {
 		t.Fatal(err)
 	}

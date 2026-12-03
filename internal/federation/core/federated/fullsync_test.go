@@ -291,6 +291,49 @@ func TestUnitOperationsPropagateCreatedTime(t *testing.T) {
 	}
 }
 
+// A repository's federation that ends, by its removal or a configuration
+// of another class, ends its stream's held entries too; an update that
+// keeps it federated does not, and a failure stops the change.
+func TestUnitMembershipEnded(t *testing.T) {
+	s := newStore(t)
+	ms := membership(s)
+	var ended []string
+	var fail error
+	ms.Ended = func(_ context.Context, key string) error {
+		ended = append(ended, key)
+		return fail
+	}
+	reconcile := func(c repo.Config) error {
+		t.Helper()
+		if err := ms.Admit(t.Context(), &c); err != nil {
+			t.Fatal(err)
+		}
+		return ms.Reconcile(t.Context(), c, false)
+	}
+	if err := reconcile(fed("fed", bBase+"/fed")); err != nil {
+		t.Fatal(err)
+	}
+	if err := reconcile(fed("fed", bBase+"/fed", cBase+"/fed")); err != nil {
+		t.Fatal(err)
+	}
+	if len(ended) != 0 {
+		t.Fatalf("ended %v while federated", ended)
+	}
+	if err := reconcile(repo.Config{Key: "fed", Class: repo.Local, PackageType: repo.Generic}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ms.Clear(t.Context(), "gone"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ended, []string{"fed", "gone"}) {
+		t.Fatalf("ended %v", ended)
+	}
+	fail = kernel.ErrStore
+	if err := ms.Clear(t.Context(), "fed"); !errors.Is(err, kernel.ErrStore) {
+		t.Fatalf("clear: %v", err)
+	}
+}
+
 // Each peer that stops being a member, by an update or the repository's
 // removal, is dropped once.
 func TestUnitMembershipDropped(t *testing.T) {
