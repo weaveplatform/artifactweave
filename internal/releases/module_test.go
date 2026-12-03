@@ -12,8 +12,10 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	blobfs "github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
@@ -295,3 +297,75 @@ func TestUnitModuleReceives(t *testing.T) {
 type noQueries struct{}
 
 func (noQueries) Resolve(context.Context, string) ([]artifactsapi.BundleItem, error) { return nil, nil }
+
+// TestUnitModuleExportsAndImports: export is served with the blob store,
+// the queue and the export directory, import with the blob store, the
+// import directory and what receiving needs; RegisterWork then registers
+// their kinds. Without them both answer 501 and neither kind is
+// registered, and a queue that already serves a kind refuses the module's.
+func TestUnitModuleExportsAndImports(t *testing.T) {
+	db := inmem.New()
+	newQueue := func() *work.Queue {
+		q, err := work.New(db, work.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	blobs, err := blobfs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := newQueue()
+	deps := Deps{Store: db, Repositories: noRepositories{}, BundleItems: noItems{}, Work: queue}
+	m, err := New(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, v := m.HTTP(); d.Exports != nil || d.Imports != nil || v.Imports != nil {
+		t.Fatal("export or import served without the blob store and directories")
+	}
+	if err := m.RegisterWork(queue); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{bundlev1.ExportKind, bundlev1.ImportKind} {
+		if _, err := queue.RunDue(t.Context(), kind); !errors.Is(err, work.ErrNoHandler) {
+			t.Fatalf("%s registered without its dependencies: %v", kind, err)
+		}
+	}
+	deps.Blobs, deps.ExportDir, deps.ImportDir, deps.Work = blobs, t.TempDir(), t.TempDir(), newQueue()
+	if m, err = New(deps); err != nil {
+		t.Fatal(err)
+	}
+	d, v := m.HTTP()
+	if d.Exports == nil || d.Exports.Dir != deps.ExportDir || d.Imports == nil || v.Imports == nil ||
+		v.Imports.Dir != deps.ImportDir || v.Imports.Applier == nil {
+		t.Fatalf("served %+v %+v", d.Exports, v.Imports)
+	}
+	if err := m.RegisterWork(deps.Work); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{bundlev1.ExportKind, bundlev1.ImportKind} {
+		if n, err := deps.Work.RunDue(t.Context(), kind); err != nil || n != 0 {
+			t.Fatalf("%s: RunDue = %d, %v", kind, n, err)
+		}
+	}
+	for _, kind := range []string{bundlev1.ExportKind, bundlev1.ImportKind} {
+		taken := newQueue()
+		if err := taken.Handle(kind, func(context.Context, work.WorkItem) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.RegisterWork(taken); !errors.Is(err, work.ErrDuplicateHandler) {
+			t.Fatalf("RegisterWork over a registered %s = %v", kind, err)
+		}
+	}
+	// Import completes through the receive service: without the
+	// repositories it is not served, while export still is.
+	deps.Repositories = nil
+	if m, err = New(deps); err != nil {
+		t.Fatal(err)
+	}
+	if d, v := m.HTTP(); d.Exports == nil || d.Imports != nil || v.Imports != nil {
+		t.Fatal("import served without receiving")
+	}
+}

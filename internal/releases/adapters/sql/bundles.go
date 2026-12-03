@@ -330,6 +330,9 @@ func (b bundleStore) AddAudit(ctx context.Context, a model.BundleRetentionAudit)
 }
 
 func (b bundleStore) PutExport(ctx context.Context, e model.BundleExport) error {
+	if !e.Status.Valid() {
+		return fmt.Errorf("release bundle export status %q: %w", e.Status, kernel.ErrInvalid)
+	}
 	return b.s.Tx(ctx, func(ctx context.Context) error {
 		if err := b.requireBundle(ctx, e.BundleName, e.BundleVersion); err != nil {
 			return err
@@ -359,7 +362,7 @@ func (b bundleStore) Export(ctx context.Context, name, version string) (model.Bu
 	if err != nil {
 		return e, b.s.Wrap(fmt.Sprintf("get bundle export %s/%s", name, version), err)
 	}
-	e.Status, e.Created = model.JobStatus(status), dialect.FromMicros(created)
+	e.Status, e.Created = model.ExportStatus(status), dialect.FromMicros(created)
 	return e, nil
 }
 

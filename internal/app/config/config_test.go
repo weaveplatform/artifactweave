@@ -178,7 +178,10 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		Virtual: Virtual{MetadataCache: VirtualMetadataCache{
 			MaxEntries: 2000, MaxSize: 64 << 20,
 		}},
-		Distribution: Distribution{EdgeRole: true, SiteName: "edge-eu", CityName: "Lisbon", CountryCode: "PT"},
+		Distribution: Distribution{
+			EdgeRole: true, SiteName: "edge-eu", CityName: "Lisbon", CountryCode: "PT",
+			ImportDir: "/srv/artifactweave/import",
+		},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
 		t.Fatal(diff)

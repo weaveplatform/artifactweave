@@ -2,14 +2,16 @@ package config
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 )
 
 // Distribution is what this instance reports of itself to the instances
-// it is paired with for distribution (decision 0023, "Edge role"). The
-// edge's own configuration is the authority: no source can set these.
+// it is paired with for distribution (decision 0023, "Edge role"), and
+// where release bundle archives are imported from. The edge's own
+// configuration is the authority: no source can set these.
 type Distribution struct {
 	// EdgeRole makes this instance an edge.
 	EdgeRole bool `yaml:"edge_role"`
@@ -19,6 +21,10 @@ type Distribution struct {
 	CityName string `yaml:"city_name"`
 	// CountryCode is an ISO 3166-1 alpha-2 code, kept in upper case.
 	CountryCode string `yaml:"country_code"`
+	// ImportDir is the release bundle import directory, the only place an
+	// import reads an archive from (decision 0023); empty means
+	// <data_dir>/import (DistributionImportDir).
+	ImportDir string `yaml:"import_dir"`
 }
 
 // setDistribution assigns one key under distribution; sub is the key
@@ -31,6 +37,8 @@ func setDistribution(d *Distribution, sub, key, value string) error {
 		d.CityName = value
 	case "country_code":
 		d.CountryCode = value
+	case "import_dir":
+		d.ImportDir = value
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownKey, key)
 	}
@@ -57,6 +65,24 @@ func (d Distribution) validate() []error {
 			ErrInvalidValue, fedapi.MaxSiteField))
 	}
 	return errs
+}
+
+// DistributionImportDir is distribution.import_dir, or the import
+// directory under data_dir when it is unset. The default is resolved here
+// rather than in Default, so a data_dir given after the file still moves
+// it.
+func (c Config) DistributionImportDir() string {
+	if c.Distribution.ImportDir != "" {
+		return c.Distribution.ImportDir
+	}
+	return filepath.Join(c.DataDir, "import")
+}
+
+// DistributionExportDir is where release bundle exports are written,
+// <data_dir>/export/release_bundles [I]: Distribution documents an export
+// directory without naming it, so no key sets it.
+func (c Config) DistributionExportDir() string {
+	return filepath.Join(c.DataDir, "export", "release_bundles")
 }
 
 // DistributionSite is the report the federation module sends: these

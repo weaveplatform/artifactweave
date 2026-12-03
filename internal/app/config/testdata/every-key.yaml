@@ -143,3 +143,4 @@ distribution:
   site_name: edge-eu
   city_name: Lisbon
   country_code: pt
+  import_dir: /srv/artifactweave/import

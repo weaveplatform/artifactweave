@@ -104,6 +104,7 @@
 // #2091), the signing key operations (KEY-03), bundle retention v1
 // (RET-01, #2092), the Artifactory bundle view (RB-06, #2089), signing
 // (RB-05), key propagation (KEY-04, #2096) and distribution with its
-// trackers (DIST-05, #2099). Deletion from edges is DIST-06's, and the
+// trackers (DIST-05, #2099), and export and import (RB-07, #2098) in
+// export.go. Deletion from edges is DIST-06's, and the
 // lifecycle API P24's.
 package releaseshttp

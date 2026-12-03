@@ -125,8 +125,8 @@ with `metrics`, and `trigger_xray_scan`).
   ([0023](decisions/0023-release-bundles-and-distribution.md#decision)).
 - The bundle-delete `archive` flag has no established 7.x meaning, so `archive=true`
   answers 400 and deletes nothing until P16 (DV-213, [below](#the-bundle-delete-archive-flag)).
-  P15 plans imports from `distribution.import_dir`
-  (default `<data_dir>/import`); no Distribution import runtime exists yet.
+  P15 imports release bundle archives from `distribution.import_dir`
+  (default `<data_dir>/import`) and never from outside it (#2098).
 - In 7.x release bundles v1 remain available but are not forward-compatible with release
   bundles v2 (7.63.5, [legacy notes](https://releases.jfrog.io/artifactory/legacydocs/Artifactory-Self-Managed-Release-Notes-End-of-Life.pdf)). The Replicator for v1 was deprecated in
   7.84.10 without changing what Distribution does

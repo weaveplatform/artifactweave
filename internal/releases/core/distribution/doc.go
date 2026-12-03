@@ -50,6 +50,11 @@
 //     Trackers and Tracker read the TrackerViews the status reads answer,
 //     a queued job In progress once its manifest is acknowledged;
 //     EdgeNodes lists the edges, this instance first when asked.
+//   - Receiver.CheckImport and PlaceImport: an imported archive's version
+//     through the same verification and placing as a received one, with
+//     content the importer already wrote, never creating a repository;
+//     a refusal is an ImportRefusal with the message a receipt's general
+//     and file errors would carry.
 //
 // The completion runs as a work item, not inside Apply: the stores have no
 // savepoints, and a failed statement aborts a PostgreSQL transaction, so a
@@ -82,6 +87,7 @@
 //
 // P15: the system operations (RB-01), the destination Authoriser (RB-09,
 // #2091), the edge's receiver (DIST-03, #2095) and distribution with its
-// trackers, abort and status (DIST-05, #2099). Deletion from edges is
+// trackers, abort and status (DIST-05, #2099), and the placing of
+// imported versions (RB-07, #2098). Deletion from edges is
 // DIST-06's.
 package distribution

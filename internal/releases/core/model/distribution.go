@@ -360,11 +360,34 @@ func TrackerStatus(jobs []DistributionJob) JobStatus {
 	return JobCompleted
 }
 
-// BundleExport is an exported bundle archive.
+// ExportStatus is where a version's export stands: Distribution's export
+// status words (research 17 §5), not the distribution job's.
+type ExportStatus string
+
+// Export statuses. NOT_EXPORTED is what a version with no export record
+// reads; a record holds one of the other three.
+const (
+	ExportNotExported ExportStatus = "NOT_EXPORTED"
+	ExportInProgress  ExportStatus = "IN_PROGRESS"
+	ExportCompleted   ExportStatus = "COMPLETED"
+	ExportFailed      ExportStatus = "FAILED"
+)
+
+// Valid reports whether s is a status an export record holds.
+func (s ExportStatus) Valid() bool {
+	switch s {
+	case ExportInProgress, ExportCompleted, ExportFailed:
+		return true
+	}
+	return false
+}
+
+// BundleExport is an exported bundle archive: its export's status and,
+// once COMPLETED, the archive's SHA-256.
 type BundleExport struct {
 	BundleName    string
 	BundleVersion string
-	Status        JobStatus
+	Status        ExportStatus
 	ArchiveSHA256 string
 	Created       time.Time
 }

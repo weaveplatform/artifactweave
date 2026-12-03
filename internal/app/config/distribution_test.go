@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -57,11 +58,52 @@ func TestUnitDistribution(t *testing.T) {
 	if _, err := Load(LoadOptions{Flags: map[string]string{"distribution.edge_role": "yes"}}); !errors.Is(err, ErrInvalidValue) {
 		t.Errorf("a non-boolean edge role: %v", err)
 	}
-	if _, err := Load(LoadOptions{Flags: map[string]string{"distribution.import_dir": "/x"}}); !errors.Is(err, ErrUnknownKey) ||
-		!strings.Contains(err.Error(), "distribution.import_dir") {
+	if _, err := Load(LoadOptions{Flags: map[string]string{"distribution.export_dir": "/x"}}); !errors.Is(err, ErrUnknownKey) ||
+		!strings.Contains(err.Error(), "distribution.export_dir") {
 		t.Errorf("an unknown distribution key from a flag: %v", err)
 	}
 	if _, err := Load(LoadOptions{File: writeFile(t, "distribution:\n  edge: true\n")}); !errors.Is(err, ErrUnknownKey) {
 		t.Errorf("an unknown distribution key in the file: %v", err)
+	}
+}
+
+// distribution.import_dir defaults to <data_dir>/import, following data_dir
+// from wherever it came, and is taken from the file, the environment and a
+// flag in that order of precedence. The export directory has no key and
+// stays under data_dir.
+func TestUnitDistributionImportDir(t *testing.T) {
+	def := Default()
+	if got, want := def.DistributionImportDir(), filepath.Join(DefaultDataDir, "import"); got != want {
+		t.Fatalf("default import dir %q, want %q", got, want)
+	}
+	if got, want := def.DistributionExportDir(), filepath.Join(DefaultDataDir, "export", "release_bundles"); got != want {
+		t.Fatalf("export dir %q, want %q", got, want)
+	}
+	cfg, err := Load(LoadOptions{Flags: map[string]string{"data_dir": "/var/aw"}})
+	if err != nil || cfg.DistributionImportDir() != filepath.Join("/var/aw", "import") ||
+		cfg.DistributionExportDir() != filepath.Join("/var/aw", "export", "release_bundles") {
+		t.Fatalf("under data_dir: %q %q %v", cfg.DistributionImportDir(), cfg.DistributionExportDir(), err)
+	}
+	file := writeFile(t, "distribution:\n  import_dir: /from/file\n")
+	for _, c := range []struct {
+		name string
+		opts LoadOptions
+		want string
+	}{
+		{"file", LoadOptions{File: file}, "/from/file"},
+		{"env", LoadOptions{File: file, Env: envOf(map[string]string{
+			"ARTIFACTWEAVE_DISTRIBUTION_IMPORT_DIR": "/from/env",
+		})}, "/from/env"},
+		{"flag", LoadOptions{File: file, Env: envOf(map[string]string{
+			"ARTIFACTWEAVE_DISTRIBUTION_IMPORT_DIR": "/from/env",
+		}), Flags: map[string]string{"distribution.import_dir": "/from/flag"}}, "/from/flag"},
+	} {
+		cfg, err := Load(c.opts)
+		if err != nil || cfg.DistributionImportDir() != c.want {
+			t.Errorf("%s: %q %v, want %q", c.name, cfg.DistributionImportDir(), err, c.want)
+		}
+	}
+	if _, err := Load(LoadOptions{File: writeFile(t, "distribution:\n  import_directory: /x\n")}); !errors.Is(err, ErrUnknownKey) {
+		t.Errorf("an unknown distribution key beside import_dir: %v", err)
 	}
 }
