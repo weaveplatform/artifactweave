@@ -1,6 +1,8 @@
 package model
 
 import (
+	"cmp"
+	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -75,6 +77,18 @@ type StagedArtifact struct {
 	Checksums   kernel.Checksums
 	Size        int64
 	Held        bool
+}
+
+// ReceivedJob names one source's job on one stream on the edge: one that
+// is staged, has a receipt, or both.
+type ReceivedJob struct {
+	Origin string
+	Stream string
+}
+
+// CompareReceivedJobs orders jobs by stream, then origin, byte-wise.
+func CompareReceivedJobs(a, b ReceivedJob) int {
+	return cmp.Or(strings.Compare(a.Stream, b.Stream), strings.Compare(a.Origin, b.Origin))
 }
 
 // BundleReceipt is the outcome of one source's job on one stream on the

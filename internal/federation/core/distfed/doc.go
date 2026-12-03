@@ -43,7 +43,11 @@
 // the outbox keeps of it (#2137). Until then it stays listed, so its blobs
 // stay fetchable and pruning reaches its entries. A source's open stream
 // whose edge was flagged for a full sync fails its job with GeneralLost
-// [I] instead of retrying.
+// [I] instead of retrying. An edge's open stream that carries nothing for
+// the idle bound (the outbox retention window) fails its unfinished job
+// through DistributionApplier.Expire and is forgotten once its status has
+// gone unanswered for another bound, and a job the applier keeps without
+// its stream is discarded (#2136).
 //
 // Cancel withdraws the entries the edge has not acknowledged before it
 // appends the abort, each kept in its place as a withheld entry (#2144): an
@@ -62,12 +66,14 @@
 // # Status
 //
 // The stream kind, Transport and Retire implemented (DIST-04, issue #2097);
-// a forgotten stream's outbox records deleted (#2137) and an abort's
-// withdrawal of unacknowledged entries (#2144).
+// a forgotten stream's outbox records deleted (#2137), an abort's
+// withdrawal of unacknowledged entries (#2144) and the edge's expiry and
+// sweep of lost jobs (#2136).
 // Releases' distribution (DIST-05) opens and fills the jobs and supplies
 // the StatusSink; without a sink a status entry is logged and skipped. A
-// stream is pushed: an edge cannot pull a job whose first entry it has not
-// received, since it does not know the stream exists.
+// stream is pushed, and edges must receive pushes (decision 0023): an edge
+// cannot pull a job whose first entry it has not received, since it does
+// not know the stream exists.
 //
 // # Testing
 //

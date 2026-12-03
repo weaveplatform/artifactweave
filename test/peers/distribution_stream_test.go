@@ -182,6 +182,16 @@ func TestAccDistributionStreamInstance(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode(err == nil)
 		})
+		// /received lists the jobs the edge's releases module still keeps:
+		// staged, or finished with a receipt.
+		r.Get("/received", func(w http.ResponseWriter, req *http.Request) {
+			jobs, err := rt.Store.Received().Jobs(req.Context())
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(jobs)
+		})
 		r.Get("/streams", func(w http.ResponseWriter, req *http.Request) {
 			var out distStreams
 			var err error

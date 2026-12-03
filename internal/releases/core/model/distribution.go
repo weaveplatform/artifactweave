@@ -181,7 +181,8 @@ const AnyValue = "*"
 // omitted field or AnyValue matches every edge, as the spec's
 // DistributionRule allows for each of them. SiteName also takes '*'
 // wildcards as JFrog's rules do. Priority, when set, overrides the
-// request's base priority for the targets the rule selects.
+// request's base priority for the targets the rule selects, and a later
+// matching rule's overrides an earlier one's (TargetPriority).
 type DistributionRule struct {
 	SiteName     string               `json:"site_name,omitempty"`
 	CityName     string               `json:"city_name,omitempty"`
@@ -219,10 +220,13 @@ func SelectTargets(rules []DistributionRule, targets []DistributionTarget) []Dis
 	return out
 }
 
-// TargetPriority is the priority t is sent with: that of the first rule
-// that matches t and sets one, else base, else PriorityMedium.
+// TargetPriority is the priority t is sent with: that of the last rule
+// that matches t and sets one, else base, else PriorityMedium. The last
+// wins because the one rule JFrog states anywhere is "Later matching rules
+// override earlier ones", on the DistributionRule schema that the v1
+// requests share with v2; that v1 follows it is [I] (decision 0023, #2157).
 func TargetPriority(rules []DistributionRule, base DistributionPriority, t DistributionTarget) DistributionPriority {
-	for _, r := range rules {
+	for _, r := range slices.Backward(rules) {
 		if r.Priority != "" && r.Matches(t) {
 			return r.Priority
 		}
