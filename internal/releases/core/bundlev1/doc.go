@@ -51,6 +51,20 @@
 //     IN_PROGRESS, FAILED); Get of one version; Delete of a signed source
 //     version's storing repository folder and record in one transaction.
 //     OPEN versions are not part of the view.
+//   - Exporter: Start records an export IN_PROGRESS and queues ExportKind;
+//     Run writes a signed version's archive (WriteArchive: manifest,
+//     signature, JWS, bundle.json and each content once by SHA-256) into
+//     the export directory as ExportFile under a temporary name, renamed
+//     and recorded COMPLETED in one transaction; Status reads
+//     NOT_EXPORTED without a record; Delete removes the record and file.
+//   - Importer: reads an archive (OpenArchive, bounded by ArchiveLimits)
+//     by plain file name from the import directory only, through os.Root
+//     so a link cannot lead out; every content is checked against its
+//     three checksums before any is written to the blob store, then the
+//     Applier (the receiving side, core/distribution) verifies and places
+//     the version as a received one, the import's status recorded in the
+//     same transaction. Import runs at once (the Distribution import);
+//     Start and StartUpload queue ImportKind (the Artifactory import).
 //
 // Planned: retention (plan P15).
 //
@@ -73,7 +87,8 @@
 //
 // P15: the version operations (RB-03), the Artifactory view (RB-06) and
 // signing and storage in a releasebundles repository (RB-05), and the
-// deletes' refusal of archive=true (RET-02). DIST-03
+// deletes' refusal of archive=true (RET-02), and export and import
+// (RB-07, #2098). DIST-03
 // records the received versions the view's target side lists.
 //
 // # Testing
@@ -82,5 +97,6 @@
 // items and a recording queue; sign_test.go verifies the OpenPGP
 // signature and the JWS against the key's public half. internal/app's
 // TestAccReleaseBundleSigningOverStores runs the work item on SQLite and
-// PostgreSQL.
+// PostgreSQL, and TestAccReleaseBundleExportImportOverStores export and
+// import; test/peers carries an export between two instances.
 package bundlev1

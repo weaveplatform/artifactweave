@@ -10607,6 +10607,9 @@ paths:
                       - FAILED
                       - COMPLETED
                     type: string
+                  message:
+                    description: Optional within this object. Why the import failed, with FAILED.
+                    type: string
                 type: object
           description: The import progress.
         '401':

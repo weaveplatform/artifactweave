@@ -65,6 +65,11 @@
 //     received version lists [I] (BundleStore.SharedPaths), then the
 //     folders those removals left empty (BundleItems.PruneFolder), and its
 //     record; a version the edge does not hold completes without change.
+//   - Receiver.CheckImport and PlaceImport: an imported archive's version
+//     through the same verification and placing as a received one, with
+//     content the importer already wrote, never creating a repository;
+//     a refusal is an ImportRefusal with the message a receipt's general
+//     and file errors would carry.
 //
 // The completion runs as a work item, not inside Apply: the stores have no
 // savepoints, and a failed statement aborts a PostgreSQL transaction, so a
@@ -97,6 +102,7 @@
 //
 // P15: the system operations (RB-01), the destination Authoriser (RB-09,
 // #2091), the edge's receiver (DIST-03, #2095) and distribution with its
-// trackers, abort and status (DIST-05, #2099), and remote delete from
-// the edges (DIST-06, #2100).
+// trackers, abort and status (DIST-05, #2099), remote delete from the
+// edges (DIST-06, #2100), and the placing of imported versions (RB-07,
+// #2098).
 package distribution

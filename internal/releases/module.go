@@ -10,6 +10,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -78,7 +79,16 @@ type Deps struct {
 	// InstanceID is the instance's jfrt@<uuid> identity, from which the
 	// Distribution service id is derived.
 	InstanceID string
-	Log        *slog.Logger
+	// Blobs is the blob store an export reads artifact content from and
+	// an import writes it to. ExportDir is where exports are written;
+	// ImportDir, distribution.import_dir, the only place an import reads
+	// from. The application creates both at start. Without Blobs, Work
+	// and ExportDir the export operations answer 501; without Blobs,
+	// ImportDir and what an edge receives with, the import operations do.
+	Blobs     blob.Store
+	ExportDir string
+	ImportDir string
+	Log       *slog.Logger
 }
 
 var errNoStore = errors.New("releases: Deps.Store is required")
@@ -183,11 +193,36 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 		dist.Keys = m.Keys()
 	}
 	dist.Distributor = m.distributor()
-	view := &releaseshttp.ReleaseBundlesAPI{Retention: m.retention()}
+	dist.Exports, dist.Imports = m.exporter(), m.importer()
+	view := &releaseshttp.ReleaseBundlesAPI{Retention: m.retention(), Imports: m.importer()}
 	if m.deps.BundleItems != nil {
 		view.View = &bundlev1.View{Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems}
 	}
 	return dist, view
+}
+
+// exporter is the export service, nil without the blob store, the queue
+// and the export directory.
+func (m *Module) exporter() *bundlev1.Exporter {
+	if m.deps.Blobs == nil || m.deps.Work == nil || m.deps.ExportDir == "" {
+		return nil
+	}
+	return &bundlev1.Exporter{
+		Store: m.deps.Store, Dir: m.deps.ExportDir, Blobs: m.deps.Blobs, Work: m.deps.Work, Log: m.deps.Log,
+	}
+}
+
+// importer is the import service, nil without the blob store, the import
+// directory and the receive service an import completes through.
+func (m *Module) importer() *bundlev1.Importer {
+	r := m.receiver()
+	if r == nil || m.deps.Blobs == nil || m.deps.ImportDir == "" {
+		return nil
+	}
+	return &bundlev1.Importer{
+		Store: m.deps.Store, Dir: m.deps.ImportDir, Blobs: m.deps.Blobs, Applier: r, Work: m.deps.Work,
+		Log: m.deps.Log,
+	}
 }
 
 // retention is the bundle retention service, which removes a deleted
@@ -242,9 +277,11 @@ func (m *Module) bundles() *bundlev1.Service {
 }
 
 // RegisterWork registers the handler that stores signed versions
-// (bundlev1.StoreKind) and, when the module can receive, the completion of
-// received distribution jobs (distribution.ReceiveKind), before the
-// application starts the queue. It leases no work and starts no goroutine.
+// (bundlev1.StoreKind), when the module can receive the completion of
+// received distribution jobs (distribution.ReceiveKind), and when it can
+// export and import those (bundlev1.ExportKind, bundlev1.ImportKind),
+// before the application starts the queue. It leases no work and starts
+// no goroutine.
 func (m *Module) RegisterWork(queue *work.Queue) error {
 	if queue == nil || m.deps.BundleItems == nil {
 		return fmt.Errorf("release bundle storing needs a work queue and BundleItems: %w", kernel.ErrStore)
@@ -256,6 +293,16 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 	if r := m.receiver(); r != nil {
 		if err := queue.Handle(distribution.ReceiveKind, r.Run); err != nil {
 			return fmt.Errorf("register release bundle receiving: %w", err)
+		}
+	}
+	if e := m.exporter(); e != nil {
+		if err := queue.Handle(bundlev1.ExportKind, e.Run); err != nil {
+			return fmt.Errorf("register release bundle export: %w", err)
+		}
+	}
+	if im := m.importer(); im != nil {
+		if err := queue.Handle(bundlev1.ImportKind, im.Run); err != nil {
+			return fmt.Errorf("register release bundle import: %w", err)
 		}
 	}
 	if d := m.distributor(); d != nil {

@@ -219,3 +219,4 @@ distribution:
     site_name: ""
     city_name: ""
     country_code: ""
+    import_dir: ""

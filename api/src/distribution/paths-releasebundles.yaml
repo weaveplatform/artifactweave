@@ -77,6 +77,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Exporting needs an administrator.
       summary: Delete an exported release bundle archive
       tags:
       - release-bundles
@@ -116,6 +122,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Exporting needs an administrator.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No release bundle version has that name and version.
       summary: Export a release bundle v1 version for air-gapped transfer
       tags:
       - release-bundles
@@ -153,6 +171,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Exporting needs an administrator.
       summary: Get the export status of a release bundle v1 version
       tags:
       - release-bundles

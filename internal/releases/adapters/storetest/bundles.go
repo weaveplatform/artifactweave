@@ -356,14 +356,21 @@ func testBundleExports(t *testing.T, s port.Store) {
 	e := model.BundleExport{
 		BundleName:    "app",
 		BundleVersion: "1.0",
-		Status:        model.JobInProgress,
+		Status:        model.ExportInProgress,
 		Created:       storekit.At(2),
 	}
 	storekit.WantErr(t, bs.PutExport(ctx, e), kernel.ErrNotFound)
 	storekit.Must(t, bs.Create(ctx, fxBundle("app", "1.0"), nil))
+	// A record holds the export words alone: NOT_EXPORTED is the absence
+	// of one, and a distribution status is not an export's.
+	for _, st := range []model.ExportStatus{model.ExportNotExported, "Completed", ""} {
+		bad := e
+		bad.Status = st
+		storekit.WantErr(t, bs.PutExport(ctx, bad), kernel.ErrInvalid)
+	}
 	storekit.Must(t, bs.PutExport(ctx, e))
 	storekit.Same(t, "Export", e, storekit.Get[model.BundleExport](t)(bs.Export(ctx, "app", "1.0")))
-	e.Status, e.ArchiveSHA256 = model.JobCompleted, checksums(4).SHA256
+	e.Status, e.ArchiveSHA256 = model.ExportCompleted, checksums(4).SHA256
 	storekit.Must(t, bs.PutExport(ctx, e))
 	storekit.Same(
 		t,

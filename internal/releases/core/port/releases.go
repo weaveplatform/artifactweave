@@ -109,7 +109,8 @@ type BundleStore interface {
 	Candidates(ctx context.Context, q CandidateQuery) ([]model.RetentionCandidate, int, error)
 
 	// PutExport creates or replaces a bundle version's export record;
-	// kernel.ErrNotFound when the bundle does not exist.
+	// kernel.ErrNotFound when the bundle does not exist, an error wrapping
+	// kernel.ErrInvalid when e.Status is not Valid.
 	PutExport(ctx context.Context, e model.BundleExport) error
 	// Export returns a bundle version's export record.
 	Export(ctx context.Context, name, version string) (model.BundleExport, error)
