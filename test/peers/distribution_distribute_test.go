@@ -227,6 +227,10 @@ func testDistributionDistribute(t *testing.T, driver peers.Driver) {
 		t.Fatalf("the tampered version's tracker: %+v", got)
 	}
 	awaitFile(t, []*peers.Instance{edge}, "dist/"+tampered+"/1/a.bin", "")
+	// The source's tracker failed; neither side recorded it received.
+	wantEvents(t, src, tampered, "1", releasesapi.ReleaseBundleCreated, releasesapi.ReleaseBundleSigned,
+		releasesapi.DistributionDistributeStarted, releasesapi.DistributionDistributeFailed)
+	wantEvents(t, edge, tampered, "1")
 
 	// Two jobs queued while the edge is partitioned read In queue, each
 	// edge at its rule's priority over the request's base priority, and

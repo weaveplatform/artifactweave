@@ -24,8 +24,10 @@
 //
 // # Outputs
 //
-//   - Store, from New, with Bundles, Distribution and Received, and the
-//     dialect store's Tx, AfterCommit and Close.
+//   - Store, from New, with Bundles, Distribution and Received, the
+//     platform store's Instance and Events over the same database (the
+//     module event stream, DIST-08), and the dialect store's Tx,
+//     AfterCommit and Close.
 //   - Module: the name releases and the stream migrations.FS.
 //
 // # Invariants

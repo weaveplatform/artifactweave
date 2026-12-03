@@ -14,10 +14,12 @@ type Factory func(t *testing.T) port.Store
 // concern, each on a store of its own: Bundles, BundleRetention,
 // RetentionConfig, AuditPage, RetentionCandidates, BundleExports,
 // Distribution, DistributionWindows and MaintenanceTokens, and what an edge
-// receives: Staging, StagedArtifacts and Receipts.
+// receives: Staging, StagedArtifacts and Receipts; and Events, the module
+// event stream's commit and rollback with the write.
 func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runBundles(t, newStore)
 	runMaintenance(t, newStore)
 	runReceive(t, newStore)
+	runEvents(t, newStore)
 }

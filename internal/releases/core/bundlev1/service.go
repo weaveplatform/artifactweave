@@ -9,6 +9,8 @@ import (
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/events"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
@@ -159,8 +161,14 @@ func (s Service) Create(ctx context.Context, name, version, projectKey string, c
 		if err := s.Store.Bundles().Create(ctx, b, artifacts); err != nil {
 			return err //nolint:wrapcheck // a store sentinel
 		}
+		if err := events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleCreated, b, b.Created); err != nil {
+			return err //nolint:wrapcheck // Emit names the topic
+		}
 		if !c.Sign {
 			return nil
+		}
+		if err := events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleSigned, b, b.SignedAt); err != nil {
+			return err //nolint:wrapcheck // Emit names the topic
 		}
 		return s.enqueueStore(ctx, name, version)
 	}); err != nil {
@@ -234,6 +242,9 @@ func (s Service) Update(ctx context.Context, name, version string, c Content) (V
 		}
 		if !c.Sign {
 			return nil
+		}
+		if err := events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleSigned, b, b.SignedAt); err != nil {
+			return err //nolint:wrapcheck // Emit names the topic
 		}
 		return s.enqueueStore(ctx, name, version)
 	})
@@ -349,19 +360,22 @@ func (s Service) deleteOne(ctx context.Context, name, version string) error {
 	if err := s.guardKept(ctx, name, version); err != nil {
 		return err
 	}
+	// Under the version's lock, which each store batch takes: a batch that
+	// committed after the folder went would leave copies no record names.
+	// The deleted event names the version as it was when it went.
+	b, err := s.Store.Bundles().GetForUpdate(ctx, name, version)
+	if err != nil {
+		return err //nolint:wrapcheck // a store sentinel
+	}
 	if s.Items != nil {
-		// Under the version's lock, which each store batch takes: a batch
-		// that committed after the folder went would leave copies no
-		// record names.
-		b, err := s.Store.Bundles().GetForUpdate(ctx, name, version)
-		if err != nil {
-			return err //nolint:wrapcheck // a store sentinel
-		}
 		if err := RemoveStored(ctx, s.Items, b); err != nil {
 			return err
 		}
 	}
-	return s.Store.Bundles().Delete(ctx, name, version) //nolint:wrapcheck // a store sentinel
+	if err := s.Store.Bundles().Delete(ctx, name, version); err != nil {
+		return err //nolint:wrapcheck // a store sentinel
+	}
+	return events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleDeleted, b, s.now()) //nolint:wrapcheck // Emit names the topic
 }
 
 // DeleteAll removes every version of name as Delete removes one, in one

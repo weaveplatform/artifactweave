@@ -19,8 +19,10 @@
 //
 // # Outputs
 //
-//   - Store, from New, with Bundles, Distribution and Received, and memtx's
-//     Tx, AfterCommit and Close.
+//   - Store, from New, with Bundles, Distribution and Received, the
+//     platform store's Instance and Events over the same memtx.Store (the
+//     module event stream, DIST-08), and memtx's Tx, AfterCommit and
+//     Close.
 //
 // # Invariants
 //

@@ -232,7 +232,7 @@ func (d *Distributor) Unlock(ctx context.Context, p kernel.Principal, token stri
 		}
 		now := d.now()
 		for _, s := range stuck {
-			if err := d.end(ctx, s.Tracker.ID, now, func(j *model.DistributionJob) {
+			if err := d.end(ctx, s.Tracker.ID, now, p.Name, func(j *model.DistributionJob) {
 				j.Status, j.GeneralError = model.JobFailed, GeneralUnlocked
 			}); err != nil {
 				return err
@@ -287,7 +287,7 @@ func (d *Distributor) StopAll(ctx context.Context, p kernel.Principal, token str
 			if dryRun {
 				continue
 			}
-			if err := d.end(ctx, t.ID, r.at, func(j *model.DistributionJob) { j.Status = model.JobAborted }); err != nil {
+			if err := d.end(ctx, t.ID, r.at, p.Name, func(j *model.DistributionJob) { j.Status = model.JobAborted }); err != nil {
 				return err
 			}
 		}
@@ -301,8 +301,8 @@ func (d *Distributor) StopAll(ctx context.Context, p kernel.Principal, token str
 }
 
 // end ends every job of tracker id that is not final, at now, as mark sets
-// it, after cancelling its stream, and settles the tracker.
-func (d *Distributor) end(ctx context.Context, id int64, now time.Time, mark func(*model.DistributionJob)) error {
+// it, after cancelling its stream, and settles the tracker, as by.
+func (d *Distributor) end(ctx context.Context, id int64, now time.Time, by string, mark func(*model.DistributionJob)) error {
 	jobs, err := d.Store.Distribution().Jobs(ctx, id)
 	if err != nil {
 		return fmt.Errorf("jobs of tracker %d: %w", id, err)
@@ -321,8 +321,11 @@ func (d *Distributor) end(ctx context.Context, id int64, now time.Time, mark fun
 		if err := d.Store.Distribution().PutJob(ctx, j); err != nil {
 			return fmt.Errorf("end the job of tracker %d to %s: %w", id, j.PeerInstanceID, err)
 		}
+		if err := d.jobEnded(ctx, j, now, by); err != nil {
+			return err
+		}
 	}
-	_, err = d.settle(ctx, id, now)
+	_, err = d.settle(ctx, id, now, by)
 	return err
 }
 

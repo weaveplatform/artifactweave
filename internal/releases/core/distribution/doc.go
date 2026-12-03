@@ -95,6 +95,15 @@
 // of the same name, so two sources counting from 1 would collide on their
 // first job. FriendlyID numbers a version's trackers from 1 for people.
 //
+// Events (events.go, DIST-08): the source stages a tracker's
+// distribute_started or delete_started where it creates it (with each
+// delete job's destination delete_started), each job's destination event
+// where it becomes final, and the tracker's final distribution event in
+// settle, which sets its finish time once; the edge stages
+// artifactory_release_bundle events where it stages a delete entry and in
+// finish. Each joins the transaction of its write, so a redelivered entry
+// or status, which writes nothing, stages nothing.
+//
 // # References
 //
 //   - Target layout:
@@ -118,6 +127,7 @@
 // #2091), the edge's receiver (DIST-03, #2095) and distribution with its
 // trackers, abort and status (DIST-05, #2099), remote delete from the
 // edges (DIST-06, #2100), the placing of imported versions (RB-07,
-// #2098), and dynamic distribution and the maintenance operations
-// (DIST-07, #2101).
+// #2098), dynamic distribution and the maintenance operations
+// (DIST-07, #2101), and the distribution, destination and
+// artifactory_release_bundle events (DIST-08, #2102).
 package distribution

@@ -205,6 +205,9 @@ func (d *Distributor) Distribute(ctx context.Context, p kernel.Principal, name, 
 		if err != nil {
 			return err
 		}
+		if err := d.started(ctx, p.Name, tracker, jobs); err != nil {
+			return err
+		}
 		res.Tracker = tracker.ID
 		cur.DistributedBy = p.Name
 		if err := d.Store.Bundles().Update(ctx, cur); err != nil {
@@ -572,7 +575,10 @@ func (d *Distributor) Received(ctx context.Context, edge, stream string, s relea
 		if err := d.Store.Distribution().PutJob(ctx, j); err != nil {
 			return fmt.Errorf("record the status of %s: %w", stream, err)
 		}
-		t, err := d.settle(ctx, j.TrackerID, now)
+		if err := d.jobEnded(ctx, j, now, ""); err != nil {
+			return err
+		}
+		t, err := d.settle(ctx, j.TrackerID, now, "")
 		if err != nil {
 			return err
 		}
@@ -587,8 +593,10 @@ func (d *Distributor) Received(ctx context.Context, edge, stream string, s relea
 }
 
 // settle stores the tracker's status from its jobs, and its finish time
-// once every job is final, and returns the tracker as stored.
-func (d *Distributor) settle(ctx context.Context, id int64, now time.Time) (model.DistributionTracker, error) {
+// once every job is final, and returns the tracker as stored. The write
+// that sets the finish time stages the tracker's final event, once, as
+// by: the aborting user, or the system for an edge's status.
+func (d *Distributor) settle(ctx context.Context, id int64, now time.Time, by string) (model.DistributionTracker, error) {
 	t, err := d.Store.Distribution().Tracker(ctx, id)
 	if err != nil {
 		return t, fmt.Errorf("tracker %d: %w", id, err)
@@ -598,11 +606,17 @@ func (d *Distributor) settle(ctx context.Context, id int64, now time.Time) (mode
 		return t, fmt.Errorf("jobs of tracker %d: %w", id, err)
 	}
 	t.Status = model.TrackerStatus(jobs)
-	if t.Finished.IsZero() && !slices.ContainsFunc(jobs, func(j model.DistributionJob) bool { return !j.Status.Final() }) {
+	ending := t.Finished.IsZero() && !slices.ContainsFunc(jobs, func(j model.DistributionJob) bool { return !j.Status.Final() })
+	if ending {
 		t.Finished = now
 	}
 	if err := d.Store.Distribution().UpdateTracker(ctx, t); err != nil {
 		return t, fmt.Errorf("update tracker %d: %w", id, err)
+	}
+	if ending {
+		if err := d.ended(ctx, by, t, jobs); err != nil {
+			return t, err
+		}
 	}
 	return t, nil
 }
@@ -645,6 +659,9 @@ func (d *Distributor) Abort(ctx context.Context, p kernel.Principal, name, versi
 			if err := d.Store.Distribution().PutJob(ctx, j); err != nil {
 				return fmt.Errorf("record the abort of tracker %d to %s: %w", j.TrackerID, j.PeerInstanceID, err)
 			}
+			if err := d.jobEnded(ctx, j, now, p.Name); err != nil {
+				return err
+			}
 			touched[j.TrackerID] = true
 			if !seen[j.PeerInstanceID] {
 				seen[j.PeerInstanceID] = true
@@ -652,7 +669,7 @@ func (d *Distributor) Abort(ctx context.Context, p kernel.Principal, name, versi
 			}
 		}
 		for id := range touched {
-			if _, err := d.settle(ctx, id, now); err != nil {
+			if _, err := d.settle(ctx, id, now, p.Name); err != nil {
 				return err
 			}
 		}

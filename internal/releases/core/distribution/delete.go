@@ -86,6 +86,9 @@ func (d *Distributor) Delete(ctx context.Context, p kernel.Principal, name, vers
 		if err != nil {
 			return err
 		}
+		if err := d.started(ctx, p.Name, tracker, jobs); err != nil {
+			return err
+		}
 		res.Tracker = tracker.ID
 		streams, err = d.openDelete(ctx, tracker, jobs)
 		return err

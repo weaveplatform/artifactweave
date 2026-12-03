@@ -8,7 +8,7 @@
 // in-memory adapters run Run with a Factory that returns a fresh store; the
 // metadata store's contract runs it too, so its in-memory, SQLite and
 // PostgreSQL stores pass the same cases. The package imports the standard
-// library, the kernel, the platform and the module's core only.
+// library, the kernel, the platform and the module's api and core only.
 //
 // # Inputs
 //
@@ -17,13 +17,15 @@
 //
 // # Outputs
 //
-//   - Factory and Run.
+//   - Factory and Run; ModuleEvents and Topics, the releases events a
+//     store's module event stream holds, for the services' tests.
 //   - The subtests, one per concern, each on a store of its own: Bundles,
 //     BundleRetention, RetentionConfig, AuditPage, RetentionCandidates
 //     (each rule, their union, keep marks, pattern, orders and paging, also
 //     checked against port.SelectCandidates), BundleExports,
 //     Distribution, and the receive store's Staging, StagedArtifacts and
-//     Receipts (receive.go).
+//     Receipts (receive.go), and Events (events.go): an event staged in a
+//     write's transaction commits or rolls back with it.
 //
 // # Invariants
 //
@@ -55,7 +57,8 @@
 //
 // Implemented P2: the bundle and distribution cases, in the metadata
 // store's contract (pull request 3). Moved here in P9d, which added Factory
-// and Run. P15 DIST-03 (#2095) added the receive store's cases.
+// and Run. P15 DIST-03 (#2095) added the receive store's cases, and
+// DIST-08 (#2102) the Events case and ModuleEvents.
 //
 // # Testing
 //
