@@ -13,7 +13,8 @@
 // The jobs a source opens and fills through Transport, releases/api's
 // DistributionTransport: a manifest entry, one artifact entry per file
 // whose content travels by SHA-256 through the engine's blob fetch, and a
-// complete entry, or an abort. The entries a source sends an edge, and the
+// complete entry, or an abort; a remote delete's delete entry and complete
+// (DIST-06), which carry no content. The entries a source sends an edge, and the
 // status entry an edge returns, each from the peer paired for distribution
 // that the stream's registration names (model.DistributionJob).
 //

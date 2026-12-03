@@ -76,7 +76,14 @@ type Distributor struct {
 	Now        func() time.Time
 	// Rand draws tracker ids; crypto/rand when nil.
 	Rand io.Reader
-	Log  *slog.Logger
+	// RemoveSource deletes a version through the version delete path, the
+	// one a direct delete takes, once a remote delete with on_success
+	// delete completed on every edge; Work queues it (RemoveSourceKind).
+	// Without Work it runs in the transaction that records the last
+	// status, and without RemoveSource the version stays and is logged.
+	RemoveSource func(ctx context.Context, name, version string) error
+	Work         Enqueuer
+	Log          *slog.Logger
 }
 
 var _ releasesapi.StatusSink = (*Distributor)(nil)
@@ -185,7 +192,11 @@ func (d *Distributor) Distribute(ctx context.Context, p kernel.Principal, name, 
 		if err := d.Store.Bundles().Update(ctx, cur); err != nil {
 			return fmt.Errorf("record the distributor of %s/%s: %w", name, version, err)
 		}
-		streams, err = d.open(ctx, tracker, jobs, entries)
+		all, err := entries.of(tracker.ID)
+		if err != nil {
+			return err
+		}
+		streams, err = d.open(ctx, tracker, jobs, all)
 		return err
 	})
 	if err != nil {
@@ -445,20 +456,26 @@ func (d *Distributor) drawID(ctx context.Context) (int64, error) {
 	return 0, fmt.Errorf("no free tracker id in %d draws: %w", drawAttempts, kernel.ErrConflict)
 }
 
+// of is the job's entries for tracker: the manifest entry, which names
+// it, and the rest.
+func (e jobEntries) of(tracker int64) ([]releasesapi.Entry, error) {
+	e.manifest.TrackerID = tracker
+	manifest, err := releasesapi.NewEntry(releasesapi.EntryManifest, e.manifest)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // NewEntry names the entry
+	}
+	return append([]releasesapi.Entry{manifest}, e.rest...), nil
+}
+
 // open opens each job's stream, highest priority first so the higher
-// job's dispatch is queued first, and appends its entries.
+// job's dispatch is queued first, and appends entries to each.
 func (d *Distributor) open(
-	ctx context.Context, tracker model.DistributionTracker, jobs []model.DistributionJob, e jobEntries,
+	ctx context.Context, tracker model.DistributionTracker, jobs []model.DistributionJob, entries []releasesapi.Entry,
 ) ([]string, error) {
 	ordered := slices.Clone(jobs)
 	slices.SortStableFunc(ordered, func(x, y model.DistributionJob) int {
 		return cmp.Compare(y.Priority.Level(), x.Priority.Level())
 	})
-	e.manifest.TrackerID = tracker.ID
-	manifest, err := releasesapi.NewEntry(releasesapi.EntryManifest, e.manifest)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // NewEntry names the entry
-	}
 	streams := make([]string, 0, len(ordered))
 	for _, j := range ordered {
 		stream, err := d.Transport.Open(ctx, tracker.ID, j.PeerInstanceID, j.Priority.Level())
@@ -469,7 +486,7 @@ func (d *Distributor) open(
 		if err := d.Store.Distribution().PutJob(ctx, j); err != nil {
 			return nil, fmt.Errorf("record the stream of %s: %w", stream, err)
 		}
-		for _, entry := range append([]releasesapi.Entry{manifest}, e.rest...) {
+		for _, entry := range entries {
 			if err := d.Transport.Append(ctx, stream, entry); err != nil {
 				return nil, fmt.Errorf("append %s to %s: %w", entry.Type, stream, err)
 			}
@@ -516,7 +533,11 @@ func (d *Distributor) Received(ctx context.Context, edge, stream string, s relea
 		if err := d.Store.Distribution().PutJob(ctx, j); err != nil {
 			return fmt.Errorf("record the status of %s: %w", stream, err)
 		}
-		if err := d.settle(ctx, j.TrackerID, now); err != nil {
+		t, err := d.settle(ctx, j.TrackerID, now)
+		if err != nil {
+			return err
+		}
+		if err := d.removeSource(ctx, t); err != nil {
 			return err
 		}
 		if err := d.Transport.Close(ctx, stream); err != nil && !errors.Is(err, kernel.ErrNotFound) {
@@ -527,24 +548,24 @@ func (d *Distributor) Received(ctx context.Context, edge, stream string, s relea
 }
 
 // settle stores the tracker's status from its jobs, and its finish time
-// once every job is final.
-func (d *Distributor) settle(ctx context.Context, id int64, now time.Time) error {
+// once every job is final, and returns the tracker as stored.
+func (d *Distributor) settle(ctx context.Context, id int64, now time.Time) (model.DistributionTracker, error) {
 	t, err := d.Store.Distribution().Tracker(ctx, id)
 	if err != nil {
-		return fmt.Errorf("tracker %d: %w", id, err)
+		return t, fmt.Errorf("tracker %d: %w", id, err)
 	}
 	jobs, err := d.Store.Distribution().Jobs(ctx, id)
 	if err != nil {
-		return fmt.Errorf("jobs of tracker %d: %w", id, err)
+		return t, fmt.Errorf("jobs of tracker %d: %w", id, err)
 	}
 	t.Status = model.TrackerStatus(jobs)
 	if t.Finished.IsZero() && !slices.ContainsFunc(jobs, func(j model.DistributionJob) bool { return !j.Status.Final() }) {
 		t.Finished = now
 	}
 	if err := d.Store.Distribution().UpdateTracker(ctx, t); err != nil {
-		return fmt.Errorf("update tracker %d: %w", id, err)
+		return t, fmt.Errorf("update tracker %d: %w", id, err)
 	}
-	return nil
+	return t, nil
 }
 
 // Abort stops every job of name/version's trackers that is not final, as
@@ -592,7 +613,7 @@ func (d *Distributor) Abort(ctx context.Context, p kernel.Principal, name, versi
 			}
 		}
 		for id := range touched {
-			if err := d.settle(ctx, id, now); err != nil {
+			if _, err := d.settle(ctx, id, now); err != nil {
 				return err
 			}
 		}

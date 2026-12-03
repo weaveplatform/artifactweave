@@ -84,7 +84,8 @@ func (r *Receiver) log() *slog.Logger {
 // Apply stages origin's entry on stream (DistributionApplier.Apply).
 func (r *Receiver) Apply(ctx context.Context, origin, stream string, e releasesapi.Entry, held bool) error {
 	switch e.Type {
-	case releasesapi.EntryManifest, releasesapi.EntryArtifact, releasesapi.EntryComplete, releasesapi.EntryAbort:
+	case releasesapi.EntryManifest, releasesapi.EntryArtifact, releasesapi.EntryComplete, releasesapi.EntryAbort,
+		releasesapi.EntryDelete:
 	default:
 		// The edge's own status entries, and types a later version adds.
 		return nil
@@ -101,6 +102,8 @@ func (r *Receiver) Apply(ctx context.Context, origin, stream string, e releasesa
 			return r.stageArtifact(ctx, origin, stream, e, held)
 		case releasesapi.EntryComplete:
 			return r.stageComplete(ctx, origin, stream, e)
+		case releasesapi.EntryDelete:
+			return r.stageDelete(ctx, origin, stream, e)
 		default:
 			return r.abort(ctx, origin, stream, e)
 		}
@@ -268,13 +271,38 @@ func (r *Receiver) stageComplete(ctx context.Context, origin, stream string, e r
 	return r.ready(ctx, origin, stream)
 }
 
+// stageDelete stages a remote delete job (DIST-06): the version its entry
+// names, removed once the complete entry arrives.
+func (r *Receiver) stageDelete(ctx context.Context, origin, stream string, e releasesapi.Entry) error {
+	var d releasesapi.DeleteEntry
+	if err := releasesapi.Decode(e, &d); err != nil {
+		return err //nolint:wrapcheck // Decode names the entry
+	}
+	if d.Name == "" || d.Version == "" {
+		return fmt.Errorf("delete entry on %s: a name and a version are required: %w", stream, kernel.ErrInvalid)
+	}
+	b, err := r.staged(ctx, origin, stream)
+	if err != nil {
+		return err
+	}
+	b.TrackerID, b.Name, b.Version, b.Remove = d.TrackerID, d.Name, d.Version, true
+	if err := r.putStaged(ctx, b); err != nil {
+		return err
+	}
+	return r.ready(ctx, origin, stream)
+}
+
 // ready asks for the job's completion once its manifest and complete entry
 // arrived and as many artifacts as complete counts are staged and held. A
 // job with more artifacts than that is ready too, and fails verification.
+// A remote delete is ready once its delete and complete entries arrived.
 func (r *Receiver) ready(ctx context.Context, origin, stream string) error {
 	b, err := r.Store.Received().Staged(ctx, origin, stream)
 	if err != nil {
 		return fmt.Errorf("staged job of %s: %w", stream, err)
+	}
+	if b.Remove && b.Completed {
+		return r.enqueue(ctx, origin, stream)
 	}
 	if len(b.Manifest) == 0 || !b.Completed {
 		return nil
@@ -286,6 +314,11 @@ func (r *Receiver) ready(ctx context.Context, origin, stream string) error {
 	if len(arts) < b.ArtifactCount || slices.ContainsFunc(arts, func(a model.StagedArtifact) bool { return !a.Held }) {
 		return nil
 	}
+	return r.enqueue(ctx, origin, stream)
+}
+
+// enqueue asks for the completion of origin's job on stream.
+func (r *Receiver) enqueue(ctx context.Context, origin, stream string) error {
 	payload, err := json.Marshal(receiveItem{Origin: origin, Stream: stream})
 	if err != nil {
 		return fmt.Errorf("encode the completion of %s: %w", stream, err)
@@ -310,7 +343,7 @@ func (r *Receiver) abort(ctx context.Context, origin, stream string, e releasesa
 	if err := releasesapi.Decode(e, &a); err != nil {
 		return err //nolint:wrapcheck // Decode names the entry
 	}
-	return r.finish(ctx, origin, stream, &refusal{general: releasesapi.GeneralAborted})
+	return r.finish(ctx, origin, stream, &refusal{general: releasesapi.GeneralAborted}, nil)
 }
 
 // Publish marks the artifacts waiting for sha256 of size as held
@@ -454,18 +487,27 @@ func (r *Receiver) Run(ctx context.Context, it work.WorkItem) error {
 		if !it.FinalAttempt {
 			return err
 		}
-		ref = &refusal{general: releasesapi.GeneralPlacement, cause: err}
+		// The general error is the job's kind's, which the staged job
+		// tells once it is read below.
+		ref = &refusal{cause: err}
 	}
 	r.log().WarnContext(ctx, "received release bundle failed", "origin", p.Origin, "stream", p.Stream, "error", err)
 	return r.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
 		// Staged locks the job; a job finished or discarded meanwhile is
 		// staged no more, and its outcome stays as recorded.
-		if _, err := r.Store.Received().Staged(ctx, p.Origin, p.Stream); errors.Is(err, kernel.ErrNotFound) {
+		b, err := r.Store.Received().Staged(ctx, p.Origin, p.Stream)
+		if errors.Is(err, kernel.ErrNotFound) {
 			return nil
 		} else if err != nil {
 			return fmt.Errorf("staged job of %s: %w", p.Stream, err)
 		}
-		return r.finish(ctx, p.Origin, p.Stream, ref)
+		if ref.general == "" {
+			ref.general = releasesapi.GeneralPlacement
+			if b.Remove {
+				ref.general = releasesapi.GeneralRemoval
+			}
+		}
+		return r.finish(ctx, p.Origin, p.Stream, ref, nil)
 	})
 }
 
@@ -482,6 +524,9 @@ func (r *Receiver) complete(ctx context.Context, origin, stream string) error {
 		if err != nil {
 			return fmt.Errorf("staged job of %s: %w", stream, err)
 		}
+		if b.Remove {
+			return r.remove(ctx, b)
+		}
 		arts, err := r.Store.Received().StagedArtifacts(ctx, origin, stream)
 		if err != nil {
 			return fmt.Errorf("staged artifacts of %s: %w", stream, err)
@@ -497,9 +542,79 @@ func (r *Receiver) complete(ctx context.Context, origin, stream string) error {
 		if err := r.record(ctx, b, placed); err != nil {
 			return err
 		}
-		return r.finish(ctx, origin, stream, nil)
+		return r.finish(ctx, origin, stream, nil, nil)
 	})
 }
+
+// remove completes a remote delete job (DIST-06): it removes the received
+// version's files through BundleItems, which marks the deletes as the
+// distribution's so an edge's read-only repositories admit them, keeping
+// each file another received version also lists [I], then the version's
+// record. A version this edge does not hold completes without change; one
+// it created itself, rather than received, is refused.
+func (r *Receiver) remove(ctx context.Context, b model.StagedBundle) error {
+	got, err := r.Store.Bundles().GetForUpdate(ctx, b.Name, b.Version)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return r.finish(ctx, b.Origin, b.Stream, nil, &tally{})
+	case err != nil:
+		return fmt.Errorf("release bundle %s/%s: %w", b.Name, b.Version, err)
+	case got.Origin != model.BundleReceived:
+		return &refusal{general: fmt.Sprintf(releasesapi.GeneralNotReceived, b.Name, b.Version)}
+	}
+	arts, err := r.Store.Bundles().Artifacts(ctx, b.Name, b.Version)
+	if err != nil {
+		return fmt.Errorf("artifacts of %s/%s: %w", b.Name, b.Version, err)
+	}
+	shared, err := r.Store.Bundles().SharedPaths(ctx, b.Name, b.Version, model.BundleReceived)
+	if err != nil {
+		return fmt.Errorf("shared paths of %s/%s: %w", b.Name, b.Version, err)
+	}
+	var t tally
+	var folders []string
+	for _, a := range arts {
+		t.files++
+		t.bytes += a.Size
+		if slices.Contains(shared, a.TargetPath) {
+			continue
+		}
+		repository, path, _ := strings.Cut(a.TargetPath, "/")
+		if err := r.Items.Delete(ctx, repository, path); err != nil {
+			return removalFailed(a.TargetPath, err)
+		}
+		if parent, _, _, err := kernel.SplitItemPath(path); err == nil && parent != kernel.RootPath {
+			folders = append(folders, repository+"/"+parent)
+		}
+	}
+	// Removing a file leaves its folders behind, so a version's tree would
+	// stay as empty folders. Each prune stops at a folder that still holds
+	// something, a shared file or another version's, so it never takes
+	// more than the delete emptied.
+	slices.Sort(folders)
+	for _, f := range slices.Compact(folders) {
+		repository, path, _ := strings.Cut(f, "/")
+		if err := r.Items.PruneFolder(ctx, repository, path); err != nil {
+			return removalFailed(f, err)
+		}
+	}
+	if err := r.Store.Bundles().Delete(ctx, b.Name, b.Version); err != nil {
+		return fmt.Errorf("remove release bundle %s/%s: %w", b.Name, b.Version, err)
+	}
+	return r.finish(ctx, b.Origin, b.Stream, nil, &t)
+}
+
+// removalFailed is a remote delete's failure to remove the item at
+// target: a transient one is retried, any other fails the job.
+func removalFailed(target string, err error) error {
+	if transient(err) {
+		return fmt.Errorf("remove %s: %w", target, err)
+	}
+	return &refusal{general: releasesapi.GeneralRemoval, files: []string{target + ": " + err.Error()}, cause: err}
+}
+
+// tally is a remote delete's file and byte count, which its receipt
+// reports in place of the staged artifacts a distribution counts.
+type tally struct{ files, bytes int64 }
 
 // verify checks the staged job against its manifest: the signature against
 // the trusted keys, then the complete entry's digest, then the artifact list
@@ -672,8 +787,9 @@ func (r *Receiver) record(ctx context.Context, b model.StagedBundle, arts []mode
 // finish ends the job: its held content released, its staging cleared,
 // its receipt recorded, Completed when ref is nil and Failed with ref's
 // reasons otherwise, and its status entry appended to the stream when a
-// transport is bound, all in ctx's transaction.
-func (r *Receiver) finish(ctx context.Context, origin, stream string, ref *refusal) error {
+// transport is bound, all in ctx's transaction. counted, when set, is a
+// remote delete's count, which replaces the staged artifacts'.
+func (r *Receiver) finish(ctx context.Context, origin, stream string, ref *refusal, counted *tally) error {
 	b, err := r.staged(ctx, origin, stream)
 	if err != nil {
 		return err
@@ -688,6 +804,9 @@ func (r *Receiver) finish(ctx context.Context, origin, stream string, ref *refus
 	}
 	for _, a := range arts {
 		rc.TotalBytes += a.Size
+	}
+	if counted != nil {
+		rc.TotalFiles, rc.TotalBytes = counted.files, counted.bytes
 	}
 	if ref == nil {
 		rc.DistributedFiles, rc.DistributedBytes = rc.TotalFiles, rc.TotalBytes

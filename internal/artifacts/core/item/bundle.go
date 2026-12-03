@@ -102,6 +102,53 @@ func (s *Service) DeleteBundleFolder(ctx context.Context, cfg repo.Config, p str
 	return s.deleteBundle(ctx, cfg, p, true)
 }
 
+// PruneBundleFolder removes the folder at p of cfg when it holds nothing,
+// then each folder above it that the removal leaves empty, as DeleteBundle
+// removes a file: what an edge's remote delete leaves behind once it has
+// removed a version's files. It stops at the first folder that still holds
+// an item, and at the repository's root, which is never removed. Nothing at
+// p, or a file there, removes nothing: a file is never what a caller that
+// names the folder above a removed file meant to remove.
+func (s *Service) PruneBundleFolder(ctx context.Context, cfg repo.Config, p string) error {
+	if err := bundleRepository(cfg); err != nil {
+		return err
+	}
+	full := strings.Trim(p, "/")
+	if full == "" || full == kernel.RootPath {
+		return nil
+	}
+	if _, _, _, err := kernel.SplitItemPath(full); err != nil {
+		return fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
+	}
+	ctx = artifactevents.WithBundleWrite(ctx)
+	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
+		for full != kernel.RootPath {
+			it, err := s.Store.Items().Get(ctx, cfg.Key, false, full)
+			switch {
+			case errors.Is(err, kernel.ErrNotFound):
+				// Its parent may still be one this caller emptied.
+			case err != nil:
+				return fmt.Errorf("item: get %s: %w", full, err)
+			case !it.Folder:
+				return nil
+			default:
+				children, _, err := s.Store.Items().Children(ctx, cfg.Key, false, full, kernel.Page{Limit: 1})
+				if err != nil {
+					return fmt.Errorf("item: list %s: %w", full, err)
+				}
+				if len(children) > 0 {
+					return nil
+				}
+				if _, err := s.Delete(ctx, Target{Repo: cfg, Path: full}, ""); err != nil {
+					return err
+				}
+			}
+			full, _, _, _ = kernel.SplitItemPath(full)
+		}
+		return nil
+	})
+}
+
 func (s *Service) deleteBundle(ctx context.Context, cfg repo.Config, p string, folder bool) error {
 	if err := bundleRepository(cfg); err != nil {
 		return err

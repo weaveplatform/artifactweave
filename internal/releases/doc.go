@@ -78,7 +78,8 @@
 // storing versions (RB-05), an edge's receipt of distributed versions
 // (DIST-03), the reader of the AQL release domains (RB-08), and
 // distribution from the source with its trackers, abort and status
-// (DIST-05). The deletes' archive flag has no established 7.x effect, so
-// archive=true is refused with 400 until P16 (RET-02, DV-213). Deletion
-// from edges is DIST-06's; release bundles v2 and lifecycle are P24's.
+// (DIST-05) and its remote delete from the edges (DIST-06). The deletes'
+// archive flag has no established 7.x effect, so archive=true is refused
+// with 400 until P16 (RET-02, DV-213). Release bundles v2 and lifecycle
+// are P24's.
 package releases

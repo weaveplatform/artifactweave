@@ -221,6 +221,38 @@ func (b bundleStore) Artifacts(
 	return out, err
 }
 
+func (b bundleStore) SharedPaths(
+	ctx context.Context, name, version string, origin model.BundleOrigin,
+) ([]string, error) {
+	var out []string
+	err := b.s.Do(ctx, func() error {
+		key := bundleKey{name, version}
+		mine, _ := b.artifacts().Get(key)
+		if len(mine) == 0 {
+			return nil
+		}
+		held := map[string]bool{}
+		for other, list := range b.artifacts().Rows {
+			if other == key {
+				continue
+			}
+			if v, ok := b.bundles().Get(other); !ok || v.Origin != origin {
+				continue
+			}
+			for _, a := range list {
+				held[a.TargetPath] = true
+			}
+		}
+		for _, a := range mine {
+			if held[a.TargetPath] {
+				out = append(out, a.TargetPath)
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (b bundleStore) SetKeep(ctx context.Context, name, version string, keep bool) error {
 	return b.s.Do(ctx, func() error {
 		key := bundleKey{name, version}
