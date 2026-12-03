@@ -3,6 +3,7 @@ package distribution
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -87,6 +88,49 @@ func TestUnitReceiveDeleteRemovesTheVersion(t *testing.T) {
 	g.sendDelete(t, "app", "1.0")
 	if n := g.run(t, false); n != 0 || len(g.appended(t)) != 1 {
 		t.Fatalf("a redelivered delete ran %d completions", n)
+	}
+}
+
+// The folders the removed files leave empty go with them; a folder that
+// still holds another version's file stays, and so does the folder above.
+func TestUnitReceiveDeletePrunesFolders(t *testing.T) {
+	g := newRig(t, "libs")
+	g.hold(t, "app", "1.0", model.BundleReceived,
+		"libs/app/1.0/bin/a.bin", "libs/app/1.0/bin/b.bin", "libs/app/1.0/doc/c.txt", "libs/common/shared.bin", "libs/top.bin")
+	g.hold(t, "lib", "2.0", model.BundleReceived, "libs/common/shared.bin")
+	_ = g.db.Do(t.Context(), func() error {
+		g.items.placed().Put("libs/app/other.bin", artifactsapi.BundlePut{})
+		return nil
+	})
+	g.sendDelete(t, "app", "1.0")
+	g.run(t, false)
+	if s := g.outcome(t); s.Status != releasesapi.StatusCompleted {
+		t.Fatalf("outcome %+v", s)
+	}
+	want := []string{"libs/app/1.0/bin", "libs/app/1.0", "libs/app/1.0/doc"}
+	if !slices.Equal(g.items.pruned, want) {
+		t.Fatalf("pruned %v, want %v", g.items.pruned, want)
+	}
+	if !g.has(t, "libs/common/shared.bin") || !g.has(t, "libs/app/other.bin") || g.has(t, "libs/top.bin") {
+		t.Fatalf("files after the delete: %v", g.items.files(t))
+	}
+}
+
+// A folder BundleItems will not remove fails the job, with the file
+// removals rolled back.
+func TestUnitReceiveDeletePruneFailure(t *testing.T) {
+	g := newRig(t, "libs")
+	g.hold(t, "app", "1.0", model.BundleReceived, "libs/app/a.bin")
+	g.items.fail["libs/app/"] = fmt.Errorf("%w: refused", kernel.ErrConflict)
+	g.sendDelete(t, "app", "1.0")
+	g.run(t, false)
+	s := g.outcome(t)
+	if s.Status != releasesapi.StatusFailed || s.GeneralError != releasesapi.GeneralRemoval ||
+		len(s.FileErrors) != 1 || s.FileErrors[0] != "libs/app: store: conflict: refused" {
+		t.Fatalf("outcome %+v", s)
+	}
+	if !g.has(t, "libs/app/a.bin") {
+		t.Fatal("the file removal was not rolled back")
 	}
 }
 

@@ -445,13 +445,17 @@ On the edge a delete entry stages the job like a distribution, with nothing to h
 `complete` queues the same `releases.receive-bundle` work item. Its run locks the version
 and removes each of the version's files through `BundleItems.Delete` (the distribution
 marker, so the edge's read-only repositories admit it). It keeps a file whose target path
-another received version also lists **[I]**, then removes the version's record and
-reports `Completed`, counting the version's files. A version the edge does not hold
+another received version also lists **[I]**. It then removes each folder those
+removals left empty, walking up from the removed files' folders and stopping at the
+first that still holds an item and at the repository root (`BundleItems.PruneFolder`)
+**[I]**. Last it removes the version's record and reports `Completed`, counting the
+version's files. A version the edge does not hold
 completes without change. A version the edge created itself fails with
 `Release bundle {name}/{version} was not received from a source` **[I]**. A file
 `BundleItems` refuses rolls every removal back and fails the job with `Failed to remove
 the release bundle's artifacts` and the file's error **[I]**. A store failure retries,
-and its last attempt records that failure. Folders the files leave empty stay.
+and its last attempt records that failure. A folder `BundleItems` refuses to remove
+fails the job the same way.
 
 The source's job states, status words, abort and `Failed` mapping are distribute's. A
 queued delete job reads `In progress` once the edge acknowledges its delete entry, and its

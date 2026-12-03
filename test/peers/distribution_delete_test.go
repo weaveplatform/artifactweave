@@ -110,6 +110,11 @@ func testDistributionRemoteDelete(t *testing.T, driver peers.Driver) {
 		status, _ := src.Do(t, http.MethodGet, "/distribution/api/v1/release_bundle/"+name+"/"+version+"/distribution", "")
 		return status
 	}
+	folderStatus := func(p string) int {
+		t.Helper()
+		status, _ := edge.Do(t, http.MethodGet, "/artifactory/api/storage/"+p, "")
+		return status
+	}
 	latestDelete := func(name, version string) deleteTracker {
 		t.Helper()
 		var list []deleteTracker
@@ -155,18 +160,26 @@ func testDistributionRemoteDelete(t *testing.T, driver peers.Driver) {
 	}
 	awaitFile(t, []*peers.Instance{edge}, "dist/shared/b.bin", "")
 	awaitFile(t, []*peers.Instance{edge}, "dist/shared/a.bin", "a.bin content")
+	if got := folderStatus("dist/shared"); got != http.StatusOK {
+		t.Fatalf("dist/shared, which still holds a.bin, after the delete: %d", got)
+	}
 
-	// on_success keep: the edge no longer serves the files and the source
-	// keeps the version.
-	distribute("keep", "1", "libs/(*).bin", "dist/keep/{1}.bin")
-	awaitFile(t, []*peers.Instance{edge}, "dist/keep/a.bin", "a.bin content")
+	// on_success keep: the edge no longer serves the files, nor the
+	// folders they leave empty, and the source keeps the version.
+	distribute("keep", "1", "libs/(*).bin", "dist/keep/1/{1}.bin")
+	awaitFile(t, []*peers.Instance{edge}, "dist/keep/1/a.bin", "a.bin content")
 	succeeds("ds", "rbdel", "keep", "1", "--site=edge-pt", "--quiet")
 	eventually(t, src, "keep/1's delete completed", func() (bool, string) {
 		got := latestDelete("keep", "1")
 		return got.Status == "Completed", got.Status
 	})
 	for _, f := range []string{"a.bin", "b.bin"} {
-		awaitFile(t, []*peers.Instance{edge}, "dist/keep/"+f, "")
+		awaitFile(t, []*peers.Instance{edge}, "dist/keep/1/"+f, "")
+	}
+	for _, f := range []string{"dist/keep/1", "dist/keep"} {
+		if got := folderStatus(f); got != http.StatusNotFound {
+			t.Fatalf("%s, which the delete emptied: %d", f, got)
+		}
 	}
 	if got := versionRead("keep", "1"); got != http.StatusOK {
 		t.Fatalf("keep/1's distribution read: %d", got)

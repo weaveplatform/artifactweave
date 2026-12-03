@@ -62,8 +62,9 @@
 //   - Receiver's remote delete: a delete entry and complete stage a job
 //     that the ReceiveKind work item completes by removing the received
 //     version's files through BundleItems.Delete, keeping each one another
-//     received version lists [I] (BundleStore.SharedPaths), and its record;
-//     a version the edge does not hold completes without change.
+//     received version lists [I] (BundleStore.SharedPaths), then the
+//     folders those removals left empty (BundleItems.PruneFolder), and its
+//     record; a version the edge does not hold completes without change.
 //
 // The completion runs as a work item, not inside Apply: the stores have no
 // savepoints, and a failed statement aborts a PostgreSQL transaction, so a

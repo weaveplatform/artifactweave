@@ -89,4 +89,10 @@ type BundleItems interface {
 	// Nothing at path is not an error; a file at path is
 	// kernel.ErrConflict.
 	DeleteFolder(ctx context.Context, repository, path string) error
+	// PruneFolder removes the folder at path of the repository when it
+	// holds nothing, then each folder above it the removal leaves empty,
+	// stopping at the first that still holds an item and never removing
+	// the repository's root: an edge's tidy-up after a remote delete
+	// (DIST-06). Nothing at path, or a file there, removes nothing.
+	PruneFolder(ctx context.Context, repository, path string) error
 }

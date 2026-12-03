@@ -49,6 +49,8 @@ type fakeItems struct {
 	fail     map[string]error
 	holdErr  error
 	released []string
+	// pruned lists the folders PruneFolder removed, deepest first.
+	pruned []string
 }
 
 func (f *fakeItems) refs() *memtx.Table[string, int] {
@@ -86,6 +88,29 @@ func (f *fakeItems) Delete(ctx context.Context, repository, path string) error {
 }
 
 func (f *fakeItems) DeleteFolder(context.Context, string, string) error { return nil }
+
+// PruneFolder removes the folder and each one above it that no placed
+// file lies under, as the item service does, recording each folder once
+// as an already removed folder is gone; a folder in fail (keyed with a
+// trailing slash) answers that error.
+func (f *fakeItems) PruneFolder(ctx context.Context, repository, path string) error {
+	return f.db.Do(ctx, func() error {
+		if err := f.fail[repository+"/"+path+"/"]; err != nil {
+			return err
+		}
+		for dir := repository + "/" + path; strings.Contains(dir, "/"); dir = dir[:strings.LastIndex(dir, "/")] {
+			for k := range f.placed().Rows {
+				if strings.HasPrefix(k, dir+"/") {
+					return nil
+				}
+			}
+			if !slices.Contains(f.pruned, dir) {
+				f.pruned = append(f.pruned, dir)
+			}
+		}
+		return nil
+	})
+}
 
 func (f *fakeItems) Hold(ctx context.Context, c artifactsapi.BundleContent) error {
 	if f.holdErr != nil {

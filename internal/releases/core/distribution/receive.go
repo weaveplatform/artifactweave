@@ -571,6 +571,7 @@ func (r *Receiver) remove(ctx context.Context, b model.StagedBundle) error {
 		return fmt.Errorf("shared paths of %s/%s: %w", b.Name, b.Version, err)
 	}
 	var t tally
+	var folders []string
 	for _, a := range arts {
 		t.files++
 		t.bytes += a.Size
@@ -579,16 +580,36 @@ func (r *Receiver) remove(ctx context.Context, b model.StagedBundle) error {
 		}
 		repository, path, _ := strings.Cut(a.TargetPath, "/")
 		if err := r.Items.Delete(ctx, repository, path); err != nil {
-			if transient(err) {
-				return fmt.Errorf("remove %s: %w", a.TargetPath, err)
-			}
-			return &refusal{general: releasesapi.GeneralRemoval, files: []string{a.TargetPath + ": " + err.Error()}, cause: err}
+			return removalFailed(a.TargetPath, err)
+		}
+		if parent, _, _, err := kernel.SplitItemPath(path); err == nil && parent != kernel.RootPath {
+			folders = append(folders, repository+"/"+parent)
+		}
+	}
+	// Removing a file leaves its folders behind, so a version's tree would
+	// stay as empty folders. Each prune stops at a folder that still holds
+	// something, a shared file or another version's, so it never takes
+	// more than the delete emptied.
+	slices.Sort(folders)
+	for _, f := range slices.Compact(folders) {
+		repository, path, _ := strings.Cut(f, "/")
+		if err := r.Items.PruneFolder(ctx, repository, path); err != nil {
+			return removalFailed(f, err)
 		}
 	}
 	if err := r.Store.Bundles().Delete(ctx, b.Name, b.Version); err != nil {
 		return fmt.Errorf("remove release bundle %s/%s: %w", b.Name, b.Version, err)
 	}
 	return r.finish(ctx, b.Origin, b.Stream, nil, &t)
+}
+
+// removalFailed is a remote delete's failure to remove the item at
+// target: a transient one is retried, any other fails the job.
+func removalFailed(target string, err error) error {
+	if transient(err) {
+		return fmt.Errorf("remove %s: %w", target, err)
+	}
+	return &refusal{general: releasesapi.GeneralRemoval, files: []string{target + ": " + err.Error()}, cause: err}
 }
 
 // tally is a remote delete's file and byte count, which its receipt
