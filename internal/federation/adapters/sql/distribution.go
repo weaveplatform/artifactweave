@@ -3,6 +3,7 @@ package sql
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
@@ -15,22 +16,24 @@ func (s *Store) DistributionStreams() port.DistributionStreamStore { return dist
 
 type distributionStore struct{ s *Store }
 
-const distributionCols = "stream, peer, role, priority, state, created_at"
+const distributionCols = "stream, peer, role, priority, state, created_at, touched_at"
 
 func scanDistribution(r dialect.PeersScanner) (model.DistributionJob, error) {
 	var (
 		j       model.DistributionJob
 		created sql.NullInt64
+		touched sql.NullInt64
 	)
-	err := r.Scan(&j.Stream, &j.Peer, &j.Role, &j.Priority, &j.State, &created)
-	j.Created = dialect.FromMicros(created)
+	err := r.Scan(&j.Stream, &j.Peer, &j.Role, &j.Priority, &j.State, &created, &touched)
+	j.Created, j.Touched = dialect.FromMicros(created), dialect.FromMicros(touched)
 	return j, err //nolint:wrapcheck // wrapped by the caller
 }
 
 func (d distributionStore) Register(ctx context.Context, j model.DistributionJob) error {
 	_, err := d.s.Exec(ctx, "register distribution stream "+j.Stream,
-		"INSERT INTO distribution_streams ("+distributionCols+") VALUES (?, ?, ?, ?, ?, ?)",
-		j.Stream, j.Peer, string(j.Role), j.Priority, string(j.State), dialect.Micros(j.Created))
+		"INSERT INTO distribution_streams ("+distributionCols+") VALUES (?, ?, ?, ?, ?, ?, ?)",
+		j.Stream, j.Peer, string(j.Role), j.Priority, string(j.State), dialect.Micros(j.Created),
+		dialect.Micros(j.Touched))
 	return err
 }
 
@@ -58,6 +61,12 @@ func (d distributionStore) List(ctx context.Context) ([]model.DistributionJob, e
 func (d distributionStore) Close(ctx context.Context, stream string) error {
 	return d.s.ExecOne(ctx, "close distribution stream "+stream,
 		"UPDATE distribution_streams SET state = ? WHERE stream = ?", string(model.DistributionClosed), stream)
+}
+
+func (d distributionStore) Touch(ctx context.Context, stream string, at time.Time) error {
+	_, err := d.s.Exec(ctx, "touch distribution stream "+stream,
+		"UPDATE distribution_streams SET touched_at = ? WHERE stream = ?", dialect.Micros(at), stream)
+	return err
 }
 
 func (d distributionStore) Delete(ctx context.Context, stream string) error {

@@ -3,6 +3,7 @@ package inmem
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
@@ -60,6 +61,16 @@ func (d distributionStore) Close(ctx context.Context, stream string) error {
 		}
 		j.State = model.DistributionClosed
 		d.t().Put(stream, j)
+		return nil
+	})
+}
+
+func (d distributionStore) Touch(ctx context.Context, stream string, at time.Time) error {
+	return d.s.Do(ctx, func() error {
+		if j, ok := d.t().Get(stream); ok {
+			j.Touched = at
+			d.t().Put(stream, j)
+		}
 		return nil
 	})
 }

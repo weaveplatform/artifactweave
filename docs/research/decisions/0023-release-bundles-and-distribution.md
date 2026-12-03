@@ -373,8 +373,15 @@ discards it. A source's open
 stream whose edge was flagged for a full sync (entries pruned at the retention window
 before it acknowledged them), or that is no longer a distribution peer, fails its job with
 `general_error` `Distribution stream lost` **[I]** and is forgotten rather than retried.
-Streams are pushed; an edge that pulls from its source does not learn of a job before its
-first entry.
+Edges must receive pushes ([#2136](https://github.com/weaveplatform/artifactweave/issues/2136)).
+An edge registers a job's stream at its first entry and pulls only the streams it has
+registered, and the source pushes nothing to a peer recorded as pulling from it. So a job for
+an edge paired with pull delivery is never delivered: it reads `In queue` until
+maintenance's stuck list shows it, and `UNLOCK_STUCK` or `abort` ends it. JFrog's
+Distribution likewise pushes bundles to its Edge nodes
+([research 16](../16-enterprise-products.md#1-distribution-and-release-bundles-v1)).
+Discovery for pulling edges would need a peer operation that lists a source's jobs for an
+edge, which nothing calls for.
 
 **Distribution as built (DIST-05).** `internal/releases/core/distribution`'s
 `Distributor` serves distribute, abort, `edge_nodes` and the four status reads. A version
@@ -386,8 +393,9 @@ a peer that stopped reporting it is not selected **[I]**; `*` or an omitted fiel
 any site, city or country code. No selected edge answers 400 `The distribution rules select
 no edge`, and an unknown priority 400 `Priority "{value}" is not low, medium or high`
 **[I]**. A dry run answers 200 with the sites and writes nothing. Otherwise one transaction
-writes the tracker with one `In queue` job per edge, at the first matching rule's priority
-over the request's (`medium` by default), opens the edges' streams high priority first and
+writes the tracker with one `In queue` job per edge, at the priority of the last matching
+rule that sets one, else the request's (`medium` by default; see "Rule priority" below),
+opens the edges' streams high priority first and
 appends the manifest, each artifact and `complete`; the answer is 202 with `{"id"}` and the
 sites. Tracker ids are drawn at random as positive 63-bit numbers, redrawn while taken,
 because the stream name `distribution:<tracker>:<edge>` must not repeat across the sources
@@ -434,7 +442,7 @@ flags sends one empty rule ([S] jfrog-cli-artifactory `distribution/cli/distribu
 jfrog-client-go `utils/distribution/distribute.go:111-116`), which matches every edge. A dry run answers 200 with the sites
 and writes nothing. Otherwise one transaction locks the version and writes a tracker of
 kind `delete` (sent as `delete_release_bundle_version`) with one `In queue` job per edge at
-the first matching rule's priority, or `medium`. It opens each job's
+the last matching rule's priority, or `medium`. It opens each job's
 `distribution:<tracker>:<edge>` stream and appends a `distribution.delete` entry naming
 the tracker, name and version, then `complete`. The answer is 202 with `{"id"}` and the
 sites. The caller must be an administrator or hold a destination permission granting
@@ -531,6 +539,63 @@ refused 403 and anonymous 401.
 A late status from an edge never changes a job maintenance ended, as for `abort`. The
 stuck list and `STOP_ALL` read the unfinished trackers through the partial index
 `distribution_trackers_unfinished`, and the window reads trackers by `created_at`.
+
+**Rule priority ([#2157](https://github.com/weaveplatform/artifactweave/issues/2157)).**
+When several rules match an edge and set a priority, the last of them wins. DIST-05 took the
+first; #2157 checked the 7.x sources, read-only:
+
+- The release bundle v1 distribute, remote delete and dynamic distribute pages share
+  the `DistributionRule` schema with v2. Its `priority` reads "Optional per-target priority
+  for Release Bundle v2 distributions, remote deletes, and priority updates. When omitted,
+  the target inherits the distribution base priority. Later matching rules override earlier
+  ones"
+  ([Distribute Release Bundle V1 Version](https://docs.jfrog.com/artifactory/reference/distributereleasebundlev1version.md)).
+  The v1 request has no base `priority`; only the v2 distribute adds one
+  ([Distribute Release Bundle V2 Version](https://docs.jfrog.com/artifactory/reference/distributereleasebundlev2version.md)).
+- [Set the Priority Queue](https://docs.jfrog.com/governance/docs/set-the-priority-queue.md)
+  documents priorities for release bundle v2 alone: "If multiple `distribution_rules` apply
+  to the same target, the last one is applied." The Distribution release notes introduce
+  the priority queue for v2 tasks
+  ([Distribution 2.294.4](https://docs.jfrog.com/releases/docs/distribution-release-notes.md)).
+  No v1 page, KB article or public Jira issue mentions a v1 rule's priority.
+- jfrog-client-go at `45c51cfca4f7` sends each rule's `priority` on a v1 distribute
+  without merging rules, and its v1 service sends no base priority
+  ([S] `utils/distribution/distribute.go`, `distribution/services/distribute.go`).
+  `jf ds rbd` has no `--priority` flag; a `--dist-rules` file can carry a rule's
+  `priority`, which reaches the v1 request
+  ([S] jfrog-cli-artifactory `cliutils/flagkit/flags.go`, jfrog-cli-core
+  `common/spec/distributionrules.go`).
+
+So v1 requests can carry a rule's priority, and the one resolution JFrog states, on the
+schema v1 shares, is that the last matching rule wins. Applying it to v1 is **[I]**: no
+source says what a v1 rule's priority does. A request's base `priority`, which the v1
+schema lacks, is kept as artifactweave's own and applies when no matching rule sets one.
+
+**Edge cleanup as built ([#2136](https://github.com/weaveplatform/artifactweave/issues/2136)).**
+An edge's staging, the blob holds its staged artifacts took and its stream's records go
+when the job can no longer finish, not only on `complete` and `abort`. The periodic
+`federation.distribution-retire` run does it:
+
+- **The source stops being a distribution peer.** The edge forgets the stream: the job's
+  staging, its holds and its receipt go with the stream's records (DIST-04).
+- **The stream is idle.** Each stream records when the edge last applied one of its
+  entries, received content one of its artifacts waited for, or appended its status
+  (`distribution_streams.touched_at`, federation migration 0024). An open stream that has
+  carried nothing for the outbox retention window (`federation.outbox_retention`, seven
+  days by default) is one its source has lost: whatever the source still held for the
+  edge expired at that window, which fails the job there with `Distribution stream lost`
+  (DIST-04). The edge fails an unfinished job with the same `general_error` **[I]**,
+  which releases its holds and clears its staging, and appends its status entry, so a
+  source that still waits on the job, one whose content the edge could no longer fetch,
+  ends it too. A stream whose status entry is then unanswered for another window is
+  forgotten. A job still receiving entries or content is never idle.
+- **A sweep finds staging without its stream.** Each run also discards every job the
+  edge has staged or holds a receipt of whose stream is not registered for that source.
+
+With the holds released, garbage collection takes the content once its grace period
+ends. JFrog documents no edge-side expiry for a lost transaction; the bound is
+artifactweave's own and follows the outbox window that already ends the job at the
+source.
 
 **v2 distribution endpoints** (distribute, abort, remote delete, trackers, tracker
 priority and the v2 signing-key endpoints under `/distribution/api/v2/distribution`) are
@@ -732,7 +797,9 @@ Alternatives considered:
   `rbc`, `rbu` and `rbs` create, update and sign; `rbd --sync` distributes by rules and the
   edge verifies the signature and serves the artifacts at their target paths; a manifest
   altered in transit fails on the edge and the tracker reads `Failed`; `rbdel` removes
-  the bundle from the edge and the source; an edge refuses a deploy to an ordinary local
+  the bundle from the edge and the source; a stream lost mid-job leaves the edge no
+  staging, hold or stream record, and garbage collection takes the content it had
+  fetched (#2136); an edge refuses a deploy to an ordinary local
   repository, a federated repository, a remote that is not smart and a replication, and
   accepts a direct upload only in `artifactory-edge-uploads`.
 - Retention v1 tests over synthetic bundle histories, including keep marks.

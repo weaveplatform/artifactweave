@@ -435,6 +435,36 @@ func (r *Receiver) Discard(ctx context.Context, origin, stream string) error {
 	})
 }
 
+// Expire fails origin's unfinished job on stream with GeneralLost
+// (DistributionApplier.Expire): its staging and content references go,
+// and its status entry is appended, so a source that still waits on the
+// job ends it. A receive work item asked for earlier finds nothing staged
+// and does nothing.
+func (r *Receiver) Expire(ctx context.Context, origin, stream string) error {
+	return r.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
+		if done, err := r.finished(ctx, origin, stream); err != nil || done {
+			return err
+		}
+		r.log().WarnContext(ctx, "distribution job idle past the retention window: it fails",
+			"origin", origin, "stream", stream)
+		return r.finish(ctx, origin, stream, &refusal{general: releasesapi.GeneralLost}, nil)
+	})
+}
+
+// Jobs lists the jobs this edge has staged or holds a receipt of
+// (DistributionApplier.Jobs).
+func (r *Receiver) Jobs(ctx context.Context) ([]releasesapi.ReceivedJob, error) {
+	jobs, err := r.Store.Received().Jobs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("received jobs: %w", err)
+	}
+	out := make([]releasesapi.ReceivedJob, 0, len(jobs))
+	for _, j := range jobs {
+		out = append(out, releasesapi.ReceivedJob{Origin: j.Origin, Stream: j.Stream})
+	}
+	return out, nil
+}
+
 // clear releases the job's held content and removes its staging.
 func (r *Receiver) clear(ctx context.Context, origin, stream string) error {
 	arts, err := r.Store.Received().StagedArtifacts(ctx, origin, stream)

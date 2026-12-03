@@ -43,4 +43,9 @@ type DistributionJob struct {
 	Priority int
 	State    DistributionState
 	Created  time.Time
+	// Touched is when the edge last applied an entry of the stream or
+	// received content a staged artifact of it waited for: Created until
+	// then, and on the source. An edge's open stream idle for the outbox
+	// retention window is one its source has lost (#2136).
+	Touched time.Time
 }

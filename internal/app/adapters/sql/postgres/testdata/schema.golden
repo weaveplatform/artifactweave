@@ -591,6 +591,7 @@ column distribution_streams.role text NOT NULL
 column distribution_streams.priority integer NOT NULL DEFAULT 0
 column distribution_streams.state text NOT NULL DEFAULT 'open'::text
 column distribution_streams.created_at bigint
+column distribution_streams.touched_at bigint
 constraint distribution_streams.distribution_streams_pkey PRIMARY KEY (stream)
 constraint distribution_streams.distribution_streams_role_check CHECK ((role = ANY (ARRAY['source'::text, 'edge'::text])))
 constraint distribution_streams.distribution_streams_state_check CHECK ((state = ANY (ARRAY['open'::text, 'closed'::text])))

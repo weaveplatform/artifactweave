@@ -48,8 +48,12 @@ type Stream struct {
 	// EdgeRole is this instance's own distribution.edge_role: only an edge
 	// receives a job's first entry from a source.
 	EdgeRole bool
-	Log      *slog.Logger
-	Now      func() time.Time
+	// Idle is how long an edge's open stream may carry nothing before
+	// Retire takes its job as lost (#2136); zero is the engine's
+	// retention window, after which the source holds nothing more for it.
+	Idle time.Duration
+	Log  *slog.Logger
+	Now  func() time.Time
 }
 
 var (
@@ -236,12 +240,17 @@ func (s Stream) Apply(ctx context.Context, en outbox.OutboxEntry, held bool) err
 		return err
 	}
 	if !ok {
+		now := s.now()
 		j = model.DistributionJob{
 			Stream: en.Stream, Peer: en.Origin, Role: model.DistributionEdge,
-			State: model.DistributionOpen, Created: s.now(),
+			State: model.DistributionOpen, Created: now, Touched: now,
 		}
 		if err := s.Store.DistributionStreams().Register(ctx, j); err != nil {
 			return fmt.Errorf("register distribution stream %s: %w", en.Stream, err)
+		}
+	} else if j.Role == model.DistributionEdge {
+		if err := s.touch(ctx, en.Stream); err != nil {
+			return err
 		}
 	}
 	if j.Role == model.DistributionSource {
@@ -288,9 +297,13 @@ func entryOf(en outbox.OutboxEntry) releasesapi.Entry {
 	return releasesapi.Entry{Type: en.EventType, Payload: en.Payload, BlobSHA256: en.BlobSHA256, BlobSize: en.BlobSize}
 }
 
-// Publish makes the edge's staged artifacts waiting for the blob held.
+// Publish makes the edge's staged artifacts waiting for the blob held, and
+// touches the stream: content arriving is the job moving on.
 func (s Stream) Publish(ctx context.Context, stream, sha256 string, size int64) error {
-	return s.Applier.Publish(ctx, stream, sha256, size) //nolint:wrapcheck // the applier names the stream
+	if err := s.Applier.Publish(ctx, stream, sha256, size); err != nil {
+		return err //nolint:wrapcheck // the applier names the stream
+	}
+	return s.touch(ctx, stream)
 }
 
 // Pending lists the sizes the edge's staged artifacts waiting for the blob

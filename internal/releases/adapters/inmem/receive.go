@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
@@ -121,6 +122,22 @@ func (r receiveStore) PutReceipt(ctx context.Context, rc model.BundleReceipt) er
 		r.receipts().Put(jobStream{rc.Origin, rc.Stream}, rc)
 		return nil
 	})
+}
+
+func (r receiveStore) Jobs(ctx context.Context) ([]model.ReceivedJob, error) {
+	var out []model.ReceivedJob
+	err := r.s.Do(ctx, func() error {
+		for _, b := range r.staged().All(nil, nil) {
+			out = append(out, model.ReceivedJob{Origin: b.Origin, Stream: b.Stream})
+		}
+		for _, rc := range r.receipts().All(nil, nil) {
+			out = append(out, model.ReceivedJob{Origin: rc.Origin, Stream: rc.Stream})
+		}
+		slices.SortFunc(out, model.CompareReceivedJobs)
+		out = slices.Compact(out)
+		return nil
+	})
+	return out, err
 }
 
 func (r receiveStore) DeleteReceipt(ctx context.Context, origin, stream string) error {

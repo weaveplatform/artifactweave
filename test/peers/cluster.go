@@ -83,6 +83,10 @@ type Options struct {
 	// past the window sets the minimum, a minute, and the instance then
 	// prunes every ten seconds.
 	Retention time.Duration
+	// GCGrace is each instance's gc.grace_period; zero keeps the default
+	// of an hour. A scenario that checks garbage collection takes content
+	// sets it short.
+	GCGrace time.Duration
 	// PeerProbeInterval is each instance's federation.peer_probe_interval,
 	// how often it reads its peers' status; zero keeps the default.
 	PeerProbeInterval time.Duration
@@ -161,6 +165,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			cluster:       c,
 			probe:         opts.PeerProbeInterval,
 			retention:     opts.Retention,
+			gcGrace:       opts.GCGrace,
 			distribution:  distributionOf(opts, i),
 			work:          filepath.Join(work, name),
 			done:          make(chan struct{}),
@@ -457,6 +462,8 @@ type Instance struct {
 	// peer_probe_interval and outbox_retention, left out when zero.
 	probe     time.Duration
 	retention time.Duration
+	// gcGrace is the configuration's gc.grace_period, left out when zero.
+	gcGrace time.Duration
 	// distribution is the configuration's distribution section, left out
 	// when empty (Options.Distribution, SetDistribution).
 	distribution map[string]any
@@ -677,6 +684,7 @@ type instanceConfig struct {
 	Log          map[string]string `yaml:"log"`
 	Remote       map[string]any    `yaml:"remote"`
 	Federation   map[string]string `yaml:"federation,omitempty"`
+	GC           map[string]string `yaml:"gc,omitempty"`
 	Distribution map[string]any    `yaml:"distribution,omitempty"`
 }
 
@@ -737,6 +745,10 @@ func (in *Instance) writeConfig() error {
 	if in.retention > 0 {
 		federation["outbox_retention"] = in.retention.String()
 	}
+	gc := map[string]string{}
+	if in.gcGrace > 0 {
+		gc["grace_period"] = in.gcGrace.String()
+	}
 	data, err := yaml.Marshal(instanceConfig{
 		Listen: in.addr, BaseURL: in.URL, DataDir: in.DataDir,
 		MasterKey:    in.masterKey,
@@ -745,6 +757,7 @@ func (in *Instance) writeConfig() error {
 		Log:          map[string]string{"level": "debug", "format": "text"},
 		Remote:       map[string]any{"allowed_private_origins": in.origins},
 		Federation:   federation,
+		GC:           gc,
 		Distribution: in.distribution,
 	})
 	if err != nil {

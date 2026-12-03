@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -165,6 +166,24 @@ func (r receiveStore) PutReceipt(ctx context.Context, rc model.BundleReceipt) er
 		rc.GeneralError, dialect.MustJSON(rc.FileErrors), rc.TotalFiles, rc.TotalBytes,
 		rc.DistributedFiles, rc.DistributedBytes, dialect.Micros(rc.Finished))
 	return err
+}
+
+func (r receiveStore) Jobs(ctx context.Context) ([]model.ReceivedJob, error) {
+	var out []model.ReceivedJob
+	err := r.s.Rows(ctx, "list received release bundle jobs",
+		"SELECT origin, stream FROM bundle_staged_manifests UNION SELECT origin, stream FROM bundle_receipts", nil,
+		func(rs *sql.Rows) error {
+			var j model.ReceivedJob
+			if err := rs.Scan(&j.Origin, &j.Stream); err != nil {
+				return err //nolint:wrapcheck // wrapped by Rows
+			}
+			out = append(out, j)
+			return nil
+		})
+	// Sorted here rather than by ORDER BY, whose text order is each
+	// dialect's collation.
+	slices.SortFunc(out, model.CompareReceivedJobs)
+	return out, err
 }
 
 func (r receiveStore) DeleteReceipt(ctx context.Context, origin, stream string) error {

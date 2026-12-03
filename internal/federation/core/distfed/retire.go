@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 )
@@ -18,8 +20,9 @@ const RetireKind = "federation.distribution-retire"
 // reach its edge [I]: entries the edge never acknowledged were pruned at
 // the retention window, which flags the edge for a full sync that a
 // distribution stream cannot take, or the edge is no longer a distribution
-// peer. No published 7.x text covers it.
-const GeneralLost = "Distribution stream lost"
+// peer. An edge whose stream stays idle reports the same text
+// (DistributionApplier.Expire). No published 7.x text covers it.
+const GeneralLost = releasesapi.GeneralLost
 
 // Retire ends the distribution streams that are done, each in its own
 // transaction, and goes on past one that fails (RetireKind):
@@ -37,6 +40,17 @@ const GeneralLost = "Distribution stream lost"
 //     through the Sink and is forgotten with its remaining entries, so it
 //     is neither retried nor reported again. An edge forgets the stream of
 //     a source that is no longer a distribution peer.
+//   - An edge's open stream that has carried nothing either way for the
+//     idle bound (Idle, the outbox retention window by default) is one its
+//     source has lost: anything the source still held for the edge expired
+//     at that window. An unfinished job fails with GeneralLost
+//     (DistributionApplier.Expire), which releases what it staged and
+//     appends its status entry for a source that still waits; a stream
+//     whose status entry then stays unanswered for the bound is forgotten
+//     (#2136).
+//   - A job the Applier still has staged or holds a receipt of, whose
+//     stream this instance no longer registers for that source, is
+//     discarded, so nothing it staged outlives its stream (#2136).
 func (s Stream) Retire(ctx context.Context) error {
 	jobs, err := s.Store.DistributionStreams().List(ctx)
 	if err != nil {
@@ -48,7 +62,90 @@ func (s Stream) Retire(ctx context.Context) error {
 			errs = append(errs, err)
 		}
 	}
+	errs = append(errs, s.sweep(ctx))
 	return errors.Join(errs...)
+}
+
+// sweep discards each job the Applier keeps whose stream is not
+// registered here with its source as peer, each in its own transaction.
+// The first entry registers a stream in the transaction that stages it
+// and forget discards in the one that deletes it, so such a job is one
+// whose stream went some other way.
+func (s Stream) sweep(ctx context.Context) error {
+	if s.Applier == nil {
+		return nil
+	}
+	jobs, err := s.Applier.Jobs(ctx)
+	if err != nil {
+		return fmt.Errorf("received distribution jobs: %w", err)
+	}
+	var errs []error
+	for _, rj := range jobs {
+		err := s.Store.Tx(ctx, func(ctx context.Context) error {
+			j, ok, err := s.job(ctx, rj.Stream)
+			if err != nil || (ok && j.Peer == rj.Origin) {
+				return err
+			}
+			s.log().WarnContext(ctx, "distribution job without its stream: discarded",
+				"stream", rj.Stream, "source", rj.Origin)
+			if err := s.Applier.Discard(ctx, rj.Origin, rj.Stream); err != nil {
+				return fmt.Errorf("discard the job of %s: %w", rj.Stream, err)
+			}
+			return nil
+		})
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// idle is how long an edge's open stream may carry nothing before its job
+// is taken as lost: Idle, else the engine's retention window.
+func (s Stream) idle() time.Duration {
+	switch {
+	case s.Idle > 0:
+		return s.Idle
+	case s.Engine != nil && s.Engine.Retention > 0:
+		return s.Engine.Retention
+	}
+	return streamsync.DefaultRetention
+}
+
+// expire ends the edge's open stream j once it has carried nothing for the
+// idle bound: an unfinished job fails (DistributionApplier.Expire) and the
+// stream is touched, so its status entry gets the bound again to be
+// answered; a finished job's stream, its status unanswered, is forgotten.
+func (s Stream) expire(ctx context.Context, j model.DistributionJob) error {
+	last := j.Touched
+	if last.IsZero() {
+		last = j.Created
+	}
+	if s.now().Sub(last) < s.idle() || s.Applier == nil {
+		return nil
+	}
+	_, done, err := s.Applier.Outcome(ctx, j.Peer, j.Stream)
+	if err != nil {
+		return fmt.Errorf("outcome of %s: %w", j.Stream, err)
+	}
+	if done {
+		s.log().WarnContext(ctx, "distribution status unanswered past the idle bound: the stream is forgotten",
+			"stream", j.Stream, "source", j.Peer)
+		return s.forget(ctx, j)
+	}
+	if err := s.Applier.Expire(ctx, j.Peer, j.Stream); err != nil {
+		return fmt.Errorf("expire the job of %s: %w", j.Stream, err)
+	}
+	return s.touch(ctx, j.Stream)
+}
+
+// touch records that stream carried something now (model.DistributionJob's
+// Touched).
+func (s Stream) touch(ctx context.Context, stream string) error {
+	if err := s.Store.DistributionStreams().Touch(ctx, stream, s.now()); err != nil {
+		return fmt.Errorf("touch distribution stream %s: %w", stream, err)
+	}
+	return nil
 }
 
 func (s Stream) retire(ctx context.Context, stream string) error {
@@ -80,8 +177,11 @@ func (s Stream) retire(ctx context.Context, stream string) error {
 		}
 		if j.State == model.DistributionOpen {
 			closed, err := s.answered(ctx, self, j)
-			if err != nil || !closed {
+			if err != nil {
 				return err
+			}
+			if !closed {
+				return s.expire(ctx, j)
 			}
 			j.State = model.DistributionClosed
 		}

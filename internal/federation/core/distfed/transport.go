@@ -71,6 +71,13 @@ func (t Transport) Append(ctx context.Context, stream string, e releasesapi.Entr
 	case j.State != model.DistributionOpen:
 		return fmt.Errorf("distribution stream %s is closed: %w", stream, kernel.ErrConflict)
 	}
+	if j.Role == model.DistributionEdge {
+		// The edge's status entry: its stream gets the idle bound again
+		// for the source to answer it (Retire).
+		if err := t.Stream.touch(ctx, stream); err != nil {
+			return err
+		}
+	}
 	if _, err := t.Stream.Engine.Append(ctx, outbox.OutboxEntry{
 		Stream: stream, EventType: e.Type, Payload: e.Payload, BlobSHA256: e.BlobSHA256, BlobSize: e.BlobSize,
 	}); err != nil {
