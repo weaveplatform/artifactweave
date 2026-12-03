@@ -11,8 +11,10 @@
 // may name those domains' fields too, which Nest fills in (nest.go). The
 // releases and release_artifacts domains are read from the releases module
 // and evaluated in memory (releases.go), reaching each other and the items
-// release artifacts are; an items query reaches them too, through criteria
-// BindReleases rewrites onto the items (releases_items.go). It
+// release artifacts are; an items query's found item, and the item a build
+// path reaches in an items, builds or build.promotions query, reach them
+// too, through criteria BindReleases rewrites onto those items
+// (releases_items.go). It
 // also parses the two actions, items.delete and properties.update
 // (research 22 §1.5), whose criteria select items the same way; the server
 // carries them out. Every repository's root is an items row (Roots).
@@ -79,9 +81,10 @@
 //     the rows in Artifactory's shape, with the rows of related domains that
 //     Nest, NestBuilds and NestReleases load (Related). UnsupportedDomain is
 //     the refusal of a domain that is not served.
-//   - BindReleases: an items query whose release criteria are rewritten
-//     onto the items, for the store's search; ReachesReleases says a query
-//     needs it, and ReleasePathError is the refusal where it cannot run.
+//   - BindReleases: an items, builds or build.promotions query whose
+//     release criteria are rewritten onto the items they step from, for the
+//     store's search; ReachesReleases says a query needs it, and
+//     ReleasePathError is the refusal where it cannot run.
 //   - The transitive search of a Smart Remote: TransitiveTarget checks a
 //     query's shape, and PeerQuery writes the query it sends upstream.
 //
@@ -180,4 +183,8 @@
 //     TestUnitBindReleasesLimits, TestUnitReleasePathError,
 //     TestUnitCompileRefusesReleasePaths and TestUnitNestItemsReleases: an
 //     items query that reaches the release domains.
+//   - TestUnitBuildPathsReachReleases, TestUnitBuildPathReleaseBindings,
+//     TestUnitBuildPathReleaseError and TestUnitNestBuildPathReleases: the
+//     item a build path reaches stepping to them, from items, builds and
+//     build.promotions queries.
 package aql

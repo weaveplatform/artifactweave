@@ -160,6 +160,12 @@ func TestUnitBundleQueryRefused(t *testing.T) {
 	if want := `aql: unsupported: field "release_artifact.release.name" (a domain items do not relate to)`; !errors.Is(err, kernel.ErrInvalid) || err.Error() != want {
 		t.Errorf("release criteria: %v, want %q", err, want)
 	}
+	// From the item a build path reaches, the unknown field it was before
+	// #2142.
+	_, err = b.Files(ctx, `items.find({"artifact.item.release_artifact.path":"a"})`)
+	if want := `aql: syntax error at offset 12: unknown field "artifact.item.release_artifact.path"`; !errors.Is(err, kernel.ErrInvalid) || err.Error() != want {
+		t.Errorf("build path release criteria: %v, want %q", err, want)
+	}
 	_, err = b.Files(ctx, `items.find(`)
 	_, parse := aql.Parse(`items.find(`)
 	if !errors.Is(err, kernel.ErrInvalid) || err.Error() != parse.Error() {

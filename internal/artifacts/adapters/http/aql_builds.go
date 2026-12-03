@@ -30,7 +30,10 @@ const aqlBuildsRestricted = "non-admin queries may use only the items domain; " 
 // build:<pattern>:r, a builds query must include name, number and repo, and
 // the rows are the runs, or the promotions of runs, the build permission
 // lets the caller read on the run's document path, as the Builds API
-// checks it. The limit, scan factor and result cap work as for items.
+// checks it. The limit, scan factor and result cap work as for items. A
+// query whose build paths reach release rows is an administrator's, as an
+// items query's is (releasePathsAllowed), and runs with its release
+// criteria bound (bindReleases).
 func (s ArtifactoryAPI) searchBuildsAQL(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -39,6 +42,12 @@ func (s ArtifactoryAPI) searchBuildsAQL(
 	q *aql.Query,
 ) {
 	ctx := r.Context()
+	if q.ReachesReleases() {
+		if err := s.releasePathsAllowed(p, q); err != nil {
+			httpkit.WriteErr(w, r, err)
+			return
+		}
+	}
 	run := q
 	if !p.Admin {
 		if !buildScoped(p.Scope) {
@@ -72,6 +81,14 @@ func (s ArtifactoryAPI) searchBuildsAQL(
 		dbctx, stop = context.WithTimeout(dbctx, timeout)
 		defer stop()
 	}
+	// Only an administrator reaches here with release criteria, so a bound
+	// copy never replaces the non-admin scan copy the window below tells
+	// apart from q.
+	run, releases, err := s.bindReleases(dbctx, st, run, o.Now)
+	if err != nil {
+		httpkit.WriteErr(w, r, s.aqlFailure(ctx, dbctx.Err(), timeout, "aql release search", err))
+		return
+	}
 	hits, err := st.Builds().Search(dbctx, run, o)
 	if err != nil {
 		httpkit.WriteErr(w, r, s.aqlFailure(ctx, dbctx.Err(), timeout, "aql build search", err))
@@ -95,7 +112,7 @@ func (s ArtifactoryAPI) searchBuildsAQL(
 	}
 	var related aql.Related
 	if q.Relates() {
-		related, err = s.nestBuilds(dbctx, st, p, q, o.Now, hits)
+		related, err = s.nestBuilds(dbctx, st, p, q, o.Now, releases, hits)
 		if err != nil {
 			httpkit.WriteErr(w, r, s.aqlFailure(ctx, dbctx.Err(), timeout, "aql related rows", err))
 			return
@@ -117,6 +134,7 @@ func (s ArtifactoryAPI) nestBuilds(
 	p kernel.Principal,
 	q *aql.Query,
 	now time.Time,
+	releases *aql.Corpus,
 	hits []aql.BuildHit,
 ) (aql.Related, error) {
 	configs, err := search.RepoConfigs(ctx, st)
@@ -127,6 +145,7 @@ func (s ArtifactoryAPI) nestBuilds(
 	if err != nil {
 		return aql.Related{}, err
 	}
+	n.Releases = releases
 	related, err := q.NestBuilds(ctx, aql.AQLSource(st.Builds(), st.Items()), n, hits)
 	if err != nil {
 		return related, fmt.Errorf("nest related rows: %w", err)

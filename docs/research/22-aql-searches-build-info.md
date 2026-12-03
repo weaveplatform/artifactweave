@@ -572,11 +572,19 @@ artifactweave does for each.
   with the result cap on what is returned.
 - **[D] Items reach release artifacts.** The AQL architecture diagram
   (`artifactory-query-language`, "AQL Architecture", "Supported from Version 6.0") links
-  Item and Release Artifact both ways, and Release Artifact and Release. [I] artifactweave
-  serves `release_artifact.*` and `release_artifact.release.*` from an items query only
-  from the found item, not from an item a build path reaches; it refuses such a query from
-  a non-administrator with the release domains' 403, keeps the earlier 400 for a
-  transitive query and a release bundle's query, and refuses more than 64 release
+  Item and Release Artifact both ways, and Release Artifact and Release. It draws Item
+  once, linked to Artifact and Dependency too, so a build path's item reaches them as the
+  found item does: `items.find({"artifact.item.release_artifact.<field>"})` and
+  `builds.find({"module.artifact.item.release_artifact.release.<field>"})`. [S] 6.20's
+  grammar agrees: `ItemDomainsElement`, which the artifact and dependency elements step
+  into, offers `release_artifact`, and `AqlTableGraph` links `nodes` and `bundle_files`
+  by node id. [I] That 7.x keeps 6.20's grammar; no 7.x page or client sends such a query
+  (jfrog-client-go names `release_artifact.release.*` from the found item only,
+  `aqlquerybuilder.go`). artifactweave serves `release_artifact.*` and
+  `release_artifact.release.*` from an items query's found item and, since #2142, from
+  the item a build path reaches in items, builds and build.promotions queries; it refuses
+  such a query from a non-administrator with the release domains' 403, keeps the earlier
+  400 for a transitive query and a release bundle's query, and refuses more than 64 release
   comparisons or 10000 release artifact paths with 400.
 - **[I] Nested rows in 7.x.** How 7.x tells nested rows of one domain apart and orders
   them, and whether it nests runs and items a non-admin may not read, with their

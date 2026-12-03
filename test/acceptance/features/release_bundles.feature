@@ -135,6 +135,29 @@ Feature: Release bundle v1 versions
     And the JSON field "results" has 2 entries
     And the JSON field "results.0.repo" equals "release-bundles"
     And the JSON field "results.0.path" equals "app/3.0/prod"
+    # A run that produced a.jar reaches its stored copy through the SHA-1
+    # they share, and the release artifact at its path (#2142).
+    When I PUT "/artifactory/api/build" as admin with body:
+      """
+      {"name": "ci", "number": "7", "started": "2026-12-01T00:00:00.000+0000",
+       "modules": [{"id": "m", "artifacts": [{"name": "a.jar", "sha1": "86f7e437faa5a7fce15d1ddcb9eaeaea377667b8"}]}]}
+      """
+    Then the response status is 204
+    When I POST "/artifactory/api/search/aql" as admin with body:
+      """
+      builds.find({"module.artifact.item.release_artifact.release.name":"app"}).include("name","number")
+      """
+    Then the response status is 200
+    And the JSON field "results" has 1 entries
+    And the response body contains "build.name"
+    And the response body contains "ci"
+    When I POST "/artifactory/api/search/aql" as admin with body:
+      """
+      items.find({"repo":"rb-local","artifact.item.release_artifact.release.version":"3.0"})
+      """
+    Then the response status is 200
+    And the JSON field "results" has 1 entries
+    And the JSON field "results.0.name" equals "a.jar"
     And the server answered no request with 500 since the last command
 
   # jf ds rbc --sign sets sign_immediately and reads the same header.

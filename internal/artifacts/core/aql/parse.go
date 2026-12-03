@@ -642,6 +642,9 @@ func (p *parser) modifier(q *Query, name string, pos int) error {
 				return err
 			case related:
 				q.addRelated(ri)
+				if ri.rel.isRelease() && q.releaseInclude == "" {
+					q.releaseInclude = a.text
+				}
 			case !includable(a.text, q.Domain):
 				return fmt.Errorf("%w: include of %q", ErrUnsupported, a.text)
 			}

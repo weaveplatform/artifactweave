@@ -113,14 +113,18 @@ var releaseSteps = map[rel][]rel{
 	relItem:            {relReleaseArtifact},
 }
 
-// itemReleaseSteps are the steps an items query takes into the release
-// domains: from the found item to the release artifacts at its path, and
-// on to their version, which the 7.x AQL architecture diagram draws as
-// Item and Release Artifact linked both ways (artifactory-query-language).
-// Only the found item steps there (canStep), so a build path never reaches
-// a release row and a release path never steps back into items: the
-// release rows are read from the releases module and bound in memory
-// (BindReleases), not joined in the item store's SQL.
+// itemReleaseSteps are the steps an items, builds or build.promotions
+// query takes into the release domains: from an item to the release
+// artifacts at its path, and on to their version. The 7.x AQL architecture
+// diagram draws Item and Release Artifact linked both ways
+// (artifactory-query-language), and Item is one node whichever path
+// reaches it, as in 6.20, whose grammar offers release_artifact from every
+// item a path names (ItemDomainsElement, which BuildArtifactDomainsElement
+// and BuildDependenciesDomainsElement step into). So the found item and an
+// item a build path reaches, artifact.item or module.artifact.item, both
+// step there. A release path steps no further: the release rows are read
+// from the releases module and bound in memory (BindReleases), not joined
+// in a store's SQL, and only the item a path reaches binds them.
 var itemReleaseSteps = map[rel][]rel{
 	relItem:            {relReleaseArtifact},
 	relReleaseArtifact: {relRelease},
@@ -134,14 +138,13 @@ func steps(primary rel) map[rel][]rel {
 	return relSteps
 }
 
-// canStep reports whether a relation path from primary, at domain at after
-// taken steps, may step on to next.
-func canStep(primary, at rel, taken int, next rel) bool {
+// canStep reports whether a relation path from primary, at domain at, may
+// step on to next.
+func canStep(primary, at, next rel) bool {
 	if slices.Contains(steps(primary)[at], next) {
 		return true
 	}
-	return primary == relItem && (taken == 0 || at.isRelease()) &&
-		slices.Contains(itemReleaseSteps[at], next)
+	return !primary.isRelease() && slices.Contains(itemReleaseSteps[at], next)
 }
 
 // isRelease reports whether r is a release domain.
@@ -226,7 +229,7 @@ func splitPath(from rel, key string) (path string, to rel, rest string, stepped 
 	for {
 		seg, after, more := strings.Cut(rest, ".")
 		next, ok := relNames[seg]
-		if !more || !ok || !canStep(from, to, len(taken), next) {
+		if !more || !ok || !canStep(from, to, next) {
 			break
 		}
 		taken = append(taken, seg)

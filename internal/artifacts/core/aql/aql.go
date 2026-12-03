@@ -323,6 +323,9 @@ type Query struct {
 	// related are the includes that name fields of other domains, in
 	// include order (relatedInclude).
 	related []relInclude
+	// releaseInclude is the first include that names a release domain,
+	// as written, which ReleasePathError names when no criterion does.
+	releaseInclude string
 	// isRooted marks an items query parsed from AQL text, whose rows include
 	// every repository's root as Artifactory's do; Resolve then lists the
 	// roots in roots. The GET searches build their queries in code and
