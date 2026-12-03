@@ -168,3 +168,72 @@ func TestAccSearchAQLItemsReachReleases(t *testing.T) {
 		t.Errorf("a failing reader: %d", code)
 	}
 }
+
+// TestAccSearchAQLBuildPathsReachReleases: the item a build path reaches
+// steps to the release artifacts at its path and their version (#2142),
+// in an administrator's items, builds and build.promotions queries, their
+// criteria and their includes; anyone else gets the release domains' 403;
+// a server without the reader, and a transitive query, keep the 400 such
+// a query had before; criteria past the binding's bound answer 400 and a
+// failing reader 500.
+func TestAccSearchAQLBuildPathsReachReleases(t *testing.T) {
+	h, _ := buildsAQLWorld(t, func(c *Config) { c.Releases = releaseRows{} })
+	admin, dev := basic("admin", "pw"), basic("dev", "pw")
+	for q, want := range map[string]string{
+		// Every run produced libs-local/app.jar, which app/1 holds.
+		`builds.find({"module.artifact.item.release_artifact.release.type":"TARGET"}).include("name","number")`: `{"results":[` +
+			`{"build.name":"app","build.number":"1"},{"build.name":"app","build.number":"2"},` +
+			`{"build.name":"tool","build.number":"1"}],"range":{"start_pos":0,"end_pos":3,"total":3}}`,
+		// app/2's artifact is its stored copy, where no item is.
+		`builds.find({"module.artifact.item.release_artifact.release.version":"2"})`: `{"results":[],"range":{"start_pos":0,"end_pos":0,"total":0}}`,
+		`build.promotions.find({"build.module.artifact.item.release_artifact.release.version":"1"}).include("status")`: `{"results":[` +
+			`{"build.promotion.status":"released"}],"range":{"start_pos":0,"end_pos":1,"total":1}}`,
+		`items.find({"artifact.item.release_artifact.release.version":"1"}).include("repo","name")`: `{"results":[` +
+			`{"repo":"libs-local","name":"app.jar"}],"range":{"start_pos":0,"end_pos":1,"total":1}}`,
+		`builds.find({"name":"tool"}).include("name","module.artifact.item.release_artifact.release.version")`: `{"results":[` +
+			`{"build.name":"tool","modules":[{"artifacts":[{"items":[{"releaseBundleFiles":[{"releaseBundles":[` +
+			`{"release.version":"1"}]}]}]}]}]}],"range":{"start_pos":0,"end_pos":1,"total":1}}`,
+	} {
+		if code, body := compactAQL(t, h, admin, q); code != http.StatusOK || body != want {
+			t.Errorf("%s: %d\n got %s\nwant %s", q, code, body, want)
+		}
+	}
+	const (
+		builds = `builds.find({"module.artifact.item.release_artifact.release.name":"app"})`
+		items  = `items.find({"artifact.item.release_artifact.release.name":"app"})`
+	)
+	for _, q := range []string{builds, items, `builds.find().include("module.dependency.item.release_artifact")`} {
+		if code, body := compactAQL(t, h, dev, q); code != http.StatusForbidden ||
+			!strings.Contains(body, aqlReleasesRestricted) {
+			t.Errorf("non-admin %s: %d %s", q, code, body)
+		}
+	}
+	if code, body := compactAQL(t, h, admin, items+`.transitive()`); code != http.StatusBadRequest ||
+		!strings.Contains(body, `offset 12: unknown field \"artifact.item.release_artifact.release.name\"`) {
+		t.Errorf("transitive: %d %s", code, body)
+	}
+	var many []string
+	for i := range 65 {
+		many = append(many, `{"module.artifact.item.release_artifact.path":"p`+strconv.Itoa(i)+`"}`)
+	}
+	if code, body := compactAQL(t, h, admin, `builds.find({"$or":[`+strings.Join(many, ",")+`]})`); code != http.StatusBadRequest ||
+		!strings.Contains(body, "more than 64 criteria on release rows") {
+		t.Errorf("too many criteria: %d %s", code, body)
+	}
+
+	none, _ := buildsAQLWorld(t)
+	for _, as := range []map[string]string{admin, dev} {
+		for q, want := range map[string]string{
+			builds: `offset 13: unknown field \"module.artifact.item.release_artifact.release.name\"`,
+			items:  `offset 12: unknown field \"artifact.item.release_artifact.release.name\"`,
+		} {
+			if code, body := compactAQL(t, none, as, q); code != http.StatusBadRequest || !strings.Contains(body, want) {
+				t.Errorf("without a reader %s: %d %s", q, code, body)
+			}
+		}
+	}
+	failing, _ := buildsAQLWorld(t, func(c *Config) { c.Releases = releaseRows{err: errors.New("boom")} })
+	if code, _ := compactAQL(t, failing, admin, builds); code != http.StatusInternalServerError {
+		t.Errorf("a failing reader: %d", code)
+	}
+}

@@ -133,7 +133,9 @@
 // its answers did not change. P15 RB-08 (#2090) answers the releases and
 // release_artifacts domains for an administrator over Deps.Releases
 // (aql_releases.go), and binds an items query's criteria on them before
-// the find.
+// the find; #2142 binds a builds or build.promotions query's criteria on
+// the release rows its build paths' items reach the same way, before the
+// build search.
 //
 // # Testing
 //

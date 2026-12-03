@@ -23,6 +23,9 @@ type PathCriterion struct {
 	Span   Span
 	rel    rel
 	kind   kind
+	// pos is the criterion's offset in the query text, which
+	// ReleasePathError names as Parse did before release paths were served.
+	pos int
 }
 
 // PathProperty is a property criterion on the item, module or build Path
@@ -135,7 +138,7 @@ func relCriterion(m member, from rel) (Node, error) {
 		fc := n.(*FieldCriterion) //nolint:forcetypeassert // field returns one
 		return &PathCriterion{
 			Path: path, Field: rest, Op: op, Text: fc.Text, Number: fc.Number, Time: fc.Time,
-			Span: fc.Span, rel: to, kind: k,
+			Span: fc.Span, rel: to, kind: k, pos: m.pos,
 		}, nil
 	})
 }

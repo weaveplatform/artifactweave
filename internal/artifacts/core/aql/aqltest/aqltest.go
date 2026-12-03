@@ -477,6 +477,7 @@ func Cases() []Case {
 	out = append(out, rootCases()...)
 	out = append(out, searchCases()...)
 	out = append(out, pathCases()...)
+	out = append(out, releaseCases()...)
 	for n := range out {
 		out[n].Options.Now = Now
 	}
