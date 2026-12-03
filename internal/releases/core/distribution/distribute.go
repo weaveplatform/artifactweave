@@ -96,7 +96,39 @@ type Distributor struct {
 	Log        *slog.Logger
 }
 
-var _ releasesapi.StatusSink = (*Distributor)(nil)
+var (
+	_ releasesapi.StatusSink          = (*Distributor)(nil)
+	_ releasesapi.DistributionContent = (*Distributor)(nil)
+)
+
+// Carries reports whether the job on stream is a distribution still
+// running whose version lists an artifact of content sha256
+// (releasesapi.DistributionContent). A final job, a remote delete and a
+// stream of no job carry nothing, so an aborted job's content is not
+// served again.
+func (d *Distributor) Carries(ctx context.Context, stream, sha256 string) (bool, error) {
+	j, err := d.Store.Distribution().JobByStream(ctx, stream)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("job of %s: %w", stream, err)
+	}
+	if j.Status.Final() {
+		return false, nil
+	}
+	t, err := d.Store.Distribution().Tracker(ctx, j.TrackerID)
+	if err != nil {
+		return false, fmt.Errorf("tracker %d: %w", j.TrackerID, err)
+	}
+	if t.Kind != model.TrackerDistribute {
+		return false, nil
+	}
+	arts, err := d.Store.Bundles().Artifacts(ctx, t.BundleName, t.BundleVersion)
+	if err != nil {
+		return false, fmt.Errorf("artifacts of %s/%s: %w", t.BundleName, t.BundleVersion, err)
+	}
+	return slices.ContainsFunc(arts, func(a model.BundleArtifact) bool { return a.Checksums.SHA256 == sha256 }), nil
+}
 
 func (d *Distributor) now() time.Time {
 	if d.Now == nil {

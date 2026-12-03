@@ -19,7 +19,8 @@
 //     of a distribution stream, which the peer engine's applier calls;
 //     DistributionTransport, the source's side (bound by DIST-04);
 //     StatusSink, which API.StatusSink fills with the source's
-//     distribution (DIST-05); the stream's Entry with its types and payloads
+//     distribution (DIST-05), and DistributionContent, which it also
+//     implements (#2164); the stream's Entry with its types and payloads
 //     (ManifestEntry, ArtifactEntry, CompleteEntry, AbortEntry,
 //     DeleteEntry, StatusEntry), NewEntry and Decode; the job statuses and general
 //     error texts the edge reports.

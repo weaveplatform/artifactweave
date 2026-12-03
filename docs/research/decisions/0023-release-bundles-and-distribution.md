@@ -592,6 +592,21 @@ when the job can no longer finish, not only on `complete` and `abort`. The perio
 - **A sweep finds staging without its stream.** Each run also discards every job the
   edge has staged or holds a receipt of whose stream is not registered for that source.
 
+Two source-side gaps of the same kind close with it ([#2164](https://github.com/weaveplatform/artifactweave/issues/2164)):
+
+- **A failed fetch is retried after its entry is pruned.** The edge acknowledges an
+  artifact entry whose content it could not fetch and retries the fetch with back-off.
+  The source prunes acknowledged entries promptly, so its blob endpoint, which served
+  only content its held entries named, refused the retry for good. While the job is open
+  the source now also serves any content of the version it distributes. A cancelled or
+  finished job serves nothing.
+- **A job whose status never arrives ends.** A job the edge acknowledged whole, whose
+  status entry has not arrived for twice the idle bound since the last push, fails with
+  `Distribution stream lost` **[I]**. The edge reports within one bound of its last
+  progress, its own expiry included, and keeps that status for one more before it
+  forgets the stream. Before, such a job read `In progress` for ever, and the
+  maintenance stuck list covers only `In queue`.
+
 With the holds released, garbage collection takes the content once its grace period
 ends. JFrog documents no edge-side expiry for a lost transaction; the bound is
 artifactweave's own and follows the outbox window that already ends the job at the

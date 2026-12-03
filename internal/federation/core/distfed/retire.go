@@ -38,8 +38,10 @@ const GeneralLost = releasesapi.GeneralLost
 //   - A source's open stream whose edge was flagged for a full sync, or
 //     that is no longer a distribution peer, fails its job with GeneralLost
 //     through the Sink and is forgotten with its remaining entries, so it
-//     is neither retried nor reported again. An edge forgets the stream of
-//     a source that is no longer a distribution peer.
+//     is neither retried nor reported again. So is one the edge
+//     acknowledged whole without its status arriving for twice the idle
+//     bound (silent). An edge forgets the stream of a source that is no
+//     longer a distribution peer.
 //   - An edge's open stream that has carried nothing either way for the
 //     idle bound (Idle, the outbox retention window by default) is one its
 //     source has lost: anything the source still held for the edge expired
@@ -139,6 +141,44 @@ func (s Stream) expire(ctx context.Context, j model.DistributionJob) error {
 	return s.touch(ctx, j.Stream)
 }
 
+// silent reports whether the source's open job j has had every entry
+// acknowledged and then heard nothing for twice the idle bound. An edge
+// reports within one bound of its last progress, its own expiry
+// included, and keeps that status for one more before it forgets the
+// stream; a job still silent after both had its status lost (#2164).
+// The last push stands in for the last acknowledgement, which the cursor
+// does not date.
+func (s Stream) silent(ctx context.Context, self string, j model.DistributionJob) (bool, error) {
+	head, err := s.Store.Outbox().LastSeq(ctx, self, j.Stream)
+	if err != nil {
+		return false, fmt.Errorf("stream %s head: %w", j.Stream, err)
+	}
+	if head == 0 {
+		return false, nil
+	}
+	c, err := s.Store.Outbox().Cursor(ctx, j.Peer, j.Stream)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("peer %s cursor on %s: %w", j.Peer, j.Stream, err)
+	}
+	if c.AckedSeq < head {
+		return false, nil
+	}
+	last := j.Created
+	for _, t := range []time.Time{j.Touched, c.LastSent} {
+		if t.After(last) {
+			last = t
+		}
+	}
+	if s.now().Sub(last) < 2*s.idle() {
+		return false, nil
+	}
+	s.log().WarnContext(ctx, "distribution job acknowledged but never reported: its status was lost",
+		"stream", j.Stream, "edge", j.Peer)
+	return true, nil
+}
+
 // touch records that stream carried something now (model.DistributionJob's
 // Touched).
 func (s Stream) touch(ctx context.Context, stream string) error {
@@ -170,6 +210,15 @@ func (s Stream) retire(ctx context.Context, stream string) error {
 		}
 		if err == nil || gone {
 			return s.lose(ctx, j)
+		}
+		if j.State == model.DistributionOpen {
+			silent, err := s.silent(ctx, self, j)
+			if err != nil {
+				return err
+			}
+			if silent {
+				return s.lose(ctx, j)
+			}
 		}
 	case model.DistributionEdge:
 		if gone {
