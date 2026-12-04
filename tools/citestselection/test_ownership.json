@@ -326,6 +326,7 @@
       "sign_test.go"
     ],
     "internal/retention/adapters/http": [
+      "archive_policies_test.go",
       "idempotency_test.go",
       "policies_test.go",
       "report_wire_test.go"
