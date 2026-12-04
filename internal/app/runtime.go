@@ -245,16 +245,15 @@ func OpenRuntime(
 	// Expiry purges them through the item service, only ever from docker,
 	// oci and helmoci repositories, whose format takes no settings.
 	uploads := &registry.Service{Store: st, Blobs: hot.store, Formats: ecosystem.For}
-	// The cold tier is not collected: nothing writes it until archiving (P16),
-	// which brings the references its collection would have to trust.
 	collector, err := gc.New(st, hot.store, gc.Options{
 		Grace: settings.GCGrace,
 		Reapers: map[string]func(context.Context, session.Upload) error{
 			multipart.Backend: parts.Reap,
 			registry.Backend:  uploads.Reap,
 		},
-		Expirers: []func(context.Context, time.Time) (int, error){uploads.ExpireUploads},
-		Tokens:   access.TokensOf(st, tokens),
+		Expirers:           []func(context.Context, time.Time) (int, error){uploads.ExpireUploads},
+		Tokens:             access.TokensOf(st, tokens),
+		ScheduledColdPurge: scheduledColdPurge(st, cold.store, settings.GCGrace),
 	})
 	if err != nil {
 		return nil, errors.Join(err, st.Close())

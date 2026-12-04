@@ -311,6 +311,42 @@ func TestUnitScheduledStopsOnShutdown(t *testing.T) {
 	}
 }
 
+func TestUnitScheduledColdPurgeUsesItsOwnLeaseAndReportsFailure(t *testing.T) {
+	ctx := t.Context()
+	w := newWorld(t)
+	coldRuns := 0
+	c, err := gc.New(w.db, w.blobs, gc.Options{Now: w.now, ScheduledColdPurge: func(context.Context) error {
+		coldRuns++
+		return errPolicyBoom
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (gc.Policies{Store: w.db}).EnsureSchedule(ctx, w.now()); err != nil {
+		t.Fatal(err)
+	}
+	held, err := w.db.Leases().Acquire(ctx, work.Lease{
+		Name: "storage-gc", Holder: "another-node", Acquired: w.now(), Expires: w.now().Add(time.Hour),
+	}, w.now())
+	if err != nil || !held {
+		t.Fatalf("hold hot-tier lease: %t, %v", held, err)
+	}
+	state := gcSchedule(t, w.db)
+	var report gc.Report
+	var reported error
+	run := c.Scheduled(w.db, func(rep gc.Report, err error) { report, reported = rep, err })
+
+	if err := run(ctx, schedule.Trigger{Reference: state.Reference, Fire: state.Next.Add(-8 * time.Hour)}); err != nil || coldRuns != 0 {
+		t.Fatalf("superseded fire ran cold purge: runs=%d err=%v", coldRuns, err)
+	}
+	if err := run(ctx, schedule.Trigger{Reference: state.Reference, Fire: state.Next}); err != nil {
+		t.Fatal(err)
+	}
+	if coldRuns != 1 || !report.Skipped || !errors.Is(reported, errPolicyBoom) {
+		t.Fatalf("scheduled hot skip swallowed independent cold failure: runs=%d report=%+v err=%v", coldRuns, report, reported)
+	}
+}
+
 // detachedSchedules reads the schedule whatever the context, so a
 // cancelled context reaches the pass rather than stopping at the read.
 type detachedSchedules struct {
