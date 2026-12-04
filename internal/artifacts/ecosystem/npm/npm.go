@@ -99,6 +99,11 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 	return h.unindex(ctx, env.Store, it)
 }
 
+// ArchiveDeleted advances latest among the surviving versions.
+func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, removed []model.Item, _ bool) error {
+	return h.Deleted(ctx, env, c, removed)
+}
+
 // Deleted settles latest in each package a delete or a move took a
 // tarball from (rule 4): pruning has dropped the versions left without a
 // file, and with them, perhaps, the version that carried latest. The

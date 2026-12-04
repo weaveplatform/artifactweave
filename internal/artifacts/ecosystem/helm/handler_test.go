@@ -469,8 +469,8 @@ func TestUnitRemoteCache(t *testing.T) {
 	}
 }
 
-// A read of the root index.yaml of a local or federated repository waits
-// for its index.yaml work, and nothing else waits for anything.
+// A read of the root index.yaml waits for pending chart reindexing before
+// regenerating index.yaml. Other paths have no work to wait for.
 func TestUnitOwed(t *testing.T) {
 	h := helm.Handler{}
 	if got := h.WorkKinds(); !slices.Equal(got, []string{helm.KindIndex}) {
@@ -485,8 +485,8 @@ func TestUnitOwed(t *testing.T) {
 		path     string
 		expected []format.WorkRef
 	}{
-		{local, false, "index.yaml", []format.WorkRef{{Kind: helm.KindIndex, Key: "l"}}},
-		{fed, false, "index.yaml", []format.WorkRef{{Kind: helm.KindIndex, Key: "f"}}},
+		{local, false, "index.yaml", []format.WorkRef{{Kind: format.KindArchiveReindex, Key: "l"}, {Kind: helm.KindIndex, Key: "l"}}},
+		{fed, false, "index.yaml", []format.WorkRef{{Kind: format.KindArchiveReindex, Key: "f"}, {Kind: helm.KindIndex, Key: "f"}}},
 		{local, false, "sub/index.yaml", nil},
 		{local, false, "web-1.0.0.tgz", nil},
 		{remote, true, "index.yaml", nil},

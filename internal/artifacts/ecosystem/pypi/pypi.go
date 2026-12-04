@@ -130,6 +130,11 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 	return place(ctx, env.Store, c, it, e, ok)
 }
 
+// ArchiveDeleting preserves the metadata work for this exact removal.
+func (h Handler) ArchiveDeleting(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
+	return h.Deleting(ctx, env, c, it)
+}
+
 // Deleting drops the record of a file about to be removed from its
 // version's metadata. The item service drops the file's link and prunes a
 // version left without files.

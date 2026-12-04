@@ -10,6 +10,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
@@ -18,6 +19,7 @@ import (
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // images is a store with a local and a remote Docker repository whose items
@@ -26,7 +28,7 @@ import (
 // remote stores in its cache.
 type images struct {
 	t             *testing.T
-	db            format.Store
+	db            *inmem.Store
 	items         *item.Service
 	local, remote repo.Config
 	now           time.Time
@@ -228,5 +230,84 @@ func TestUnitReindexKeepsTheHooksIndex(t *testing.T) {
 			t.Errorf("%s: a reindex from empty differs from the hooks' index (-kept +rebuilt):\n%s",
 				c.Key, diff)
 		}
+	}
+}
+
+func TestUnitArchiveManifestMaintainsTagIndex(t *testing.T) {
+	ctx := t.Context()
+	x := newImages(t)
+	q, err := work.New(x.db, work.Options{Now: func() time.Time { return x.now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.items.Work = q
+	if err := x.items.RegisterWork(q); err != nil {
+		t.Fatal(err)
+	}
+	alternate := x.write(x.local, "app/v1/"+layout.ListManifestFile, "manifest list")
+	preferred := x.write(x.local, "app/v1/"+layout.ManifestFile, "manifest")
+	layer := x.write(x.local, "app/v1/sha256__"+sum("layer"), "layer")
+	cold, err := fs.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mover := item.NewArchiveMover(x.db, x.items, cold, nil)
+	move := func(it model.Item) {
+		t.Helper()
+		result, err := mover.Move(ctx, artapi.ArchiveRequest{
+			Repository:  x.local.Key,
+			Item:        &artapi.ArchiveItemRef{ID: it.ID, Path: it.FullPath(), SHA256: it.Actual.SHA256, Updated: it.Updated},
+			Namespace:   "namespace",
+			PolicyKey:   "policy",
+			ExecutionID: 1,
+		}, true, artapi.ArchiveChecks{
+			Authorize: func(context.Context) error { return nil },
+			Record:    func(context.Context, artapi.ArchiveResult) error { return nil },
+		})
+		if err != nil || result.Files != 1 || result.Skipped {
+			t.Fatalf("archive %s = %+v, %v", it.FullPath(), result, err)
+		}
+	}
+	pending := func() int64 {
+		t.Helper()
+		stats, err := x.db.WorkQueue().Stats(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, stat := range stats {
+			if stat.Kind == format.KindArchiveReindex {
+				return stat.Pending
+			}
+		}
+		return 0
+	}
+
+	move(preferred)
+	if _, ok := x.index(x.local)["app"].Tags["v1"]; !ok {
+		t.Fatal("archiving the preferred manifest withdrew a tag with an alternate")
+	}
+	if got := pending(); got != 1 {
+		t.Fatalf("archive reindex jobs = %d, want one", got)
+	}
+	if err := q.EnsureFresh(ctx, format.KindArchiveReindex, x.local.Key); err != nil {
+		t.Fatal(err)
+	}
+	tag := x.index(x.local)["app"].Tags["v1"]
+	if want := layout.PushTime(alternate); !tag.Created.Equal(want) {
+		t.Fatalf("tag after reindex dated %v, want alternate manifest's %v", tag.Created, want)
+	}
+	if want := []string{x.local.Key + "/" + alternate.FullPath(), x.local.Key + "/" + layer.FullPath()}; !slices.Equal(tag.Files, want) {
+		t.Fatalf("tag files = %v, want %v", tag.Files, want)
+	}
+
+	move(alternate)
+	if _, ok := x.index(x.local)["app"]; ok {
+		t.Fatal("archiving the last manifest left the image indexed")
+	}
+	if got := pending(); got != 0 {
+		t.Fatalf("last manifest queued %d archive reindex jobs, want zero", got)
+	}
+	if _, err := x.db.Items().Get(ctx, x.local.Key, false, layer.FullPath()); err != nil {
+		t.Fatalf("unselected layer did not stay hot: %v", err)
 	}
 }

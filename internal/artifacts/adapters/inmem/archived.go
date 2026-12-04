@@ -42,6 +42,21 @@ func archivedLocation(it model.Item) (parent, name string, err error) {
 	return parent, name, nil
 }
 
+func (a archivedItemStore) HasVersion(ctx context.Context, k port.ArchivedVersionKey) (bool, error) {
+	var exists bool
+	err := a.s.Do(ctx, func() error {
+		for _, v := range a.items().Rows {
+			if v.Namespace == k.Namespace && v.Item.RepoKey == k.RepoKey && v.PackageType == k.PackageType &&
+				v.PackageName == k.PackageName && v.PackageVersion == k.PackageVersion {
+				exists = true
+				break
+			}
+		}
+		return nil
+	})
+	return exists, err
+}
+
 func (a archivedItemStore) AddItem(
 	ctx context.Context,
 	it model.ArchivedItem,

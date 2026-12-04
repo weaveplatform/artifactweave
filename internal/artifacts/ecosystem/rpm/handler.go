@@ -152,6 +152,17 @@ func (Handler) Deleted(
 	return nil
 }
 
+// ArchiveDeleting schedules automatic repodata maintenance after the move.
+func (Handler) ArchiveDeleting(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
+	if !strings.HasSuffix(it.FullPath(), ".rpm") || !derives(c) || !autoCalculate(c) {
+		return nil
+	}
+	if err := env.Enqueue(ctx, KindIndex, c.Key, nil); err != nil {
+		return fmt.Errorf("rpm: enqueue repodata rebuild: %w", err)
+	}
+	return nil
+}
+
 // WorkKinds returns KindIndex, the only work the format queues.
 func (Handler) WorkKinds() []string { return []string{KindIndex} }
 

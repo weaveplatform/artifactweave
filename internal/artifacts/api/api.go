@@ -10,6 +10,7 @@ type API struct {
 	TransferSource TransferSource
 	PullSource     PullSource
 	ItemRemoval    ItemRemoval
+	ArchiveMover   ArchiveMover
 	// StoragePolicies is the garbage collection schedule and trash can
 	// policy, which the configuration descriptor applies and exports.
 	StoragePolicies StoragePolicies

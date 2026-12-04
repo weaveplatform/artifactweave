@@ -294,6 +294,42 @@ func (a *affected) add(it model.Item) {
 	}
 }
 
+// ArchiveDeleted withdraws tag entries that lost their manifest. If a
+// different manifest survives, its blob can describe a different Helm chart
+// and the worker refreshes that tag from the surviving tree.
+func (Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, removed []model.Item, wholeVersion bool) error {
+	var a affected
+	for _, it := range removed {
+		if isManifest(it.Name) {
+			a.add(it)
+		}
+	}
+	reindex := false
+	for _, k := range slices.Sorted(maps.Keys(a.tags)) {
+		tag := a.tags[k]
+		_, exists, err := FolderManifest(ctx, env.Store.Items(), c.Key, a.isCached, k)
+		if err != nil {
+			return err
+		}
+		if exists {
+			reindex = true
+			continue
+		}
+		if err := dropTag(ctx, env.Store, c.Key, tag[0], tag[1]); err != nil {
+			return err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(a.images)) {
+		if err := syncPackage(ctx, env.Store, c, name); err != nil {
+			return err
+		}
+	}
+	if reindex && !wholeVersion {
+		return env.ReindexArchive(ctx) //nolint:wrapcheck // the archive service names its own work
+	}
+	return nil
+}
+
 // sync settles every affected tag, then every affected image, in path
 // order so the index changes the same way on every store.
 func (a affected) sync(ctx context.Context, env format.Env, c repo.Config) error {
