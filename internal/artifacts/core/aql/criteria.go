@@ -2,6 +2,7 @@ package aql
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -320,6 +321,11 @@ func span(v value) (Span, error) {
 	if err != nil || !ok {
 		return Span{}, syntaxErrf(v.pos, "%q is not a relative time (a number and ms, mills, "+
 			"millis, s, seconds, minutes, mi, d, days, w, weeks, mo, months, y or years)", v.text)
+	}
+	// Fixed-length spans are multiplied in Span.back. Check the count first
+	// so the duration cannot wrap and move the cutoff into the future.
+	if length := spanUnits[unit]; length != 0 && int64(n) > math.MaxInt64/int64(length) {
+		return Span{}, syntaxErrf(v.pos, "relative time exceeds the supported range: %q", v.text)
 	}
 	return Span{N: n, Unit: unit}, nil
 }
