@@ -53,11 +53,13 @@ func (h handler) xetFileRecord(
 		ItemID: result.Item.ID,
 	}
 	if record, ok := h.xetCache.get(key); ok {
+		record.modified = result.Item.Modified
 		return record, h.xetSourceFence(ctx, chosen, id, s, result)
 	}
 	record.SHA256 = s.LFS.SHA256
 	record.Size = s.Size
 	record.remoteFile = s.Filename
+	record.modified = result.Item.Modified
 	hasher := sha256.New()
 	reader := io.TeeReader(io.LimitReader(body, maxXetFile+1), hasher)
 	var all []xet.HashPart
