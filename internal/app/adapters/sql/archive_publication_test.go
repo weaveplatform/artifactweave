@@ -1,4 +1,4 @@
-package item
+package sql_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -28,16 +29,17 @@ func TestAccArchivePublicationSQL(t *testing.T) {
 		ctx := t.Context()
 		hot := storekit.Get[*fs.Store](t)(fs.New(t.TempDir()))
 		cold := storekit.Get[*fs.Store](t)(fs.New(t.TempDir()))
-		items := &Service{Store: s, Blobs: hot, Now: func() time.Time { return at }}
+		at := time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)
+		items := &item.Service{Store: s, Blobs: hot, Now: func() time.Time { return at }}
 		cfg := *repo.Defaults(&repo.Config{Key: "archive-libs", Class: repo.Local})
 		storekit.Must(t, s.Repos().Create(ctx, cfg))
 		versions := s.Packages()
 		p := storekit.Get[model.Package](t)(versions.Ensure(ctx, model.Package{RepoKey: cfg.Key, Name: "p", Type: cfg.PackageType, Created: at}))
 		pv := storekit.Get[model.PackageVersion](t)(versions.PutVersion(ctx, model.PackageVersion{PackageID: p.ID, Version: "1", Created: at}))
 		var files []model.Item
-		for _, name := range []string{archiveLead, archiveMeta} {
-			it := storekit.Get[model.Item](t)(items.Deploy(ctx, Deploy{
-				Target: Target{Repo: cfg, Path: name}, Body: strings.NewReader(name),
+		for _, name := range []string{"sample/1/main.bin", "sample/1/manifest.json"} {
+			it := storekit.Get[model.Item](t)(items.Deploy(ctx, item.Deploy{
+				Target: item.Target{Repo: cfg, Path: name}, Body: strings.NewReader(name),
 			}))
 			storekit.Must(t, versions.LinkFile(ctx, model.VersionFile{VersionID: pv.ID, ItemID: it.ID}))
 			files = append(files, it)
@@ -47,7 +49,7 @@ func TestAccArchivePublicationSQL(t *testing.T) {
 		}}
 		version := storekit.Get[artapi.IndexVersion](t)(versions.(port.PackageIndexPages).IndexVersion(ctx, ref, 0))
 		req := artapi.ArchiveRequest{Repository: cfg.Key, Version: &version, Namespace: "ns", PolicyKey: "policy", ExecutionID: 1}
-		move := NewArchiveMover(s, items, cold, nil)
+		move := item.NewArchiveMover(s, items, cold, nil)
 		leaseLost := errors.New("lease lost")
 		checks := artapi.ArchiveChecks{
 			Authorize: func(context.Context) error { return nil },
