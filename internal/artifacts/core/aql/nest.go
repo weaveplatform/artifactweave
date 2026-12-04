@@ -74,7 +74,7 @@ func relatedInclude(name string, from rel) (ri relInclude, related bool, err err
 	to, i := from, 0
 	for ; i < len(segs); i++ {
 		next, ok := relNames[segs[i]]
-		if !ok || !canStep(from, to, i, next) {
+		if !ok || !canStep(from, to, next) {
 			break
 		}
 		to = next
@@ -204,7 +204,8 @@ type Nesting struct {
 	// A row they refuse is left out with every row below it.
 	ItemVisible func(model.Item) bool
 	RunVisible  func(model.Build) bool
-	// Releases, for an items query that reaches the release domains, is
+	// Releases, for an items, builds or build.promotions query that
+	// reaches the release domains, is
 	// the corpus LoadReleases read for it, whose versions and artifacts
 	// the include nests.
 	Releases *Corpus

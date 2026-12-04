@@ -424,6 +424,7 @@ func BuildCases() []Case {
 		Name: "cap applies to builds", Query: `builds.find()`, Options: aql.Options{Max: 2},
 		Want: []string{app1, app2},
 	})
+	out = append(out, releaseBuildCases(app1, app2, tool, tooled)...)
 	for n := range out {
 		out[n].Options.Now = Now
 	}

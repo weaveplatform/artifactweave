@@ -100,4 +100,19 @@ func TestAccReleaseBundleAQL(t *testing.T) {
 	if got != want {
 		t.Fatalf("items.find\n got %s\nwant %s", got, want)
 	}
+	// A run that produced a.jar reaches the stored copy through the
+	// SHA-1 they share, and the release artifact at its path (#2142).
+	call(http.MethodPut, "/artifactory/api/build", `{"name":"ci","number":"7","started":"2026-12-01T00:00:00.000+0000",`+
+		`"modules":[{"id":"m","artifacts":[{"name":"a.jar","sha1":"`+sha1Hex("content of app/a.jar")+`"}]}]}`,
+		http.StatusNoContent)
+	got = call(http.MethodPost, aqlURL+"?compact=true",
+		`builds.find({"module.artifact.item.release_artifact.release.name":"app"}).include("name","number")`, http.StatusOK)
+	if want = `{"results":[{"build.name":"ci","build.number":"7"}],"range":{"start_pos":0,"end_pos":1,"total":1}}`; got != want {
+		t.Fatalf("builds.find\n got %s\nwant %s", got, want)
+	}
+	got = call(http.MethodPost, aqlURL+"?compact=true",
+		`items.find({"repo":"libs-local","artifact.item.release_artifact.release.version":"1.0"}).include("name")`, http.StatusOK)
+	if want = `{"results":[{"name":"a.jar"}],"range":{"start_pos":0,"end_pos":1,"total":1}}`; got != want {
+		t.Fatalf("items.find through a build path\n got %s\nwant %s", got, want)
+	}
 }
