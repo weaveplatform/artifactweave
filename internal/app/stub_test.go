@@ -370,6 +370,8 @@ var generatedRoutes = map[string]bool{
 	"POST /artifactory/api/storageinfo/calculate":    true,
 	"POST /artifactory/api/system/storage/optimize":  true,
 
+	"GET /artifactory/api/retention/namespace": true,
+
 	// Key encryption, which answers DONE and changes nothing (#1385).
 	"POST /artifactory/api/system/encrypt": true,
 	"POST /artifactory/api/system/decrypt": true,

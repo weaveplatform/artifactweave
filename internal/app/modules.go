@@ -68,11 +68,12 @@ type moduleDeps struct {
 	// access module binds. Opening them reads the store and crypto/rand, so
 	// OpenRuntime opens them at their places in the start-up order, before
 	// the blob tiers.
-	auth   *authn.Authenticator
-	tokens *token.Service
-	// blobs is the hot tier's blob store.
-	blobs blob.Store
-	work  *work.Queue
+	auth        *authn.Authenticator
+	tokens      *token.Service
+	blobs       blob.Store
+	coldBlobs   blob.Store
+	namespaceID func(context.Context) (string, error)
+	work        *work.Queue
 	// transport is the distribution transport the releases module appends
 	// an edge's status entries through, bound once federation's streams
 	// open; nil leaves the module without one.
@@ -166,6 +167,8 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 			PackageIndex: artifactsAPI.PackageIndex,
 			Federation:   fed.Cleanup(),
 			ItemRemoval:  artifactsAPI.ItemRemoval,
+			ColdBlobs:    d.coldBlobs,
+			NamespaceID:  d.namespaceID,
 		},
 	)
 	if err != nil {
