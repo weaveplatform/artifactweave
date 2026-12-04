@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 	"github.com/weaveplatform/artifactweave/test/clienttest"
 	"github.com/weaveplatform/artifactweave/test/peers"
 )
@@ -24,9 +25,9 @@ import (
 // alters in transit.
 const tampered = "tampered"
 
-// tamperingTransport appends one byte to the canonical manifest of a
-// bundle named tampered*, after the source signed it: what a party
-// between the source and the edge could do to the job.
+// tamperingTransport changes an artifact checksum in the manifest of a
+// bundle named tampered* after signing. The peer transport still signs
+// the resulting batch, so the edge reaches bundle verification.
 type tamperingTransport struct {
 	releasesapi.DistributionTransport
 }
@@ -38,7 +39,19 @@ func (t tamperingTransport) Append(ctx context.Context, stream string, e release
 			return err //nolint:wrapcheck // the test seam passes the transport's refusal through
 		}
 		if strings.HasPrefix(m.Name, tampered) {
-			m.Manifest = append(m.Manifest, ' ')
+			var manifest signing.Manifest
+			if err := json.Unmarshal(m.Manifest, &manifest); err != nil {
+				return fmt.Errorf("decode the signed fixture manifest: %w", err)
+			}
+			if len(manifest.Artifacts) == 0 {
+				return fmt.Errorf("the signed fixture manifest has no artifacts")
+			}
+			manifest.Artifacts[0].Checksum = strings.Repeat("0", 64)
+			var err error
+			m.Manifest, err = json.Marshal(manifest)
+			if err != nil {
+				return fmt.Errorf("encode the changed fixture manifest: %w", err)
+			}
 			altered, err := releasesapi.NewEntry(releasesapi.EntryManifest, m)
 			if err != nil {
 				return err //nolint:wrapcheck // as above
