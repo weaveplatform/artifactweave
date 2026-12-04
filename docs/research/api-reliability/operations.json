@@ -9018,17 +9018,31 @@
     "route": "GET /artifactory/api/retention/namespace",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getNamespace",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the namespace that prefixes archived paths in search results and restore requests. Platform administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/namespace.go: ArchiveAPI.GetNamespace",
+    "direct_calls": [
+      "apierror.New",
+      "fmt.Errorf",
+      "httpkit.NoteCause",
+      "kernel.RequireAdmin",
+      "s.NamespaceID"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "effects": "read the persisted archive namespace",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; platform administrator required before namespace lookup",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/platform/store/sql/instance.go",
+      "internal/app/archive_namespace_test.go: TestAccArchiveNamespaceOverStores"
     ]
   },
   {

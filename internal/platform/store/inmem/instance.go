@@ -57,6 +57,30 @@ func (i instanceStore) ID(ctx context.Context) (string, error) {
 	return id, err
 }
 
+func (i instanceStore) NamespaceID(ctx context.Context) (string, error) {
+	var id string
+	err := i.s.Do(ctx, func() error {
+		row, ok := i.t().Rows[instanceRowKey]
+		if !ok {
+			return memtx.NotFound("instance identity", "")
+		}
+		id = row.NamespaceID
+		return nil
+	})
+	return id, err
+}
+
+func (i instanceStore) SetNamespaceIfEmpty(ctx context.Context, id string) error {
+	return i.s.Do(ctx, func() error {
+		row, ok := i.t().Get(instanceRowKey)
+		if ok && row.NamespaceID == "" {
+			row.NamespaceID = id
+			i.t().Put(instanceRowKey, row)
+		}
+		return nil
+	})
+}
+
 func (i instanceStore) Update(ctx context.Context, id instance.InstanceIdentity) error {
 	return i.s.Do(ctx, func() error {
 		if !i.t().Has(instanceRowKey) {

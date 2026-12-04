@@ -18,6 +18,7 @@ type instanceOf struct {
 func (s instanceOf) Instance() instance.InstanceStore { return s.inst }
 
 type fakeInstance struct {
+	instance.InstanceStore
 	getErr, initErr error
 }
 
@@ -62,3 +63,47 @@ func TestUnitEnsureIDPreservesInitializationFailure(t *testing.T) {
 type idBeforeInitFailure struct{ fakeInstance }
 
 func (idBeforeInitFailure) ID(context.Context) (string, error) { return "", kernel.ErrNotFound }
+
+type failingNamespace struct {
+	instance.InstanceStore
+	readErrs []error
+	writeErr error
+	reads    int
+	writes   int
+}
+
+func (f *failingNamespace) NamespaceID(context.Context) (string, error) {
+	err := f.readErrs[f.reads]
+	f.reads++
+	return "", err
+}
+
+func (f *failingNamespace) SetNamespaceIfEmpty(context.Context, string) error {
+	f.writes++
+	return f.writeErr
+}
+
+func TestUnitEnsureNamespacePreservesStorageFailure(t *testing.T) {
+	boom := errors.New("namespace storage unavailable")
+	for _, tc := range []struct {
+		name   string
+		reads  []error
+		write  error
+		writes int
+	}{
+		{name: "initial lookup", reads: []error{boom}},
+		{name: "backfill write", reads: []error{nil}, write: boom, writes: 1},
+		{name: "winner lookup", reads: []error{nil, boom}, writes: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &failingNamespace{readErrs: tc.reads, writeErr: tc.write}
+			id, err := instance.EnsureNamespace(t.Context(), store)
+			if id != "" || !errors.Is(err, boom) {
+				t.Fatalf("EnsureNamespace returned %q, %v, want empty namespace and storage failure", id, err)
+			}
+			if store.reads != len(tc.reads) || store.writes != tc.writes {
+				t.Fatalf("namespace store calls: %d reads, %d writes", store.reads, store.writes)
+			}
+		})
+	}
+}

@@ -23,5 +23,13 @@ func TestAccInstanceIDDoesNotUnsealPrivateKey(t *testing.T) {
 			if id := storekit.Get[string](t)(instance.EnsureID(t.Context(), unkeyed)); id != "persisted-public-id" {
 				t.Fatalf("public identity=%q", id)
 			}
+			namespace := storekit.Get[string](t)(instance.EnsureNamespace(t.Context(), unkeyed.Instance()))
+			if namespace == "" {
+				t.Fatal("namespace remained empty")
+			}
+			identity := storekit.Get[instance.InstanceIdentity](t)(keyed.Instance().Get(t.Context()))
+			if identity.NamespaceID != namespace || string(identity.PrivateKey) != "synthetic-private-material" {
+				t.Fatal("namespace lookup or initialization modified other identity fields")
+			}
 		}, sqltest.WithPostgres())
 }
