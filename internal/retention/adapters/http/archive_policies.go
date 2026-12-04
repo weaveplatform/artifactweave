@@ -188,10 +188,17 @@ func (s ArchivePoliciesAPI) writeSmart(ctx context.Context, key string, body *ar
 }
 
 func writeArchivePolicy(ctx context.Context, svc *archive.Policies, key string, p model.ArchivePolicy, code int) (archive.PolicyStatus, error) {
+	var status archive.PolicyStatus
+	var err error
 	if code == http.StatusCreated {
-		return svc.Create(ctx, key, p)
+		status, err = svc.Create(ctx, key, p)
+	} else {
+		status, err = svc.Update(ctx, key, p)
 	}
-	return svc.Update(ctx, key, p)
+	if err != nil {
+		return archive.PolicyStatus{}, fmt.Errorf("write archive policy: %w", err)
+	}
+	return status, nil
 }
 
 // GetSmartArchivingPolicy reads an authorized smart definition.
