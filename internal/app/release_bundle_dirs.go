@@ -7,7 +7,6 @@ import (
 	"os"
 
 	"github.com/weaveplatform/artifactweave/internal/app/config"
-	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 )
 
 // releaseBundleDirs creates the release bundle import and export
@@ -33,14 +32,4 @@ func releaseBundleDirs(cfg config.Config) error {
 		return fmt.Errorf("release bundle export directory %s: %w", exports, err)
 	}
 	return nil
-}
-
-// releaseBundleDirsAndKeyring prepares the release bundle directories, then
-// reads the keyring: both refuse start before the store is opened, so
-// nothing needs closing when either fails.
-func releaseBundleDirsAndKeyring(cfg config.Config) (*crypt.Keyring, error) {
-	if err := releaseBundleDirs(cfg); err != nil {
-		return nil, err
-	}
-	return Keyring(cfg)
 }

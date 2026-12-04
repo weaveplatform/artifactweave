@@ -72,15 +72,12 @@ type tierStore interface {
 
 // tiers returns the hot and cold blob tiers of cfg over st.
 func tiers(cfg config.Config, st tierStore) (hot, cold blobTier) {
-	coldRoot := cfg.ColdBlob.FS.Root
-	if coldRoot == "" {
-		coldRoot = filepath.Join(cfg.DataDir, "cold-blobs")
-	}
+	coldRoot, coldStores := cfg.BlobDirectories(true)
 	hot = hotBlobTier(cfg)
 	hot.blobs, hot.replicas = st.Blobs(), st.Replicas()
 	cold = blobTier{
 		section: "cold_blob", cfg: cfg.ColdBlob,
-		root: coldRoot, storesDir: filepath.Join(cfg.DataDir, "cold-blob-stores"),
+		root: coldRoot, storesDir: coldStores,
 		blobs: st.ColdBlobs(), replicas: st.ColdReplicas(),
 		lease: "cold-blob-mirror-repair",
 	}
@@ -89,9 +86,10 @@ func tiers(cfg config.Config, st tierStore) (hot, cold blobTier) {
 
 // hotBlobTier is the hot tier's configuration, before any store is open.
 func hotBlobTier(cfg config.Config) blobTier {
+	root, stores := cfg.BlobDirectories(false)
 	return blobTier{
 		section: "blob", cfg: cfg.Blob,
-		root: cfg.BlobRoot(), storesDir: filepath.Join(cfg.DataDir, "blob-stores"),
+		root: root, storesDir: stores,
 		lease: "blob-mirror-repair",
 	}
 }
@@ -729,8 +727,5 @@ func (t blobTier) location() usage.Location {
 // fs store: its own root, or one under storesDir named for it. The other
 // backends ignore it.
 func (t blobTier) memberRoot(name string, sc config.BlobStore) string {
-	if sc.FS.Root != "" {
-		return sc.FS.Root
-	}
-	return filepath.Join(t.storesDir, name)
+	return sc.FS.RootOr(filepath.Join(t.storesDir, name))
 }
