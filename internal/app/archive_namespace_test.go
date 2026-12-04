@@ -26,6 +26,19 @@ const (
 	archiveNamespaceKey  = "jfrogColdStorageNamespaceId"
 )
 
+func archiveNamespaceMatrix() []matrixRow {
+	return []matrixRow{at(http.MethodGet+" "+archiveNamespacePath, "", administrators, http.StatusOK)}
+}
+
+func archiveNamespaceStatusRows() []statusCase {
+	const route = http.MethodGet + " " + archiveNamespacePath
+	return []statusCase{
+		{route, archiveNamespacePath, "admin", "", http.StatusOK},
+		{route, archiveNamespacePath, "user", "", http.StatusForbidden},
+		{route, archiveNamespacePath, "", "", http.StatusUnauthorized},
+	}
+}
+
 func TestAccArchiveNamespaceOverStores(t *testing.T) {
 	for _, backend := range []string{"sqlite", "postgres"} {
 		t.Run(backend, func(t *testing.T) {
