@@ -430,7 +430,9 @@ func (q *bundleQualification) retainedOperations(t *testing.T) {
 				Message string
 			}
 		}
-		if err := json.Unmarshal([]byte(body), &got); err != nil || got.Status != http.StatusNotImplemented ||
+		decoder := json.NewDecoder(strings.NewReader(body))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&got); err != nil || got.Status != http.StatusNotImplemented ||
 			got.Message != "not implemented by artifactweave yet" || len(got.Errors) != 1 ||
 			got.Errors[0].Status != got.Status || got.Errors[0].Message != got.Message {
 			t.Fatalf("%s: incorrect Distribution error response %s", route, body)

@@ -240,22 +240,15 @@ func TestAccAPIReliabilityLedger(t *testing.T) {
 // phases of the Distribution operations P15 leaves unimplemented.
 func apiReviewP15Stubs(t *testing.T, ops []apiReviewOperation) {
 	t.Helper()
+	retained := make(map[string]string, len(distributionRetained))
+	for _, op := range distributionRetained {
+		retained[op.route] = op.phase
+	}
 	var total, stubbed int
 	for _, op := range ops {
 		_, path, _ := strings.Cut(op.Route, " ")
-		var phase string
 		switch {
 		case op.Spec == "distribution.openapi.yaml":
-			switch {
-			case strings.HasPrefix(path, "/distribution/api/v2/distribution/"):
-				phase = "P24"
-			case strings.HasPrefix(path, "/distribution/api/v1/system/support/"):
-				phase = "P18"
-			case path == "/distribution/api/v1/metrics":
-				phase = "P38"
-			case strings.HasSuffix(path, "/trigger_xray_scan"):
-				phase = "P26"
-			}
 		case op.Spec == "artifactory.openapi.yaml" && (strings.HasPrefix(path, "/artifactory/api/release/") ||
 			strings.HasPrefix(path, "/artifactory/api/v1/bundle/retention/") ||
 			strings.HasPrefix(path, "/artifactory/api/security/keys/trusted")):
@@ -266,6 +259,7 @@ func apiReviewP15Stubs(t *testing.T, ops []apiReviewOperation) {
 		if op.State == "stub: 501" {
 			stubbed++
 		}
+		phase := retained[op.Route]
 		if phase == "" {
 			if op.State == "stub: 501" {
 				t.Errorf("P15 operation %s is still stubbed", op.Route)
