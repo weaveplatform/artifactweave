@@ -64,6 +64,42 @@ func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it m
 	return queueMarked(ctx, env, c, it, queued(c, it.Cached))
 }
 
+// ArchiveDeleting queues metadata updates without parsing a surviving POM
+// inside the archive transaction.
+func (h Handler) ArchiveDeleting(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
+	if err := h.Deleting(ctx, env, c, it); err != nil {
+		return err
+	}
+	if !derived(c, it.Cached) {
+		return nil
+	}
+	r, err := readerOf(ctx, env, c)
+	if err != nil {
+		return err
+	}
+	if co, ok := r.read(it.FullPath()); ok {
+		return enqueue(ctx, env, KindMetadata, c.Key, co.Package)
+	}
+	return nil
+}
+
+// ArchiveDeleted lets the worker refresh the version's surviving POM and date.
+func (Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
+	if wholeVersion {
+		return nil
+	}
+	r, err := readerOf(ctx, env, c)
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		if _, ok := r.read(file.FullPath()); ok {
+			return env.ReindexArchive(ctx) //nolint:wrapcheck // the archive service names its own work
+		}
+	}
+	return nil
+}
+
 // Deleting runs before a file is removed. The item service drops the file's
 // version link with it; Deleted settles the rest. A plugin POM, whose mark
 // goes with it, queues its group's plugin metadata here, under deployer

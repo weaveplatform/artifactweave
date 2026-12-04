@@ -59,6 +59,8 @@ type Store interface {
 	remote.Store
 	upstream.ResolverStore
 	InTx(context.Context) bool
+	ArchivedItems() port.ArchivedItemStore
+	ColdBlobs() port.BlobIndex
 	// Schedules holds the garbage collector's Quartz schedule (gc.Policies).
 	Schedules() schedule.Store
 }
@@ -73,6 +75,8 @@ type Deps struct {
 	// Blobs is the hot tier's blob store, which the item service and the
 	// remote policies write.
 	Blobs blob.Store
+	// ColdBlobs is the optional storage tier for archive moves.
+	ColdBlobs blob.Store
 	// Keys is the master key's keyring, nil without a master key. The
 	// Terraform backend format seals states with it, and the remote wiring
 	// derives its policy key from it.
@@ -220,6 +224,7 @@ func New(d Deps) (*Module, error) {
 		Store: d.Store, Blobs: d.Blobs, Guard: m.guardAuthority, Current: m.currentTransferCaller,
 	}
 	m.api.ItemRemoval = removal.New(d.Store, m.items, m.currentRemovalCaller)
+	m.api.ArchiveMover = item.NewArchiveMover(d.Store, m.items, d.ColdBlobs, d.Log)
 	m.api.FederatedItems = federatedItems{store: d.Store, items: m.items}
 	m.api.BundleItems = bundleItems{store: d.Store, items: m.items}
 	m.api.BundleQueries = newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)

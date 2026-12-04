@@ -15,12 +15,21 @@ type ArchivedFilter struct {
 	ExecutionID int64
 }
 
+// ArchivedVersionKey is the logical cold identity of a package version.
+// A new hot incarnation of these coordinates still collides with the
+// archived version until its records expire.
+type ArchivedVersionKey struct {
+	Namespace, RepoKey, PackageType, PackageName, PackageVersion string
+}
+
 // ArchivedItemStore persists the records archived items leave behind
 // (decision 0024): each item's full metadata, so a restore recreates it and
 // AQL over archives can search it. The records belong to artifacts, while
 // the archive policies and executions that made them are retention's
 // (ArchiveStore).
 type ArchivedItemStore interface {
+	// HasVersion reports whether any archived file belongs to this version.
+	HasVersion(context.Context, ArchivedVersionKey) (bool, error)
 	// AddItem stores an archived item and returns it with its assigned ID;
 	// kernel.ErrInvalid when the item's full path does not split
 	// (kernel.SplitItemPath).

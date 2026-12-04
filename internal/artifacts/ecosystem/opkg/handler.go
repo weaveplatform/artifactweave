@@ -133,6 +133,11 @@ func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it m
 	return queue(ctx, env, c, it.Cached)
 }
 
+// ArchiveDeleting preserves the metadata work for this exact removal.
+func (h Handler) ArchiveDeleting(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
+	return h.Deleting(ctx, env, c, it)
+}
+
 // Deleting queues the feed rebuild when a local or federated repository's
 // own IPK is about to be deleted, so the rebuild is asked for exactly when
 // the delete commits.

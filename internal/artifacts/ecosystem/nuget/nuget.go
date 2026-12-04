@@ -150,6 +150,27 @@ func leave(
 	return syncWithout(ctx, env, c, was, it.ID)
 }
 
+// ArchiveDeleted updates symbol publication and lets the reindex worker read
+// surviving NuGet packages after an exact item move.
+func (Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
+	reindex := false
+	for _, file := range files {
+		switch kindOf(file.FullPath()) {
+		case symbolsFile:
+			if wholeVersion {
+				return queueSymbols(ctx, env, c)
+			}
+			reindex = true
+		case pkgFile:
+			reindex = true
+		}
+	}
+	if reindex && !wholeVersion {
+		return env.ReindexArchive(ctx) //nolint:wrapcheck // the archive service names its own work
+	}
+	return nil
+}
+
 // Deleted brings each version a delete or a move took a file from in line
 // with the files it has left: pruning has dropped the versions left with
 // none, and a version left with its .snupkg alone, or with a second
