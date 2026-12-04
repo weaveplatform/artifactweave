@@ -12,6 +12,7 @@ type API struct {
 	ItemRemoval          ItemRemoval
 	ArchiveMover         ArchiveMover
 	ArchiveRestoreSource ArchiveRestoreSource
+	ArchiveRestorer      ArchiveRestore
 	// StoragePolicies is the garbage collection schedule and trash can
 	// policy, which the configuration descriptor applies and exports.
 	StoragePolicies StoragePolicies

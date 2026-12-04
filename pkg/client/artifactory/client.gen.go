@@ -331,6 +331,36 @@ func (e CleanupRunActionAction) Valid() bool {
 	}
 }
 
+// Defines values for ColdStorageRestoreExecutionStatusState.
+const (
+	ColdStorageRestoreExecutionStatusStateCOMPLETE             ColdStorageRestoreExecutionStatusState = "COMPLETE"
+	ColdStorageRestoreExecutionStatusStateCOMPLETEWITHERRORS   ColdStorageRestoreExecutionStatusState = "COMPLETE_WITH_ERRORS"
+	ColdStorageRestoreExecutionStatusStateFAILED               ColdStorageRestoreExecutionStatusState = "FAILED"
+	ColdStorageRestoreExecutionStatusStateINPROGRESS           ColdStorageRestoreExecutionStatusState = "IN_PROGRESS"
+	ColdStorageRestoreExecutionStatusStateINPROGRESSWITHERRORS ColdStorageRestoreExecutionStatusState = "IN_PROGRESS_WITH_ERRORS"
+	ColdStorageRestoreExecutionStatusStatePENDING              ColdStorageRestoreExecutionStatusState = "PENDING"
+)
+
+// Valid indicates whether the value is a known member of the ColdStorageRestoreExecutionStatusState enum.
+func (e ColdStorageRestoreExecutionStatusState) Valid() bool {
+	switch e {
+	case ColdStorageRestoreExecutionStatusStateCOMPLETE:
+		return true
+	case ColdStorageRestoreExecutionStatusStateCOMPLETEWITHERRORS:
+		return true
+	case ColdStorageRestoreExecutionStatusStateFAILED:
+		return true
+	case ColdStorageRestoreExecutionStatusStateINPROGRESS:
+		return true
+	case ColdStorageRestoreExecutionStatusStateINPROGRESSWITHERRORS:
+		return true
+	case ColdStorageRestoreExecutionStatusStatePENDING:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ColdStorageRestoreRequestRestoreType.
 const (
 	ARTIFACTRESTORE ColdStorageRestoreRequestRestoreType = "ARTIFACT_RESTORE"
@@ -4202,6 +4232,54 @@ type ColdStorageRestoreAccepted struct {
 	RestoreOperationId *string `json:"restore_operation_id,omitempty"`
 }
 
+// ColdStorageRestoreExecutionStatus State of one legacy restore execution.
+type ColdStorageRestoreExecutionStatus struct {
+	// CompletedNumberOfArtifacts Optional within this object. Artifacts handled successfully so far.
+	CompletedNumberOfArtifacts *int64 `json:"completedNumberOfArtifacts,omitempty"`
+
+	// Destination Optional within this object. For restores, where the content was written.
+	Destination *string `json:"destination,omitempty"`
+
+	// DestinationConfiguration Optional within this object. For restores, which destination rule applied: original, central or fallback.
+	DestinationConfiguration *string `json:"destinationConfiguration,omitempty"`
+
+	// FailedNumberOfArtifacts Optional within this object. Artifacts that could not be handled.
+	FailedNumberOfArtifacts *int64 `json:"failedNumberOfArtifacts,omitempty"`
+
+	// FailureByteSize Optional within this object. Bytes that could not be handled.
+	FailureByteSize *int64 `json:"failureByteSize,omitempty"`
+
+	// FinishTime Optional within this object. When the execution ended, in epoch milliseconds; absent while running.
+	FinishTime *int64 `json:"finishTime,omitempty"`
+
+	// PolicyKey Optional within this object. Policy that ran; empty for restores.
+	PolicyKey *string `json:"policyKey,omitempty"`
+
+	// ProgressPercentage Optional within this object. Progress from 0 to 100.
+	ProgressPercentage *int `json:"progressPercentage,omitempty"`
+
+	// RestoreOperationId Optional string identifier returned by restore admission.
+	RestoreOperationId *string `json:"restore_operation_id,omitempty"`
+
+	// StartTime Optional within this object. When the execution started, in epoch milliseconds.
+	StartTime *int64 `json:"startTime,omitempty"`
+
+	// State Optional within this object. Where the execution stands.
+	State *ColdStorageRestoreExecutionStatusState `json:"state,omitempty"`
+
+	// SuccessByteSize Optional within this object. Bytes handled successfully.
+	SuccessByteSize *int64 `json:"successByteSize,omitempty"`
+
+	// TotalByteSize Optional within this object. Bytes selected.
+	TotalByteSize *int64 `json:"totalByteSize,omitempty"`
+
+	// TotalNumberOfArtifacts Optional within this object. Artifacts selected for the execution.
+	TotalNumberOfArtifacts *int64 `json:"totalNumberOfArtifacts,omitempty"`
+}
+
+// ColdStorageRestoreExecutionStatusState Optional within this object. Where the execution stands.
+type ColdStorageRestoreExecutionStatusState string
+
 // ColdStorageRestoreRequest Which archived items to bring back and where.
 type ColdStorageRestoreRequest struct {
 	// AddNamespace Optional within this object. When true, the default, the server prefixes each path with the cold storage namespace; set false when the paths already include it.
@@ -4210,10 +4288,10 @@ type ColdStorageRestoreRequest struct {
 	// CentralDestinationPath Optional within this object. Repository key to restore everything into, keeping each item's path. Required unless restoreToOriginal is true.
 	CentralDestinationPath *string `json:"centralDestinationPath,omitempty"`
 
-	// FallbackDestinationPath Optional within this object. With restoreToOriginal, where to restore items whose repository no longer exists; must start with a repository key.
+	// FallbackDestinationPath Optional within this object. With restoreToOriginal, use this repository key and optional path prefix when the original repository is missing or the original path is occupied. Relative paths are preserved, and a package version uses one destination.
 	FallbackDestinationPath *string `json:"fallbackDestinationPath,omitempty"`
 
-	// ItemsToRestore Required within this object. Paths to restore, each <repository>/<path>; folder paths end with a slash and restore everything below them.
+	// ItemsToRestore Required within this object. Explicit file paths to restore, each <repository>/<path> or <namespace>/<repository>/<path> when addNamespace is false. Folder restore is unsupported.
 	ItemsToRestore []string `json:"itemsToRestore"`
 
 	// RestoreToOriginal Optional within this object. Restore each item to its original repository and path. Required unless centralDestinationPath is set.
@@ -11977,7 +12055,7 @@ type ClientInterface interface {
 
 	// RestoreFromArchiveWithBody Restore archived items
 	//
-	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11986,7 +12064,7 @@ type ClientInterface interface {
 
 	// RestoreFromArchive Restore archived items
 	//
-	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -18486,7 +18564,7 @@ func (c *Client) GetNamespace(ctx context.Context, reqEditors ...RequestEditorFn
 
 // RestoreFromArchiveWithBody Restore archived items
 //
-// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18505,7 +18583,7 @@ func (c *Client) RestoreFromArchiveWithBody(ctx context.Context, contentType str
 
 // RestoreFromArchive Restore archived items
 //
-// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -42478,7 +42556,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreFromArchiveWithBodyWithResponse Restore archived items
 	//
-	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42487,7 +42565,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreFromArchiveWithResponse Restore archived items
 	//
-	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+	// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -64781,7 +64859,9 @@ type GetRestoreProcessStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]ArchiveExecutionStatus
+	JSON200 *[]ColdStorageRestoreExecutionStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -64799,8 +64879,13 @@ type GetRestoreProcessStatusResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetRestoreProcessStatusResponse) GetJSON200() *[]ArchiveExecutionStatus {
+func (r GetRestoreProcessStatusResponse) GetJSON200() *[]ColdStorageRestoreExecutionStatus {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRestoreProcessStatusResponse) GetJSON400() *ColdStorageBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -85240,7 +85325,7 @@ func (c *ClientWithResponses) GetNamespaceWithResponse(ctx context.Context, reqE
 
 // RestoreFromArchiveWithBodyWithResponse Restore archived items
 //
-// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85255,7 +85340,7 @@ func (c *ClientWithResponses) RestoreFromArchiveWithBodyWithResponse(ctx context
 
 // RestoreFromArchiveWithResponse Restore archived items
 //
-// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+// Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -112573,11 +112658,18 @@ func ParseGetRestoreProcessStatusResponse(rsp *http.Response) (*GetRestoreProces
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []ArchiveExecutionStatus
+		var dest []ColdStorageRestoreExecutionStatus
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized

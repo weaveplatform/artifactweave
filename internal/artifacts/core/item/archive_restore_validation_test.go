@@ -378,3 +378,76 @@ func TestAccArchiveRestoreKeepsOtherVersionsInDestinationPackage(t *testing.T) {
 	storekit.Same(t, "existing version kept its metadata", another.Metadata, survivor.Metadata)
 	storekit.Same(t, "existing version moved one position in the index", another.OrderKey+1, survivor.OrderKey)
 }
+
+func TestAccArchiveRestoreFallbackRechecksOriginal(t *testing.T) {
+	for _, scenario := range []string{"occupied during staging", "denied despite occupancy", "replaced lifetime"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx := t.Context()
+			w, archived, _, records := archivedRestoreUnit(t)
+			cfg := *repo.Defaults(&repo.Config{Key: "fallback", Class: repo.Local, PackageType: w.loc.PackageType})
+			storekit.Must(t, w.db.Repos().Create(ctx, cfg))
+			admin := storekit.Get[context.Context](t)(restoreAdmin(ctx))
+			restorer := NewArchiveRestorer(w.db, w.svc, archived, nil)
+			plan := artapi.ArchiveRestorePlan{
+				Original: true,
+				Selection: artapi.ArchiveRestoreSelection{
+					Paths: []artapi.ArchiveRestorePath{archiveRestoreTestPath(records[0])}, WholeVersion: true, MaxFiles: len(records),
+				},
+				Fallback: artapi.ArchiveRestoreLocation{Repository: cfg.Key, Prefix: "restore", Rule: "fallback"},
+			}
+			occupy := func() {
+				storekit.Get[model.Item](t)(w.deploy(records[0].Item.FullPath(), "existing", kernel.Checksums{}))
+			}
+			if scenario == "denied despite occupancy" {
+				occupy()
+			}
+			units := storekit.Get[[]artapi.ArchiveRestoreUnit](t)(planRestoreInTx(admin, w, restorer, plan))
+			unit := units[0]
+			storekit.Same(t, "admitted both repository lifetimes", 2, len(unit.Destinations))
+			restored := ""
+			checks := artapi.ArchiveRestoreChecks{
+				Authorize: restoreAdmin,
+				Record: func(_ context.Context, target artapi.ArchiveRestoreDestination) error {
+					restored = target.Repository
+					return nil
+				},
+			}
+			switch scenario {
+			case "occupied during staging":
+				cold := &archiveOpenHook{Store: archived, sha: records[1].ColdBlobSHA256, hook: func(reader io.ReadSeekCloser) io.ReadSeekCloser {
+					occupy()
+					return reader
+				}}
+				storekit.WantErr(t, NewArchiveRestorer(w.db, w.svc, cold, nil).RestoreArchiveUnit(ctx, unit, checks), ErrExists)
+				storekit.Same(t, "collision rolled back progress", "", restored)
+				storekit.Must(t, restorer.RestoreArchiveUnit(ctx, unit, checks))
+				storekit.Same(t, "retry selected admitted fallback", cfg.Key, restored)
+				for _, row := range records {
+					item := storekit.Get[model.Item](t)(w.db.Items().Get(ctx, cfg.Key, false, "restore/"+row.Item.FullPath()))
+					storekit.Same(t, "fallback preserved file", row.Item.Actual, item.Actual)
+				}
+				_, err := w.db.Items().Get(ctx, w.loc.Key, false, records[1].Item.FullPath())
+				storekit.WantErr(t, err, kernel.ErrNotFound)
+			case "denied despite occupancy":
+				checks.Authorize = func(ctx context.Context) (context.Context, error) {
+					p := kernel.Principal{Name: "archive-admin", Admin: true, Password: true}
+					d := &accessapitest.Decider{Admin: true, AllowsFunc: func(_ accessapi.ResourceType, r accessapi.Repo, _ string, _ accessapi.Actions) bool {
+						return r.Key == cfg.Key
+					}}
+					return accessapi.WithCaller(ctx, p, d), nil
+				}
+				_, err := planRestoreInTx(storekit.Get[context.Context](t)(checks.Authorize(ctx)), w, restorer, plan)
+				storekit.WantErr(t, err, kernel.ErrForbidden)
+				storekit.WantErr(t, restorer.RestoreArchiveUnit(ctx, unit, checks), kernel.ErrForbidden)
+			case "replaced lifetime":
+				unit.Destinations[0].Incarnation = "retired"
+				storekit.WantErr(t, restorer.RestoreArchiveUnit(ctx, unit, checks), kernel.ErrConflict)
+			}
+			if scenario != "occupied during staging" {
+				storekit.Same(t, "fallback published no progress", "", restored)
+				_, err := w.db.Items().Get(ctx, cfg.Key, false, "restore/"+records[0].Item.FullPath())
+				storekit.WantErr(t, err, kernel.ErrNotFound)
+			}
+		})
+	}
+}

@@ -596,6 +596,7 @@ func matrixTable() []matrixRow {
 		archiveNamespaceMatrix(),
 		archiveSearchMatrix(),
 		archivePreviewMatrix(),
+		archiveRestoreMatrix(),
 		projectRepositoryMatrix(),
 		permissionMatrix(),
 		tokenMatrix(),

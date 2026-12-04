@@ -294,7 +294,7 @@ func OpenRuntime(
 	}
 	// Release bundle signing enqueues the copy of a signed version into its
 	// storing repository; its kind must be known before Run leases.
-	if err := registerWork(queue, mods.retention.RegisterWork, mods.releases.RegisterWork); err != nil {
+	if err := registerWork(queue, mods.retention.RegisterWork, mods.retention.RegisterRestoreWork, mods.releases.RegisterWork); err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
 	scheduler := &schedule.Service{Store: st}

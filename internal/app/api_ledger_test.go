@@ -349,6 +349,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"ArchivePoliciesAPI":  "artifactory",
 		"ArchiveAPI":          "artifactory",
 		"ArchivePreviewAPI":   "artifactory",
+		"ArchiveRestoreAPI":   "artifactory",
 		"GridAPI":             "grid",
 		"PfedAPI":             "pfed",
 		"AccessFederationAPI": "access",
@@ -622,6 +623,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewArchiveAdministration(e, method)
 	apiReviewArchivePreview(e)
 	apiReviewArchiveDiscovery(e)
+	apiReviewArchiveRestore(e)
 	apiReviewNativeLogin(e)
 	apiReviewLoggers(e)
 	apiReviewLDAPTest(e)

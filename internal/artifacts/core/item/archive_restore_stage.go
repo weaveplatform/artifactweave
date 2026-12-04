@@ -14,7 +14,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
-	"github.com/weaveplatform/artifactweave/internal/platform/blob/cold"
 )
 
 type restoreBlob struct {
@@ -29,11 +28,8 @@ type stagedRestoreFile struct {
 	blob   restoreBlob
 }
 
-// stageRestoreContent performs cold I/O outside the publication transaction.
-// Its only prerequisite is the archived record's immutable digest. If cold
-// collection invalidates the read, verification fails without publishing.
-// The cold expiry lane can hold its digest lease around the verified copy
-// here once its cross-process transfer contract is available.
+// stageRestoreContent verifies the cold bytes under the digest transfer lease,
+// outside the publication transaction. The hot deletion marker fences publication.
 func (m archiveRestorer) stageRestoreContent(ctx context.Context, record model.ArchivedItem) (restoreBlob, error) {
 	index := m.store.Blobs()
 	sha := record.ColdBlobSHA256
@@ -44,7 +40,8 @@ func (m archiveRestorer) stageRestoreContent(ctx context.Context, record model.A
 	if row.State == blob.BlobDeleting {
 		return restoreBlob{}, fmt.Errorf("stage archive restore for %s: %w", sha, port.ErrDeleting)
 	}
-	if err := cold.CopyVerified(ctx, m.items.Blobs, m.cold, sha, record.Item.Size); err != nil {
+	source := archiveRestoreSource{store: m.store, hot: m.items.Blobs, archived: m.cold}
+	if err := source.StageRestore(ctx, record.ID, sha); err != nil {
 		return restoreBlob{}, fmt.Errorf("verify warm copy for archive file %d: %w", record.ID, err)
 	}
 	return restoreBlob{size: record.Item.Size, deleted: row.Deleted}, nil

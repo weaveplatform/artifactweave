@@ -62,6 +62,7 @@ type ArchiveRestorePlan struct {
 	Selection ArchiveRestoreSelection
 	Original  bool
 	Target    ArchiveRestoreLocation
+	Fallback  ArchiveRestoreLocation
 }
 
 // ArchiveRestore combines metadata-only planning and verified publication.

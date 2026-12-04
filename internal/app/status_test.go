@@ -121,6 +121,7 @@ func statusTable() []statusCase {
 		archiveNamespaceStatusRows(),
 		archiveSearchStatusRows(),
 		archivePreviewStatusRows(),
+		archiveRestoreStatusRows(),
 		projectRepositoryStatusRows(),
 		keypairStatusRows(),
 		trustedKeyStatusRows(),
