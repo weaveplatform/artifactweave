@@ -325,6 +325,32 @@ func TestUnitStragglers(t *testing.T) {
 	})
 }
 
+func TestUnitFencedMirrorCommit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, ms := fakes(3, false)
+		s, replicas := newMirror(t, ms, func(o *mirror.Options) {
+			o.SynchronousCommit = true
+			o.MemberTimeout = 30 * time.Second
+		})
+		f[2].slow("commit", 10*time.Second)
+		sha := put(t, s, blobtest.Content(21, 64)).Digests.SHA256
+		if got := states(t, replicas, sha)["m2"]; got != mirror.ReplicaPresent {
+			t.Fatalf("straggler must finish within the transfer: %v", got)
+		}
+
+		f[2].slow("commit", time.Hour)
+		sha = put(t, s, blobtest.Content(22, 64)).Digests.SHA256
+		row, err := replicas.Get(t.Context(), sha, "m2")
+		if err != nil || row.State != mirror.ReplicaPending || !strings.Contains(row.LastError, "canceled") {
+			t.Fatalf("timed-out member must be queued for repair: %+v, %v", row, err)
+		}
+		synctest.Wait()
+		if f[2].has(sha) {
+			t.Fatal("member committed after the fenced transfer returned")
+		}
+	})
+}
+
 // TestUnitDeleteWaitsForStragglers: a member still committing when the blob is
 // deleted would bring it back afterwards, so Delete waits for it.
 func TestUnitDeleteWaitsForStragglers(t *testing.T) {

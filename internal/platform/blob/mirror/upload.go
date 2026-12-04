@@ -337,7 +337,11 @@ func (u *upload) Commit(ctx context.Context, want blob.Digests) (blob.Info, erro
 	for _, mr := range runs {
 		// Member commits outlive the request: once the quorum is met the
 		// rest finish in the background rather than being cancelled.
-		mctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		parent := ctx
+		if !u.s.synchronousCommit {
+			parent = context.WithoutCancel(ctx)
+		}
+		mctx, cancel := context.WithCancel(parent)
 		cancels[mr.i] = cancel
 		go func() {
 			mi, err := u.s.commitMember(mctx, mr, want)
@@ -396,6 +400,10 @@ func (u *upload) Commit(ctx context.Context, want blob.Digests) (blob.Info, erro
 		return blob.Info{}, fmt.Errorf("%w: %d of %d members committed: %w",
 			ErrQuorum, u.s.quorum-need, u.s.quorum, errors.Join(failures...))
 	}
+	if u.s.synchronousCommit {
+		u.finishFencedMembers(results, cancels, outcomes, len(runs)-len(outcomes))
+	}
+
 	var running []memberRun
 	for _, mr := range runs {
 		if _, done := outcomes[mr.i]; !done {
@@ -423,6 +431,22 @@ func (u *upload) Commit(ctx context.Context, want blob.Digests) (blob.Info, erro
 		cancelAll(cancels)
 	}
 	return info, nil
+}
+
+// finishFencedMembers keeps the stragglers within the caller's transfer
+// lease while still enforcing the mirror's post-quorum timeout.
+func (u *upload) finishFencedMembers(
+	results <-chan result, cancels map[int]context.CancelFunc, outcomes map[int]error, left int,
+) {
+	timeout := time.AfterFunc(u.s.memberTimeout, func() { cancelAll(cancels) })
+	defer timeout.Stop()
+	for _, r := range drain(results, left) {
+		cancels[r.i]()
+		outcomes[r.i] = r.err
+		if r.err == nil {
+			u.markCommitted(r.i, r.info)
+		}
+	}
 }
 
 // commitMember commits one member. A member whose session is gone but which

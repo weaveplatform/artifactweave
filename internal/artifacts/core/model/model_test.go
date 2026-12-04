@@ -174,7 +174,7 @@ func TestUnitTrashRecordDocument(t *testing.T) {
 
 func TestUnitArchivedItemExpired(t *testing.T) {
 	a := model.ArchivedItem{ExpiresAt: t0}
-	if a.Expired(t0.Add(-time.Second)) || !a.Expired(t0) || (model.ArchivedItem{}).Expired(t0) {
+	if a.Expired(t0.Add(-time.Second)) || a.Expired(t0) || !a.Expired(t0.Add(time.Microsecond)) || (model.ArchivedItem{}).Expired(t0) {
 		t.Error("Expired")
 	}
 }

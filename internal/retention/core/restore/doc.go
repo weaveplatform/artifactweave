@@ -1,18 +1,19 @@
-// Package restore will run the restore jobs that bring archived items back
+// Package restore runs restore jobs that bring verified archived items back
 // from the cold tier.
 //
 // # Role
 //
-// retention module, core layer.
+// Retention core. Artifacts selects archive records and publishes warm items.
 //
 // # Inputs
 //
-// None yet. Planned: restore jobs over archived items (plan P16, task 1).
+// Authenticated restore requests, archived file references and destination
+// plans, and the worker's exclusive queue lease.
 //
 // # Outputs
 //
-// None yet. Planned: restored items, byte-identical to what was archived, and
-// the jobs' executions (plan P16, exit criteria).
+// Restored items, byte-identical to what was archived, with properties and
+// package membership. A durable execution records progress with publication.
 //
 // # References
 //
@@ -25,11 +26,12 @@
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the
 //     map.
 //   - Decision 0024: docs/research/decisions/0024-cold-storage-tier.md.
+//   - Decision 0033: docs/research/decisions/0033-persistent-work-queue.md.
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders".
 //
 // # Status
 //
-// Placeholder: implemented by P16.
+// Implemented in P16.
 package restore

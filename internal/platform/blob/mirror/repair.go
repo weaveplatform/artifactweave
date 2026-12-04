@@ -28,6 +28,7 @@ const (
 
 // repairState is the Store's repair worker configuration.
 type repairState struct {
+	guard       func(ctx context.Context, sha string, fn func(context.Context) error) error
 	blobs       BlobIndex
 	leases      work.LeaseStore
 	batch       int
@@ -155,7 +156,7 @@ func (s *Store) due(r BlobReplica) bool {
 func (s *Store) queue(
 	ctx context.Context,
 	state ReplicaState,
-	fn func(BlobReplica) error,
+	fn func(context.Context, BlobReplica) error,
 ) error {
 	handled := 0
 	p := kernel.Page{Limit: s.repair.batch}
@@ -174,7 +175,7 @@ func (s *Store) queue(
 				// member whose breaker is open: leave it for a later pass.
 				continue
 			}
-			if err := fn(r); err != nil {
+			if err := s.repairRecord(ctx, r, fn); err != nil {
 				return err
 			}
 			handled++
@@ -189,9 +190,36 @@ func (s *Store) queue(
 	}
 }
 
+func (s *Store) guardRepair(ctx context.Context, sha string, fn func(context.Context) error) error {
+	if s.repair.guard == nil {
+		return fn(ctx)
+	}
+	return s.repair.guard(ctx, sha, fn)
+}
+
+func (s *Store) repairRecord(ctx context.Context, listed BlobReplica, fn func(context.Context, BlobReplica) error) error {
+	if s.repair.guard == nil {
+		return fn(ctx, listed)
+	}
+	return s.guardRepair(ctx, listed.SHA256, func(ctx context.Context) error {
+		// A transfer or purge may have replaced the list entry before the
+		// fence was taken. Act on the current member state under the fence.
+		recs, err := s.replicas.ForBlob(ctx, listed.SHA256)
+		if err != nil {
+			return fmt.Errorf("blob/mirror: refresh replicas of %s: %w", listed.SHA256, err)
+		}
+		for _, current := range recs {
+			if current.Member == listed.Member && current.State == listed.State && s.due(current) {
+				return fn(ctx, current)
+			}
+		}
+		return nil
+	})
+}
+
 // repairPending fills pending replicas.
 func (s *Store) repairPending(ctx context.Context, rep *RepairReport) error {
-	return s.queue(ctx, ReplicaPending, func(r BlobReplica) error {
+	return s.queue(ctx, ReplicaPending, func(ctx context.Context, r BlobReplica) error {
 		m := s.byName[r.Member]
 		if info, err := s.stat(ctx, m, r.SHA256); err == nil {
 			rep.Found++
@@ -332,7 +360,7 @@ func (s *Store) copyFrom(ctx context.Context, src, dst *member, want blob.Digest
 // present record when the member still holds the blob, or a pending one when
 // it does not, so the mirror converges on the re-upload instead of losing it.
 func (s *Store) repairDeletes(ctx context.Context, rep *RepairReport) error {
-	return s.queue(ctx, ReplicaDeleting, func(r BlobReplica) error {
+	return s.queue(ctx, ReplicaDeleting, func(ctx context.Context, r BlobReplica) error {
 		m := s.byName[r.Member]
 		reuploaded, err := s.referenced(ctx, r.SHA256)
 		if err != nil {
@@ -348,6 +376,11 @@ func (s *Store) repairDeletes(ctx context.Context, rep *RepairReport) error {
 			if err := s.replicas.Put(ctx, r); err != nil {
 				return fmt.Errorf("blob/mirror: record %s on %s: %w", r.SHA256, r.Member, err)
 			}
+			return nil
+		}
+		if s.repair.guard != nil {
+			// The tier collector owns physical deletes. A reference can
+			// disappear after the repair guard admitted this live digest.
 			return nil
 		}
 		start := s.now()
@@ -404,7 +437,9 @@ func (s *Store) backfill(ctx context.Context, rep *RepairReport) error {
 				continue
 			}
 			seen[r.SHA256] = true
-			if err := s.place1(ctx, r.SHA256, want, rep); err != nil {
+			if err := s.guardRepair(ctx, r.SHA256, func(ctx context.Context) error {
+				return s.place1(ctx, r.SHA256, want, rep)
+			}); err != nil {
 				return err
 			}
 		}

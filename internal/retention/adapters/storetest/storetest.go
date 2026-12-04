@@ -17,4 +17,5 @@ func Run(t *testing.T, newStore Factory) {
 	t.Helper()
 	runCleanup(t, newStore)
 	runArchive(t, newStore)
+	t.Run("ArchiveRestoreProgress", func(t *testing.T) { archiveRestoreContract(t, newStore(t)) })
 }

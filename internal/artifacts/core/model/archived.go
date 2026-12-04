@@ -22,5 +22,5 @@ type ArchivedItem struct {
 
 // Expired reports whether the record is due for purging.
 func (a ArchivedItem) Expired(now time.Time) bool {
-	return !a.ExpiresAt.IsZero() && !now.Before(a.ExpiresAt)
+	return !a.ExpiresAt.IsZero() && a.ExpiresAt.Before(now)
 }
