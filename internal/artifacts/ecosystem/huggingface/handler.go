@@ -83,7 +83,6 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 	return h.Reindex(ctx, env, c)
 }
 
-// Deleting does nothing: the index is rebuilt once the files are gone, in
 // ArchiveDeleted refreshes index metadata for a single selected file.
 func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
 	if wholeVersion {
@@ -92,7 +91,7 @@ func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Conf
 	return h.Deleted(ctx, env, c, files)
 }
 
-// Deleted.
+// Deleting leaves index rebuilds to Deleted, after the files are gone.
 func (Handler) Deleting(context.Context, format.Env, repo.Config, model.Item) error { return nil }
 
 // Deleted rebuilds the repository's index (Reindex) when a delete or a move

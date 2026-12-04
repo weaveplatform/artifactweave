@@ -15,8 +15,8 @@ import (
 )
 
 type archiveReindexRequest struct {
-	Repository  model.RepositoryIncarnation
-	PackageType repo.PackageType
+	Repository  model.RepositoryIncarnation `json:"repository"`
+	PackageType repo.PackageType            `json:"package_type"`
 }
 
 var errArchiveReindexObsolete = errors.New("archive reindex repository was replaced")
