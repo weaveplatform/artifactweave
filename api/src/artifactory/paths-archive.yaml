@@ -869,7 +869,7 @@ components:
       description: The namespace that prefixes archived paths.
       properties:
         jfrogColdStorageNamespaceId:
-          description: Stable identifier generated at first startup, including when cold storage is disabled.
+          description: Optional within this object. Stable identifier generated at first startup, including when cold storage is disabled.
             Archived paths are reported as <namespace>/<repository>/<path>; restore
             requests may omit it (see addNamespace).
           type: string

@@ -4183,7 +4183,7 @@ type ColdStorageErrorResponse struct {
 
 // ColdStorageNamespace The namespace that prefixes archived paths.
 type ColdStorageNamespace struct {
-	// JfrogColdStorageNamespaceId Stable identifier generated at first startup, including when cold storage is disabled. Archived paths are reported as <namespace>/<repository>/<path>; restore requests may omit it (see addNamespace).
+	// JfrogColdStorageNamespaceId Optional within this object. Stable identifier generated at first startup, including when cold storage is disabled. Archived paths are reported as <namespace>/<repository>/<path>; restore requests may omit it (see addNamespace).
 	JfrogColdStorageNamespaceId *string `json:"jfrogColdStorageNamespaceId,omitempty"`
 }
 
