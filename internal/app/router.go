@@ -760,9 +760,12 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 	}
 	cleanupOps := retentionhttp.PackagePoliciesAPI{}
+	archivePolicyOps := retentionhttp.ArchivePoliciesAPI{}
 	if cfg.Retention != nil {
 		policies := cfg.Retention.Policies()
 		cleanupOps.Policies = &policies
+		archive := cfg.Retention.ArchivePolicies()
+		archivePolicyOps.Policies = &archive
 	}
 	replicationOps := federationhttp.ReplicationAPI{}
 	if cfg.Federation != nil {
@@ -1004,6 +1007,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				CranAPI:            &cranOps,
 				RPMAPI:             &rpmOps,
 				PackagePoliciesAPI: &cleanupOps,
+				ArchivePoliciesAPI: &archivePolicyOps,
 				ReplicationAPI:     &replicationOps,
 				FederatedAPI:       &federatedOps,
 				ReleaseBundlesAPI:  releaseBundleOps,
@@ -1251,6 +1255,7 @@ func newDetailOptions() detailOptions {
 				artifactshttp.KeepsRepositoryBody,
 				artifactshttp.KeepsBuildBody,
 				releaseshttp.KeepsSettingsBody,
+				retentionhttp.KeepsArchivePolicyBody,
 				idempotency.Keyed,
 			},
 			access.RawBody...,
@@ -1602,6 +1607,7 @@ type artifactoryServer struct {
 	*cranhttp.CranAPI
 	*rpmhttp.RPMAPI
 	*retentionhttp.PackagePoliciesAPI
+	*retentionhttp.ArchivePoliciesAPI
 	*federationhttp.ReplicationAPI
 	*federationhttp.FederatedAPI
 	*releaseshttp.ReleaseBundlesAPI

@@ -24,7 +24,9 @@ const (
 
 // ArchivePolicy moves selected items to the cold blob store. Criteria is the
 // family's selection document, kept in that family's wire shape because the
-// two families select differently.
+// two families select differently. Extensions holds additional top-level wire
+// fields independently of the selection document. Generation identifies a
+// policy lifetime across deletion and recreation with the same key.
 type ArchivePolicy struct {
 	Key              string
 	Family           ArchiveFamily
@@ -36,6 +38,8 @@ type ArchivePolicy struct {
 	ExpirationMonths int
 	SkipTrashcan     bool
 	Criteria         []byte
+	Extensions       []byte
+	Generation       string
 	Created          time.Time
 	Updated          time.Time
 }
@@ -63,22 +67,31 @@ const (
 	ExecutionFailed               ExecutionState = "FAILED"
 )
 
+// Active reports whether an execution has been admitted and has yet to finish.
+func (s ExecutionState) Active() bool {
+	return s == ExecutionPending || s == ExecutionInProgress || s == ExecutionInProgressWithErrors
+}
+
 // ArchiveExecution is one run of an archive policy, a restore job or a purge.
 type ArchiveExecution struct {
-	ID           int64
-	PolicyKey    string
-	Kind         ExecutionKind
-	State        ExecutionState
-	Started      time.Time
-	Finished     time.Time
-	Total        int64
-	Completed    int64
-	Failed       int64
-	TotalBytes   int64
-	SuccessBytes int64
-	FailureBytes int64
-	TriggeredBy  string
-	Destination  []byte
+	ID               int64
+	PolicyKey        string
+	PolicyFamily     ArchiveFamily
+	PolicyGeneration string
+	ProjectKey       string
+	DryRun           bool
+	Kind             ExecutionKind
+	State            ExecutionState
+	Started          time.Time
+	Finished         time.Time
+	Total            int64
+	Completed        int64
+	Failed           int64
+	TotalBytes       int64
+	SuccessBytes     int64
+	FailureBytes     int64
+	TriggeredBy      string
+	Destination      []byte
 }
 
 // Progress is the completed share in percent, as progressPercentage reports.
