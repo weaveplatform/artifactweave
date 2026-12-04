@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -35,6 +36,7 @@ type xetSegment struct {
 }
 type xetRecord struct {
 	remoteFile string
+	modified   time.Time
 	Hash       string       `json:"hash"`
 	SHA256     string       `json:"sha256"`
 	Size       int64        `json:"size"`

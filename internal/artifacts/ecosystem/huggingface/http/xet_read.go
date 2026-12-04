@@ -69,6 +69,7 @@ func (h handler) xetRecordBySHA(
 	if total != record.Size {
 		return record, xetInvalid()
 	}
+	record.modified = it.Modified
 	return record, nil
 }
 
@@ -360,7 +361,7 @@ func (h handler) xetData(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "private, no-store")
-	itemkit.ServeContent(w, r, "", h.now(), bytes.NewReader(data))
+	itemkit.ServeContent(w, r, "", file.modified, bytes.NewReader(data))
 }
 
 func (h handler) xetResolveHeaders(
