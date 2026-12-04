@@ -133,6 +133,14 @@ func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it m
 	return queue(ctx, env, c)
 }
 
+// ArchiveDeleting enqueues the derived index update for a removed package.
+func (Handler) ArchiveDeleting(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
+	if _, _, ok := ParsePath(it.FullPath()); !ok {
+		return nil
+	}
+	return queue(ctx, env, c)
+}
+
 // Deleting queues the marketplace work when a bundle at a canonical path
 // or a marketplace file of the repository's own tree is about to be
 // deleted, so the files stop listing a version once its bundle is gone and

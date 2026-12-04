@@ -97,17 +97,25 @@ func Prune(ctx context.Context, st Store, versions []model.PackageVersion) error
 		if len(files) > 0 {
 			continue
 		}
-		if err := st.Packages().DeleteVersion(ctx, pv.ID); err != nil {
-			return fmt.Errorf("pkgindex: delete version %d: %w", pv.ID, err)
+		if err := DropVersion(ctx, st, pv); err != nil {
+			return err
 		}
-		rest, err := st.Packages().Versions(ctx, pv.PackageID)
-		if err != nil {
-			return fmt.Errorf("pkgindex: versions of package %d: %w", pv.PackageID, err)
-		}
-		if len(rest) == 0 {
-			if err := st.Packages().Delete(ctx, pv.PackageID); err != nil {
-				return fmt.Errorf("pkgindex: delete package %d: %w", pv.PackageID, err)
-			}
+	}
+	return nil
+}
+
+// DropVersion removes a version and prunes a package left with no versions.
+func DropVersion(ctx context.Context, st Store, pv model.PackageVersion) error {
+	if err := st.Packages().DeleteVersion(ctx, pv.ID); err != nil {
+		return fmt.Errorf("pkgindex: delete version %d: %w", pv.ID, err)
+	}
+	rest, err := st.Packages().Versions(ctx, pv.PackageID)
+	if err != nil {
+		return fmt.Errorf("pkgindex: versions of package %d: %w", pv.PackageID, err)
+	}
+	if len(rest) == 0 {
+		if err := st.Packages().Delete(ctx, pv.PackageID); err != nil {
+			return fmt.Errorf("pkgindex: delete package %d: %w", pv.PackageID, err)
 		}
 	}
 	return nil

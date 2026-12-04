@@ -119,6 +119,25 @@ func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it m
 // file's version link with it, and Deleted settles the rest.
 func (Handler) Deleting(context.Context, format.Env, repo.Config, model.Item) error { return nil }
 
+// ArchiveDeleted promotes a surviving module spelling or refreshes provider
+// checksums through the reindex worker.
+func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
+	if wholeVersion {
+		return nil
+	}
+	if c.TerraformType == repo.TerraformModule {
+		return h.Deleted(ctx, env, c, files)
+	}
+	if c.TerraformType == repo.TerraformProvider {
+		for _, file := range files {
+			if _, ok := ParseProviderPackageFile(file.FullPath()); ok {
+				return env.ReindexArchive(ctx) //nolint:wrapcheck // the archive service names its own work
+			}
+		}
+	}
+	return nil
+}
+
 // Deleted settles each version a delete or a move took files from: another
 // path may now hold a place the removed file held, and a version left with
 // none is gone already, as the item service pruned it.

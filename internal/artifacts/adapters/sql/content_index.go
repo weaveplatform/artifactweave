@@ -492,6 +492,11 @@ func (p packages) VersionOf(ctx context.Context, itemID int64) (model.PackageVer
 	return out, p.s.Wrap(fmt.Sprintf("version of item %d", itemID), err)
 }
 
+func (p packages) VersionsOf(ctx context.Context, itemID int64) ([]model.PackageVersion, error) {
+	return p.versions(ctx, "list versions of item", "SELECT v.id, v.package_id, v.version, v.order_key, v.created_at, v.last_downloaded_at, v.metadata"+
+		" FROM package_versions v JOIN package_version_files f ON f.version_id = v.id WHERE f.item_id = ? ORDER BY v.id", itemID)
+}
+
 func (p packages) RecordVersionDownload(ctx context.Context, versionID int64, at time.Time) error {
 	return p.s.Tx(ctx, func(ctx context.Context) error {
 		if err := p.versionChanged(ctx, versionID); err != nil {

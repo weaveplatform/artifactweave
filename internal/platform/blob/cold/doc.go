@@ -1,41 +1,33 @@
-// Package cold will wrap the cold blob tier for archiving and stage the
-// content that restore jobs bring back.
+// Package cold verifies byte copies to the configured archive tier.
 //
 // # Role
 //
-// platform layer: blob storage infrastructure with no business rules. The
-// retention module decides what to archive and restore; this package handles
-// the cold copies.
+// Platform blob infrastructure. Artifacts stages content here before its
+// metadata transaction publishes the archive records and cold references.
 //
 // # Inputs
 //
-// None yet. Planned: the cold_blob store that the application configuration
-// defines beside the hot blob store, on the same backends (decision 0024).
-// That store is configured and opened today as a second blob tier; P16 adds
-// the archive wrapper and the restore staging.
+// Hot and cold blob stores, the expected SHA-256 digest, and the byte count
+// recorded for the hot item.
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 150): the cold-tier wrapper that
-// archive runs write through, and the staging area that restore jobs read
-// from.
+// CopyVerified confirms that the cold store can read back the expected bytes.
+// An already stored object goes through the same verification.
 //
 // # References
 //
-//   - Target layout:
-//     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 150.
-//   - Plan:
-//     docs/implementation/plan.md#p16-cold-storage-archive-and-retention.
-//   - Context map: platform has no row; the retention row owns the cold tier
-//     and restore jobs
-//     (https://github.com/weaveplatform/artifactweave/issues/958).
-//   - Decision 0024: docs/research/decisions/0024-cold-storage-tier.md.
-//   - Decision 0044:
-//     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//   - docs/research/decisions/0024-cold-storage-tier.md.
+//   - docs/research/decisions/0044-modular-monolith-migration.md.
+//   - docs/implementation/plan.md#p16-cold-storage-archive-and-retention.
 //
 // # Status
 //
-// Placeholder: implemented by P16.
+// Implemented in P16 for verified hot-to-cold copies. Restore staging is
+// owned by the restore work.
+//
+// # Testing
+//
+// TestAccCopyVerified uses filesystem stores to exercise a new copy, an
+// existing copy, corrupt read-back, and a missing hot object.
 package cold

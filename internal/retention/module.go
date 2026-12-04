@@ -33,6 +33,7 @@ type Deps struct {
 	PackageIndex artifactsapi.PackageIndex
 	ArchiveItems artifactsapi.ArchiveItemReader
 	ItemRemoval  artifactsapi.ItemRemoval
+	ArchiveMover artifactsapi.ArchiveMover
 	Federation   federationapi.Cleanup
 	// ColdBlobs is nil when the server has no configured archive tier.
 	ColdBlobs blob.Store
@@ -85,6 +86,28 @@ func (m *Module) Policies() cleanup.Service {
 		s.ProjectDisplayName = d.Access.Projects.DisplayName
 	}
 	return s
+}
+
+// MoveArchive binds a policy unit to this installation's archive namespace.
+func (m *Module) MoveArchive(
+	ctx context.Context, req artifactsapi.ArchiveRequest, skipTrashcan bool, checks artifactsapi.ArchiveChecks,
+) (artifactsapi.ArchiveResult, error) {
+	if m.deps.ColdBlobs == nil {
+		return artifactsapi.ArchiveResult{}, artifactsapi.ErrColdTierUnavailable
+	}
+	if m.deps.ArchiveMover == nil {
+		return artifactsapi.ArchiveResult{}, fmt.Errorf("archive mover unavailable: %w", kernel.ErrStore)
+	}
+	namespace, err := m.NamespaceID(ctx)
+	if err != nil {
+		return artifactsapi.ArchiveResult{}, err
+	}
+	req.Namespace = namespace
+	result, err := m.deps.ArchiveMover.Move(ctx, req, skipTrashcan, checks)
+	if err != nil {
+		return artifactsapi.ArchiveResult{}, fmt.Errorf("move archive unit: %w", err)
+	}
+	return result, nil
 }
 
 // ArchivePolicies supplies archive configuration independently of the cold tier.

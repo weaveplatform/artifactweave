@@ -157,6 +157,14 @@ func (Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it m
 	return nil
 }
 
+// ArchiveDeleting enqueues the derived index update for a removed package.
+func (Handler) ArchiveDeleting(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
+	if _, ok := Parse(it.FullPath()); !ok {
+		return nil
+	}
+	return queue(ctx, env, c, it.Cached)
+}
+
 // Deleting queues the manifest work when a rockspec, rock or manifest file
 // of a local or federated repository is about to be deleted; folders and
 // other files change nothing.

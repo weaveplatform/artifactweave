@@ -28,7 +28,10 @@ var ErrDuplicateKind = errors.New("item: two formats claim one kind of work")
 // through s, on a timer for the kinds s.Periodic names. Call it before
 // q.Run, which leases only the kinds registered when it starts.
 func (s *Service) RegisterWork(q *work.Queue) error {
-	owners := map[string]reflect.Type{}
+	owners := map[string]reflect.Type{format.KindArchiveReindex: reflect.TypeOf(s)}
+	if err := q.Handle(format.KindArchiveReindex, s.archiveReindexWork); err != nil {
+		return fmt.Errorf("item: register %s: %w", format.KindArchiveReindex, err)
+	}
 	for _, kind := range []string{format.KindReindex, format.KindReindexNoProps, format.KindReindexPath} {
 		// The service owns them, so a format that claims one is refused
 		// as a second owner.
