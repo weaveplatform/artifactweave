@@ -607,6 +607,11 @@ Two source-side gaps of the same kind close with it ([#2164](https://github.com/
   forgets the stream. Before, such a job read `In progress` for ever, and the
   maintenance stuck list covers only `In queue`.
 
+When a source has already forgotten a job, its verified refusal of the edge's
+status push ends that edge's stream. The edge drops the stream records and receipt
+without changing the peer's liveness or its other jobs. An unverified reply
+continues through peer signature handling ([#2163](https://github.com/weaveplatform/artifactweave/issues/2163)).
+
 With the holds released, garbage collection takes the content once its grace period
 ends. JFrog documents no edge-side expiry for a lost transaction; the bound is
 artifactweave's own and follows the outbox window that already ends the job at the

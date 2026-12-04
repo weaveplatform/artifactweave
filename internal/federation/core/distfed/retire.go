@@ -68,6 +68,44 @@ func (s Stream) Retire(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// PushRefused ends an edge's status exchange when its source no longer
+// accepts that stream. The refusal concerns this job alone, so the peer
+// remains available for its other streams.
+func (s Stream) PushRefused(ctx context.Context, peer, stream string) (bool, error) {
+	var handled bool
+	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		j, ok, err := s.job(ctx, stream)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			handled = true // Retirement already removed the stream during the push.
+			return nil
+		}
+		if j.Peer != peer || j.Role != model.DistributionEdge {
+			return nil
+		}
+		if j.State != model.DistributionClosed {
+			if s.Applier == nil {
+				return nil
+			}
+			_, done, err := s.Applier.Outcome(ctx, j.Peer, j.Stream)
+			if err != nil {
+				return fmt.Errorf("read outcome for %s: %w", stream, err)
+			}
+			if !done {
+				return nil
+			}
+		}
+		handled = true
+		return s.forget(ctx, j)
+	})
+	if err != nil {
+		return false, fmt.Errorf("retire refused distribution stream %s: %w", stream, err)
+	}
+	return handled, nil
+}
+
 // sweep discards each job the Applier keeps whose stream is not
 // registered here with its source as peer, each in its own transaction.
 // The first entry registers a stream in the transaction that stages it

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash"
@@ -22,6 +23,13 @@ import (
 // errAnswer reports a peer answer that is neither the operation's success
 // nor one of the refusals the engine acts on.
 var errAnswer = errors.New("unexpected peer answer")
+
+// Only these verified stream refusals describe the stream's authorization.
+// A transport or peer signature error reaches Push as a client error.
+const (
+	unknownStreamMessage = "This instance does not exchange the stream or the content with the caller"
+	refusedStreamMessage = "This instance does not exchange the stream with the caller in this direction"
+)
 
 // StreamRemote is the delivery engine's transport (streamsync.Remote): the
 // signed peer client calling another instance's stream and blob
@@ -51,6 +59,10 @@ func (r StreamRemote) Push(ctx context.Context, peer model.Peer, b streamsync.Ba
 		return resp.JSON200.AppliedSeq, nil
 	case resp.StatusCode() == http.StatusConflict && resp.JSON409 != nil && resp.JSON409.ExpectedSeq != nil:
 		return 0, &streamsync.ConflictError{Expected: *resp.JSON409.ExpectedSeq}
+	case resp.StatusCode() == http.StatusNotFound && streamRefusal(resp.JSON404, resp.Body, http.StatusNotFound, unknownStreamMessage):
+		return 0, fmt.Errorf("%w: %w", streamsync.ErrNoStream, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
+	case resp.StatusCode() == http.StatusForbidden && streamRefusal(resp.JSON403, resp.Body, http.StatusForbidden, refusedStreamMessage):
+		return 0, fmt.Errorf("%w: %w", streamsync.ErrRefused, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
 	case resp.StatusCode() == http.StatusServiceUnavailable:
 		// Resynchronising the stream from this instance, or briefly unable
 		// to admit the batch: either way the dispatcher backs off.
@@ -58,6 +70,20 @@ func (r StreamRemote) Push(ctx context.Context, peer model.Peer, b streamsync.Ba
 	default:
 		return 0, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body)
 	}
+}
+
+func streamRefusal(flat *peerclient.ErrorResponse, body []byte, status int, message string) bool {
+	if flat != nil && flat.Message == message {
+		return true
+	}
+	var wrapped struct {
+		Errors []struct {
+			Status  int    `json:"status"`
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	return json.Unmarshal(body, &wrapped) == nil && len(wrapped.Errors) == 1 &&
+		wrapped.Errors[0].Message == message && wrapped.Errors[0].Status == status
 }
 
 // Pull reads a page of the peer's entries; a 410 is streamsync.ErrGone.

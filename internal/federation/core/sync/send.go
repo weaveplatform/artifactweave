@@ -171,7 +171,7 @@ func (e *Engine) Dispatch(ctx context.Context, peerID, stream string) error {
 					errAhead, peerID, conflict.Expected, stream, head))
 			}
 		case err != nil:
-			return e.fail(ctx, c, err)
+			return e.pushFailed(ctx, k, c, err)
 		}
 		from := c.AckedSeq
 		c.AckedSeq, c.LastSent, c.LastError = min(applied, head), e.now(), ""
@@ -210,7 +210,7 @@ func (e *Engine) notify(ctx context.Context, p model.Peer, k Kind, c outbox.Peer
 	case errors.As(err, &conflict), errors.Is(err, ErrBusy):
 		return nil
 	case err != nil:
-		return e.fail(ctx, c, err)
+		return e.pushFailed(ctx, k, c, err)
 	}
 	c.AckedSeq, c.LastSent, c.LastError = applied, e.now(), ""
 	if err := e.Store.Outbox().PutCursor(ctx, c); err != nil {
@@ -256,6 +256,26 @@ func (e *Engine) sent(ctx context.Context, c outbox.PeerCursor, entries []outbox
 		return c, fmt.Errorf("store peer %s cursor on %s: %w", c.PeerInstanceID, c.Stream, err)
 	}
 	return c, nil
+}
+
+// pushFailed lets a stream kind end its exchange after a verified stream
+// refusal. A kind that keeps the stream records and retries the failure
+// as usual.
+func (e *Engine) pushFailed(ctx context.Context, k Kind, c outbox.PeerCursor, err error) error {
+	if errors.Is(err, ErrNoStream) || errors.Is(err, ErrRefused) {
+		if owner, ok := k.(interface {
+			PushRefused(context.Context, string, string) (bool, error)
+		}); ok {
+			handled, handleErr := owner.PushRefused(ctx, c.PeerInstanceID, c.Stream)
+			if handleErr != nil {
+				return errors.Join(err, handleErr)
+			}
+			if handled {
+				return nil
+			}
+		}
+	}
+	return e.fail(ctx, c, err)
 }
 
 // fail records err on the cursor, keeping its position, and returns it.

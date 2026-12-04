@@ -257,9 +257,9 @@ func (b blobAnswer) VisitGetBlobResponse(w http.ResponseWriter) error {
 func streamError(err error) error {
 	switch {
 	case errors.Is(err, streamsync.ErrNoStream):
-		return apierror.New(http.StatusNotFound, "This instance does not exchange the stream or the content with the caller")
+		return apierror.New(http.StatusNotFound, unknownStreamMessage)
 	case errors.Is(err, streamsync.ErrRefused):
-		return apierror.New(http.StatusForbidden, "This instance does not exchange the stream with the caller in this direction")
+		return apierror.New(http.StatusForbidden, refusedStreamMessage)
 	case errors.Is(err, streamsync.ErrGone):
 		return apierror.New(http.StatusGone, "The events after the position have been pruned; a full sync is needed")
 	case errors.Is(err, kernel.ErrInvalid):
