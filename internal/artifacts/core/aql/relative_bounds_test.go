@@ -33,3 +33,10 @@ func TestUnitCalendarBoundsRejectOutOfRangeCutoffs(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitCalendarBoundsPreservesMixedFindCriteria(t *testing.T) {
+	q := mustParse(t, `items.find({"$or":[{"created":{"$before":"100000y"}},{"modified":{"$last":"30d"}},{"@retain":"yes"}]})`)
+	if err := q.CheckCalendarBounds(); err != nil {
+		t.Fatalf("valid mixed criteria: %v", err)
+	}
+}

@@ -329,6 +329,7 @@
     ],
     "internal/retention/adapters/http": [
       "archive_policies_test.go",
+      "archive_preview_test.go",
       "idempotency_test.go",
       "namespace_test.go",
       "policies_test.go",
