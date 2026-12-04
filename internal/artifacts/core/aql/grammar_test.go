@@ -24,6 +24,7 @@ func TestUnitSpanUnits(t *testing.T) {
 		"2seconds":  now.Add(-2 * time.Second),
 		"10mi":      now.Add(-10 * time.Minute),
 		"3days":     now.Add(-3 * 24 * time.Hour),
+		"106751d":   now.Add(-106751 * 24 * time.Hour),
 		"2weeks":    now.Add(-14 * 24 * time.Hour),
 		"1months":   time.Date(2026, 3, 3, 12, 0, 0, 0, time.UTC),
 		"2years":    time.Date(2024, 3, 31, 12, 0, 0, 0, time.UTC),
@@ -41,6 +42,21 @@ func TestUnitSpanUnits(t *testing.T) {
 		if _, err := span(value{kind: vString, text: bad}); !errors.Is(err, ErrSyntax) {
 			t.Errorf("span(%s): %v", bad, err)
 		}
+	}
+}
+
+func TestUnitParseRejectsRelativeDurationOverflow(t *testing.T) {
+	for name, query := range map[string]string{
+		"item before":    `items.find({"created":{"$before":"106752d"}})`,
+		"stat last":      `items.find({"stat.downloaded":{"$last":"15251weeks"}})`,
+		"related before": `items.find({"artifact.module.build.created":{"$before":"106752days"}})`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Parse(query)
+			if !errors.Is(err, ErrSyntax) || !strings.Contains(err.Error(), "relative time exceeds the supported range") {
+				t.Fatalf("Parse(%s) = %v, want a relative time range error", query, err)
+			}
+		})
 	}
 }
 
