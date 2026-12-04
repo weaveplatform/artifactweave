@@ -274,6 +274,20 @@ var generatedRoutes = map[string]bool{
 	"POST /artifactory/api/v2/repositories/batch":                      true,
 	"DELETE /artifactory/api/v2/repositories/batch":                    true,
 
+	// Archive policy administration is available without a configured cold tier.
+	"GET /artifactory/api/archive/v2/packages/policies":                         true,
+	"GET /artifactory/api/archive/v2/packages/policies/{policyKey}":             true,
+	"POST /artifactory/api/archive/v2/packages/policies/{policyKey}":            true,
+	"PUT /artifactory/api/archive/v2/packages/policies/{policyKey}":             true,
+	"DELETE /artifactory/api/archive/v2/packages/policies/{policyKey}":          true,
+	"GET /artifactory/api/archive/v2/packages/policies/view":                    true,
+	"POST /artifactory/api/archive/v2/packages/policies/{policyKey}/enablement": true,
+	"GET /artifactory/api/retention/archive/policies":                           true,
+	"GET /artifactory/api/retention/archive/policies/{policyKey}":               true,
+	"POST /artifactory/api/retention/archive/policies/{policyKey}":              true,
+	"PUT /artifactory/api/retention/archive/policies/{policyKey}":               true,
+	"DELETE /artifactory/api/retention/archive/policies/{policyKey}":            true,
+
 	"GET /artifactory/api/v1/uploads/config": true,
 
 	// VCS remote REST handlers (#786). The selected-file routes validate their
