@@ -265,6 +265,14 @@ func (a archiveStore) Executions(
 		where = append(where, "kind = ?")
 		args = append(args, string(f.Kind))
 	}
+	if !f.StartedFrom.IsZero() {
+		where = append(where, "started_at >= ?")
+		args = append(args, dialect.Micros(f.StartedFrom))
+	}
+	if !f.StartedTo.IsZero() {
+		where = append(where, "started_at <= ?")
+		args = append(args, dialect.Micros(f.StartedTo))
+	}
 	var out []model.ArchiveExecution
 	err = a.s.Rows(ctx, "list archive executions",
 		"SELECT id, "+strings.Join(executionCols, ", ")+" FROM archive_executions WHERE "+

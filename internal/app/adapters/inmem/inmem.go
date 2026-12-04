@@ -250,6 +250,9 @@ func (s *Store) CleanupExclusions() artapi.CleanupExclusions { return s.artifact
 // Archive is the retention module's archive store.
 func (s *Store) Archive() retport.ArchiveStore { return s.retention.Archive() }
 
+// ArchiveRestore returns the retention module's durable restore plans and positions.
+func (s *Store) ArchiveRestore() retport.ArchiveRestoreStore { return s.retention.ArchiveRestore() }
+
 // Replications is the federation module's replication store.
 func (s *Store) Replications() fedport.ReplicationStore { return s.federation.Replications() }
 
