@@ -1,0 +1,87 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
+
+	"github.com/weaveplatform/artifactweave/internal/app/config"
+)
+
+func TestUnitConfigValidateRedactsBlobEndpoints(t *testing.T) {
+	const (
+		directAddress = "https://direct.example.test:9443/storage"
+		direct        = "https://synthetic-user:synthetic-password@direct.example.test:9443/storage?sig=synthetic-signature"
+		memberAddress = "https://member.example.test/storage"
+		member        = "https://synthetic-member@member.example.test/storage?x=synthetic-first&x=synthetic-second&synthetic-key"
+		plain         = "https://plain.example.test:8443/storage/"
+	)
+	for _, family := range []string{"s3", "gcs", "azure"} {
+		t.Run(family, func(t *testing.T) {
+			backend := func(endpoint string) config.BlobBackend {
+				return config.BlobBackend{
+					Backend: family,
+					S3:      config.BlobS3{Bucket: "test-bucket", Endpoint: endpoint},
+					GCS:     config.BlobGCS{Bucket: "test-bucket", Endpoint: endpoint},
+					Azure:   config.BlobAzure{Container: "test-container", Endpoint: endpoint, AccountKey: "synthetic-account-key"},
+				}
+			}
+			directBlob := config.Blob{BlobBackend: backend(direct)}
+			mirrorBlob := config.Blob{
+				BlobBackend: config.BlobBackend{Backend: "mirror"},
+				Stores: map[string]config.BlobStore{
+					"member": {BlobBackend: backend(member)},
+					"plain":  {BlobBackend: backend(plain)},
+				},
+				Mirror: config.BlobMirror{Members: []string{"member", "plain"}},
+			}
+			for name, blobs := range map[string]map[string]config.Blob{
+				"direct hot":  {"blob": directBlob, "cold_blob": mirrorBlob},
+				"direct cold": {"blob": mirrorBlob, "cold_blob": directBlob},
+			} {
+				t.Run(name, func(t *testing.T) {
+					fixture, err := yaml.Marshal(blobs)
+					if err != nil {
+						t.Fatal(err)
+					}
+					file := filepath.Join(t.TempDir(), "config.yaml")
+					if err := os.WriteFile(file, fixture, 0o600); err != nil {
+						t.Fatal(err)
+					}
+					var loaded config.Config
+					cmd := configCmd(func(_ *cobra.Command, file string) (config.Config, error) {
+						cfg, err := config.Load(config.LoadOptions{File: file})
+						loaded = cfg
+						return cfg, err
+					})
+					var out bytes.Buffer
+					cmd.SetOut(&out)
+					cmd.SetArgs([]string{"validate", file})
+					if err := cmd.Execute(); err != nil {
+						t.Fatal(err)
+					}
+					if strings.Contains(out.String(), "synthetic-") {
+						t.Fatal("config validate output contains a synthetic secret")
+					}
+					for _, address := range []string{directAddress, memberAddress, plain} {
+						if !strings.Contains(out.String(), "endpoint: "+address+"\n") {
+							t.Errorf("config validate output missing endpoint %q", address)
+						}
+					}
+					for name, got := range map[string]config.Blob{"blob": loaded.Blob, "cold_blob": loaded.ColdBlob} {
+						want := blobs[name]
+						if got.BlobBackend != want.BlobBackend || got.Stores["member"].BlobBackend != want.Stores["member"].BlobBackend ||
+							got.Stores["plain"].BlobBackend != want.Stores["plain"].BlobBackend {
+							t.Errorf("loaded %s backends changed", name)
+						}
+					}
+				})
+			}
+		})
+	}
+}
