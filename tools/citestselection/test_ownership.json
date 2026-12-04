@@ -511,6 +511,7 @@
       "subscriptions_test.go"
     ],
     "test/server/retention": [
+      "archive_policies_test.go",
       "cleanup_companion_acknowledgement_test.go",
       "cleanup_metadata_authority_fault_test.go",
       "cleanup_refusal_recovery_fault_test.go",
