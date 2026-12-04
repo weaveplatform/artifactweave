@@ -2,11 +2,13 @@ package gc_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/gc"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/blobtest"
@@ -64,4 +66,62 @@ func TestAccColdOrphanGraceAndTransferFence(t *testing.T) {
 		storekit.Same(t, "cold orphan gone", false, storekit.Get[bool](t)(storage.Exists(ctx, sha)))
 		storekit.Same(t, "matching hot bytes remain", true, storekit.Get[bool](t)(w.blobs.Exists(ctx, sha)))
 	}
+}
+
+func TestAccColdExpiryRollsBackUnrecordedRemovals(t *testing.T) {
+	leaseLost := errors.New("purge lease was replaced")
+	journalFailed := errors.New("purge progress is unavailable")
+	for _, tc := range []struct {
+		name       string
+		fenceErr   error
+		recordErr  error
+		missingRef bool
+		want       error
+	}{
+		{name: "lease lost", fenceErr: leaseLost, want: leaseLost},
+		{name: "progress write failed", recordErr: journalFailed, want: journalFailed},
+		{name: "cold reference missing", missingRef: true, want: kernel.ErrNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			w := newWorld(t)
+			storage := storekit.Get[*fs.Store](t)(fs.New(t.TempDir()))
+			c := &gc.Cold{Store: w.db, Blobs: storage, Now: w.now, Grace: time.Hour}
+			info := blobtest.Put(ctx, t, storage, []byte("retained on failed purge"))
+			checksums := kernel.Checksums(info.Digests)
+			if !tc.missingRef {
+				_ = storekit.Get[blob.Blob](t)(w.db.ColdBlobs().Ref(ctx, blob.Blob{
+					Checksums: checksums, Size: info.Size, Created: w.now(),
+				}, 1))
+			}
+			record := storekit.Get[model.ArchivedItem](t)(w.db.ArchivedItems().AddItem(ctx, model.ArchivedItem{
+				Namespace: "namespace", ArchivedAt: w.now().Add(-time.Hour), ExpiresAt: w.now().Add(-time.Second),
+				ColdBlobSHA256: checksums.SHA256,
+				Item:           model.Item{RepoKey: "libs", Path: ".", Name: "artifact.bin", Size: info.Size, Actual: checksums},
+			}))
+			_, err := c.Sweep(ctx, w.now(), 1, artapi.ArchivePurgeChecks{
+				Fence:  func(context.Context) error { return tc.fenceErr },
+				Record: func(context.Context, artapi.ArchivePurgeProgress) error { return tc.recordErr },
+			})
+			storekit.WantErr(t, err, tc.want)
+			live := storekit.Get[model.ArchivedItem](t)(w.db.ArchivedItems().Item(ctx, record.ID))
+			storekit.Same(t, "archive record survives", record.ID, live.ID)
+			storekit.Same(t, "cold bytes survive", true, storekit.Get[bool](t)(storage.Exists(ctx, checksums.SHA256)))
+			if !tc.missingRef {
+				ref := storekit.Get[blob.Blob](t)(w.db.ColdBlobs().Get(ctx, checksums.SHA256))
+				storekit.Same(t, "cold reference survives", int64(1), ref.Refs)
+				storekit.Same(t, "cold reference stays live", blob.BlobLive, ref.State)
+			}
+		})
+	}
+}
+
+func TestUnitColdSweepRequiresStorageAndExecution(t *testing.T) {
+	ctx := t.Context()
+	c := &gc.Cold{}
+	_, err := c.Sweep(ctx, time.Time{}, 1, artapi.ArchivePurgeChecks{})
+	storekit.WantErr(t, err, artapi.ErrColdTierUnavailable)
+	c.Blobs = storekit.Get[*fs.Store](t)(fs.New(t.TempDir()))
+	_, err = c.Sweep(ctx, time.Time{}, 1, artapi.ArchivePurgeChecks{})
+	storekit.WantErr(t, err, kernel.ErrInvalid)
 }
