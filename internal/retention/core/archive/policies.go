@@ -30,11 +30,13 @@ type Authority interface {
 // admission must take that guard before reading policy eligibility and writing
 // an active execution, so it serializes with policy mutations.
 type Policies struct {
-	Store         port.Store
-	Authorize     func(context.Context) (Authority, error)
-	ProjectExists func(context.Context, string) error
-	Zone          string
-	Now           func() time.Time
+	Store              port.Store
+	Schedules          schedule.Store
+	Authorize          func(context.Context) (Authority, error)
+	ProjectExists      func(context.Context, string) error
+	ProjectIncarnation func(context.Context, string) (string, error)
+	Zone               string
+	Now                func() time.Time
 }
 
 // PolicyStatus pairs the configuration with its latest execution and next
@@ -175,9 +177,14 @@ func (s Policies) Create(ctx context.Context, key string, p model.ArchivePolicy)
 		if err := s.Store.Archive().CreatePolicy(ctx, p); err != nil {
 			return fmt.Errorf("create archive policy: %w", err)
 		}
+		if err := s.publishSchedule(ctx, p, authority, false); err != nil {
+			return err
+		}
 		out.ArchivePolicy = p
 		if p.Family == model.ArchiveRetentionV1 {
-			out.NextRun = s.nextRun(p, p.Created)
+			next, err := s.projectNextRun(ctx, p, p.Created)
+			out.NextRun = next
+			return err
 		}
 		return nil
 	})
@@ -210,6 +217,9 @@ func (s Policies) Update(ctx context.Context, key string, p model.ArchivePolicy)
 		if err := s.Store.Archive().UpdatePolicy(ctx, p); err != nil {
 			return fmt.Errorf("update archive policy: %w", err)
 		}
+		if err := s.publishSchedule(ctx, p, authority, false); err != nil {
+			return err
+		}
 		out, err = s.status(ctx, p, p.Family == model.ArchiveRetentionV1, p.Updated)
 		return err
 	})
@@ -224,13 +234,13 @@ func (s Policies) Enable(ctx context.Context, key string, enabled bool) error {
 			return err
 		}
 		if p.Enabled == enabled {
-			return nil
+			return s.publishSchedule(ctx, p, authority, true)
 		}
 		p.Enabled, p.Updated = enabled, s.now()
 		if err := s.Store.Archive().UpdatePolicy(ctx, p); err != nil {
 			return fmt.Errorf("change archive policy enablement: %w", err)
 		}
-		return nil
+		return s.publishSchedule(ctx, p, authority, false)
 	})
 }
 
@@ -245,6 +255,9 @@ func (s Policies) Delete(ctx context.Context, family model.ArchiveFamily, key st
 			if err := s.requireIdle(ctx, p); err != nil {
 				return err
 			}
+		}
+		if err := s.removeSchedule(ctx, p); err != nil {
+			return err
 		}
 		if err := s.Store.Archive().DeletePolicy(ctx, family, key); err != nil {
 			return fmt.Errorf("delete archive policy: %w", err)
@@ -300,8 +313,8 @@ func (s Policies) status(ctx context.Context, p model.ArchivePolicy, includeRun 
 	if len(last) != 0 {
 		out.LastRun = &last[0]
 	}
-	out.NextRun = s.nextRun(p, now)
-	return out, nil
+	out.NextRun, err = s.projectNextRun(ctx, p, now)
+	return out, err
 }
 
 func (s Policies) requireIdle(ctx context.Context, p model.ArchivePolicy) error {
