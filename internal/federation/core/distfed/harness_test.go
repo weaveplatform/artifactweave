@@ -236,9 +236,11 @@ type received struct {
 
 // sink is releases' StatusSink: it records what it is handed.
 type sink struct {
-	mu   gosync.Mutex
-	got  []received
-	fail error
+	mu          gosync.Mutex
+	got         []received
+	fail        error
+	carried     map[string]bool
+	failCarries error
 }
 
 func (s *sink) Received(_ context.Context, edge, stream string, st releasesapi.StatusEntry) error {
@@ -249,6 +251,26 @@ func (s *sink) Received(_ context.Context, edge, stream string, st releasesapi.S
 	}
 	s.got = append(s.got, received{edge, stream, st})
 	return nil
+}
+
+// Carries is releases' DistributionContent: the content fill sent, on
+// any stream.
+func (s *sink) Carries(_ context.Context, _, sha string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failCarries != nil {
+		return false, s.failCarries
+	}
+	return s.carried[sha], nil
+}
+
+func (s *sink) carry(sha string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.carried == nil {
+		s.carried = map[string]bool{}
+	}
+	s.carried[sha] = true
 }
 
 func (s *sink) all() []received {
@@ -279,6 +301,8 @@ type world struct {
 	nodes   map[string]*node
 	down    map[string]bool
 	fetches int
+	// noFetch fails every blob fetch while pushes still go through.
+	noFetch bool
 	// pushed is each push's stream, in the order they were sent.
 	pushed []string
 }
@@ -450,8 +474,10 @@ func (n *node) fill(stream string, contents ...string) {
 	n.t.Helper()
 	n.appendEntry(stream, releasesapi.EntryManifest, releasesapi.ManifestEntry{V: 1, Name: "app", Version: "1"})
 	for i, c := range contents {
+		sha := n.put(c)
+		n.sink.carry(sha)
 		n.appendEntry(stream, releasesapi.EntryArtifact, releasesapi.ArtifactEntry{
-			V: 1, Repository: "libs", Path: fmt.Sprintf("a/%d", i), SHA256: n.put(c), Size: int64(len(c)),
+			V: 1, Repository: "libs", Path: fmt.Sprintf("a/%d", i), SHA256: sha, Size: int64(len(c)),
 		})
 	}
 	n.appendEntry(stream, releasesapi.EntryComplete, releasesapi.CompleteEntry{V: 1, ArtifactCount: len(contents)})
@@ -525,7 +551,11 @@ func (r remote) FetchBlob(ctx context.Context, peer model.Peer, sha string, into
 	}
 	r.w.mu.Lock()
 	r.w.fetches++
+	noFetch := r.w.noFetch
 	r.w.mu.Unlock()
+	if noFetch {
+		return fmt.Errorf("fetch %s: %w", sha, errDown)
+	}
 	rc, _, err := to.engine.Blob(ctx, caller, sha)
 	if err != nil {
 		return fmt.Errorf("404: %w", err)

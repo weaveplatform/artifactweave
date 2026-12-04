@@ -292,3 +292,14 @@ type DistributionTransport interface {
 type StatusSink interface {
 	Received(ctx context.Context, edge, stream string, s StatusEntry) error
 }
+
+// DistributionContent says, on the source, which content a running job
+// still needs to send. DIST-04's kind asks it once the job's artifact
+// entries are pruned from the stream: an edge acknowledges an entry whose
+// content it failed to fetch, and fetches it again later (#2164). The
+// source's StatusSink implements it.
+type DistributionContent interface {
+	// Carries reports whether the job on stream is a distribution still
+	// running and one of its version's artifacts has the content sha256.
+	Carries(ctx context.Context, stream, sha256 string) (bool, error)
+}

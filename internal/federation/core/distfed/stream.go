@@ -204,7 +204,11 @@ func (s Stream) AllowsStream(ctx context.Context, stream string, p model.Peer, d
 
 // References reports whether one of this instance's entries on stream,
 // which the engine keeps until the peer acknowledged them and they are
-// pruned, carries the blob: an artifact entry's content.
+// pruned, carries the blob: an artifact entry's content. On the source
+// an open job's content stays referenced after its entry is pruned, as
+// releases' DistributionContent tells: the edge acknowledges an entry
+// whose content it failed to fetch and fetches it again later, which
+// pruning alone would refuse for ever (#2164).
 func (s Stream) References(ctx context.Context, stream, sha256 string) (bool, error) {
 	self, err := s.Engine.Self(ctx)
 	if err != nil {
@@ -223,9 +227,28 @@ func (s Stream) References(ctx context.Context, stream, sha256 string) (bool, er
 			after = en.Seq
 		}
 		if len(entries) < streamsync.MaxBatch {
-			return false, nil
+			return s.carries(ctx, stream, sha256)
 		}
 	}
+}
+
+// carries asks releases whether the source's open job on stream still
+// needs the content sha256. A closed job, cancelled or finished, carries
+// nothing, so a withdrawn entry's content is not served again (#2144).
+func (s Stream) carries(ctx context.Context, stream, sha256 string) (bool, error) {
+	content, ok := s.Sink.(releasesapi.DistributionContent)
+	if !ok {
+		return false, nil
+	}
+	j, ok, err := s.job(ctx, stream)
+	if err != nil || !ok || j.Role != model.DistributionSource || j.State != model.DistributionOpen {
+		return false, err
+	}
+	carried, err := content.Carries(ctx, stream, sha256)
+	if err != nil {
+		return false, fmt.Errorf("content of %s: %w", stream, err)
+	}
+	return carried, nil
 }
 
 // Apply applies the peer's entry. On the edge a job's first entry

@@ -1,6 +1,9 @@
 package distfed_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -106,6 +109,129 @@ func TestUnitDistributionEdgeIdleTouched(t *testing.T) {
 	}
 	if got := src.sink.all(); len(got) != 1 || got[0].status.GeneralError != releasesapi.GeneralLost {
 		t.Fatalf("source sink %+v", got)
+	}
+}
+
+// TestUnitDistributionRetryAfterPrune: the edge's first fetch of a job's
+// content fails, the edge acknowledges the artifact entry regardless and
+// the source prunes it. The retried fetch is still served while the job's
+// stream is registered, and the job completes (#2164).
+func TestUnitDistributionRetryAfterPrune(t *testing.T) {
+	w, src, edge := cluster(t)
+	stream := src.open(1, edge, releasesapi.PriorityLow)
+	w.noFetch = true
+	src.fill(stream, "content")
+	w.settle(t)
+	if _, acked := must2(src.transport.Progress(t.Context(), stream)); acked != 3 {
+		t.Fatalf("acknowledged %d", acked)
+	}
+	if err := src.engine.Prune(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if held := must(src.store.Outbox().Read(t.Context(), src.id, stream, 0, 10)); len(held) != 0 {
+		t.Fatalf("the source still holds %+v", held)
+	}
+	// The replay FED-06 offers, or the queue's next attempt.
+	w.noFetch = false
+	sum := sha256.Sum256([]byte("content"))
+	if err := edge.engine.RetryFetch(t.Context(), stream, hex.EncodeToString(sum[:])); err != nil {
+		t.Fatalf("the retried fetch: %v", err)
+	}
+	w.settle(t)
+	st, done, err := edge.applier.Outcome(t.Context(), src.id, stream)
+	if err != nil || !done || st.Status != releasesapi.StatusCompleted {
+		t.Fatalf("edge outcome %+v %v %v", st, done, err)
+	}
+	if got := src.sink.all(); len(got) != 1 || got[0].status.Status != releasesapi.StatusCompleted {
+		t.Fatalf("source sink %+v", got)
+	}
+}
+
+// TestUnitDistributionReferencesClosed: past its pruned entries, a
+// source's stream references a job's content only while the job is open:
+// a cancelled job's is not served again (#2144), an edge's stream
+// references none, and a failure to ask releases is returned.
+func TestUnitDistributionReferencesClosed(t *testing.T) {
+	w, src, edge := cluster(t)
+	ctx := t.Context()
+	stream := src.open(1, edge, releasesapi.PriorityLow)
+	src.fill(stream, "content")
+	w.settle(t)
+	if err := src.engine.Prune(ctx); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte("content"))
+	sha := hex.EncodeToString(sum[:])
+	if ok := must(src.kind.References(ctx, stream, sha)); !ok {
+		t.Fatal("an open job's pruned content is not referenced")
+	}
+	if ok := must(src.kind.References(ctx, stream, "other")); ok {
+		t.Fatal("content the job does not carry is referenced")
+	}
+	if ok := must(edge.kind.References(ctx, stream, sha)); ok {
+		t.Fatal("the edge's stream references the content")
+	}
+	src.sink.failCarries = errBoom
+	if _, err := src.kind.References(ctx, stream, sha); !errors.Is(err, errBoom) {
+		t.Fatalf("a failed question: %v", err)
+	}
+	src.sink.failCarries = nil
+	if err := src.transport.Cancel(ctx, stream); err != nil {
+		t.Fatal(err)
+	}
+	if ok := must(src.kind.References(ctx, stream, sha)); ok {
+		t.Fatal("a cancelled job's content is referenced")
+	}
+	unsunk := src.kind
+	unsunk.Sink = nil
+	if ok := must(unsunk.References(ctx, stream, sha)); ok {
+		t.Fatal("referenced without releases")
+	}
+}
+
+// TestUnitDistributionSourceSilent: a source whose job the edge
+// acknowledged whole, but whose status never arrives, fails it with
+// GeneralLost once twice the idle bound has passed since the last push,
+// and not before; the edge's status was lost (#2164). Before #2164 the job
+// read In progress for ever.
+func TestUnitDistributionSourceSilent(t *testing.T) {
+	w, src, edge := cluster(t)
+	stream := src.open(1, edge, releasesapi.PriorityLow)
+	w.noFetch = true
+	src.fill(stream, "content")
+	w.settle(t)
+	w.down[edge.id] = true
+	w.advance(2*retention - time.Minute)
+	w.tidy(t)
+	if got := src.sink.all(); len(got) != 0 || len(src.jobs()) != 1 {
+		t.Fatalf("lost early: %+v %+v", got, src.jobs())
+	}
+	w.advance(2 * time.Minute)
+	w.tidy(t)
+	got := src.sink.all()
+	if len(got) != 1 || got[0].status.GeneralError != distfed.GeneralLost {
+		t.Fatalf("sink got %+v", got)
+	}
+	if len(src.jobs()) != 0 {
+		t.Fatalf("source streams %+v", src.jobs())
+	}
+	// The reads the check makes fail the run, and an open job never sent
+	// to is not silent.
+	for _, name := range []string{"LastSeq", "Cursor"} {
+		_, src, _, _ := delivered(t)
+		k, _ := failing(src, name)
+		wantErr(t, "Retire "+name, k.Retire(t.Context()))
+	}
+	w, src, edge = cluster(t)
+	stream = src.open(2, edge, releasesapi.PriorityLow)
+	w.down[edge.id] = true
+	src.fill(stream, "content")
+	w.advance(3 * retention)
+	if err := src.kind.Retire(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := src.sink.all(); len(got) != 0 {
+		t.Fatalf("a job never sent is silent: %+v", got)
 	}
 }
 
