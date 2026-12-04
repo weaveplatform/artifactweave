@@ -77,6 +77,9 @@ type Options struct {
 	// Report.TokensExpired counts (decision 0005). Nil skips that step, for a
 	// collector built without a token service, as some tests build one.
 	Tokens accessapi.Tokens
+	// ScheduledColdPurge runs an independent cold archive sweep at each
+	// scheduled fire. Manual collection keeps its hot-tier scope.
+	ScheduledColdPurge func(context.Context) error
 	// Now supplies the time; nil means time.Now.
 	Now func() time.Time
 }
@@ -94,16 +97,17 @@ type Store interface {
 // Collector runs garbage collection passes over one store and its blob
 // store. Passes in one process run one at a time.
 type Collector struct {
-	store        Store
-	blobs        blob.Store
-	trash        *trash.Service
-	grace        time.Duration
-	uploadExpiry time.Duration
-	reapers      map[string]func(context.Context, session.Upload) error
-	expirers     []func(context.Context, time.Time) (int, error)
-	tokens       accessapi.Tokens
-	now          func() time.Time
-	holder       string
+	store              Store
+	blobs              blob.Store
+	trash              *trash.Service
+	grace              time.Duration
+	uploadExpiry       time.Duration
+	reapers            map[string]func(context.Context, session.Upload) error
+	expirers           []func(context.Context, time.Time) (int, error)
+	tokens             accessapi.Tokens
+	scheduledColdPurge func(context.Context) error
+	now                func() time.Time
+	holder             string
 
 	mu sync.Mutex
 	// orphans remembers when each unindexed content blob was first seen.
@@ -124,12 +128,13 @@ func New(st Store, blobs blob.Store, o Options) (*Collector, error) {
 	}
 	return &Collector{
 		store: st, blobs: blobs, trash: &trash.Service{Store: st, Now: o.Now},
-		grace:        cmp.Or(o.Grace, DefaultGrace),
-		uploadExpiry: cmp.Or(o.UploadExpiry, DefaultUploadExpiry),
-		reapers:      o.Reapers,
-		expirers:     o.Expirers,
-		tokens:       o.Tokens,
-		now:          o.Now, holder: "storage-gc-" + id,
+		grace:              cmp.Or(o.Grace, DefaultGrace),
+		uploadExpiry:       cmp.Or(o.UploadExpiry, DefaultUploadExpiry),
+		reapers:            o.Reapers,
+		expirers:           o.Expirers,
+		tokens:             o.Tokens,
+		scheduledColdPurge: o.ScheduledColdPurge,
+		now:                o.Now, holder: "storage-gc-" + id,
 		orphans: map[string]time.Time{},
 	}, nil
 }

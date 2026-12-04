@@ -16,6 +16,10 @@ import (
 func (m archiveMover) archiveRecords(
 	ctx context.Context, req artapi.ArchiveRequest, files []model.Item, at time.Time,
 ) ([]model.ArchivedItem, error) {
+	expiry, err := archiveExpiry(req, at)
+	if err != nil {
+		return nil, err
+	}
 	var pkgType, pkgName, pkgVersion string
 	if v := req.Version; v != nil {
 		pkgType, pkgName, pkgVersion = string(v.Package.Repository.PackageType), v.Package.Name, v.Version
@@ -34,7 +38,7 @@ func (m archiveMover) archiveRecords(
 		records = append(records, model.ArchivedItem{
 			Namespace: req.Namespace, Item: it, Properties: props, Stats: stats,
 			PackageType: pkgType, PackageName: pkgName, PackageVersion: pkgVersion,
-			PolicyKey: req.PolicyKey, ExecutionID: req.ExecutionID, ArchivedAt: at, ExpiresAt: req.ExpiresAt,
+			PolicyKey: req.PolicyKey, ExecutionID: req.ExecutionID, ArchivedAt: at, ExpiresAt: expiry,
 			ColdBlobSHA256: it.Actual.SHA256,
 		})
 	}

@@ -4,13 +4,27 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
+	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/gc"
 	artport "github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/cold"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
 )
+
+func scheduledColdPurge(store *appsql.Store, coldBlobs blob.Store, grace time.Duration) func(context.Context) error {
+	if coldBlobs == nil {
+		return nil
+	}
+	purge := archive.Purger{
+		Store: store, Expiry: &gc.Cold{Store: store, Blobs: coldBlobs, Grace: grace},
+	}
+	return purge.Run
+}
 
 func guardColdRepair(
 	index artport.BlobIndex, leases work.LeaseStore,

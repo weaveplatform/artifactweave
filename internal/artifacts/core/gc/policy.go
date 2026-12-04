@@ -212,6 +212,13 @@ func (c *Collector) Scheduled(schedules interface{ Schedules() schedule.Store },
 			return err
 		}
 		rep, err := c.Run(ctx)
+		// The cold sweep owns its own lease and execution. A hot failure
+		// or another node's hot pass does not suppress cold maintenance.
+		if c.scheduledColdPurge != nil && ctx.Err() == nil {
+			if coldErr := c.scheduledColdPurge(ctx); coldErr != nil {
+				err = errors.Join(err, fmt.Errorf("gc: cold archive purge: %w", coldErr))
+			}
+		}
 		if ctx.Err() != nil {
 			return fmt.Errorf("gc: scheduled pass: %w", ctx.Err())
 		}

@@ -29,7 +29,12 @@ type ArchiveRequest struct {
 	PolicyKey   string
 	ExecutionID int64
 	Actor       string
-	ExpiresAt   time.Time
+	// ExpirationMonths is UTC calendar months from committed ArchivedAt.
+	// Zero leaves expiry unset unless a caller supplies ExpiresAt.
+	ExpirationMonths int
+	// ExpiresAt is the explicit timestamp for callers without a policy.
+	// Supply at most one expiry input.
+	ExpiresAt time.Time
 }
 
 // ArchiveResult describes this call's committed move. A replay or a package
