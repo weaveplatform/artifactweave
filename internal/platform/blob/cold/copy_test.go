@@ -58,6 +58,75 @@ func TestAccCopyVerified(t *testing.T) {
 	}
 }
 
+func TestAccCopyVerifiedDiscardsFailedStage(t *testing.T) {
+	ctx := t.Context()
+	src := newStore(t)
+	data := []byte("archive bytes")
+	info := blobtest.Put(ctx, t, src, data)
+	sha := info.Digests.SHA256
+	dropped := &blobtest.ReadFaults{Store: src}
+	dropped.Cut(sha, 0)
+	for _, tc := range []struct {
+		name string
+		src  blob.Store
+		size int64
+		want error
+	}{
+		{"short source", src, info.Size + 1, blob.ErrDigestMismatch},
+		{"wrong source checksum", corruptStore{Store: src, content: bytes.Repeat([]byte("x"), len(data))}, info.Size, blob.ErrDigestMismatch},
+		{"interrupted source", dropped, info.Size, blobtest.ErrDropped},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dst := &uploadTrackingStore{Store: newStore(t)}
+			if err := cold.CopyVerified(ctx, dst, tc.src, sha, tc.size); !errors.Is(err, tc.want) {
+				t.Fatalf("copy = %v, want %v", err, tc.want)
+			}
+			if dst.uploadID == "" {
+				t.Fatal("no upload was staged")
+			}
+			if _, err := dst.ResumeUpload(ctx, dst.uploadID); !errors.Is(err, blob.ErrUploadUnknown) {
+				t.Fatalf("failed upload still resumable: %v", err)
+			}
+			if _, err := dst.Stat(ctx, sha); !errors.Is(err, blob.ErrNotFound) {
+				t.Fatalf("failed upload published an object: %v", err)
+			}
+			if err := cold.CopyVerified(ctx, dst, src, sha, info.Size); err != nil {
+				t.Fatalf("copy after clearing fault: %v", err)
+			}
+		})
+	}
+}
+
+func TestAccCopyVerifiedColdReadFailure(t *testing.T) {
+	ctx := t.Context()
+	src := newStore(t)
+	dst := &blobtest.ReadFaults{Store: newStore(t)}
+	info := blobtest.Put(ctx, t, dst, []byte("archive bytes"))
+	sha := info.Digests.SHA256
+	dst.Cut(sha, 0)
+	if err := cold.CopyVerified(ctx, dst, src, sha, info.Size); !errors.Is(err, blobtest.ErrDropped) {
+		t.Fatalf("copy = %v, want original cold read failure", err)
+	}
+	dst.Mend()
+	if err := cold.CopyVerified(ctx, dst, src, sha, info.Size); err != nil {
+		t.Fatalf("reuse after clearing fault: %v", err)
+	}
+}
+
+type uploadTrackingStore struct {
+	blob.Store
+	uploadID string
+}
+
+func (s *uploadTrackingStore) BeginUpload(ctx context.Context, opts ...blob.UploadOption) (blob.Upload, error) {
+	u, err := s.Store.BeginUpload(ctx, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("begin tracked upload: %w", err)
+	}
+	s.uploadID = u.ID()
+	return u, nil
+}
+
 func newStore(t *testing.T) *fs.Store {
 	t.Helper()
 	s, err := fs.New(t.TempDir())
