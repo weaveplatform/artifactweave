@@ -474,6 +474,27 @@ func TestUnitRedactDSNPassthrough(t *testing.T) {
 	}
 }
 
+func TestUnitRedactBlobEndpoint(t *testing.T) {
+	for _, tc := range []struct {
+		name, endpoint, want string
+	}{
+		{name: "empty"},
+		{name: "plain", endpoint: "https://example.test:9443/a%2Fb", want: "https://example.test:9443/a%2Fb"},
+		{name: "bare", endpoint: "test:9443/bucket", want: "test:9443/bucket"},
+		{name: "bare credentials", endpoint: "synthetic-user:synthetic-password@test:9443/bucket?key=synthetic", want: "test:9443/bucket"},
+		{name: "escaped credentials", endpoint: "//synthetic%40user@[::1]:9443/bucket", want: "//[::1]:9443/bucket"},
+		{name: "malformed query", endpoint: "https://example.test/bucket?sig=synthetic%zz", want: "https://example.test/bucket"},
+		{name: "malformed authority", endpoint: "https://synthetic%zz@example.test/bucket", want: "<redacted>"},
+		{name: "fragment", endpoint: "https://example.test/bucket#synthetic", want: "https://example.test/bucket"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := redactBlobEndpoint(tc.endpoint); got != tc.want {
+				t.Errorf("display endpoint = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestUnitOSEnv(t *testing.T) {
 	t.Setenv("ARTIFACTWEAVE_TEST_KEY", "v")
 	if v, ok := OSEnv("ARTIFACTWEAVE_TEST_KEY"); !ok || v != "v" {
