@@ -756,13 +756,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			Store: cfg.Store, Access: cfg.Access, Repositories: repos.NewProjectRepositoryLookup(cfg.Store),
 			PackageIndex: pkgindex.NewReader(cfg.Store, formats, &itemcore.Service{Store: cfg.Store}),
 			ColdBlobs:    cfg.ColdBlobs,
-			NamespaceID: func(ctx context.Context) (string, error) {
-				id, err := cfg.Store.Instance().NamespaceID(ctx)
-				if err != nil {
-					return "", fmt.Errorf("read instance namespace: %w", err)
-				}
-				return id, nil
-			},
+			NamespaceID:  cfg.Store.Instance().NamespaceID,
 		}); err == nil {
 			cfg.Retention = m
 		}
