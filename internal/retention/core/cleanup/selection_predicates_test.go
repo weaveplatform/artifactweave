@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/selection"
 )
 
 func TestUnitCleanupVersionSelectionProtectsNewestBeforeFiltering(t *testing.T) {
@@ -74,10 +75,10 @@ func TestUnitCleanupSelectionAgeBoundaryAndNeverDownloaded(t *testing.T) {
 			}
 		})
 	}
-	if selectionAge(now.Add(-time.Hour), now, math.MaxInt, math.MaxInt) {
+	if selection.OldEnough(now.Add(-time.Hour), now, math.MaxInt, math.MaxInt) {
 		t.Fatal("overflowed policy age selected fresh content")
 	}
-	if !selectionAge(now.Add(-24*time.Hour), now, 1, 10) {
+	if !selection.OldEnough(now.Add(-24*time.Hour), now, 1, 10) {
 		t.Fatal("month form overrode explicit day form")
 	}
 }

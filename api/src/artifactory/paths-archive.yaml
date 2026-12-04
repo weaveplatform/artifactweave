@@ -765,8 +765,8 @@ components:
         a form that contains one fails with 400 naming it.
       properties:
         deployedBeforeInDays:
-          description: Optional within this object. Only artifacts deployed at least this many days ago. Omitted
-            means no age condition.
+          description: Optional within this object. Only artifacts deployed strictly before the relative cutoff, in days.
+            Omitted means no age condition.
           minimum: 0
           type: integer
         excludedNamePatterns:
@@ -805,7 +805,7 @@ components:
           description: Optional within this object. Repositories whose artifacts are candidates. At least this or
             excludedRepositories should be set; empty means every local repository.
         lastDownloadedBeforeInDays:
-          description: Optional within this object. Only artifacts last downloaded at least this many days ago,
+          description: Optional within this object. Only artifacts last downloaded strictly before the relative cutoff, in days,
             or never downloaded. Omitted means no condition.
           minimum: 0
           type: integer
@@ -1577,7 +1577,8 @@ paths:
       description: Turns a search criteria form into the AQL items query the server would run for it, so a form-based
         policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's
         JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with
-        400. Platform administrators only.
+        400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age
+        cutoffs are exclusive. Platform administrators only.
       operationId: convertSearchCriteriaToAql
       requestBody:
         content:
@@ -1595,6 +1596,8 @@ paths:
               schema:
                 type: string
           description: The AQL items query, returned as a JSON string.
+        '400':
+          $ref: '#/components/responses/ColdStorageBadRequest'
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -1614,7 +1617,8 @@ paths:
   /api/retention/archive/policies/preview:
     post:
       description: Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving
-        or running it. Platform administrators only.
+        or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform
+        administrators only.
       operationId: previewArchivePolicyByModel
       requestBody:
         content:
@@ -1677,6 +1681,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ArchivePreview'
           description: The estimate.
+        '400':
+          $ref: '#/components/responses/ColdStorageBadRequest'
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':

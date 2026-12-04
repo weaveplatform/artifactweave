@@ -9,6 +9,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	federationapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/selection"
 )
 
 // Federation selection reasons retain content without exposing member metadata.
@@ -144,7 +145,7 @@ func (s *Selection) federationDownloadReason(evidence federationapi.CleanupEvide
 		// A signed timestamp can still come from a slow member clock. Move
 		// its comparison bound toward recent use; this changes no lease/expiry.
 		downloaded = downloaded.Add(pin.ClockAllowance)
-		if !selectionAge(downloaded, s.criteria.now, criteria.LastDownloadedBeforeInDays, criteria.LastDownloadedBeforeInMonths) {
+		if !selection.OldEnough(downloaded, s.criteria.now, criteria.LastDownloadedBeforeInDays, criteria.LastDownloadedBeforeInMonths) {
 			return ReasonDownloaded
 		}
 	}

@@ -31,6 +31,7 @@ type Deps struct {
 	Access       accessapi.API
 	Repositories artifactsapi.ProjectRepositoryLookup
 	PackageIndex artifactsapi.PackageIndex
+	ArchiveItems artifactsapi.ArchiveItemReader
 	ItemRemoval  artifactsapi.ItemRemoval
 	Federation   federationapi.Cleanup
 	// ColdBlobs is nil when the server has no configured archive tier.
@@ -106,6 +107,12 @@ func (d Deps) currentArchiveAuthority(ctx context.Context) (archive.Authority, e
 		return nil, err
 	}
 	return authority, nil
+}
+
+// ArchiveSelection supplies the read-only candidate evaluator over the hot index.
+func (m *Module) ArchiveSelection() archive.Selector {
+	d := m.deps
+	return archive.Selector{Tx: d.Store, Items: d.ArchiveItems, PackageIndex: d.PackageIndex}
 }
 
 // Executor binds normal artifact removal to durable cleanup state.
