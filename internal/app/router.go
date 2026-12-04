@@ -755,10 +755,13 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		if m, err := retention.New(retention.Deps{
 			Store: cfg.Store, Access: cfg.Access, Repositories: repos.NewProjectRepositoryLookup(cfg.Store),
 			PackageIndex: pkgindex.NewReader(cfg.Store, formats, &itemcore.Service{Store: cfg.Store}),
+			ColdBlobs:    cfg.ColdBlobs,
+			NamespaceID:  cfg.Store.Instance().NamespaceID,
 		}); err == nil {
 			cfg.Retention = m
 		}
 	}
+	archiveOps := retentionhttp.ArchiveAPI{}
 	cleanupOps := retentionhttp.PackagePoliciesAPI{}
 	archivePolicyOps := retentionhttp.ArchivePoliciesAPI{}
 	if cfg.Retention != nil {
@@ -766,6 +769,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		cleanupOps.Policies = &policies
 		archive := cfg.Retention.ArchivePolicies()
 		archivePolicyOps.Policies = &archive
+		archiveOps.NamespaceID = cfg.Retention.NamespaceID
 	}
 	replicationOps := federationhttp.ReplicationAPI{}
 	if cfg.Federation != nil {
@@ -1008,6 +1012,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				RPMAPI:             &rpmOps,
 				PackagePoliciesAPI: &cleanupOps,
 				ArchivePoliciesAPI: &archivePolicyOps,
+				ArchiveAPI:         &archiveOps,
 				ReplicationAPI:     &replicationOps,
 				FederatedAPI:       &federatedOps,
 				ReleaseBundlesAPI:  releaseBundleOps,
@@ -1608,6 +1613,7 @@ type artifactoryServer struct {
 	*rpmhttp.RPMAPI
 	*retentionhttp.PackagePoliciesAPI
 	*retentionhttp.ArchivePoliciesAPI
+	*retentionhttp.ArchiveAPI
 	*federationhttp.ReplicationAPI
 	*federationhttp.FederatedAPI
 	*releaseshttp.ReleaseBundlesAPI

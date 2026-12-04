@@ -1795,6 +1795,7 @@ func seedFixtureIdentity(t *testing.T, st instance.Store) {
 		}
 		if err := st.Instance().Init(t.Context(), instance.InstanceIdentity{
 			InstanceID: id, ProtocolVersion: 1, PublicKey: pub, PrivateKey: priv,
+			NamespaceID: "archive-test-namespace",
 		}); err != nil {
 			t.Fatal(err)
 		}

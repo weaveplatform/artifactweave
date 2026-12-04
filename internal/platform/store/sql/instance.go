@@ -85,6 +85,18 @@ func (i instanceStore) Get(ctx context.Context) (instance.InstanceIdentity, erro
 	return out, nil
 }
 
+func (i instanceStore) NamespaceID(ctx context.Context) (string, error) {
+	var id string
+	err := i.s.Q(ctx).QueryRowContext(ctx, "SELECT namespace_id FROM instance WHERE id = 1").Scan(&id)
+	return id, i.s.Wrap("read instance namespace", err)
+}
+
+func (i instanceStore) SetNamespaceIfEmpty(ctx context.Context, id string) error {
+	// A competing writer can win without affecting the identity or sealed key.
+	_, err := i.s.Exec(ctx, "set instance namespace", "UPDATE instance SET namespace_id = ? WHERE id = 1 AND namespace_id = ''", id)
+	return err
+}
+
 func (i instanceStore) Update(ctx context.Context, id instance.InstanceIdentity) error {
 	args, err := i.args(id)
 	if err != nil {

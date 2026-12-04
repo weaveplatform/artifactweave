@@ -347,6 +347,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"FederatedAPI":        "artifactory",
 		"PackagePoliciesAPI":  "artifactory",
 		"ArchivePoliciesAPI":  "artifactory",
+		"ArchiveAPI":          "artifactory",
 		"GridAPI":             "grid",
 		"PfedAPI":             "pfed",
 		"AccessFederationAPI": "access",
@@ -624,6 +625,14 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewLDAPGroups(e)
 	apiReviewCleanupObservation(e)
 	apiReviewCleanupCoordination(e)
+	if served && e.OperationID == "getNamespace" {
+		e.Effects = "read the persisted archive namespace"
+		e.Admission += "; platform administrator required before namespace lookup"
+		e.Evidence = append(e.Evidence,
+			"internal/platform/store/sql/instance.go",
+			"internal/app/archive_namespace_test.go: TestAccArchiveNamespaceOverStores",
+		)
+	}
 	if cleanupPolicy {
 		e.Admission += "; current platform/project administration refreshed under the project guard before disclosure/publication; project administrators require own-project collection filter"
 	}
