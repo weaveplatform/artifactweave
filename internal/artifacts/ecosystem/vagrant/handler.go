@@ -116,6 +116,14 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 // Deleting does nothing: Deleted rebuilds the index once the box is gone.
 func (Handler) Deleting(context.Context, format.Env, repo.Config, model.Item) error { return nil }
 
+// ArchiveDeleted refreshes index metadata for a single selected file.
+func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
+	if wholeVersion {
+		return nil
+	}
+	return h.Deleted(ctx, env, c, files)
+}
+
 // Deleted rebuilds the package index from the properties of the boxes
 // left.
 func (Handler) Deleted(ctx context.Context, env format.Env, c repo.Config, _ []model.Item) error {

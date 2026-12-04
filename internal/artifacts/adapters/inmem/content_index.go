@@ -438,6 +438,26 @@ func (p packages) VersionOf(ctx context.Context, itemID int64) (model.PackageVer
 	return out, err
 }
 
+func (p packages) VersionsOf(ctx context.Context, itemID int64) ([]model.PackageVersion, error) {
+	var out []model.PackageVersion
+	err := p.s.Do(ctx, func() error {
+		var ids []int64
+		for f := range p.files().Rows {
+			if f.ItemID == itemID {
+				ids = append(ids, f.VersionID)
+			}
+		}
+		slices.Sort(ids)
+		for _, id := range ids {
+			if v, ok := p.versions().Get(id); ok {
+				out = append(out, v)
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (p packages) RecordVersionDownload(ctx context.Context, versionID int64, at time.Time) error {
 	return p.s.Do(ctx, func() error {
 		v, ok := p.versions().Get(versionID)

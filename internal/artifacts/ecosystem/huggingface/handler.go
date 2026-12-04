@@ -84,6 +84,14 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 }
 
 // Deleting does nothing: the index is rebuilt once the files are gone, in
+// ArchiveDeleted refreshes index metadata for a single selected file.
+func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
+	if wholeVersion {
+		return nil
+	}
+	return h.Deleted(ctx, env, c, files)
+}
+
 // Deleted.
 func (Handler) Deleting(context.Context, format.Env, repo.Config, model.Item) error { return nil }
 

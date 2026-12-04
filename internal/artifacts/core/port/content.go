@@ -446,6 +446,8 @@ type PackageStore interface {
 	// VersionOf returns the version an item belongs to, the one with the
 	// lowest ID when several link it.
 	VersionOf(ctx context.Context, itemID int64) (model.PackageVersion, error)
+	// VersionsOf returns every version linked to the item, in version ID order.
+	VersionsOf(ctx context.Context, itemID int64) ([]model.PackageVersion, error)
 	// RecordVersionDownload sets the version's LastDownloaded.
 	RecordVersionDownload(ctx context.Context, versionID int64, at time.Time) error
 

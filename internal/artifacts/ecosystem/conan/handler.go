@@ -68,6 +68,14 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 // Deleting does nothing: Deleted rebuilds the index once the items are gone.
 func (Handler) Deleting(context.Context, format.Env, repo.Config, model.Item) error { return nil }
 
+// ArchiveDeleted refreshes index metadata for a single selected file.
+func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
+	if wholeVersion {
+		return nil
+	}
+	return h.Deleted(ctx, env, c, files)
+}
+
 // Deleted rebuilds the repository's index with Reindex when any removed
 // item was a hosted file in the layout, so a deleted revision leaves the
 // index.
