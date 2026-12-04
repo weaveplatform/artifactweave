@@ -71,21 +71,37 @@ compiler to SQL per dialect.
     that item back to the artifacts at its path, as 6.20's `AqlTableGraph` links
     `artifact_bundles`, `bundle_files` and `nodes`. An item reached that way steps no
     further.
-  - An items query reaches the release artifacts at an item's path and their version,
-    `release_artifact.<field>` and `release_artifact.release.<field>`, in its criteria
-    and its include, as the 7.x architecture diagram links Item and Release Artifact
+  - An item reaches the release artifacts at its path and their version,
+    `release_artifact.<field>` and `release_artifact.release.<field>`, in a query's
+    criteria and its include, as the 7.x architecture diagram links Item and Release Artifact
     ([artifactory-query-language](https://docs.jfrog.com/artifactory/docs/artifactory-query-language.md),
-    "AQL Architecture"). Only the found item steps there: a build path reaches no release
-    row, and a release path steps no further. The item store's SQL cannot join the release
-    rows, so the server reads them first and rewrites the query's criteria on them into
-    criteria on the items (`aql.Query.BindReleases`): an item matches when the criteria hold
-    with no release artifact, or when it is at the path of one on which they hold. That is
-    the outer-join rule of every relation path, since AQL criteria are `$and` and `$or` of
-    comparisons and none holds on the null row. Build-path criteria stay beside them in one
-    join. Such a query is an administrator's (the 403 above); a server without the release
-    reader, a transitive query and a release bundle's query keep the 400 an items query
-    naming `release_artifact` had before. More than 64 release comparisons, or more than
-    10000 release artifact paths to bind, answer 400.
+    "AQL Architecture", "Supported from Version 6.0"). That item is an items query's found
+    item, or the item a build path reaches from an items, builds or build.promotions query:
+    `artifact.item.release_artifact.<field>` and `dependency.item.release_artifact.<field>`
+    from items, `module.artifact.item.release_artifact.release.<field>` and
+    `module.dependency.item.release_artifact.<field>` from builds, and the same behind
+    `build.` from promotions
+    ([#2142](https://github.com/weaveplatform/artifactweave/issues/2142)). The diagram draws
+    Item once, linked to Artifact and Dependency as to Release Artifact, and [S] 6.20's
+    grammar offers `release_artifact` from every item a path names: `ItemDomainsElement`,
+    which `BuildArtifactDomainsElement` and `BuildDependenciesDomainsElement` step into,
+    lists it, and `AqlTableGraph` links `nodes` to `bundle_files` whichever table led to
+    the node. [I] 7.x keeps that grammar; no 7.x page or client shows such a query. A
+    release path steps no further. A store's SQL cannot join the release rows, so the
+    server reads them first and rewrites the query's criteria on them into criteria on the
+    items they step from (`aql.Query.BindReleases`): a row matches when the criteria hold
+    with no release artifact at that item's path, or with one at its path on which they
+    hold. That is the outer-join rule of every relation path, since AQL criteria are `$and`
+    and `$or` of comparisons and none holds on the null row. Each item a release path
+    steps from (its anchor) chooses its release artifact on its own, and its path criteria
+    share the anchor's row with the query's other criteria on that path, in one join. Such
+    a query is an administrator's (the 403 above), from builds and build.promotions too; a
+    server without the release reader, a transitive query and a release bundle's query keep
+    the 400 the query had before: for the found item the unsupported field, and for an item
+    a build path reaches the unknown field, or the include of nothing its path reaches, at
+    the same offset. More than 64 release comparisons, or more than 10000 release artifact
+    paths to bind, answer 400; an anchor's paths count once for each choice of the other
+    anchors' artifacts they are written beside.
   - Rows render as builds rows do, `release.<field>` in alphabetical order with every
     field a default, except that a release artifact's `path` renders as
     `release_artifact.repo_path` and nested rows group under `releaseBundles` and
@@ -761,7 +777,11 @@ live Artifactory ([#216](https://github.com/weaveplatform/artifactweave/issues/2
   that queries a version `jf ds rbc --sign` created; `internal/artifacts/core/aql`
   tests of `BindReleases` (each comparison's answers, the null row, build paths beside,
   the Or tree and both dialects' compilation) and server, `internal/app` and acceptance
-  cases of an items query that reaches them.
+  cases of an items query that reaches them; for build paths (#2142), `BindReleases`
+  tests that the bound query finds what the reference evaluator finds with the release
+  rows joined, over items, builds and build.promotions queries with two anchors, the
+  binding count and the earlier errors, shared `aqltest` cases of bound queries on every
+  store, and server, `internal/app` and acceptance cases.
 - Parser tests for the criteria list, the relative-time units and `item.infos`; server
   tests for the 408 on either timeout, the length message and the nested rows a
   non-admin sees.

@@ -102,10 +102,11 @@ func (s ArtifactoryAPI) nestReleases(
 	return q.NestReleases(ctx, c, n, hits) //nolint:wrapcheck // aqlFailure names it
 }
 
-// releasePathsAllowed refuses an items query that names a release domain
-// (aql.Query.ReachesReleases) as the release domains are refused: with the
-// text it had before items reached them when there is no reader, and with
-// the release domains' 403 for a caller other than an administrator.
+// releasePathsAllowed refuses an items, builds or build.promotions query
+// that names a release domain (aql.Query.ReachesReleases) as the release
+// domains are refused: with the text it had before its paths reached them
+// when there is no reader, and with the release domains' 403 for a caller
+// other than an administrator.
 func (s ArtifactoryAPI) releasePathsAllowed(p kernel.Principal, q *aql.Query) error {
 	switch {
 	case s.cfg.Releases == nil:
@@ -116,7 +117,7 @@ func (s ArtifactoryAPI) releasePathsAllowed(p kernel.Principal, q *aql.Query) er
 	return nil
 }
 
-// bindReleases is q ready for the item store: when q names a release
+// bindReleases is q ready for the store's search: when q names a release
 // domain, the corpus of release rows it reaches is read and q's criteria
 // on them bound (aql.Query.BindReleases); the corpus is returned for the
 // nesting. A query that names none is returned as it is.
