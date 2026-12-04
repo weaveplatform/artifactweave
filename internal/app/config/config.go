@@ -791,6 +791,7 @@ func (c Config) Validate() error {
 	errs = append(errs, c.Database.validate()...)
 	errs = append(errs, c.Blob.validate("blob", true)...)
 	errs = append(errs, c.ColdBlob.validate("cold_blob", false)...)
+	errs = append(errs, c.ValidateBlobIsolation())
 	errs = append(errs, c.validateCDN()...)
 	errs = append(errs, c.Maven.validate()...)
 	errs = append(errs, c.NuGet.validate()...)
@@ -942,10 +943,16 @@ func (c Config) DatabaseDSN() string {
 
 // BlobRoot is the explicit fs root or the blobs directory under DataDir.
 func (c Config) BlobRoot() string {
-	if c.Blob.FS.Root != "" {
-		return c.Blob.FS.Root
+	return c.Blob.FS.RootOr(filepath.Join(c.DataDir, "blobs"))
+}
+
+// BlobDirectories returns the direct filesystem root and the default parent
+// directory of named filesystem stores for the requested tier.
+func (c Config) BlobDirectories(cold bool) (root, stores string) {
+	if cold {
+		return c.ColdBlob.FS.RootOr(filepath.Join(c.DataDir, "cold-blobs")), filepath.Join(c.DataDir, "cold-blob-stores")
 	}
-	return filepath.Join(c.DataDir, "blobs")
+	return c.BlobRoot(), filepath.Join(c.DataDir, "blob-stores")
 }
 
 // String renders the configuration for logs and `config validate` with every

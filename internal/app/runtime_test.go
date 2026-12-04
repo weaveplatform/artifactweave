@@ -258,3 +258,41 @@ func TestAccRuntimeSQLiteExplicitPathsRemainLiteral(t *testing.T) {
 		})
 	}
 }
+
+func TestAccOpenRuntimeRejectsSharedBlobStorageBeforeOpeningStores(t *testing.T) {
+	for _, tc := range []struct {
+		name, diagnostic string
+		setup            func(*config.Config)
+	}{
+		{"filesystem defaults", "blob.fs and cold_blob.fs overlap", func(c *config.Config) {
+			c.Blob = config.Blob{BlobBackend: config.BlobBackend{Backend: "fs"}}
+			c.ColdBlob = config.Blob{BlobBackend: config.BlobBackend{
+				Backend: "fs", FS: config.BlobFS{Root: c.BlobRoot()},
+			}}
+		}},
+		{"shared cloud bucket", "blob.s3 and cold_blob.s3 overlap", func(c *config.Config) {
+			c.Blob = config.Blob{BlobBackend: config.BlobBackend{
+				Backend: "s3", S3: config.BlobS3{Bucket: "archive-test", Endpoint: "https://s3.us-east-1.amazonaws.com", Prefix: "/packages"},
+			}}
+			c.ColdBlob = config.Blob{BlobBackend: config.BlobBackend{
+				Backend: "s3", S3: config.BlobS3{Bucket: "archive-test", Endpoint: "https://S3.eu-west-1.amazonaws.com.:443/", Prefix: "packages/cold"},
+			}}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := testConfig(t)
+			cfg.DataDir = filepath.Join(cfg.DataDir, "not-created")
+			tc.setup(&cfg)
+			rt, err := OpenRuntime(t.Context(), cfg, slog.New(slog.DiscardHandler), RuntimeOptions{})
+			if rt != nil {
+				t.Cleanup(func() { _ = rt.Close(context.Background()) })
+			}
+			if rt != nil || !errors.Is(err, config.ErrInvalidValue) || !strings.Contains(err.Error(), tc.diagnostic) {
+				t.Fatalf("runtime = %v, error = %v", rt, err)
+			}
+			if _, err := os.Stat(cfg.DataDir); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("runtime opened a store before validating blob isolation: %v", err)
+			}
+		})
+	}
+}
