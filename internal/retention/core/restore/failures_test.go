@@ -1,0 +1,195 @@
+package restore_test
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"testing"
+
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/port"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/restore"
+)
+
+var errRestoreStatusWrite = errors.New("restore metadata write outcome unavailable")
+
+type restoreStatusFault struct {
+	port.ArchiveStore
+	fail func(model.ArchiveExecution) bool
+}
+
+func (s restoreStatusFault) UpdateExecution(ctx context.Context, e model.ArchiveExecution) error {
+	if err := s.ArchiveStore.UpdateExecution(ctx, e); err != nil {
+		return err
+	}
+	if s.fail(e) {
+		return errRestoreStatusWrite
+	}
+	return nil
+}
+
+type restoreJobOverride struct {
+	restore.Store
+	jobs port.ArchiveRestoreStore
+}
+
+func (s restoreJobOverride) ArchiveRestore() port.ArchiveRestoreStore { return s.jobs }
+
+type restorePlanWriteFault struct{ port.ArchiveRestoreStore }
+
+func (s restorePlanWriteFault) Create(ctx context.Context, job model.ArchiveRestoreJob) error {
+	if err := s.ArchiveRestoreStore.Create(ctx, job); err != nil {
+		return err
+	}
+	return errRestoreStatusWrite
+}
+
+func TestUnitRestoreAdmissionRefusesBeforePublishingWork(t *testing.T) {
+	for _, stage := range []string{"current credential", "plan resolution", "plan persistence"} {
+		t.Run(stage, func(t *testing.T) {
+			ctx := t.Context()
+			f := newRestoreBoundaries()
+			s := f.service
+			want := errRestoreStatusWrite
+			if stage == "current credential" {
+				want = kernel.ErrForbidden
+				s.Refresh = func(ctx context.Context, _ kernel.CredentialReference, _ model.ArchiveExecution) (context.Context, error) {
+					return ctx, kernel.ErrForbidden
+				}
+			}
+			if stage == "plan persistence" {
+				s.Store = restoreJobOverride{Store: f.db, jobs: restorePlanWriteFault{f.db.ArchiveRestore()}}
+			}
+			e, err := s.Admit(ctx, model.ArchiveRetentionV1, "", kernel.CredentialReference{Name: "admin", Password: true},
+				func(context.Context) ([]artapi.ArchiveRestoreUnit, restore.Destination, error) {
+					switch stage {
+					case "current credential":
+						t.Fatal("denied caller reached archive selection")
+					case "plan resolution":
+						return nil, restore.Destination{}, errRestoreStatusWrite
+					}
+					return []artapi.ArchiveRestoreUnit{restoreTestUnit("libs", 1)}, restore.Destination{}, nil
+				})
+			storekit.WantErr(t, err, want)
+			storekit.Same(t, "failed admission returned no execution", int64(0), e.ID)
+			_, err = f.db.Archive().Execution(ctx, 1)
+			storekit.WantErr(t, err, kernel.ErrNotFound)
+			_, err = f.db.ArchiveRestore().Job(ctx, 1)
+			storekit.WantErr(t, err, kernel.ErrNotFound)
+			stats := storekit.Get[[]work.WorkStats](t)(f.db.WorkQueue().Stats(ctx))
+			storekit.Same(t, "nothing enqueued", 0, len(stats))
+		})
+	}
+}
+
+func TestUnitRestoreRetriesAtLastDurablePositionAfterStatusWriteFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		state        model.ExecutionState
+		interrupt    bool
+		final        bool
+		wantPosition int
+		wantReads    int
+	}{
+		{"unit progress", model.ExecutionInProgress, false, false, 0, 2},
+		{"transient failure status", model.ExecutionInProgressWithErrors, true, false, 0, 2},
+		{"final failure progress", model.ExecutionInProgressWithErrors, true, true, 0, 2},
+		{"terminal execution", model.ExecutionComplete, false, false, 1, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			f := newRestoreBoundaries()
+			run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, restoreTestUnit("libs", 1)))
+			readCount, faults := 0, 0
+			failure := tc.interrupt
+			f.service.Restorer = restoreStub(func(ctx context.Context, unit artapi.ArchiveRestoreUnit, checks artapi.ArchiveRestoreChecks) error {
+				readCount++
+				if failure {
+					return errRestoreInterrupted
+				}
+				return f.db.Tx(ctx, func(ctx context.Context) error { return checks.Record(ctx, unit.Destinations[0]) })
+			})
+			f.service.Store = restoreArchiveOverride{Store: f.db, archive: restoreStatusFault{
+				ArchiveStore: f.db.Archive(),
+				fail: func(e model.ArchiveExecution) bool {
+					if e.State != tc.state || (e.State == model.ExecutionInProgress && e.Completed == 0) {
+						return false
+					}
+					faults++
+					return faults == 1
+				},
+			}}
+			lease := f.lease(t, "worker")
+			lease.FinalAttempt = tc.final
+			err := f.service.Execute(ctx, lease)
+			storekit.WantErr(t, err, errRestoreStatusWrite)
+			storekit.WantErr(t, err, work.ErrUnsettled)
+			storekit.Same(t, "exactly one fault injected", 1, faults)
+			job := storekit.Get[model.ArchiveRestoreJob](t)(f.db.ArchiveRestore().Job(ctx, run.ID))
+			storekit.Same(t, "cursor preserves the last completed unit", tc.wantPosition, job.NextUnit)
+			before := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+			storekit.Same(t, "failed status write left run active", model.ExecutionInProgress, before.State)
+			storekit.Same(t, "uncommitted failures not counted", int64(0), before.Failed)
+			storekit.Same(t, "durable completed count", int64(tc.wantPosition), before.Completed)
+
+			failure = false
+			now := f.service.Now()
+			storekit.Must(t, f.db.WorkQueue().Fail(ctx, lease.Kind, lease.Key, lease.Generation, work.WorkFailure{
+				Error: err.Error(), Now: now, RetryAt: now,
+			}))
+			storekit.Must(t, f.service.Execute(ctx, f.lease(t, "retry-worker")))
+			finished := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+			storekit.Same(t, "same job became complete", model.ExecutionComplete, finished.State)
+			storekit.Same(t, "unit counted once after recovery", int64(1), finished.Completed)
+			storekit.Same(t, "non-durable failure cleared", int64(0), finished.Failed)
+			storekit.Same(t, "reads resume at last durable position", tc.wantReads, readCount)
+		})
+	}
+}
+
+func TestUnitRestoreWorkerRefusesInvalidJobReferences(t *testing.T) {
+	ctx := t.Context()
+	f := newRestoreBoundaries()
+	storekit.WantErr(t, f.service.Execute(ctx, work.WorkItem{Kind: restore.WorkKind, Key: "01"}), work.ErrPermanent)
+	archive := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().CreateExecution(ctx, model.ArchiveExecution{
+		Kind: model.ExecutionArchive, State: model.ExecutionPending,
+	}))
+	storekit.Must(t, f.db.WorkQueue().Enqueue(ctx, restore.WorkKind, strconv.FormatInt(archive.ID, 10), nil, f.service.Now()))
+	err := f.service.Execute(ctx, f.lease(t, "worker"))
+	storekit.WantErr(t, err, work.ErrUnsettled)
+	storekit.WantErr(t, err, kernel.ErrStore)
+	storekit.Same(t, "archive execution untouched", archive,
+		storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, archive.ID)))
+}
+
+func TestUnitRestoreProgressRejectsCountersBeyondSelectedBytes(t *testing.T) {
+	ctx := t.Context()
+	f := newRestoreBoundaries()
+	run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, restoreTestUnit("libs", 1)))
+	// Model disagreement between the private plan and public counters after a
+	// faulty write. The worker must retain the unit rather than overshoot.
+	mismatched := run
+	mismatched.TotalBytes = run.TotalBytes - 1
+	storekit.Must(t, f.db.Archive().UpdateExecution(ctx, mismatched))
+	lease := f.lease(t, "worker")
+	f.service.Restorer = restoreStub(func(ctx context.Context, unit artapi.ArchiveRestoreUnit, checks artapi.ArchiveRestoreChecks) error {
+		return f.db.Tx(ctx, func(ctx context.Context) error { return checks.Record(ctx, unit.Destinations[0]) })
+	})
+	err := f.service.Execute(ctx, lease)
+	storekit.WantErr(t, err, kernel.ErrStore)
+	storekit.WantErr(t, err, work.ErrUnsettled)
+	progress := storekit.Get[model.ArchiveRestoreJob](t)(f.db.ArchiveRestore().Job(ctx, run.ID))
+	storekit.Same(t, "inconsistent report did not commit progress", 0, progress.NextUnit)
+	state := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+	storekit.Same(t, "inconsistent report did not overcount", int64(0), state.SuccessBytes)
+	state.TotalBytes = run.TotalBytes
+	storekit.Must(t, f.db.Archive().UpdateExecution(ctx, state))
+	storekit.Must(t, f.service.Execute(ctx, lease))
+	state = storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+	storekit.Same(t, "corrected report completed", model.ExecutionComplete, state.State)
+	storekit.Same(t, "corrected report counted bytes once", run.TotalBytes, state.SuccessBytes)
+}
