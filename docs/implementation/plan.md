@@ -1715,6 +1715,7 @@ P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
 | [#2163](https://github.com/weaveplatform/artifactweave/issues/2163), forgotten Distribution job status retries | [#2170](https://github.com/weaveplatform/artifactweave/pull/2170) | `4e18ff7506c2` | Product |
 | [#2164](https://github.com/weaveplatform/artifactweave/issues/2164), pruned blob retries and lost source status | [#2165](https://github.com/weaveplatform/artifactweave/pull/2165) | `d8f2a2905dc1` | Product |
 | [#2172](https://github.com/weaveplatform/artifactweave/issues/2172), hosted multi-instance peers suite deadline | [#2173](https://github.com/weaveplatform/artifactweave/pull/2173) | `8b0763bc6237` | CI |
+| [#2175](https://github.com/weaveplatform/artifactweave/issues/2175), shared PostgreSQL fixture runs out of connections | [#2176](https://github.com/weaveplatform/artifactweave/pull/2176) | `fd143e71ec63` | Test |
 
 | Exit criterion | Qualification evidence |
 |---|---|
@@ -1750,30 +1751,32 @@ and its [Quality gate](https://github.com/weaveplatform/artifactweave/actions/ru
 reported success at 07:40 UTC.
 
 **Final qualification.** The merged-main commit
-[`56fedda65`](https://github.com/weaveplatform/artifactweave/commit/56fedda65ddcef307fbc6bebaa8dbaf9f8e87565)
+[`fd143e71e`](https://github.com/weaveplatform/artifactweave/commit/fd143e71ec635ab25f432bb11f67b7b87622737b)
 contains every implementation task and fix above. The [no-input full workflow
-47290835513](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513)
-and the local `make gate` ran on that commit.
+47310122778](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778)
+passed on this commit. The required local `make gate` remains pending on the
+same commit and is tracked in [#2104](https://github.com/weaveplatform/artifactweave/issues/2104).
 
-- [Terraform job 144899514907](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144899514907)
-  passed. The federated inventory passed both revisions for all 36 resources
-  across three members and verified cleanup on every member. The public-key
-  scenario applied two keys, imported the plain key by alias, planned clean,
-  and destroyed both.
-- [Multi-instance peers job 144899514916](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144899514916)
-  passed 93 top-level acceptance tests in 1131.686s with zero skips. All seven
-  P15 subtests passed on both SQLite and PostgreSQL.
-- [Linux native clients job 144899514974](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144899514974)
-  passed its feature suite in 1482.711s and reported 13 named client
-  regression passes across SwiftPM, Hugging Face, VCS, Bazel and Terraform.
-- The hosted workflow passed on attempt 1 with 21 successful jobs.
-  [Quality gate 144921993246](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144921993246)
-  and [coverage job 144921532439](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144921532439)
-  passed with 95.1% total coverage (127105/133634) and the 90% per-package
-  floor satisfied. Documentation checks (144899517041) and affected-package
-  coverage (144921535689) were the two expected skips for a full dispatch.
-- Local result pending. The native run started 2026-12-04 at 08:23 UTC
-  with 35 GiB free, Go 1.27.4, `GOWORK=off`, and a private Go build cache.
+- [Terraform job 144964103402](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778/job/144964103402)
+  passed the 36-resource federated inventory on three members, including the
+  P15 releasebundles repository and cleanup on every member. It applied both
+  trusted-key resources, imported the plain key by alias, planned clean, and
+  destroyed both.
+- [Multi-instance peers job 144964103208](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778/job/144964103208)
+  passed 93 top-level acceptance tests in 1000.451s with zero skips. Each of
+  the seven P15 subtests passed on both SQLite and PostgreSQL.
+- [Linux native clients job 144964103287](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778/job/144964103287)
+  passed the feature suite in 1518.527s. The full profile selected 617
+  native-client feature scenarios, with 28 in the separate NuGet job and 16
+  in the JVM recipe job. The native job reported 13 named regression passes
+  across SwiftPM, Hugging Face, VCS, Bazel and Terraform with zero reported
+  skips. The external Bower probe is opt-in and Gradle has a separate
+  informational job.
+- Attempt 1 passed with 21 successful jobs. [Quality gate 144989794600](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778/job/144989794600)
+  and [coverage job 144989235082](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778/job/144989235082)
+  passed with 95.1% total coverage (127103/133634) and the 90% per-package
+  floor satisfied. Documentation checks (144964106639) and affected-package
+  coverage (144989237167) were the two expected skips for a full dispatch.
 
 Earlier CI runs explain the fixes recorded above. The peers job in
 [run 47277248022](https://github.com/weaveplatform/artifactweave/actions/runs/47277248022/job/144854724148)
@@ -1784,10 +1787,14 @@ The [first deadline-change run](https://github.com/weaveplatform/artifactweave/a
 caught a stale workflow fingerprint. Regenerating the client recipes lock
 allowed the [peers suite](https://github.com/weaveplatform/artifactweave/actions/runs/47282039387/job/144871229822)
 to pass with the new budget.
-The first local gate reached package acceptance and failed
-`TestAccDirectoryTLS`: the fixture certificate was for `localhost`, while
-the Linux container used `host.docker.internal` for Docker-published ports.
-The native macOS run uses the fixture's bound localhost ports.
+The [initial hosted qualification](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513)
+passed on `56fedda65` at 95.1% coverage. The local gate in Linux failed
+`TestAccDirectoryTLS` because the fixture certificate was for `localhost` and
+the container addressed Docker-published ports through `host.docker.internal`.
+The native retry passed LDAP and `test/peers`, then failed federation server
+acceptance with PostgreSQL SQLSTATE 53300. PR [#2176](https://github.com/weaveplatform/artifactweave/pull/2176)
+raised the managed fixture connection limit to 256, checked the setting, and
+passed federation acceptance at the original ten-way parallelism.
 
 ## P16: Cold storage archive and retention
 
