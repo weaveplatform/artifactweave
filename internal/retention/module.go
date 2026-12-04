@@ -9,6 +9,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	federationapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
@@ -32,6 +33,10 @@ type Deps struct {
 	PackageIndex artifactsapi.PackageIndex
 	ItemRemoval  artifactsapi.ItemRemoval
 	Federation   federationapi.Cleanup
+	// ColdBlobs is nil when the server has no configured archive tier.
+	ColdBlobs blob.Store
+	// NamespaceID reads the durable archive namespace independently of the tier.
+	NamespaceID func(context.Context) (string, error)
 	// Zone is the server's schedule timezone; empty means UTC.
 	Zone string
 }
@@ -48,6 +53,21 @@ func New(d Deps) (*Module, error) {
 		return nil, errNoStore
 	}
 	return &Module{deps: d}, nil
+}
+
+// NamespaceID reads the archive namespace established at startup.
+func (m *Module) NamespaceID(ctx context.Context) (string, error) {
+	if m.deps.NamespaceID == nil {
+		return "", fmt.Errorf("archive namespace lookup unavailable: %w", kernel.ErrStore)
+	}
+	id, err := m.deps.NamespaceID(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read archive namespace: %w", err)
+	}
+	if id == "" {
+		return "", fmt.Errorf("archive namespace is uninitialized: %w", kernel.ErrStore)
+	}
+	return id, nil
 }
 
 // Policies supplies package configuration and the queued-generation fence.

@@ -118,6 +118,7 @@ func statusTable() []statusCase {
 		federatedBinaryStatusRows(),
 		cleanupPolicyStatusRows(),
 		archivePolicyStatusRows(),
+		archiveNamespaceStatusRows(),
 		projectRepositoryStatusRows(),
 		keypairStatusRows(),
 		trustedKeyStatusRows(),
