@@ -165,14 +165,19 @@ func (t blobTier) openMirror(
 		})
 	}
 	redundancy, quorum := mc.Effective()
-	m, err := mirror.New(mirror.Options{
+	opts := mirror.Options{
 		Members: members, Redundancy: redundancy, WriteQuorum: quorum,
 		Zone: mc.Zone, MemberTimeout: mc.MemberTimeout,
 		Sessions: session.InUploads(st.Uploads(), "mirror:"+t.section),
 		Replicas: t.replicas, Blobs: t.blobs, Leases: st.Leases(),
 		RepairLease: t.lease, OnRepair: logRepair(log, t.section),
 		Log: log.With("tier", t.section),
-	})
+	}
+	if t.section == "cold_blob" {
+		opts.SynchronousCommit = true
+		opts.GuardRepair = guardColdRepair(t.blobs, st.Leases())
+	}
+	m, err := mirror.New(opts)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s: %w", errBlobStore, t.section, err)
 	}

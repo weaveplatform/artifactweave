@@ -274,6 +274,26 @@ func (r *reader) Close() error {
 // later; reads honour it, so the blob is gone for every reader as soon as
 // Delete returns.
 func (s *Store) Delete(ctx context.Context, sha string) error {
+	return s.delete(ctx, sha, false)
+}
+
+// DeleteForCollection retains records for members no longer configured.
+// Otherwise a collector would report those copies gone, with no backend
+// having acknowledged deletion. The caller supplies the tier's digest fence.
+func (s *Store) DeleteForCollection(ctx context.Context, sha string) error {
+	recs, err := s.replicas.ForBlob(ctx, sha)
+	if err != nil {
+		return fmt.Errorf("blob/mirror: read replicas before collecting %s: %w", sha, err)
+	}
+	for _, rec := range recs {
+		if s.byName[rec.Member] == nil {
+			return fmt.Errorf("%w: blob/mirror: cannot collect %s on unconfigured member %s", ErrConfig, sha, rec.Member)
+		}
+	}
+	return s.delete(ctx, sha, true)
+}
+
+func (s *Store) delete(ctx context.Context, sha string, collecting bool) error {
 	if err := s.check(ctx, "delete", sha); err != nil {
 		return err
 	}
@@ -284,6 +304,9 @@ func (s *Store) Delete(ctx context.Context, sha string) error {
 		m := s.members[i]
 		start := s.now()
 		err := m.Store.Delete(ctx, sha)
+		if collecting && isNotFound(err) {
+			err = nil
+		}
 		s.observe(m, start, err)
 		return struct{}{}, err //nolint:wrapcheck // recorded below
 	})
