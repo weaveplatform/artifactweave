@@ -116,6 +116,7 @@
       "api_principles_fixtures_test.go",
       "api_principles_test.go",
       "api_restrictions_parts_test.go",
+      "archive_policies_test.go",
       "bootstrap_cdn_test.go",
       "bootstrap_ldap_test.go",
       "bootstrap_test.go",
