@@ -117,7 +117,7 @@ type Cluster struct {
 }
 
 // Start builds a cluster for t and starts every instance, returning once
-// each answers GET /artifactory/api/system/ping. When t ends, the cluster
+// each child owns its listener and answers the router readiness probe. When t ends, the cluster
 // stops as Close does and, if t failed, t's output gets each instance's
 // server log. With Postgres it skips t where Docker cannot run Linux
 // containers.
@@ -845,16 +845,27 @@ func (in *Instance) awaitReady() error {
 			return fmt.Errorf("exited before it was ready: %v", in.exit)
 		default:
 		}
-		// The instance's own address: its ingress serves only once every
-		// instance is ready.
-		status, body, err := in.cluster.send(in.cluster.client, "http://"+in.addr, AdminUser, in.AdminPassword, "",
-			http.MethodGet, "/artifactory/api/system/ping", "")
-		if err == nil && status == http.StatusOK && body == "OK" {
+		if in.ready() {
 			return nil
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	return fmt.Errorf("not ready after %s", readyTimeout)
+}
+
+func (in *Instance) ready() bool {
+	// The port reservation is released before the child binds. Another
+	// scenario can claim that port while the child starts. Wait for this
+	// child's listener before sending any request and use the public probe
+	// so readiness never contributes to the admin login failure counter.
+	if !strings.Contains(readLog(in.logPath), `msg="artifactweave listening" logger=artifactweave addr=`+in.addr+" ") {
+		return false
+	}
+	// Probe the listener directly. The ingress starts after the whole
+	// cluster is ready.
+	status, body, err := in.cluster.send(in.cluster.client, "http://"+in.addr, "", "", "",
+		http.MethodGet, "/router/api/v1/system/readiness", "")
+	return err == nil && status == http.StatusOK && strings.TrimSpace(body) == `{"code":"OK"}`
 }
 
 // stop closes the instance's standard input, which ends its serve as a

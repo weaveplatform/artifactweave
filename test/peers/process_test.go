@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +13,39 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestAccPeerReadinessWaitsForItsOwnListener(t *testing.T) {
+	called := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case called <- struct{}{}:
+		default:
+		}
+		if r.URL.Path != "/router/api/v1/system/readiness" || r.Header.Get("Authorization") != "" {
+			t.Error("readiness sent the wrong probe or included an administrator credential")
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, `{"code":"OK"}`+"\n")
+	}))
+	t.Cleanup(server.Close)
+	in := Instance{
+		cluster:       &Cluster{t: t, client: server.Client()},
+		addr:          strings.TrimPrefix(server.URL, "http://"),
+		logPath:       filepath.Join(t.TempDir(), "instance.log"),
+		AdminPassword: "fixture-password",
+	}
+	if in.ready() || len(called) != 0 {
+		t.Fatal("readiness contacted the port before this child owned it")
+	}
+	line := `msg="artifactweave listening" logger=artifactweave addr=` + in.addr + " version=devel\n"
+	if err := os.WriteFile(in.logPath, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !in.ready() || len(called) != 1 {
+		t.Fatal("readiness did not probe the child's listener")
+	}
+}
 
 const coverageProbe = "ARTIFACTWEAVE_PEER_COVERAGE_PROBE"
 
