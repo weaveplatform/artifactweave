@@ -164,6 +164,10 @@ func TestUnitStreamPush(t *testing.T) {
 			if !errors.As(err, &conflict) || conflict.Expected != 7 {
 				t.Errorf("conflict: %v", err)
 			}
+		case c.err == streamsync.ErrNoStream || c.err == streamsync.ErrRefused:
+			if !errors.Is(err, c.err) || !strings.Contains(err.Error(), c.status) {
+				t.Errorf("stream refusal: %v, want %s wrapping %v", err, c.status, c.err)
+			}
 		case err == nil || !strings.Contains(err.Error(), c.status):
 			t.Errorf("%v: %v, want %s", c.err, err, c.status)
 		}
