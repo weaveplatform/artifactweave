@@ -95,6 +95,7 @@ Classes outside **local, remote, virtual, federated** are not registered for thi
 These are the pinned client definitions and executable evidence from which this recipe was reviewed. Their [fingerprints](evidence-lock.json) detect subsequent source changes; a fingerprint alone is not a native-client test result. See [verification](README.md#verification) for the required run evidence.
 
 - Client pin: [test/acceptance/clients/sbt.Dockerfile](../../test/acceptance/clients/sbt.Dockerfile).
+- Evidence: [test/acceptance/clients/sbt-bootstrap.sh](../../test/acceptance/clients/sbt-bootstrap.sh).
 - Evidence: [test/acceptance/features/sbt.feature](../../test/acceptance/features/sbt.feature).
 - Evidence: [test/acceptance/sbt_steps_test.go](../../test/acceptance/sbt_steps_test.go).
 - Evidence: [test/acceptance/features/sbt.feature](../../test/acceptance/features/sbt.feature).
