@@ -1,9 +1,11 @@
 package item
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"testing"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
@@ -49,6 +51,59 @@ func TestAccArchiveRestoreUnit(t *testing.T) {
 		}
 		gotMembers := storekit.Get[[]int64](t)(w.db.Packages().Files(t.Context(), v.ID))
 		storekit.Same(t, "complete package membership", wantMembers, gotMembers)
+	})
+
+	t.Run("corrupt second cold read publishes nothing and retries", func(t *testing.T) {
+		w, archived, unit, records := archivedRestoreUnit(t)
+		ctx := t.Context()
+		second := records[1]
+		corrupt := &archiveOpenHook{Store: archived, sha: second.ColdBlobSHA256, hook: func(reader io.ReadSeekCloser) io.ReadSeekCloser {
+			storekit.Must(t, reader.Close())
+			body := []byte(second.Item.Name)
+			body[0] ^= 1
+			return archiveTestReader{bytes.NewReader(body)}
+		}}
+		completed := 0
+		checks := archiveRestoreProgress(w, &completed)
+		err := NewArchiveRestorer(w.db, w.svc, corrupt, nil).RestoreArchiveUnit(ctx, unit, checks)
+		storekit.WantErr(t, err, blob.ErrDigestMismatch)
+		storekit.Same(t, "first file was staged", true,
+			storekit.Get[bool](t)(w.svc.Blobs.Exists(ctx, records[0].ColdBlobSHA256)))
+		storekit.Same(t, "corrupt bytes were not committed", false,
+			storekit.Get[bool](t)(w.svc.Blobs.Exists(ctx, second.ColdBlobSHA256)))
+		storekit.Same(t, "failed unit did not advance progress", 0, completed)
+		assertArchiveRestoreUnpublished(t, w, records)
+		assertArchiveRestoreRetry(t, w, archived, unit, records, checks)
+		storekit.Same(t, "successful retry advanced progress once", 1, completed)
+	})
+
+	t.Run("hot collection after first file staging rolls back the package", func(t *testing.T) {
+		w, archived, unit, records := archivedRestoreUnit(t)
+		ctx := t.Context()
+		first := records[0]
+		hot, sha := w.db.Blobs(), first.ColdBlobSHA256
+		marker := at.Add(time.Second)
+		src := &archiveOpenHook{Store: archived, sha: records[1].ColdBlobSHA256, hook: func(reader io.ReadSeekCloser) io.ReadSeekCloser {
+			storekit.Same(t, "collector sees staged warm bytes", true, storekit.Get[bool](t)(w.svc.Blobs.Exists(ctx, sha)))
+			_ = storekit.Get[blob.Blob](t)(hot.MarkDeleting(ctx, blob.Blob{Checksums: first.Item.Actual, Size: first.Item.Size}, at))
+			storekit.Must(t, w.svc.Blobs.Delete(ctx, sha))
+			storekit.Must(t, hot.FinishDelete(ctx, sha, marker))
+			return reader
+		}}
+		completed := 0
+		checks := archiveRestoreProgress(w, &completed)
+		err := NewArchiveRestorer(w.db, w.svc, src, nil).RestoreArchiveUnit(ctx, unit, checks)
+		storekit.WantErr(t, err, ErrCollected)
+		storekit.Same(t, "stale unit did not advance progress", 0, completed)
+		storekit.Same(t, "second file was staged before publication failed", true,
+			storekit.Get[bool](t)(w.svc.Blobs.Exists(ctx, records[1].ColdBlobSHA256)))
+		deleted := storekit.Get[blob.Blob](t)(hot.Get(ctx, sha))
+		storekit.Same(t, "collection tombstone survived rollback", blob.BlobDeleted, deleted.State)
+		storekit.Same(t, "collection marker survived rollback", marker, deleted.Deleted)
+		assertArchiveRestoreUnpublished(t, w, records)
+
+		assertArchiveRestoreRetry(t, w, archived, unit, records, checks)
+		storekit.Same(t, "verified retry advanced progress once", 1, completed)
 	})
 
 	t.Run("authority lost during cold read rolls back publication", func(t *testing.T) {
@@ -108,6 +163,60 @@ func TestAccArchiveRestoreUnit(t *testing.T) {
 			storekit.WantErr(t, err, kernel.ErrNotFound)
 		}
 	})
+}
+
+func archiveRestoreProgress(w *world, completed *int) artapi.ArchiveRestoreChecks {
+	return artapi.ArchiveRestoreChecks{
+		Authorize: restoreAdmin,
+		Record: func(ctx context.Context, _ artapi.ArchiveRestoreDestination) error {
+			w.db.AfterCommit(ctx, func() { *completed += 1 })
+			return nil
+		},
+	}
+}
+
+func assertArchiveRestoreUnpublished(t *testing.T, w *world, records []model.ArchivedItem) {
+	t.Helper()
+	ctx := t.Context()
+	_, err := w.db.Packages().Find(ctx, w.loc.Key, records[0].PackageName)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	_, err = w.db.Items().Get(ctx, w.loc.Key, false, records[0].Item.Path)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	for _, record := range records {
+		_, err := w.db.Items().Get(ctx, w.loc.Key, false, record.Item.FullPath())
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		hot, err := w.db.Blobs().Get(ctx, record.ColdBlobSHA256)
+		if err == nil {
+			storekit.Same(t, "unpublished file has no warm reference", int64(0), hot.Refs)
+		} else {
+			storekit.WantErr(t, err, kernel.ErrNotFound)
+		}
+		_ = storekit.Get[model.ArchivedItem](t)(w.db.ArchivedItems().Item(ctx, record.ID))
+		cold := storekit.Get[blob.Blob](t)(w.db.ColdBlobs().Get(ctx, record.ColdBlobSHA256))
+		storekit.Same(t, "failed restore preserved cold reference", int64(1), cold.Refs)
+	}
+}
+
+func assertArchiveRestoreRetry(
+	t *testing.T, w *world, archived blob.Store, unit artapi.ArchiveRestoreUnit,
+	records []model.ArchivedItem, checks artapi.ArchiveRestoreChecks,
+) {
+	t.Helper()
+	ctx := t.Context()
+	storekit.Must(t, NewArchiveRestorer(w.db, w.svc, archived, nil).RestoreArchiveUnit(ctx, unit, checks))
+	pkg := storekit.Get[model.Package](t)(w.db.Packages().Find(ctx, w.loc.Key, records[0].PackageName))
+	version := storekit.Get[model.PackageVersion](t)(w.db.Packages().Version(ctx, pkg.ID, records[0].PackageVersion))
+	members := make([]int64, 0, len(records))
+	for _, record := range records {
+		got := storekit.Get[model.Item](t)(w.db.Items().Get(ctx, w.loc.Key, false, record.Item.FullPath()))
+		members = append(members, got.ID)
+		rc, _, err := w.svc.Blobs.Open(ctx, got.Actual.SHA256)
+		storekit.Must(t, err)
+		raw := storekit.Get[[]byte](t)(io.ReadAll(rc))
+		storekit.Must(t, rc.Close())
+		storekit.Same(t, "retry restored the original bytes", record.Item.Name, string(raw))
+	}
+	storekit.Same(t, "retry published all package files", members, storekit.Get[[]int64](t)(w.db.Packages().Files(ctx, version.ID)))
 }
 
 func restoreAdmin(ctx context.Context) (context.Context, error) {
