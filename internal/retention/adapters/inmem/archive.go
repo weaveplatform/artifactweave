@@ -126,6 +126,8 @@ func (a archiveStore) UpdateExecution(ctx context.Context, e model.ArchiveExecut
 func (a archiveStore) Executions(
 	ctx context.Context, f port.ExecutionFilter, p kernel.Page,
 ) ([]model.ArchiveExecution, string, error) {
+	// Match the persisted time precision used by the SQL execution filters.
+	from, to := kernel.Normalise(f.StartedFrom), kernel.Normalise(f.StartedTo)
 	var (
 		out  []model.ArchiveExecution
 		next string
@@ -138,8 +140,8 @@ func (a archiveStore) Executions(
 				(f.ProjectKey == nil || v.ProjectKey == *f.ProjectKey) &&
 				(f.PolicyGeneration == nil || v.PolicyGeneration == *f.PolicyGeneration) &&
 				(f.Kind == "" || v.Kind == f.Kind) && (!f.ActiveOnly || v.State.Active()) &&
-				(f.StartedFrom.IsZero() || !v.Started.IsZero() && !v.Started.Before(f.StartedFrom)) &&
-				(f.StartedTo.IsZero() || !v.Started.IsZero() && !v.Started.After(f.StartedTo))
+				(from.IsZero() || !v.Started.IsZero() && !v.Started.Before(from)) &&
+				(to.IsZero() || !v.Started.IsZero() && !v.Started.After(to))
 		}, func(x, y model.ArchiveExecution) int { return cmp.Compare(y.ID, x.ID) },
 			p,
 			true,
