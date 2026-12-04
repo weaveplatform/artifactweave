@@ -3,6 +3,7 @@ package maven_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,11 +17,13 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/maven"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -689,5 +692,126 @@ func TestUnitPluginMetadataOnEveryWrite(t *testing.T) {
 		"<name>Foo Two</name>",
 	) {
 		t.Errorf("after the redeploy:\n%s", body)
+	}
+}
+
+func TestUnitArchiveSnapshotRefreshesMavenMetadata(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		wholeVersion bool
+	}{
+		{name: "single POM queues surviving metadata"},
+		{name: "whole version withdraws the index", wholeVersion: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := inmem.New()
+			w := newMetaWorldOn(t, db, nil)
+			const (
+				pkg      = "com.acme:app"
+				version  = "1.0-SNAPSHOT"
+				prefix   = "com/acme/app/1.0-SNAPSHOT/app-1.0-20261017.090000-"
+				catalog  = "com/acme/app/maven-metadata.xml"
+				metadata = "com/acme/app/1.0-SNAPSHOT/maven-metadata.xml"
+			)
+			for _, build := range []struct{ path, name string }{
+				{prefix + "1.pom", "First build"},
+				{prefix + "2.pom", "Second build"},
+			} {
+				w.deploy(build.path, nil, pomXML("com.acme", "app", version, "<name>"+build.name+"</name>"))
+			}
+			if body, _, ok := w.get(metadata); !ok || !strings.Contains(body, "<buildNumber>2</buildNumber>") {
+				t.Fatalf("expected metadata for build 2, got %q", body)
+			}
+			older := w.item(prefix + "1.pom")
+			newer := w.item(prefix + "2.pom")
+			index := db.Packages()
+			p, err := index.Find(w.ctx, w.c.Key, pkg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			readPOMName := func() string {
+				t.Helper()
+				pv, err := index.Version(w.ctx, p.ID, version)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var meta struct {
+					Name string `json:"name"`
+				}
+				if err := json.Unmarshal(pv.Metadata, &meta); err != nil {
+					t.Fatal(err)
+				}
+				return meta.Name
+			}
+			if got := readPOMName(); got != "Second build" {
+				t.Fatalf("initial snapshot metadata names %q", got)
+			}
+			req := artapi.ArchiveRequest{Repository: w.c.Key, Namespace: "namespace", PolicyKey: "policy", ExecutionID: 1}
+			wantFiles := int64(1)
+			if tc.wholeVersion {
+				pv, err := index.Version(w.ctx, p.ID, version)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ref := artapi.IndexVersion{ID: pv.ID, Version: version, Package: artapi.IndexPackage{
+					ID: p.ID, Name: pkg, Repository: artapi.IndexRepository{Key: w.c.Key, Class: w.c.Class, PackageType: w.c.PackageType},
+				}}
+				selected, err := index.(port.PackageIndexPages).IndexVersion(w.ctx, ref, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Version = &selected
+				wantFiles = 2
+			} else {
+				req.Item = &artapi.ArchiveItemRef{ID: newer.ID, Path: newer.FullPath(), SHA256: newer.Actual.SHA256, Updated: newer.Updated}
+			}
+			cold, err := fs.New(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := item.NewArchiveMover(db, w.items, cold, nil).Move(w.ctx, req, true, artapi.ArchiveChecks{
+				Authorize: func(context.Context) error { return nil },
+				Record:    func(context.Context, artapi.ArchiveResult) error { return nil },
+			})
+			if err != nil || result.Files != wantFiles || result.Skipped {
+				t.Fatalf("archive = %+v, %v, want %d files", result, err, wantFiles)
+			}
+			queued := w.queued()
+			if queued[maven.KindMetadata] != 1 {
+				t.Fatalf("archive should queue Maven catalog work, got %v", queued)
+			}
+			if tc.wholeVersion {
+				if queued[format.KindArchiveReindex] != 0 {
+					t.Fatalf("whole version queued a reindex: %v", queued)
+				}
+				if _, err := index.Version(w.ctx, p.ID, version); !errors.Is(err, kernel.ErrNotFound) {
+					t.Fatalf("whole version remains indexed: %v", err)
+				}
+				for _, path := range []string{catalog, metadata} {
+					if _, _, ok := w.get(path); ok {
+						t.Fatalf("removed version kept catalog %s", path)
+					}
+				}
+				return
+			}
+			if queued[format.KindArchiveReindex] != 1 {
+				t.Fatalf("archiving the latest POM should queue one reindex, got %v", queued)
+			}
+			if got := readPOMName(); got != "Second build" {
+				t.Fatalf("archive publication refreshed the indexed POM before the worker: %q", got)
+			}
+			if err := w.q.EnsureFresh(w.ctx, format.KindArchiveReindex, w.c.Key); err != nil {
+				t.Fatal(err)
+			}
+			if got := readPOMName(); got != "First build" {
+				t.Fatalf("rebuilt snapshot metadata names %q, want the surviving POM", got)
+			}
+			if body, _, ok := w.get(metadata); !ok || !strings.Contains(body, "<buildNumber>1</buildNumber>") {
+				t.Fatalf("expected metadata for surviving build 1, got %q", body)
+			}
+			if _, err := db.Items().GetByID(w.ctx, older.ID); err != nil {
+				t.Fatalf("surviving POM did not stay hot: %v", err)
+			}
+		})
 	}
 }
