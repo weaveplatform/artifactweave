@@ -44,7 +44,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P12 Descriptor export, system configuration, LDAP | Done (2026-11-23) | XML export, base URL/reverse proxy/nginx, temporary loggers, baseline security and global hiding, GC/trash can, global quota, backups/mail/system message, LDAP connections/bind/group synchronization, NTLM and redirected proxy credentials and the seven provider resources are merged (#1825 to #1837, #1848, #1902, #1903). #1838 qualified merged main `b910ea869b65`: the no-input [full workflow 45277781762](https://github.com/weaveplatform/artifactweave/actions/runs/45277781762) passed at 95.2% total coverage and literal `make gate` passed at 95.1%, two load timeouts rerun once. #1905 (#1912) then made the XML `security` element follow 7.161.26's `SecurityType`, so the deprecated `artifactory_ldap_group_setting` no longer reads back, as on 7.x from 7.57.1; `artifactory_ldap_group_setting_v2` remains qualified. Epic closure is the maintainer's; #1908, #1873 and #1901 are open follow-ups; P36 owns XML POST and backup execution |
 | P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow on `5c596519`; the passing literal `make gate` for P13 is the [P14 record](#p14-qualification-record)'s on `689f7bd1`, which contains all of P13; epic closure is the maintainer's |
 | P14 Platform federation and topology | Qualified on merged main | Every AFED, TOPO and QUA task is merged ([#1999](https://github.com/weaveplatform/artifactweave/issues/1999)): Access Federation of users, groups, permissions, tokens, projects and environments on the `access` stream with its seven target operations; pfed followers and federations; Grid JPDs, topology and monitoring; and topology-linked federated repositories. The [P14 qualification record](#p14-qualification-record) holds the final full workflow and literal `make gate` on `689f7bd1`; epic closure is the maintainer's |
-| P15 Release bundles v1 and Distribution | Planned | Tasks KEY-01–04, RB-01–09, DIST-01–08, RET-01–02 and QUA-01–02; backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
+| P15 Release bundles v1 and Distribution | Implemented | [Qualification record](#p15-qualification-record) and backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
 | P16 Cold storage archive and retention | Not started | |
 | P17 Workers | Not started | **M4** |
 | P18 Hardening and release | Not started | Release-wide hardening and acceptance; published early releases do not complete this phase |
@@ -1659,6 +1659,135 @@ Qualification:
 - Bundle retention removes expired versions and honours keep marks.
 - `artifactory_distribution_public_key` and `artifactory_federated_releasebundles_repository` apply, plan clean and destroy.
 - The 16 retained Distribution operations answer 501 in the Distribution envelope with their receiving phases.
+
+### P15 qualification record
+
+P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
+`47f738444` (2026-12-01), as [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) records.
+
+| Task | Merged PR | Commit | Executable evidence |
+|---|---|---|---|
+| KEY-01 ([#2080](https://github.com/weaveplatform/artifactweave/issues/2080)) | [#2105](https://github.com/weaveplatform/artifactweave/pull/2105) | `f0f8f00751bf` | `TestUnitTrustedKeys`, `TestAccTrustedKeyEnsureRaceInsideTransaction`, and Terraform `distribution-keys` |
+| KEY-02 ([#2085](https://github.com/weaveplatform/artifactweave/issues/2085)) | [#2117](https://github.com/weaveplatform/artifactweave/pull/2117) | `38ca5cb7bb30` | `TestUnitBundleKeysLeaveTokenKeys` and the Access store contract |
+| KEY-03 ([#2087](https://github.com/weaveplatform/artifactweave/issues/2087)) | [#2123](https://github.com/weaveplatform/artifactweave/pull/2123) | `c8c920102768` | `TestUnitCanonicalManifest` and releases signing/key HTTP tests |
+| KEY-04 ([#2096](https://github.com/weaveplatform/artifactweave/issues/2096)) | [#2128](https://github.com/weaveplatform/artifactweave/pull/2128) | `8d7238235e8d` | `TestAccDistributionKeyPropagationSQLite` and `TestAccDistributionKeyPropagationPostgres` |
+| RB-01 ([#2081](https://github.com/weaveplatform/artifactweave/issues/2081)) | [#2106](https://github.com/weaveplatform/artifactweave/pull/2106) | `f810341f5b63` | `TestUnitDistributionSystemOperations` and the generated route status matrix |
+| RB-02 ([#2082](https://github.com/weaveplatform/artifactweave/issues/2082)) | [#2109](https://github.com/weaveplatform/artifactweave/pull/2109) | `e3db0350c5f8` | `TestUnitReleaseBundleResolvesAsCaller` |
+| RB-03 ([#2086](https://github.com/weaveplatform/artifactweave/issues/2086)) | [#2116](https://github.com/weaveplatform/artifactweave/pull/2116) | `83278fb3977a` | `TestUnitReleaseBundleVersions` and `TestUnitReleaseBundleListsPage` |
+| RB-04 ([#2083](https://github.com/weaveplatform/artifactweave/issues/2083)) | [#2112](https://github.com/weaveplatform/artifactweave/pull/2112) | `66e3410e5157` | `TestAccBundleItemsFederatedSQLite` and `TestAccBundleItemsFederatedPostgres`; federated releasebundles Terraform resource |
+| RB-05 ([#2088](https://github.com/weaveplatform/artifactweave/issues/2088)) | [#2126](https://github.com/weaveplatform/artifactweave/pull/2126) | `ebdb47e5b7e6` | `TestAccReleaseBundleSigningOverStores` |
+| RB-06 ([#2089](https://github.com/weaveplatform/artifactweave/issues/2089)) | [#2125](https://github.com/weaveplatform/artifactweave/pull/2125) | `1c74f40fed55` | `TestUnitReleaseBundleView` and `TestUnitReleaseBundleViewDeleteKept` |
+| RB-07 ([#2098](https://github.com/weaveplatform/artifactweave/issues/2098)) | [#2152](https://github.com/weaveplatform/artifactweave/pull/2152) | `8792c107b241` | `TestAccReleaseBundleExportImportOverStores` |
+| RB-08 ([#2090](https://github.com/weaveplatform/artifactweave/issues/2090)) | [#2141](https://github.com/weaveplatform/artifactweave/pull/2141) | `8de3be516bda` | `TestAccReleaseBundleAQL` and the AQL store contract |
+| RB-09 ([#2091](https://github.com/weaveplatform/artifactweave/issues/2091)) | [#2118](https://github.com/weaveplatform/artifactweave/pull/2118) | `76ae6911d6c1` | `TestUnitDistributionSecurity` |
+| DIST-01 ([#2084](https://github.com/weaveplatform/artifactweave/issues/2084)) | [#2108](https://github.com/weaveplatform/artifactweave/pull/2108) | `e318fe193a53` | `TestAccDistributionPairingSQLite` and `TestAccDistributionPairingPostgres` |
+| DIST-02 ([#2094](https://github.com/weaveplatform/artifactweave/issues/2094)) | [#2119](https://github.com/weaveplatform/artifactweave/pull/2119) | `b2fb94bacf7b` | `TestAccDistributionEdgeRestrictionsSQLite` and `TestAccDistributionEdgeRestrictionsPostgres` |
+| DIST-03 ([#2095](https://github.com/weaveplatform/artifactweave/issues/2095)) | [#2127](https://github.com/weaveplatform/artifactweave/pull/2127) | `bc251e2e8943` | `TestAccReceiveDistributedBundle` and the releases receiver contract |
+| DIST-04 ([#2097](https://github.com/weaveplatform/artifactweave/issues/2097)) | [#2135](https://github.com/weaveplatform/artifactweave/pull/2135) | `89f7c2827bec` | `TestAccDistributionStreamSQLite` and `TestAccDistributionStreamPostgres` |
+| DIST-05 ([#2099](https://github.com/weaveplatform/artifactweave/issues/2099)) | [#2143](https://github.com/weaveplatform/artifactweave/pull/2143) | `761dfaaee2a9` | `TestAccDistributionDistributeSQLite` and `TestAccDistributionDistributePostgres` |
+| DIST-06 ([#2100](https://github.com/weaveplatform/artifactweave/issues/2100)) | [#2151](https://github.com/weaveplatform/artifactweave/pull/2151) | `45ee0e6ba412` | `TestAccDistributionRemoteDeleteSQLite` and `TestAccDistributionRemoteDeletePostgres` |
+| DIST-07 ([#2101](https://github.com/weaveplatform/artifactweave/issues/2101)) | [#2155](https://github.com/weaveplatform/artifactweave/pull/2155) | `e290c1b5ba33` | `TestAccDistributionMaintenanceSQLite` and `TestAccDistributionMaintenancePostgres` |
+| DIST-08 ([#2102](https://github.com/weaveplatform/artifactweave/issues/2102)) | [#2159](https://github.com/weaveplatform/artifactweave/pull/2159) | `b88651b8e060` | Release event unit and store contracts and the source/edge event sequence in the peer distribution and delete scenarios |
+| RET-01 ([#2092](https://github.com/weaveplatform/artifactweave/issues/2092)) | [#2124](https://github.com/weaveplatform/artifactweave/pull/2124) | `ef7867e0ce46` | `TestUnitBundleRetentionScheduledByRuntime` and the bundle retention status matrix |
+| RET-02 ([#2093](https://github.com/weaveplatform/artifactweave/issues/2093)) | [#2145](https://github.com/weaveplatform/artifactweave/pull/2145) | `d83e29aa3a2c` | Archive refusal status matrix and DV-213. P16 receives the archived effect through #2146 |
+| QUA-01 ([#2103](https://github.com/weaveplatform/artifactweave/issues/2103)) | [#2171](https://github.com/weaveplatform/artifactweave/pull/2171) | `f22136c420a7` | `TestAccReleaseBundleDistributionSQLite` and `TestAccReleaseBundleDistributionPostgres` |
+| QUA-02 ([#2104](https://github.com/weaveplatform/artifactweave/issues/2104)) | This qualification record | Commit containing this record | Merged-main full workflow and literal local `make gate` |
+
+| Defect | Fix PR | Commit | Kind |
+|---|---|---|---|
+| [#2107](https://github.com/weaveplatform/artifactweave/issues/2107), public-key provider import and drift | [#2105](https://github.com/weaveplatform/artifactweave/pull/2105) | `f0f8f00751bf` | Client workaround for tabbed armour. The Terraform provider follow-up stays open |
+| [#2110](https://github.com/weaveplatform/artifactweave/issues/2110), sbt client download | [#2113](https://github.com/weaveplatform/artifactweave/pull/2113) | `bba7af6773d4` | CI |
+| [#2111](https://github.com/weaveplatform/artifactweave/issues/2111), local JPD site and location | [#2114](https://github.com/weaveplatform/artifactweave/pull/2114) | `0663a81a62ba` | Product |
+| [#2120](https://github.com/weaveplatform/artifactweave/issues/2120), Access Federation broadcast during full sync | [#2121](https://github.com/weaveplatform/artifactweave/pull/2121) | `2198922f24b8` | Product |
+| [#2122](https://github.com/weaveplatform/artifactweave/issues/2122), sender resumes past a stale cursor | [#2150](https://github.com/weaveplatform/artifactweave/pull/2150) | `26d249baa56e` | Product |
+| [#2129](https://github.com/weaveplatform/artifactweave/issues/2129), Distribution delete leaves stored bundle files | [#2131](https://github.com/weaveplatform/artifactweave/pull/2131) | `ff7e4562fb18` | Product |
+| [#2130](https://github.com/weaveplatform/artifactweave/issues/2130), concurrent PostgreSQL trusted-key ensure | [#2138](https://github.com/weaveplatform/artifactweave/pull/2138) | `d1b8a516b899` | Product |
+| [#2136](https://github.com/weaveplatform/artifactweave/issues/2136), edge staging and holds outlive a lost job | [#2162](https://github.com/weaveplatform/artifactweave/pull/2162) | `65e51a25fc94` | Product |
+| [#2137](https://github.com/weaveplatform/artifactweave/issues/2137), forgotten streams leave applied records | [#2147](https://github.com/weaveplatform/artifactweave/pull/2147) | `07e14cfb791a` | Product |
+| [#2139](https://github.com/weaveplatform/artifactweave/issues/2139), unbounded sbt bootstrap | [#2140](https://github.com/weaveplatform/artifactweave/pull/2140) | `c346091bc94f` | CI |
+| [#2142](https://github.com/weaveplatform/artifactweave/issues/2142), AQL build paths to release artifacts | [#2166](https://github.com/weaveplatform/artifactweave/pull/2166) | `e008bf990cc2` | Product |
+| [#2144](https://github.com/weaveplatform/artifactweave/issues/2144), abort leaves unsent job entries | [#2147](https://github.com/weaveplatform/artifactweave/pull/2147) | `07e14cfb791a` | Product |
+| [#2148](https://github.com/weaveplatform/artifactweave/issues/2148), unpaired federation members block stream pruning | [#2150](https://github.com/weaveplatform/artifactweave/pull/2150) | `26d249baa56e` | Product |
+| [#2153](https://github.com/weaveplatform/artifactweave/issues/2153), Xet HEAD and GET timestamps disagree | [#2167](https://github.com/weaveplatform/artifactweave/pull/2167) | `f3330d0a9569` | Product |
+| [#2156](https://github.com/weaveplatform/artifactweave/issues/2156), version deletes leave exports | [#2158](https://github.com/weaveplatform/artifactweave/pull/2158) | `3d25bbf42690` | Product. Cold-tier reads remain P16 |
+| [#2157](https://github.com/weaveplatform/artifactweave/issues/2157), v1 rule precedence | [#2162](https://github.com/weaveplatform/artifactweave/pull/2162) | `65e51a25fc94` | Product |
+| [#2161](https://github.com/weaveplatform/artifactweave/issues/2161), authenticated peer readiness triggers test lockout | [#2168](https://github.com/weaveplatform/artifactweave/pull/2168) | `24f50010f5e9` | Test |
+| [#2163](https://github.com/weaveplatform/artifactweave/issues/2163), forgotten Distribution job status retries | [#2170](https://github.com/weaveplatform/artifactweave/pull/2170) | `4e18ff7506c2` | Product |
+| [#2164](https://github.com/weaveplatform/artifactweave/issues/2164), pruned blob retries and lost source status | [#2165](https://github.com/weaveplatform/artifactweave/pull/2165) | `d8f2a2905dc1` | Product |
+| [#2172](https://github.com/weaveplatform/artifactweave/issues/2172), hosted multi-instance peers suite deadline | [#2173](https://github.com/weaveplatform/artifactweave/pull/2173) | `8b0763bc6237` | CI |
+
+| Exit criterion | Qualification evidence |
+|---|---|
+| 1. Create, update, and sign with `jf ds` | `jf_creates_updates_and_signs_a_bundle` |
+| 2. Distribute to a rule-selected edge and reject a changed manifest | `jf_distributes_to_an_edge_chosen_by_rules` and `manifest_altered_in_transit_fails_on_the_edge` |
+| 3. Delete the bundle on the edge and the source | `jf_deletes_the_bundle_from_edge_and_source` |
+| 4. Apply edge repository and upload restrictions | `edge_refuses_writes_outside_edge_uploads` |
+| 5. Retain newest versions and respect keep marks | `retention_removes_expired_versions_and_honours_keep_marks` |
+| 6. Apply, plan clean, and destroy both provider resources | Terraform job and inventories for `artifactory_distribution_public_key` and `artifactory_federated_releasebundles_repository` |
+| 7. Retain 16 Distribution operations with their 501 envelope | `retained_operations_answer_501_in_the_distribution_envelope` and `TestAccAPIReliabilityLedger` |
+
+| Epic | Acceptance evidence |
+|---|---|
+| [Signing and trusted keys #2075](https://github.com/weaveplatform/artifactweave/issues/2075) | KEY-01–04 above cover both key upload forms, propagation, trusted-key Terraform import, separate token and bundle defaults, passphrase precedence and response secrecy. RB-05 and DIST-03 verify signing and edge verification. |
+| [Release bundles v1 #2076](https://github.com/weaveplatform/artifactweave/issues/2076) | Criteria 1 and 6 cover native bundle commands and the federated repository resource. RB-02–05 cover caller permissions, immutability, retained stored copies and repository write restrictions. The API ledger records every served and retained operation. |
+| [Distribution to edges #2077](https://github.com/weaveplatform/artifactweave/issues/2077) | Criteria 2–4 cover rule selection, verification failure, deletion and edge restrictions. DIST-01 and DIST-04 cover pairing version and role, partition recovery, blob reuse and abort. DIST-08 covers transactional event producers. |
+| [Retention and the archive flag #2078](https://github.com/weaveplatform/artifactweave/issues/2078) | Criterion 5 and RET-01 cover count and age rules, keep marks, disabled responses, authorization, and audit. RET-02 records the archive flag as DV-213 and assigns its effect to P16. |
+| [P15 qualification #2079](https://github.com/weaveplatform/artifactweave/issues/2079) | The criteria table, 16-operation ledger, full coverage gate, task table and #216 capture entries form the qualification evidence. |
+
+P16 owns bundle-delete archiving (DV-213, #2146). P19 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)) owns live 7.x
+confirmation, including the three bundle view paths noted by the 7.146.7
+release notes. P19a owns receiver-observed webhook delivery. P24 owns
+Distribution v2 and Lifecycle. P26 owns the scan trigger. P18 and P38 own
+support bundles and metrics. P37 owns vendor Edge interoperability, and P40
+owns estate and bridge integration.
+
+The QUA-01 PR head `9fa28d0d5` passed all seven subtests on SQLite and
+PostgreSQL in [peers job 144863621521](https://github.com/weaveplatform/artifactweave/actions/runs/47279679775/job/144863621521).
+[Terraform job 144863621734](https://github.com/weaveplatform/artifactweave/actions/runs/47279679775/job/144863621734)
+passed the 36-resource federated repository scenario and the P15 public-key
+scenario, including apply, an empty plan, and destroy. The PR merged at 07:37 UTC
+and its [Quality gate](https://github.com/weaveplatform/artifactweave/actions/runs/47279679775/job/144899239455)
+reported success at 07:40 UTC.
+
+**Final qualification.** The merged-main commit
+[`56fedda65`](https://github.com/weaveplatform/artifactweave/commit/56fedda65ddcef307fbc6bebaa8dbaf9f8e87565)
+contains every implementation task and fix above. The [no-input full workflow
+47290835513](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513)
+and the local `make gate` ran on that commit.
+
+- [Terraform job 144899514907](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144899514907)
+  passed. The federated inventory passed both revisions for all 36 resources
+  across three members and verified cleanup on every member. The public-key
+  scenario applied two keys, imported the plain key by alias, planned clean,
+  and destroyed both.
+- [Multi-instance peers job 144899514916](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144899514916)
+  passed 93 top-level acceptance tests in 1131.686s with zero skips. All seven
+  P15 subtests passed on both SQLite and PostgreSQL.
+- [Linux native clients job 144899514974](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144899514974)
+  passed its feature suite in 1482.711s and reported 13 named client
+  regression passes across SwiftPM, Hugging Face, VCS, Bazel and Terraform.
+- The hosted workflow passed on attempt 1 with 21 successful jobs.
+  [Quality gate 144921993246](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144921993246)
+  and [coverage job 144921532439](https://github.com/weaveplatform/artifactweave/actions/runs/47290835513/job/144921532439)
+  passed with 95.1% total coverage (127105/133634) and the 90% per-package
+  floor satisfied. Documentation checks (144899517041) and affected-package
+  coverage (144921535689) were the two expected skips for a full dispatch.
+- Local result pending. The native run started 2026-12-04 at 08:23 UTC
+  with 35 GiB free, Go 1.27.4, `GOWORK=off`, and a private Go build cache.
+
+Earlier CI runs explain the fixes recorded above. The peers job in
+[run 47277248022](https://github.com/weaveplatform/artifactweave/actions/runs/47277248022/job/144854724148)
+hit its 20-minute suite deadline while the SQLite snapshot recovery test was
+still running. The rebased readiness change passed the
+[same job](https://github.com/weaveplatform/artifactweave/actions/runs/47281245816/job/144869130742).
+The [first deadline-change run](https://github.com/weaveplatform/artifactweave/actions/runs/47281443273)
+caught a stale workflow fingerprint. Regenerating the client recipes lock
+allowed the [peers suite](https://github.com/weaveplatform/artifactweave/actions/runs/47282039387/job/144871229822)
+to pass with the new budget.
+The first local gate reached package acceptance and failed
+`TestAccDirectoryTLS`: the fixture certificate was for `localhost`, while
+the Linux container used `host.docker.internal` for Docker-published ports.
+The native macOS run uses the fixture's bound localhost ports.
 
 ## P16: Cold storage archive and retention
 

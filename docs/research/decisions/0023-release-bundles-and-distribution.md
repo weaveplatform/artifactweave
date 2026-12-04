@@ -5,11 +5,12 @@ and jfrog-client-go at the commit `jf` 2.131.0 pins (`45c51cfca4f7`)
 
 Status: Accepted (2026-12-01)
 
-Implementation status (2026-12-01): **planned P15; backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074)**, tasks
-KEY-01–04, RB-01–09, DIST-01–08, RET-01–02 and QUA-01–02 in the
-[plan](../../implementation/plan.md#p15-release-bundles-v1-and-distribution).
-The decision below describes intended behavior; generated API stubs and storage models
-do not implement it.
+Implementation status (2026-12-04): **Implemented in P15**. The
+[P15 qualification record](../../implementation/plan.md#p15-qualification-record)
+links the [backlog](https://github.com/weaveplatform/artifactweave/issues/2074),
+merge commits, and executable evidence. RET-02 records DV-213. A delete with
+`archive=true` answers 400 and leaves the bundle in place. P16 owns the
+[archive effect](https://github.com/weaveplatform/artifactweave/issues/2146).
 P24 owns Lifecycle/RBv2 distribution; P26 the scan trigger; P37 vendor Edge
 interoperability; P40 external estate/bridge integration. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -46,9 +47,9 @@ documents none of the three, so all three stay out of P15 **[I]** and P19 captur
 
 The specification holds 78 operations for this decision: 61 under `/distribution`, 14
 under `/artifactory` (six under `/api/release`, eight under `/api/v1/bundle/retention`)
-and the three trusted-key operations under `/artifactory/api/security/keys/trusted`. All
-78 are generated 501s today. P15 serves 62 of them and 16 keep their 501 with a receiving
-phase ([retained operations](#retained-operations)).
+and the three trusted-key operations under `/artifactory/api/security/keys/trusted`. P15
+implements 62 operations. The other 16 return 501 in the Distribution envelope,
+and the [retained operations](#retained-operations) list their receiving phases.
 
 ## Decision
 
