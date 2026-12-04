@@ -54,7 +54,8 @@
 //     shares it. pkg/containertest owns its digest pin and checked pull,
 //     trying Docker Hub and then the byte-identical mirror.gcr.io source.
 //     PostgreSQL releases cannot change behaviour under the suites; a bump
-//     is deliberate.
+//     is deliberate. The managed server allows 256 connections for the
+//     scratch schemas and pools used by parallel tests.
 //   - Unless ARTIFACTWEAVE_TEST_POSTGRES_DSN names a server, PostgresDSN skips
 //     the calling test in a -short run and where no Docker engine that runs
 //     Linux containers answers, so the suites run everywhere and their

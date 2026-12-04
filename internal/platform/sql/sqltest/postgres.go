@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
@@ -48,6 +49,9 @@ func PostgresDSN(t *testing.T) string {
 			tcpostgres.WithDatabase("artifactweave"),
 			tcpostgres.WithUsername("aw"),
 			tcpostgres.WithPassword("aw"),
+			// Federation scenarios share this server across parallel tests, each
+			// with scratch schemas and multiple application connection pools.
+			testcontainers.WithCmdArgs("-c", "max_connections=256"),
 			tcpostgres.BasicWaitStrategies(),
 		)
 		if err != nil {
