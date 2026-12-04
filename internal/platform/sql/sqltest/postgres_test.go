@@ -47,14 +47,18 @@ func TestAccPostgresDSN(t *testing.T) {
 	if again := sqltest.PostgresDSN(t); again != dsn {
 		t.Fatalf("a second call returned %q; want the shared server %q", again, dsn)
 	}
-	if err := openPostgres(t, dsn).PingContext(t.Context()); err != nil {
+	db := openPostgres(t, dsn)
+	if err := db.PingContext(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if os.Getenv("ARTIFACTWEAVE_TEST_POSTGRES_DSN") == "" {
 		var database, user string
-		err := openPostgres(t, dsn).QueryRowContext(t.Context(), "SELECT current_database(), current_user").Scan(&database, &user)
-		if err != nil || database != "artifactweave" || user != "aw" {
-			t.Fatalf("shared server database/user = %q/%q (%v), want artifactweave/aw", database, user, err)
+		const query = "SELECT current_database(), current_user, current_setting('max_connections')::integer"
+		var maxConnections int
+		err := db.QueryRowContext(t.Context(), query).Scan(&database, &user, &maxConnections)
+		if err != nil || database != "artifactweave" || user != "aw" || maxConnections != 256 {
+			t.Fatalf("shared server database/user/connections = %q/%q/%d (%v), want artifactweave/aw/256",
+				database, user, maxConnections, err)
 		}
 	}
 }
