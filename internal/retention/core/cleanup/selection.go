@@ -10,6 +10,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/selection"
 )
 
 // SelectionSnapshot records the rule and clock used to explain a selection.
@@ -146,7 +147,7 @@ func (s *Selection) Repositories(ctx context.Context, page kernel.Page) ([]artif
 
 func (s *Selection) repository(ctx context.Context, ref artifactsapi.IndexRepository) error {
 	c := s.snapshot.Policy.Criteria
-	if !matchesSelection(compileSelectionPatterns(c.Repos), ref.Key) || matchesSelection(compileSelectionPatterns(c.ExcludedRepos), ref.Key) {
+	if !selection.Matches(selection.CompilePatterns(c.Repos), ref.Key) || selection.Matches(selection.CompilePatterns(c.ExcludedRepos), ref.Key) {
 		return kernel.ErrForbidden
 	}
 	q := s.repositoryQuery()
@@ -167,7 +168,7 @@ func (s *Selection) repository(ctx context.Context, ref artifactsapi.IndexReposi
 }
 
 func (s *Selection) packageAllowed(ref artifactsapi.IndexPackage) bool {
-	return matchesSelection(s.criteria.packages, ref.Name) && !slices.Contains(s.snapshot.Policy.Criteria.ExcludedPackages, ref.Name)
+	return selection.Matches(s.criteria.packages, ref.Name) && !slices.Contains(s.snapshot.Policy.Criteria.ExcludedPackages, ref.Name)
 }
 
 // Packages preserves the index's continuation when a bounded page contains

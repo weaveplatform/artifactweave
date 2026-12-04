@@ -189,6 +189,8 @@ var generatedRoutes = map[string]bool{
 	"PUT /artifactory/api/federation/prioritization/{repoKey}":                          true,
 	"PUT /artifactory/api/federation/propagateCreatedTime":                              true,
 	"GET /artifactory/api/cleanup/packages/policies":                                    true,
+	"POST " + archiveConvertRoute:                                                       true,
+	"POST " + archivePreviewRoute:                                                       true,
 	"POST /artifactory/api/cleanup/packages/policies/{policyKey}":                       true,
 	"GET /artifactory/api/cleanup/packages/policies/{policyKey}":                        true,
 	"PUT /artifactory/api/cleanup/packages/policies/{policyKey}":                        true,

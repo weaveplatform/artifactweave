@@ -44,6 +44,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/smart"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/search"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
@@ -757,6 +758,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			PackageIndex: pkgindex.NewReader(cfg.Store, formats, &itemcore.Service{Store: cfg.Store}),
 			ColdBlobs:    cfg.ColdBlobs,
 			NamespaceID:  cfg.Store.Instance().NamespaceID,
+			ArchiveItems: search.ArchiveItemReader(cfg.Store),
 		}); err == nil {
 			cfg.Retention = m
 		}
@@ -764,12 +766,15 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	archiveOps := retentionhttp.ArchiveAPI{}
 	cleanupOps := retentionhttp.PackagePoliciesAPI{}
 	archivePolicyOps := retentionhttp.ArchivePoliciesAPI{}
+	archivePreviewOps := retentionhttp.ArchivePreviewAPI{}
 	if cfg.Retention != nil {
 		policies := cfg.Retention.Policies()
 		cleanupOps.Policies = &policies
 		archive := cfg.Retention.ArchivePolicies()
 		archivePolicyOps.Policies = &archive
 		archiveOps.NamespaceID = cfg.Retention.NamespaceID
+		selector := cfg.Retention.ArchiveSelection()
+		archivePreviewOps.Selector = &selector
 	}
 	replicationOps := federationhttp.ReplicationAPI{}
 	if cfg.Federation != nil {
@@ -1013,6 +1018,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				PackagePoliciesAPI: &cleanupOps,
 				ArchivePoliciesAPI: &archivePolicyOps,
 				ArchiveAPI:         &archiveOps,
+				ArchivePreviewAPI:  &archivePreviewOps,
 				ReplicationAPI:     &replicationOps,
 				FederatedAPI:       &federatedOps,
 				ReleaseBundlesAPI:  releaseBundleOps,
@@ -1261,6 +1267,7 @@ func newDetailOptions() detailOptions {
 				artifactshttp.KeepsBuildBody,
 				releaseshttp.KeepsSettingsBody,
 				retentionhttp.KeepsArchivePolicyBody,
+				retentionhttp.KeepsArchivePreviewBody,
 				idempotency.Keyed,
 			},
 			access.RawBody...,
@@ -1614,6 +1621,7 @@ type artifactoryServer struct {
 	*retentionhttp.PackagePoliciesAPI
 	*retentionhttp.ArchivePoliciesAPI
 	*retentionhttp.ArchiveAPI
+	*retentionhttp.ArchivePreviewAPI
 	*federationhttp.ReplicationAPI
 	*federationhttp.FederatedAPI
 	*releaseshttp.ReleaseBundlesAPI

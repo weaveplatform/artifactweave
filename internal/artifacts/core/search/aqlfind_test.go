@@ -11,6 +11,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -374,5 +375,72 @@ func TestUnitReadableHits(t *testing.T) {
 	if got := paths(ReadableHits(d, configs, slices.Clone(hits), accessapi.ActionDelete)); !slices.Equal(got,
 		[]string{"libs/del.txt"}) {
 		t.Errorf("delete %v", got)
+	}
+}
+
+func TestUnitArchiveReaderPreservesFindWindowAndFileScope(t *testing.T) {
+	st := bundleWorld(t)
+	read := ArchiveItemReader(st)
+	got, err := read(t.Context(), artifactsapi.ArchiveItemQuery{
+		AQL: `items.find({"type":"any"}).sort({"$asc":["repo","path","name"]}).offset(1).limit(2)`,
+	})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("query window = %+v, %v; want two stored files", got, err)
+	}
+	if got[0].Repository != "libs" || got[0].Path != "a/two.txt" || got[0].Parent != "a" ||
+		got[0].ID == 0 || got[0].Size != 4 || got[1].Path != "secret/s.txt" {
+		t.Fatalf("unexpected selected files: %+v", got)
+	}
+	// With no window, the four local files are visible. The folder and
+	// remote cache are excluded even when the submitted query says any.
+	all, err := read(t.Context(), artifactsapi.ArchiveItemQuery{AQL: `items.find({"type":"any"})`})
+	if err != nil || len(all) != 4 {
+		t.Fatalf("file scope = %+v, %v", all, err)
+	}
+}
+
+func TestUnitArchiveReaderRejectsQueriesBeforeReadingIndex(t *testing.T) {
+	read := ArchiveItemReader(nil)
+	for _, query := range []string{
+		"items.find(",
+		`builds.find({})`,
+		`items.delete({"repo":"libs"})`,
+		`items.find({"created":{"$before":"100001y"}})`,
+	} {
+		if got, err := read(t.Context(), artifactsapi.ArchiveItemQuery{AQL: query}); got != nil || !errors.Is(err, kernel.ErrInvalid) {
+			t.Errorf("%s: got %+v, %v; want invalid", query, got, err)
+		}
+	}
+}
+
+type archiveFailingScope struct{ Store }
+
+func (s archiveFailingScope) Repos() port.RepoStore {
+	return archiveFailingRepos{s.Store.Repos()}
+}
+
+type archiveFailingRepos struct{ port.RepoStore }
+
+func (archiveFailingRepos) Page(context.Context, port.RepoListing) (port.RepoPage, error) {
+	return port.RepoPage{}, kernel.ErrConflict
+}
+
+func TestUnitArchiveReaderPreservesScopeAndQueryErrors(t *testing.T) {
+	st := bundleWorld(t)
+	for name, tc := range map[string]struct {
+		store      Store
+		want       error
+		underlying error
+	}{
+		"scope_failure":           {archiveFailingScope{st}, kernel.ErrConflict, kernel.ErrConflict},
+		"unsupported_index_query": {blockingStore{Store: st, searchErr: aql.ErrUnsupported}, kernel.ErrInvalid, aql.ErrUnsupported},
+		"index_read_failure":      {blockingStore{Store: st, searchErr: kernel.ErrStore}, kernel.ErrStore, kernel.ErrStore},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := ArchiveItemReader(tc.store)(t.Context(), artifactsapi.ArchiveItemQuery{AQL: "items.find({})"})
+			if got != nil || !errors.Is(err, tc.want) || !errors.Is(err, tc.underlying) {
+				t.Fatalf("archive reader = %+v, %v; want %v wrapping %v", got, err, tc.want, tc.underlying)
+			}
+		})
 	}
 }

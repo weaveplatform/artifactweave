@@ -1,14 +1,13 @@
 package cleanup
 
 import (
-	"math/big"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/selection"
 )
 
 // versionFacts is the bounded index projection used after repository/project
@@ -32,27 +31,10 @@ func newVersionCriteria(c model.CleanupCriteria, now time.Time) versionCriteria 
 	c = kernel.Clone(c)
 	return versionCriteria{
 		criteria: c, now: now,
-		packages:         compileSelectionPatterns(c.IncludedPackages),
-		versions:         compileSelectionPatterns(c.IncludedPackageVersions),
-		excludedVersions: compileSelectionPatterns(c.ExcludedPackageVersions),
+		packages:         selection.CompilePatterns(c.IncludedPackages),
+		versions:         selection.CompilePatterns(c.IncludedPackageVersions),
+		excludedVersions: selection.CompilePatterns(c.ExcludedPackageVersions),
 	}
-}
-
-func compileSelectionPatterns(patterns []string) []*regexp.Regexp {
-	out := make([]*regexp.Regexp, 0, len(patterns))
-	for _, pattern := range patterns {
-		// Package names are opaque ecosystem names, including npm's slash.
-		// These wildcards are not filesystem/Ant path conditions.
-		quoted := regexp.QuoteMeta(pattern)
-		quoted = strings.ReplaceAll(quoted, `\*`, `.*`)
-		quoted = strings.ReplaceAll(quoted, `\?`, `.`)
-		out = append(out, regexp.MustCompile("^(?:"+quoted+")$"))
-	}
-	return out
-}
-
-func matchesSelection(patterns []*regexp.Regexp, value string) bool {
-	return slices.ContainsFunc(patterns, func(pattern *regexp.Regexp) bool { return pattern.MatchString(value) })
 }
 
 func (c versionCriteria) eligible(v versionFacts) bool {
@@ -66,13 +48,13 @@ func (c versionCriteria) identityReason(v versionFacts) Reason {
 	if slices.Contains(c.criteria.ExcludedPackages, v.Package) {
 		return ReasonPackageExcluded
 	}
-	if !matchesSelection(c.packages, v.Package) {
+	if !selection.Matches(c.packages, v.Package) {
 		return ReasonPackageNotIncluded
 	}
-	if matchesSelection(c.excludedVersions, v.Version) {
+	if selection.Matches(c.excludedVersions, v.Version) {
 		return ReasonVersionExcluded
 	}
-	if len(c.versions) > 0 && !matchesSelection(c.versions, v.Version) {
+	if len(c.versions) > 0 && !selection.Matches(c.versions, v.Version) {
 		return ReasonVersionNotIncluded
 	}
 	return ReasonSelected
@@ -92,35 +74,15 @@ func (c versionCriteria) reason(v versionFacts) Reason {
 			return ReasonPropertyNotIncluded
 		}
 	}
-	if !selectionAge(v.Created, c.now, c.criteria.CreatedBeforeInDays, c.criteria.CreatedBeforeInMonths) {
+	if !selection.OldEnough(v.Created, c.now, c.criteria.CreatedBeforeInDays, c.criteria.CreatedBeforeInMonths) {
 		return ReasonCreated
 	}
 	downloaded := v.LastDownloaded
 	if downloaded.IsZero() {
 		downloaded = v.Created
 	}
-	if !selectionAge(downloaded, c.now, c.criteria.LastDownloadedBeforeInDays, c.criteria.LastDownloadedBeforeInMonths) {
+	if !selection.OldEnough(downloaded, c.now, c.criteria.LastDownloadedBeforeInDays, c.criteria.LastDownloadedBeforeInMonths) {
 		return ReasonDownloaded
 	}
 	return ReasonSelected
-}
-
-func selectionAge(at, now time.Time, days, months int) bool {
-	if days == 0 && months == 0 {
-		return true
-	}
-	if at.IsZero() {
-		return false
-	}
-	// Policy counts can exceed time.Duration's range. Comparing whole seconds
-	// before the fractional boundary prevents an enormous age from wrapping
-	// into a recent cutoff and selecting fresh content.
-	required := big.NewInt(int64(days))
-	if days == 0 {
-		required.Mul(big.NewInt(int64(months)), big.NewInt(30))
-	}
-	required.Mul(required, big.NewInt(24*60*60))
-	elapsed := new(big.Int).Sub(big.NewInt(now.Unix()), big.NewInt(at.Unix()))
-	comparison := elapsed.Cmp(required)
-	return comparison > 0 || comparison == 0 && now.Nanosecond() >= at.Nanosecond()
 }

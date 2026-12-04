@@ -338,6 +338,8 @@ design, no source.
 - Shape: request `text/plain` whose body is the form's JSON text; response `application/json` string holding the AQL.
 - Evidence: oracle block (convertsearchcriteriatoaql).
 - Confidence: confirmed for the wire format. `x-unverified` removed from the operation (the form's contents stay unverified on the schema).
+- Implementation: preview matches Ant paths directly. Conversion returns 400 for a valid Ant path that the supported items AQL grammar cannot express exactly. AQL wildcards can cross slashes, while Ant segment wildcards cannot. Form preview and converted AQL both use relative, exclusive age cutoffs. An item last downloaded exactly at the cutoff is excluded.
+- Response evidence: the published conversion description documents validation errors even though its response list omits 400. The local spec lists the cold-storage 400 envelope for conversion and invalid preview models.
 
 ### Worker action table
 
