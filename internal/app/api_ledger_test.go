@@ -201,6 +201,7 @@ func TestAccAPIReliabilityLedger(t *testing.T) {
 		out = append(out, e)
 	}
 	apiReviewCheckComplete(t, out)
+	apiReviewP15Stubs(t, out)
 	slices.SortFunc(
 		out,
 		func(a, b apiReviewOperation) int { return strings.Compare(a.Route, b.Route) },
@@ -233,6 +234,47 @@ func TestAccAPIReliabilityLedger(t *testing.T) {
 		len(out),
 		len(specFiles),
 	)
+}
+
+// apiReviewP15Stubs pins the P15 operation inventory and the receiving
+// phases of the Distribution operations P15 leaves unimplemented.
+func apiReviewP15Stubs(t *testing.T, ops []apiReviewOperation) {
+	t.Helper()
+	retained := make(map[string]string, len(distributionRetained))
+	for _, op := range distributionRetained {
+		retained[op.route] = op.phase
+	}
+	var total, stubbed int
+	for _, op := range ops {
+		_, path, _ := strings.Cut(op.Route, " ")
+		switch {
+		case op.Spec == "distribution.openapi.yaml":
+		case op.Spec == "artifactory.openapi.yaml" && (strings.HasPrefix(path, "/artifactory/api/release/") ||
+			strings.HasPrefix(path, "/artifactory/api/v1/bundle/retention/") ||
+			strings.HasPrefix(path, "/artifactory/api/security/keys/trusted")):
+		default:
+			continue
+		}
+		total++
+		if op.State == "stub: 501" {
+			stubbed++
+		}
+		phase := retained[op.Route]
+		if phase == "" {
+			if op.State == "stub: 501" {
+				t.Errorf("P15 operation %s is still stubbed", op.Route)
+			}
+			continue
+		}
+		if op.State != "stub: 501" || !strings.Contains(op.Contract, phase) ||
+			(phase == "P18" && !strings.Contains(op.Contract, "P38")) {
+			t.Errorf("P15 retained operation %s has state %q and contract %q, want a 501 with its receiving phase",
+				op.Route, op.State, op.Contract)
+		}
+	}
+	if total != 78 || stubbed != 16 {
+		t.Errorf("P15 operation inventory has %d operations and %d stubs, want 78 and 16", total, stubbed)
+	}
 }
 
 // handwrittenStubHandler is the ledger's handler for a route that

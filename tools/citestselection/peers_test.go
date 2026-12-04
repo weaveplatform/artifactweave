@@ -19,6 +19,7 @@ func TestUnitPeersLaneFollowsPeerAndFederationChanges(t *testing.T) {
 	}{
 		{"harness", []change{{status: "M", path: "test/peers/cluster.go"}}, true},
 		{"new scenario", []change{{status: "A", path: "test/peers/pairing_test.go"}}, true},
+		{"P15 qualification scenario", []change{{status: "A", path: "test/peers/release_bundle_qualification_test.go"}}, true},
 		{"federation module", []change{{status: "M", path: "internal/federation/core/stream.go"}}, true},
 		{"federation server suite", []change{{status: "M", path: "test/server/federation/push_test.go"}}, true},
 		{"access module", []change{{status: "M", path: "internal/access/bind_identity_federation.go"}}, true},
