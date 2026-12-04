@@ -137,7 +137,9 @@ func (a archiveStore) Executions(
 				(f.PolicyFamily == "" || v.PolicyFamily == f.PolicyFamily) &&
 				(f.ProjectKey == nil || v.ProjectKey == *f.ProjectKey) &&
 				(f.PolicyGeneration == nil || v.PolicyGeneration == *f.PolicyGeneration) &&
-				(f.Kind == "" || v.Kind == f.Kind) && (!f.ActiveOnly || v.State.Active())
+				(f.Kind == "" || v.Kind == f.Kind) && (!f.ActiveOnly || v.State.Active()) &&
+				(f.StartedFrom.IsZero() || !v.Started.IsZero() && !v.Started.Before(f.StartedFrom)) &&
+				(f.StartedTo.IsZero() || !v.Started.IsZero() && !v.Started.After(f.StartedTo))
 		}, func(x, y model.ArchiveExecution) int { return cmp.Compare(y.ID, x.ID) },
 			p,
 			true,

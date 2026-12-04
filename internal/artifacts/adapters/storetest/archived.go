@@ -14,6 +14,7 @@ import (
 // runArchivedItems covers archived items (decision 0024).
 func runArchivedItems(t *testing.T, newStore Factory) {
 	t.Run("ArchivedItems", func(t *testing.T) { testArchivedItems(t, newStore(t)) })
+	t.Run("ArchiveRestoreLookup", func(t *testing.T) { archiveRestoreLookup(t, newStore(t)) })
 }
 
 // fxArchived builds the archived copy of repoKey/full.
@@ -176,4 +177,34 @@ func testArchivedItems(t *testing.T, s port.Store) {
 	_, err = as.Item(ctx, first.ID)
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 	storekit.WantErr(t, as.DeleteItem(ctx, first.ID), kernel.ErrNotFound)
+}
+
+func archiveRestoreLookup(t *testing.T, s port.Store) {
+	t.Helper()
+	ctx := t.Context()
+	a := s.ArchivedItems()
+	reader := a.(port.ArchivedRestoreReader)
+	item := fxArchived("libs", "pkg/file.bin", 1)
+	first := storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, item))
+	second := item
+	second.Item.Name = "metadata.json"
+	second = storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, second))
+	otherNamespace := item
+	otherNamespace.Namespace = "another"
+	_ = storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, otherNamespace))
+	otherExecution := item
+	otherExecution.ExecutionID++
+	newest := storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, otherExecution))
+	storekit.Same(t, "newest exact file in its namespace", newest,
+		storekit.Get[model.ArchivedItem](t)(reader.RestoreItem(ctx, item.Namespace, item.Item.RepoKey, item.Item.FullPath())))
+	_, err := reader.RestoreItem(ctx, "unknown", item.Item.RepoKey, item.Item.FullPath())
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	key := port.ArchivedVersionKey{
+		Namespace: first.Namespace, RepoKey: first.Item.RepoKey, PackageType: first.PackageType,
+		PackageName: first.PackageName, PackageVersion: first.PackageVersion,
+	}
+	storekit.Same(t, "exact version lifetime in ID order", []model.ArchivedItem{first, second},
+		storekit.Get[[]model.ArchivedItem](t)(reader.RestoreVersion(ctx, key, first.ExecutionID, 3)))
+	storekit.Same(t, "maximum rows enforced by lookup", []model.ArchivedItem{first},
+		storekit.Get[[]model.ArchivedItem](t)(reader.RestoreVersion(ctx, key, first.ExecutionID, 1)))
 }
