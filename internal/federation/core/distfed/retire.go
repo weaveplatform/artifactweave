@@ -90,8 +90,11 @@ func (s Stream) PushRefused(ctx context.Context, peer, stream string) (bool, err
 				return nil
 			}
 			_, done, err := s.Applier.Outcome(ctx, j.Peer, j.Stream)
-			if err != nil || !done {
-				return err
+			if err != nil {
+				return fmt.Errorf("read outcome for %s: %w", stream, err)
+			}
+			if !done {
+				return nil
 			}
 		}
 		handled = true
