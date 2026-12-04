@@ -236,7 +236,7 @@ func testArchiveSuccess(t *testing.T, skipTrashcan bool) {
 		t.Fatalf("archived lead records = %d", len(found))
 	}
 	storekit.Same(t, "full archive metadata", model.ArchivedItem{
-		ID: found[0].ID, Namespace: req.Namespace, Item: before, Properties: props, Stats: stats,
+		ID: found[0].ID, Namespace: req.Namespace, Project: &model.ArchivedProject{}, Item: before, Properties: props, Stats: stats,
 		PackageType: string(w.loc.PackageType), PackageName: req.Version.Package.Name, PackageVersion: req.Version.Version,
 		PolicyKey: req.PolicyKey, ExecutionID: req.ExecutionID, ArchivedAt: at, ExpiresAt: req.ExpiresAt, ColdBlobSHA256: first.Actual.SHA256,
 	}, found[0])

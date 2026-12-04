@@ -20813,20 +20813,24 @@
     "route": "POST /artifactory/api/retention/search",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "searchArchives",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would run an AQL items query against archived items only, with the same grammar and limits as the AQL search. Platform administrators only.",
-    "handler": "internal/app/router.go: handwrittenStub",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "state": "partial: native dispatch; supported modes follow the contract",
+    "contract": "Runs an items.find AQL query against archived item metadata, using the ordinary item criteria, projections, sorting, window and configured limits. Filters and sorting use the original repository and path. The returned repo field uses \u003cnamespace\u003e/\u003crepository\u003e. The path and name fields retain their ordinary AQL meanings. Platform administrators only.",
+    "handler": "internal/artifacts/adapters/http/archived_aql.go: ArtifactoryAPI.searchArchivedAQL",
+    "review_family": "archive-discovery",
+    "effects": "read archived item metadata without hot item or blob access",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current platform administration required",
     "response_collections": [
       "200 application/json.results[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared native",
+    "pagination_execution": "native; archive-discovery: ID-ordered metadata pages, AQL offset and limit, capped custom sort results",
     "evidence": [
-      "internal/app/router.go: handwrittenStub",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/artifacts/adapters/http/archived_aql.go",
+      "internal/artifacts/core/search/archived_aql.go",
+      "internal/artifacts/adapters/sql/archived.go",
+      "internal/app/archive_search_test.go: TestAccArchivedDiscoveryOverStores",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
