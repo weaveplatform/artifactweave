@@ -23,7 +23,7 @@ func ArchiveItemReader(store Store) artifactsapi.ArchiveItemReader {
 		if q.Domain != aql.DomainItems || q.Action != aql.Find || q.Transitive {
 			return nil, fmt.Errorf("archive queries must use items.find without transitive search: %w", kernel.ErrInvalid)
 		}
-		if err := q.CheckRelativeBounds(); err != nil {
+		if err := q.CheckCalendarBounds(); err != nil {
 			return nil, fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
 		}
 		refs, err := archiveRepositories(ctx, store.Repos(), in.ProjectKey)

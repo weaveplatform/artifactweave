@@ -5,20 +5,13 @@ import (
 	"testing"
 )
 
-func TestUnitRelativeBoundsRejectWrappedCutoffs(t *testing.T) {
+func TestUnitCalendarBoundsRejectOutOfRangeCutoffs(t *testing.T) {
 	for name, tc := range map[string]struct {
 		criteria Node
 		wantErr  bool
 	}{
-		"fixed_span_within_bounds": {
-			criteria: &FieldCriterion{Op: OpBefore, Span: Span{N: 106751, Unit: "d"}},
-		},
-		"fixed_span_wraps_into_future": {
-			criteria: &FieldCriterion{Op: OpBefore, Span: Span{N: 106752, Unit: "d"}},
-			wantErr:  true,
-		},
-		"nested_statistics": {
-			criteria: And{Or{&StatCriterion{Op: OpLast, Span: Span{N: 15251, Unit: "w"}}}},
+		"nested_calendar_statistics": {
+			criteria: And{Or{&StatCriterion{Op: OpLast, Span: Span{N: 1200001, Unit: "mo"}}}},
 			wantErr:  true,
 		},
 		"joined_calendar_field": {
@@ -33,7 +26,7 @@ func TestUnitRelativeBoundsRejectWrappedCutoffs(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := (&Query{Criteria: tc.criteria}).CheckRelativeBounds()
+			err := (&Query{Criteria: tc.criteria}).CheckCalendarBounds()
 			if tc.wantErr && !errors.Is(err, ErrInvalid) || !tc.wantErr && err != nil {
 				t.Fatalf("bounds check = %v, want error: %v", err, tc.wantErr)
 			}

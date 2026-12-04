@@ -20652,6 +20652,7 @@
     "handler": "internal/retention/adapters/http/archive_preview.go: ArchivePreviewAPI.ConvertSearchCriteriaToAql",
     "direct_calls": [
       "archive.ConvertForm",
+      "artgen.ConvertSearchCriteriaToAql200JSONResponse",
       "httpkit.BadRequestf",
       "kernel.RequireAdmin"
     ],
