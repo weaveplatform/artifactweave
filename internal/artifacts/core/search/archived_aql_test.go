@@ -48,7 +48,7 @@ func TestUnitArchiveAQLWindowsUseArchiveIdentity(t *testing.T) {
 	now := time.Unix(1000, 0).UTC()
 	low, high, tie := archiveRecord(1, "pkg/low", 1), archiveRecord(2, "pkg/high", 5), archiveRecord(3, "pkg/tie", 5)
 	other := archiveRecord(4, "pkg/expires", 9)
-	other.ExpiresAt = now
+	other.ExpiresAt = now.Add(-time.Microsecond)
 	st := &archivePages{pages: [][]model.ArchivedItem{{low, high}, {tie, other}}}
 	q := `items.find({"repo":"libs"}).sort({"$desc":["size"]}).include("name","depth","size").offset(1)`
 	got, err := ArchivedAQLSearch(t.Context(), st, q, aql.Options{Now: now, Max: 1})
