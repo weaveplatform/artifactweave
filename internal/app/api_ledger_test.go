@@ -348,6 +348,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"PackagePoliciesAPI":  "artifactory",
 		"ArchivePoliciesAPI":  "artifactory",
 		"ArchiveAPI":          "artifactory",
+		"ArchivePreviewAPI":   "artifactory",
 		"GridAPI":             "grid",
 		"PfedAPI":             "pfed",
 		"AccessFederationAPI": "access",
@@ -619,6 +620,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	}
 	apiReviewDerive(e)
 	apiReviewArchiveAdministration(e, method)
+	apiReviewArchivePreview(e)
 	apiReviewNativeLogin(e)
 	apiReviewLoggers(e)
 	apiReviewLDAPTest(e)
@@ -661,6 +663,34 @@ func apiReviewArchiveAdministration(e *apiReviewOperation, method string) {
 		"internal/retention/adapters/sql/archive.go",
 		"test/server/retention/archive_policies_test.go",
 	)
+}
+
+func apiReviewArchivePreview(e *apiReviewOperation) {
+	if e.State != "implemented" {
+		return
+	}
+	switch e.OperationID {
+	case "convertSearchCriteriaToAql":
+		e.Effects = "pure form-to-AQL conversion with exact path matching requirements; no repository or blob access"
+		e.Pagination = "one form and one AQL string"
+	case "previewArchivePolicyByModel":
+		e.Effects = "read-only hot metadata selection and byte estimate; no policy, execution, archive record or blob changes"
+		e.Pagination = "one count and size estimate; AQL file query and bounded package index pages"
+	default:
+		return
+	}
+	e.Family = "archive-policy-selection"
+	e.Admission += "; platform administrator required"
+	e.Evidence = []string{
+		"internal/retention/adapters/http/archive_preview.go",
+		"internal/retention/core/archive/artifact_form.go",
+		"internal/retention/core/archive/selection.go",
+		"internal/retention/core/archive/package_selection.go",
+		"internal/artifacts/core/search/archive.go",
+		"internal/app/archive_preview_test.go: TestAccArchivePreviewOverStores",
+		"docs/research/decisions/0043-api-reliability.md",
+		"internal/app/limits.go",
+	}
 }
 
 // The read-only peer POST has no configuration/content effect. Current

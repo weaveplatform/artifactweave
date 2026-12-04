@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/gc"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pkgindex"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/search"
 	nimmodelhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nimmodel/http"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	"github.com/weaveplatform/artifactweave/internal/federation"
@@ -165,6 +166,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 			Access:       accessAPI,
 			Repositories: repos.NewProjectRepositoryLookup(d.store),
 			PackageIndex: artifactsAPI.PackageIndex,
+			ArchiveItems: search.ArchiveItemReader(d.store),
 			Federation:   fed.Cleanup(),
 			ItemRemoval:  artifactsAPI.ItemRemoval,
 			ColdBlobs:    d.coldBlobs,
