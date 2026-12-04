@@ -346,7 +346,10 @@ missing behaviors to phases through P41.
 
 `test/peers` (QUA-01, [#1924](https://github.com/weaveplatform/artifactweave/issues/1924))
 holds the scenarios that need more than one artifactweave instance, and the
-harness they share. `peers.Start(t, peers.Options{Instances: n, Driver: d})`
+harness they share. The hosted job gives the race-enabled, coverage-instrumented
+Go suite 30 minutes and the job 45 minutes, including preparation and uploads
+([#2172](https://github.com/weaveplatform/artifactweave/issues/2172)).
+`peers.Start(t, peers.Options{Instances: n, Driver: d})`
 starts a cluster and these conventions hold for every scenario, and for the
 Terraform federated scenario that reuses them (QUA-02):
 
