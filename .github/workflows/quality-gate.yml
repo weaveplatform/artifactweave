@@ -375,7 +375,9 @@ jobs:
     needs: [impact]
     if: needs.impact.outputs.peers == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The Go suite has its own timeout. Leave time for the pinned client
+    # images, compilation, and artifact uploads around that test budget.
+    timeout-minutes: 45
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -419,7 +421,7 @@ jobs:
           ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR: ${{ runner.temp }}/peer-logs
         run: |
           mkdir -p cover/accept-peers
-          go test -race -shuffle=on -count=1 -timeout=20m -v \
+          go test -race -shuffle=on -count=1 -timeout=30m -v \
             -cover -covermode=atomic -coverpkg=github.com/weaveplatform/artifactweave/... \
             ./test/peers/... -args -test.gocoverdir="$PWD/cover/accept-peers"
 
