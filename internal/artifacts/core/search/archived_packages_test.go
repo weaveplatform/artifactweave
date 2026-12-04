@@ -36,7 +36,7 @@ func TestUnitArchivedPackagesFilterAndGroupCopiesAcrossPages(t *testing.T) {
 	wrongType := pkg(6, 5000, 77, "libs", "maven", "@team/widget", "1.1")
 	wrongName := pkg(7, 5000, 77, "libs", "npm", "@other/widget", "1.1")
 	expired := pkg(8, 4000, 77, "libs", "npm", "@team/widget", "1.1")
-	expired.ExpiresAt = now
+	expired.ExpiresAt = now.Add(-time.Microsecond)
 	version := pkg(9, 4000, 77, "libs", "npm", "@team/widget", "2.0")
 	noPackage := archiveRecord(10, "not-a-package", 1)
 	s := &archivePages{pages: [][]model.ArchivedItem{{old, current, foreign}, {second, outside, wrongType, wrongName, expired, version, noPackage}}}
