@@ -85,6 +85,22 @@ type sdkAPI struct {
 	exp time.Time
 }
 
+// ConnectionStringEndpoint resolves the service address using the same SDK
+// connection-string parser as NewAPI. It makes no request. The returned URL
+// may contain a SAS query and must never be included in diagnostics.
+func ConnectionStringEndpoint(connectionString string) (string, error) {
+	client, err := service.NewClientFromConnectionString(connectionString, nil)
+	if err != nil {
+		return "", fmt.Errorf("%w: invalid connection string", ErrConfig)
+	}
+	return client.URL(), nil
+}
+
+// AccountEndpoint is the public Blob service URL for an Azure account.
+func AccountEndpoint(account string) string {
+	return "https://" + account + ".blob.core.windows.net/"
+}
+
 // NewAPI builds the SDK client for cfg. It makes no request.
 func NewAPI(cfg ClientConfig) (API, error) {
 	if cfg.Container == "" {
@@ -120,7 +136,7 @@ func NewAPI(cfg ClientConfig) (API, error) {
 		if cfg.Account == "" {
 			return nil, fmt.Errorf("%w: account or service URL is required", ErrConfig)
 		}
-		serviceURL = "https://" + cfg.Account + ".blob.core.windows.net/"
+		serviceURL = AccountEndpoint(cfg.Account)
 	}
 	if !strings.HasSuffix(serviceURL, "/") {
 		serviceURL += "/"
