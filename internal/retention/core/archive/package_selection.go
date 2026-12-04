@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/retention/core/selection"
 )
 
+//nolint:tagliatelle // Uses the legacy archive API's JSON field names.
 type legacyPackageForm struct {
 	PackageType      string   `json:"packageType"`
 	PackageRepos     []string `json:"packageRepos"`
@@ -24,6 +25,7 @@ type legacyPackageForm struct {
 	DownloadedBefore *int64   `json:"downloadedBefore"`
 }
 
+//nolint:tagliatelle // Uses the smart archive API's JSON field names.
 type smartPackageForm struct {
 	PackageTypes            []string            `json:"packageTypes"`
 	Repos                   []string            `json:"repos"`

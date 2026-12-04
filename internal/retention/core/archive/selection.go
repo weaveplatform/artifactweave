@@ -78,6 +78,7 @@ func (s Selector) Select(ctx context.Context, policy model.ArchivePolicy, at tim
 	return out, nil
 }
 
+//nolint:tagliatelle // Uses the legacy archive API's JSON field names.
 type legacySelector struct {
 	AQL           *string         `json:"aqlQuery"`
 	Form          json.RawMessage `json:"searchCriteriaForm"`

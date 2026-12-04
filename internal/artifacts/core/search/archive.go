@@ -18,13 +18,13 @@ func ArchiveItemReader(store Store) artifactsapi.ArchiveItemReader {
 	return func(ctx context.Context, in artifactsapi.ArchiveItemQuery) ([]artifactsapi.ArchiveItem, error) {
 		q, err := aql.Parse(in.AQL)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s", kernel.ErrInvalid, err)
+			return nil, fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
 		}
 		if q.Domain != aql.DomainItems || q.Action != aql.Find || q.Transitive {
 			return nil, fmt.Errorf("archive queries must use items.find without transitive search: %w", kernel.ErrInvalid)
 		}
 		if err := q.CheckRelativeBounds(); err != nil {
-			return nil, fmt.Errorf("%w: %s", kernel.ErrInvalid, err)
+			return nil, fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
 		}
 		refs, err := archiveRepositories(ctx, store.Repos(), in.ProjectKey)
 		if err != nil {
@@ -52,7 +52,7 @@ func ArchiveItemReader(store Store) artifactsapi.ArchiveItemReader {
 		hits, err := store.Items().Search(ctx, run, aql.Options{Now: in.At})
 		if err != nil {
 			if errors.Is(err, aql.ErrInvalid) || errors.Is(err, aql.ErrUnsupported) {
-				return nil, fmt.Errorf("%w: %s", kernel.ErrInvalid, err)
+				return nil, fmt.Errorf("%w: %w", kernel.ErrInvalid, err)
 			}
 			return nil, fmt.Errorf("read archive item matches: %w", err)
 		}
