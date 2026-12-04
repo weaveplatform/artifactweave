@@ -167,10 +167,7 @@ func New(api API, o Options) (*Store, error) {
 			minPartSize,
 		)
 	}
-	prefix := strings.TrimPrefix(o.Prefix, "/")
-	if prefix != "" && !strings.HasSuffix(prefix, "/") {
-		prefix += "/"
-	}
+	prefix := blob.ObjectPrefix(o.Prefix)
 	if o.CDN != nil {
 		if err := o.CDN.Covers(prefix); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrConfig, err)

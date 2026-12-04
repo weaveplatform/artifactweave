@@ -14,6 +14,7 @@ import (
 	"hash"
 	"io"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
@@ -36,6 +37,17 @@ var (
 	// Signs(via) is false.
 	ErrCannotSign = errors.New("blob: store cannot sign this route")
 )
+
+// ObjectPrefix returns the prefix cloud backends prepend to object keys.
+// It removes one leading slash and adds a trailing slash to a nonempty
+// prefix. Other bytes, including additional slashes, are part of the key.
+func ObjectPrefix(prefix string) string {
+	prefix = strings.TrimPrefix(prefix, "/")
+	if prefix != "" && !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+	return prefix
+}
 
 // Digests are lowercase hex checksums. In Commit's want argument an empty
 // field means "not declared"; in a returned Info an empty SHA512, SHA1 or MD5

@@ -211,10 +211,7 @@ func New(api API, o Options) (*Store, error) {
 	case o.Concurrency < 1:
 		return nil, fmt.Errorf("%w: concurrency %d is below 1", ErrConfig, o.Concurrency)
 	}
-	prefix := strings.TrimPrefix(o.Prefix, "/")
-	if prefix != "" && !strings.HasSuffix(prefix, "/") {
-		prefix += "/"
-	}
+	prefix := blob.ObjectPrefix(o.Prefix)
 	if o.FrontDoor != nil {
 		if err := o.FrontDoor.Covers(api.Container() + "/" + prefix); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrConfig, err)

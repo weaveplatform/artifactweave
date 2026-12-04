@@ -87,6 +87,14 @@ type BlobFS struct {
 	Root string `yaml:"root"`
 }
 
+// RootOr returns the configured filesystem root or fallback.
+func (f BlobFS) RootOr(fallback string) string {
+	if f.Root != "" {
+		return f.Root
+	}
+	return fallback
+}
+
 // BlobS3 is the S3-compatible backend. Credentials come from the AWS
 // SDK's own chain, never from this file; Profile selects a named profile of
 // the shared AWS configuration, so mirror members can use different

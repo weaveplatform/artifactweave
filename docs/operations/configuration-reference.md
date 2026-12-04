@@ -132,7 +132,24 @@ artifactweave has three configuration layers (decision
 | `blob.mirror.write_quorum` | | `ARTIFACTWEAVE_BLOB_MIRROR_WRITE_QUORUM` | redundancy minus 1, at least 1 | Copies stored before an upload succeeds (Artifactory's `lenientLimit`); missing copies are repaired in the background. The server refuses to start unless 1 ≤ quorum ≤ redundancy ≤ members and at least quorum members are write-enabled |
 | `blob.mirror.zone` | | `ARTIFACTWEAVE_BLOB_MIRROR_ZONE` | | This instance's zone: reads and writes prefer stores in it |
 | `blob.mirror.member_timeout` | | `ARTIFACTWEAVE_BLOB_MIRROR_MEMBER_TIMEOUT` | `30s` | How long a store may finish after the quorum before its copy is left to repair |
-| `cold_blob.*` | | `ARTIFACTWEAVE_COLD_BLOB_*` | unset | Accepted storage configuration for the future P16 archive tier: the same backends and keys as `blob`, except CDN settings; an empty `cold_blob.backend` means none is configured. Archive policies and runs are not implemented (decision 0024). An `fs` cold tier without `fs.root` uses `<data_dir>/cold-blobs`, and its named `fs` stores `<data_dir>/cold-blob-stores/<name>` |
+| `cold_blob.*` | | `ARTIFACTWEAVE_COLD_BLOB_*` | unset | Storage for the archive tier (decision [0024](../research/decisions/0024-cold-storage-tier.md)). Uses the same backends and keys as `blob`, except CDN settings. Omit `cold_blob.backend` to leave the tier unset. An `fs` cold tier without `fs.root` uses `<data_dir>/cold-blobs`, and its named `fs` stores use `<data_dir>/cold-blob-stores/<name>` |
+
+Use separate storage namespaces for the hot and cold tiers. For filesystem
+stores, use separate content directories, such as the default hot and cold
+roots. Alternate paths or symlinks to the same directory still share its
+contents. For cloud stores, use separate buckets or containers, or configure
+disjoint object prefixes such as `hot/` and `cold/`. An empty prefix covers
+the whole bucket or container, and a prefix such as `archive/` overlaps
+`archive/cold/`. These requirements apply to every configured mirror member,
+including members with writes disabled.
+
+If two bucket stores use the same bucket name and overlapping prefixes, set an
+explicit S3 endpoint for each S3 store involved so validation can identify the
+service. AWS credentials, profiles, or regions alone do not establish a separate
+bucket. Validation recognizes equivalent endpoint spellings and known service
+aliases. It cannot determine whether distinct private endpoints route to the
+same storage. When using private gateways or DNS aliases, verify that the
+destinations are isolated.
 
 A mirror across two AWS regions and an Azure account, where the instance runs in
 `eu-west-1`; the Azure store is draining:
