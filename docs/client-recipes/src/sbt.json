@@ -67,6 +67,14 @@
   ],
   "evidence": [
     {
+      "path": "test/acceptance/clients/sbt-bootstrap.sh",
+      "contains": [
+        "maven-central.storage-download.googleapis.com",
+        "timeout -k 15 180",
+        "-Dsbt.override.build.repos=true"
+      ]
+    },
+    {
       "path": "test/acceptance/features/sbt.feature",
       "contains": [
         "sbt publishes and resolves through a <class> repository",
