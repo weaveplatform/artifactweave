@@ -18,6 +18,7 @@ type instanceOf struct {
 func (s instanceOf) Instance() instance.InstanceStore { return s.inst }
 
 type fakeInstance struct {
+	instance.InstanceStore
 	getErr, initErr error
 }
 

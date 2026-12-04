@@ -37,6 +37,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/mirror"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/session"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
+	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/mail"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
@@ -187,6 +188,10 @@ func OpenRuntime(
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
+	identity := st.Instance()
+	if _, err := instance.EnsureNamespace(ctx, identity); err != nil {
+		return nil, errors.Join(err, st.Close())
+	}
 	// Logins reads the LDAP connections on every login, so a restart or a
 	// settings change leaves no directory authority behind: nothing about
 	// them is kept but logins remembered under the revision that accepted
@@ -261,7 +266,8 @@ func OpenRuntime(
 	transport := &boundTransport{}
 	mods, err := buildModules(cfg, moduleDeps{
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
-		blobs: hot.store, work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
+		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
+		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter,
 	})
 	if err != nil {
