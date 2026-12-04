@@ -41,6 +41,9 @@ func validateArchiveRequest(req artapi.ArchiveRequest, checks artapi.ArchiveChec
 		(req.Item == nil) == (req.Version == nil) {
 		return fmt.Errorf("archive needs a repository, namespace, policy, execution and one target: %w", kernel.ErrInvalid)
 	}
+	if req.ExpirationMonths < 0 || req.ExpirationMonths > 0 && !req.ExpiresAt.IsZero() {
+		return fmt.Errorf("archive expiry needs a non-negative month count or an explicit timestamp: %w", kernel.ErrInvalid)
+	}
 	if checks.Authorize == nil || checks.Record == nil {
 		return fmt.Errorf("archive needs authority and progress callbacks: %w", kernel.ErrInvalid)
 	}
