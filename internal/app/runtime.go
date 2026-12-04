@@ -151,6 +151,18 @@ func (o RuntimeOptions) withDefaults() RuntimeOptions {
 	return o
 }
 
+// prepareRuntimeStorage validates the blob destinations before creating
+// directories or opening the metadata store and worker services.
+func prepareRuntimeStorage(cfg config.Config) (*crypt.Keyring, error) {
+	if err := cfg.ValidateBlobIsolation(); err != nil {
+		return nil, fmt.Errorf("validate blob storage: %w", err)
+	}
+	if err := releaseBundleDirs(cfg); err != nil {
+		return nil, err
+	}
+	return Keyring(cfg)
+}
+
 // OpenRuntime opens the store (applying pending migrations), builds both
 // blob tiers and the modules, and starts a repair loop for each mirror, the
 // work queue's workers and the shared Quartz scheduler, which runs garbage
@@ -163,6 +175,10 @@ func OpenRuntime(
 	log *slog.Logger,
 	opts RuntimeOptions,
 ) (*Runtime, error) {
+	keys, err := prepareRuntimeStorage(cfg)
+	if err != nil {
+		return nil, err
+	}
 	opts = opts.withDefaults()
 	logs := logging.New(log)
 	log = logs.Logger("artifactweave")
@@ -170,10 +186,6 @@ func OpenRuntime(
 	// work queue's workers included, so it is set before they start.
 	xzfile.SetBudget(int64(cfg.XZ.DictionaryBudget))
 	settings := cfg.Artifacts()
-	keys, err := releaseBundleDirsAndKeyring(cfg)
-	if err != nil {
-		return nil, err
-	}
 	st, err := OpenStore(ctx, cfg, appsql.Options{Keyring: keys})
 	if err != nil {
 		return nil, err

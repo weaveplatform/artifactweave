@@ -144,10 +144,7 @@ func New(api API, o Options) (*Store, error) {
 		return nil, fmt.Errorf("%w: part size %d must be a multiple of %d and at least %d",
 			ErrConfig, o.PartSize, partAlign, minPartSize)
 	}
-	prefix := strings.TrimPrefix(o.Prefix, "/")
-	if prefix != "" && !strings.HasSuffix(prefix, "/") {
-		prefix += "/"
-	}
+	prefix := blob.ObjectPrefix(o.Prefix)
 	if o.CDN != nil {
 		if err := o.CDN.Covers(prefix); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrConfig, err)

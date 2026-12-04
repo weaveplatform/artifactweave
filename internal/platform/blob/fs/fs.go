@@ -45,7 +45,7 @@ var _ blob.Store = (*Store)(nil)
 // New opens (creating if needed) a store rooted at dir.
 func New(dir string) (*Store, error) {
 	abs := filepath.Clean(dir)
-	for _, d := range []string{filepath.Join(abs, blobDir), filepath.Join(abs, uploadDir)} {
+	for _, d := range []string{ContentDirectory(abs), filepath.Join(abs, uploadDir)} {
 		if err := osMkdirAll(d, 0o750); err != nil {
 			return nil, fmt.Errorf("blob/fs: create %s: %w", d, err)
 		}
@@ -53,8 +53,11 @@ func New(dir string) (*Store, error) {
 	return &Store{root: abs}, nil
 }
 
+// ContentDirectory returns the directory containing a store's committed blobs.
+func ContentDirectory(root string) string { return filepath.Join(root, blobDir) }
+
 func (s *Store) blobPath(sha string) string {
-	return filepath.Join(s.root, blobDir, sha[0:2], sha[2:4], sha)
+	return filepath.Join(ContentDirectory(s.root), sha[0:2], sha[2:4], sha)
 }
 
 func (s *Store) uploadPath(id string) string {
@@ -361,7 +364,7 @@ func (s *Store) Delete(ctx context.Context, sha string) error {
 // Walk visits every stored blob.
 func (s *Store) Walk(ctx context.Context, fn func(blob.Info) error) error {
 	err := filepath.WalkDir(
-		filepath.Join(s.root, blobDir),
+		ContentDirectory(s.root),
 		func(path string, d iofs.DirEntry, err error) error {
 			if err != nil {
 				return err
