@@ -118,6 +118,7 @@
       "api_restrictions_parts_test.go",
       "archive_namespace_test.go",
       "archive_policies_test.go",
+      "archive_preview_test.go",
       "bootstrap_cdn_test.go",
       "bootstrap_ldap_test.go",
       "bootstrap_test.go",
@@ -328,6 +329,7 @@
     ],
     "internal/retention/adapters/http": [
       "archive_policies_test.go",
+      "archive_preview_test.go",
       "idempotency_test.go",
       "namespace_test.go",
       "policies_test.go",

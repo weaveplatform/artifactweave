@@ -7,12 +7,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 )
 
 // MaxLength is the longest query accepted, in characters: Artifactory's
 // artifactory.aql.search.query.size.limit default. ErrTooLong's text names
 // it, as Artifactory's message names the configured limit.
-const MaxLength = 6000
+const MaxLength = artifactsapi.MaxAQLQueryLength
 
 // maxDepth bounds $and/$or nesting, so a hostile query cannot exhaust the
 // stack of the parser or of the database planner.

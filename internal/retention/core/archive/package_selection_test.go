@@ -1,0 +1,189 @@
+package archive
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+)
+
+type previewIndex struct {
+	repository artifactsapi.IndexRepository
+	packages   []artifactsapi.IndexPackage
+	versions   []artifactsapi.IndexVersion
+	files      map[int64][]artifactsapi.IndexFile
+	refresh    func(artifactsapi.IndexVersion) (artifactsapi.IndexVersion, error)
+	query      artifactsapi.IndexRepositoryQuery
+	filePages  []string
+	err        error
+}
+
+func (i *previewIndex) Repositories(_ context.Context, q artifactsapi.IndexRepositoryQuery, p kernel.Page) ([]artifactsapi.IndexRepository, string, error) {
+	i.query = q
+	if i.err != nil {
+		return nil, "", i.err
+	}
+	if p.After == "" {
+		return nil, "more-repos", nil
+	}
+	return []artifactsapi.IndexRepository{i.repository}, "", nil
+}
+
+func (i *previewIndex) Packages(_ context.Context, _ artifactsapi.IndexRepository, _ kernel.Page) ([]artifactsapi.IndexPackage, string, error) {
+	return i.packages, "", nil
+}
+
+func (i *previewIndex) Versions(_ context.Context, _ artifactsapi.IndexPackage, _ int, _ kernel.Page) ([]artifactsapi.IndexVersion, string, error) {
+	return i.versions, "", nil
+}
+
+func (i *previewIndex) Version(_ context.Context, v artifactsapi.IndexVersion, _ int) (artifactsapi.IndexVersion, error) {
+	if i.refresh != nil {
+		return i.refresh(v)
+	}
+	return v, nil
+}
+
+func (i *previewIndex) Files(_ context.Context, v artifactsapi.IndexVersion, _ map[string][]string, p kernel.Page) ([]artifactsapi.IndexFile, string, error) {
+	i.filePages = append(i.filePages, p.After)
+	items := i.files[v.ID]
+	if len(items) < 2 {
+		return items, "", nil
+	}
+	if p.After == "" {
+		return items[:1], "more-files", nil
+	}
+	return items[1:], "", nil
+}
+
+const smartPreviewCriteria = `{"packageTypes":["maven"],"repos":["libs*"],"excludedRepos":["libs-test"],
+"includedPackages":["widget"],"excludedPackages":["widget-excluded"],"includedPackageVersions":["1.*"],
+"excludedPackageVersions":["1.5"],"includedProjects":["default","release"],"keepLastNVersions":1,
+"includedProperties":{"state":["ready"]},"excludedProperties":{"pin":["keep"]},
+"createdBeforeInDays":3,"lastDownloadedBeforeInDays":3}`
+
+func packagePreviewIndex(at time.Time) (*previewIndex, artifactsapi.IndexVersion) {
+	r := artifactsapi.IndexRepository{Key: "libs-local", PackageType: repo.Maven, Class: repo.Local}
+	p := artifactsapi.IndexPackage{Repository: r, ID: 1, Name: "widget"}
+	v := artifactsapi.IndexVersion{Package: p, ID: 10, Version: "1.0", Created: at.Add(-96 * time.Hour), MutationRevision: "rev1"}
+	return &previewIndex{
+		repository: r,
+		packages:   []artifactsapi.IndexPackage{p, {Name: "widget-excluded"}, {Name: "mismatch"}},
+		versions: []artifactsapi.IndexVersion{
+			v, {Version: "1.3", Protected: true}, {Version: "1.5"}, {Version: "2.0"},
+		},
+		files: map[int64][]artifactsapi.IndexFile{
+			v.ID: {
+				{Version: v, ID: 100, Path: "widget.pom", Size: 3, Lead: &artifactsapi.IndexLead{Found: true, Single: true, Rank: 1}},
+				{
+					Version: v, ID: 101, Path: "widget.jar", Size: 5, Lead: &artifactsapi.IndexLead{Found: true, Single: true, Rank: 2},
+					Properties: map[string][]string{"state": {"ready"}},
+				},
+			},
+		},
+	}, v
+}
+
+func TestUnitArchiveSmartPreviewUsesWholeVersionsAndScopedPages(t *testing.T) {
+	at := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	index, v := packagePreviewIndex(at)
+	s := Selector{Tx: previewTx{}, PackageIndex: index}
+	got, err := s.Select(t.Context(), archivePolicy(model.ArchiveSmartV2, smartPreviewCriteria), at)
+	if err != nil || len(got) != 1 || got[0].Version == nil || got[0].Version.ID != v.ID {
+		t.Fatalf("whole-version selection = %+v, %v", got, err)
+	}
+	want := []CandidateItem{{ID: 100, Repository: "libs-local", Path: "widget.pom", Size: 3}, {ID: 101, Repository: "libs-local", Path: "widget.jar", Size: 5}}
+	if !reflect.DeepEqual(got[0].Items, want) || !slices.Equal(index.filePages, []string{"", "more-files"}) {
+		t.Fatalf("items %+v from pages %v; want %+v across both pages", got[0].Items, index.filePages, want)
+	}
+	q := index.query
+	if q.AllProjects || !slices.Equal(q.Projects, []string{"", "release"}) ||
+		!slices.Equal(q.Repositories, []string{"libs*"}) || !slices.Equal(q.ExcludedRepositories, []string{"libs-test"}) ||
+		!slices.Equal(q.PackageTypes, []repo.PackageType{repo.Maven}) {
+		t.Fatalf("unexpected index scope: %+v", q)
+	}
+}
+
+func TestUnitArchivePreviewRefusesIncompleteOrIneligibleVersions(t *testing.T) {
+	at := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		adjust func(*previewIndex, artifactsapi.IndexVersion)
+		err    error
+	}{
+		"repository_read": {func(i *previewIndex, _ artifactsapi.IndexVersion) { i.err = kernel.ErrNotFound }, kernel.ErrNotFound},
+		"revision_changed_between_pages": {func(i *previewIndex, v artifactsapi.IndexVersion) {
+			i.files[v.ID][1].Version.MutationRevision = "rev2"
+		}, kernel.ErrConflict},
+		"changed_protection_after_read": {func(i *previewIndex, _ artifactsapi.IndexVersion) {
+			i.refresh = func(v artifactsapi.IndexVersion) (artifactsapi.IndexVersion, error) {
+				v.Protected = true
+				return v, nil
+			}
+		}, kernel.ErrConflict},
+		"refresh_error": {func(i *previewIndex, _ artifactsapi.IndexVersion) {
+			i.refresh = func(v artifactsapi.IndexVersion) (artifactsapi.IndexVersion, error) { return v, kernel.ErrNotFound }
+		}, kernel.ErrNotFound},
+		"mixed_lead_contracts":    {func(i *previewIndex, v artifactsapi.IndexVersion) { i.files[v.ID][0].Lead.Single = false }, kernel.ErrStore},
+		"cached_file":             {func(i *previewIndex, v artifactsapi.IndexVersion) { i.files[v.ID][0].Cached = true }, nil},
+		"recent_nonlead_download": {func(i *previewIndex, v artifactsapi.IndexVersion) { i.files[v.ID][0].LastDownloaded = at }, nil},
+		"no_leads": {func(i *previewIndex, v artifactsapi.IndexVersion) {
+			i.files[v.ID][0].Lead = nil
+			i.files[v.ID][1].Lead = nil
+		}, nil},
+		"secondary_lead_veto": {func(i *previewIndex, v artifactsapi.IndexVersion) {
+			i.files[v.ID][0].Lead.Single = false
+			i.files[v.ID][1].Lead.Single = false
+		}, nil},
+		"pinned_winning_lead": {func(i *previewIndex, v artifactsapi.IndexVersion) {
+			i.files[v.ID][0].Lead.Rank = 2
+			i.files[v.ID][0].Lead.TieBreak = "wins"
+			i.files[v.ID][0].Properties = map[string][]string{"state": {"ready"}, "pin": {"keep"}}
+		}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			index, v := packagePreviewIndex(at)
+			tc.adjust(index, v)
+			s := Selector{Tx: previewTx{}, PackageIndex: index}
+			got, err := s.Preview(t.Context(), archivePolicy(model.ArchiveSmartV2, smartPreviewCriteria), at)
+			if got != (Estimate{}) || !errors.Is(err, tc.err) {
+				t.Fatalf("preview = %+v, %v; want zero estimate and %v", got, err, tc.err)
+			}
+		})
+	}
+}
+
+func TestUnitArchiveLegacyPackageCutoffs(t *testing.T) {
+	const criteria = `{"packageRetention":true,"packageSearchCriteriaForm":{
+"componentName":"wid*","version":"1.?","createdBefore":20000,"downloadedBefore":20000}}`
+	at := time.UnixMilli(20000)
+	for name, tc := range map[string]struct {
+		created, downloaded time.Time
+		count               int64
+	}{
+		"older_never_downloaded": {created: at.Add(-time.Second), count: 2},
+		"created_on_cutoff":      {created: at},
+		"downloaded_on_cutoff":   {created: at.Add(-time.Second), downloaded: at},
+	} {
+		t.Run(name, func(t *testing.T) {
+			index, v := packagePreviewIndex(at)
+			v.Created = tc.created
+			for n := range index.files[v.ID] {
+				index.files[v.ID][n].Version = v
+				index.files[v.ID][n].LastDownloaded = tc.downloaded
+			}
+			index.versions = []artifactsapi.IndexVersion{v}
+			s := Selector{Tx: previewTx{}, PackageIndex: index}
+			got, err := s.Preview(t.Context(), archivePolicy(model.ArchiveRetentionV1, criteria), at)
+			if err != nil || got.Count != tc.count || !slices.Equal(index.query.Repositories, []string{"**"}) {
+				t.Fatalf("preview = %+v, %v, repository scope %v", got, err, index.query.Repositories)
+			}
+		})
+	}
+}

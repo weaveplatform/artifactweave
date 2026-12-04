@@ -1,5 +1,5 @@
-// Package archive administers archive policies that select eligible items and
-// package versions for the cold tier.
+// Package archive manages policies and selects eligible items and package versions
+// for the cold tier.
 //
 // # Role
 //
@@ -9,12 +9,13 @@
 //
 // # Inputs
 //
-// Cold-storage archive policies and smart archiving policies share an
-// archiving engine and scheduler (decision 0024).
+// Legacy and smart archive policy configuration, a selection clock and the hot
+// item and package indexes.
 //
 // # Outputs
 //
-// Family-specific archive policy configuration and status.
+// Family-specific policy configuration and status, read-only candidate
+// identities, whole-version groups, estimates and exactly representable items AQL.
 //
 // # References
 //
@@ -33,5 +34,6 @@
 //
 // # Status
 //
-// Policy administration is implemented. Run admission and execution retain their P16 owners.
+// Policy administration, selection and unsaved preview are implemented. Run
+// admission, execution and saved preview retain their P16 owners.
 package archive
