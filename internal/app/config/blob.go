@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -737,10 +738,42 @@ func (b Blob) redacted() Blob {
 }
 
 func (b BlobBackend) redacted() BlobBackend {
+	b.S3.Endpoint = redactBlobEndpoint(b.S3.Endpoint)
+	b.GCS.Endpoint = redactBlobEndpoint(b.GCS.Endpoint)
+	b.Azure.Endpoint = redactBlobEndpoint(b.Azure.Endpoint)
 	b.Azure.AccountKey = redact(b.Azure.AccountKey)
 	b.Azure.SASToken = redact(b.Azure.SASToken)
 	b.Azure.ConnectionString = redact(b.Azure.ConnectionString)
 	return b
+}
+
+// redactBlobEndpoint keeps the endpoint's address and path for display.
+// Any query parameter can carry credentials, including one with no value.
+func redactBlobEndpoint(endpoint string) string {
+	if endpoint == "" {
+		return ""
+	}
+	base := endpoint
+	if i := strings.IndexAny(base, "?#"); i >= 0 {
+		base = base[:i]
+	}
+	address := base
+	bare := !strings.Contains(base, "://") && !strings.HasPrefix(base, "//")
+	if bare {
+		address = "//" + base
+	}
+	u, err := url.Parse(address)
+	if err != nil || u.Hostname() == "" {
+		return redact(endpoint)
+	}
+	if u.User == nil {
+		return base
+	}
+	u.User = nil
+	if bare {
+		return strings.TrimPrefix(u.String(), "//")
+	}
+	return u.String()
 }
 
 // ByteSize is a size in bytes, written in the file and the environment as a
