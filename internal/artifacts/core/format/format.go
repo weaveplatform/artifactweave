@@ -35,6 +35,20 @@ type Handler interface {
 	Deleted(ctx context.Context, env Env, c repo.Config, removed []model.Item) error
 }
 
+// ArchiveDeleting refreshes metadata before removal of exactly one verified
+// file. It can inspect metadata and enqueue work in the transaction; blob
+// reads and file-changing helpers are unavailable.
+type ArchiveDeleting interface {
+	ArchiveDeleting(context.Context, Env, repo.Config, model.Item) error
+}
+
+// ArchiveDeleted refreshes metadata after the verified files and empty
+// package versions have been removed. wholeVersion reports a package move.
+// Hooks can use ReindexArchive when reconstruction needs surviving content.
+type ArchiveDeleted interface {
+	ArchiveDeleted(ctx context.Context, env Env, cfg repo.Config, files []model.Item, wholeVersion bool) error
+}
+
 // Registry returns the format handler of a package type. The application
 // builds it from the format registry's Settings.For; core services take it as
 // a value because importing the registry would import every ecosystem slice,
@@ -108,6 +122,9 @@ type Env struct {
 	// (decision 0033). Called with a hook's ctx, the work is asked for
 	// exactly when the write commits, and not at all after a rollback.
 	Enqueue func(ctx context.Context, kind, key string, payload []byte) error
+	// ReindexArchive queues maintenance for this archive's repository and
+	// incarnation. It is available only inside archive metadata hooks.
+	ReindexArchive func(context.Context) error
 	// Move moves the file at from to to, both in c, as a move by the REST
 	// API makes it, with every hook, by as its mover, and never over an
 	// item at to. It returns why the file did not move, or "" once it has.
@@ -340,6 +357,8 @@ type PathReindexer interface {
 // its own, and a repository that is gone, or whose format keeps no index,
 // owes nothing.
 const (
+	// KindArchiveReindex refreshes native package metadata after an exact archive move.
+	KindArchiveReindex = "archive.reindex"
 	// KindReindex rebuilds a repository's index, keyed by the repository's
 	// key: requests made before a run begins coalesce into it.
 	KindReindex = "reindex"

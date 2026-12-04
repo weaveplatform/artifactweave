@@ -163,6 +163,19 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 // Deleting runs before a file is removed; the item service unlinks it.
 func (Handler) Deleting(context.Context, format.Env, repo.Config, model.Item) error { return nil }
 
+// ArchiveDeleted requests metadata repair when surviving files may describe the version.
+func (Handler) ArchiveDeleted(ctx context.Context, env format.Env, _ repo.Config, files []model.Item, wholeVersion bool) error {
+	if wholeVersion {
+		return nil
+	}
+	for _, file := range files {
+		if _, ok := FileOf(file); ok {
+			return env.ReindexArchive(ctx) //nolint:wrapcheck // the archive service names its own work
+		}
+	}
+	return nil
+}
+
 // Deleted settles each version a delete or a move took a state file from:
 // one whose current and timestamped files named the same version keeps
 // the other. A version left with none is gone already: the item service

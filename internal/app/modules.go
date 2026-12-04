@@ -126,7 +126,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		return modules{}, fmt.Errorf("federation: %w", err)
 	}
 	art, err := artifacts.New(artifacts.Deps{
-		Store: d.store, Blobs: d.blobs, Keys: d.keys, Access: accessAPI,
+		Store: d.store, Blobs: d.blobs, ColdBlobs: d.coldBlobs, Keys: d.keys, Access: accessAPI,
 		RepositoryLifecycle: repositoryLifecycles{fed.RepositoryLifecycle(), configuration.RepositoryLifecycle(d.store)},
 		Work:                d.work, GC: d.gc, Settings: cfg.Artifacts(), Log: d.logging.Logger("artifactweave.artifacts"),
 		// The artifacts module root may not import an ecosystem's http
@@ -169,6 +169,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 			ArchiveItems: search.ArchiveItemReader(d.store),
 			Federation:   fed.Cleanup(),
 			ItemRemoval:  artifactsAPI.ItemRemoval,
+			ArchiveMover: artifactsAPI.ArchiveMover,
 			ColdBlobs:    d.coldBlobs,
 			NamespaceID:  d.namespaceID,
 		},

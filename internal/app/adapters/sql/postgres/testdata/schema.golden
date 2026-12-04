@@ -145,6 +145,7 @@ index archived_items.archived_items_pkey CREATE UNIQUE INDEX archived_items_pkey
 index archived_items.archived_items_policy CREATE INDEX archived_items_policy ON archived_items USING btree (policy_key, id)
 index archived_items.archived_items_sha1 CREATE INDEX archived_items_sha1 ON archived_items USING btree (sha1)
 index archived_items.archived_items_sha256 CREATE INDEX archived_items_sha256 ON archived_items USING btree (sha256)
+index archived_items.archived_items_version CREATE INDEX archived_items_version ON archived_items USING btree (namespace, repo_key, package_type, package_name, package_version)
 sequence archived_items.archived_items_id_seq AS bigint START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 CACHE 1 NO CYCLE OWNED BY archived_items.id
 table artifact_cleanup_admission_versions
 column artifact_cleanup_admission_versions.admission_id text COLLATE "C" NOT NULL

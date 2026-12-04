@@ -253,6 +253,11 @@ func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it
 	return queue(ctx, env, c, it.Cached)
 }
 
+// ArchiveDeleting preserves the metadata work for this exact removal.
+func (h Handler) ArchiveDeleting(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
+	return h.Deleting(ctx, env, c, it)
+}
+
 // Deleting refuses (409) to delete anything under snapshots/ except as
 // part of a whole snapshot folder (WithSnapshotDelete), and queues the
 // metadata rebuild when a local or federated repository's own binary or

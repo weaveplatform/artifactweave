@@ -74,6 +74,14 @@ func testArchivedItems(t *testing.T, s port.Store) {
 		return a
 	}
 	first := add(fxArchived("libs", "com/acme/app.jar", 1))
+	key := port.ArchivedVersionKey{
+		Namespace: first.Namespace, RepoKey: first.Item.RepoKey, PackageType: first.PackageType,
+		PackageName: first.PackageName, PackageVersion: first.PackageVersion,
+	}
+	storekit.Same(t, "HasVersion", true, storekit.Get[bool](t)(as.HasVersion(ctx, key)))
+	foreign := key
+	foreign.Namespace = "different-namespace"
+	storekit.Same(t, "HasVersion in another namespace", false, storekit.Get[bool](t)(as.HasVersion(ctx, foreign)))
 	storekit.Same(t, "Item", first, storekit.Get[model.ArchivedItem](t)(as.Item(ctx, first.ID)))
 	_, err := as.Item(ctx, first.ID+100)
 	storekit.WantErr(t, err, kernel.ErrNotFound)

@@ -106,6 +106,13 @@ func scanArchived(r dialect.EntRow) (model.ArchivedItem, error) {
 	return a, dialect.FromJSON(stats, &a.Stats)
 }
 
+func (a archivedItemStore) HasVersion(ctx context.Context, k port.ArchivedVersionKey) (bool, error) {
+	const query = "SELECT EXISTS (SELECT 1 FROM archived_items WHERE namespace = ? AND repo_key = ? AND package_type = ? AND package_name = ? AND package_version = ?)"
+	var exists bool
+	err := a.s.Q(ctx).QueryRowContext(ctx, a.s.Dialect().Rebind(query), k.Namespace, k.RepoKey, k.PackageType, k.PackageName, k.PackageVersion).Scan(&exists)
+	return exists, a.s.Wrap("find archived version", err)
+}
+
 func (a archivedItemStore) AddItem(
 	ctx context.Context,
 	it model.ArchivedItem,

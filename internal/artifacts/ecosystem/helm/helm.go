@@ -2,6 +2,7 @@ package helm
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -140,6 +141,28 @@ func (h Handler) Deleting(ctx context.Context, env format.Env, c repo.Config, it
 	return h.queueIndex(ctx, env, c, it.Cached)
 }
 
+// ArchiveDeleted refreshes index.yaml for an archived version. A single
+// chart can leave another chart at the same coordinates, so its handover
+// runs in the reindex worker with access to the surviving chart archives.
+func (h Handler) ArchiveDeleted(ctx context.Context, env format.Env, c repo.Config, files []model.Item, wholeVersion bool) error {
+	for _, file := range files {
+		if !IsChartPath(file.FullPath()) || !derives(c, file.Cached) {
+			continue
+		}
+		if wholeVersion {
+			return h.queueIndex(ctx, env, c, file.Cached)
+		}
+		if err := env.ReindexArchive(ctx); err != nil {
+			return fmt.Errorf("helm: enqueue archive reindex: %w", err)
+		}
+		if h.IndexChanged != nil {
+			env.Store.AfterCommit(ctx, func() { h.committedIndex(c.Key) })
+		}
+		return nil
+	}
+	return nil
+}
+
 // Sidecars names a chart's provenance file, <chart>.prov beside it, which
 // the item service keeps with the chart (decision 0039). Any other file
 // owns none.
@@ -181,7 +204,7 @@ func (Handler) Owed(c repo.Config, cached bool, p string) []format.WorkRef {
 	if !derives(c, cached) || p != IndexPath {
 		return nil
 	}
-	return []format.WorkRef{{Kind: KindIndex, Key: c.Key}}
+	return []format.WorkRef{{Kind: format.KindArchiveReindex, Key: c.Key}, {Kind: KindIndex, Key: c.Key}}
 }
 
 // A hook context carries a transaction that has already committed. Use a fresh,
