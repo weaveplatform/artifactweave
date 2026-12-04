@@ -99,6 +99,9 @@ func allOf(rules ...rule) rule {
 
 // contentTypeOf decodes a route table's body prefix for all formats.
 func contentTypeOf(body string) (contentType, rest string) {
+	if b, ok := strings.CutPrefix(body, "text/plain:"); ok {
+		return "text/plain", b
+	}
 	if b, ok := strings.CutPrefix(body, "multipart:"); ok {
 		boundary, form, _ := strings.Cut(b, "\n")
 		return "multipart/form-data; boundary=" + boundary, form

@@ -3255,7 +3255,7 @@ type ArchiveSearchCriteria struct {
 
 // ArchiveSearchCriteriaForm Artifact selection for a non-package archive policy, the alternative to aqlQuery. It selects by included and excluded repositories, path patterns, artifact name patterns and properties, each with an and/or toggle, and by deployed-before and last-downloaded-before ages. Unknown keys are stored unchanged; converting a form that contains one fails with 400 naming it.
 type ArchiveSearchCriteriaForm struct {
-	// DeployedBeforeInDays Optional within this object. Only artifacts deployed at least this many days ago. Omitted means no age condition.
+	// DeployedBeforeInDays Optional within this object. Only artifacts deployed strictly before the relative cutoff, in days. Omitted means no age condition.
 	DeployedBeforeInDays *int `json:"deployedBeforeInDays,omitempty"`
 
 	// ExcludedNamePatterns Optional within this object. Ant patterns over the file name whose matches are never archived.
@@ -3282,7 +3282,7 @@ type ArchiveSearchCriteriaForm struct {
 	// IncludedRepositories Optional within this object. Repositories whose artifacts are candidates. At least this or excludedRepositories should be set; empty means every local repository.
 	IncludedRepositories *ArchiveCriterion `json:"includedRepositories,omitempty"`
 
-	// LastDownloadedBeforeInDays Optional within this object. Only artifacts last downloaded at least this many days ago, or never downloaded. Omitted means no condition.
+	// LastDownloadedBeforeInDays Optional within this object. Only artifacts last downloaded strictly before the relative cutoff, in days, or never downloaded. Omitted means no condition.
 	LastDownloadedBeforeInDays *int                   `json:"lastDownloadedBeforeInDays,omitempty"`
 	AdditionalProperties       map[string]interface{} `json:"-"`
 }
@@ -11857,7 +11857,7 @@ type ClientInterface interface {
 
 	// ConvertSearchCriteriaToAqlWithBody Convert a search criteria form to AQL
 	//
-	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11866,7 +11866,7 @@ type ClientInterface interface {
 
 	// ConvertSearchCriteriaToAqlWithTextBody Convert a search criteria form to AQL
 	//
-	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes a body of the `text/plain` content type.
 	//
@@ -11875,7 +11875,7 @@ type ClientInterface interface {
 
 	// PreviewArchivePolicyByModelWithBody Preview a policy that is not saved
 	//
-	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -11884,7 +11884,7 @@ type ClientInterface interface {
 
 	// PreviewArchivePolicyByModel Preview a policy that is not saved
 	//
-	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -18226,7 +18226,7 @@ func (c *Client) GetAllArchivePolicies(ctx context.Context, reqEditors ...Reques
 
 // ConvertSearchCriteriaToAqlWithBody Convert a search criteria form to AQL
 //
-// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18245,7 +18245,7 @@ func (c *Client) ConvertSearchCriteriaToAqlWithBody(ctx context.Context, content
 
 // ConvertSearchCriteriaToAqlWithTextBody Convert a search criteria form to AQL
 //
-// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes a body of the `text/plain` content type.
 //
@@ -18264,7 +18264,7 @@ func (c *Client) ConvertSearchCriteriaToAqlWithTextBody(ctx context.Context, bod
 
 // PreviewArchivePolicyByModelWithBody Preview a policy that is not saved
 //
-// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18283,7 +18283,7 @@ func (c *Client) PreviewArchivePolicyByModelWithBody(ctx context.Context, conten
 
 // PreviewArchivePolicyByModel Preview a policy that is not saved
 //
-// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -42346,7 +42346,7 @@ type ClientWithResponsesInterface interface {
 
 	// ConvertSearchCriteriaToAqlWithBodyWithResponse Convert a search criteria form to AQL
 	//
-	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42355,7 +42355,7 @@ type ClientWithResponsesInterface interface {
 
 	// ConvertSearchCriteriaToAqlWithTextBodyWithResponse Convert a search criteria form to AQL
 	//
-	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+	// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42364,7 +42364,7 @@ type ClientWithResponsesInterface interface {
 
 	// PreviewArchivePolicyByModelWithBodyWithResponse Preview a policy that is not saved
 	//
-	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42373,7 +42373,7 @@ type ClientWithResponsesInterface interface {
 
 	// PreviewArchivePolicyByModelWithResponse Preview a policy that is not saved
 	//
-	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+	// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -63672,6 +63672,8 @@ type ConvertSearchCriteriaToAqlResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *string
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -63691,6 +63693,11 @@ type ConvertSearchCriteriaToAqlResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ConvertSearchCriteriaToAqlResponse) GetJSON200() *string {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ConvertSearchCriteriaToAqlResponse) GetJSON400() *ColdStorageBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -63766,6 +63773,8 @@ type PreviewArchivePolicyByModelResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ArchivePreview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -63785,6 +63794,11 @@ type PreviewArchivePolicyByModelResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r PreviewArchivePolicyByModelResponse) GetJSON200() *ArchivePreview {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewArchivePolicyByModelResponse) GetJSON400() *ColdStorageBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -85010,7 +85024,7 @@ func (c *ClientWithResponses) GetAllArchivePoliciesWithResponse(ctx context.Cont
 
 // ConvertSearchCriteriaToAqlWithBodyWithResponse Convert a search criteria form to AQL
 //
-// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85025,7 +85039,7 @@ func (c *ClientWithResponses) ConvertSearchCriteriaToAqlWithBodyWithResponse(ctx
 
 // ConvertSearchCriteriaToAqlWithTextBodyWithResponse Convert a search criteria form to AQL
 //
-// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400. Platform administrators only.
+// Turns a search criteria form into the AQL items query the server would run for it, so a form-based policy can be inspected or rewritten as an aqlQuery policy. The request is text/plain carrying the form's JSON and the response is a JSON string. A form with an unknown key or an invalid pattern is rejected with 400, as is an Ant path pattern that cannot be expressed exactly in the supported AQL grammar. Relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85040,7 +85054,7 @@ func (c *ClientWithResponses) ConvertSearchCriteriaToAqlWithTextBodyWithResponse
 
 // PreviewArchivePolicyByModelWithBodyWithResponse Preview a policy that is not saved
 //
-// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85055,7 +85069,7 @@ func (c *ClientWithResponses) PreviewArchivePolicyByModelWithBodyWithResponse(ct
 
 // PreviewArchivePolicyByModelWithResponse Preview a policy that is not saved
 //
-// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Platform administrators only.
+// Estimates how many items, and how many bytes, a policy would archive if it ran now, without saving or running it. Form path criteria use Ant matching, and relative age cutoffs are exclusive. Platform administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -111254,6 +111268,13 @@ func ParseConvertSearchCriteriaToAqlResponse(rsp *http.Response) (*ConvertSearch
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -111365,6 +111386,13 @@ func ParsePreviewArchivePolicyByModelResponse(rsp *http.Response) (*PreviewArchi
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
