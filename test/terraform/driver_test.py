@@ -389,6 +389,86 @@ class DriverTest(unittest.TestCase):
         self.assertFalse((self.work / "child-pid").exists())
 
 
+class ArchivePolicyEvidenceTest(unittest.TestCase):
+    def setUp(self):
+        import runpy
+
+        self.checker = runpy.run_path(str(ROOT / "test/terraform/check-archive-policy.py"))
+        self.key = "tf-p16-archive-policy"
+        self.repo = "tf-p16-archive-maven"
+        self.policy = {
+            "key": self.key, "description": "Archive older fixture Maven packages",
+            "cronExp": "0 0 2 1 1 ? 2099", "durationInMinutes": 17,
+            "enabled": True, "skipTrashcan": False,
+            "searchCriteria": {
+                "packageTypes": ["maven"], "repos": [self.repo],
+                "includedPackages": ["org.example:archive-*"],
+                "excludedPackages": ["org.example:archive-keep"],
+                "includeAllProjects": False, "includedProjects": ["default"],
+                "createdBeforeInDays": 37, "includedProperties": {"archive.fixture": ["eligible"]},
+            },
+        }
+        self.values = {
+            "key": self.key, "description": self.policy["description"],
+            "cron_expression": self.policy["cronExp"], "duration_in_minutes": 17,
+            "enabled": True, "skip_trashcan": False,
+            "search_criteria": {
+                "package_types": ["maven"], "repos": [self.repo],
+                "included_packages": ["org.example:archive-*"],
+                "excluded_packages": ["org.example:archive-keep"],
+                "include_all_projects": False, "included_projects": ["default"],
+                "created_before_in_days": 37, "included_properties": {"archive.fixture": ["eligible"]},
+            },
+        }
+        self.state = {"values": {"root_module": {"resources": [
+            {"address": self.checker["ADDRESS"], "values": self.values}
+        ]}}}
+
+    def readback(self):
+        return self.checker["readback"](self.state, self.policy, self.key, self.repo)
+
+    def test_readback_only_retains_expected_policy_fields(self):
+        self.state["variables"] = {"access_token": {"value": "private-token"}}
+        expected = dict(self.policy)
+        self.policy["futureField"] = "private-server-value"
+        self.assertEqual(self.readback(), expected)
+
+    def test_agreeing_state_and_api_still_must_match_the_fixture(self):
+        self.values["enabled"] = self.policy["enabled"] = False
+        with self.assertRaisesRegex(AssertionError, "unexpected value for enabled"):
+            self.readback()
+
+    def test_state_drift_and_unexpected_defaults_fail(self):
+        self.values["search_criteria"]["created_before_in_days"] = 39
+        with self.assertRaisesRegex(AssertionError, "differs.*createdBeforeInDays"):
+            self.readback()
+        self.values["search_criteria"]["created_before_in_days"] = 37
+        self.policy["searchCriteria"]["createdBeforeInMonths"] = 0
+        with self.assertRaisesRegex(AssertionError, "omitted.*createdBeforeInMonths"):
+            self.readback()
+
+    def test_lifecycle_requires_enablement_reads_and_delete_200_followed_by_404(self):
+        path = self.checker["POLICIES"] + self.key
+        events = [
+            ("POST", path, 201), ("POST", path + "/enablement", 200),
+            ("GET", path, 200), ("GET", path, 200), ("GET", path, 200),
+            ("DELETE", path, 200), ("GET", path, 404),
+        ]
+
+        def lifecycle(rows):
+            return self.checker["lifecycle"](
+                (json.dumps(dict(msg="request", method=method, path=path, status=status))
+                 for method, path, status in rows), self.key
+            )
+
+        self.assertEqual(lifecycle(events)["read_after_destroy_status"], 404)
+        for index in (1, 2, 5, 6):
+            with self.subTest(index=index), self.assertRaises(AssertionError):
+                lifecycle(events[:index] + events[index + 1:])
+        with self.assertRaisesRegex(AssertionError, "delete HTTP 200"):
+            lifecycle(events[:5] + [("DELETE", path, 204), events[-1]])
+
+
 class P12LedgerTest(unittest.TestCase):
     """check-p12.py must fail a run that skipped a resource, a step or leaked a secret."""
 
