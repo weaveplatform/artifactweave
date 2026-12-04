@@ -128,6 +128,7 @@ TERRAFORM_SCENARIOS ?= deploy/artifactweave/terraform/repositories \
 	deploy/artifactweave/terraform/single-replication \
 	deploy/artifactweave/terraform/projects \
 	deploy/artifactweave/terraform/package-cleanup \
+	deploy/artifactweave/terraform/archive-policy \
 	deploy/artifactweave/terraform/configuration \
 	deploy/artifactweave/terraform/reverse-proxy \
 	deploy/artifactweave/terraform/general-security \
