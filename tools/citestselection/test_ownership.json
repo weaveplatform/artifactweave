@@ -116,6 +116,7 @@
       "api_principles_fixtures_test.go",
       "api_principles_test.go",
       "api_restrictions_parts_test.go",
+      "archive_policies_test.go",
       "bootstrap_cdn_test.go",
       "bootstrap_ldap_test.go",
       "bootstrap_test.go",
@@ -325,6 +326,7 @@
       "sign_test.go"
     ],
     "internal/retention/adapters/http": [
+      "archive_policies_test.go",
       "idempotency_test.go",
       "policies_test.go",
       "report_wire_test.go"
@@ -511,6 +513,7 @@
       "subscriptions_test.go"
     ],
     "test/server/retention": [
+      "archive_policies_test.go",
       "cleanup_companion_acknowledgement_test.go",
       "cleanup_metadata_authority_fault_test.go",
       "cleanup_refusal_recovery_fault_test.go",

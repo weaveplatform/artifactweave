@@ -1035,17 +1035,30 @@
     "route": "DELETE /artifactory/api/archive/v2/packages/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteSmartArchivingPolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Deletes a policy. A running policy cannot be deleted (400); stop it first. Archived content is not affected. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.DeleteSmartArchivingPolicy",
+    "direct_calls": [
+      "s.service",
+      "svc.Delete"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:policyKey",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "effects": "write policy configuration within the authorized family and scope; deletion retains executions and archived content",
+    "retry": "natural on path:policyKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -1714,17 +1727,31 @@
     "route": "DELETE /artifactory/api/retention/archive/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteArchivePolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Deletes a policy. Content it archived stays in the cold tier. Platform administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.DeleteArchivePolicy",
+    "direct_calls": [
+      "artgen.DeleteArchivePolicy200TextResponse",
+      "s.service",
+      "svc.Delete"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:policyKey",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "effects": "write policy configuration within the authorized family and scope; deletion retains executions and archived content",
+    "retry": "natural on path:policyKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -4664,20 +4691,34 @@
     "route": "GET /artifactory/api/archive/v2/packages/policies",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getAllSmartArchivingPolicies",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns every smart archiving policy, or with projectKey the policies of that project. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.GetAllSmartArchivingPolicies",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.service",
+      "svc.List"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "effects": "read policy configuration and any requested run state within the authorized family and scope",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: administrator-defined smart policies in the requested authorized scope, collected under the project guard; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -4718,33 +4759,53 @@
     "route": "GET /artifactory/api/archive/v2/packages/policies/view",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "viewSmartArchivingPolicies",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns a compact listing of policies with their last and next run, filtered by item type and key. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.ViewSmartArchivingPolicies",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.service",
+      "strings.SplitSeq",
+      "strings.TrimSpace",
+      "svc.List"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "effects": "read policy configuration and any requested run state within the authorized family and scope",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
     "response_collections": [
       "200 application/json.policies[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: visible smart policies and run state share the same guarded configuration snapshot; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
     "route": "GET /artifactory/api/archive/v2/packages/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getSmartArchivingPolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns one policy. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.GetSmartArchivingPolicy",
+    "direct_calls": [
+      "s.service",
+      "svc.Get"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "effects": "read policy configuration and any requested run state within the authorized family and scope",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
     "response_collections": [
       "200 application/json.searchCriteria.excludedPackageVersions[]",
       "200 application/json.searchCriteria.excludedPackages[]",
@@ -4755,10 +4816,19 @@
       "200 application/json.searchCriteria.packageTypes[]",
       "200 application/json.searchCriteria.repos[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -8876,33 +8946,50 @@
     "route": "GET /artifactory/api/retention/archive/policies",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getAllArchivePolicies",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns every cold storage archive policy with its run state. Platform administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.GetAllArchivePolicies",
+    "direct_calls": [
+      "s.service",
+      "svc.List"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "effects": "read policy configuration and any requested run state within the authorized family and scope",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; current policy administration refreshed under the project guard",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: legacy configuration and run state share the same guarded snapshot, available only to platform administrators; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
     "route": "GET /artifactory/api/retention/archive/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getArchivePolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns one policy with its run state. Platform administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.GetArchivePolicy",
+    "direct_calls": [
+      "s.service",
+      "svc.Get"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "effects": "read policy configuration and any requested run state within the authorized family and scope",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; current policy administration refreshed under the project guard",
     "response_collections": [
       "200 application/json.packageSearchCriteriaForm.packageRepos[]",
       "200 application/json.searchCriteriaForm.excludedNamePatterns.values[]",
@@ -8912,10 +8999,19 @@
       "200 application/json.searchCriteriaForm.includedPathPatterns.values[]",
       "200 application/json.searchCriteriaForm.includedRepositories.values[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -17573,13 +17669,16 @@
     "route": "POST /artifactory/api/archive/v2/packages/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createSmartArchivingPolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Creates a policy. It must be created disabled: enabled true is rejected with 400. The key in the body must equal the path. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.CreateSmartArchivingPolicy",
+    "direct_calls": [
+      "s.writeSmart"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:policyKey",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "effects": "write policy configuration within the authorized family and scope; deletion retains executions and archived content",
+    "retry": "natural on path:policyKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
     "response_collections": [
       "201 application/json.searchCriteria.excludedPackageVersions[]",
       "201 application/json.searchCriteria.excludedPackages[]",
@@ -17590,27 +17689,52 @@
       "201 application/json.searchCriteria.packageTypes[]",
       "201 application/json.searchCriteria.repos[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
     "route": "POST /artifactory/api/archive/v2/packages/policies/{policyKey}/enablement",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "enableDisableSmartArchivingPolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Switches whether a policy may run on its schedule or on demand. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.EnableDisableSmartArchivingPolicy",
+    "direct_calls": [
+      "doc.present",
+      "httpkit.BadRequestf",
+      "httpkit.RawBody",
+      "s.service",
+      "svc.Enable"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:policyKey",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "effects": "write policy configuration within the authorized family and scope; deletion retains executions and archived content",
+    "retry": "natural on path:policyKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -20543,13 +20667,16 @@
     "route": "POST /artifactory/api/retention/archive/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "createArchivePolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Creates a policy. Exactly one selection is required: aqlQuery or searchCriteriaForm for artifact policies, packageSearchCriteriaForm for package policies. Platform administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.CreateArchivePolicy",
+    "direct_calls": [
+      "s.writeLegacy"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:policyKey",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "effects": "write policy configuration within the authorized family and scope; deletion retains executions and archived content",
+    "retry": "natural on path:policyKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
     "response_collections": [
       "201 application/json.packageSearchCriteriaForm.packageRepos[]",
       "201 application/json.searchCriteriaForm.excludedNamePatterns.values[]",
@@ -20559,10 +20686,19 @@
       "201 application/json.searchCriteriaForm.includedPathPatterns.values[]",
       "201 application/json.searchCriteriaForm.includedRepositories.values[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -24512,13 +24648,16 @@
     "route": "PUT /artifactory/api/archive/v2/packages/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "updateSmartArchivingPolicy",
-    "state": "stub: 501",
+    "state": "partial: handler enforces the contract's limitations",
     "contract": "Replaces a policy's configuration. A running policy cannot be updated (400). enabled is ignored here; use the enablement operation. Platform administrators manage every policy; project administrators manage the policies of their own projects.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.UpdateSmartArchivingPolicy",
+    "direct_calls": [
+      "s.writeSmart"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:policyKey",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "effects": "write policy configuration within the authorized family and scope; deletion retains executions and archived content",
+    "retry": "natural on path:policyKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
     "response_collections": [
       "200 application/json.searchCriteria.excludedPackageVersions[]",
       "200 application/json.searchCriteria.excludedPackages[]",
@@ -24529,10 +24668,19 @@
       "200 application/json.searchCriteria.packageTypes[]",
       "200 application/json.searchCriteria.repos[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
@@ -25867,13 +26015,16 @@
     "route": "PUT /artifactory/api/retention/archive/policies/{policyKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "updateArchivePolicy",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Replaces a policy's configuration. Platform administrators only.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
+    "handler": "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI.UpdateArchivePolicy",
+    "direct_calls": [
+      "s.writeLegacy"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:policyKey",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "effects": "write policy configuration within the authorized family and scope; deletion retains executions and archived content",
+    "retry": "natural on path:policyKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current policy administration refreshed under the project guard",
     "response_collections": [
       "200 application/json.packageSearchCriteriaForm.packageRepos[]",
       "200 application/json.searchCriteriaForm.excludedNamePatterns.values[]",
@@ -25883,10 +26034,19 @@
       "200 application/json.searchCriteriaForm.includedPathPatterns.values[]",
       "200 application/json.searchCriteriaForm.includedRepositories.values[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_policies.go",
+      "internal/retention/core/archive/policies.go",
+      "internal/retention/adapters/sql/archive.go",
+      "test/server/retention/archive_policies_test.go"
     ]
   },
   {
