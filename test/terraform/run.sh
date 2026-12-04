@@ -522,6 +522,18 @@ apply_package_cleanup() {
 	python3 -I "$here/check-cleanup.py" --check "$work/cleanup-fixture.json" "$work/cleanup-runs.json" "$work/server.log"
 }
 
+apply_archive_policy() {
+	export TF_VAR_policy_key=tf-p16-archive-policy TF_VAR_repository_key=tf-p16-archive-maven
+	archive_policy_path="/artifactory/api/archive/v2/packages/policies/$TF_VAR_policy_key"
+	archive_policy_evidence="${GOCOVERDIR:-$work/cover}/archive-policy-provider-evidence.json"
+	tf apply -auto-approve
+	printf 'Authorization: Bearer %s\n' "$token" |
+		curl -fsS --max-time 10 -H @- "$url$archive_policy_path" >"$work/archive-policy-readback.json"
+	tf show -json |
+		ARTIFACTORY_PROVIDER_VERSION="$ARTIFACTORY_VERSION" \
+			python3 -I "$here/check-archive-policy.py" --readback "$work/archive-policy-readback.json" "$archive_policy_evidence"
+}
+
 # Compare the actual server secret through its canonical store/keyring, not
 # Terraform's retained Password state (the pinned provider never reads it).
 build_configuration_proof() {
@@ -802,6 +814,7 @@ for scenario in "${scenarios[@]}"; do
 	deploy/artifactweave/terraform/single-replication) apply_single_replication ;;
 	deploy/artifactweave/terraform/projects) apply_projects ;;
 	deploy/artifactweave/terraform/package-cleanup) apply_package_cleanup ;;
+	deploy/artifactweave/terraform/archive-policy) apply_archive_policy ;;
 	deploy/artifactweave/terraform/configuration) apply_configuration ;;
 	deploy/artifactweave/terraform/reverse-proxy) apply_reverse_proxy ;;
 	deploy/artifactweave/terraform/general-security) apply_general_security ;;
@@ -818,6 +831,18 @@ for scenario in "${scenarios[@]}"; do
 	# wrote.
 	tf plan -detailed-exitcode
 	tf destroy -auto-approve
+	if [ "$scenario" = deploy/artifactweave/terraform/archive-policy ]; then
+		archive_policy_status=$(printf 'Authorization: Bearer %s\n' "$token" |
+			curl -sS --max-time 10 -H @- -o /dev/null -w '%{http_code}' "$url$archive_policy_path")
+		[ "$archive_policy_status" = 404 ] || {
+			echo "Archive policy read after destroy: HTTP $archive_policy_status, expected 404" >&2
+			exit 1
+		}
+		tf state list >"$work/archive-policy-remaining-resources.txt"
+		test ! -s "$work/archive-policy-remaining-resources.txt"
+		python3 -I "$here/check-archive-policy.py" --complete "$work/server.log" "$archive_policy_evidence"
+		unset TF_VAR_policy_key TF_VAR_repository_key
+	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/federated-repositories ]; then
 		python3 -I "$here/check-p13.py" --step destroy
 		python3 -I "$here/check-p13.py" --deleted
