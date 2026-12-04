@@ -284,7 +284,7 @@ jobs:
       # all read the session this step exports (an hour, the role's limit).
       - name: Authenticate to AWS as the deployer
         if: matrix.cloud == 'aws' || matrix.cloud == 'multicloud'
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.PLATFORM_AWS_ROLE_ARN }}
           aws-region: ${{ vars.PLATFORM_AWS_REGION }}
@@ -320,7 +320,7 @@ jobs:
       # half keeps every later step inside one.
       - name: 'Prove: renew the AWS session'
         if: matrix.action == 'prove' && (matrix.cloud == 'aws' || matrix.cloud == 'multicloud') && matrix.lifecycle != 'test'
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.PLATFORM_AWS_ROLE_ARN }}
           aws-region: ${{ vars.PLATFORM_AWS_REGION }}
@@ -364,7 +364,7 @@ jobs:
       # A failure late in a long proof may come after the session ended.
       - name: 'Prove: renew the AWS session to clean up'
         if: failure() && matrix.action == 'prove' && (matrix.cloud == 'aws' || matrix.cloud == 'multicloud')
-        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.PLATFORM_AWS_ROLE_ARN }}
           aws-region: ${{ vars.PLATFORM_AWS_REGION }}

@@ -22,7 +22,7 @@ type stagedArchiveBlob struct {
 // deletion marker across both the copy and verification, so publication can
 // detect cold collection that finished in the meantime.
 func stageArchiveBlobs(
-	ctx context.Context, dst, src blob.Store, index port.BlobIndex, files []model.Item,
+	ctx context.Context, dst, src blob.Store, index port.BlobIndex, transfers cold.Transfers, files []model.Item,
 ) (map[string]stagedArchiveBlob, error) {
 	staged := make(map[string]stagedArchiveBlob, len(files))
 	for _, file := range files {
@@ -33,19 +33,35 @@ func stageArchiveBlobs(
 			}
 			continue
 		}
-		row, err := index.Get(ctx, sha)
-		if err != nil && !errors.Is(err, kernel.ErrNotFound) {
-			return nil, fmt.Errorf("read cold reference for %s: %w", sha, err)
-		}
-		if row.State == blob.BlobDeleting {
-			return nil, fmt.Errorf("cold blob %s: %w", sha, port.ErrDeleting)
-		}
-		if err := cold.CopyVerified(ctx, dst, src, sha, file.Size); err != nil {
+		err := transfers.With(ctx, sha, func(ctx context.Context) error {
+			row, err := stageArchiveBlob(ctx, dst, src, index, file)
+			if err == nil {
+				staged[sha] = stagedArchiveBlob{size: file.Size, deleted: row.Deleted}
+			}
+			return err
+		})
+		if err != nil {
 			return nil, fmt.Errorf("stage archive item %s: %w", file.FullPath(), err)
 		}
-		staged[sha] = stagedArchiveBlob{size: file.Size, deleted: row.Deleted}
 	}
 	return staged, nil
+}
+
+func stageArchiveBlob(
+	ctx context.Context, dst, src blob.Store, index port.BlobIndex, file model.Item,
+) (blob.Blob, error) {
+	sha := file.Actual.SHA256
+	row, err := index.Get(ctx, sha)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return blob.Blob{}, fmt.Errorf("read cold reference for %s: %w", sha, err)
+	}
+	if row.State == blob.BlobDeleting {
+		return blob.Blob{}, fmt.Errorf("cold blob %s: %w", sha, port.ErrDeleting)
+	}
+	if err := cold.CopyVerified(ctx, dst, src, sha, file.Size); err != nil {
+		return blob.Blob{}, fmt.Errorf("copy cold blob %s: %w", sha, err)
+	}
+	return row, nil
 }
 
 // reference acquires a cold reference in the publication transaction. Ref

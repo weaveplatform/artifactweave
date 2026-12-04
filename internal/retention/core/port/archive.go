@@ -2,6 +2,7 @@ package port
 
 import (
 	"context"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
@@ -9,12 +10,13 @@ import (
 
 // ExecutionFilter narrows archive execution listings.
 type ExecutionFilter struct {
-	PolicyKey        string
-	PolicyFamily     model.ArchiveFamily
-	ProjectKey       *string
-	PolicyGeneration *string
-	Kind             model.ExecutionKind
-	ActiveOnly       bool
+	PolicyKey              string
+	PolicyFamily           model.ArchiveFamily
+	ProjectKey             *string
+	PolicyGeneration       *string
+	Kind                   model.ExecutionKind
+	ActiveOnly             bool
+	StartedFrom, StartedTo time.Time
 }
 
 // ArchiveStore persists the cold-storage tier's retention records (decision

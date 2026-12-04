@@ -10,6 +10,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob/cold"
 )
 
 type archiveStore interface {
@@ -100,7 +101,7 @@ func (m archiveMover) Move(
 		return result, nil
 	}
 	coldIndex := m.store.ColdBlobs()
-	staged, err := stageArchiveBlobs(ctx, m.cold, m.items.Blobs, coldIndex, snap.files)
+	staged, err := stageArchiveBlobs(ctx, m.cold, m.items.Blobs, coldIndex, cold.Transfers{Leases: m.store.Leases()}, snap.files)
 	if err != nil {
 		return artapi.ArchiveResult{}, err
 	}

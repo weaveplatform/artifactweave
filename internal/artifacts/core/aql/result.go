@@ -13,6 +13,10 @@ import (
 // Artifactory does.
 const timeFormat = "2006-01-02T15:04:05.000Z07:00"
 
+// TrimmedNotification is the range notification when the configured cap trims results.
+const TrimmedNotification = "AQL query reached the search hard limit, results are trimmed. " +
+	"Please address configurable limit."
+
 // Response is the body of POST /api/search/aql:
 // {"results":[...],"range":{"start_pos","end_pos","total","limit"?,"notification"?}}.
 // It is marshalled by hand so rows keep a fixed field order.

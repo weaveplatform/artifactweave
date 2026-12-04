@@ -99,7 +99,11 @@ func (e ArchiveExecution) Progress() int {
 	if e.Total <= 0 {
 		return 0
 	}
-	return int((e.Completed + e.Failed) * 100 / e.Total)
+	done := e.Completed
+	if e.Kind != ExecutionPurge {
+		done += e.Failed
+	}
+	return int(done * 100 / e.Total)
 }
 
 // RestoreType is what a restore request names.
