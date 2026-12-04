@@ -48,6 +48,70 @@ func (s restorePlanWriteFault) Create(ctx context.Context, job model.ArchiveRest
 	return errRestoreStatusWrite
 }
 
+type restorePlanReadFault struct {
+	port.ArchiveRestoreStore
+	missing bool
+}
+
+func (s restorePlanReadFault) Job(ctx context.Context, id int64) (model.ArchiveRestoreJob, error) {
+	if s.missing {
+		return model.ArchiveRestoreJob{}, kernel.ErrNotFound
+	}
+	job, err := s.ArchiveRestoreStore.Job(ctx, id)
+	job.NextUnit = len(job.Units) + 1
+	return job, err
+}
+
+func TestUnitRestoreDoesNotExecuteAnUnreadablePlan(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		missing bool
+		want    error
+	}{
+		{name: "missing plan", missing: true, want: kernel.ErrNotFound},
+		{name: "invalid cursor", want: kernel.ErrInvalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			f := newRestoreBoundaries()
+			run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, restoreTestUnit("libs", 1)))
+			f.service.Store = restoreJobOverride{Store: f.db, jobs: restorePlanReadFault{ArchiveRestoreStore: f.db.ArchiveRestore(), missing: tc.missing}}
+			f.service.Restorer = restoreStub(func(context.Context, artapi.ArchiveRestoreUnit, artapi.ArchiveRestoreChecks) error {
+				t.Fatal("invalid restore plan reached publication")
+				return nil
+			})
+			err := f.service.Execute(ctx, f.lease(t, "worker"))
+			storekit.WantErr(t, err, tc.want)
+			storekit.WantErr(t, err, work.ErrUnsettled)
+			job := storekit.Get[model.ArchiveRestoreJob](t)(f.db.ArchiveRestore().Job(ctx, run.ID))
+			storekit.Same(t, "cursor remains at start", 0, job.NextUnit)
+		})
+	}
+}
+
+func TestUnitRestoreRollsBackProgressWhenDestinationIsUnreadable(t *testing.T) {
+	ctx := t.Context()
+	f := newRestoreBoundaries()
+	run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, restoreTestUnit("libs", 1)))
+	bad := run
+	bad.Destination = []byte("{")
+	storekit.Must(t, f.db.Archive().UpdateExecution(ctx, bad))
+	f.service.Restorer = restoreStub(func(ctx context.Context, unit artapi.ArchiveRestoreUnit, checks artapi.ArchiveRestoreChecks) error {
+		return f.db.Tx(ctx, func(ctx context.Context) error { return checks.Record(ctx, unit.Destinations[0]) })
+	})
+	lease := f.lease(t, "worker")
+	storekit.WantErr(t, f.service.Execute(ctx, lease), work.ErrUnsettled)
+	job := storekit.Get[model.ArchiveRestoreJob](t)(f.db.ArchiveRestore().Job(ctx, run.ID))
+	execution := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+	storekit.Same(t, "progress transaction rolled back", 0, job.NextUnit)
+	storekit.Same(t, "no files reported restored", int64(0), execution.Completed)
+	execution.Destination = run.Destination
+	storekit.Must(t, f.db.Archive().UpdateExecution(ctx, execution))
+	storekit.Must(t, f.service.Execute(ctx, lease))
+	execution = storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+	storekit.Same(t, "retry counted one restore", int64(1), execution.Completed)
+}
+
 func TestUnitRestoreAdmissionRefusesBeforePublishingWork(t *testing.T) {
 	for _, stage := range []string{"current credential", "plan resolution", "plan persistence"} {
 		t.Run(stage, func(t *testing.T) {

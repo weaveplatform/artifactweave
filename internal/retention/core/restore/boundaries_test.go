@@ -13,8 +13,6 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
@@ -141,9 +139,7 @@ func TestUnitRestorePublicationRollsBackAtLeaseBoundary(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx := t.Context()
 			f := newRestoreBoundaries()
-			cfg := *repo.Defaults(&repo.Config{Key: "libs", Class: repo.Local})
-			storekit.Must(t, f.db.Repos().Create(ctx, cfg))
-			unit := restoreTestUnit(cfg.Key, 1)
+			unit := restoreTestUnit("libs", 1)
 			run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, unit))
 			original := f.lease(t, "first-worker")
 			original.FinalAttempt = true
@@ -153,11 +149,18 @@ func TestUnitRestorePublicationRollsBackAtLeaseBoundary(t *testing.T) {
 
 			publish := func(ctx context.Context, unit artapi.ArchiveRestoreUnit, checks artapi.ArchiveRestoreChecks) error {
 				return f.db.Tx(ctx, func(ctx context.Context) error {
-					if _, err := f.db.Items().Create(ctx, artmodel.Item{RepoKey: cfg.Key, Name: "restored.bin", Size: 3}); err != nil {
+					if err := f.db.WorkQueue().Enqueue(ctx, "test:publication", "restored.bin", nil, f.service.Now()); err != nil {
 						return err
 					}
 					return checks.Record(ctx, unit.Destinations[0])
 				})
+			}
+			published := func() []work.WorkItem {
+				t.Helper()
+				now := f.service.Now()
+				return storekit.Get[[]work.WorkItem](t)(f.db.WorkQueue().Lease(ctx, work.WorkLease{
+					Kinds: []string{"test:publication"}, Holder: "observer", Limit: 2, Now: now, Until: now.Add(time.Minute),
+				}))
 			}
 			firstWorker := f.service
 			firstWorker.Restorer = restoreStub(func(ctx context.Context, unit artapi.ArchiveRestoreUnit, checks artapi.ArchiveRestoreChecks) error {
@@ -189,8 +192,7 @@ func TestUnitRestorePublicationRollsBackAtLeaseBoundary(t *testing.T) {
 			storekit.WantErr(t, err, kernel.ErrConflict)
 			storekit.WantErr(t, err, work.ErrUnsettled)
 
-			_, err = f.db.Items().Get(ctx, cfg.Key, false, "restored.bin")
-			storekit.WantErr(t, err, kernel.ErrNotFound)
+			storekit.Same(t, "old worker did not publish", 0, len(published()))
 			job := storekit.Get[model.ArchiveRestoreJob](t)(f.db.ArchiveRestore().Job(ctx, run.ID))
 			storekit.Same(t, "uncommitted cursor rolled back", 0, job.NextUnit)
 			state := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
@@ -202,7 +204,7 @@ func TestUnitRestorePublicationRollsBackAtLeaseBoundary(t *testing.T) {
 			}
 			f.service.Restorer = restoreStub(publish)
 			storekit.Must(t, f.service.Execute(ctx, next))
-			_ = storekit.Get[artmodel.Item](t)(f.db.Items().Get(ctx, cfg.Key, false, "restored.bin"))
+			storekit.Same(t, "replacement published once", 1, len(published()))
 			state = storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
 			storekit.Same(t, "replacement completed once", int64(1), state.Completed)
 			storekit.Same(t, "replacement restored expected bytes", int64(3), state.SuccessBytes)

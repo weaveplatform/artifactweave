@@ -24,10 +24,12 @@ func TestUnitLegacyRestoreNamespaceAndFolders(t *testing.T) {
 		storekit.Get[[]artapi.ArchiveRestorePath](t)(restore.LegacySources("ns", paths, true)))
 	storekit.Same(t, "explicit namespace", want,
 		storekit.Get[[]artapi.ArchiveRestorePath](t)(restore.LegacySources("ns", []string{"ns/libs/path/file.bin"}, false)))
-	for _, bad := range []string{"other/libs/file.bin", "ns/libs/a/../file.bin", "ns/libs/path/folder/", "ns/libs/"} {
+	for _, bad := range []string{"other/libs/file.bin", "ns/libs/a/../file.bin", "ns/libs/path/folder/", "ns/libs/", "ns/ libs/file.bin"} {
 		_, err := restore.LegacySources("ns", []string{bad}, false)
 		storekit.WantErr(t, err, model.ErrInvalidRestore)
 	}
+	_, err := restore.LegacySources("ns", nil, true)
+	storekit.WantErr(t, err, model.ErrInvalidRestore)
 }
 
 type restoreStub func(context.Context, artapi.ArchiveRestoreUnit, artapi.ArchiveRestoreChecks) error

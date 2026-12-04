@@ -39,6 +39,9 @@ func (a archivedItemStore) RestoreItem(ctx context.Context, namespace, repositor
 func (a archivedItemStore) RestoreVersion(
 	ctx context.Context, k port.ArchivedVersionKey, executionID int64, limit int,
 ) ([]model.ArchivedItem, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
 	var records []model.ArchivedItem
 	err := a.s.Do(ctx, func() error {
 		records = a.items().All(func(_ int64, v model.ArchivedItem) bool {
@@ -46,7 +49,7 @@ func (a archivedItemStore) RestoreVersion(
 				v.PackageType == k.PackageType && v.PackageName == k.PackageName && v.PackageVersion == k.PackageVersion &&
 				v.ExecutionID == executionID
 		}, func(x, y model.ArchivedItem) int { return cmp.Compare(x.ID, y.ID) })
-		records = records[:min(len(records), max(limit, 0))]
+		records = records[:min(len(records), limit)]
 		return nil
 	})
 	return records, err

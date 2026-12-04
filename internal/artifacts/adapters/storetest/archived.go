@@ -199,6 +199,8 @@ func archiveRestoreLookup(t *testing.T, s port.Store) {
 		storekit.Get[model.ArchivedItem](t)(reader.RestoreItem(ctx, item.Namespace, item.Item.RepoKey, item.Item.FullPath())))
 	_, err := reader.RestoreItem(ctx, "unknown", item.Item.RepoKey, item.Item.FullPath())
 	storekit.WantErr(t, err, kernel.ErrNotFound)
+	_, err = reader.RestoreItem(ctx, item.Namespace, item.Item.RepoKey, "../file.bin")
+	storekit.WantErr(t, err, kernel.ErrInvalid)
 	key := port.ArchivedVersionKey{
 		Namespace: first.Namespace, RepoKey: first.Item.RepoKey, PackageType: first.PackageType,
 		PackageName: first.PackageName, PackageVersion: first.PackageVersion,
@@ -207,4 +209,8 @@ func archiveRestoreLookup(t *testing.T, s port.Store) {
 		storekit.Get[[]model.ArchivedItem](t)(reader.RestoreVersion(ctx, key, first.ExecutionID, 3)))
 	storekit.Same(t, "maximum rows enforced by lookup", []model.ArchivedItem{first},
 		storekit.Get[[]model.ArchivedItem](t)(reader.RestoreVersion(ctx, key, first.ExecutionID, 1)))
+	for _, limit := range []int{0, -1} {
+		storekit.Same(t, "non-positive limit returns no files", []model.ArchivedItem{},
+			storekit.Get[[]model.ArchivedItem](t)(reader.RestoreVersion(ctx, key, first.ExecutionID, limit)))
+	}
 }

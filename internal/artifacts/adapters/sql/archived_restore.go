@@ -22,6 +22,9 @@ func (a archivedItemStore) RestoreItem(ctx context.Context, namespace, repositor
 func (a archivedItemStore) RestoreVersion(
 	ctx context.Context, k port.ArchivedVersionKey, executionID int64, limit int,
 ) ([]model.ArchivedItem, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
 	return a.archived(ctx, archivedSelect+
 		" WHERE namespace = ? AND repo_key = ? AND package_type = ? AND package_name = ? AND package_version = ?"+
 		" AND execution_id = ? ORDER BY id LIMIT ?", k.Namespace, k.RepoKey, k.PackageType, k.PackageName, k.PackageVersion, executionID, limit)
