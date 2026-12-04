@@ -126,6 +126,7 @@
       "bundle_retention_test.go",
       "bundle_signing_keys_test.go",
       "cleanup_policies_test.go",
+      "cold_expiry_test.go",
       "distribution_test.go",
       "distribution_transport_test.go",
       "docker_list_errors_test.go",

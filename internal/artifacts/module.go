@@ -225,6 +225,7 @@ func New(d Deps) (*Module, error) {
 	}
 	m.api.ItemRemoval = removal.New(d.Store, m.items, m.currentRemovalCaller)
 	m.api.ArchiveMover = item.NewArchiveMover(d.Store, m.items, d.ColdBlobs, d.Log)
+	m.api.ArchiveRestoreSource = item.NewArchiveRestoreSource(d.Store, d.Blobs, d.ColdBlobs)
 	m.api.FederatedItems = federatedItems{store: d.Store, items: m.items}
 	m.api.BundleItems = bundleItems{store: d.Store, items: m.items}
 	m.api.BundleQueries = newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)

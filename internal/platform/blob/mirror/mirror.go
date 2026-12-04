@@ -96,6 +96,8 @@ type Options struct {
 	// MemberTimeout bounds how long members may finish after the quorum;
 	// zero means DefaultMemberTimeout.
 	MemberTimeout time.Duration
+	// SynchronousCommit keeps every member within the caller's transfer fence.
+	SynchronousCommit bool
 	// ChunkSize is the fan-out buffer. Zero derives it: the smallest
 	// multiple of every member's part size (blob.PartSizer) that is at least
 	// DefaultChunkSize, so the s3 and azure defaults (8 MiB) with the gcs
@@ -129,6 +131,10 @@ type Options struct {
 	// "blob-mirror-repair". Two mirrors sharing a lease store (the hot and
 	// cold tiers) need different names, or each pass of one skips the other.
 	RepairLease string
+	// GuardRepair runs a repair under an optional digest fence. With a
+	// guard the tier collector owns physical deletes; repair only works
+	// on referenced content admitted by the guard.
+	GuardRepair func(ctx context.Context, sha string, fn func(context.Context) error) error
 	// RepairBatch, RepairMaxAttempts and RepairBackoff tune a pass; zero
 	// means the defaults.
 	RepairBatch       int
@@ -144,19 +150,20 @@ type Options struct {
 
 // Store is a blob.Store over several member stores.
 type Store struct {
-	members       []*member
-	byName        map[string]*member
-	redundancy    int
-	quorum        int
-	zone          string
-	memberTimeout time.Duration
-	chunk         int64
-	sessions      session.Store
-	replicas      ReplicaIndex
-	threshold     int
-	cooldown      time.Duration
-	now           func() time.Time
-	log           *slog.Logger
+	members           []*member
+	byName            map[string]*member
+	redundancy        int
+	quorum            int
+	zone              string
+	memberTimeout     time.Duration
+	synchronousCommit bool
+	chunk             int64
+	sessions          session.Store
+	replicas          ReplicaIndex
+	threshold         int
+	cooldown          time.Duration
+	now               func() time.Time
+	log               *slog.Logger
 	// next rotates placement among members outside the instance's zone.
 	next atomic.Uint64
 	// inflight counts background commits per digest, so Delete waits for
@@ -251,13 +258,14 @@ func New(o Options) (*Store, error) {
 		byName: map[string]*member{}, inflight: map[string]*flight{},
 		redundancy: o.Redundancy, quorum: o.WriteQuorum,
 		zone: o.Zone, memberTimeout: cmp.Or(o.MemberTimeout, DefaultMemberTimeout),
-		sessions: o.Sessions, replicas: o.Replicas,
+		synchronousCommit: o.SynchronousCommit,
+		sessions:          o.Sessions, replicas: o.Replicas,
 		threshold: cmp.Or(o.BreakerThreshold, DefaultBreakerThreshold),
 		cooldown:  cmp.Or(o.BreakerCooldown, DefaultBreakerCooldown),
 		now:       o.Now,
 		log:       cmp.Or(o.Log, slog.New(slog.DiscardHandler)),
 		repair: repairState{
-			blobs: o.Blobs, leases: o.Leases, onRepair: o.OnRepair,
+			blobs: o.Blobs, leases: o.Leases, onRepair: o.OnRepair, guard: o.GuardRepair,
 			lease:       cmp.Or(o.RepairLease, defaultRepairLease),
 			batch:       cmp.Or(o.RepairBatch, DefaultRepairBatch),
 			maxAttempts: cmp.Or(o.RepairMaxAttempts, DefaultRepairMaxAttempts),
