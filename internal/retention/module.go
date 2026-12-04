@@ -11,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/cleanup"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/port"
@@ -63,6 +64,28 @@ func (m *Module) Policies() cleanup.Service {
 		s.ProjectDisplayName = d.Access.Projects.DisplayName
 	}
 	return s
+}
+
+// ArchivePolicies supplies archive configuration independently of the cold tier.
+func (m *Module) ArchivePolicies() archive.Policies {
+	d := m.deps
+	s := archive.Policies{Store: d.Store, Zone: d.Zone, Authorize: d.currentArchiveAuthority}
+	if d.Access.Projects != nil {
+		s.ProjectExists = d.Access.Projects.Exists
+	}
+	return s
+}
+
+func (d Deps) currentArchiveAuthority(ctx context.Context) (archive.Authority, error) {
+	p, err := kernel.RequireAuthenticated(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("archive caller: %w", err)
+	}
+	authority, err := d.currentAuthority(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return authority, nil
 }
 
 // Executor binds normal artifact removal to durable cleanup state.
@@ -148,21 +171,21 @@ func (d Deps) restorePolicyCaller(ctx context.Context, reference kernel.Credenti
 
 func (d Deps) currentAuthority(ctx context.Context, p kernel.Principal) (policy, error) {
 	if d.Access.Projects == nil || d.Access.Authenticator == nil || d.Access.Authorizer == nil {
-		return policy{}, fmt.Errorf("cleanup access contracts are unavailable: %w", kernel.ErrStore)
+		return policy{}, fmt.Errorf("retention access contracts are unavailable: %w", kernel.ErrStore)
 	}
 	if err := d.Access.Projects.Guard(ctx); err != nil {
-		return policy{}, fmt.Errorf("guard cleanup administration: %w", err)
+		return policy{}, fmt.Errorf("guard retention administration: %w", err)
 	}
 	p, err := d.Access.Authenticator.Current(ctx, p)
 	if errors.Is(err, kernel.ErrNotFound) {
 		return policy{}, kernel.ErrBadCredentials
 	}
 	if err != nil {
-		return policy{}, fmt.Errorf("current cleanup credential: %w", err)
+		return policy{}, fmt.Errorf("current retention credential: %w", err)
 	}
 	decider, err := d.Access.Authorizer.For(ctx, p)
 	if err != nil {
-		return policy{}, fmt.Errorf("current cleanup permissions: %w", err)
+		return policy{}, fmt.Errorf("current retention permissions: %w", err)
 	}
 	if decider == nil {
 		return policy{}, kernel.ErrForbidden

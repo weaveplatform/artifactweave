@@ -40,9 +40,9 @@ func testArchivePolicies(t *testing.T, s port.Store) {
 	as := s.Archive()
 	p := fxPolicy("old-jars", model.ArchiveRetentionV1)
 	storekit.Must(t, as.CreatePolicy(ctx, p))
-	storekit.Same(t, "Policy", p, storekit.Get[model.ArchivePolicy](t)(as.Policy(ctx, "old-jars")))
+	storekit.Same(t, "Policy", p, storekit.Get[model.ArchivePolicy](t)(as.Policy(ctx, model.ArchiveRetentionV1, "old-jars")))
 	storekit.WantErr(t, as.CreatePolicy(ctx, p), kernel.ErrConflict)
-	_, err := as.Policy(ctx, "nope")
+	_, err := as.Policy(ctx, model.ArchiveRetentionV1, "nope")
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 
 	p.Enabled, p.Criteria, p.Updated = false, nil, storekit.At(9)
@@ -51,7 +51,7 @@ func testArchivePolicies(t *testing.T, s port.Store) {
 		t,
 		"Policy after update",
 		p,
-		storekit.Get[model.ArchivePolicy](t)(as.Policy(ctx, "old-jars")),
+		storekit.Get[model.ArchivePolicy](t)(as.Policy(ctx, model.ArchiveRetentionV1, "old-jars")),
 	)
 	storekit.WantErr(
 		t,
@@ -72,10 +72,10 @@ func testArchivePolicies(t *testing.T, s port.Store) {
 	storekit.Same(t, "Policies", []string{"Smart", "docker", "old-jars"}, keys(""))
 	storekit.Same(t, "Policies(v2)", []string{"Smart", "docker"}, keys(model.ArchiveSmartV2))
 
-	storekit.Must(t, as.DeletePolicy(ctx, "docker"))
-	_, err = as.Policy(ctx, "docker")
+	storekit.Must(t, as.DeletePolicy(ctx, model.ArchiveSmartV2, "docker"))
+	_, err = as.Policy(ctx, model.ArchiveSmartV2, "docker")
 	storekit.WantErr(t, err, kernel.ErrNotFound)
-	storekit.WantErr(t, as.DeletePolicy(ctx, "docker"), kernel.ErrNotFound)
+	storekit.WantErr(t, as.DeletePolicy(ctx, model.ArchiveSmartV2, "docker"), kernel.ErrNotFound)
 }
 
 func testArchiveExecutions(t *testing.T, s port.Store) {

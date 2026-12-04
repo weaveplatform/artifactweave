@@ -1,5 +1,5 @@
-// Package archive will run the archive policies that move eligible items and
-// package versions to the cold tier.
+// Package archive administers archive policies that select eligible items and
+// package versions for the cold tier.
 //
 // # Role
 //
@@ -9,15 +9,12 @@
 //
 // # Inputs
 //
-// None yet. Planned: cold-storage archive policies and smart archiving
-// policies, two policy families that one archiving engine and scheduler run
-// (decision 0024).
+// Cold-storage archive policies and smart archiving policies share an
+// archiving engine and scheduler (decision 0024).
 //
 // # Outputs
 //
-// None yet. Planned: archive runs that copy each blob to the cold store,
-// record the archived item and remove it from the hot index, with preview,
-// convertToAql and the execution status JFrog documents (decision 0024).
+// Family-specific archive policy configuration and status.
 //
 // # References
 //
@@ -36,5 +33,5 @@
 //
 // # Status
 //
-// Placeholder: implemented by P16.
+// Policy administration is implemented. Run admission and execution retain their P16 owners.
 package archive

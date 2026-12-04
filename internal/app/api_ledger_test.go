@@ -346,6 +346,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"ReplicationAPI":      "artifactory",
 		"FederatedAPI":        "artifactory",
 		"PackagePoliciesAPI":  "artifactory",
+		"ArchivePoliciesAPI":  "artifactory",
 		"GridAPI":             "grid",
 		"PfedAPI":             "pfed",
 		"AccessFederationAPI": "access",
@@ -616,6 +617,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 		}
 	}
 	apiReviewDerive(e)
+	apiReviewArchiveAdministration(e, method)
 	apiReviewNativeLogin(e)
 	apiReviewLoggers(e)
 	apiReviewLDAPTest(e)
@@ -631,6 +633,25 @@ func apiReviewPolicy(e *apiReviewOperation) {
 			e.Retry += "; optional key replays the committed integer trigger under current policy/project authority; dryRun participates in the fingerprint; unkeyed admissions remain distinct"
 		}
 	}
+}
+
+func apiReviewArchiveAdministration(e *apiReviewOperation, method string) {
+	const source = "internal/retention/adapters/http/archive_policies.go: ArchivePoliciesAPI."
+	if !strings.HasPrefix(e.Handler, source) {
+		return
+	}
+	if method == http.MethodGet {
+		e.Effects = "read policy configuration and any requested run state within the authorized family and scope"
+	} else {
+		e.Effects = "write policy configuration within the authorized family and scope; deletion retains executions and archived content"
+	}
+	e.Admission += "; current policy administration refreshed under the project guard"
+	e.Evidence = append(e.Evidence,
+		"internal/retention/adapters/http/archive_policies.go",
+		"internal/retention/core/archive/policies.go",
+		"internal/retention/adapters/sql/archive.go",
+		"test/server/retention/archive_policies_test.go",
+	)
 }
 
 // The read-only peer POST has no configuration/content effect. Current
@@ -882,6 +903,9 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/cleanup/policies/view":                                                          "administrator-defined configuration in the authorized global/project scope, with current labels and last-run/schedule metadata under one authority transaction; commit or visibility failure must not publish a partial overview",
 	"GET /artifactory/api/replications/{repoKey}":                                                         "one repository's single configured target is authorized and redacted under its metadata guard before publication; legacy multi-target configurations are rejected, never published as a list",
 	"GET /event/api/v1/subscriptions":                                                                     "complete configuration snapshot is authorized, secret-redacted and committed before response bytes; visibility or commit failure must not expose a partial list; no keyset or constant-memory claim",
+	"GET /artifactory/api/archive/v2/packages/policies":                                                   "administrator-defined smart policies in the requested authorized scope, collected under the project guard",
+	"GET /artifactory/api/archive/v2/packages/policies/view":                                              "visible smart policies and run state share the same guarded configuration snapshot",
+	"GET /artifactory/api/retention/archive/policies":                                                     "legacy configuration and run state share the same guarded snapshot, available only to platform administrators",
 	"GET /artifactory/api/cleanup/packages/policies":                                                      "administrator-defined policy configuration, read whole within the explicitly authorized global or project scope",
 	"GET /access/api/v1/environments":                                                                     "administrator-defined environments, which the store reads whole",
 	"GET /distribution/api/v1/security/permissions":                                                       "administrator-defined permissions, read whole through access/api's DestinationPermissions and kept when they have a destination section; Distribution documents no paging",

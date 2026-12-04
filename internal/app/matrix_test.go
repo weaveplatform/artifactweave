@@ -592,6 +592,7 @@ func matrixTable() []matrixRow {
 		federatedMatrix(),
 		federationMonitorMatrix(),
 		cleanupPolicyMatrix(),
+		archivePolicyMatrix(),
 		projectRepositoryMatrix(),
 		permissionMatrix(),
 		tokenMatrix(),
