@@ -65,6 +65,51 @@ func TestUnitDistributionEdgeIdle(t *testing.T) {
 	}
 }
 
+func TestUnitDistributionEdgeDropsStatusRefusedBySource(t *testing.T) {
+	_, src, edge := cluster(t)
+	ctx := t.Context()
+	stream := src.open(1, edge, releasesapi.PriorityLow)
+	src.appendEntry(stream, releasesapi.EntryManifest, releasesapi.ManifestEntry{V: 1})
+	src.appendEntry(stream, releasesapi.EntryComplete, releasesapi.CompleteEntry{V: 1})
+	if err := src.engine.Dispatch(ctx, edge.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	if outcome, done, err := edge.applier.Outcome(ctx, src.id, stream); err != nil || !done ||
+		outcome.Status != releasesapi.StatusCompleted || len(edge.jobs()) != 1 {
+		t.Fatalf("edge status is not queued: %+v, done %t, %v", outcome, done, err)
+	}
+	if err := src.store.DistributionStreams().Delete(ctx, stream); err != nil {
+		t.Fatal(err)
+	}
+	before, err := edge.store.Peers().Get(ctx, src.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := edge.engine.Dispatch(ctx, src.id, stream); err != nil {
+		t.Fatalf("forgotten job was retried: %v", err)
+	}
+	if len(edge.jobs()) != 0 || edge.applier.keeps(src.id, stream) {
+		t.Fatalf("edge kept the refused stream: %+v", edge.jobs())
+	}
+	after, err := edge.store.Peers().Get(ctx, src.id)
+	if err != nil || after.Status != before.Status {
+		t.Fatalf("stream refusal changed peer status from %s to %s: %v", before.Status, after.Status, err)
+	}
+
+	next := src.open(2, edge, releasesapi.PriorityLow)
+	src.appendEntry(next, releasesapi.EntryManifest, releasesapi.ManifestEntry{V: 1})
+	src.appendEntry(next, releasesapi.EntryComplete, releasesapi.CompleteEntry{V: 1})
+	if err := src.engine.Dispatch(ctx, edge.id, next); err != nil {
+		t.Fatal(err)
+	}
+	if err := edge.engine.Dispatch(ctx, src.id, next); err != nil {
+		t.Fatal(err)
+	}
+	if got := src.sink.all(); len(got) != 1 || got[0].status.Status != releasesapi.StatusCompleted {
+		t.Fatalf("the next job did not complete: %+v", got)
+	}
+}
+
 // TestUnitDistributionEdgeIdleTouched: an entry, content arriving and the
 // edge's own status each restart the idle bound, so a job whose content
 // keeps arriving is never taken as lost; Idle overrides the window.
