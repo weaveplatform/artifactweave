@@ -10,20 +10,31 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/access"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/sql/postgres"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/sql/sqlite"
 	appstoretest "github.com/weaveplatform/artifactweave/internal/app/storetest"
+	"github.com/weaveplatform/artifactweave/internal/artifacts"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob/blobtest"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
+	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	pgdrv "github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
 	platsqltest "github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/retention"
 	retapi "github.com/weaveplatform/artifactweave/internal/retention/api"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/cleanup"
+	retmodel "github.com/weaveplatform/artifactweave/internal/retention/core/model"
 	retport "github.com/weaveplatform/artifactweave/internal/retention/core/port"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/restore"
 )
 
 // keyedRequest is one request of a keyed operation's row.
@@ -36,6 +47,7 @@ type keyedRow struct {
 	request, other keyedRequest
 	effects        func(t *testing.T, s *appsql.Store) int
 	prepare        func(t *testing.T, s keyedServer)
+	configure      func(*testing.T, *appsql.Store, *Config)
 	// A queued admission may refuse overlapping unkeyed work. Zero expects
 	// another successful effect, as the synchronous operations do.
 	repeatStatus int
@@ -63,6 +75,18 @@ func runsDeleted(t *testing.T, s *appsql.Store) int {
 // by service and operation ID; TestAccKeyedOperationsReplayOnce fails for an
 // operation without one, so a new key operation is added here.
 var keyedRows = map[string]keyedRow{
+	"artifactory restoreFromArchive": {
+		request: keyedRequest{
+			http.MethodPost, "/artifactory/api/retention/restore",
+			`{"restoreType":"ARTIFACT_RESTORE","centralDestinationPath":"warm","itemsToRestore":["origin/sub/file.bin"]}`,
+		},
+		other: keyedRequest{
+			http.MethodPost, "/artifactory/api/retention/restore",
+			`{"restoreType":"ARTIFACT_RESTORE","centralDestinationPath":"warm","itemsToRestore":["origin/sub/other.bin"]}`,
+		},
+		configure: configureKeyedRestore,
+		effects:   restoreAdmissions,
+	},
 	"artifactory runPackageCleanupPolicy": {
 		request: keyedRequest{
 			method: http.MethodPut,
@@ -139,6 +163,55 @@ var keyedRows = map[string]keyedRow{
 	},
 }
 
+func configureKeyedRestore(t *testing.T, s *appsql.Store, cfg *Config) {
+	t.Helper()
+	cold := storekit.Get[*fs.Store](t)(fs.New(t.TempDir()))
+	accessModule := storekit.Get[*access.Module](t)(access.New(access.Deps{Store: s, Authenticator: cfg.Auth}))
+	cfg.Access = accessModule.API()
+	cfg.ColdBlobs = cold
+	artifactsModule := storekit.Get[*artifacts.Module](t)(artifacts.New(artifacts.Deps{
+		Store: s, Blobs: cfg.Blobs, ColdBlobs: cold, Access: cfg.Access,
+	}))
+	cfg.Retention = storekit.Get[*retention.Module](t)(retention.New(retention.Deps{
+		Store: s, Access: cfg.Access, ColdBlobs: cold, NamespaceID: s.Instance().NamespaceID,
+		ArchiveRestorer: artifactsModule.API().ArchiveRestorer,
+	}))
+
+	ctx := t.Context()
+	storekit.Must(t, instance.EnsureInstance(ctx, s))
+	namespace := storekit.Get[string](t)(instance.EnsureNamespace(ctx, s.Instance()))
+	storekit.Must(t, s.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: "warm", Class: repo.Local})))
+	at := storekit.At(1)
+	run := storekit.Get[retmodel.ArchiveExecution](t)(s.Archive().CreateExecution(ctx, retmodel.ArchiveExecution{
+		Kind: retmodel.ExecutionArchive, State: retmodel.ExecutionComplete, Started: at,
+	}))
+	for _, name := range []string{"file.bin", "other.bin"} {
+		info := blobtest.Put(ctx, t, cold, []byte(name))
+		hash := kernel.Checksums(info.Digests)
+		storekit.Get[blob.Blob](t)(s.ColdBlobs().Ref(ctx, blob.Blob{Checksums: hash, Size: info.Size, Created: at}, 1))
+		storekit.Get[artmodel.ArchivedItem](t)(s.ArchivedItems().AddItem(ctx, artmodel.ArchivedItem{
+			Namespace: namespace, ExecutionID: run.ID, ArchivedAt: at, ColdBlobSHA256: hash.SHA256,
+			Item: artmodel.Item{RepoKey: "origin", Path: "sub", Name: name, Size: info.Size, Actual: hash, Created: at},
+		}))
+	}
+}
+
+func restoreAdmissions(t *testing.T, s *appsql.Store) int {
+	t.Helper()
+	ctx := t.Context()
+	runs, _, err := s.Archive().Executions(ctx, retport.ExecutionFilter{Kind: retmodel.ExecutionRestore}, kernel.Page{Limit: 10})
+	storekit.Must(t, err)
+	for _, run := range runs {
+		storekit.Same(t, "restore remains queued", retmodel.ExecutionPending, run.State)
+		plan := storekit.Get[retmodel.ArchiveRestoreJob](t)(s.ArchiveRestore().Job(ctx, run.ID))
+		storekit.Same(t, "one selected restore unit", 1, len(plan.Units))
+		queued := storekit.Get[work.WorkItem](t)(s.WorkQueue().Get(ctx, restore.WorkKind, strconv.FormatInt(run.ID, 10)))
+		storekit.Same(t, "restore work state", work.WorkPending, queued.State)
+		storekit.Same(t, "restore work contains only its key", 0, len(queued.Payload))
+	}
+	return len(runs)
+}
+
 func cleanupAdmissions(t *testing.T, s *appsql.Store) int {
 	t.Helper()
 	runs, _, err := s.Cleanup().Runs(
@@ -200,7 +273,11 @@ func newKeyedServer(t *testing.T, backend, dsn string, row keyedRow) keyedServer
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := New(Config{Store: s, Blobs: blobs, Auth: a})
+	cfg := Config{Store: s, Blobs: blobs, Auth: a}
+	if row.configure != nil {
+		row.configure(t, s, &cfg)
+	}
+	h := New(cfg)
 	for _, started := range keyedFixtureRuns {
 		wantStatus(t, do(t, h, http.MethodPut, buildsPath, basic("admin", "pw"),
 			fmt.Sprintf(`{"name":"app","number":"1","started":%q,"modules":[]}`, started),
@@ -278,7 +355,7 @@ func TestAccKeyedOperationsReplayOnce(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			dsn := ""
 			if backend == "postgres" {
-				dsn = platsqltest.PostgresDSN(t)
+				dsn = platsqltest.ScratchDSN(t, platsqltest.PostgresDSN(t))
 			}
 			for id, row := range keyedRows {
 				t.Run(id, func(t *testing.T) {

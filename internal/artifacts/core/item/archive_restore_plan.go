@@ -2,10 +2,12 @@ package item
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -28,19 +30,15 @@ func (m archiveRestorer) PlanArchiveRestore(ctx context.Context, request artapi.
 		versions: make(map[plannedRestoreVersion]bool),
 	}
 	for _, records := range groups {
-		location := request.Target
-		if request.Original {
-			location = artapi.ArchiveRestoreLocation{Repository: records[0].Item.RepoKey, Rule: "original"}
-		}
-		target, err := m.bindRestoreLocation(ctx, location, records, selection.WholeVersion)
+		targets, selected, err := m.planRestoreDestinations(ctx, request, records)
 		if err != nil {
 			return nil, err
 		}
-		if err := reservations.add(target, records, selection.WholeVersion); err != nil {
+		if err := reservations.add(targets[selected], records, selection.WholeVersion); err != nil {
 			return nil, err
 		}
 		unit := artapi.ArchiveRestoreUnit{
-			WholeVersion: selection.WholeVersion, Destinations: []artapi.ArchiveRestoreDestination{target},
+			WholeVersion: selection.WholeVersion, Destinations: targets,
 			Files: make([]artapi.ArchiveRestoreFile, 0, len(records)),
 		}
 		for _, record := range records {
@@ -51,29 +49,62 @@ func (m archiveRestorer) PlanArchiveRestore(ctx context.Context, request artapi.
 	return units, nil
 }
 
-func (m archiveRestorer) bindRestoreLocation(
-	ctx context.Context, location artapi.ArchiveRestoreLocation, records []model.ArchivedItem, whole bool,
-) (artapi.ArchiveRestoreDestination, error) {
-	state, err := m.store.RemoteCache().Source(ctx, location.Repository)
-	if err != nil {
-		return artapi.ArchiveRestoreDestination{}, fmt.Errorf("read archive restore repository lifetime: %w", err)
+func (m archiveRestorer) planRestoreDestinations(
+	ctx context.Context, plan artapi.ArchiveRestorePlan, records []model.ArchivedItem,
+) ([]artapi.ArchiveRestoreDestination, int, error) {
+	location := plan.Target
+	if plan.Original {
+		location = artapi.ArchiveRestoreLocation{Repository: records[0].Item.RepoKey, Rule: "original"}
 	}
-	cfg, err := m.store.Repos().Get(ctx, location.Repository)
+	primary, cfg, primaryErr := m.bindRestoreLocation(ctx, location)
+	if primaryErr == nil {
+		primaryErr = m.validateRestoreTarget(ctx, primary.Prefix, cfg, records, plan.Selection.WholeVersion)
+	}
+	if !plan.Original || plan.Fallback.Repository == "" || primaryErr != nil && !canFallbackRestore(primaryErr) {
+		if primaryErr != nil {
+			return nil, 0, primaryErr
+		}
+		return []artapi.ArchiveRestoreDestination{primary}, 0, nil
+	}
+	fallback, cfg, err := m.bindRestoreLocation(ctx, plan.Fallback)
+	if primaryErr == nil {
+		// Pin the alternate lifetime now, and check its eligibility only
+		// if the original becomes unavailable when the work runs.
+		if errors.Is(err, errRestoreRepositoryMissing) {
+			return []artapi.ArchiveRestoreDestination{primary}, 0, nil
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+		return []artapi.ArchiveRestoreDestination{primary, fallback}, 0, nil
+	}
 	if err != nil {
-		return artapi.ArchiveRestoreDestination{}, fmt.Errorf("read archive restore destination: %w", err)
+		return nil, 0, err
+	}
+	if err := m.validateRestoreTarget(ctx, fallback.Prefix, cfg, records, plan.Selection.WholeVersion); err != nil {
+		return nil, 0, err
+	}
+	if primary.Repository != "" {
+		return []artapi.ArchiveRestoreDestination{primary, fallback}, 1, nil
+	}
+	return []artapi.ArchiveRestoreDestination{fallback}, 0, nil
+}
+
+func (m archiveRestorer) bindRestoreLocation(
+	ctx context.Context, location artapi.ArchiveRestoreLocation,
+) (artapi.ArchiveRestoreDestination, repo.Config, error) {
+	state, cfg, err := m.restoreRepository(ctx, location.Repository)
+	if err != nil {
+		return artapi.ArchiveRestoreDestination{}, repo.Config{}, err
 	}
 	project, err := m.restoreProjectIncarnation(ctx, cfg.ProjectKey)
 	if err != nil {
-		return artapi.ArchiveRestoreDestination{}, err
+		return artapi.ArchiveRestoreDestination{}, repo.Config{}, err
 	}
-	target := artapi.ArchiveRestoreDestination{
+	return artapi.ArchiveRestoreDestination{
 		Repository: cfg.Key, Incarnation: string(state.Repository), ProjectKey: cfg.ProjectKey,
 		Prefix: location.Prefix, Rule: location.Rule, ProjectIncarnation: project,
-	}
-	if err := m.validateRestoreTarget(ctx, target.Prefix, cfg, records, whole); err != nil {
-		return artapi.ArchiveRestoreDestination{}, err
-	}
-	return target, nil
+	}, cfg, nil
 }
 
 type plannedRestorePath struct {

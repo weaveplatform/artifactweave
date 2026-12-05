@@ -162,16 +162,17 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	}
 	ret, err := retention.New(
 		retention.Deps{
-			Store:        d.store,
-			Access:       accessAPI,
-			Repositories: repos.NewProjectRepositoryLookup(d.store),
-			PackageIndex: artifactsAPI.PackageIndex,
-			ArchiveItems: search.ArchiveItemReader(d.store),
-			Federation:   fed.Cleanup(),
-			ItemRemoval:  artifactsAPI.ItemRemoval,
-			ArchiveMover: artifactsAPI.ArchiveMover,
-			ColdBlobs:    d.coldBlobs,
-			NamespaceID:  d.namespaceID,
+			Store:           d.store,
+			Access:          accessAPI,
+			Repositories:    repos.NewProjectRepositoryLookup(d.store),
+			PackageIndex:    artifactsAPI.PackageIndex,
+			ArchiveItems:    search.ArchiveItemReader(d.store),
+			Federation:      fed.Cleanup(),
+			ItemRemoval:     artifactsAPI.ItemRemoval,
+			ArchiveMover:    artifactsAPI.ArchiveMover,
+			ArchiveRestorer: artifactsAPI.ArchiveRestorer,
+			ColdBlobs:       d.coldBlobs,
+			NamespaceID:     d.namespaceID,
 		},
 	)
 	if err != nil {

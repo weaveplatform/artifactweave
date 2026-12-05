@@ -54,15 +54,21 @@ func recordDestination(execution *model.ArchiveExecution, destination artapi.Arc
 	if err := json.Unmarshal(execution.Destination, &status); err != nil {
 		return fmt.Errorf("read archive restore destination: %w", err)
 	}
-	if status.Mixed {
-		return nil
+	if destination.Rule != "" {
+		if status.Path == "" && !status.Mixed {
+			status.Configuration = destination.Rule
+		} else if status.Configuration != destination.Rule {
+			status.Configuration = ""
+		}
 	}
-	actual := path.Join(destination.Repository, destination.Prefix)
-	switch {
-	case status.Path == "":
-		status.Path = actual
-	case status.Path != actual:
-		status.Path, status.Mixed = "", true
+	if !status.Mixed {
+		actual := path.Join(destination.Repository, destination.Prefix)
+		switch {
+		case status.Path == "":
+			status.Path = actual
+		case status.Path != actual:
+			status.Path, status.Mixed = "", true
+		}
 	}
 	var err error
 	execution.Destination, err = json.Marshal(status)

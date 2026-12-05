@@ -39,8 +39,13 @@ func (m archiveRestorer) snapshotRestore(
 		if err != nil {
 			return err
 		}
-		snap.target = unit.Destinations[0]
-		snap.config, err = m.checkRestoreTarget(current, snap.target, snap.records, unit.WholeVersion)
+		for i, target := range unit.Destinations {
+			snap.target = target
+			snap.config, err = m.checkRestoreTarget(current, target, snap.records, unit.WholeVersion)
+			if err == nil || i != 0 || target.Rule != "original" || !canFallbackRestore(err) {
+				return err
+			}
+		}
 		return err
 	})
 	if err != nil {
@@ -120,13 +125,9 @@ func sameRestoreVersion(before []model.ArchivedItem, record model.ArchivedItem) 
 func (m archiveRestorer) checkRestoreTarget(
 	ctx context.Context, target artapi.ArchiveRestoreDestination, records []model.ArchivedItem, whole bool,
 ) (repo.Config, error) {
-	state, err := m.store.RemoteCache().Source(ctx, target.Repository)
+	state, cfg, err := m.restoreRepository(ctx, target.Repository)
 	if err != nil {
-		return repo.Config{}, fmt.Errorf("lock archive restore destination: %w", err)
-	}
-	cfg, err := m.store.Repos().Get(ctx, target.Repository)
-	if err != nil {
-		return repo.Config{}, fmt.Errorf("read archive restore destination: %w", err)
+		return repo.Config{}, err
 	}
 	if string(state.Repository) != target.Incarnation || cfg.ProjectKey != target.ProjectKey {
 		return repo.Config{}, fmt.Errorf("archive restore destination changed owners or lifetime: %w", kernel.ErrConflict)
@@ -142,6 +143,30 @@ func (m archiveRestorer) checkRestoreTarget(
 		return repo.Config{}, err
 	}
 	return cfg, nil
+}
+
+var errRestoreRepositoryMissing = errors.New("archive restore repository missing")
+
+func canFallbackRestore(err error) bool {
+	return errors.Is(err, errRestoreRepositoryMissing) || errors.Is(err, ErrExists)
+}
+
+func (m archiveRestorer) restoreRepository(ctx context.Context, key string) (model.SourceIdentity, repo.Config, error) {
+	state, err := m.store.RemoteCache().Source(ctx, key)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return model.SourceIdentity{}, repo.Config{}, fmt.Errorf("lock archive restore destination: %w", err)
+	}
+	cfg, cfgErr := m.store.Repos().Get(ctx, key)
+	if errors.Is(cfgErr, kernel.ErrNotFound) {
+		return model.SourceIdentity{}, repo.Config{}, fmt.Errorf("archive restore destination %s: %w: %w", key, errRestoreRepositoryMissing, cfgErr)
+	}
+	if cfgErr != nil {
+		return model.SourceIdentity{}, repo.Config{}, fmt.Errorf("read archive restore destination: %w", cfgErr)
+	}
+	if err != nil {
+		return model.SourceIdentity{}, repo.Config{}, fmt.Errorf("archive restore destination %s has no lifetime: %w", key, kernel.ErrStore)
+	}
+	return state, cfg, nil
 }
 
 func (m archiveRestorer) restoreProjectIncarnation(ctx context.Context, key string) (string, error) {
@@ -165,7 +190,7 @@ func (m archiveRestorer) validateRestoreTarget(
 		return fmt.Errorf("archive restore destination must be a writable repository: %w", kernel.ErrInvalid)
 	}
 	if err := m.items.EdgeGate(ctx, cfg, false); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", kernel.ErrForbidden, err)
 	}
 	if err := m.checkRestorePaths(ctx, prefix, cfg, records); err != nil {
 		return err
