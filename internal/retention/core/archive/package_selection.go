@@ -289,6 +289,7 @@ func (s Selector) walkVersionFiles(
 		}
 		files.items = append(files.items, CandidateItem{
 			ID: file.ID, Repository: version.Package.Repository.Key, Path: file.Path, Size: file.Size,
+			SHA256: file.Actual.SHA256, Updated: file.Updated,
 		})
 		files.unsafe = files.unsafe || file.Cached
 		if file.LastDownloaded.After(files.lastDownloaded) {

@@ -20,20 +20,11 @@ type Selector struct {
 	PackageIndex artifactsapi.PackageIndex
 }
 
-// CandidateItem identifies an indexed file and its size at selection time.
-type CandidateItem struct {
-	ID         int64
-	Repository string
-	Path       string
-	Size       int64
-}
+// CandidateItem identifies an indexed file and its content at selection time.
+type CandidateItem = model.ArchiveCandidateItem
 
-// Candidate groups all files of a package version, or one standalone file.
-// Execution must recheck these descriptive identities before moving bytes.
-type Candidate struct {
-	Version *artifactsapi.IndexVersion
-	Items   []CandidateItem
-}
+// Candidate groups a package version's files or one standalone file.
+type Candidate = model.ArchiveCandidate
 
 // Estimate reports the number of distinct files and their total size.
 type Estimate struct {
@@ -45,7 +36,7 @@ type Estimate struct {
 func (s Selector) Preview(ctx context.Context, policy model.ArchivePolicy, at time.Time) (Estimate, error) {
 	var out Estimate
 	seen := make(map[int64]struct{})
-	err := s.walk(ctx, policy, at, func(candidate Candidate) error {
+	err := s.Walk(ctx, policy, at, func(candidate Candidate) error {
 		for _, item := range candidate.Items {
 			if _, duplicate := seen[item.ID]; duplicate {
 				continue
@@ -68,7 +59,7 @@ func (s Selector) Preview(ctx context.Context, policy model.ArchivePolicy, at ti
 // Select returns the selected candidate identities without changing metadata.
 func (s Selector) Select(ctx context.Context, policy model.ArchivePolicy, at time.Time) ([]Candidate, error) {
 	out := []Candidate{}
-	err := s.walk(ctx, policy, at, func(candidate Candidate) error {
+	err := s.Walk(ctx, policy, at, func(candidate Candidate) error {
 		out = append(out, candidate)
 		return nil
 	})
@@ -100,7 +91,9 @@ func decodeSelection[T any](raw []byte) (T, error) {
 	return *value, nil
 }
 
-func (s Selector) walk(ctx context.Context, policy model.ArchivePolicy, at time.Time, emit func(Candidate) error) error {
+// Walk traverses the selected archive candidates before any are moved.
+// The callback joins the caller's enclosing transaction when one is passed.
+func (s Selector) Walk(ctx context.Context, policy model.ArchivePolicy, at time.Time, emit func(Candidate) error) error {
 	if at.IsZero() {
 		at = time.Now().UTC()
 	}
@@ -138,20 +131,26 @@ func (s Selector) walkLegacy(ctx context.Context, policy model.ArchivePolicy, at
 	if packages || form == (legacy.AQL != nil) {
 		return invalidSelection("artifact retention requires either aqlQuery or searchCriteriaForm")
 	}
-	if form {
-		criteria, err := parseForm(legacy.Form)
-		if err != nil {
-			return err
-		}
-		query, err := writeFormQuery(criteria.terms)
-		if err != nil {
-			return err
-		}
-		return s.walkItems(ctx, itemSelection{
-			query: query, project: policy.ProjectKey, at: at, pathMatches: criteria.matchPath,
-		}, emit)
+	selection, err := legacyItemsSelection(policy, at, legacy)
+	if err != nil {
+		return err
 	}
-	return s.walkItems(ctx, itemSelection{query: *legacy.AQL, project: policy.ProjectKey, at: at}, emit)
+	return s.walkItems(ctx, selection, emit)
+}
+
+func legacyItemsSelection(p model.ArchivePolicy, at time.Time, legacy legacySelector) (itemSelection, error) {
+	if legacy.AQL != nil {
+		return itemSelection{query: *legacy.AQL, project: p.ProjectKey, at: at}, nil
+	}
+	criteria, err := parseForm(legacy.Form)
+	if err != nil {
+		return itemSelection{}, err
+	}
+	query, err := writeFormQuery(criteria.terms)
+	if err != nil {
+		return itemSelection{}, err
+	}
+	return itemSelection{query: query, project: p.ProjectKey, at: at, pathMatches: criteria.matchPath}, nil
 }
 
 func presentSelection(raw json.RawMessage) bool { return len(raw) != 0 && string(raw) != "null" }
@@ -160,6 +159,7 @@ type itemSelection struct {
 	query, project string
 	at             time.Time
 	pathMatches    func(string) bool
+	probe          *artifactsapi.ArchiveItem
 }
 
 func (s Selector) walkItems(ctx context.Context, selection itemSelection, emit func(Candidate) error) error {
@@ -167,19 +167,23 @@ func (s Selector) walkItems(ctx context.Context, selection itemSelection, emit f
 		return fmt.Errorf("archive item reader unavailable: %w", kernel.ErrStore)
 	}
 	if err := s.Tx.Tx(ctx, func(ctx context.Context) error {
+		visit := func(item artifactsapi.ArchiveItem) error {
+			if selection.pathMatches != nil && !selection.pathMatches(item.Parent) {
+				return nil
+			}
+			return emit(Candidate{Items: []CandidateItem{{
+				ID: item.ID, Repository: item.Repository, Path: item.Path, Size: item.Size,
+				SHA256: item.SHA256, Updated: item.Updated,
+			}}})
+		}
 		items, err := s.Items(ctx, artifactsapi.ArchiveItemQuery{
-			AQL: selection.query, ProjectKey: selection.project, At: selection.at,
+			AQL: selection.query, ProjectKey: selection.project, At: selection.at, Probe: selection.probe, Visit: visit,
 		})
 		if err != nil {
 			return fmt.Errorf("read archive item matches: %w", err)
 		}
 		for _, item := range items {
-			if selection.pathMatches != nil && !selection.pathMatches(item.Parent) {
-				continue
-			}
-			if err := emit(Candidate{Items: []CandidateItem{{
-				ID: item.ID, Repository: item.Repository, Path: item.Path, Size: item.Size,
-			}}}); err != nil {
+			if err := visit(item); err != nil {
 				return err
 			}
 		}

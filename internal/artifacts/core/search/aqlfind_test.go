@@ -3,6 +3,7 @@ package search
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -443,4 +444,97 @@ func TestUnitArchiveReaderPreservesScopeAndQueryErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The walker applies the original position before visiting metadata pages. A
+// revalidation probe keeps the predicates but addresses the exact path.
+func TestUnitArchiveItemReaderWalkWindowAndProbe(t *testing.T) {
+	t.Parallel()
+	st := bundleWorld(t)
+	ctx := t.Context()
+	updated := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	for n := range 145 {
+		_, err := st.Items().Put(ctx, model.Item{
+			RepoKey: "libs", Name: fmt.Sprintf("window/%03d.bin", n), Actual: sums("1"), Updated: updated,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader := ArchiveItemReader(st)
+	criteria := `items.find({"path":"window"}).sort({"$asc":["name"]}).offset(3).limit(133)`
+	var visited []string
+	rows, err := reader(ctx, artifactsapi.ArchiveItemQuery{
+		AQL: criteria,
+		Visit: func(it artifactsapi.ArchiveItem) error {
+			visited = append(visited, it.Path)
+			return nil
+		},
+	})
+	want := make([]string, 133)
+	for n := range want {
+		want[n] = fmt.Sprintf("window/%03d.bin", n+3)
+	}
+	if err != nil || len(rows) != 0 || !slices.Equal(visited, want) {
+		t.Fatalf("walk returned %d rows and visited %v: %v", len(rows), visited, err)
+	}
+	for _, tc := range []struct {
+		path string
+		want bool
+	}{
+		{"window/140.bin", true},
+		{"a/one.txt", false},
+	} {
+		rows, err := reader(ctx, artifactsapi.ArchiveItemQuery{
+			AQL: criteria, Probe: &artifactsapi.ArchiveItem{Repository: "libs", Path: tc.path},
+		})
+		if err != nil || (len(rows) == 1) != tc.want {
+			t.Fatalf("probe %s = %+v, %v", tc.path, rows, err)
+		}
+		if tc.want && (rows[0].Path != tc.path || rows[0].SHA256 != sums("1").SHA256 || !rows[0].Updated.Equal(updated)) {
+			t.Fatalf("probe lost item identity: %+v", rows[0])
+		}
+	}
+}
+
+func TestUnitArchiveItemReaderLiteralProbeAndVisitFailure(t *testing.T) {
+	st := bundleWorld(t)
+	ctx := t.Context()
+	read := ArchiveItemReader(st)
+	query := artifactsapi.ArchiveItemQuery{AQL: `items.find({"repo":"libs"})`}
+
+	t.Run("literal asterisk", func(t *testing.T) {
+		item, err := st.Items().Put(ctx, model.Item{RepoKey: "libs", Name: "*", Actual: sums("1")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		probe := query
+		probe.Probe = &artifactsapi.ArchiveItem{Repository: "libs", Path: "*"}
+		rows, err := read(ctx, probe)
+		if err != nil || len(rows) != 1 || rows[0].ID != item.ID || rows[0].Path != "*" {
+			t.Fatalf("literal path probe = %+v, %v; want only item %d", rows, err, item.ID)
+		}
+	})
+
+	t.Run("invalid path", func(t *testing.T) {
+		probe := query
+		probe.Probe = &artifactsapi.ArchiveItem{Repository: "libs", Path: "../one.txt"}
+		rows, err := read(ctx, probe)
+		if rows != nil || !errors.Is(err, kernel.ErrInvalid) {
+			t.Fatalf("invalid path probe = %+v, %v", rows, err)
+		}
+	})
+
+	t.Run("worker stops selection", func(t *testing.T) {
+		walk := query
+		calls := 0
+		walk.Visit = func(artifactsapi.ArchiveItem) error {
+			calls++
+			return context.Canceled
+		}
+		rows, err := read(ctx, walk)
+		if rows != nil || !errors.Is(err, context.Canceled) || calls != 1 {
+			t.Fatalf("canceled walk = %+v, %v after %d visits", rows, err, calls)
+		}
+	})
 }

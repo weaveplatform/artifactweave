@@ -114,8 +114,12 @@ func (m *Module) MoveArchive(
 func (m *Module) ArchivePolicies() archive.Policies {
 	d := m.deps
 	s := archive.Policies{Store: d.Store, Zone: d.Zone, Authorize: d.currentArchiveAuthority}
+	if _, ok := d.Store.(port.ArchiveRunPersistence); ok {
+		s.Schedules = d.Store.Schedules()
+	}
 	if d.Access.Projects != nil {
 		s.ProjectExists = d.Access.Projects.Exists
+		s.ProjectIncarnation = d.Access.Projects.Incarnation
 	}
 	return s
 }
@@ -160,6 +164,9 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 	if err := queue.Handle(cleanup.WorkKind, executor.Execute); err != nil {
 		return fmt.Errorf("register cleanup execution: %w", err)
 	}
+	if err := queue.Handle(archive.WorkKind, m.ArchiveRuns().Execute); err != nil {
+		return fmt.Errorf("register archive execution: %w", err)
+	}
 	return nil
 }
 
@@ -167,12 +174,23 @@ func (m *Module) RegisterWork(queue *work.Queue) error {
 // handler. The occurrence and run queue writes share its final lease fence.
 func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 	policies := m.Policies()
-	return map[string]schedule.Handler{cleanup.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
-		if _, err := policies.ScheduledRun(ctx, trigger); err != nil {
-			return fmt.Errorf("admit scheduled package cleanup: %w", err)
+	runs := m.ArchiveRuns()
+	archiveHandler := func(ctx context.Context, trigger schedule.Trigger) error {
+		if _, err := runs.ScheduledRun(ctx, trigger); err != nil {
+			return fmt.Errorf("admit scheduled archive: %w", err)
 		}
 		return nil
-	}}
+	}
+	return map[string]schedule.Handler{
+		cleanup.ScheduleKind: func(ctx context.Context, trigger schedule.Trigger) error {
+			if _, err := policies.ScheduledRun(ctx, trigger); err != nil {
+				return fmt.Errorf("admit scheduled package cleanup: %w", err)
+			}
+			return nil
+		},
+		archive.RetentionScheduleKind: archiveHandler,
+		archive.SmartScheduleKind:     archiveHandler,
+	}
 }
 
 type policy struct {

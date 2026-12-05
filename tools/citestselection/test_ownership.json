@@ -116,6 +116,7 @@
       "api_principles_fixtures_test.go",
       "api_principles_test.go",
       "api_restrictions_parts_test.go",
+      "archive_execution_test.go",
       "archive_namespace_test.go",
       "archive_policies_test.go",
       "archive_preview_test.go",
