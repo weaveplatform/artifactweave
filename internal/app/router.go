@@ -767,6 +767,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	cleanupOps := retentionhttp.PackagePoliciesAPI{}
 	archivePolicyOps := retentionhttp.ArchivePoliciesAPI{}
 	archivePreviewOps := retentionhttp.ArchivePreviewAPI{}
+	restoreOps := retentionhttp.ArchiveRestoreAPI{}
 	if cfg.Retention != nil {
 		policies := cfg.Retention.Policies()
 		cleanupOps.Policies = &policies
@@ -775,6 +776,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		archiveOps.NamespaceID = cfg.Retention.NamespaceID
 		selector := cfg.Retention.ArchiveSelection()
 		archivePreviewOps.Selector = &selector
+		restoreOps.Legacy, restoreOps.History = cfg.Retention.LegacyRestore, cfg.Retention.RestoreHistory
+		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
 	}
 	replicationOps := federationhttp.ReplicationAPI{}
 	if cfg.Federation != nil {
@@ -994,7 +997,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	// with the management body limit, and the replay wrapping each keyed
 	// operation. The VCS file downloads also keep their request, whose
 	// conditional and range headers decide their answer.
-	keyed := newKeyedOperations(cfg, artAPI, cleanupOps)
+	keyed := newKeyedOperations(cfg, artAPI, cleanupOps, restoreOps)
 	r.Group(func(g chi.Router) {
 		g.Use(
 			middleware.BodyLimit(middleware.ManagementBodyLimit),
@@ -1019,6 +1022,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ArchivePoliciesAPI: &archivePolicyOps,
 				ArchiveAPI:         &archiveOps,
 				ArchivePreviewAPI:  &archivePreviewOps,
+				ArchiveRestoreAPI:  &restoreOps,
 				ReplicationAPI:     &replicationOps,
 				FederatedAPI:       &federatedOps,
 				ReleaseBundlesAPI:  releaseBundleOps,
@@ -1622,6 +1626,7 @@ type artifactoryServer struct {
 	*retentionhttp.ArchivePoliciesAPI
 	*retentionhttp.ArchiveAPI
 	*retentionhttp.ArchivePreviewAPI
+	*retentionhttp.ArchiveRestoreAPI
 	*federationhttp.ReplicationAPI
 	*federationhttp.FederatedAPI
 	*releaseshttp.ReleaseBundlesAPI

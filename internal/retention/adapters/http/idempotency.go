@@ -3,9 +3,12 @@ package retentionhttp
 import (
 	"context"
 	"errors"
+	"fmt"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/cleanup"
 )
@@ -66,4 +69,35 @@ func (s PackagePoliciesAPI) KeyedBindings() map[string]idempotency.Binding {
 		binding.Guard = s.Policies.Guard
 	}
 	return map[string]idempotency.Binding{"runPackageCleanupPolicy": binding}
+}
+
+// KeyedBindings binds a restore admission receipt to its durable execution ID.
+func (s ArchiveRestoreAPI) KeyedBindings() map[string]idempotency.Binding {
+	binding := idempotency.Binding{
+		Name:  "archive restore admission",
+		Guard: s.GuardReplay,
+		Resource: func(ctx context.Context, _ any) (any, error) {
+			if _, err := kernel.RequireAdmin(ctx); err != nil {
+				return nil, fmt.Errorf("authorize legacy archive restore: %w", err)
+			}
+			return struct{}{}, nil
+		},
+		Reload: func(ctx context.Context, _ any, receipt idempotency.ReplayReceipt) (any, error) {
+			if s.ConfirmReplay == nil {
+				return nil, fmt.Errorf("archive restore replay unavailable: %w", kernel.ErrStore)
+			}
+			if err := s.ConfirmReplay(ctx, receipt.ResourceID); err != nil {
+				return nil, err
+			}
+			return restoreAccepted(receipt.ResourceID), nil
+		},
+		Error: func(ctx context.Context, _ any, err error) error {
+			var typed *apierror.Error
+			if errors.As(err, &typed) {
+				return typed
+			}
+			return restoreError(ctx, err)
+		},
+	}
+	return map[string]idempotency.Binding{"restoreFromArchive": binding}
 }

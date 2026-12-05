@@ -257,3 +257,58 @@ func TestUnitRestoreProgressRejectsCountersBeyondSelectedBytes(t *testing.T) {
 	storekit.Same(t, "corrected report completed", model.ExecutionComplete, state.State)
 	storekit.Same(t, "corrected report counted bytes once", run.TotalBytes, state.SuccessBytes)
 }
+
+type restoreCursorWriteFault struct{ port.ArchiveRestoreStore }
+
+func (s restoreCursorWriteFault) Advance(ctx context.Context, id int64, next int) error {
+	if err := s.ArchiveRestoreStore.Advance(ctx, id, next); err != nil {
+		return err
+	}
+	return errRestoreStatusWrite
+}
+
+type restoreExecutionReadFault struct {
+	port.ArchiveStore
+	fail *bool
+}
+
+func (s restoreExecutionReadFault) Execution(ctx context.Context, id int64) (model.ArchiveExecution, error) {
+	if *s.fail {
+		return model.ArchiveExecution{}, errRestoreStatusWrite
+	}
+	return s.ArchiveStore.Execution(ctx, id)
+}
+
+func TestUnitRestoreRollsBackCursorOnPublicationPersistenceFailure(t *testing.T) {
+	for _, stage := range []string{"advance cursor", "read execution after advance"} {
+		t.Run(stage, func(t *testing.T) {
+			ctx := t.Context()
+			f := newRestoreBoundaries()
+			run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, restoreTestUnit("libs", 1)))
+			inPublication := false
+			if stage == "advance cursor" {
+				f.service.Store = restoreJobOverride{Store: f.db, jobs: restoreCursorWriteFault{f.db.ArchiveRestore()}}
+			} else {
+				f.service.Store = restoreArchiveOverride{Store: f.db, archive: restoreExecutionReadFault{f.db.Archive(), &inPublication}}
+			}
+			f.service.Restorer = restoreStub(func(ctx context.Context, unit artapi.ArchiveRestoreUnit, checks artapi.ArchiveRestoreChecks) error {
+				inPublication = true
+				defer func() { inPublication = false }()
+				return f.db.Tx(ctx, func(ctx context.Context) error { return checks.Record(ctx, unit.Destinations[0]) })
+			})
+			lease := f.lease(t, "worker")
+			err := f.service.Execute(ctx, lease)
+			storekit.WantErr(t, err, errRestoreStatusWrite)
+			storekit.WantErr(t, err, work.ErrUnsettled)
+			job := storekit.Get[model.ArchiveRestoreJob](t)(f.db.ArchiveRestore().Job(ctx, run.ID))
+			storekit.Same(t, "cursor rolled back", 0, job.NextUnit)
+			execution := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+			storekit.Same(t, "unit was not counted", int64(0), execution.Completed)
+			f.service.Store = f.db
+			storekit.Must(t, f.service.Execute(ctx, lease))
+			execution = storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+			storekit.Same(t, "retry counted one unit", int64(1), execution.Completed)
+			storekit.Same(t, "retry settled the execution", model.ExecutionComplete, execution.State)
+		})
+	}
+}

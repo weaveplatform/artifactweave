@@ -12440,8 +12440,10 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/getnamespace.md
   /api/retention/restore:
     post:
-      description: Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. The cold copy is kept. Platform administrators only.
+      description: Copies archived artifacts or package versions from the cold tier back into the hot store in the background, to their original location, a fallback, or one central repository. Selection is limited to 30,000 files after package expansion. The cold copy is kept. Platform administrators only.
       operationId: restoreFromArchive
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         content:
           application/json:
@@ -12462,6 +12464,8 @@ paths:
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
           $ref: '#/components/responses/ColdStorageForbidden'
+        '422':
+          description: This unexpired key was used with different request bytes.
         '429':
           $ref: '#/components/responses/ColdStorageTooManyRequests'
         '500':
@@ -12495,9 +12499,11 @@ paths:
             application/json:
               schema:
                 items:
-                  $ref: '#/components/schemas/ArchiveExecutionStatus'
+                  $ref: '#/components/schemas/ColdStorageRestoreExecutionStatus'
                 type: array
           description: The executions, newest first.
+        '400':
+          $ref: '#/components/responses/ColdStorageBadRequest'
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -25994,6 +26000,15 @@ components:
           description: Optional within this object. Identifier of the restore execution, as listed by the restore status operation.
           type: string
       type: object
+    ColdStorageRestoreExecutionStatus:
+      description: State of one legacy restore execution.
+      allOf:
+        - $ref: '#/components/schemas/ArchiveExecutionStatus'
+        - type: object
+          properties:
+            restore_operation_id:
+              description: Optional within this object. String identifier returned by restore admission.
+              type: string
     ColdStorageRestoreRequest:
       description: Which archived items to bring back and where.
       properties:
@@ -26004,10 +26019,10 @@ components:
           description: Optional within this object. Repository key to restore everything into, keeping each item's path. Required unless restoreToOriginal is true.
           type: string
         fallbackDestinationPath:
-          description: Optional within this object. With restoreToOriginal, where to restore items whose repository no longer exists; must start with a repository key.
+          description: Optional within this object. With restoreToOriginal, use this repository key and optional path prefix when the original repository is missing or the original path is occupied. Relative paths are preserved, and a package version uses one destination.
           type: string
         itemsToRestore:
-          description: Required within this object. Paths to restore, each <repository>/<path>; folder paths end with a slash and restore everything below them.
+          description: Required within this object. Explicit file paths to restore, each <repository>/<path> or <namespace>/<repository>/<path> when addNamespace is false. Folder restore is unsupported.
           items:
             description: One entry.
             type: string
