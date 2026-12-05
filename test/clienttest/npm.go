@@ -8,7 +8,7 @@ import (
 )
 
 // tools/depsync updates this from node.Dockerfile. The digest pins bundled npm.
-const npmNodeVersion = "26.13.1"
+const npmNodeVersion = "26.14.0"
 
 var (
 	npmRelease     = regexp.MustCompile(`^([0-9]+)\.[0-9]+\.[0-9]+$`)
