@@ -25,6 +25,18 @@ func testArchiveRunState(t *testing.T, s port.ArchiveRunPersistence) {
 			SelectedAt: storekit.At(1),
 		},
 	}
+	invalidRun := run
+	invalidRun.NextUnit = 2
+	storekit.WantErr(t, runs.CreateRun(ctx, invalidRun), kernel.ErrInvalid)
+	_, err := runs.Run(ctx, run.RunID)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+
+	missingRun := run
+	missingRun.RunID = run.RunID + 1
+	storekit.WantErr(t, runs.CreateRun(ctx, missingRun), kernel.ErrNotFound)
+	_, err = runs.RunForOccurrence(ctx, run.Occurrence)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+
 	storekit.Must(t, runs.CreateRun(ctx, run))
 	storekit.WantErr(t, runs.CreateRun(ctx, run), kernel.ErrConflict)
 	storekit.Same(t, "occurrence", run.RunID, storekit.Get[int64](t)(runs.RunForOccurrence(ctx, run.Occurrence)))
@@ -39,6 +51,13 @@ func testArchiveRunState(t *testing.T, s port.ArchiveRunPersistence) {
 		RunID: run.RunID, Ordinal: 1, State: model.ArchiveUnitPending,
 		Candidate: model.ArchiveCandidate{Items: []model.ArchiveCandidateItem{{ID: 10, Repository: "test", Path: "file", Size: 7}}},
 	}
+	invalidUnit := unit
+	invalidUnit.State = model.ArchiveUnitMoved
+	storekit.WantErr(t, runs.CreateUnit(ctx, invalidUnit), kernel.ErrInvalid)
+	_, err = runs.Unit(ctx, run.RunID, unit.Ordinal)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	storekit.WantErr(t, runs.SettleUnit(ctx, unit), kernel.ErrInvalid)
+
 	secondUnit := unit
 	secondUnit.Ordinal = 2
 	storekit.Must(t, runs.CreateUnit(ctx, secondUnit))
@@ -60,6 +79,19 @@ func testArchiveRunState(t *testing.T, s port.ArchiveRunPersistence) {
 	storekit.Same(t, "rollback unit outcome", model.ArchiveUnitPending, pending.State)
 	storekit.Must(t, runs.SettleUnit(ctx, unit))
 	storekit.WantErr(t, runs.SettleUnit(ctx, unit), kernel.ErrConflict)
+
+	invalidRun = run
+	invalidRun.NextUnit = 0
+	storekit.WantErr(t, runs.UpdateRun(ctx, invalidRun), kernel.ErrInvalid)
+	storekit.WantErr(t, runs.UpdateRun(ctx, missingRun), kernel.ErrNotFound)
+	storekit.Same(t, "refused cursor changes preserve run", run, storekit.Get[model.ArchiveRunState](t)(runs.Run(ctx, run.RunID)))
+
+	for _, cursor := range []string{"%", kernel.Cursor("1", "2"), kernel.Cursor("text")} {
+		rows, next, err := runs.Units(ctx, run.RunID, kernel.Page{After: cursor})
+		storekit.WantErr(t, err, kernel.ErrInvalidCursor)
+		storekit.Same(t, "invalid cursor returns no partial report", 0, len(rows))
+		storekit.Same(t, "invalid cursor cannot be continued", "", next)
+	}
 
 	update := run
 	update.Selected, update.UnitCount, update.NextUnit = true, 2, 2

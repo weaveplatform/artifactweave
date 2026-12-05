@@ -496,3 +496,45 @@ func TestUnitArchiveItemReaderWalkWindowAndProbe(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitArchiveItemReaderLiteralProbeAndVisitFailure(t *testing.T) {
+	st := bundleWorld(t)
+	ctx := t.Context()
+	read := ArchiveItemReader(st)
+	query := artifactsapi.ArchiveItemQuery{AQL: `items.find({"repo":"libs"})`}
+
+	t.Run("literal asterisk", func(t *testing.T) {
+		item, err := st.Items().Put(ctx, model.Item{RepoKey: "libs", Name: "*", Actual: sums("1")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		probe := query
+		probe.Probe = &artifactsapi.ArchiveItem{Repository: "libs", Path: "*"}
+		rows, err := read(ctx, probe)
+		if err != nil || len(rows) != 1 || rows[0].ID != item.ID || rows[0].Path != "*" {
+			t.Fatalf("literal path probe = %+v, %v; want only item %d", rows, err, item.ID)
+		}
+	})
+
+	t.Run("invalid path", func(t *testing.T) {
+		probe := query
+		probe.Probe = &artifactsapi.ArchiveItem{Repository: "libs", Path: "../one.txt"}
+		rows, err := read(ctx, probe)
+		if rows != nil || !errors.Is(err, kernel.ErrInvalid) {
+			t.Fatalf("invalid path probe = %+v, %v", rows, err)
+		}
+	})
+
+	t.Run("worker stops selection", func(t *testing.T) {
+		walk := query
+		calls := 0
+		walk.Visit = func(artifactsapi.ArchiveItem) error {
+			calls++
+			return context.Canceled
+		}
+		rows, err := read(ctx, walk)
+		if rows != nil || !errors.Is(err, context.Canceled) || calls != 1 {
+			t.Fatalf("canceled walk = %+v, %v after %d visits", rows, err, calls)
+		}
+	})
+}
