@@ -4258,7 +4258,7 @@ type ColdStorageRestoreExecutionStatus struct {
 	// ProgressPercentage Optional within this object. Progress from 0 to 100.
 	ProgressPercentage *int `json:"progressPercentage,omitempty"`
 
-	// RestoreOperationId Optional string identifier returned by restore admission.
+	// RestoreOperationId Optional within this object. String identifier returned by restore admission.
 	RestoreOperationId *string `json:"restore_operation_id,omitempty"`
 
 	// StartTime Optional within this object. When the execution started, in epoch milliseconds.
@@ -7916,6 +7916,12 @@ type PreviewArchivePolicyByModelJSONBody struct {
 
 	// SkipTrashcan Optional within this object. When true the hot copy is released immediately instead of passing through the trash can. Defaults to false.
 	SkipTrashcan *bool `json:"skipTrashcan,omitempty"`
+}
+
+// RestoreFromArchiveParams defines parameters for RestoreFromArchive.
+type RestoreFromArchiveParams struct {
+	// IdempotencyKey Optional header parameter. A quoted ASCII key (1-128 letters, digits, dot, underscore, colon or hyphen), for example "8e03978e-40d5-43e8-bc93-6894a57f9324". For 24 hours, a retry with the same key, credential, canonical resource and identical body bytes does not repeat the operation's effect: it answers the original success status, with the body built from the committed result after the current credential and permissions are checked again. Reuse with different bytes, or with a changed parameter that alters the effect, returns 422. A resource deleted since answers 404, one moved out of the request's scope 409. Only a success is kept, so a retry after a failure runs the operation again. Concurrent requests wait up to 30 seconds; 503 with Retry-After means retry the same key within its retention window. An operation that does not declare this parameter answers a key with 400.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // GetRestoreProcessStatusParams defines parameters for GetRestoreProcessStatus.
@@ -12060,7 +12066,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-	RestoreFromArchiveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RestoreFromArchiveWithBody(ctx context.Context, params *RestoreFromArchiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreFromArchive Restore archived items
 	//
@@ -12069,7 +12075,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-	RestoreFromArchive(ctx context.Context, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RestoreFromArchive(ctx context.Context, params *RestoreFromArchiveParams, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRestoreProcessStatus List restore executions
 	//
@@ -18569,8 +18575,8 @@ func (c *Client) GetNamespace(ctx context.Context, reqEditors ...RequestEditorFn
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-func (c *Client) RestoreFromArchiveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRestoreFromArchiveRequestWithBody(c.Server, contentType, body)
+func (c *Client) RestoreFromArchiveWithBody(ctx context.Context, params *RestoreFromArchiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreFromArchiveRequestWithBody(c.Server, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18588,8 +18594,8 @@ func (c *Client) RestoreFromArchiveWithBody(ctx context.Context, contentType str
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-func (c *Client) RestoreFromArchive(ctx context.Context, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRestoreFromArchiveRequest(c.Server, body)
+func (c *Client) RestoreFromArchive(ctx context.Context, params *RestoreFromArchiveParams, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreFromArchiveRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -32276,18 +32282,18 @@ func NewGetNamespaceRequest(server string) (*http.Request, error) {
 }
 
 // NewRestoreFromArchiveRequest calls the generic RestoreFromArchive builder with application/json body
-func NewRestoreFromArchiveRequest(server string, body RestoreFromArchiveJSONRequestBody) (*http.Request, error) {
+func NewRestoreFromArchiveRequest(server string, params *RestoreFromArchiveParams, body RestoreFromArchiveJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewRestoreFromArchiveRequestWithBody(server, "application/json", bodyReader)
+	return NewRestoreFromArchiveRequestWithBody(server, params, "application/json", bodyReader)
 }
 
 // NewRestoreFromArchiveRequestWithBody constructs an http.Request for the RestoreFromArchive method, with any body, and a specified content type
-func NewRestoreFromArchiveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+func NewRestoreFromArchiveRequestWithBody(server string, params *RestoreFromArchiveParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -32311,6 +32317,21 @@ func NewRestoreFromArchiveRequestWithBody(server string, contentType string, bod
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -42561,7 +42582,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-	RestoreFromArchiveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error)
+	RestoreFromArchiveWithBodyWithResponse(ctx context.Context, params *RestoreFromArchiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error)
 
 	// RestoreFromArchiveWithResponse Restore archived items
 	//
@@ -42570,7 +42591,7 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-	RestoreFromArchiveWithResponse(ctx context.Context, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error)
+	RestoreFromArchiveWithResponse(ctx context.Context, params *RestoreFromArchiveParams, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error)
 
 	// GetRestoreProcessStatusWithResponse List restore executions
 	//
@@ -85330,8 +85351,8 @@ func (c *ClientWithResponses) GetNamespaceWithResponse(ctx context.Context, reqE
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-func (c *ClientWithResponses) RestoreFromArchiveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error) {
-	rsp, err := c.RestoreFromArchiveWithBody(ctx, contentType, body, reqEditors...)
+func (c *ClientWithResponses) RestoreFromArchiveWithBodyWithResponse(ctx context.Context, params *RestoreFromArchiveParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error) {
+	rsp, err := c.RestoreFromArchiveWithBody(ctx, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -85345,8 +85366,8 @@ func (c *ClientWithResponses) RestoreFromArchiveWithBodyWithResponse(ctx context
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/retention/restore (the `RestoreFromArchive` operationId).
-func (c *ClientWithResponses) RestoreFromArchiveWithResponse(ctx context.Context, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error) {
-	rsp, err := c.RestoreFromArchive(ctx, body, reqEditors...)
+func (c *ClientWithResponses) RestoreFromArchiveWithResponse(ctx context.Context, params *RestoreFromArchiveParams, body RestoreFromArchiveJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreFromArchiveResponse, error) {
+	rsp, err := c.RestoreFromArchive(ctx, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -112565,6 +112586,9 @@ func ParseRestoreFromArchiveResponse(rsp *http.Response) (*RestoreFromArchiveRes
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case rsp.StatusCode == 422:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest ColdStorageTooManyRequests

@@ -150,3 +150,27 @@ func (m *Module) RestoreHistory(ctx context.Context, from, to time.Time) (*kerne
 	}
 	return rows, nil
 }
+
+// GuardLegacyRestoreReplay refreshes the platform administrator within the
+// receipt transaction, before the replay claim or any restore locks.
+func (m *Module) GuardLegacyRestoreReplay(ctx context.Context) error {
+	p, err := kernel.RequireAdmin(ctx)
+	if err != nil {
+		return fmt.Errorf("authorize legacy archive restore replay: %w", err)
+	}
+	_, err = m.refreshRestoreCaller(ctx, p.CredentialReference(), model.ArchiveExecution{})
+	return err
+}
+
+// ConfirmLegacyRestoreReplay confirms the receipt points to a legacy restore.
+// The receipt transaction already holds the current authority fence.
+func (m *Module) ConfirmLegacyRestoreReplay(ctx context.Context, id int64) error {
+	execution, err := m.deps.Store.Archive().Execution(ctx, id)
+	if err != nil {
+		return fmt.Errorf("read legacy archive restore receipt execution: %w", err)
+	}
+	if execution.Kind != model.ExecutionRestore || execution.PolicyFamily != model.ArchiveRetentionV1 {
+		return fmt.Errorf("legacy archive restore receipt identifies another operation: %w", kernel.ErrStore)
+	}
+	return nil
+}

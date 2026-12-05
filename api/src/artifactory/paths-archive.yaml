@@ -898,7 +898,7 @@ components:
       - type: object
         properties:
           restore_operation_id:
-            description: Optional string identifier returned by restore admission.
+            description: Optional within this object. String identifier returned by restore admission.
             type: string
     ColdStorageRestoreRequest:
       description: Which archived items to bring back and where.
@@ -2026,6 +2026,8 @@ paths:
         background, to their original location, a fallback, or one central repository. Selection is limited to
         30,000 files after package expansion. The cold copy is kept. Platform administrators only.
       operationId: restoreFromArchive
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         content:
           application/json:
@@ -2046,6 +2048,8 @@ paths:
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
           $ref: '#/components/responses/ColdStorageForbidden'
+        '422':
+          description: This unexpired key was used with different request bytes.
         '429':
           $ref: '#/components/responses/ColdStorageTooManyRequests'
         '500':

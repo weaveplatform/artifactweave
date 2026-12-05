@@ -14,14 +14,17 @@ import (
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/restore"
 )
 
 // ArchiveRestoreAPI serves archive restore admission and history.
 type ArchiveRestoreAPI struct {
-	Legacy  func(context.Context, model.RestoreRequest) (model.ArchiveExecution, error)
-	History func(context.Context, time.Time, time.Time) (*kernel.Pages[model.ArchiveExecution], error)
+	Legacy        func(context.Context, model.RestoreRequest) (model.ArchiveExecution, error)
+	History       func(context.Context, time.Time, time.Time) (*kernel.Pages[model.ArchiveExecution], error)
+	GuardReplay   func(context.Context) error
+	ConfirmReplay func(context.Context, int64) error
 }
 
 // RestoreFromArchive admits a legacy restore and returns its durable string ID.
@@ -46,8 +49,13 @@ func (s ArchiveRestoreAPI) RestoreFromArchive(
 	if err != nil {
 		return nil, restoreError(ctx, err)
 	}
-	id, message := strconv.FormatInt(e.ID, 10), "Restore process started"
-	return artgen.RestoreFromArchive202JSONResponse{RestoreOperationId: &id, Response: &message}, nil
+	idempotency.Report(ctx, e.ID)
+	return restoreAccepted(e.ID), nil
+}
+
+func restoreAccepted(executionID int64) artgen.RestoreFromArchive202JSONResponse {
+	id, message := strconv.FormatInt(executionID, 10), "Restore process started"
+	return artgen.RestoreFromArchive202JSONResponse{RestoreOperationId: &id, Response: &message}
 }
 
 // GetRestoreProcessStatus lists only restores in the requested window.

@@ -398,7 +398,7 @@ var Table = []Operation{
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/retention/archive/policies/{policyKey}/stop", OperationID: "stopArchivePolicy", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/retention/archive/policies/{policyKey}/trigger", OperationID: "runArchivePolicy", Cost: "expensive", Idempotency: "key"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/retention/namespace", OperationID: "getNamespace", Cost: "ordinary", Idempotency: "safe"},
-	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/retention/restore", OperationID: "restoreFromArchive", Cost: "expensive", Idempotency: "key"},
+	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/retention/restore", OperationID: "restoreFromArchive", Cost: "expensive", Idempotency: "key", IdempotencyKey: true},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/retention/restore/executions", OperationID: "getRestoreProcessStatus", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/retention/search", OperationID: "searchArchives", Handwritten: true, Cost: "expensive", Idempotency: "safe", Pagination: "native"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/retention/searchPackages", OperationID: "searchPackageArchives", Cost: "expensive", Idempotency: "safe", Pagination: "complete"},

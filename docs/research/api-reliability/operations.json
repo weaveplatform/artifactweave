@@ -20820,14 +20820,14 @@
       "fmt.Errorf",
       "httpkit.BadRequestf",
       "httpkit.Deref",
+      "idempotency.Report",
       "kernel.RequireAdmin",
       "model.RestoreType",
-      "s.Legacy",
-      "strconv.FormatInt"
+      "s.Legacy"
     ],
     "review_family": "archive-restore",
-    "effects": "validate and resolve archived files and destination; atomically admit an execution and ID-only work; verification, warm publication and progress run in the background",
-    "retry": "key: Idempotency-Key not accepted yet and answers 400; reconcile ambiguous completion before retrying",
+    "effects": "validate and resolve archived files and destination; atomically admit an execution and ID-only work, sharing a receipt transaction when keyed; verification, warm publication and progress run in the background",
+    "retry": "key: optional quoted Idempotency-Key: same credential/resource/body replays the committed effect under current authorization for 24h; a duplicate in flight waits up to 30s, then 503 Retry-After; without a key every call repeats the effect",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; platform administrator required",
     "pagination_execution": "one bounded plan with at most 30,000 distinct files after expansion",
     "evidence": [
@@ -20838,6 +20838,7 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go",
+      "internal/retention/adapters/http/idempotency.go",
       "internal/retention/adapters/http/archive_restore.go",
       "internal/retention/core/restore/admission.go",
       "internal/retention/core/restore/execute.go",

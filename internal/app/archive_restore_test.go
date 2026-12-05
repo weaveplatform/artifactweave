@@ -21,6 +21,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/blobtest"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
+	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
@@ -32,7 +33,7 @@ const (
 	archiveRestoreStatus = archiveRestorePath + "/executions"
 )
 
-type legacyRestoreCall func(method, uri, body string, status int) *httptest.ResponseRecorder
+type legacyRestoreCall func(method, uri, body string, status int, key ...string) *httptest.ResponseRecorder
 
 func legacyRestoreRuntime(t *testing.T, backend string) (*Runtime, legacyRestoreCall) {
 	t.Helper()
@@ -51,11 +52,14 @@ func legacyRestoreRuntime(t *testing.T, backend string) (*Runtime, legacyRestore
 		Store: rt.Store, Blobs: rt.Blobs, ColdBlobs: rt.coldBlobs, Auth: rt.Auth, Tokens: rt.Tokens,
 		Retention: rt.modules.retention, Access: rt.modules.access.API(), Logging: rt.Logging,
 	})
-	call := func(method, uri, body string, status int) *httptest.ResponseRecorder {
+	call := func(method, uri, body string, status int, key ...string) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequestWithContext(ctx, method, uri, strings.NewReader(body))
 		req.SetBasicAuth("admin", cfg.Bootstrap.AdminPassword)
 		req.Header.Set("Content-Type", "application/json")
+		if len(key) > 0 {
+			req.Header.Set(idempotency.Header, key[0])
+		}
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
 		if rec.Code != status {
@@ -71,6 +75,9 @@ func TestAccLegacyArchiveRestoreRoutes(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			testLegacyArchiveRestoreRoutes(t, backend)
 			testLegacyArchiveRestoreFallback(t, backend)
+			t.Run("keyed", func(t *testing.T) {
+				testLegacyArchiveRestoreReplay(t, backend)
+			})
 		})
 	}
 }
@@ -223,9 +230,35 @@ func verifyLegacyRestoreDestination(t *testing.T, rt *Runtime, call legacyRestor
 	}
 }
 
-func postLegacyArchiveRestore(t *testing.T, call legacyRestoreCall, body string) int64 {
+func testLegacyArchiveRestoreReplay(t *testing.T, backend string) {
 	t.Helper()
-	rec := call(http.MethodPost, archiveRestorePath, body, http.StatusAccepted)
+	rt, call := legacyRestoreRuntime(t, backend)
+	ctx := t.Context()
+	namespace := storekit.Get[string](t)(rt.Store.Instance().NamespaceID(ctx))
+	now := time.Now().UTC()
+	for _, name := range []string{"first.bin", "other.bin"} {
+		seedColdRestoreRouteFile(t, rt, namespace, now, "origin", "sub", name, "")
+	}
+	storekit.Must(t, rt.Store.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: "warm", Class: repo.Local})))
+
+	const key = `"legacy-restore-1"`
+	const first = `{"restoreType":"ARTIFACT_RESTORE","centralDestinationPath":"warm","itemsToRestore":["origin/sub/first.bin"]}`
+	const other = `{"restoreType":"ARTIFACT_RESTORE","centralDestinationPath":"warm","itemsToRestore":["origin/sub/other.bin"]}`
+	id := postLegacyArchiveRestore(t, call, first, key)
+	awaitArchiveRestore(t, rt, id)
+	storekit.Same(t, "completed request replays its operation ID", id, postLegacyArchiveRestore(t, call, first, key))
+	call(http.MethodPost, archiveRestorePath, other, http.StatusUnprocessableEntity, key)
+
+	runs, _, err := rt.Store.Archive().Executions(ctx, port.ExecutionFilter{Kind: model.ExecutionRestore}, kernel.Page{})
+	storekit.Must(t, err)
+	storekit.Same(t, "one durable execution after replay and conflict", 1, len(runs))
+	_, err = rt.Store.Items().Get(ctx, "warm", false, "sub/other.bin")
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+}
+
+func postLegacyArchiveRestore(t *testing.T, call legacyRestoreCall, body string, key ...string) int64 {
+	t.Helper()
+	rec := call(http.MethodPost, archiveRestorePath, body, http.StatusAccepted, key...)
 	var accepted artgen.ColdStorageRestoreAccepted
 	storekit.Must(t, json.Unmarshal(rec.Body.Bytes(), &accepted))
 	if accepted.RestoreOperationId == nil {
@@ -303,8 +336,9 @@ func apiReviewArchiveRestore(e *apiReviewOperation) {
 	}
 	switch e.OperationID {
 	case "restoreFromArchive":
-		e.Effects = "validate and resolve archived files and destination; atomically admit an execution and ID-only work; verification, warm publication and progress run in the background"
+		e.Effects = "validate and resolve archived files and destination; atomically admit an execution and ID-only work, sharing a receipt transaction when keyed; verification, warm publication and progress run in the background"
 		e.Pagination = "one bounded plan with at most 30,000 distinct files after expansion"
+		e.Evidence = append(e.Evidence, "internal/retention/adapters/http/idempotency.go")
 	case "getRestoreProcessStatus":
 		e.Effects = "read restore-only execution history using the requested start window; no mutation or blob access"
 		e.Pagination = "complete array; restore kind and time bounds applied before keyset pages"
