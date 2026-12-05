@@ -32,6 +32,8 @@ import (
 
 	"github.com/cucumber/godog"
 	"github.com/go-chi/chi/v5"
+
+	"github.com/weaveplatform/artifactweave/test/clienttest"
 )
 
 type nativeURLs struct {
@@ -319,18 +321,11 @@ func (w *world) nativeNPMLogin(client string) error {
 	if err != nil {
 		return fmt.Errorf("pinned npm version probe: %w: %s", err, versions)
 	}
-	var actual map[string]string
-	if err := json.Unmarshal(versions, &actual); err != nil {
+	actual, err := clienttest.CheckNPMVersions(client, versions)
+	w.t.Logf("native approval client npm=%s node=%s", actual.NPM, actual.Node)
+	if err != nil {
 		return err
 	}
-	wantNPM, wantNode := "11.20.0", "26.13.1"
-	if client == "npm 12" {
-		wantNPM, wantNode = "12.2.1", "24.22.3"
-	}
-	if actual["npm"] != wantNPM || actual["node"] != wantNode {
-		return fmt.Errorf("client versions npm=%s node=%s want=%s/%s", actual["npm"], actual["node"], wantNPM, wantNode)
-	}
-	w.t.Logf("native approval client npm=%s node=%s", actual["npm"], actual["node"])
 	cmd := w.nativeDocker(ctx, name, extra, []string{"login", "--auth-type=web", "--browser=false", "--fetch-retries=0", "--fetch-timeout=15000", "--registry", registry})
 	var output syncBuffer
 	cmd.Stdout, cmd.Stderr = &output, &output
