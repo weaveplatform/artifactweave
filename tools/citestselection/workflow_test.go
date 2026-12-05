@@ -305,14 +305,18 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 		t.Error("image status must use memory-backed storage independently of runner disk")
 	}
 	for _, tc := range []struct {
-		name        string
-		buildStatus string
-		acceptExit  string
-		wantError   string
+		name          string
+		buildStatus   string
+		npmClients    string
+		preflightExit string
+		acceptExit    string
+		wantError     string
 	}{
-		{"images ready before acceptance", "0", "0", ""},
-		{"image failure arrives before acceptance", "17", "0", "Native client image build failed (exit 17)"},
-		{"acceptance failure after images are ready", "0", "23", "exit status 23"},
+		{"images ready before acceptance", "0", "node,npm12", "0", "0", ""},
+		{"image failure arrives before preflight", "17", "node", "0", "0", "Native client image build failed (exit 17)"},
+		{"wrong npm image prevents acceptance", "0", "npm12", "1", "0", "wrong npm image"},
+		{"acceptance failure after images are ready", "0", "node", "0", "23", "exit status 23"},
+		{"non-npm selection skips preflight", "0", "maven", "0", "0", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := os.Remove(status); err != nil {
@@ -323,7 +327,10 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 			// an acceptance PID before that result also records an early
 			// launch, independently of when the child is scheduled.
 			for name, script := range map[string]string{
-				"make": "#!/bin/sh\nprintf started > \"$OBSERVED/started\"\nexit \"$ACCEPT_EXIT\"\n",
+				"make": "#!/bin/sh\nif [ \"$EXPECT_PREFLIGHT\" = 1 ] && [ ! -f \"$OBSERVED/probed\" ]; then exit 99; fi\n" +
+					"printf started > \"$OBSERVED/started\"\nexit \"$ACCEPT_EXIT\"\n",
+				"go": "#!/bin/sh\n[ \"$(cat \"$CLIENT_IMAGES_STATUS\")\" = 0 ] || exit 98\n" +
+					"touch \"$OBSERVED/probed\"\nif [ \"$PREFLIGHT_EXIT\" != 0 ]; then echo 'wrong npm image'; fi\nexit \"$PREFLIGHT_EXIT\"\n",
 				"grep": "#!/bin/sh\ncat >/dev/null\n" +
 					"if [ ! -f \"$CLIENT_IMAGES_STATUS\" ]; then touch \"$OBSERVED/premature\"; fi\nexit 1\n",
 				"sleep": "#!/bin/sh\nprintf '%s\\n' \"$BUILD_STATUS\" > \"$CLIENT_IMAGES_STATUS.tmp\"\n" +
@@ -340,8 +347,13 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, "bash", "-ec", monitor)
+			expectPreflight := "0"
+			if tc.buildStatus == "0" && tc.npmClients != "maven" {
+				expectPreflight = "1"
+			}
 			cmd.Env = append(env, "OBSERVED="+observed, "BUILD_STATUS="+tc.buildStatus,
-				"ACCEPT_EXIT="+tc.acceptExit)
+				"ACCEPT_EXIT="+tc.acceptExit, "ARTIFACTWEAVE_NPM_PREFLIGHT_CLIENTS="+tc.npmClients,
+				"EXPECT_PREFLIGHT="+expectPreflight, "PREFLIGHT_EXIT="+tc.preflightExit)
 			output, err := cmd.CombinedOutput()
 			if ctx.Err() != nil {
 				t.Fatalf("monitor did not finish promptly: %v\n%s", err, output)
@@ -356,12 +368,17 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(observed, "premature")); !os.IsNotExist(err) {
 				t.Fatal("acceptance was launched before image builds completed")
 			}
-			_, startedErr := os.Stat(filepath.Join(observed, "started"))
-			if tc.buildStatus == "0" && startedErr != nil {
-				t.Fatalf("acceptance did not run after successful image builds: %v", startedErr)
+			_, probedErr := os.Stat(filepath.Join(observed, "probed"))
+			if (expectPreflight == "1" && probedErr != nil) || (expectPreflight == "0" && !os.IsNotExist(probedErr)) {
+				t.Fatalf("unexpected preflight execution: %v", probedErr)
 			}
-			if tc.buildStatus != "0" && !os.IsNotExist(startedErr) {
-				t.Fatal("acceptance ran after image builds failed")
+			_, startedErr := os.Stat(filepath.Join(observed, "started"))
+			wantStarted := tc.buildStatus == "0" && tc.preflightExit == "0"
+			if wantStarted && startedErr != nil {
+				t.Fatalf("acceptance did not run after successful preflight: %v", startedErr)
+			}
+			if !wantStarted && !os.IsNotExist(startedErr) {
+				t.Fatal("acceptance ran after image preparation failed")
 			}
 		})
 	}

@@ -791,6 +791,7 @@ jobs:
         env:
           ARTIFACTWEAVE_REQUIRE_DOCKER: '1'
           PROFILE: ${{ needs.impact.outputs.profile }}
+          ARTIFACTWEAVE_NPM_PREFLIGHT_CLIENTS: ${{ needs.impact.outputs.profile == 'full' && 'node,npm12' || needs.impact.outputs.clients }}
           ARTIFACTWEAVE_NODE_IMAGE: artifactweave-accept-node
           ARTIFACTWEAVE_NPM12_IMAGE: artifactweave-accept-npm12
           ARTIFACTWEAVE_MAVEN_IMAGE: artifactweave-accept-maven
@@ -852,6 +853,10 @@ jobs:
               images_done=1
             fi
             if (( images_done )) && [[ -z "$accept_pid" ]]; then
+              npm_clients=",${ARTIFACTWEAVE_NPM_PREFLIGHT_CLIENTS:-},"
+              if [[ "$npm_clients" == *,node,* || "$npm_clients" == *,npm12,* ]]; then
+                go test ./test/clienttest -run '^TestAccNPMClientImageVersions\z' -count=1 -timeout=2m -v
+              fi
               deadline=$((SECONDS + 3300))
               if [ "$PROFILE" = full ]; then
                 setsid make accept ACCEPT_TIMEOUT=45m &
