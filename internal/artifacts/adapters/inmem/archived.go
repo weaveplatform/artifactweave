@@ -61,6 +61,9 @@ func (a archivedItemStore) AddItem(
 	ctx context.Context,
 	it model.ArchivedItem,
 ) (model.ArchivedItem, error) {
+	if it.Project != nil && !it.Project.Valid() {
+		return model.ArchivedItem{}, fmt.Errorf("incomplete archive project provenance: %w", kernel.ErrInvalid)
+	}
 	var out model.ArchivedItem
 	err := a.s.Do(ctx, func() error {
 		if _, _, err := archivedLocation(it.Item); err != nil {
@@ -117,7 +120,8 @@ func (a archivedItemStore) Items(
 		out, next, err = a.items().Page(func(_ int64, v model.ArchivedItem) bool {
 			return (f.RepoKey == "" || v.Item.RepoKey == f.RepoKey) &&
 				(f.PolicyKey == "" || v.PolicyKey == f.PolicyKey) &&
-				(f.ExecutionID == 0 || v.ExecutionID == f.ExecutionID)
+				(f.ExecutionID == 0 || v.ExecutionID == f.ExecutionID) &&
+				matchArchiveProject(v.Project, f.Project)
 		}, func(x, y model.ArchivedItem) int { return cmp.Compare(x.ID, y.ID) },
 			p,
 			false,
@@ -126,6 +130,16 @@ func (a archivedItemStore) Items(
 		return err //nolint:wrapcheck // Page's error wraps kernel.ErrInvalidCursor
 	})
 	return out, next, err
+}
+
+func matchArchiveProject(record, scope *model.ArchivedProject) bool {
+	if scope == nil {
+		return true
+	}
+	if record == nil {
+		return *scope == (model.ArchivedProject{})
+	}
+	return *record == *scope
 }
 
 func (a archivedItemStore) DeleteItem(ctx context.Context, id int64) error {

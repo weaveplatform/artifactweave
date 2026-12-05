@@ -31,8 +31,13 @@ func TestAccArchivePublicationSQL(t *testing.T) {
 		cold := storekit.Get[*fs.Store](t)(fs.New(t.TempDir()))
 		at := time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)
 		items := &item.Service{Store: s, Blobs: hot, Now: func() time.Time { return at }}
-		cfg := *repo.Defaults(&repo.Config{Key: "archive-libs", Class: repo.Local})
+		cfg := *repo.Defaults(&repo.Config{Key: "origin-archive-libs", Class: repo.Local, ProjectKey: "origin"})
 		storekit.Must(t, s.Repos().Create(ctx, cfg))
+		items.ProjectIncarnation = func(ctx context.Context, project string) (string, error) {
+			storekit.Same(t, "resolve original repository owner", cfg.ProjectKey, project)
+			storekit.Same(t, "resolve ownership in publication transaction", true, s.InTx(ctx))
+			return "original-lifetime", nil
+		}
 		versions := s.Packages()
 		p := storekit.Get[model.Package](t)(versions.Ensure(ctx, model.Package{RepoKey: cfg.Key, Name: "p", Type: cfg.PackageType, Created: at}))
 		pv := storekit.Get[model.PackageVersion](t)(versions.PutVersion(ctx, model.PackageVersion{PackageID: p.ID, Version: "1", Created: at}))
@@ -45,7 +50,9 @@ func TestAccArchivePublicationSQL(t *testing.T) {
 			files = append(files, it)
 		}
 		ref := artapi.IndexVersion{ID: pv.ID, Version: pv.Version, Package: artapi.IndexPackage{
-			ID: p.ID, Name: p.Name, Repository: artapi.IndexRepository{Key: cfg.Key, Class: cfg.Class, PackageType: cfg.PackageType},
+			ID: p.ID, Name: p.Name, Repository: artapi.IndexRepository{
+				Key: cfg.Key, Class: cfg.Class, PackageType: cfg.PackageType, Project: cfg.ProjectKey,
+			},
 		}}
 		version := storekit.Get[artapi.IndexVersion](t)(versions.(port.PackageIndexPages).IndexVersion(ctx, ref, 0))
 		req := artapi.ArchiveRequest{Repository: cfg.Key, Version: &version, Namespace: "ns", PolicyKey: "policy", ExecutionID: 1}
@@ -55,7 +62,13 @@ func TestAccArchivePublicationSQL(t *testing.T) {
 			Authorize: func(context.Context) error { return nil },
 			Record:    func(context.Context, artapi.ArchiveResult) error { return leaseLost },
 		}
+		failedLookup := errors.New("project lookup failed")
+		lookup := items.ProjectIncarnation
+		items.ProjectIncarnation = func(context.Context, string) (string, error) { return "", failedLookup }
 		_, err := move.Move(ctx, req, false, checks)
+		storekit.WantErr(t, err, failedLookup)
+		items.ProjectIncarnation = lookup
+		_, err = move.Move(ctx, req, false, checks)
 		storekit.WantErr(t, err, leaseLost)
 		_ = storekit.Get[model.PackageVersion](t)(versions.Version(ctx, p.ID, pv.Version))
 		for _, it := range files {
@@ -76,5 +89,24 @@ func TestAccArchivePublicationSQL(t *testing.T) {
 			ref := storekit.Get[blob.Blob](t)(s.ColdBlobs().Get(ctx, it.Actual.SHA256))
 			storekit.Same(t, "cold reference published", int64(1), ref.Refs)
 		}
+		archived := s.ArchivedItems()
+		first := storekit.Get[[]model.ArchivedItem](t)(archived.FindItems(ctx, cfg.Key, files[0].FullPath()))
+		storekit.Same(t, "one archived copy", 1, len(first))
+		wantProject := &model.ArchivedProject{Key: cfg.ProjectKey, Incarnation: "original-lifetime"}
+		storekit.Same(t, "original repository lifetime", wantProject, first[0].Project)
+		cfg.ProjectKey = "new-owner"
+		storekit.Must(t, s.Repos().Update(ctx, cfg))
+		page := func(project *model.ArchivedProject) []model.ArchivedItem {
+			return storekit.Pages(t, 1, func(p kernel.Page) ([]model.ArchivedItem, string, error) {
+				return archived.Items(ctx, port.ArchivedFilter{RepoKey: cfg.Key, Project: project}, p)
+			})
+		}
+		storekit.Same(t, "original project has both files after reassignment", 2, len(page(wantProject)))
+		storekit.Same(t, "replacement owner cannot see previous archives", 0, len(page(
+			&model.ArchivedProject{Key: cfg.ProjectKey, Incarnation: "new-lifetime"},
+		)))
+		storekit.Same(t, "recreated project cannot see previous archives", 0, len(page(
+			&model.ArchivedProject{Key: wantProject.Key, Incarnation: "new-lifetime"},
+		)))
 	}, sqltest.WithPostgres())
 }

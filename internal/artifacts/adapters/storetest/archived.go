@@ -14,7 +14,50 @@ import (
 // runArchivedItems covers archived items (decision 0024).
 func runArchivedItems(t *testing.T, newStore Factory) {
 	t.Run("ArchivedItems", func(t *testing.T) { testArchivedItems(t, newStore(t)) })
+	t.Run("ArchivedProjectScope", func(t *testing.T) { testArchivedProjectScope(t, newStore(t)) })
 	t.Run("ArchiveRestoreLookup", func(t *testing.T) { archiveRestoreLookup(t, newStore(t)) })
+}
+
+func testArchivedProjectScope(t *testing.T, s port.Store) {
+	ctx := t.Context()
+	as := s.ArchivedItems()
+	global := &model.ArchivedProject{}
+	old := &model.ArchivedProject{Key: "alpha", Incarnation: "old"}
+	current := &model.ArchivedProject{Key: "alpha", Incarnation: "current"}
+	foreign := &model.ArchivedProject{Key: "beta", Incarnation: "foreign"}
+	projects := []*model.ArchivedProject{old, nil, current, foreign, global, current}
+	rows := make([]model.ArchivedItem, 0, len(projects))
+	for i, project := range projects {
+		row := fxArchived("same-repo", "same-file", i+1)
+		row.Project = project
+		saved := storekit.Get[model.ArchivedItem](t)(as.AddItem(ctx, row))
+		loaded := storekit.Get[model.ArchivedItem](t)(as.Item(ctx, saved.ID))
+		storekit.Same(t, "archived project round trip", project, loaded.Project)
+		rows = append(rows, loaded)
+	}
+	for _, tc := range []struct {
+		name  string
+		scope *model.ArchivedProject
+		want  []model.ArchivedItem
+	}{
+		{"global and unclassified", global, []model.ArchivedItem{rows[1], rows[4]}},
+		{"current lifetime", current, []model.ArchivedItem{rows[2], rows[5]}},
+		{"old lifetime", old, []model.ArchivedItem{rows[0]}},
+		{"foreign lifetime", foreign, []model.ArchivedItem{rows[3]}},
+		{"unrestricted inventory", nil, rows},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			filter := port.ArchivedFilter{RepoKey: "same-repo", Project: tc.scope}
+			got := storekit.Pages(t, 1, func(page kernel.Page) ([]model.ArchivedItem, string, error) {
+				return as.Items(ctx, filter, page)
+			})
+			storekit.Same(t, "scope before pagination", tc.want, got)
+		})
+	}
+	bad := fxArchived("same-repo", "invalid-provenance", 7)
+	bad.Project = &model.ArchivedProject{Key: "alpha"}
+	_, err := as.AddItem(ctx, bad)
+	storekit.WantErr(t, err, kernel.ErrInvalid)
 }
 
 // fxArchived builds the archived copy of repoKey/full.

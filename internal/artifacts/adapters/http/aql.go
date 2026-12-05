@@ -45,8 +45,7 @@ const aqlBodyLimit = 4*aql.MaxLength + 1
 
 // aqlTrimmed is the range.notification of a result the cap trimmed, word for
 // word as Artifactory writes it (research 22 §1.2).
-const aqlTrimmed = "AQL query reached the search hard limit, results are trimmed. " +
-	"Please address configurable limit."
+const aqlTrimmed = aql.TrimmedNotification
 
 // searchAQL answers POST /api/search/aql. Every JFrog CLI file command
 // resolves its file specs through it (research 09). Callers must be

@@ -216,6 +216,9 @@ func New(d Deps) (*Module, error) {
 		},
 	}
 	m.items.GuardAuthority = m.guardAuthority
+	if d.Access.Projects != nil {
+		m.items.ProjectIncarnation = d.Access.Projects.Incarnation
+	}
 	if d.EdgeRole {
 		m.api.Repositories = repos.OnEdge(m.api.Repositories)
 	}
