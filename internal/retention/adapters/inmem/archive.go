@@ -64,9 +64,11 @@ func (a archiveStore) UpdatePolicy(ctx context.Context, p model.ArchivePolicy) e
 
 func (a archiveStore) DeletePolicy(ctx context.Context, family model.ArchiveFamily, key string) error {
 	return a.s.Do(ctx, func() error {
-		if !a.policies().Del(archivePolicyKey{family, key}) {
+		ref := archivePolicyKey{family, key}
+		if !a.policies().Del(ref) {
 			return memtx.NotFound("archive policy", key)
 		}
+		(archiveRuns{a.s}).scheduleOwners().Del(ref)
 		return nil
 	})
 }
