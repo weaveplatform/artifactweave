@@ -292,6 +292,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	sc.Step(`^the output contains "([^"]*)"$`, w.outputContains)
 	sc.Step(`^the output does not contain "([^"]*)"$`, w.outputLacks)
 	sc.Step(`^the server answered (\d+) to ([A-Z]+) "([^"]*)"$`, w.serverAnswered)
+	sc.Step(`^the server answered (\d+) to ([A-Z]+) "([^"]*)" since the last command$`, w.serverAnsweredSinceCommand)
 	sc.Step(`^the server never answered (\d+) to ([A-Z]+) "([^"]*)"$`, w.serverNeverAnswered)
 	sc.Step(`^a file "([^"]*)" with content:$`, w.writeFile)
 	sc.Step(`^a zip file "([^"]*)" holding "([^"]*)" with content "([^"]*)"$`, w.writeZip)
@@ -621,8 +622,12 @@ func (w *world) captureAQL(scenario string) error {
 // vcs.* build properties (";vcs.branch=...") to every upload URL, which a
 // scenario cannot know in advance.
 func (w *world) answers(method, path string) []int {
+	return answersIn(w.stderr.String(), method, path)
+}
+
+func answersIn(log, method, path string) []int {
 	var out []int
-	for _, line := range strings.Split(w.stderr.String(), "\n") {
+	for _, line := range strings.Split(log, "\n") {
 		var rec struct {
 			Msg, Method, Path string
 			Status            int
@@ -636,6 +641,16 @@ func (w *world) answers(method, path string) []int {
 		}
 	}
 	return out
+}
+
+func (w *world) serverAnsweredSinceCommand(status int, method, path string) error {
+	return w.auditLog(func(log string) error {
+		got := answersIn(log, method, path)
+		if slices.Contains(got, status) {
+			return nil
+		}
+		return fmt.Errorf("%s %s was answered %v since the last command, expected %d", method, path, got, status)
+	})
 }
 
 func (w *world) serverAnswered(status int, method, path string) error {
