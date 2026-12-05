@@ -693,6 +693,21 @@
       "replacement": "# Client pins: Node {{node.version}}, bundled npm."
     },
     {
+      "path": "test/clienttest/npm.go",
+      "pattern": "^(const npmNodeVersion = \")[0-9.]+(\")$",
+      "replacement": "\\g<1>{{node.version}}\\g<2>"
+    },
+    {
+      "path": "test/clienttest/npm.go",
+      "pattern": "^([ \\t]*npm12NodeVersion[ \\t]*= \")[0-9.]+(\")$",
+      "replacement": "\\g<1>{{node-npm12.version}}\\g<2>"
+    },
+    {
+      "path": "test/clienttest/npm.go",
+      "pattern": "^([ \\t]*npm12Version[ \\t]*= \")[0-9.]+(\")$",
+      "replacement": "\\g<1>{{npm12}}\\g<2>"
+    },
+    {
       "path": "test/acceptance/clients/opkg.Dockerfile",
       "pattern": "\\A#[^\\n]*",
       "replacement": "# Client pins: opkg {{opkg}}."

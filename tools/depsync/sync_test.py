@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -112,6 +113,42 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(legacy, self.read("test/acceptance/clients/node-npm12/Dockerfile"))
         self.assertIn("Node 99.14.0; npm " + self.values["npm12"] + " on Node " + self.values["node-npm12.version"], self.read("docs/client-recipes/src/npm.json"))
         self.assertIn("@sha256:" + "a" * 64, self.read("docs/testing/ci-client-images.md"))
+        versions = self.read("test/clienttest/npm.go")
+        self.assertRegex(versions, r'npmNodeVersion\s*= "99\.14\.0"')
+        self.assertRegex(versions, r'npm12NodeVersion\s*= "' + re.escape(self.values["node-npm12.version"]) + '"')
+        self.assertRegex(versions, r'npm12Version\s*= "' + re.escape(self.values["npm12"]) + '"')
+
+    def test_npm12_node_and_explicit_npm_pin_follow_their_own_dockerfile(self):
+        primary = self.read("test/acceptance/clients/node.Dockerfile")
+        self.set_pin("node-npm12.version", "24.99.0")
+        sync.sync(self.root)
+        versions = self.read("test/clienttest/npm.go")
+        self.assertRegex(versions, r'npm12NodeVersion\s*= "24\.99\.0"')
+        self.assertRegex(versions, r'npm12Version\s*= "' + re.escape(self.values["npm12"]) + '"')
+        self.set_pin("npm12", "12.99.0")
+        sync.sync(self.root)
+        versions = self.read("test/clienttest/npm.go")
+        self.assertRegex(versions, r'npm12Version\s*= "12\.99\.0"')
+        self.assertRegex(versions, r'npmNodeVersion\s*= "' + re.escape(self.values["node.version"]) + '"')
+        self.assertEqual(primary, self.read("test/acceptance/clients/node.Dockerfile"))
+        self.assertEqual([], sync.sync(self.root, check=True))
+
+    def test_independent_node_updates_merge_in_the_go_expectations(self):
+        path = "test/clienttest/npm.go"
+        self.root.joinpath("base.go").write_text(self.read(path))
+        self.set_pin("node.version", "26.99.1")
+        sync.sync(self.root)
+        self.root.joinpath("bundled.go").write_text(self.read(path))
+        self.set_pin("node.version", self.values["node.version"])
+        self.set_pin("node-npm12.version", "24.99.1")
+        sync.sync(self.root)
+        self.root.joinpath("held.go").write_text(self.read(path))
+        result = subprocess.run(["git", "merge-file", "--stdout", "bundled.go", "base.go", "held.go"],
+                                cwd=self.root, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.set_pin("node.version", "26.99.1")
+        sync.sync(self.root)
+        self.assertEqual(result.stdout, self.read(path))
 
     def test_tool_action_and_go_pins_update_all_consumers(self):
         self.set_pin("go", "1.99")
