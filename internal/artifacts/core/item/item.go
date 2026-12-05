@@ -113,6 +113,9 @@ type Service struct {
 	// GuardAuthority takes the current project/credential fence at transaction
 	// entry, before source or item locks. Nil is a service without access policy.
 	GuardAuthority func(context.Context) error
+	// ProjectIncarnation reads the original repository's project lifetime
+	// while archive publication holds GuardAuthority.
+	ProjectIncarnation func(context.Context, string) (string, error)
 	// EdgeRole makes every client write into a local or federated
 	// repository but artifactory-edge-uploads answer EdgeGate's 403 before
 	// it stores anything (decision 0023, "Edge role"). The services that

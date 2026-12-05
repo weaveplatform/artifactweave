@@ -3306,6 +3306,12 @@ type ArchiveSearchResults struct {
 		// EndPos Optional within this object. Offset after the last result.
 		EndPos *int `json:"end_pos,omitempty"`
 
+		// Limit Optional within this object. Requested row limit when the query provides one.
+		Limit *int `json:"limit,omitempty"`
+
+		// Notification Optional within this object. Explains when the configured search hard limit trimmed results.
+		Notification *string `json:"notification,omitempty"`
+
 		// StartPos Optional within this object. Offset of the first result.
 		StartPos *int `json:"start_pos,omitempty"`
 

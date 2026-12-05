@@ -621,6 +621,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewDerive(e)
 	apiReviewArchiveAdministration(e, method)
 	apiReviewArchivePreview(e)
+	apiReviewArchiveDiscovery(e)
 	apiReviewNativeLogin(e)
 	apiReviewLoggers(e)
 	apiReviewLDAPTest(e)
@@ -688,6 +689,25 @@ func apiReviewArchivePreview(e *apiReviewOperation) {
 		"internal/retention/core/archive/package_selection.go",
 		"internal/artifacts/core/search/archive.go",
 		"internal/app/archive_preview_test.go: TestAccArchivePreviewOverStores",
+		"docs/research/decisions/0043-api-reliability.md",
+		"internal/app/limits.go",
+	}
+}
+
+func apiReviewArchiveDiscovery(e *apiReviewOperation) {
+	if e.OperationID != "searchArchives" {
+		return
+	}
+	e.Handler = "internal/artifacts/adapters/http/archived_aql.go: ArtifactoryAPI.searchArchivedAQL"
+	e.Family = "archive-discovery"
+	e.Effects = "read archived item metadata without hot item or blob access"
+	e.Admission += "; current platform administration required"
+	e.Pagination = "native; archive-discovery: ID-ordered metadata pages, AQL offset and limit, capped custom sort results"
+	e.Evidence = []string{
+		"internal/artifacts/adapters/http/archived_aql.go",
+		"internal/artifacts/core/search/archived_aql.go",
+		"internal/artifacts/adapters/sql/archived.go",
+		"internal/app/archive_search_test.go: TestAccArchivedDiscoveryOverStores",
 		"docs/research/decisions/0043-api-reliability.md",
 		"internal/app/limits.go",
 	}

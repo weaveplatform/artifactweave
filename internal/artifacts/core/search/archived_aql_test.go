@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -91,6 +92,52 @@ func TestUnitArchiveAQLProjectsStoredPropertiesAndStats(t *testing.T) {
 	if len(row.Properties) != 1 || row.Properties[0].Key != "team" || row.Properties[0].Value != "one" ||
 		len(row.Stats) != 1 || row.Stats[0].Downloads != 3 {
 		t.Fatalf("archive projection %s", raw)
+	}
+}
+
+func TestUnitArchiveAQLProjectsNamespaceAfterOriginalCoordinates(t *testing.T) {
+	now := time.Unix(2000, 0).UTC()
+	first, second := archiveRecord(2, "nested/first", 1), archiveRecord(1, "second", 1)
+	first.Namespace, first.Item.RepoKey = "z-namespace", "alpha"
+	second.Namespace, second.Item.RepoKey = "a-namespace", "beta"
+	second.ExpiresAt = now
+	for _, tc := range []struct {
+		name, query string
+		want        []map[string]string
+	}{
+		{
+			"sort by original repository",
+			`items.find({}).sort({"$asc":["repo","path"]}).include("repo","path","name")`,
+			[]map[string]string{
+				{"repo": "z-namespace/alpha", "path": "nested", "name": "first"},
+				{"repo": "a-namespace/beta", "path": ".", "name": "second"},
+			},
+		},
+		{
+			"filter original repository and path",
+			`items.find({"repo":"alpha","path":"nested"}).include("repo","path","name")`,
+			[]map[string]string{{"repo": "z-namespace/alpha", "path": "nested", "name": "first"}},
+		},
+		{"prefixed filter has no match", `items.find({"repo":"z-namespace/alpha"})`, []map[string]string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &archivePages{pages: [][]model.ArchivedItem{{second}, {first}}}
+			got, err := ArchivedAQLSearch(t.Context(), store, tc.query, aql.Options{Now: now})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows, err := json.Marshal(got.Rows)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fields []map[string]string
+			if err := json.Unmarshal(rows, &fields); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(fields, tc.want) {
+				t.Fatalf("rows %s, want %v", rows, tc.want)
+			}
+		})
 	}
 }
 

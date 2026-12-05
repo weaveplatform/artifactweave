@@ -119,6 +119,7 @@ func statusTable() []statusCase {
 		cleanupPolicyStatusRows(),
 		archivePolicyStatusRows(),
 		archiveNamespaceStatusRows(),
+		archiveSearchStatusRows(),
 		archivePreviewStatusRows(),
 		projectRepositoryStatusRows(),
 		keypairStatusRows(),
@@ -1000,6 +1001,7 @@ var contentRoutes = map[string]bool{
 
 // searchRoutes are the hand-written searches.
 var searchRoutes = map[string]bool{
+	"POST " + archiveAQLRoute:                     true,
 	"POST /artifactory/api/search/aql":            true,
 	"GET /artifactory/api/versions/{repo}/{path}": true,
 }

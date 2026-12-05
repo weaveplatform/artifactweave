@@ -10,6 +10,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/gc"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/multipart"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/smart"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
@@ -43,6 +44,7 @@ type ArtifactoryAPI struct {
 type Store interface {
 	itemkit.Store
 	pkgroute.Store
+	ArchivedItems() port.ArchivedItemStore
 }
 
 // Deps is what the artifacts handlers need: the item kit's dependencies,

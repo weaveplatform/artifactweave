@@ -13,6 +13,10 @@ type ArchivedFilter struct {
 	RepoKey     string
 	PolicyKey   string
 	ExecutionID int64
+	// Project selects an exact project lifetime. An empty pair selects global
+	// and unclassified legacy rows. Nil leaves the listing unrestricted.
+	// The caller authorizes the selected scope before querying the index.
+	Project *model.ArchivedProject
 }
 
 // ArchivedVersionKey is the logical cold identity of a package version.
