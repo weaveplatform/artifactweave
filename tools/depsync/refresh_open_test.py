@@ -59,6 +59,108 @@ class MergeObjectTests(unittest.TestCase):
                     self.assertEqual(b"", git("status", "--porcelain"))
 
 
+class RecipeConflictTests(unittest.TestCase):
+    path = "docs/client-recipes/src/npm.json"
+    catalog = {"documents": {}, "recipes": {"npm": "generated client"}}
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.git("init", "-q")
+        self.git("config", "user.name", "regression")
+        self.git("config", "user.email", "regression@example.invalid")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.filemode", "false")
+        self.recipe = self.root / self.path
+        self.recipe.parent.mkdir(parents=True)
+        self.enterContext(patch.object(refresh_open, "ROOT", self.root))
+        self.enterContext(patch.object(refresh_open, "git", side_effect=self.git))
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=self.root)
+
+    def commit(self, message, client, *, auth="Use the native login.", executable=False):
+        self.recipe.write_text(json.dumps({"schema": 1, "type": "npm", "client": client,
+                                          "version_sources": ["bundled", "held"], "auth": auth}, indent=2) + "\n")
+        self.git("add", ".")
+        if executable:
+            self.git("update-index", "--chmod=+x", self.path)
+        self.git("commit", "-qm", message)
+        return self.git("rev-parse", "HEAD").decode().strip()
+
+    def branches(self, *, incoming_auth="Use the native login.", current_auth="Use the native login.",
+                 executable=False):
+        ancestor = self.commit("common ancestor", "old bundled and held")
+        (self.root / "bundled").write_text("new bundled pin")
+        current = self.commit("main", "new bundled", auth=current_auth, executable=executable)
+        self.git("checkout", "-q", "--detach", ancestor)
+        (self.root / "held").write_text("new held pin")
+        incoming = self.commit("dependency", "new held", auth=incoming_auth)
+        return incoming, current
+
+    def test_label_only_conflict_seeds_valid_recipe_and_keeps_both_inputs(self):
+        head, base = self.branches()
+        tree = refresh_open.merged_tree(head, base, self.catalog)
+        self.assertEqual(self.git("show", base + ":" + self.path), self.git("show", tree + ":" + self.path))
+        self.assertEqual(b"new bundled pin", self.git("show", tree + ":bundled"))
+        self.assertEqual(b"new held pin", self.git("show", tree + ":held"))
+        self.assertEqual(head, self.git("rev-parse", "HEAD").decode().strip())
+        self.assertEqual(b"", self.git("status", "--porcelain"))
+
+    def test_one_sided_authored_changes_in_a_conflicted_recipe_require_review(self):
+        head, base = self.branches(current_auth="New instructions on main.")
+        with self.assertRaisesRegex(refresh_open.AuthoredConflict, "authored recipe changes.*npm.json"):
+            refresh_open.merged_tree(head, base, self.catalog)
+
+    def test_overlapping_authored_changes_require_review(self):
+        head, base = self.branches(current_auth="New instructions on main.",
+                                   incoming_auth="Different instructions on the PR.")
+        with self.assertRaisesRegex(refresh_open.AuthoredConflict, "authored recipe changes.*npm.json"):
+            refresh_open.merged_tree(head, base, self.catalog)
+
+    def test_uncataloged_json_conflict_requires_review(self):
+        head, base = self.branches()
+        with self.assertRaisesRegex(refresh_open.AuthoredConflict, "authored conflicts.*npm.json"):
+            refresh_open.merged_tree(head, base, {"documents": {}, "recipes": {}})
+
+    def test_changed_file_mode_requires_review(self):
+        head, base = self.branches(executable=True)
+        with self.assertRaisesRegex(refresh_open.AuthoredConflict, "regular non-executable file"):
+            refresh_open.merged_tree(head, base, self.catalog)
+
+    def test_ambiguous_merge_base_requires_review(self):
+        head, base = self.branches()
+        def git(*args):
+            if args == ("merge-base", "--all", head, base):
+                return b"ancestor-one\nancestor-two\n"
+            return self.git(*args)
+        with patch.object(refresh_open, "git", side_effect=git):
+            with self.assertRaisesRegex(refresh_open.AuthoredConflict, "single common ancestor"):
+                refresh_open.merged_tree(head, base, self.catalog)
+
+    def test_invalid_or_ambiguous_recipe_data_requires_review(self):
+        old = b'{"client":"old","schema":1,"auth":{"note":"use login"}}'
+        current = old.replace(b'"old"', b'"main"')
+        for incoming, message in (
+            (b'{"client":"pr",}', "recipe conflict requires review"),
+            (b'["client","pr"]', "expected a JSON object"),
+            (b'{"schema":1,"auth":{"note":"use login"}}', "string client label"),
+            (old.replace(b'"old"', b'1'), "string client label"),
+            (old.replace(b'"old"', b'"pr","client":"second"'), "duplicate object member"),
+            (old.replace(b'"note":"use login"', b'"note":"use login","note":"another"'), "duplicate object member"),
+            (old.replace(b'"old"', b'"\xff"'), "recipe conflict requires review"),
+            (current.replace(b'"main"', b'"pr"').replace(b'"schema":1', b'"schema":true'), "authored recipe changes"),
+            (current.replace(b'"main"', b'"pr"').replace(b'"schema":1', b'"schema":1.0'), "expected an integer"),
+            (current.replace(b'"main"', b'"pr"').replace(b'"schema":1', b'"schema":NaN'), "expected an integer"),
+            (current, "independent client label changes"),
+        ):
+            with self.subTest(incoming=incoming):
+                with patch.object(refresh_open, "recipe_blob", side_effect=[old, incoming, current]):
+                    with self.assertRaisesRegex(refresh_open.AuthoredConflict, message):
+                        refresh_open.recipe_seed(self.path, "head", "base", "ancestor")
+
+
 class PublishGuardTests(unittest.TestCase):
     def test_moved_pr_or_main_never_commits_or_pushes(self):
         head, base = "a" * 40, "b" * 40
