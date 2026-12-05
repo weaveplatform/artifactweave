@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -68,6 +69,7 @@ func TestAccAuditLogWaitsForRunningHandler(t *testing.T) {
 		}
 		return string(body)
 	}
+	w.markCommand()
 	if got := get("/provider.zip"); got != "zip" {
 		t.Fatalf("download body = %q, want %q", got, "zip")
 	}
@@ -78,13 +80,7 @@ func TestAccAuditLogWaitsForRunningHandler(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	downloaded := func(log string) error {
-		if !strings.Contains(log, `"path":"/provider.zip"`) {
-			return fmt.Errorf("did not fetch /provider.zip")
-		}
-		return nil
-	}
-	if downloaded(w.stderr.String()) == nil {
+	if w.serverAnswered(http.StatusOK, http.MethodGet, "/provider.zip") == nil {
 		t.Fatal("the download was logged before its handler returned; the test no longer models #2035")
 	}
 
@@ -92,7 +88,25 @@ func TestAccAuditLogWaitsForRunningHandler(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		close(release)
 	}()
-	if err := w.auditLog(downloaded); err != nil {
-		t.Fatalf("auditLog missed a download whose handler was still running: %v", err)
+	if err := w.serverAnsweredSinceCommand(http.StatusOK, http.MethodGet, "/provider.zip"); err != nil {
+		t.Fatalf("command audit missed a download whose handler was still running: %v", err)
 	}
+}
+
+func TestAccCommandAnswerRejectsMissingGET(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{}
+		_, _ = io.WriteString(&w.stderr, `{"msg":"request","method":"GET","path":"/web-0.1.0.tgz","status":200}`+"\n")
+		w.markCommand()
+		_, _ = io.WriteString(&w.stderr, `{"msg":"request","method":"HEAD","path":"/web-0.1.0.tgz","status":200}`+"\n")
+		_, _ = io.WriteString(&w.stderr, `{"msg":"request","method":"GET","path":"/acme-0.1.0.tgz","status":200}`+"\n")
+		start := time.Now()
+		err := w.serverAnsweredSinceCommand(http.StatusOK, http.MethodGet, "/web-0.1.0.tgz")
+		if err == nil || !strings.Contains(err.Error(), "was answered [] since the last command, expected 200") {
+			t.Fatalf("wanted the current command's GET failure, got %v", err)
+		}
+		if elapsed := time.Since(start); elapsed < auditLogWait || elapsed >= auditLogWait+time.Second {
+			t.Fatalf("audit waited %s, expected a bounded timeout of about %s", elapsed, auditLogWait)
+		}
+	})
 }
