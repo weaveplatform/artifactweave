@@ -25,12 +25,14 @@ func TestAccContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	appstoretest.Run(t, func(t *testing.T) appstoretest.Store {
-		s, err := postgres.Open(context.Background(), dsn,
+		// Each case starts with a fresh schema and applies the same migrations as
+		// production Open. TestAccSchemaGolden and TestAccStreamsMigrateAlone
+		// exercise the down migrations explicitly.
+		s, err := postgres.Open(t.Context(), platsqltest.ScratchDSN(t, dsn),
 			postgres.Options{Options: appsql.Options{Keyring: k}, MaxOpenConns: 8})
 		if err != nil {
 			t.Fatal(err)
 		}
-		appstoretest.Reset(t, s.DB(), pgdrv.Dialect)
 		t.Cleanup(func() { _ = s.Close() })
 		return s
 	})

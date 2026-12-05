@@ -56,15 +56,15 @@
 // binary shares (platform/sql/sqltest), and skips with it.
 //
 //   - postgres_test.go: TestAccContract runs the composite contract of
-//     app/storetest, emptying the database between stores with its Reset;
+//     app/storetest on a freshly migrated scratch schema per store;
 //     TestAccKeyRotation, TestAccLegacyHistoryRefused,
 //     TestAccRemoteCachePersistence, TestAccRepositoryHeaderSecrets and
 //     TestAccRepositoryHeaderMigration run its composite suites;
 //     TestAccStreamsMigrateAlone migrates each module's stream up and down on
 //     its own, in a scratch schema; TestAccOpenErrors opens an empty DSN, a
 //     malformed one and a closed port, which need no server.
-//   - schema_test.go: TestAccSchemaGolden compares the migrated schema with
-//     testdata/schema.golden.
+//   - schema_test.go: TestAccSchemaGolden rolls back and reapplies all
+//     migration streams before comparing the schema with testdata/schema.golden.
 //   - replay_test.go: TestAccReplayProcessCrash and
 //     TestAccKeyedReplayProcessCrash, with their children
 //     TestAccReplayCrashHelper and TestAccKeyedReplayCrashHelper, as on
