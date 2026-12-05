@@ -16,6 +16,60 @@ class AuthoredConflict(ValueError):
     pass
 
 
+def unique_json_object(pairs):
+    document = {}
+    for key, value in pairs:
+        if key in document:
+            raise ValueError("duplicate object member")
+        document[key] = value
+    return document
+
+
+def invalid_recipe_number(_):
+    # The recipe schema uses integers, and comparing decoded floats could
+    # silently treat different authored numbers as equal.
+    raise ValueError("expected an integer JSON number")
+
+
+def recipe_content(data):
+    document = json.loads(data.decode("utf-8"), object_pairs_hook=unique_json_object,
+                          parse_float=invalid_recipe_number, parse_constant=invalid_recipe_number)
+    if not isinstance(document, dict) or not isinstance(document.get("client"), str):
+        raise ValueError("expected a JSON object with a string client label")
+    client = document.pop("client").encode("utf-8")
+    # Python equality conflates booleans and integers. The serialized
+    # projection keeps their types distinct and ignores object member order.
+    authored = json.dumps(document, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return client, authored
+
+
+def recipe_blob(ref, name):
+    entry = git("ls-tree", "-z", ref, "--", name)
+    metadata, _, path = entry.partition(b"\t")
+    fields = metadata.split()
+    if path != name.encode() + b"\0" or len(fields) != 3 or fields[:2] != [b"100644", b"blob"]:
+        raise ValueError("expected the same regular non-executable file on all three trees")
+    blob = fields[2].decode("ascii")
+    if int(git("cat-file", "-s", blob)) > 16 * 1024 * 1024:
+        raise ValueError("recipe exceeds 16 MiB")
+    return git("cat-file", "blob", blob)
+
+
+def recipe_seed(name, head, base, ancestor):
+    try:
+        original_label, original_authored = recipe_content(recipe_blob(ancestor, name))
+        incoming_label, incoming_authored = recipe_content(recipe_blob(head, name))
+        current_bytes = recipe_blob(base, name)
+        current_label, current_authored = recipe_content(current_bytes)
+    except (ValueError, RecursionError) as error:
+        raise AuthoredConflict(f"recipe conflict requires review: {name} ({error})") from error
+    if incoming_authored != original_authored or current_authored != original_authored:
+        raise AuthoredConflict(f"authored recipe changes require review: {name}")
+    if len({original_label, incoming_label, current_label}) != 3:
+        raise AuthoredConflict(f"recipe conflict requires independent client label changes: {name}")
+    return current_bytes
+
+
 def merged_tree(head, base, catalog):
     try:
         output = git("merge-tree", "--write-tree", "--name-only", "-z", head, base)
@@ -26,13 +80,22 @@ def merged_tree(head, base, catalog):
     records = output.decode().split("\0")
     tree = records[0]
     conflicts = records[1:records.index("")]
-    authored = set(conflicts) - fully_generated_paths(catalog)
+    fully_generated = fully_generated_paths(catalog)
+    recipe_sources = {"docs/client-recipes/src/" + name + ".json" for name in catalog["recipes"]}
+    authored = set(conflicts) - fully_generated - recipe_sources
     if authored:
         raise AuthoredConflict("authored conflicts require review: " + ", ".join(sorted(authored)))
-    # A generated file containing conflict markers cannot be parsed as JSON.
-    # Seed only those complete outputs from main, then regenerate all of them
-    # from the merged inputs. No PR worktree, hooks or scripts are executed.
-    replacements = {name: git("show", base + ":" + name) for name in conflicts}
+    # The renderer needs a parseable seed before it can regenerate outputs.
+    # For a recipe source, prove all authored content matches the ancestor.
+    recipes = set(conflicts) & recipe_sources
+    replacements = {}
+    if recipes:
+        ancestors = git("merge-base", "--all", head, base).decode().splitlines()
+        if len(ancestors) != 1:
+            raise AuthoredConflict("recipe conflicts require a single common ancestor: " + ", ".join(sorted(recipes)))
+        for name in sorted(recipes):
+            replacements[name] = recipe_seed(name, head, base, ancestors[0])
+    replacements.update({name: git("show", base + ":" + name) for name in conflicts if name in fully_generated})
     return replace_blobs(tree, replacements)
 
 
