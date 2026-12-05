@@ -120,46 +120,62 @@ func allowsRunScope(a Authority, family model.ArchiveFamily, project string) boo
 func (s Runs) readRun(
 	ctx context.Context, a RunAuthority, family model.ArchiveFamily, id int64,
 ) (RunDetails, error) {
-	if !validFamily(family) {
-		return RunDetails{}, kernel.ErrInvalid
-	}
 	if family == model.ArchiveRetentionV1 && !a.Allows("") {
 		return RunDetails{}, kernel.ErrForbidden
 	}
-	run, err := s.Store.Archive().Execution(ctx, id)
+	run, err := s.readRunRecord(ctx, family, id)
 	if err != nil {
-		return RunDetails{}, fmt.Errorf("read archive execution: %w", err)
-	}
-	if run.Kind != model.ExecutionArchive || run.PolicyFamily != family {
-		return RunDetails{}, kernel.ErrNotFound
+		return RunDetails{}, err
 	}
 	return s.projectRun(ctx, a, run)
 }
 
+func (s Runs) readRunRecord(ctx context.Context, family model.ArchiveFamily, id int64) (model.ArchiveExecution, error) {
+	if !validFamily(family) {
+		return model.ArchiveExecution{}, kernel.ErrInvalid
+	}
+	run, err := s.Store.Archive().Execution(ctx, id)
+	if err != nil {
+		return model.ArchiveExecution{}, fmt.Errorf("read archive execution: %w", err)
+	}
+	if run.Kind != model.ExecutionArchive || run.PolicyFamily != family {
+		return model.ArchiveExecution{}, kernel.ErrNotFound
+	}
+	return run, nil
+}
+
 func (s Runs) projectRun(ctx context.Context, a RunAuthority, run model.ArchiveExecution) (RunDetails, error) {
+	state, err := s.authorizedRunState(ctx, a, run)
+	if err != nil {
+		return RunDetails{}, err
+	}
+	return RunDetails{ArchiveExecution: run, Reason: state.Reason, StopRequested: state.Stop}, nil
+}
+
+func (s Runs) authorizedRunState(ctx context.Context, a RunAuthority, run model.ArchiveExecution) (model.ArchiveRunState, error) {
 	if !allowsRunScope(a, run.PolicyFamily, run.ProjectKey) {
-		return RunDetails{}, kernel.ErrForbidden
+		return model.ArchiveRunState{}, kernel.ErrForbidden
 	}
 	state, err := s.Store.ArchiveRuns().Run(ctx, run.ID)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound) && a.Allows(""):
 		// Attributed historic runs may predate durable private snapshots.
-		return RunDetails{ArchiveExecution: run}, nil
+		return model.ArchiveRunState{}, nil
 	case errors.Is(err, kernel.ErrNotFound):
-		return RunDetails{}, kernel.ErrNotFound
+		return model.ArchiveRunState{}, kernel.ErrNotFound
 	case err != nil:
-		return RunDetails{}, fmt.Errorf("read archive run metadata: %w", err)
+		return model.ArchiveRunState{}, fmt.Errorf("read archive run metadata: %w", err)
 	}
 	if !a.Allows("") {
 		incarnation, err := currentProject(ctx, run.ProjectKey, s.ProjectIncarnation)
 		if err != nil {
-			return RunDetails{}, err
+			return model.ArchiveRunState{}, err
 		}
 		if state.Snapshot.ProjectIncarnation != incarnation {
-			return RunDetails{}, kernel.ErrForbidden
+			return model.ArchiveRunState{}, kernel.ErrForbidden
 		}
 	}
-	return RunDetails{ArchiveExecution: run, Reason: state.Reason, StopRequested: state.Stop}, nil
+	return state, nil
 }
 
 // Get reads one archive-family execution under current administration.

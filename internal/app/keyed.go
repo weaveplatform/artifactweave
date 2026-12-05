@@ -36,7 +36,7 @@ type keyedOperations struct {
 // answers as its binding's resource check does, or 501.
 func newKeyedOperations(
 	cfg RouterConfig, art artifactshttp.ArtifactoryAPI, cleanup retentionhttp.PackagePoliciesAPI,
-	restore retentionhttp.ArchiveRestoreAPI, archive retentionhttp.LegacyArchiveRunsAPI,
+	restore retentionhttp.ArchiveRestoreAPI, archive retentionhttp.LegacyArchiveRunsAPI, smart retentionhttp.SmartArchiveRunsAPI,
 ) keyedOperations {
 	k := keyedOperations{bindings: map[string]map[string]idempotency.Binding{
 		"artifactory": art.KeyedBindings(),
@@ -48,6 +48,9 @@ func newKeyedOperations(
 		k.bindings["artifactory"][name] = binding
 	}
 	for name, binding := range archive.KeyedBindings() {
+		k.bindings["artifactory"][name] = binding
+	}
+	for name, binding := range smart.KeyedBindings() {
 		k.bindings["artifactory"][name] = binding
 	}
 	if cfg.Store != nil {

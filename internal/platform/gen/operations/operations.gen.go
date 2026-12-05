@@ -174,7 +174,7 @@ var Table = []Operation{
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/archive/v2/packages/policies/{policyKey}", OperationID: "createSmartArchivingPolicy", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "PUT", Pattern: "/artifactory/api/archive/v2/packages/policies/{policyKey}", OperationID: "updateSmartArchivingPolicy", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/archive/v2/packages/policies/{policyKey}/enablement", OperationID: "enableDisableSmartArchivingPolicy", Cost: "expensive", Idempotency: "natural"},
-	{Service: "artifactory", Method: "PUT", Pattern: "/artifactory/api/archive/v2/packages/policies/{policyKey}/run", OperationID: "runSmartArchivingPolicy", Cost: "expensive", Idempotency: "key"},
+	{Service: "artifactory", Method: "PUT", Pattern: "/artifactory/api/archive/v2/packages/policies/{policyKey}/run", OperationID: "runSmartArchivingPolicy", Cost: "expensive", Idempotency: "key", IdempotencyKey: true},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/archive/v2/restore/packages", OperationID: "restoreArchivedPackages", Cost: "expensive", Idempotency: "key"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/artifactexport/repository", OperationID: "exportRepositoryWithMetadata", Cost: "expensive", Idempotency: "none"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/artifactweave/api-restriction-audit", OperationID: "GetAPIRestrictionAudit", Cost: "recovery", Idempotency: "safe", Pagination: "cursor"},

@@ -769,6 +769,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	archivePreviewOps := retentionhttp.ArchivePreviewAPI{}
 	restoreOps := retentionhttp.ArchiveRestoreAPI{}
 	legacyArchiveRuns := retentionhttp.LegacyArchiveRunsAPI{}
+	smartArchiveRuns := retentionhttp.SmartArchiveRunsAPI{}
 	if cfg.Retention != nil {
 		policies := cfg.Retention.Policies()
 		cleanupOps.Policies = &policies
@@ -778,6 +779,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		selector := cfg.Retention.ArchiveSelection()
 		archivePreviewOps.Selector, archivePreviewOps.Policies = &selector, &archive
 		legacyArchiveRuns.Runs = new(cfg.Retention.ArchiveRuns())
+		smartArchiveRuns.Runs, smartArchiveRuns.Policies = legacyArchiveRuns.Runs, &archive
 		restoreOps.Legacy, restoreOps.History = cfg.Retention.LegacyRestore, cfg.Retention.RestoreHistory
 		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
 	}
@@ -999,7 +1001,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	// with the management body limit, and the replay wrapping each keyed
 	// operation. The VCS file downloads also keep their request, whose
 	// conditional and range headers decide their answer.
-	keyed := newKeyedOperations(cfg, artAPI, cleanupOps, restoreOps, legacyArchiveRuns)
+	keyed := newKeyedOperations(cfg, artAPI, cleanupOps, restoreOps, legacyArchiveRuns, smartArchiveRuns)
 	r.Group(func(g chi.Router) {
 		g.Use(
 			middleware.BodyLimit(middleware.ManagementBodyLimit),
@@ -1026,6 +1028,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 				ArchivePreviewAPI:    &archivePreviewOps,
 				ArchiveRestoreAPI:    &restoreOps,
 				LegacyArchiveRunsAPI: &legacyArchiveRuns,
+				SmartArchiveRunsAPI:  &smartArchiveRuns,
 				ReplicationAPI:       &replicationOps,
 				FederatedAPI:         &federatedOps,
 				ReleaseBundlesAPI:    releaseBundleOps,
@@ -1266,6 +1269,7 @@ func newDetailOptions() detailOptions {
 	return detailOptions{
 		SearchQuery: []func(*http.Request) bool{
 			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, retentionhttp.KeepsLegacyArchiveHistoryQuery,
+			retentionhttp.KeepsSmartArchiveRunQuery,
 			releaseshttp.KeepsSearchQuery,
 		},
 		Rewrite: access.Rewrite,
@@ -1632,6 +1636,7 @@ type artifactoryServer struct {
 	*retentionhttp.ArchivePreviewAPI
 	*retentionhttp.ArchiveRestoreAPI
 	*retentionhttp.LegacyArchiveRunsAPI
+	*retentionhttp.SmartArchiveRunsAPI
 	*federationhttp.ReplicationAPI
 	*federationhttp.FederatedAPI
 	*releaseshttp.ReleaseBundlesAPI

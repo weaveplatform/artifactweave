@@ -26,6 +26,7 @@ func TestUnitKeyedOperationsHaveBindings(t *testing.T) {
 		retentionhttp.PackagePoliciesAPI{},
 		retentionhttp.ArchiveRestoreAPI{},
 		retentionhttp.LegacyArchiveRunsAPI{},
+		retentionhttp.SmartArchiveRunsAPI{},
 	)
 	declared := map[string]map[string]bool{}
 	for _, op := range operations.Table {

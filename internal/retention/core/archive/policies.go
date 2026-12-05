@@ -233,14 +233,41 @@ func (s Policies) Enable(ctx context.Context, key string, enabled bool) error {
 		if err != nil {
 			return err
 		}
-		if p.Enabled == enabled {
-			return s.publishSchedule(ctx, p, authority, true)
+		return s.setEnabled(ctx, p, authority, enabled)
+	})
+}
+
+func (s Policies) setEnabled(ctx context.Context, p model.ArchivePolicy, authority Authority, enabled bool) error {
+	if p.Enabled == enabled {
+		return s.publishSchedule(ctx, p, authority, true)
+	}
+	p.Enabled, p.Updated = enabled, s.now()
+	if err := s.Store.Archive().UpdatePolicy(ctx, p); err != nil {
+		return fmt.Errorf("change archive policy enablement: %w", err)
+	}
+	return s.publishSchedule(ctx, p, authority, false)
+}
+
+// DisableGlobal removes future eligibility from global smart policies in one
+// guarded transaction. Admitted executions retain their frozen policy.
+func (s Policies) DisableGlobal(ctx context.Context) error {
+	return s.transact(ctx, model.ArchiveSmartV2, func(ctx context.Context, authority Authority) error {
+		if !authority.Allows("") {
+			return kernel.ErrForbidden
 		}
-		p.Enabled, p.Updated = enabled, s.now()
-		if err := s.Store.Archive().UpdatePolicy(ctx, p); err != nil {
-			return fmt.Errorf("change archive policy enablement: %w", err)
+		policies, err := s.Store.Archive().Policies(ctx, model.ArchiveSmartV2)
+		if err != nil {
+			return fmt.Errorf("list smart archive policies for disablement: %w", err)
 		}
-		return s.publishSchedule(ctx, p, authority, false)
+		for _, p := range policies {
+			if p.ProjectKey != "" || !p.Enabled {
+				continue
+			}
+			if err := s.setEnabled(ctx, p, authority, false); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }
 

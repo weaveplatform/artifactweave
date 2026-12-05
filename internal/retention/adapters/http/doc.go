@@ -28,5 +28,6 @@
 // # Status
 //
 // Serves package cleanup administration, execution and reports, archive policy
-// administration, legacy archive preview and execution, and legacy restore.
+// administration, legacy archive preview and execution, smart archive
+// execution controls and reports, and legacy restore.
 package retentionhttp

@@ -551,104 +551,114 @@ components:
       description: Summary of one smart archiving run.
       properties:
         executionSummary:
-          description: Optional within this object. Timing of the run.
-          properties:
-            durationMillis:
-              description: Optional within this object. Elapsed time in milliseconds.
-              type: integer
-            finishedAt:
-              description: Optional within this object. When the run ended, absent while running.
-              format: date-time
-              type: string
-            startedAt:
-              description: Optional within this object. When the run started.
-              format: date-time
-              type: string
-          type: object
+          $ref: '#/components/schemas/ArchiveRunTiming'
         policySummary:
-          description: Optional within this object. Which run this is.
-          properties:
-            dryRun:
-              description: Optional within this object. Whether the run only reported what it would archive.
-              type: boolean
-            policyName:
-              description: Optional within this object. Key of the policy.
-              type: string
-            runId:
-              description: Optional within this object. Identifier of the run.
-              type: integer
-            status:
-              description: Optional within this object. Final or current status of the run.
-              type: string
-            triggeredBy:
-              description: Optional within this object. User that started the run, or the scheduler.
-              type: string
-          type: object
+          $ref: '#/components/schemas/ArchiveRunPolicySummary'
         processedItemsSummary:
-          description: Optional within this object. What the run processed.
-          properties:
-            failedItems:
-              description: Optional within this object. Versions that could not be archived; the report lists why.
-              type: integer
-            itemType:
-              description: Optional within this object. Always package.
-              type: string
-            processedItems:
-              description: Optional within this object. Versions archived, or in a dry run versions that would be.
-              type: integer
-            processedPhysicalSizeBytes:
-              description: Optional within this object. Bytes of distinct blobs moved to the cold tier.
-              type: integer
-            processedVirtualSizeBytes:
-              description: Optional within this object. Bytes counted per item, including blobs shared between items.
-              type: integer
-            totalItems:
-              description: Optional within this object. Package versions the policy selected.
-              type: integer
-          type: object
+          $ref: '#/components/schemas/ArchiveRunItemSummary'
         runConfiguration:
-          description: Optional within this object. The policy as it stood when the run started.
-          properties:
-            cleanupCriteria:
-              additionalProperties: true
-              description: Optional within this object. The search criteria in effect, in the shape of ArchiveSearchCriteria.
-              type: object
-            createdAt:
-              description: Optional within this object. When the policy was created.
-              format: date-time
-              type: string
-            createdBy:
-              description: Optional within this object. Who created the policy.
-              type: string
-            description:
-              description: Optional within this object. The policy description.
-              type: string
-            modifiedAt:
-              description: Optional within this object. When the policy last changed.
-              format: date-time
-              type: string
-            modifiedBy:
-              description: Optional within this object. Who last changed the policy.
-              type: string
-            schedule:
-              description: Optional within this object. Scheduling in effect.
-              properties:
-                cronExpression:
-                  description: Optional within this object. The cron expression, empty for on-demand policies.
-                  type: string
-                maxRunDurationMillis:
-                  description: Optional within this object. The duration limit in milliseconds.
-                  type: integer
-              type: object
-            skipTrashCan:
-              description: Optional within this object. The skipTrashcan setting in effect.
-              type: boolean
-            target:
-              additionalProperties: true
-              description: Optional within this object. The repositories and projects in scope, as resolved at run
-                time.
-              type: object
+          $ref: '#/components/schemas/ArchiveRunConfiguration'
+      type: object
+    ArchiveRunTiming:
+      description: Optional within this object. Timing of the run.
+      properties:
+        durationMillis:
+          description: Optional within this object. Elapsed time in milliseconds.
+          type: integer
+        finishedAt:
+          description: Optional within this object. When the run ended, absent while running.
+          format: date-time
+          type: string
+        startedAt:
+          description: Optional within this object. When the run started.
+          format: date-time
+          type: string
+      type: object
+    ArchiveRunPolicySummary:
+      description: Optional within this object. Which run this is.
+      properties:
+        dryRun:
+          description: Optional within this object. Whether the run only reported what it would archive.
+          type: boolean
+        policyName:
+          description: Optional within this object. Key of the policy.
+          type: string
+        runId:
+          description: Optional within this object. Identifier of the run.
+          type: integer
+        status:
+          description: Optional within this object. Final or current status of the run.
+          type: string
+        triggeredBy:
+          description: Optional within this object. User that started the run, or the scheduler.
+          type: string
+      type: object
+    ArchiveRunItemSummary:
+      description: Optional within this object. What the run processed.
+      properties:
+        failedItems:
+          description: Optional within this object. Versions that could not be archived; the report lists why.
+          type: integer
+        itemType:
+          description: Optional within this object. Always package.
+          type: string
+        processedItems:
+          description: Optional within this object. Versions archived, or in a dry run versions that would be.
+          type: integer
+        processedPhysicalSizeBytes:
+          description: Optional within this object. Bytes of distinct blobs moved to the cold tier when physical metrics are available.
+          type: integer
+        processedVirtualSizeBytes:
+          description: Optional within this object. Bytes counted per item, including blobs shared between items.
+          type: integer
+        totalItems:
+          description: Optional within this object. Package versions the policy selected.
+          type: integer
+      type: object
+    ArchiveRunConfiguration:
+      description: Optional within this object. The policy as it stood when the run started.
+      properties:
+        cleanupCriteria:
+          additionalProperties: true
+          description: Optional within this object. The search criteria in effect, in the shape of ArchiveSearchCriteria.
           type: object
+        createdAt:
+          description: Optional within this object. When the policy was created.
+          format: date-time
+          type: string
+        createdBy:
+          description: Optional within this object. Who created the policy.
+          type: string
+        description:
+          description: Optional within this object. The policy description.
+          type: string
+        modifiedAt:
+          description: Optional within this object. When the policy last changed.
+          format: date-time
+          type: string
+        modifiedBy:
+          description: Optional within this object. Who last changed the policy.
+          type: string
+        schedule:
+          $ref: '#/components/schemas/ArchiveRunSchedule'
+        skipTrashCan:
+          description: Optional within this object. The skipTrashcan setting in effect.
+          type: boolean
+        target:
+          additionalProperties: true
+          description: Optional within this object. The repositories and projects in scope, as resolved at run
+            time.
+          type: object
+      type: object
+    ArchiveRunSchedule:
+      description: Optional within this object. Scheduling in effect.
+      properties:
+        cronExpression:
+          description: Optional within this object. The cron expression, empty for on-demand policies.
+          type: string
+        maxRunDurationMillis:
+          description: Optional within this object. The duration limit in milliseconds.
+          type: integer
       type: object
     ArchiveRunTriggered:
       description: Answer to a manual run.
@@ -1028,6 +1038,10 @@ paths:
           description: Every global policy is now disabled.
         '400':
           $ref: '#/components/responses/ArchiveBadRequest'
+        '401':
+          $ref: '#/components/responses/ArchiveUnauthorized'
+        '403':
+          $ref: '#/components/responses/ArchiveForbidden'
         '500':
           $ref: '#/components/responses/ArchiveInternalServerError'
       summary: Disable every smart archiving policy
@@ -1040,9 +1054,10 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/disableallsmartarchivingpolicies.md
   /api/archive/v2/packages/policies/runs/downloadReport:
     get:
-      description: 'Returns the CSV report of one smart archiving run: one row per selected package version with
-        the outcome. Platform administrators manage every policy; project administrators manage the policies of
-        their own projects.'
+      description: Returns the CSV report of one finished smart archiving run, with one row per selected package
+        version. The columns are repository, packageType, packageName, version, outcome and reason. An unprocessed
+        version records the run's termination reason. Platform administrators manage every policy; project
+        administrators manage the policies of their own projects.
       operationId: downloadSmartArchivingPolicyRunReport
       parameters:
       - description: Required query parameter. Key of the policy that ran.
@@ -1068,10 +1083,16 @@ paths:
           description: The CSV report.
         '400':
           $ref: '#/components/responses/ArchiveBadRequest'
+        '401':
+          $ref: '#/components/responses/ArchiveUnauthorized'
         '403':
           $ref: '#/components/responses/ArchiveForbidden'
         '404':
-          $ref: '#/components/responses/ArchiveNotFound'
+          description: No report matches the policy and run, or the run has yet to finish.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ArchiveInternalServerError'
       summary: Download a run report
@@ -1106,8 +1127,8 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/stopallrunningsmartarchivingpolicies.md
   /api/archive/v2/packages/policies/runs/summaryReports:
     get:
-      description: Returns the summary of one smart archiving run, or of a package restore run. Platform administrators
-        manage every policy; project administrators manage the policies of their own projects.
+      description: Returns the summary of one smart archiving run. Access uses the original run scope and current
+        administration. Project administrators can read runs from the project lifetime they currently manage.
       operationId: viewSmartArchivingPolicyRunSummaryReport
       parameters:
       - description: Required query parameter. Identifier of the run.
@@ -1125,6 +1146,8 @@ paths:
           description: The summary.
         '400':
           $ref: '#/components/responses/ArchiveBadRequest'
+        '401':
+          $ref: '#/components/responses/ArchiveUnauthorized'
         '403':
           $ref: '#/components/responses/ArchiveForbidden'
         '404':
@@ -1431,6 +1454,7 @@ paths:
         manage every policy; project administrators manage the policies of their own projects.
       operationId: runSmartArchivingPolicy
       parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
       - description: Required path parameter. Key of the smart archiving policy.
         in: path
         name: policyKey
@@ -1460,6 +1484,12 @@ paths:
           $ref: '#/components/responses/ArchiveForbidden'
         '404':
           $ref: '#/components/responses/ArchiveNotFound'
+        '422':
+          description: This unexpired idempotency key was used with different request bytes or a different dry-run setting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/ArchiveInternalServerError'
       summary: Run a smart archiving policy now

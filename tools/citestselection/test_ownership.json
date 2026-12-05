@@ -123,6 +123,8 @@
       "archive_preview_test.go",
       "archive_restore_test.go",
       "archive_search_test.go",
+      "archive_smart_runs_inventory_test.go",
+      "archive_smart_runs_test.go",
       "bootstrap_cdn_test.go",
       "bootstrap_ldap_test.go",
       "bootstrap_test.go",
@@ -340,7 +342,10 @@
       "legacy_archive_runs_test.go",
       "namespace_test.go",
       "policies_test.go",
-      "report_wire_test.go"
+      "report_wire_test.go",
+      "smart_archive_csv_test.go",
+      "smart_archive_runs_test.go",
+      "smart_archive_summary_test.go"
     ],
     "test/server/access": [
       "access_identity_test.go",
@@ -554,7 +559,9 @@
       "reports_test.go",
       "runs_test.go",
       "selection_changes_test.go",
-      "selection_test.go"
+      "selection_test.go",
+      "smart_archive_report_scope_test.go",
+      "smart_archive_runs_test.go"
     ]
   },
   "format_dependencies": {

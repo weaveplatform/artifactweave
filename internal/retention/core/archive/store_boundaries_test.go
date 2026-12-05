@@ -96,6 +96,16 @@ func (s archiveBoundaryState) Unit(ctx context.Context, id, ordinal int64) (mode
 	return unit, err //nolint:wrapcheck // forward the real store
 }
 
+func (s archiveBoundaryState) Units(ctx context.Context, id int64, page kernel.Page) ([]model.ArchiveRunUnit, string, error) {
+	if s.fault == "report_units" {
+		return nil, "", kernel.ErrStore
+	}
+	if s.fault == "stalled_report" {
+		return nil, page.After, nil
+	}
+	return s.ArchiveRunsStore.Units(ctx, id, page) //nolint:wrapcheck // forward the real store
+}
+
 func (s archiveBoundaryState) RunForOccurrence(ctx context.Context, occurrence string) (int64, error) {
 	if s.fault == "occurrence" {
 		return 0, kernel.ErrStore
