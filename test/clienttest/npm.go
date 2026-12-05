@@ -23,7 +23,7 @@ type NPMVersions struct {
 
 // tools/depsync updates these from the held lane's Dockerfile.
 const (
-	npm12NodeVersion = "24.22.3"
+	npm12NodeVersion = "24.23.0"
 	npm12Version     = "12.2.1"
 )
 
