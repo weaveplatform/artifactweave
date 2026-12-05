@@ -1802,11 +1802,17 @@ Decision: [0024](../research/decisions/0024-cold-storage-tier.md).
 
 **Tasks**
 1. A cold blob tier configured beside the hot store; archive policies, runs, search
-   across tiers, restore jobs and executions.
+   across tiers, legacy restore jobs and executions.
+2. Serve Smart archive policy controls and archive-run reports. P19 captures the
+   JFrog Smart package search-to-restore handoff and restore report lookup. P19a
+   implements and qualifies those two deferred package routes and the restore
+   case of the shared summary operation. [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) tracks the
+   capture and [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) tracks implementation.
 
 **Exit criteria**
 - An archive policy moves eligible versions to the cold tier (a MinIO bucket in tests),
-  search finds them, and restore returns them byte-identical.
+  archive AQL finds their files, and legacy restore uses the returned paths and
+  returns the files byte-identical.
 - `artifactory_archive_policy` applies, plans clean and destroys.
 
 ## P17: Workers
@@ -1872,6 +1878,13 @@ OSS 6.20 code is confirmed or corrected against it
 
 **Tracking.** Milestone "P19 Live Artifactory comparison and tidy-up", starting with #216.
 
+**P16 capture handoff.** [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) records a licensed Artifactory
+package-search result, the
+actual successful Smart restore request for that copy, and the summary lookup
+through terminal completion. Preserve the manifest spelling and path structure
+in the redacted fixture, including any client transformation. Provide the
+version-qualified evidence to P19a.
+
 **P19a capture handoff.** Observe project-aware producer sharing/connection and the
 full #487 matrix; webhook signed/unsigned requests, byte-sensitive payloads, actor
 context, custom handlers, test and troubleshooting responses; and the additional
@@ -1926,12 +1939,17 @@ retains its feature scope, delivery history and complete acceptance matrix here.
    supersession rather than inventing a schema.
 4. Qualify the full observed scope on actual merged main with native/provider/receiver,
    SQL migration, authorization, rollback and recovery evidence.
+5. Serve Smart archived package search and restore ([#2231](https://github.com/weaveplatform/artifactweave/issues/2231)) using the captured manifest
+   contract and restore-summary lookup. Qualify the public search-to-restore
+   round trip, current project scope, recovery and byte-identical output.
 
 **Exit criteria**
 - Each feature traces to captured vendor contracts or an evidence-backed deviation;
   no guessed public field or schema-only success stands in for runtime completion.
 - The #487 matrix, receiver-observed webhook delivery/test/troubleshooting and cleanup
   additions pass, with the unchanged full 95% total/90% per-package gate.
+- Smart archive package search feeds the observed restore and summary contract
+  and passes the cross-store round trip.
 - P20 execution can use this completed baseline; inventory discovery/planning may
   proceed independently before this exit. Epic closure remains maintainer-owned.
 
