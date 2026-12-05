@@ -13,6 +13,15 @@ import (
 
 // runArchive covers archive policies and executions (decision 0024).
 func runArchive(t *testing.T, newStore Factory) {
+	t.Run("ArchiveRunState", func(t *testing.T) {
+		s, ok := newStore(t).(port.ArchiveRunPersistence)
+		if !ok {
+			t.Fatal("archive run store unavailable")
+		}
+		testArchiveRunState(t, s)
+		t.Run("ScheduleOwner", func(t *testing.T) { testArchiveScheduleOwner(t, s) })
+	})
+
 	t.Run("ArchivePolicies", func(t *testing.T) { testArchivePolicies(t, newStore(t)) })
 	t.Run("ArchiveExecutions", func(t *testing.T) { testArchiveExecutions(t, newStore(t)) })
 }

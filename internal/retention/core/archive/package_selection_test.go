@@ -187,3 +187,65 @@ func TestUnitArchiveLegacyPackageCutoffs(t *testing.T) {
 		})
 	}
 }
+
+func TestUnitArchivePackageRefreshAllowsMetadataOnlyChange(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	ctx := t.Context()
+	for _, name := range []string{"metadata_only", "file_changed", "membership_changed", "eligibility_changed", "keep_last", "not_found"} {
+		t.Run(name, func(t *testing.T) {
+			index, v := packagePreviewIndex(at)
+			s := Selector{Tx: previewTx{}, PackageIndex: index}
+			p := archivePolicy(model.ArchiveSmartV2, smartPreviewCriteria)
+			selected, err := s.Select(ctx, p, at)
+			if err != nil || len(selected) != 1 {
+				t.Fatalf("initial selection = %v, %v", selected, err)
+			}
+
+			v.MutationRevision = "retagged"
+			latest := index.files[v.ID]
+			for i := range latest {
+				latest[i].Version = v
+			}
+			switch name {
+			case "file_changed":
+				latest[1].Actual.SHA256 = "replacement"
+			case "membership_changed":
+				latest = append(latest, artifactsapi.IndexFile{Version: v, ID: 102, Path: "new-file", Size: 1})
+			case "eligibility_changed":
+				latest[1].Properties = nil
+			case "keep_last":
+				v.Protected = true
+			}
+			index.files[v.ID] = latest
+			index.refresh = func(artifactsapi.IndexVersion) (artifactsapi.IndexVersion, error) {
+				if name == "not_found" {
+					return artifactsapi.IndexVersion{}, kernel.ErrNotFound
+				}
+				return v, nil
+			}
+			got, err := s.refreshPackage(ctx, p, at, selected[0])
+			switch name {
+			case "metadata_only":
+				if err != nil || got.Version == nil || got.Version.MutationRevision != "retagged" {
+					t.Fatalf("unchanged files could not refresh their metadata fence: %v, %v", got, err)
+				}
+				if err := s.Revalidate(ctx, p, at, got); err != nil {
+					t.Fatalf("fresh revision refused at publication: %v", err)
+				}
+				v.MutationRevision = "changed-again"
+				if err := s.Revalidate(ctx, p, at, got); !errors.Is(err, kernel.ErrConflict) {
+					t.Fatalf("post-stage version change passed: %v", err)
+				}
+			case "not_found":
+				if !errors.Is(err, kernel.ErrNotFound) {
+					t.Fatalf("missing version not detected: %v", err)
+				}
+			default:
+				if !errors.Is(err, kernel.ErrConflict) {
+					t.Fatalf("changed package eligibility or identity passed: %v", err)
+				}
+			}
+		})
+	}
+}

@@ -301,6 +301,9 @@ func (s *Store) Archive() retport.ArchiveStore { return s.retention.Archive() }
 // ArchiveRestore returns the retention module's durable restore plans and positions.
 func (s *Store) ArchiveRestore() retport.ArchiveRestoreStore { return s.retention.ArchiveRestore() }
 
+// ArchiveRuns returns the archive worker's private retention store.
+func (s *Store) ArchiveRuns() retport.ArchiveRunsStore { return s.retention.ArchiveRuns() }
+
 // Replications is the federation module's replication store.
 func (s *Store) Replications() fedport.ReplicationStore { return s.federation.Replications() }
 
