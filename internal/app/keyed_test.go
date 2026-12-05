@@ -20,7 +20,13 @@ import (
 // is what turns the replay on, so a declaration without a binding would
 // answer a keyed request 500 rather than run it unprotected.
 func TestUnitKeyedOperationsHaveBindings(t *testing.T) {
-	k := newKeyedOperations(RouterConfig{}, newArtifactoryAPI(RouterConfig{}), retentionhttp.PackagePoliciesAPI{}, retentionhttp.ArchiveRestoreAPI{})
+	k := newKeyedOperations(
+		RouterConfig{},
+		newArtifactoryAPI(RouterConfig{}),
+		retentionhttp.PackagePoliciesAPI{},
+		retentionhttp.ArchiveRestoreAPI{},
+		retentionhttp.LegacyArchiveRunsAPI{},
+	)
 	declared := map[string]map[string]bool{}
 	for _, op := range operations.Table {
 		if !op.IdempotencyKey {

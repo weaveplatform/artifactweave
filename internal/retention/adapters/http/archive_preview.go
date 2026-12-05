@@ -17,8 +17,11 @@ import (
 
 const archiveModelPreviewPath = "/artifactory/api/retention/archive/policies/preview"
 
-// ArchivePreviewAPI serves conversion and unsaved archive policy previews.
-type ArchivePreviewAPI struct{ Selector *archive.Selector }
+// ArchivePreviewAPI serves conversion and saved or unsaved archive policy previews.
+type ArchivePreviewAPI struct {
+	Selector *archive.Selector
+	Policies *archive.Policies
+}
 
 // KeepsArchivePreviewBody retains the model as submitted, including unknown
 // criteria keys and trailing data that the generated binder cannot report.
@@ -76,6 +79,28 @@ func (s ArchivePreviewAPI) PreviewArchivePolicyByModel(
 	return artgen.PreviewArchivePolicyByModel200JSONResponse{
 		Count: &estimate.Count, TotalSize: &estimate.TotalSize,
 	}, nil
+}
+
+// PreviewArchivePolicyByKey estimates a saved legacy policy without admitting a run.
+func (s ArchivePreviewAPI) PreviewArchivePolicyByKey(
+	ctx context.Context, req artgen.PreviewArchivePolicyByKeyRequestObject,
+) (artgen.PreviewArchivePolicyByKeyResponseObject, error) {
+	if s.Policies == nil {
+		return nil, apierror.ErrNotImplemented
+	}
+	if s.Selector == nil {
+		err := apierror.New(http.StatusServiceUnavailable, "archive preview is unavailable")
+		err.RetryAfterSeconds = 1
+		return nil, err
+	}
+	estimate, err := s.Policies.PreviewLegacy(ctx, req.PolicyKey, *s.Selector)
+	if err != nil {
+		if errors.Is(err, kernel.ErrInvalid) || errors.Is(err, kernel.ErrConflict) {
+			return nil, archivePreviewError(ctx, err)
+		}
+		return nil, archivePolicyError(ctx, err)
+	}
+	return artgen.PreviewArchivePolicyByKey200JSONResponse{Count: &estimate.Count, TotalSize: &estimate.TotalSize}, nil
 }
 
 func archivePreviewError(ctx context.Context, err error) error {

@@ -1,30 +1,32 @@
-// Package retentionhttp serves package cleanup policy administration.
+// Package retentionhttp serves Artifactory cleanup and cold-storage APIs.
 //
 // # Role
 //
-// retention module, HTTP adapter. PackagePoliciesAPI is a partial strict server
-// composed by app with the generated Artifactory server and remaining stubs.
+// retention module, HTTP adapter. The router composes the partial strict
+// servers with the generated Artifactory server and remaining stubs.
 //
 // # Inputs
 //
-// Generated policy requests and the retention service. Explicit mapping
-// translates public camelCase searchCriteria into the stored model.
+// Generated requests and retention services. The adapters translate wire
+// policy fields, search criteria and execution filters to the retention model.
 //
 // # Outputs
 //
-// Disabled create 201, reads/replacement/delete 200, enablement 200 and scoped
-// force-disable 200. Private revisions and audit fields stay out of the wire
-// representation. Current service authorization precedes repository reads.
+// Policy configuration, execution status and reports, archive previews and
+// lifecycle acknowledgments. Private revisions and audit fields stay out of
+// the wire representation. The service checks current authorization.
 //
 // # References
 //
 //   - api/src/artifactory/paths-cleanup.yaml.
+//   - api/src/artifactory/paths-archive.yaml.
 //   - docs/implementation/plan.md#p11-projects-webhooks-retention-replication.
+//   - docs/implementation/plan.md#p16-cold-storage-archive-and-retention.
 //   - docs/research/decisions/0010-retention-trash-and-gc.md.
 //   - docs/research/decisions/0044-modular-monolith-migration.md.
 //
 // # Status
 //
-// Implemented P11 package policy administration (CLN-02). Execution and report
-// operations retain CLN-03/04; archive and restore remain P16.
+// Serves package cleanup administration, execution and reports, archive policy
+// administration, legacy archive preview and execution, and legacy restore.
 package retentionhttp

@@ -34,7 +34,9 @@ type keyedOperations struct {
 // newKeyedOperations collects the bindings of every module that serves a
 // keyed operation. With no store, the replay has none, and a keyed request
 // answers as its binding's resource check does, or 501.
-func newKeyedOperations(cfg RouterConfig, art artifactshttp.ArtifactoryAPI, cleanup retentionhttp.PackagePoliciesAPI, restore retentionhttp.ArchiveRestoreAPI,
+func newKeyedOperations(
+	cfg RouterConfig, art artifactshttp.ArtifactoryAPI, cleanup retentionhttp.PackagePoliciesAPI,
+	restore retentionhttp.ArchiveRestoreAPI, archive retentionhttp.LegacyArchiveRunsAPI,
 ) keyedOperations {
 	k := keyedOperations{bindings: map[string]map[string]idempotency.Binding{
 		"artifactory": art.KeyedBindings(),
@@ -43,6 +45,9 @@ func newKeyedOperations(cfg RouterConfig, art artifactshttp.ArtifactoryAPI, clea
 		k.bindings["artifactory"][name] = binding
 	}
 	for name, binding := range restore.KeyedBindings() {
+		k.bindings["artifactory"][name] = binding
+	}
+	for name, binding := range archive.KeyedBindings() {
 		k.bindings["artifactory"][name] = binding
 	}
 	if cfg.Store != nil {

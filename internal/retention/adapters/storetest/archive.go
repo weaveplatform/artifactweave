@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
@@ -24,6 +25,7 @@ func runArchive(t *testing.T, newStore Factory) {
 
 	t.Run("ArchivePolicies", func(t *testing.T) { testArchivePolicies(t, newStore(t)) })
 	t.Run("ArchiveExecutions", func(t *testing.T) { testArchiveExecutions(t, newStore(t)) })
+	t.Run("ArchiveExecutionSubstringPages", func(t *testing.T) { testArchiveExecutionSubstringPages(t, newStore(t)) })
 }
 
 // fxPolicy builds an archive policy.
@@ -173,4 +175,34 @@ func testArchiveExecutions(t *testing.T, s port.Store) {
 	storekit.WantErr(t, err, kernel.ErrInvalidCursor)
 	_, _, err = as.Executions(ctx, port.ExecutionFilter{}, kernel.Page{After: "%%%"})
 	storekit.WantErr(t, err, kernel.ErrInvalidCursor)
+}
+
+func testArchiveExecutionSubstringPages(t *testing.T, s port.Store) {
+	t.Helper()
+	ctx := t.Context()
+	as := s.Archive()
+	add := func(key string, family model.ArchiveFamily, kind model.ExecutionKind, started time.Time) int64 {
+		t.Helper()
+		return storekit.Get[model.ArchiveExecution](t)(as.CreateExecution(ctx, model.ArchiveExecution{
+			PolicyKey: key, PolicyFamily: family, Kind: kind, Started: started,
+		})).ID
+	}
+	legacy, archive := model.ArchiveRetentionV1, model.ExecutionArchive
+	first := add("archive-%_-weekly", legacy, archive, storekit.At(1))
+	second := add("archive-%_-daily", legacy, archive, storekit.At(2))
+	add("archive-xy-daily", legacy, archive, storekit.At(2))
+	add("archive-%_-smart", model.ArchiveSmartV2, archive, storekit.At(2))
+	add("archive-%_-restore", legacy, model.ExecutionRestore, storekit.At(2))
+	add("archive-%_-newer", legacy, archive, storekit.At(3))
+
+	filter := port.ExecutionFilter{
+		PolicyKeyContains: "%_", PolicyFamily: legacy, Kind: archive,
+		StartedFrom: storekit.At(1), StartedTo: storekit.At(2),
+	}
+	got := storekit.Pages(t, 1, func(p kernel.Page) ([]model.ArchiveExecution, string, error) {
+		return as.Executions(ctx, filter, p)
+	})
+	if len(got) != 2 || got[0].ID != second || got[1].ID != first {
+		t.Fatalf("archive execution filtered pages: %+v", got)
+	}
 }

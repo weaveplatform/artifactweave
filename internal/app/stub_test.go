@@ -292,6 +292,11 @@ var generatedRoutes = map[string]bool{
 	"PUT /artifactory/api/retention/archive/policies/{policyKey}":               true,
 	"DELETE /artifactory/api/retention/archive/policies/{policyKey}":            true,
 
+	"GET /artifactory/api/retention/archive/executions":                    true,
+	"POST /artifactory/api/retention/archive/policies/{policyKey}/preview": true,
+	"POST /artifactory/api/retention/archive/policies/{policyKey}/trigger": true,
+	"POST /artifactory/api/retention/archive/policies/{policyKey}/stop":    true,
+
 	"GET /artifactory/api/v1/uploads/config": true,
 
 	// VCS remote REST handlers (#786). The selected-file routes validate their
