@@ -93,7 +93,9 @@ func findArchivedAQL(
 	}
 	hits := make([]aql.Hit, 0, len(rows))
 	for _, row := range rows {
-		hits = append(hits, row.hit)
+		hit := row.hit
+		hit.Item.RepoKey = row.namespace + "/" + hit.Item.RepoKey
+		hits = append(hits, hit)
 	}
 	out := q.Response(hits)
 	if trimmed {

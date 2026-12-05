@@ -12518,7 +12518,7 @@ paths:
       x-pagination-next: none
   /api/retention/search:
     post:
-      description: Not implemented; answers 501. It would run an AQL items query against archived items only, with the same grammar and limits as the AQL search. Platform administrators only.
+      description: Runs an items.find AQL query against archived item metadata, using the ordinary item criteria, projections, sorting, window and configured limits. Filters and sorting use the original repository and path. The returned repo field uses <namespace>/<repository>. The path and name fields retain their ordinary AQL meanings. Platform administrators only.
       operationId: searchArchives
       requestBody:
         content:
@@ -12534,10 +12534,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ArchiveSearchResults'
           description: The matching archived items.
+        '400':
+          $ref: '#/components/responses/ColdStorageBadRequest'
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
           $ref: '#/components/responses/ColdStorageForbidden'
+        '408':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: The AQL query exceeded its configured timeout.
         '429':
           $ref: '#/components/responses/ColdStorageTooManyRequests'
         '500':
@@ -12554,7 +12562,6 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/searcharchives.md
       x-pagination: native
       x-pagination-next: none
-      x-tier: stub
   /api/retention/searchPackages:
     post:
       description: Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
@@ -24836,6 +24843,12 @@ components:
             end_pos:
               description: Optional within this object. Offset after the last result.
               type: integer
+            limit:
+              description: Optional within this object. Requested row limit when the query provides one.
+              type: integer
+            notification:
+              description: Optional within this object. Explains when the configured search hard limit trimmed results.
+              type: string
             start_pos:
               description: Optional within this object. Offset of the first result.
               type: integer

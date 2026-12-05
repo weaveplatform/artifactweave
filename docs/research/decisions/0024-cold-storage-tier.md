@@ -54,8 +54,17 @@ selection without moving anything. Runs take a lease so one policy never overlap
 honour `durationInMinutes`, and report the execution status fields JFrog documents.
 
 **Search.** `/api/retention/search` runs AQL over the archived-item records with the
-items domain only; `searchPackages` searches archived package versions. Results use the
-AQL envelope.
+items domain only. Filters and sorting use the original repository and path. The AQL
+response projects `repo` as `<namespace>/<repository>` and uses the original `path`
+and `name`.
+
+Package discovery is scoped to the original repository's project and its incarnation
+at archive publication. This lets a project find its archives after a repository
+transfer and prevents a new project with the same key from seeing the previous project's
+archives. Apply the project filter before grouping and counting search results. A
+request with an explicit project key requires authority for its current incarnation.
+Omitting the key requires platform administration and selects global archives and
+legacy records whose original project is unknown.
 
 **Restore.** `/api/retention/restore` and `/api/archive/v2/restore/packages` create a
 restore job that copies each blob back from the cold store, recreates the item at its

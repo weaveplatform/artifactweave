@@ -27,11 +27,12 @@ const anyTarget = "_any"
 // spelling counts, as JFrog documents.
 const versionProperty = "version"
 
-// RegisterSearchRoutes serves the latest version by properties search,
+// RegisterSearchRoutes serves archived AQL and the latest version by properties search,
 // GET /api/versions/{repo}/{path}, whose path spans segments, which a
 // generated route cannot take. Registered before the router's stubs of the
 // hand-written operations, it replaces the 501 stub.
 func (s ArtifactoryAPI) RegisterSearchRoutes(r chi.Router) {
+	r.Post("/artifactory/api/retention/search", s.searchArchivedAQL)
 	for _, p := range httpkit.ChiPatterns(versionsPrefix + "{repo}/{path}") {
 		r.Get(p, s.latestVersionByProperties)
 	}

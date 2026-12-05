@@ -152,12 +152,16 @@ column archived_items.cold_blob_sha256 text NOT NULL DEFAULT ''::text
 column archived_items.item text NOT NULL
 column archived_items.properties text
 column archived_items.stats text
+column archived_items.archive_project_key text
+column archived_items.archive_project_incarnation text
+constraint archived_items.archived_items_check CHECK ((((archive_project_key IS NULL) AND (archive_project_incarnation IS NULL)) OR ((archive_project_key IS NOT NULL) AND (archive_project_incarnation IS NOT NULL) AND ((archive_project_key = ''::text) = (archive_project_incarnation = ''::text)))))
 constraint archived_items.archived_items_pkey PRIMARY KEY (id)
 index archived_items.archived_items_execution CREATE INDEX archived_items_execution ON archived_items USING btree (execution_id, id)
 index archived_items.archived_items_expires CREATE INDEX archived_items_expires ON archived_items USING btree (expires_at, id)
 index archived_items.archived_items_location CREATE INDEX archived_items_location ON archived_items USING btree (repo_key, path, name, id)
 index archived_items.archived_items_pkey CREATE UNIQUE INDEX archived_items_pkey ON archived_items USING btree (id)
 index archived_items.archived_items_policy CREATE INDEX archived_items_policy ON archived_items USING btree (policy_key, id)
+index archived_items.archived_items_project CREATE INDEX archived_items_project ON archived_items USING btree (archive_project_key, archive_project_incarnation, id)
 index archived_items.archived_items_sha1 CREATE INDEX archived_items_sha1 ON archived_items USING btree (sha1)
 index archived_items.archived_items_sha256 CREATE INDEX archived_items_sha256 ON archived_items USING btree (sha256)
 index archived_items.archived_items_version CREATE INDEX archived_items_version ON archived_items USING btree (namespace, repo_key, package_type, package_name, package_version)

@@ -34,6 +34,7 @@ var archivedCols = []string{
 	"created_at", "created_by", "modified_at", "modified_by", "package_type", "package_name",
 	"package_version", "policy_key", "execution_id", "archived_at", "expires_at",
 	"cold_blob_sha256", "item", "properties", "stats",
+	"archive_project_key", "archive_project_incarnation",
 }
 
 // splitArchived returns the canonical location of an item's original path.
@@ -51,6 +52,13 @@ func archivedRow(a model.ArchivedItem) ([]any, error) {
 		return nil, err
 	}
 	it := a.Item
+	var projectKey, incarnation any
+	if a.Project != nil {
+		if !a.Project.Valid() {
+			return nil, fmt.Errorf("incomplete archive project provenance: %w", kernel.ErrInvalid)
+		}
+		projectKey, incarnation = a.Project.Key, a.Project.Incarnation
+	}
 	return []any{
 		a.Namespace,
 		it.RepoKey,
@@ -77,26 +85,33 @@ func archivedRow(a model.ArchivedItem) ([]any, error) {
 		dialect.MustJSON(a.Item),
 		dialect.MustJSON(a.Properties),
 		dialect.MustJSON(a.Stats),
+		projectKey,
+		incarnation,
 	}, nil
 }
 
 // archivedSelect reads the columns the record is rebuilt from; the item's
 // own fields come from its document.
 const archivedSelect = "SELECT id, namespace, package_type, package_name, package_version, policy_key," +
-	" execution_id, archived_at, expires_at, cold_blob_sha256, item, properties, stats FROM archived_items"
+	" execution_id, archived_at, expires_at, cold_blob_sha256, item, properties, stats," +
+	" archive_project_key, archive_project_incarnation FROM archived_items"
 
 func scanArchived(r dialect.EntRow) (model.ArchivedItem, error) {
 	var (
-		a                  model.ArchivedItem
-		archived, expires  sql.NullInt64
-		item, props, stats sql.NullString
+		a                    model.ArchivedItem
+		archived, expires    sql.NullInt64
+		item, props, stats   sql.NullString
+		projectKey, lifetime sql.NullString
 	)
 	if err := r.Scan(&a.ID, &a.Namespace, &a.PackageType, &a.PackageName, &a.PackageVersion,
 		&a.PolicyKey, &a.ExecutionID, &archived, &expires, &a.ColdBlobSHA256,
-		&item, &props, &stats); err != nil {
+		&item, &props, &stats, &projectKey, &lifetime); err != nil {
 		return a, err //nolint:wrapcheck // wrapped by the caller
 	}
 	a.ArchivedAt, a.ExpiresAt = dialect.FromMicros(archived), dialect.FromMicros(expires)
+	if projectKey.Valid {
+		a.Project = &model.ArchivedProject{Key: projectKey.String, Incarnation: lifetime.String}
+	}
 	if err := dialect.FromJSON(item, &a.Item); err != nil {
 		return a, err
 	}
@@ -195,6 +210,11 @@ func (a archivedItemStore) Items(
 		where = append(where, "execution_id = ?")
 		args = append(args, f.ExecutionID)
 	}
+	if f.Project != nil {
+		projectCond, projectArgs := archiveProjectPredicate(*f.Project)
+		where = append(where, projectCond)
+		args = append(args, projectArgs...)
+	}
 	out, err := a.archived(
 		ctx,
 		archivedSelect+" WHERE "+strings.Join(where, " AND ")+" ORDER BY id LIMIT ?",
@@ -208,6 +228,13 @@ func (a archivedItemStore) Items(
 		func(v model.ArchivedItem) []string { return []string{dialect.Itoa(v.ID)} },
 	)
 	return page, next, nil
+}
+
+func archiveProjectPredicate(project model.ArchivedProject) (string, []any) {
+	if project == (model.ArchivedProject{}) {
+		return "(archive_project_key = '' OR archive_project_key IS NULL)", nil
+	}
+	return "archive_project_key = ? AND archive_project_incarnation = ?", []any{project.Key, project.Incarnation}
 }
 
 func (a archivedItemStore) DeleteItem(ctx context.Context, id int64) error {

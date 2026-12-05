@@ -26,9 +26,16 @@ func (m archiveMover) publishArchive(
 		}
 	}
 	at := m.items.now()
+	project, err := m.archiveProject(ctx, cfg.Key)
+	if err != nil {
+		return artapi.ArchiveResult{}, err
+	}
 	records, err := m.archiveRecords(ctx, req, snap.files, at)
 	if err != nil {
 		return artapi.ArchiveResult{}, err
+	}
+	for i := range records {
+		records[i].Project = &project
 	}
 	result, err := m.persistArchiveRecords(ctx, records, staged)
 	if err != nil {
@@ -39,6 +46,25 @@ func (m archiveMover) publishArchive(
 		return artapi.ArchiveResult{}, err
 	}
 	return result, nil
+}
+
+func (m archiveMover) archiveProject(ctx context.Context, key string) (model.ArchivedProject, error) {
+	repository, err := m.store.Repos().ProjectRepository(ctx, key)
+	if err != nil {
+		return model.ArchivedProject{}, fmt.Errorf("read archive repository ownership: %w", err)
+	}
+	project := model.ArchivedProject{Key: repository.ProjectKey}
+	if project.Key == "" {
+		return project, nil
+	}
+	if m.items.ProjectIncarnation == nil {
+		return model.ArchivedProject{}, fmt.Errorf("archive project lifetime reader is unavailable: %w", kernel.ErrStore)
+	}
+	project.Incarnation, err = m.items.ProjectIncarnation(ctx, project.Key)
+	if err != nil {
+		return model.ArchivedProject{}, fmt.Errorf("read archive project lifetime: %w", err)
+	}
+	return project, nil
 }
 
 func (m archiveMover) removeArchivedFiles(

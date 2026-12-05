@@ -2,6 +2,18 @@ package model
 
 import "time"
 
+// ArchivedProject identifies the original repository's project at publication.
+// An empty pair identifies a repository that had no project.
+type ArchivedProject struct {
+	Key         string
+	Incarnation string
+}
+
+// Valid reports whether the project key and lifetime are both present or both empty.
+func (p ArchivedProject) Valid() bool {
+	return (p.Key == "") == (p.Incarnation == "")
+}
+
 // ArchivedItem is the record an archived item leaves behind: its full
 // metadata, so a restore recreates it and AQL over archives can search it.
 type ArchivedItem struct {
@@ -18,6 +30,7 @@ type ArchivedItem struct {
 	ArchivedAt     time.Time
 	ExpiresAt      time.Time
 	ColdBlobSHA256 string
+	Project        *ArchivedProject // nil when historical provenance is unknown
 }
 
 // Expired reports whether the record is due for purging.
