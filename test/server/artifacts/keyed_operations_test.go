@@ -71,6 +71,8 @@ func runsDeleted(t *testing.T, s *appsql.Store) int {
 	return len(keyedFixtureRuns) - len(runs)
 }
 
+const keyedArchivePolicyPath = "/artifactory/api/retention/archive/policies/keyed-archive"
+
 // keyedRows has one row per served operation that declares IdempotencyKey,
 // by service and operation ID; TestAccKeyedOperationsReplayOnce fails for an
 // operation without one, so a new key operation is added here.
@@ -87,6 +89,28 @@ var keyedRows = map[string]keyedRow{
 		configure: configureKeyedRestore,
 		effects:   restoreAdmissions,
 	},
+	"artifactory runArchivePolicy": {
+		request: keyedRequest{method: http.MethodPost, path: keyedArchivePolicyPath + "/trigger"},
+		other:   keyedRequest{method: http.MethodPost, path: keyedArchivePolicyPath + "/trigger", body: "{}"},
+		prepare: func(t *testing.T, s keyedServer) {
+			t.Helper()
+			wantStatus(t, s.send(t, keyedRequest{
+				method: http.MethodPost, path: keyedArchivePolicyPath,
+				body: `{"key":"keyed-archive","enabled":true,"cronExp":"0 0 2 * * ?","searchCriteriaForm":{}}`,
+			}, ""), http.StatusCreated)
+		},
+		effects: func(t *testing.T, s *appsql.Store) int {
+			t.Helper()
+			rows, _, err := s.Archive().Executions(t.Context(), retport.ExecutionFilter{
+				PolicyFamily: retmodel.ArchiveRetentionV1, PolicyKey: "keyed-archive", Kind: retmodel.ExecutionArchive,
+			}, kernel.Page{Limit: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return len(rows)
+		},
+	},
+
 	"artifactory runPackageCleanupPolicy": {
 		request: keyedRequest{
 			method: http.MethodPut,

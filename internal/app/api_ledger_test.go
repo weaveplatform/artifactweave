@@ -332,29 +332,30 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 	// The artifactory spec's operations are split over partials, which the
 	// router's composites embed; each receiver keys its handlers by its spec.
 	specOf := map[string]string{
-		"ArtifactoryAPI":      "artifactory",
-		"VCSAPI":              "artifactory",
-		"NPMAPI":              "artifactory",
-		"DockerAPI":           "artifactory",
-		"DebianAPI":           "artifactory",
-		"CranAPI":             "artifactory",
-		"RPMAPI":              "artifactory",
-		"SecurityAPI":         "artifactory",
-		"SystemAPI":           "artifactory",
-		"AccessService":       "access",
-		"SubscriptionsAPI":    "event",
-		"ReplicationAPI":      "artifactory",
-		"FederatedAPI":        "artifactory",
-		"PackagePoliciesAPI":  "artifactory",
-		"ArchivePoliciesAPI":  "artifactory",
-		"ArchiveAPI":          "artifactory",
-		"ArchivePreviewAPI":   "artifactory",
-		"ArchiveRestoreAPI":   "artifactory",
-		"GridAPI":             "grid",
-		"PfedAPI":             "pfed",
-		"AccessFederationAPI": "access",
-		"DistributionAPI":     "distribution",
-		"ReleaseBundlesAPI":   "artifactory",
+		"ArtifactoryAPI":       "artifactory",
+		"VCSAPI":               "artifactory",
+		"NPMAPI":               "artifactory",
+		"DockerAPI":            "artifactory",
+		"DebianAPI":            "artifactory",
+		"CranAPI":              "artifactory",
+		"RPMAPI":               "artifactory",
+		"SecurityAPI":          "artifactory",
+		"SystemAPI":            "artifactory",
+		"AccessService":        "access",
+		"SubscriptionsAPI":     "event",
+		"ReplicationAPI":       "artifactory",
+		"FederatedAPI":         "artifactory",
+		"PackagePoliciesAPI":   "artifactory",
+		"ArchivePoliciesAPI":   "artifactory",
+		"ArchiveAPI":           "artifactory",
+		"ArchivePreviewAPI":    "artifactory",
+		"LegacyArchiveRunsAPI": "artifactory",
+		"ArchiveRestoreAPI":    "artifactory",
+		"GridAPI":              "grid",
+		"PfedAPI":              "pfed",
+		"AccessFederationAPI":  "access",
+		"DistributionAPI":      "distribution",
+		"ReleaseBundlesAPI":    "artifactory",
 	}
 	out := map[string]apiReviewHandler{}
 	for _, file := range files {
@@ -622,6 +623,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewDerive(e)
 	apiReviewArchiveAdministration(e, method)
 	apiReviewArchivePreview(e)
+	apiReviewLegacyArchiveRuns(e)
 	apiReviewArchiveDiscovery(e)
 	apiReviewArchiveRestore(e)
 	apiReviewNativeLogin(e)
@@ -694,6 +696,37 @@ func apiReviewArchivePreview(e *apiReviewOperation) {
 		"docs/research/decisions/0043-api-reliability.md",
 		"internal/app/limits.go",
 	}
+}
+
+func apiReviewLegacyArchiveRuns(e *apiReviewOperation) {
+	if e.State != "implemented" {
+		return
+	}
+	switch e.OperationID {
+	case "previewArchivePolicyByKey":
+		e.Effects = "read the saved legacy policy and estimate its hot selection in one authorized transaction"
+		e.Pagination = "one count and size estimate"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/legacy_preview.go")
+	case "getArchivePolicyStatus":
+		e.Effects = "read only legacy archive executions; inclusive millisecond start window and literal key substring applied before metadata paging"
+		e.Pagination = "complete array in newest execution order from bounded store pages"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/legacy_history.go")
+	case "runArchivePolicy":
+		e.Effects = "admit and queue a durable legacy archive run; acknowledge without moving bytes in the request"
+		e.Retry += "; keyed replay confirms the original admission under current administration and the same policy lifetime"
+		e.Evidence = append(e.Evidence,
+			"internal/retention/adapters/http/legacy_archive_idempotency.go",
+			"test/server/artifacts/keyed_operations_test.go: TestAccKeyedOperationsReplayOnce",
+		)
+	case "stopArchivePolicy":
+		e.Effects = "persist cooperative stop intent; the current unit can finish before the worker settles"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/stop.go")
+	default:
+		return
+	}
+	e.Family = "legacy-archive-runs"
+	e.Admission += "; current platform administration refreshed under the project guard"
+	e.Evidence = append(e.Evidence, "internal/app/archive_legacy_runs_test.go: TestAccLegacyArchiveRunRoutes")
 }
 
 func apiReviewArchiveDiscovery(e *apiReviewOperation) {
@@ -967,6 +1000,7 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/archive/v2/packages/policies":                                                   "administrator-defined smart policies in the requested authorized scope, collected under the project guard",
 	"GET /artifactory/api/archive/v2/packages/policies/view":                                              "visible smart policies and run state share the same guarded configuration snapshot",
 	"GET /artifactory/api/retention/archive/policies":                                                     "legacy configuration and run state share the same guarded snapshot, available only to platform administrators",
+	"GET /artifactory/api/retention/archive/executions":                                                   "the filtered history shares one guarded transaction with the current platform administrator check; a store or commit failure must not publish a partial history",
 	"GET /artifactory/api/cleanup/packages/policies":                                                      "administrator-defined policy configuration, read whole within the explicitly authorized global or project scope",
 	"GET /access/api/v1/environments":                                                                     "administrator-defined environments, which the store reads whole",
 	"GET /distribution/api/v1/security/permissions":                                                       "administrator-defined permissions, read whole through access/api's DestinationPermissions and kept when they have a destination section; Distribution documents no paging",

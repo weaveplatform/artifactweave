@@ -11,6 +11,7 @@ import (
 // ExecutionFilter narrows archive execution listings.
 type ExecutionFilter struct {
 	PolicyKey              string
+	PolicyKeyContains      string
 	PolicyFamily           model.ArchiveFamily
 	ProjectKey             *string
 	PolicyGeneration       *string

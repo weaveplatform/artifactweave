@@ -7918,6 +7918,12 @@ type PreviewArchivePolicyByModelJSONBody struct {
 	SkipTrashcan *bool `json:"skipTrashcan,omitempty"`
 }
 
+// RunArchivePolicyParams defines parameters for RunArchivePolicy.
+type RunArchivePolicyParams struct {
+	// IdempotencyKey Optional header parameter. A quoted ASCII key (1-128 letters, digits, dot, underscore, colon or hyphen), for example "8e03978e-40d5-43e8-bc93-6894a57f9324". For 24 hours, a retry with the same key, credential, canonical resource and identical body bytes does not repeat the operation's effect: it answers the original success status, with the body built from the committed result after the current credential and permissions are checked again. Reuse with different bytes, or with a changed parameter that alters the effect, returns 422. A resource deleted since answers 404, one moved out of the request's scope 409. Only a success is kept, so a retry after a failure runs the operation again. Concurrent requests wait up to 30 seconds; 503 with Retry-After means retry the same key within its retention window. An operation that does not declare this parameter answers a key with 400.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // RestoreFromArchiveParams defines parameters for RestoreFromArchive.
 type RestoreFromArchiveParams struct {
 	// IdempotencyKey Optional header parameter. A quoted ASCII key (1-128 letters, digits, dot, underscore, colon or hyphen), for example "8e03978e-40d5-43e8-bc93-6894a57f9324". For 24 hours, a retry with the same key, credential, canonical resource and identical body bytes does not repeat the operation's effect: it answers the original success status, with the body built from the committed result after the current credential and permissions are checked again. Reuse with different bytes, or with a changed parameter that alters the effect, returns 422. A resource deleted since answers 404, one moved out of the request's scope 409. Only a success is kept, so a retry after a failure runs the operation again. Concurrent requests wait up to 30 seconds; 503 with Retry-After means retry the same key within its retention window. An operation that does not declare this parameter answers a key with 400.
@@ -11933,7 +11939,7 @@ type ClientInterface interface {
 
 	// GetArchivePolicyStatus List archive executions
 	//
-	// Returns archive executions that started within a time window, optionally for one policy. Platform administrators only.
+	// Returns legacy archive executions, newest first. Each time bound is inclusive at millisecond precision. An execution without a start time is included when neither bound is supplied. Platform administrators only.
 	//
 	// Corresponds with GET /api/retention/archive/executions (the `GetArchivePolicyStatus` operationId).
 	GetArchivePolicyStatus(ctx context.Context, params *GetArchivePolicyStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12047,10 +12053,10 @@ type ClientInterface interface {
 
 	// RunArchivePolicy Run a cold storage policy now
 	//
-	// Starts an execution of an enabled policy in the background; follow it with the executions listing. Platform administrators only.
+	// Submits an execution of an enabled policy for background processing. Follow it with the executions listing. An idempotency key replays the accepted submission for the same policy lifetime after current authorization. Platform administrators only.
 	//
 	// Corresponds with POST /api/retention/archive/policies/{policyKey}/trigger (the `RunArchivePolicy` operationId).
-	RunArchivePolicy(ctx context.Context, policyKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RunArchivePolicy(ctx context.Context, policyKey string, params *RunArchivePolicyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetNamespace Get the cold storage namespace
 	//
@@ -18282,7 +18288,7 @@ func (c *Client) CreateRepositoryWithApplicationVndOrgJfrogArtifactoryRepositori
 
 // GetArchivePolicyStatus List archive executions
 //
-// Returns archive executions that started within a time window, optionally for one policy. Platform administrators only.
+// Returns legacy archive executions, newest first. Each time bound is inclusive at millisecond precision. An execution without a start time is included when neither bound is supplied. Platform administrators only.
 //
 // Corresponds with GET /api/retention/archive/executions (the `GetArchivePolicyStatus` operationId).
 func (c *Client) GetArchivePolicyStatus(ctx context.Context, params *GetArchivePolicyStatusParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -18536,11 +18542,11 @@ func (c *Client) StopArchivePolicy(ctx context.Context, policyKey string, reqEdi
 
 // RunArchivePolicy Run a cold storage policy now
 //
-// Starts an execution of an enabled policy in the background; follow it with the executions listing. Platform administrators only.
+// Submits an execution of an enabled policy for background processing. Follow it with the executions listing. An idempotency key replays the accepted submission for the same policy lifetime after current authorization. Platform administrators only.
 //
 // Corresponds with POST /api/retention/archive/policies/{policyKey}/trigger (the `RunArchivePolicy` operationId).
-func (c *Client) RunArchivePolicy(ctx context.Context, policyKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRunArchivePolicyRequest(c.Server, policyKey)
+func (c *Client) RunArchivePolicy(ctx context.Context, policyKey string, params *RunArchivePolicyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRunArchivePolicyRequest(c.Server, policyKey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -32221,7 +32227,7 @@ func NewStopArchivePolicyRequest(server string, policyKey string) (*http.Request
 }
 
 // NewRunArchivePolicyRequest constructs an http.Request for the RunArchivePolicy method
-func NewRunArchivePolicyRequest(server string, policyKey string) (*http.Request, error) {
+func NewRunArchivePolicyRequest(server string, policyKey string, params *RunArchivePolicyParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32249,6 +32255,21 @@ func NewRunArchivePolicyRequest(server string, policyKey string) (*http.Request,
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -42433,7 +42454,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetArchivePolicyStatusWithResponse List archive executions
 	//
-	// Returns archive executions that started within a time window, optionally for one policy. Platform administrators only.
+	// Returns legacy archive executions, newest first. Each time bound is inclusive at millisecond precision. An execution without a start time is included when neither bound is supplied. Platform administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -42559,12 +42580,12 @@ type ClientWithResponsesInterface interface {
 
 	// RunArchivePolicyWithResponse Run a cold storage policy now
 	//
-	// Starts an execution of an enabled policy in the background; follow it with the executions listing. Platform administrators only.
+	// Submits an execution of an enabled policy for background processing. Follow it with the executions listing. An idempotency key replays the accepted submission for the same policy lifetime after current authorization. Platform administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/retention/archive/policies/{policyKey}/trigger (the `RunArchivePolicy` operationId).
-	RunArchivePolicyWithResponse(ctx context.Context, policyKey string, reqEditors ...RequestEditorFn) (*RunArchivePolicyResponse, error)
+	RunArchivePolicyWithResponse(ctx context.Context, policyKey string, params *RunArchivePolicyParams, reqEditors ...RequestEditorFn) (*RunArchivePolicyResponse, error)
 
 	// GetNamespaceWithResponse Get the cold storage namespace
 	//
@@ -63589,6 +63610,8 @@ type GetArchivePolicyStatusResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]ArchiveExecutionStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -63608,6 +63631,11 @@ type GetArchivePolicyStatusResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetArchivePolicyStatusResponse) GetJSON200() *[]ArchiveExecutionStatus {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetArchivePolicyStatusResponse) GetJSON400() *ColdStorageBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -64390,6 +64418,8 @@ type PreviewArchivePolicyByKeyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ArchivePreview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageBadRequest
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -64411,6 +64441,11 @@ type PreviewArchivePolicyByKeyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r PreviewArchivePolicyByKeyResponse) GetJSON200() *ArchivePreview {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewArchivePolicyByKeyResponse) GetJSON400() *ColdStorageBadRequest {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -64591,6 +64626,8 @@ type RunArchivePolicyResponse struct {
 	JSON403 *ColdStorageForbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ColdStorageNotFound
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ColdStorageErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *ColdStorageTooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -64621,6 +64658,11 @@ func (r RunArchivePolicyResponse) GetJSON403() *ColdStorageForbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r RunArchivePolicyResponse) GetJSON404() *ColdStorageNotFound {
 	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RunArchivePolicyResponse) GetJSON422() *ColdStorageErrorResponse {
+	return r.JSON422
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -85106,7 +85148,7 @@ func (c *ClientWithResponses) CreateRepositoryWithApplicationVndOrgJfrogArtifact
 
 // GetArchivePolicyStatusWithResponse List archive executions
 //
-// Returns archive executions that started within a time window, optionally for one policy. Platform administrators only.
+// Returns legacy archive executions, newest first. Each time bound is inclusive at millisecond precision. An execution without a start time is included when neither bound is supplied. Platform administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -85316,13 +85358,13 @@ func (c *ClientWithResponses) StopArchivePolicyWithResponse(ctx context.Context,
 
 // RunArchivePolicyWithResponse Run a cold storage policy now
 //
-// Starts an execution of an enabled policy in the background; follow it with the executions listing. Platform administrators only.
+// Submits an execution of an enabled policy for background processing. Follow it with the executions listing. An idempotency key replays the accepted submission for the same policy lifetime after current authorization. Platform administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/retention/archive/policies/{policyKey}/trigger (the `RunArchivePolicy` operationId).
-func (c *ClientWithResponses) RunArchivePolicyWithResponse(ctx context.Context, policyKey string, reqEditors ...RequestEditorFn) (*RunArchivePolicyResponse, error) {
-	rsp, err := c.RunArchivePolicy(ctx, policyKey, reqEditors...)
+func (c *ClientWithResponses) RunArchivePolicyWithResponse(ctx context.Context, policyKey string, params *RunArchivePolicyParams, reqEditors ...RequestEditorFn) (*RunArchivePolicyResponse, error) {
+	rsp, err := c.RunArchivePolicy(ctx, policyKey, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -111156,6 +111198,13 @@ func ParseGetArchivePolicyStatusResponse(rsp *http.Response) (*GetArchivePolicyS
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -112101,6 +112150,13 @@ func ParsePreviewArchivePolicyByKeyResponse(rsp *http.Response) (*PreviewArchive
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -112355,6 +112411,13 @@ func ParseRunArchivePolicyResponse(rsp *http.Response) (*RunArchivePolicyRespons
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ColdStorageErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest ColdStorageTooManyRequests

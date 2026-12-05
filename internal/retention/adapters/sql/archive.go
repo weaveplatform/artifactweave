@@ -244,6 +244,10 @@ func (a archiveStore) Executions(
 		where = append(where, "policy_key = ?")
 		args = append(args, f.PolicyKey)
 	}
+	if f.PolicyKeyContains != "" {
+		where = append(where, a.policyKeySubstring())
+		args = append(args, f.PolicyKeyContains)
+	}
 	if f.PolicyFamily != "" {
 		where = append(where, "policy_family = ?")
 		args = append(args, string(f.PolicyFamily))
@@ -292,4 +296,11 @@ func (a archiveStore) Executions(
 		func(v model.ArchiveExecution) []string { return []string{dialect.Itoa(v.ID)} },
 	)
 	return page, next, nil
+}
+
+func (a archiveStore) policyKeySubstring() string {
+	if a.s.Dialect().Name == "postgres" {
+		return "strpos(policy_key, ?) > 0"
+	}
+	return "instr(policy_key, ?) > 0"
 }

@@ -768,6 +768,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	archivePolicyOps := retentionhttp.ArchivePoliciesAPI{}
 	archivePreviewOps := retentionhttp.ArchivePreviewAPI{}
 	restoreOps := retentionhttp.ArchiveRestoreAPI{}
+	legacyArchiveRuns := retentionhttp.LegacyArchiveRunsAPI{}
 	if cfg.Retention != nil {
 		policies := cfg.Retention.Policies()
 		cleanupOps.Policies = &policies
@@ -775,7 +776,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		archivePolicyOps.Policies = &archive
 		archiveOps.NamespaceID = cfg.Retention.NamespaceID
 		selector := cfg.Retention.ArchiveSelection()
-		archivePreviewOps.Selector = &selector
+		archivePreviewOps.Selector, archivePreviewOps.Policies = &selector, &archive
+		legacyArchiveRuns.Runs = new(cfg.Retention.ArchiveRuns())
 		restoreOps.Legacy, restoreOps.History = cfg.Retention.LegacyRestore, cfg.Retention.RestoreHistory
 		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
 	}
@@ -997,7 +999,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	// with the management body limit, and the replay wrapping each keyed
 	// operation. The VCS file downloads also keep their request, whose
 	// conditional and range headers decide their answer.
-	keyed := newKeyedOperations(cfg, artAPI, cleanupOps, restoreOps)
+	keyed := newKeyedOperations(cfg, artAPI, cleanupOps, restoreOps, legacyArchiveRuns)
 	r.Group(func(g chi.Router) {
 		g.Use(
 			middleware.BodyLimit(middleware.ManagementBodyLimit),
@@ -1009,23 +1011,24 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 		artgen.HandlerWithOptions(
 			artgen.NewStrictHandlerWithOptions(artifactoryServer{
-				SecurityAPI:        accessHTTP.Security,
-				SystemAPI:          sysAPI,
-				ArtifactoryAPI:     &artAPI,
-				VCSAPI:             &vcsOps,
-				NPMAPI:             &npmOps,
-				DockerAPI:          &dockerOps,
-				DebianAPI:          &debianOps,
-				CranAPI:            &cranOps,
-				RPMAPI:             &rpmOps,
-				PackagePoliciesAPI: &cleanupOps,
-				ArchivePoliciesAPI: &archivePolicyOps,
-				ArchiveAPI:         &archiveOps,
-				ArchivePreviewAPI:  &archivePreviewOps,
-				ArchiveRestoreAPI:  &restoreOps,
-				ReplicationAPI:     &replicationOps,
-				FederatedAPI:       &federatedOps,
-				ReleaseBundlesAPI:  releaseBundleOps,
+				SecurityAPI:          accessHTTP.Security,
+				SystemAPI:            sysAPI,
+				ArtifactoryAPI:       &artAPI,
+				VCSAPI:               &vcsOps,
+				NPMAPI:               &npmOps,
+				DockerAPI:            &dockerOps,
+				DebianAPI:            &debianOps,
+				CranAPI:              &cranOps,
+				RPMAPI:               &rpmOps,
+				PackagePoliciesAPI:   &cleanupOps,
+				ArchivePoliciesAPI:   &archivePolicyOps,
+				ArchiveAPI:           &archiveOps,
+				ArchivePreviewAPI:    &archivePreviewOps,
+				ArchiveRestoreAPI:    &restoreOps,
+				LegacyArchiveRunsAPI: &legacyArchiveRuns,
+				ReplicationAPI:       &replicationOps,
+				FederatedAPI:         &federatedOps,
+				ReleaseBundlesAPI:    releaseBundleOps,
 			}, append(keyed.artifactory(), vcshttp.KeepRequest), strictOpts),
 			artgen.ChiServerOptions{
 				BaseURL:          "/artifactory",
@@ -1254,15 +1257,16 @@ func requestDetails(o detailOptions) func(http.Handler) http.Handler {
 
 // newDetailOptions returns requestDetails' options as the router composes
 // them, from the contributions beside each handler, access's through
-// DetailRules: the property and GAVC searches' and the release bundle lists' raw queries, the policy body
-// rewrite, and the raw bodies of repository updates, build-info publishes
+// DetailRules: the raw queries for searches, archive history and release
+// bundle lists, the policy body rewrite, and the raw bodies of repository updates, build-info publishes
 // and appends, permission creates, group updates and keyed requests, whose
 // exact bytes the replay's fingerprint digests.
 func newDetailOptions() detailOptions {
 	access := accesshttp.DetailRules()
 	return detailOptions{
 		SearchQuery: []func(*http.Request) bool{
-			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, releaseshttp.KeepsSearchQuery,
+			artifactshttp.KeepsSearchQuery, retentionhttp.KeepsSearchQuery, retentionhttp.KeepsLegacyArchiveHistoryQuery,
+			releaseshttp.KeepsSearchQuery,
 		},
 		Rewrite: access.Rewrite,
 		RawBody: append(
@@ -1627,6 +1631,7 @@ type artifactoryServer struct {
 	*retentionhttp.ArchiveAPI
 	*retentionhttp.ArchivePreviewAPI
 	*retentionhttp.ArchiveRestoreAPI
+	*retentionhttp.LegacyArchiveRunsAPI
 	*federationhttp.ReplicationAPI
 	*federationhttp.FederatedAPI
 	*releaseshttp.ReleaseBundlesAPI

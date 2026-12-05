@@ -11950,7 +11950,7 @@ paths:
       x-cost: expensive
   /api/retention/archive/executions:
     get:
-      description: Returns archive executions that started within a time window, optionally for one policy. Platform administrators only.
+      description: Returns legacy archive executions, newest first. Each time bound is inclusive at millisecond precision. An execution without a start time is included when neither bound is supplied. Platform administrators only.
       operationId: getArchivePolicyStatus
       parameters:
         - description: Optional query parameter. Start of the window in epoch milliseconds.
@@ -11977,6 +11977,8 @@ paths:
                   $ref: '#/components/schemas/ArchiveExecutionStatus'
                 type: array
           description: The executions, newest first.
+        '400':
+          $ref: '#/components/responses/ColdStorageBadRequest'
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -12321,6 +12323,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ArchivePreview'
           description: The estimate.
+        '400':
+          $ref: '#/components/responses/ColdStorageBadRequest'
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -12375,9 +12379,10 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/stoparchivepolicy.md
   /api/retention/archive/policies/{policyKey}/trigger:
     post:
-      description: Starts an execution of an enabled policy in the background; follow it with the executions listing. Platform administrators only.
+      description: Submits an execution of an enabled policy for background processing. Follow it with the executions listing. An idempotency key replays the accepted submission for the same policy lifetime after current authorization. Platform administrators only.
       operationId: runArchivePolicy
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - description: Required path parameter. Key of the cold storage archive policy.
           in: path
           name: policyKey
@@ -12390,7 +12395,8 @@ paths:
             text/plain:
               schema:
                 type: string
-          description: The execution was submitted; the body is a short confirmation.
+              example: Execution was submitted successfully and will start in the background.
+          description: The execution was submitted.
         '400':
           $ref: '#/components/responses/ColdStorageBadRequest'
         '401':
@@ -12399,6 +12405,12 @@ paths:
           $ref: '#/components/responses/ColdStorageForbidden'
         '404':
           $ref: '#/components/responses/ColdStorageNotFound'
+        '422':
+          description: This unexpired idempotency key was used with different request bytes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
         '429':
           $ref: '#/components/responses/ColdStorageTooManyRequests'
         '500':

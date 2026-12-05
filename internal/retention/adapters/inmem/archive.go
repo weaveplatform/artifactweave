@@ -138,6 +138,7 @@ func (a archiveStore) Executions(
 		var err error
 		out, next, err = a.executions().Page(func(_ int64, v model.ArchiveExecution) bool {
 			return (f.PolicyKey == "" || v.PolicyKey == f.PolicyKey) &&
+				strings.Contains(v.PolicyKey, f.PolicyKeyContains) &&
 				(f.PolicyFamily == "" || v.PolicyFamily == f.PolicyFamily) &&
 				(f.ProjectKey == nil || v.ProjectKey == *f.ProjectKey) &&
 				(f.PolicyGeneration == nil || v.PolicyGeneration == *f.PolicyGeneration) &&
