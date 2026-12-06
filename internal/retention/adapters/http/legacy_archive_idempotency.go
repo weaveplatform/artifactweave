@@ -6,6 +6,7 @@ import (
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 )
 
 // KeyedBindings keeps trigger admission and its receipt in the same transaction.
@@ -20,7 +21,7 @@ func (s LegacyArchiveRunsAPI) KeyedBindings() map[string]idempotency.Binding {
 			if s.Runs == nil {
 				return nil, apierror.ErrNotImplemented
 			}
-			if err := s.Runs.CheckLegacyPolicy(ctx, req.PolicyKey); err != nil {
+			if err := s.Runs.CheckRunPolicy(ctx, model.ArchiveRetentionV1, req.PolicyKey); err != nil {
 				return nil, archivePolicyError(ctx, err)
 			}
 			// Keep the key scope across recreations so an old receipt cannot
@@ -35,7 +36,7 @@ func (s LegacyArchiveRunsAPI) KeyedBindings() map[string]idempotency.Binding {
 			if s.Runs == nil {
 				return nil, apierror.ErrNotImplemented
 			}
-			if err := s.Runs.ConfirmLegacyRun(ctx, req.PolicyKey, receipt.ResourceID); err != nil {
+			if err := s.Runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, req.PolicyKey, receipt.ResourceID); err != nil {
 				return nil, archivePolicyError(ctx, err)
 			}
 			return legacyArchiveAccepted, nil

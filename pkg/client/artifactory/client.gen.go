@@ -3133,6 +3133,84 @@ type ArchiveRestoreStarted struct {
 	RunSummaryId *int `json:"runSummaryId,omitempty"`
 }
 
+// ArchiveRunConfiguration Optional within this object. The policy as it stood when the run started.
+type ArchiveRunConfiguration struct {
+	// CleanupCriteria Optional within this object. The search criteria in effect, in the shape of ArchiveSearchCriteria.
+	CleanupCriteria *map[string]interface{} `json:"cleanupCriteria,omitempty"`
+
+	// CreatedAt Optional within this object. When the policy was created.
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// CreatedBy Optional within this object. Who created the policy.
+	CreatedBy *string `json:"createdBy,omitempty"`
+
+	// Description Optional within this object. The policy description.
+	Description *string `json:"description,omitempty"`
+
+	// ModifiedAt Optional within this object. When the policy last changed.
+	ModifiedAt *time.Time `json:"modifiedAt,omitempty"`
+
+	// ModifiedBy Optional within this object. Who last changed the policy.
+	ModifiedBy *string `json:"modifiedBy,omitempty"`
+
+	// Schedule Optional within this object. Scheduling in effect.
+	Schedule *ArchiveRunSchedule `json:"schedule,omitempty"`
+
+	// SkipTrashCan Optional within this object. The skipTrashcan setting in effect.
+	SkipTrashCan *bool `json:"skipTrashCan,omitempty"`
+
+	// Target Optional within this object. The repositories and projects in scope, as resolved at run time.
+	Target *map[string]interface{} `json:"target,omitempty"`
+}
+
+// ArchiveRunItemSummary Optional within this object. What the run processed.
+type ArchiveRunItemSummary struct {
+	// FailedItems Optional within this object. Versions that could not be archived; the report lists why.
+	FailedItems *int `json:"failedItems,omitempty"`
+
+	// ItemType Optional within this object. Always package.
+	ItemType *string `json:"itemType,omitempty"`
+
+	// ProcessedItems Optional within this object. Versions archived, or in a dry run versions that would be.
+	ProcessedItems *int `json:"processedItems,omitempty"`
+
+	// ProcessedPhysicalSizeBytes Optional within this object. Bytes of distinct blobs moved to the cold tier when physical metrics are available.
+	ProcessedPhysicalSizeBytes *int `json:"processedPhysicalSizeBytes,omitempty"`
+
+	// ProcessedVirtualSizeBytes Optional within this object. Bytes counted per item, including blobs shared between items.
+	ProcessedVirtualSizeBytes *int `json:"processedVirtualSizeBytes,omitempty"`
+
+	// TotalItems Optional within this object. Package versions the policy selected.
+	TotalItems *int `json:"totalItems,omitempty"`
+}
+
+// ArchiveRunPolicySummary Optional within this object. Which run this is.
+type ArchiveRunPolicySummary struct {
+	// DryRun Optional within this object. Whether the run only reported what it would archive.
+	DryRun *bool `json:"dryRun,omitempty"`
+
+	// PolicyName Optional within this object. Key of the policy.
+	PolicyName *string `json:"policyName,omitempty"`
+
+	// RunId Optional within this object. Identifier of the run.
+	RunId *int `json:"runId,omitempty"`
+
+	// Status Optional within this object. Final or current status of the run.
+	Status *string `json:"status,omitempty"`
+
+	// TriggeredBy Optional within this object. User that started the run, or the scheduler.
+	TriggeredBy *string `json:"triggeredBy,omitempty"`
+}
+
+// ArchiveRunSchedule Optional within this object. Scheduling in effect.
+type ArchiveRunSchedule struct {
+	// CronExpression Optional within this object. The cron expression, empty for on-demand policies.
+	CronExpression *string `json:"cronExpression,omitempty"`
+
+	// MaxRunDurationMillis Optional within this object. The duration limit in milliseconds.
+	MaxRunDurationMillis *int `json:"maxRunDurationMillis,omitempty"`
+}
+
 // ArchiveRunStopRequest Body of the stop-run operation.
 type ArchiveRunStopRequest struct {
 	// Action Required within this object. Always stop.
@@ -3145,91 +3223,28 @@ type ArchiveRunStopRequestAction string
 // ArchiveRunSummaryReport Summary of one smart archiving run.
 type ArchiveRunSummaryReport struct {
 	// ExecutionSummary Optional within this object. Timing of the run.
-	ExecutionSummary *struct {
-		// DurationMillis Optional within this object. Elapsed time in milliseconds.
-		DurationMillis *int `json:"durationMillis,omitempty"`
-
-		// FinishedAt Optional within this object. When the run ended, absent while running.
-		FinishedAt *time.Time `json:"finishedAt,omitempty"`
-
-		// StartedAt Optional within this object. When the run started.
-		StartedAt *time.Time `json:"startedAt,omitempty"`
-	} `json:"executionSummary,omitempty"`
+	ExecutionSummary *ArchiveRunTiming `json:"executionSummary,omitempty"`
 
 	// PolicySummary Optional within this object. Which run this is.
-	PolicySummary *struct {
-		// DryRun Optional within this object. Whether the run only reported what it would archive.
-		DryRun *bool `json:"dryRun,omitempty"`
-
-		// PolicyName Optional within this object. Key of the policy.
-		PolicyName *string `json:"policyName,omitempty"`
-
-		// RunId Optional within this object. Identifier of the run.
-		RunId *int `json:"runId,omitempty"`
-
-		// Status Optional within this object. Final or current status of the run.
-		Status *string `json:"status,omitempty"`
-
-		// TriggeredBy Optional within this object. User that started the run, or the scheduler.
-		TriggeredBy *string `json:"triggeredBy,omitempty"`
-	} `json:"policySummary,omitempty"`
+	PolicySummary *ArchiveRunPolicySummary `json:"policySummary,omitempty"`
 
 	// ProcessedItemsSummary Optional within this object. What the run processed.
-	ProcessedItemsSummary *struct {
-		// FailedItems Optional within this object. Versions that could not be archived; the report lists why.
-		FailedItems *int `json:"failedItems,omitempty"`
-
-		// ItemType Optional within this object. Always package.
-		ItemType *string `json:"itemType,omitempty"`
-
-		// ProcessedItems Optional within this object. Versions archived, or in a dry run versions that would be.
-		ProcessedItems *int `json:"processedItems,omitempty"`
-
-		// ProcessedPhysicalSizeBytes Optional within this object. Bytes of distinct blobs moved to the cold tier.
-		ProcessedPhysicalSizeBytes *int `json:"processedPhysicalSizeBytes,omitempty"`
-
-		// ProcessedVirtualSizeBytes Optional within this object. Bytes counted per item, including blobs shared between items.
-		ProcessedVirtualSizeBytes *int `json:"processedVirtualSizeBytes,omitempty"`
-
-		// TotalItems Optional within this object. Package versions the policy selected.
-		TotalItems *int `json:"totalItems,omitempty"`
-	} `json:"processedItemsSummary,omitempty"`
+	ProcessedItemsSummary *ArchiveRunItemSummary `json:"processedItemsSummary,omitempty"`
 
 	// RunConfiguration Optional within this object. The policy as it stood when the run started.
-	RunConfiguration *struct {
-		// CleanupCriteria Optional within this object. The search criteria in effect, in the shape of ArchiveSearchCriteria.
-		CleanupCriteria *map[string]interface{} `json:"cleanupCriteria,omitempty"`
+	RunConfiguration *ArchiveRunConfiguration `json:"runConfiguration,omitempty"`
+}
 
-		// CreatedAt Optional within this object. When the policy was created.
-		CreatedAt *time.Time `json:"createdAt,omitempty"`
+// ArchiveRunTiming Optional within this object. Timing of the run.
+type ArchiveRunTiming struct {
+	// DurationMillis Optional within this object. Elapsed time in milliseconds.
+	DurationMillis *int `json:"durationMillis,omitempty"`
 
-		// CreatedBy Optional within this object. Who created the policy.
-		CreatedBy *string `json:"createdBy,omitempty"`
+	// FinishedAt Optional within this object. When the run ended, absent while running.
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
 
-		// Description Optional within this object. The policy description.
-		Description *string `json:"description,omitempty"`
-
-		// ModifiedAt Optional within this object. When the policy last changed.
-		ModifiedAt *time.Time `json:"modifiedAt,omitempty"`
-
-		// ModifiedBy Optional within this object. Who last changed the policy.
-		ModifiedBy *string `json:"modifiedBy,omitempty"`
-
-		// Schedule Optional within this object. Scheduling in effect.
-		Schedule *struct {
-			// CronExpression Optional within this object. The cron expression, empty for on-demand policies.
-			CronExpression *string `json:"cronExpression,omitempty"`
-
-			// MaxRunDurationMillis Optional within this object. The duration limit in milliseconds.
-			MaxRunDurationMillis *int `json:"maxRunDurationMillis,omitempty"`
-		} `json:"schedule,omitempty"`
-
-		// SkipTrashCan Optional within this object. The skipTrashcan setting in effect.
-		SkipTrashCan *bool `json:"skipTrashCan,omitempty"`
-
-		// Target Optional within this object. The repositories and projects in scope, as resolved at run time.
-		Target *map[string]interface{} `json:"target,omitempty"`
-	} `json:"runConfiguration,omitempty"`
+	// StartedAt Optional within this object. When the run started.
+	StartedAt *time.Time `json:"startedAt,omitempty"`
 }
 
 // ArchiveRunTriggered Answer to a manual run.
@@ -7176,6 +7191,9 @@ type EnableDisableSmartArchivingPolicyJSONBody struct {
 type RunSmartArchivingPolicyParams struct {
 	// DryRun Optional query parameter. When true, report what would be archived without archiving. Defaults to false.
 	DryRun *bool `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+
+	// IdempotencyKey Optional header parameter. A quoted ASCII key (1-128 letters, digits, dot, underscore, colon or hyphen), for example "8e03978e-40d5-43e8-bc93-6894a57f9324". For 24 hours, a retry with the same key, credential, canonical resource and identical body bytes does not repeat the operation's effect: it answers the original success status, with the body built from the committed result after the current credential and permissions are checked again. Reuse with different bytes, or with a changed parameter that alters the effect, returns 422. A resource deleted since answers 404, one moved out of the request's scope 409. Only a success is kept, so a retry after a failure runs the operation again. Concurrent requests wait up to 30 seconds; 503 with Retry-After means retry the same key within its retention window. An operation that does not declare this parameter answers a key with 400.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // RestoreArchivedPackagesParams defines parameters for RestoreArchivedPackages.
@@ -10102,7 +10120,7 @@ type ClientInterface interface {
 
 	// DownloadSmartArchivingPolicyRunReport Download a run report
 	//
-	// Returns the CSV report of one smart archiving run: one row per selected package version with the outcome. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Returns the CSV report of one finished smart archiving run, with one row per selected package version. The columns are repository, packageType, packageName, version, outcome and reason. An unprocessed version records the run's termination reason. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 	//
 	// Corresponds with GET /api/archive/v2/packages/policies/runs/downloadReport (the `DownloadSmartArchivingPolicyRunReport` operationId).
 	DownloadSmartArchivingPolicyRunReport(ctx context.Context, params *DownloadSmartArchivingPolicyRunReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10116,7 +10134,7 @@ type ClientInterface interface {
 
 	// ViewSmartArchivingPolicyRunSummaryReport View a run summary
 	//
-	// Returns the summary of one smart archiving run, or of a package restore run. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
 	//
 	// Corresponds with GET /api/archive/v2/packages/policies/runs/summaryReports (the `ViewSmartArchivingPolicyRunSummaryReport` operationId).
 	ViewSmartArchivingPolicyRunSummaryReport(ctx context.Context, params *ViewSmartArchivingPolicyRunSummaryReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13929,7 +13947,7 @@ func (c *Client) DisableAllSmartArchivingPolicies(ctx context.Context, reqEditor
 
 // DownloadSmartArchivingPolicyRunReport Download a run report
 //
-// Returns the CSV report of one smart archiving run: one row per selected package version with the outcome. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Returns the CSV report of one finished smart archiving run, with one row per selected package version. The columns are repository, packageType, packageName, version, outcome and reason. An unprocessed version records the run's termination reason. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 //
 // Corresponds with GET /api/archive/v2/packages/policies/runs/downloadReport (the `DownloadSmartArchivingPolicyRunReport` operationId).
 func (c *Client) DownloadSmartArchivingPolicyRunReport(ctx context.Context, params *DownloadSmartArchivingPolicyRunReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13963,7 +13981,7 @@ func (c *Client) StopAllRunningSmartArchivingPolicies(ctx context.Context, reqEd
 
 // ViewSmartArchivingPolicyRunSummaryReport View a run summary
 //
-// Returns the summary of one smart archiving run, or of a package restore run. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
 //
 // Corresponds with GET /api/archive/v2/packages/policies/runs/summaryReports (the `ViewSmartArchivingPolicyRunSummaryReport` operationId).
 func (c *Client) ViewSmartArchivingPolicyRunSummaryReport(ctx context.Context, params *ViewSmartArchivingPolicyRunSummaryReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -23206,6 +23224,21 @@ func NewRunSmartArchivingPolicyRequest(server string, policyKey string, params *
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -40295,7 +40328,7 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadSmartArchivingPolicyRunReportWithResponse Download a run report
 	//
-	// Returns the CSV report of one smart archiving run: one row per selected package version with the outcome. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Returns the CSV report of one finished smart archiving run, with one row per selected package version. The columns are repository, packageType, packageName, version, outcome and reason. An unprocessed version records the run's termination reason. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40313,7 +40346,7 @@ type ClientWithResponsesInterface interface {
 
 	// ViewSmartArchivingPolicyRunSummaryReportWithResponse View a run summary
 	//
-	// Returns the summary of one smart archiving run, or of a package restore run. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44906,6 +44939,10 @@ type DisableAllSmartArchivingPoliciesResponse struct {
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ArchiveBadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ArchiveUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ArchiveForbidden
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -44921,6 +44958,16 @@ type DisableAllSmartArchivingPoliciesResponse struct {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r DisableAllSmartArchivingPoliciesResponse) GetJSON400() *ArchiveBadRequest {
 	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DisableAllSmartArchivingPoliciesResponse) GetJSON401() *ArchiveUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DisableAllSmartArchivingPoliciesResponse) GetJSON403() *ArchiveForbidden {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -44986,10 +45033,12 @@ type DownloadSmartArchivingPolicyRunReportResponse struct {
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ArchiveBadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ArchiveUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ArchiveForbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ArchiveNotFound
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -45007,13 +45056,18 @@ func (r DownloadSmartArchivingPolicyRunReportResponse) GetJSON400() *ArchiveBadR
 	return r.JSON400
 }
 
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DownloadSmartArchivingPolicyRunReportResponse) GetJSON401() *ArchiveUnauthorized {
+	return r.JSON401
+}
+
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
 func (r DownloadSmartArchivingPolicyRunReportResponse) GetJSON403() *ArchiveForbidden {
 	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r DownloadSmartArchivingPolicyRunReportResponse) GetJSON404() *ArchiveNotFound {
+func (r DownloadSmartArchivingPolicyRunReportResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
@@ -45176,6 +45230,8 @@ type ViewSmartArchivingPolicyRunSummaryReportResponse struct {
 	JSON200 *ArchiveRunSummaryReport
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ArchiveBadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ArchiveUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ArchiveForbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
@@ -45200,6 +45256,11 @@ func (r ViewSmartArchivingPolicyRunSummaryReportResponse) GetJSON200() *ArchiveR
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r ViewSmartArchivingPolicyRunSummaryReportResponse) GetJSON400() *ArchiveBadRequest {
 	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ViewSmartArchivingPolicyRunSummaryReportResponse) GetJSON401() *ArchiveUnauthorized {
+	return r.JSON401
 }
 
 // GetJSON403 returns the response for an HTTP 403 `application/json` response
@@ -46004,6 +46065,8 @@ type RunSmartArchivingPolicyResponse struct {
 	JSON403 *ArchiveForbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ArchiveNotFound
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -46039,6 +46102,11 @@ func (r RunSmartArchivingPolicyResponse) GetJSON403() *ArchiveForbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r RunSmartArchivingPolicyResponse) GetJSON404() *ArchiveNotFound {
 	return r.JSON404
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RunSmartArchivingPolicyResponse) GetJSON422() *ErrorResponse {
+	return r.JSON422
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -81472,7 +81540,7 @@ func (c *ClientWithResponses) DisableAllSmartArchivingPoliciesWithResponse(ctx c
 
 // DownloadSmartArchivingPolicyRunReportWithResponse Download a run report
 //
-// Returns the CSV report of one smart archiving run: one row per selected package version with the outcome. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Returns the CSV report of one finished smart archiving run, with one row per selected package version. The columns are repository, packageType, packageName, version, outcome and reason. An unprocessed version records the run's termination reason. Platform administrators manage every policy; project administrators manage the policies of their own projects.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -81502,7 +81570,7 @@ func (c *ClientWithResponses) StopAllRunningSmartArchivingPoliciesWithResponse(c
 
 // ViewSmartArchivingPolicyRunSummaryReportWithResponse View a run summary
 //
-// Returns the summary of one smart archiving run, or of a package restore run. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -89086,6 +89154,20 @@ func ParseDisableAllSmartArchivingPoliciesResponse(rsp *http.Response) (*Disable
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ArchiveUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ArchiveForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -89184,6 +89266,13 @@ func ParseDownloadSmartArchivingPolicyRunReportResponse(rsp *http.Response) (*Do
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ArchiveUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
 		var dest ArchiveForbidden
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -89192,7 +89281,7 @@ func ParseDownloadSmartArchivingPolicyRunReportResponse(rsp *http.Response) (*Do
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ArchiveNotFound
+		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -89417,6 +89506,13 @@ func ParseViewSmartArchivingPolicyRunSummaryReportResponse(rsp *http.Response) (
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ArchiveUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
 		var dest ArchiveForbidden
@@ -90413,6 +90509,13 @@ func ParseRunSmartArchivingPolicyResponse(rsp *http.Response) (*RunSmartArchivin
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

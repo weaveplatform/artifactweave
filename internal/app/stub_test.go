@@ -292,10 +292,16 @@ var generatedRoutes = map[string]bool{
 	"PUT /artifactory/api/retention/archive/policies/{policyKey}":               true,
 	"DELETE /artifactory/api/retention/archive/policies/{policyKey}":            true,
 
-	"GET /artifactory/api/retention/archive/executions":                    true,
-	"POST /artifactory/api/retention/archive/policies/{policyKey}/preview": true,
-	"POST /artifactory/api/retention/archive/policies/{policyKey}/trigger": true,
-	"POST /artifactory/api/retention/archive/policies/{policyKey}/stop":    true,
+	"GET /artifactory/api/retention/archive/executions":                     true,
+	"POST /artifactory/api/retention/archive/policies/{policyKey}/preview":  true,
+	"POST /artifactory/api/retention/archive/policies/{policyKey}/trigger":  true,
+	"POST /artifactory/api/retention/archive/policies/{policyKey}/stop":     true,
+	"PUT /artifactory/api/archive/v2/packages/policies/forceDisableAll":     true,
+	"GET /artifactory/api/archive/v2/packages/policies/runs/downloadReport": true,
+	"PUT /artifactory/api/archive/v2/packages/policies/runs/forceStopAll":   true,
+	"GET /artifactory/api/archive/v2/packages/policies/runs/summaryReports": true,
+	"PUT /artifactory/api/archive/v2/packages/policies/runs/{runId}":        true,
+	"PUT /artifactory/api/archive/v2/packages/policies/{policyKey}/run":     true,
 
 	"GET /artifactory/api/v1/uploads/config": true,
 

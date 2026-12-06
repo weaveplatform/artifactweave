@@ -36,5 +36,6 @@
 // # Status
 //
 // Policy administration, selection, saved legacy and unsaved preview, manual and
-// scheduled admission, execution and legacy history are implemented.
+// scheduled admission, execution, legacy history and smart archive run
+// reporting are implemented.
 package archive

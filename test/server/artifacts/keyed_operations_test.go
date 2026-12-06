@@ -71,12 +71,39 @@ func runsDeleted(t *testing.T, s *appsql.Store) int {
 	return len(keyedFixtureRuns) - len(runs)
 }
 
-const keyedArchivePolicyPath = "/artifactory/api/retention/archive/policies/keyed-archive"
+const (
+	keyedArchivePolicyPath      = "/artifactory/api/retention/archive/policies/keyed-archive"
+	keyedSmartArchivePolicyPath = "/artifactory/api/archive/v2/packages/policies/keyed-smart-archive"
+)
 
 // keyedRows has one row per served operation that declares IdempotencyKey,
 // by service and operation ID; TestAccKeyedOperationsReplayOnce fails for an
 // operation without one, so a new key operation is added here.
 var keyedRows = map[string]keyedRow{
+	"artifactory runSmartArchivingPolicy": {
+		request: keyedRequest{method: http.MethodPut, path: keyedSmartArchivePolicyPath + "/run"},
+		other:   keyedRequest{method: http.MethodPut, path: keyedSmartArchivePolicyPath + "/run?dryRun=true"},
+		prepare: func(t *testing.T, s keyedServer) {
+			t.Helper()
+			wantStatus(t, s.send(t, keyedRequest{
+				method: http.MethodPost, path: keyedSmartArchivePolicyPath,
+				body: `{"key":"keyed-smart-archive","searchCriteria":{"packageTypes":["npm"],"repos":["**"],"includedPackages":["**"]}}`,
+			}, ""), http.StatusCreated)
+			wantStatus(t, s.send(t, keyedRequest{
+				method: http.MethodPost, path: keyedSmartArchivePolicyPath + "/enablement", body: `{"enabled":true}`,
+			}, ""), http.StatusOK)
+		},
+		effects: func(t *testing.T, s *appsql.Store) int {
+			t.Helper()
+			rows, _, err := s.Archive().Executions(t.Context(), retport.ExecutionFilter{
+				PolicyFamily: retmodel.ArchiveSmartV2, PolicyKey: "keyed-smart-archive", Kind: retmodel.ExecutionArchive,
+			}, kernel.Page{Limit: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return len(rows)
+		},
+	},
 	"artifactory restoreFromArchive": {
 		request: keyedRequest{
 			http.MethodPost, "/artifactory/api/retention/restore",

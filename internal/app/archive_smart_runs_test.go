@@ -1,0 +1,251 @@
+package app
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/weaveplatform/artifactweave/internal/app/config"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	artport "github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/npm"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
+	retmodel "github.com/weaveplatform/artifactweave/internal/retention/core/model"
+)
+
+const (
+	smartRunRepository = "smart-archive-versions"
+	smartRunPolicyKey  = "smart-run-versions"
+	smartRunPolicyURL  = smartArchivePolicyBase + "/" + smartRunPolicyKey
+)
+
+type smartArchiveRunFixture struct {
+	t       *testing.T
+	rt      *Runtime
+	router  http.Handler
+	headers map[string]string
+}
+
+func newSmartArchiveRunFixture(t *testing.T, backend string) smartArchiveRunFixture {
+	t.Helper()
+	const password = "smart-archive-run-fixture"
+	cfg := testConfig(t)
+	cfg.Bootstrap.AdminPassword = password
+	cfg.ColdBlob = config.Blob{BlobBackend: config.BlobBackend{Backend: "fs"}}
+	if backend == "postgres" {
+		cfg.Database.Driver = backend
+		cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
+	}
+	rt := storekit.Get[*Runtime](t)(OpenRuntime(t.Context(), cfg, slog.New(slog.DiscardHandler), RuntimeOptions{}))
+	t.Cleanup(func() { storekit.Must(t, rt.Close(context.Background())) })
+	rt.stopLoops()
+	rt.loops.Wait()
+	router := NewRouter(RouterConfig{
+		Store: rt.Store, Blobs: rt.Blobs, ColdBlobs: rt.coldBlobs, Auth: rt.Auth,
+		Access: rt.modules.access.API(), Retention: rt.modules.retention,
+	})
+	headers := basic("admin", password)
+	headers["Content-Type"] = "application/json"
+	f := smartArchiveRunFixture{t: t, rt: rt, router: router, headers: headers}
+	conf := repo.Config{Key: smartRunRepository, Class: repo.Local, PackageType: repo.NPM}
+	storekit.Must(t, rt.Store.Repos().Create(t.Context(), *repo.Defaults(&conf)))
+	body := archivePolicyBody(smartRunPolicyKey,
+		`"description":"Select older versions","skipTrashcan":true,"searchCriteria":{"packageTypes":["npm"],"repos":["`+smartRunRepository+`"],"includedPackages":["**"]}`)
+	wantStatus(t, do(t, router, http.MethodPost, smartRunPolicyURL, headers, body), http.StatusCreated)
+	wantStatus(t, do(t, router, http.MethodPost, smartRunPolicyURL+"/enablement", headers, `{"enabled":true}`), http.StatusOK)
+	return f
+}
+
+func (f smartArchiveRunFixture) publishVersions(name string) model.Item {
+	f.t.Helper()
+	for _, version := range []string{"1.0.0", "2.0.0"} {
+		wantStatus(f.t, do(f.t, f.router, http.MethodPut,
+			npmBase+smartRunRepository+"/"+name, f.headers, npmPublishBody(name, version)), http.StatusCreated)
+	}
+	return storekit.Get[model.Item](f.t)(f.rt.Store.Items().Get(f.t.Context(), smartRunRepository, false, npm.CanonicalPath(name, "1.0.0")))
+}
+
+func (f smartArchiveRunFixture) trigger(query string) int64 {
+	f.t.Helper()
+	response := do(f.t, f.router, http.MethodPut, smartRunPolicyURL+"/run"+query, f.headers, "")
+	wantStatus(f.t, response, http.StatusOK)
+	var run artgen.ArchiveRunTriggered
+	storekit.Must(f.t, json.Unmarshal(response.Body.Bytes(), &run))
+	if run.TriggerId == nil || *run.TriggerId <= 0 {
+		f.t.Fatalf("invalid trigger ID: %s", response.Body)
+	}
+	return int64(*run.TriggerId)
+}
+
+func (f smartArchiveRunFixture) execute(id int64) retmodel.ArchiveExecution {
+	f.t.Helper()
+	ctx := f.t.Context()
+	storekit.Must(f.t, f.rt.Work.EnsureFresh(ctx, archive.WorkKind, strconv.FormatInt(id, 10)))
+	return storekit.Get[retmodel.ArchiveExecution](f.t)(f.rt.Store.Archive().Execution(ctx, id))
+}
+
+func smartArchiveReportURL(policy string, id int64) string {
+	return smartArchiveRunBase + "/downloadReport?" + url.Values{
+		"policyKey": {policy}, "runId": {strconv.FormatInt(id, 10)},
+	}.Encode()
+}
+
+func (f smartArchiveRunFixture) checkReports(run retmodel.ArchiveExecution, rows [][]string) {
+	t := f.t
+	t.Helper()
+	summaryPath := smartArchiveRunBase + "/summaryReports?triggerId=" + strconv.FormatInt(run.ID, 10)
+	summary := do(t, f.router, http.MethodGet, summaryPath, f.headers, "")
+	wantStatus(t, summary, http.StatusOK)
+	var result artgen.ArchiveRunSummaryReport
+	storekit.Must(t, json.Unmarshal(summary.Body.Bytes(), &result))
+	storekit.Same(t, "public smart run identity", &artgen.ArchiveRunPolicySummary{
+		RunId: new(int(run.ID)), PolicyName: &run.PolicyKey, DryRun: &run.DryRun,
+		Status: new(string(run.State)), TriggeredBy: &run.TriggeredBy,
+	}, result.PolicySummary)
+	storekit.Same(t, "public smart run timing", &artgen.ArchiveRunTiming{
+		StartedAt: &run.Started, FinishedAt: &run.Finished,
+		DurationMillis: new(int(run.Finished.Sub(run.Started).Milliseconds())),
+	}, result.ExecutionSummary)
+	storekit.Same(t, "public smart run counts and virtual bytes", &artgen.ArchiveRunItemSummary{
+		ItemType: new("package"), TotalItems: new(int(run.Total)), ProcessedItems: new(int(run.Completed)),
+		FailedItems: new(int(run.Failed)), ProcessedVirtualSizeBytes: new(int(run.SuccessBytes)),
+	}, result.ProcessedItemsSummary)
+	if result.RunConfiguration == nil || result.RunConfiguration.Description == nil ||
+		*result.RunConfiguration.Description != "Select older versions" {
+		t.Fatalf("summary lost the admitted policy configuration: %s", summary.Body)
+	}
+
+	report := do(t, f.router, http.MethodGet, smartArchiveReportURL(run.PolicyKey, run.ID), f.headers, "")
+	wantStatus(t, report, http.StatusOK)
+	storekit.Same(t, "report media type", "application/octet-stream", report.Header().Get("Content-Type"))
+	want := append([][]string{{"repository", "packageType", "packageName", "version", "outcome", "reason"}}, rows...)
+	storekit.Same(t, "persisted version outcomes", want, storekit.Get[[][]string](t)(csv.NewReader(report.Body).ReadAll()))
+}
+
+func TestAccSmartArchiveRunRoutes(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			t.Run("dry_and_mixed_version_outcomes", func(t *testing.T) {
+				testSmartArchiveVersionOutcomes(newSmartArchiveRunFixture(t, backend))
+			})
+			t.Run("single_stop_finishes_current_version", func(t *testing.T) {
+				testSmartArchiveStopBoundary(newSmartArchiveRunFixture(t, backend))
+			})
+		})
+	}
+}
+
+func testSmartArchiveStopBoundary(f smartArchiveRunFixture) {
+	t := f.t
+	t.Helper()
+	ctx := t.Context()
+	first := f.publishVersions("boundary-first")
+	second := f.publishVersions("boundary-second")
+	id := f.trigger("")
+	runs := f.rt.modules.retention.ArchiveRuns()
+	move := runs.Move
+	attempted := 0
+	runs.Move = func(ctx context.Context, req artapi.ArchiveRequest, skip bool, check artapi.ArchiveChecks) (artapi.ArchiveResult, error) {
+		attempted++
+		if attempted == 1 {
+			response := do(t, f.router, http.MethodPut, smartArchiveRunBase+"/"+strconv.FormatInt(id, 10), f.headers, smartStopAction)
+			wantStatus(t, response, http.StatusAccepted)
+			if response.Body.Len() != 0 {
+				t.Fatalf("stop returned bytes: %s", response.Body)
+			}
+		}
+		return move(ctx, req, skip, check) //nolint:wrapcheck // exercise the normal mover and its worker fences
+	}
+	now := time.Now()
+	job, acquired, err := f.rt.Store.WorkQueue().LeaseKey(ctx, archive.WorkKind, strconv.FormatInt(id, 10),
+		work.WorkLease{Holder: "smart-archive-stop-fixture", Now: now, Until: now.Add(time.Minute)})
+	storekit.Must(t, err)
+	if !acquired {
+		t.Fatal("trigger produced no claimable archive job")
+	}
+	storekit.Must(t, runs.Execute(ctx, job))
+	storekit.Same(t, "moved only the current version", 1, attempted)
+	state := storekit.Get[retmodel.ArchiveRunState](t)(f.rt.Store.ArchiveRuns().Run(ctx, id))
+	storekit.Same(t, "durable stop reason", retmodel.ArchiveStopped, state.Reason)
+	items, _, err := f.rt.Store.ArchivedItems().Items(ctx, artport.ArchivedFilter{ExecutionID: id}, kernel.Page{})
+	storekit.Must(t, err)
+	if len(items) != 1 || items[0].Item.ID != first.ID {
+		t.Fatalf("stop did not finish the in-flight version: %+v", items)
+	}
+	cold, _, err := f.rt.coldBlobs.Open(ctx, items[0].ColdBlobSHA256)
+	storekit.Must(t, err)
+	data, readErr := io.ReadAll(cold)
+	storekit.Must(t, cold.Close())
+	storekit.Must(t, readErr)
+	storekit.Same(t, "committed cold version bytes", npmTarballOf("boundary-first", "1.0.0"), data)
+	storekit.Same(t, "next version stayed hot", second,
+		storekit.Get[model.Item](t)(f.rt.Store.Items().GetByID(ctx, second.ID)))
+	run := storekit.Get[retmodel.ArchiveExecution](t)(f.rt.Store.Archive().Execution(ctx, id))
+	f.checkReports(run, [][]string{
+		{smartRunRepository, "npm", "boundary-first", "1.0.0", "archived", ""},
+		{smartRunRepository, "npm", "boundary-second", "1.0.0", "unprocessed", "stop_requested"},
+	})
+}
+
+func testSmartArchiveVersionOutcomes(f smartArchiveRunFixture) {
+	t := f.t
+	t.Helper()
+	ctx := t.Context()
+	available := f.publishVersions("smart-archivable")
+	broken := f.publishVersions("smart-broken")
+	broken.Actual.SHA256 = strings.Repeat("1", 64)
+	broken = storekit.Get[model.Item](t)(f.rt.Store.Items().Put(ctx, broken))
+
+	dryID := f.trigger("?dryRun=true")
+	wantStatus(t, do(t, f.router, http.MethodGet, smartArchiveReportURL(smartRunPolicyKey, dryID), f.headers, ""), http.StatusNotFound)
+	dryRun := f.execute(dryID)
+	if !dryRun.DryRun || dryRun.State != retmodel.ExecutionComplete || dryRun.Total != 2 ||
+		dryRun.Completed != 2 || dryRun.Failed != 0 || dryRun.SuccessBytes != available.Size+broken.Size {
+		t.Fatalf("dry run returned inconsistent counters: %+v", dryRun)
+	}
+	storekit.Same(t, "dry run kept the hot version", available,
+		storekit.Get[model.Item](t)(f.rt.Store.Items().GetByID(ctx, available.ID)))
+	items, _, err := f.rt.Store.ArchivedItems().Items(ctx, artport.ArchivedFilter{ExecutionID: dryID}, kernel.Page{})
+	storekit.Must(t, err)
+	if len(items) != 0 {
+		t.Fatalf("dry run wrote archive records: %+v", items)
+	}
+	f.checkReports(dryRun, [][]string{
+		{smartRunRepository, "npm", "smart-archivable", "1.0.0", "dry_run", ""},
+		{smartRunRepository, "npm", "smart-broken", "1.0.0", "dry_run", ""},
+	})
+
+	realID := f.trigger("")
+	realRun := f.execute(realID)
+	if realRun.DryRun || realRun.State != retmodel.ExecutionCompleteWithErrors || realRun.Total != 2 ||
+		realRun.Completed != 1 || realRun.Failed != 1 || realRun.SuccessBytes != available.Size || realRun.FailureBytes != broken.Size {
+		t.Fatalf("real run returned inconsistent counters: %+v", realRun)
+	}
+	items, _, err = f.rt.Store.ArchivedItems().Items(ctx, artport.ArchivedFilter{ExecutionID: realID}, kernel.Page{})
+	storekit.Must(t, err)
+	if len(items) != 1 || items[0].Item.ID != available.ID {
+		t.Fatalf("mixed run archived unexpected versions: %+v", items)
+	}
+	storekit.Same(t, "failed version stayed hot", broken,
+		storekit.Get[model.Item](t)(f.rt.Store.Items().GetByID(ctx, broken.ID)))
+	f.checkReports(realRun, [][]string{
+		{smartRunRepository, "npm", "smart-archivable", "1.0.0", "archived", ""},
+		{smartRunRepository, "npm", "smart-broken", "1.0.0", "failed", "blob_unavailable"},
+	})
+	wantStatus(t, do(t, f.router, http.MethodGet, smartArchiveReportURL("other-policy", realID), f.headers, ""), http.StatusNotFound)
+}

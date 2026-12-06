@@ -81,36 +81,36 @@ func TestUnitLegacyArchiveReplayChecksPolicyLifetimeAndRunIdentity(t *testing.T)
 	f := newArchiveWorkerFixture(t)
 	ctx := t.Context()
 	run := f.admitFixture(t)
-	storekit.Must(t, f.runs.CheckLegacyPolicy(ctx, f.policy.Key))
-	storekit.Must(t, f.runs.ConfirmLegacyRun(ctx, f.policy.Key, run.ID))
+	storekit.Must(t, f.runs.CheckRunPolicy(ctx, model.ArchiveRetentionV1, f.policy.Key))
+	storekit.Must(t, f.runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, f.policy.Key, run.ID))
 
 	p := f.policy
 	p.Enabled = false
 	storekit.Must(t, f.store.Archive().UpdatePolicy(ctx, p))
 	run.State = model.ExecutionComplete
 	storekit.Must(t, f.store.Archive().UpdateExecution(ctx, run))
-	storekit.Must(t, f.runs.ConfirmLegacyRun(ctx, p.Key, run.ID))
+	storekit.Must(t, f.runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, p.Key, run.ID))
 
 	restore := run
 	restore.Kind = model.ExecutionRestore
 	restoreEntry := storekit.Get[model.ArchiveExecution](t)(f.store.Archive().CreateExecution(ctx, restore))
-	storekit.WantErr(t, f.runs.ConfirmLegacyRun(ctx, p.Key, restoreEntry.ID), kernel.ErrNotFound)
+	storekit.WantErr(t, f.runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, p.Key, restoreEntry.ID), kernel.ErrNotFound)
 	f.runs.Authorize = func(context.Context, *kernel.CredentialReference) (archive.RunAuthority, error) {
 		return testArchiveAuthority{policyAuthority: "project-a"}, nil
 	}
-	storekit.WantErr(t, f.runs.CheckLegacyPolicy(ctx, p.Key), kernel.ErrForbidden)
-	storekit.WantErr(t, f.runs.ConfirmLegacyRun(ctx, p.Key, run.ID), kernel.ErrForbidden)
+	storekit.WantErr(t, f.runs.CheckRunPolicy(ctx, model.ArchiveRetentionV1, p.Key), kernel.ErrForbidden)
+	storekit.WantErr(t, f.runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, p.Key, run.ID), kernel.ErrForbidden)
 	f.runs.Authorize = func(context.Context, *kernel.CredentialReference) (archive.RunAuthority, error) {
 		return nil, kernel.ErrBadCredentials
 	}
-	storekit.WantErr(t, f.runs.CheckLegacyPolicy(ctx, p.Key), kernel.ErrBadCredentials)
-	storekit.WantErr(t, f.runs.ConfirmLegacyRun(ctx, p.Key, run.ID), kernel.ErrBadCredentials)
+	storekit.WantErr(t, f.runs.CheckRunPolicy(ctx, model.ArchiveRetentionV1, p.Key), kernel.ErrBadCredentials)
+	storekit.WantErr(t, f.runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, p.Key, run.ID), kernel.ErrBadCredentials)
 	f.runs.Authorize = func(context.Context, *kernel.CredentialReference) (archive.RunAuthority, error) {
 		return testArchiveAuthority{policyAuthority: "platform"}, nil
 	}
 	storekit.Must(t, f.store.Archive().DeletePolicy(ctx, p.Family, p.Key))
-	storekit.WantErr(t, f.runs.ConfirmLegacyRun(ctx, p.Key, run.ID), kernel.ErrNotFound)
+	storekit.WantErr(t, f.runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, p.Key, run.ID), kernel.ErrNotFound)
 	p.Generation = "replacement"
 	storekit.Must(t, f.store.Archive().CreatePolicy(ctx, p))
-	storekit.WantErr(t, f.runs.ConfirmLegacyRun(ctx, p.Key, run.ID), kernel.ErrNotFound)
+	storekit.WantErr(t, f.runs.ConfirmRunAdmission(ctx, model.ArchiveRetentionV1, p.Key, run.ID), kernel.ErrNotFound)
 }

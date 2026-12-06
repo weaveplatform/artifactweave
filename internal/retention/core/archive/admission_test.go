@@ -217,6 +217,25 @@ func TestUnitArchiveSmartScheduleEnableDisableAndStopScopes(t *testing.T) {
 	trigger.Reference = schedule.Reference{Kind: archive.SmartScheduleKind, Key: project.Key}
 	projectRun := storekit.Get[archive.RunDetails](t)(f.runs.ScheduledRun(ctx, trigger))
 	globalRun := storekit.Get[archive.RunDetails](t)(f.runs.ManualRun(ctx, global.Family, global.Key, false))
+	projectSummary := storekit.Get[archive.SmartRunSummary](t)(f.runs.SmartSummary(ctx, projectRun.ID))
+	storekit.Same(t, "scheduled summary actor", "system", projectSummary.Run.TriggeredBy)
+	globalSummary := storekit.Get[archive.SmartRunSummary](t)(f.runs.SmartSummary(ctx, globalRun.ID))
+	storekit.Same(t, "manual summary actor", globalRun.TriggeredBy, globalSummary.Run.TriggeredBy)
+	projectPolicies := policies
+	projectPolicies.Authorize = func(context.Context) (archive.Authority, error) { return policyAuthority("alpha"), nil }
+	storekit.WantErr(t, projectPolicies.DisableGlobal(ctx), kernel.ErrForbidden)
+	storekit.Must(t, policies.DisableGlobal(ctx))
+	storekit.Must(t, policies.DisableGlobal(ctx))
+	_, err := f.store.ArchiveRuns().ScheduleOwner(ctx, global.Family, global.Key)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	storekit.Same(t, "global disable preserves project schedule", owner,
+		storekit.Get[model.ArchiveScheduleOwner](t)(f.store.ArchiveRuns().ScheduleOwner(ctx, project.Family, project.Key)))
+	_, err = f.runs.ManualRun(ctx, global.Family, global.Key, false)
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+	disabled := storekit.Get[archive.RunDetails](t)(f.runs.Get(ctx, global.Family, globalRun.ID))
+	if !disabled.State.Active() || disabled.StopRequested {
+		t.Fatalf("global disable stopped admitted work: %+v", disabled)
+	}
 	storekit.Must(t, f.runs.StopGlobal(ctx))
 	checked := storekit.Get[archive.RunDetails](t)(f.runs.Get(ctx, project.Family, projectRun.ID))
 	if checked.StopRequested {
@@ -228,7 +247,7 @@ func TestUnitArchiveSmartScheduleEnableDisableAndStopScopes(t *testing.T) {
 	}
 
 	storekit.Must(t, policies.Enable(ctx, project.Key, false))
-	_, err := f.store.ArchiveRuns().ScheduleOwner(ctx, project.Family, project.Key)
+	_, err = f.store.ArchiveRuns().ScheduleOwner(ctx, project.Family, project.Key)
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 	trigger.ID = "disabled-project-occurrence"
 	if got := storekit.Get[archive.RunDetails](t)(f.runs.ScheduledRun(ctx, trigger)); got.ID != 0 {

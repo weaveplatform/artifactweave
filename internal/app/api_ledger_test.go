@@ -350,6 +350,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"ArchiveAPI":           "artifactory",
 		"ArchivePreviewAPI":    "artifactory",
 		"LegacyArchiveRunsAPI": "artifactory",
+		"SmartArchiveRunsAPI":  "artifactory",
 		"ArchiveRestoreAPI":    "artifactory",
 		"GridAPI":              "grid",
 		"PfedAPI":              "pfed",
@@ -624,6 +625,7 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewArchiveAdministration(e, method)
 	apiReviewArchivePreview(e)
 	apiReviewLegacyArchiveRuns(e)
+	apiReviewSmartArchiveRuns(e)
 	apiReviewArchiveDiscovery(e)
 	apiReviewArchiveRestore(e)
 	apiReviewNativeLogin(e)
@@ -727,6 +729,48 @@ func apiReviewLegacyArchiveRuns(e *apiReviewOperation) {
 	e.Family = "legacy-archive-runs"
 	e.Admission += "; current platform administration refreshed under the project guard"
 	e.Evidence = append(e.Evidence, "internal/app/archive_legacy_runs_test.go: TestAccLegacyArchiveRunRoutes")
+}
+
+func apiReviewSmartArchiveRuns(e *apiReviewOperation) {
+	if e.State != "implemented" {
+		return
+	}
+	switch e.OperationID {
+	case "runSmartArchivingPolicy":
+		e.Effects = "admit a real or dry smart archive run by policy scope and return its durable trigger ID"
+		e.Retry += "; keyed replay confirms the original policy lifetime and trigger ID behind current administration"
+		e.Evidence = append(e.Evidence,
+			"internal/retention/adapters/http/smart_archive_idempotency.go",
+			"test/server/artifacts/keyed_operations_test.go: TestAccKeyedOperationsReplayOnce",
+		)
+	case "stopRunningSmartArchivingPolicy":
+		e.Effects = "persist stop intent for one authorized smart archive run; its current package version can finish"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/stop.go")
+	case "stopAllRunningSmartArchivingPolicies":
+		e.Effects = "persist cooperative stop intent for active global smart archive runs in one guarded transaction"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/stop.go")
+	case "disableAllSmartArchivingPolicies":
+		e.Effects = "disable global smart policies and their schedule positions in one guarded transaction; admitted runs continue"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/policies.go")
+	case "viewSmartArchivingPolicyRunSummaryReport":
+		e.Effects = "read one smart archive execution and its admitted policy; return committed version totals and logical bytes"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/smart_reports.go", "internal/app/archive_smart_runs_test.go: TestAccSmartArchiveRunRoutes")
+	case "downloadSmartArchivingPolicyRunReport":
+		e.Effects = "stream the matching finished smart archive run's saved version outcomes; no report mutation"
+		e.Pagination = "complete CSV streamed from bounded ordinal pages; reauthorize the original run scope for every page"
+		e.Evidence = append(e.Evidence, "internal/retention/core/archive/smart_reports.go",
+			"internal/retention/adapters/http/smart_archive_csv.go",
+			"internal/app/archive_smart_runs_test.go: TestAccSmartArchiveRunRoutes",
+		)
+	default:
+		return
+	}
+	e.Family = "smart-archive-runs"
+	e.Admission += "; current policy or run administration checked under the project guard"
+	e.Evidence = append(e.Evidence, "test/server/retention/smart_archive_runs_test.go: TestAccSmartArchiveControlRoutes")
+	if e.OperationID == "viewSmartArchivingPolicyRunSummaryReport" || e.OperationID == "downloadSmartArchivingPolicyRunReport" {
+		e.Evidence = append(e.Evidence, "test/server/retention/smart_archive_report_scope_test.go: TestAccSmartArchiveReportScopes")
+	}
 }
 
 func apiReviewArchiveDiscovery(e *apiReviewOperation) {
