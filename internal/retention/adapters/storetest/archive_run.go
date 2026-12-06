@@ -104,6 +104,41 @@ func testArchiveRunState(t *testing.T, s port.ArchiveRunPersistence) {
 		return runs.Units(ctx, run.RunID, p)
 	})
 	storekit.Same(t, "unit report pages", []model.ArchiveRunUnit{unit, secondUnit}, paged)
+	checkArchiveOutcomeCounts(t, s, run, second)
+}
+
+func checkArchiveOutcomeCounts(t *testing.T, s port.ArchiveRunPersistence, run model.ArchiveRunState, second model.ArchiveExecution) {
+	t.Helper()
+	ctx := t.Context()
+	runs := s.ArchiveRuns()
+	other := run
+	other.RunID, other.Occurrence, other.NextUnit, other.UnitCount, other.Selected = second.ID, "", 1, 0, false
+	storekit.Must(t, runs.CreateRun(ctx, other))
+	for _, entry := range []struct {
+		runID, ordinal int64
+		outcome        model.ArchiveUnitState
+	}{
+		{run.RunID, 3, model.ArchiveUnitDryRun},
+		{run.RunID, 4, model.ArchiveUnitFailed},
+		{run.RunID, 5, model.ArchiveUnitSkipped},
+		{other.RunID, 1, model.ArchiveUnitFailed},
+	} {
+		unit := model.ArchiveRunUnit{
+			RunID: entry.runID, Ordinal: entry.ordinal, State: model.ArchiveUnitPending,
+			Candidate: model.ArchiveCandidate{Items: []model.ArchiveCandidateItem{{ID: 20}, {ID: 21}}},
+		}
+		storekit.Must(t, runs.CreateUnit(ctx, unit))
+		unit.State = entry.outcome
+		storekit.Must(t, runs.SettleUnit(ctx, unit))
+	}
+	processed, failed, err := runs.CountUnitOutcomes(ctx, run.RunID)
+	storekit.Must(t, err)
+	storekit.Same(t, "archived and dry-run units count once", int64(2), processed)
+	storekit.Same(t, "only this run's failed units count", int64(1), failed)
+	processed, failed, err = runs.CountUnitOutcomes(ctx, -1)
+	storekit.Must(t, err)
+	storekit.Same(t, "no matching rows yield zero processed", int64(0), processed)
+	storekit.Same(t, "no matching rows yield zero failures", int64(0), failed)
 }
 
 func testArchiveScheduleOwner(t *testing.T, s port.ArchiveRunPersistence) {

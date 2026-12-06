@@ -138,6 +138,16 @@ func (a archiveRuns) Units(
 	return out, next, nil
 }
 
+func (a archiveRuns) CountUnitOutcomes(ctx context.Context, id int64) (processed, failed int64, err error) {
+	const query = `SELECT COUNT(CASE WHEN state IN (?, ?) THEN 1 END),
+	                      COUNT(CASE WHEN state = ? THEN 1 END)
+	               FROM archive_run_units WHERE run_id = ?`
+	row := a.store.Q(ctx).QueryRowContext(ctx, a.store.Dialect().Rebind(query),
+		model.ArchiveUnitMoved, model.ArchiveUnitDryRun, model.ArchiveUnitFailed, id)
+	err = row.Scan(&processed, &failed)
+	return processed, failed, a.store.Wrap("count archive unit outcomes", err)
+}
+
 func (a archiveRuns) PutScheduleOwner(ctx context.Context, family model.ArchiveFamily, key string, owner model.ArchiveScheduleOwner) error {
 	data, err := dialect.ToJSON(owner)
 	if err != nil {

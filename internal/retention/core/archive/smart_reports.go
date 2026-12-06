@@ -15,6 +15,14 @@ type SmartRunSummary struct {
 	Run        model.ArchiveExecution
 	Policy     *model.ArchivePolicy
 	ObservedAt time.Time
+	Counts     *SmartRunCounts
+}
+
+// SmartRunCounts describes selected package versions and their durable outcomes.
+type SmartRunCounts struct {
+	Total     int64
+	Processed int64
+	Failed    int64
 }
 
 // SmartReportPage contains a bounded page of one terminal run's frozen outcomes.
@@ -28,9 +36,14 @@ type SmartReportPage struct {
 // SmartSummary reads only a smart archive execution under its original scope.
 func (s Runs) SmartSummary(ctx context.Context, id int64) (SmartRunSummary, error) {
 	var out SmartRunSummary
-	err := s.readSmartReport(ctx, id, func(_ context.Context, run model.ArchiveExecution, state model.ArchiveRunState) error {
+	err := s.readSmartReport(ctx, id, func(ctx context.Context, run model.ArchiveExecution, state model.ArchiveRunState) error {
 		out.Run, out.ObservedAt = run, s.now()
 		if state.RunID != 0 {
+			processed, failed, err := s.Store.ArchiveRuns().CountUnitOutcomes(ctx, run.ID)
+			if err != nil {
+				return fmt.Errorf("read smart archive summary counts: %w", err)
+			}
+			out.Counts = &SmartRunCounts{Total: state.UnitCount, Processed: processed, Failed: failed}
 			out.Policy = &state.Snapshot.Policy
 		}
 		// Scheduled work uses its enabling credential, but the scheduler
