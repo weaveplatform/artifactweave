@@ -87,6 +87,8 @@ type Options struct {
 	// of an hour. A scenario that checks garbage collection takes content
 	// sets it short.
 	GCGrace time.Duration
+	// ColdStorage enables a separate filesystem archive tier on each instance.
+	ColdStorage bool
 	// PeerProbeInterval is each instance's federation.peer_probe_interval,
 	// how often it reads its peers' status; zero keeps the default.
 	PeerProbeInterval time.Duration
@@ -166,6 +168,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			probe:         opts.PeerProbeInterval,
 			retention:     opts.Retention,
 			gcGrace:       opts.GCGrace,
+			coldStorage:   opts.ColdStorage,
 			distribution:  distributionOf(opts, i),
 			work:          filepath.Join(work, name),
 			done:          make(chan struct{}),
@@ -463,7 +466,8 @@ type Instance struct {
 	probe     time.Duration
 	retention time.Duration
 	// gcGrace is the configuration's gc.grace_period, left out when zero.
-	gcGrace time.Duration
+	gcGrace     time.Duration
+	coldStorage bool
 	// distribution is the configuration's distribution section, left out
 	// when empty (Options.Distribution, SetDistribution).
 	distribution map[string]any
@@ -685,6 +689,7 @@ type instanceConfig struct {
 	Remote       map[string]any    `yaml:"remote"`
 	Federation   map[string]string `yaml:"federation,omitempty"`
 	GC           map[string]string `yaml:"gc,omitempty"`
+	ColdBlob     map[string]string `yaml:"cold_blob,omitempty"`
 	Distribution map[string]any    `yaml:"distribution,omitempty"`
 }
 
@@ -749,6 +754,10 @@ func (in *Instance) writeConfig() error {
 	if in.gcGrace > 0 {
 		gc["grace_period"] = in.gcGrace.String()
 	}
+	var coldBlob map[string]string
+	if in.coldStorage {
+		coldBlob = map[string]string{"backend": "fs"}
+	}
 	data, err := yaml.Marshal(instanceConfig{
 		Listen: in.addr, BaseURL: in.URL, DataDir: in.DataDir,
 		MasterKey:    in.masterKey,
@@ -758,6 +767,7 @@ func (in *Instance) writeConfig() error {
 		Remote:       map[string]any{"allowed_private_origins": in.origins},
 		Federation:   federation,
 		GC:           gc,
+		ColdBlob:     coldBlob,
 		Distribution: in.distribution,
 	})
 	if err != nil {
