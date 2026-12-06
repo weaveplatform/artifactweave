@@ -1129,6 +1129,7 @@ paths:
     get:
       description: Returns the summary of one smart archiving run. Access uses the original run scope and current
         administration. Project administrators can read runs from the project lifetime they currently manage.
+        Restore summaries and restore runSummaryId correlation are deferred to P19a.
       operationId: viewSmartArchivingPolicyRunSummaryReport
       parameters:
       - description: Required query parameter. Identifier of the run.
@@ -1500,9 +1501,8 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/runsmartarchivingpolicy.md
   /api/archive/v2/restore/packages:
     post:
-      description: Copies the files of archived package versions from the cold tier back into the hot store and
-        recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators
-        manage every policy; project administrators manage the policies of their own projects.
+      description: Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes
+        copying archived package versions back into the hot store while keeping the cold copy.
       operationId: restoreArchivedPackages
       parameters:
       - description: Optional query parameter. Project whose policies are meant. Required for project administrators;
@@ -2200,8 +2200,8 @@ paths:
       x-pagination-next: none
   /api/retention/searchPackages:
     post:
-      description: Finds archived package versions by type, repository, name, version and archive time. Platform
-        administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+      description: Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes
+        discovery of archived package versions by type, repository, name, version and archive time.
       operationId: searchPackageArchives
       parameters:
       - description: Optional query parameter. Search only archives of this project.

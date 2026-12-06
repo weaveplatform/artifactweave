@@ -132,7 +132,7 @@ artifactweave has three configuration layers (decision
 | `blob.mirror.write_quorum` | | `ARTIFACTWEAVE_BLOB_MIRROR_WRITE_QUORUM` | redundancy minus 1, at least 1 | Copies stored before an upload succeeds (Artifactory's `lenientLimit`); missing copies are repaired in the background. The server refuses to start unless 1 ≤ quorum ≤ redundancy ≤ members and at least quorum members are write-enabled |
 | `blob.mirror.zone` | | `ARTIFACTWEAVE_BLOB_MIRROR_ZONE` | | This instance's zone: reads and writes prefer stores in it |
 | `blob.mirror.member_timeout` | | `ARTIFACTWEAVE_BLOB_MIRROR_MEMBER_TIMEOUT` | `30s` | How long a store may finish after the quorum before its copy is left to repair |
-| `cold_blob.*` | | `ARTIFACTWEAVE_COLD_BLOB_*` | unset | Storage for the archive tier (decision [0024](../research/decisions/0024-cold-storage-tier.md)). Uses the same backends and keys as `blob`, except CDN settings. Omit `cold_blob.backend` to leave the tier unset. An `fs` cold tier without `fs.root` uses `<data_dir>/cold-blobs`, and its named `fs` stores use `<data_dir>/cold-blob-stores/<name>` |
+| `cold_blob.*` | | `ARTIFACTWEAVE_COLD_BLOB_*` | unset | Storage for the archive tier (decision [0024](../research/decisions/0024-cold-storage-tier.md)). Uses the same backends and keys as `blob`, except CDN settings. Omit `cold_blob.backend` to leave the tier unset. An `fs` cold tier without `fs.root` uses `<data_dir>/cold-blobs`, and its named `fs` stores use `<data_dir>/cold-blob-stores/<name>`. See the [cold storage operator guide](cold-storage.md) for policy runs, search, restore and expiry |
 
 Use separate storage namespaces for the hot and cold tiers. For filesystem
 stores, use separate content directories, such as the default hot and cold
