@@ -6,6 +6,8 @@ Status: Proposed
 
 Implementation status (2026-10-21): **planned P17**. The decision below describes
 intended behavior; generated API stubs and storage models do not implement it.
+On 2026-12-06 RT-01 implemented the compiler that Compilation describes
+(`internal/workers/adapters/sandbox`); the API does not call it yet.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -25,11 +27,22 @@ TypeScript in-process, so the single static binary stays a single static binary.
 
 ## Decision
 
-**Compilation.** On create and update, the worker's `sourceCode` is transpiled by esbuild's
-Go API from TypeScript to JavaScript in a target that goja executes (async functions
-lowered to generators where goja requires it). `import` statements are rejected with 400,
-as in JFrog. Sources above 100,000 characters are rejected. The compiled program is cached
-by content hash; a compile error is returned on save, never at first execution.
+**Compilation.** On create and update, the worker's `sourceCode` (decoded first when it
+is sent as `base64:<encoded>`) is transpiled by esbuild's Go API from TypeScript to
+CommonJS JavaScript at ES2022, the level goja executes. goja runs async functions,
+generators and the other ES2022 features natively, so they are not lowered. Two features
+goja lacks are marked unsupported through esbuild's `Supported` option: async generators,
+which esbuild lowers to generators, and the regular expression `d` flag, which esbuild
+cannot lower and reports as a compile error (RT-01 established this by test). Any import is
+rejected with 400, as in JFrog: an `import` declaration including `import type`, an
+`export … from`, a dynamic `import()` and a `require(…)`; the word `import` in a string or
+comment is not. JFrog's `jf worker deploy` strips leading `import` lines before it sends
+the source, so an import that reaches the server comes from a client that did not. Sources
+above 100,000 characters (not bytes) are rejected. The compiled program is cached by the
+SHA-256 of its source; a compile error is returned on save, never at first execution. The
+supported and refused features are listed for authors in the
+[authoring guide](../../operations/workers.md#language-features), whose table a test
+checks against the feature fixtures that compile and run on goja.
 
 **Execution.** Each execution runs in a fresh goja runtime (programs are shared, runtimes
 are not), calls the default export with `(context, data)` and awaits its promise. The

@@ -1,6 +1,7 @@
 // Package model holds the workers module's entity values: worker
 // definitions with their event filters, the limits on a worker's source and
-// state, and the record of each execution.
+// state, compiled programs and their compile errors, and the record of each
+// execution.
 //
 // # Role
 //
@@ -16,8 +17,8 @@
 //
 //   - For WorkerFilter.Matches, an event's repository key, repository class
 //     and item path.
-//   - For ValidateWorkerSource and ValidateWorkerState, a worker's source
-//     code or its state entries.
+//   - For ValidateWorkerSource, a worker's source code and the source limit;
+//     for ValidateWorkerState, its state entries.
 //
 // # Outputs
 //
@@ -26,11 +27,16 @@
 //   - WorkerExecution and WorkerTrigger with its Trigger* constants.
 //   - The MaxWorker* limits, ValidateWorkerSource and ValidateWorkerState,
 //     and their sentinel ErrInvalidWorker.
+//   - Program, the compiled worker a port.Compiler returns; CompileError,
+//     CompileErrors and their sentinel ErrCompile.
 //
 // # Invariants
 //
-//   - The limits are JFrog's defaults (decision 0026). State limits count
-//     characters, not bytes.
+//   - The limits are JFrog's defaults (decision 0026). The source and state
+//     limits count characters, not bytes.
+//   - A source refused by ValidateWorkerSource matches both ErrInvalidWorker
+//     and ErrCompile, so a save refuses it as it refuses any compile error.
+//   - A Program's Hash is the lowercase hex SHA-256 of its source.
 //   - A BEFORE_* action runs synchronously before its operation and can
 //     refuse it.
 //   - A filter's include patterns, when there are any, must match and its
@@ -56,18 +62,25 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/957 (PLT-01,
 //     which found the import of the federation model).
 //   - https://github.com/weaveplatform/artifactweave/issues/1053
+//   - https://github.com/weaveplatform/artifactweave/issues/2246 (RT-01:
+//     Program, the compile errors and the character count).
 //
 // # Status
 //
 // Implemented P2: the worker values among the shared domain types (pull
-// request 3). Moved here in P9d, where the filter took its own matcher. The
-// behaviour that uses them arrives with P17.
+// request 3). Moved here in P9d, where the filter took its own matcher. P17
+// (RT-01) added Program and the compile errors, and made the source limit
+// count characters and take the configured limit. The rest of the behaviour
+// that uses them arrives with P17.
 //
 // # Testing
 //
 //   - worker_test.go: TestUnitWorkers (Before, filter matching by
-//     repository key, class and exclude pattern, Blocked, and the source
-//     and state limits failing with ErrInvalidWorker).
+//     repository key, class and exclude pattern, Blocked, and the state
+//     limits failing with ErrInvalidWorker).
+//   - TestUnitValidateWorkerSourceCountsCharacters (100,000 two-byte
+//     characters pass, 100,001 and the empty source fail, the limit is a
+//     parameter) and TestUnitCompileErrors.
 //
 // The metadata store's Workers, WorkerState, WorkerSecrets and
 // WorkerExecutions contract subtests store and read these values on its

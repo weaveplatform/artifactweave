@@ -50,14 +50,6 @@ func TestUnitWorkers(t *testing.T) {
 	if !w.Blocked(t0.Add(-time.Second)) || w.Blocked(t0) {
 		t.Error("Blocked")
 	}
-	if err := model.ValidateWorkerSource("export default async () => ({status: 1})"); err != nil {
-		t.Error(err)
-	}
-	for _, src := range []string{"", strings.Repeat("x", model.MaxWorkerSource+1)} {
-		if err := model.ValidateWorkerSource(src); !errors.Is(err, model.ErrInvalidWorker) {
-			t.Errorf("len %d: %v", len(src), err)
-		}
-	}
 	if err := model.ValidateWorkerState(
 		map[string]string{"k": strings.Repeat("é", model.MaxWorkerStateValue)},
 	); err != nil {
@@ -76,5 +68,48 @@ func TestUnitWorkers(t *testing.T) {
 		if err := model.ValidateWorkerState(bad); !errors.Is(err, model.ErrInvalidWorker) {
 			t.Errorf("%d items: %v", len(bad), err)
 		}
+	}
+}
+
+func TestUnitValidateWorkerSourceCountsCharacters(t *testing.T) {
+	// "é" is two bytes in UTF-8, so a byte count would refuse the first source.
+	ok := []string{
+		strings.Repeat("é", model.MaxWorkerSource),
+		"export default async () => ({status: 1})",
+	}
+	for _, src := range ok {
+		if err := model.ValidateWorkerSource(src, model.MaxWorkerSource); err != nil {
+			t.Errorf("%d characters: %v", len([]rune(src)), err)
+		}
+	}
+	for _, src := range []string{"", strings.Repeat("é", model.MaxWorkerSource+1)} {
+		err := model.ValidateWorkerSource(src, model.MaxWorkerSource)
+		var list model.CompileErrors
+		if !errors.Is(err, model.ErrInvalidWorker) || !errors.Is(err, model.ErrCompile) ||
+			!errors.As(err, &list) {
+			t.Fatalf("%d characters: %v", len([]rune(src)), err)
+		}
+		if want := "source must be 1 to 100000 characters"; len(list) != 1 ||
+			list[0].Message != want {
+			t.Errorf("%d characters: %v, want %q", len([]rune(src)), list, want)
+		}
+	}
+	if err := model.ValidateWorkerSource("abc", 2); err == nil ||
+		err.Error() != "invalid worker: source must be 1 to 2 characters" {
+		t.Errorf("configured limit: %v", err)
+	}
+}
+
+func TestUnitCompileErrors(t *testing.T) {
+	list := model.CompileErrors{
+		{Line: 2, Column: 5, Message: `Unexpected ";"`},
+		{Message: "worker code must export a default function"},
+	}
+	want := `2:5: Unexpected ";"; worker code must export a default function`
+	if got := list.Error(); got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
+	}
+	if !errors.Is(list, model.ErrCompile) || errors.Is(list, model.ErrInvalidWorker) {
+		t.Error("CompileErrors matches ErrCompile only")
 	}
 }
