@@ -180,7 +180,12 @@ lane recorded ten passes and zero skips. The pinned Terraform provider
 lifecycle ran on the same revision.
 [Linux package job](https://github.com/weaveplatform/artifactweave/actions/runs/47668745118/job/146143310815) · [Windows SQLite job](https://github.com/weaveplatform/artifactweave/actions/runs/47668745118/job/146143310800) · [Terraform provider job](https://github.com/weaveplatform/artifactweave/actions/runs/47668745118/job/146143310762).
 
-The local `make gate` result on the same revision is pending.
+The literal local `make gate` passed on the same merged revision with Go
+1.27.4 on Darwin arm64, `GOWORK=off` and a private Go build cache. It exited
+zero after vet, blocking lint, unit and fuzz-seed tests, Go acceptance,
+coverage, vulnerability scanning and cross-compilation for all six release
+targets. Local coverage passed at 95.0% aggregate (131,435 of 138,336
+statements) and met the 90% threshold in every scoped package.
 
 ## Follow-up ownership
 
