@@ -25,3 +25,6 @@ internal/artifacts/ecosystem/nix/testdata/cache/nix-cache-info text eol=lf
 *.txtar text eol=lf
 # JDOM raw POM output uses CRLF, which is part of the checksum fixture.
 internal/artifacts/ecosystem/maven/testdata/pom-cleanup/*.expected.xml -text whitespace=-blank-at-eol,cr-at-eol
+# Worker feature fixtures carry their expected value in a header line the
+# feature-matrix test parses; a CRLF checkout would end that value in \r.
+internal/workers/adapters/sandbox/testdata/features/*.ts text eol=lf

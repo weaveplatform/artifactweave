@@ -312,7 +312,9 @@ func TestUnitTranspileFeatureMatrix(t *testing.T) {
 var guideRow = regexp.MustCompile("(?m)^\\| (.+?) \\| (Supported|Refused at save)[^|]* \\| `([a-z0-9-]+\\.ts)` \\|$")
 
 func TestUnitAuthoringGuideMatchesFeatureMatrix(t *testing.T) {
-	guide := string(repopath.Read(t, "docs/operations/workers.md"))
+	// A Windows checkout gives the guide CRLF line endings, which the
+	// row pattern's line-end anchor would not match.
+	guide := strings.ReplaceAll(string(repopath.Read(t, "docs/operations/workers.md")), "\r\n", "\n")
 	rows := map[string][]string{}
 	for _, m := range guideRow.FindAllStringSubmatch(guide, -1) {
 		rows[m[3]] = m[1:3]
