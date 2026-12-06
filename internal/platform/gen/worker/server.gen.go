@@ -40,6 +40,183 @@ func (e ActionMetadataFilterType) Valid() bool {
 	}
 }
 
+// Defines values for WorkerActionRefApplication.
+const (
+	WorkerActionRefApplicationAccess      WorkerActionRefApplication = "access"
+	WorkerActionRefApplicationArtifactory WorkerActionRefApplication = "artifactory"
+	WorkerActionRefApplicationRuntime     WorkerActionRefApplication = "runtime"
+	WorkerActionRefApplicationWorker      WorkerActionRefApplication = "worker"
+)
+
+// Valid indicates whether the value is a known member of the WorkerActionRefApplication enum.
+func (e WorkerActionRefApplication) Valid() bool {
+	switch e {
+	case WorkerActionRefApplicationAccess:
+		return true
+	case WorkerActionRefApplicationArtifactory:
+		return true
+	case WorkerActionRefApplicationRuntime:
+		return true
+	case WorkerActionRefApplicationWorker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkerActionRefName.
+const (
+	WorkerActionRefNameAFTERBUILDINFOSAVE              WorkerActionRefName = "AFTER_BUILD_INFO_SAVE"
+	WorkerActionRefNameAFTERCOPY                       WorkerActionRefName = "AFTER_COPY"
+	WorkerActionRefNameAFTERCREATE                     WorkerActionRefName = "AFTER_CREATE"
+	WorkerActionRefNameAFTERDELETE                     WorkerActionRefName = "AFTER_DELETE"
+	WorkerActionRefNameAFTERDOWNLOAD                   WorkerActionRefName = "AFTER_DOWNLOAD"
+	WorkerActionRefNameAFTERDOWNLOADERROR              WorkerActionRefName = "AFTER_DOWNLOAD_ERROR"
+	WorkerActionRefNameAFTERMOVE                       WorkerActionRefName = "AFTER_MOVE"
+	WorkerActionRefNameAFTERPROPERTYCREATE             WorkerActionRefName = "AFTER_PROPERTY_CREATE"
+	WorkerActionRefNameAFTERPROPERTYDELETE             WorkerActionRefName = "AFTER_PROPERTY_DELETE"
+	WorkerActionRefNameAFTERREMOTEDOWNLOAD             WorkerActionRefName = "AFTER_REMOTE_DOWNLOAD"
+	WorkerActionRefNameAFTERREPOCREATE                 WorkerActionRefName = "AFTER_REPO_CREATE"
+	WorkerActionRefNameAFTERREPODELETE                 WorkerActionRefName = "AFTER_REPO_DELETE"
+	WorkerActionRefNameAFTERREPOUPDATE                 WorkerActionRefName = "AFTER_REPO_UPDATE"
+	WorkerActionRefNameAFTERSAVE                       WorkerActionRefName = "AFTER_SAVE"
+	WorkerActionRefNameAFTERWORKLOADSTATECHANGE        WorkerActionRefName = "AFTER_WORKLOAD_STATE_CHANGE"
+	WorkerActionRefNameAFTERWORKLOADSTATECHANGEREQUEST WorkerActionRefName = "AFTER_WORKLOAD_STATE_CHANGE_REQUEST"
+	WorkerActionRefNameALTALLRESPONSES                 WorkerActionRefName = "ALT_ALL_RESPONSES"
+	WorkerActionRefNameALTREMOTECONTENT                WorkerActionRefName = "ALT_REMOTE_CONTENT"
+	WorkerActionRefNameALTREMOTEPATH                   WorkerActionRefName = "ALT_REMOTE_PATH"
+	WorkerActionRefNameALTRESPONSE                     WorkerActionRefName = "ALT_RESPONSE"
+	WorkerActionRefNameBEFOREBUILDINFOSAVE             WorkerActionRefName = "BEFORE_BUILD_INFO_SAVE"
+	WorkerActionRefNameBEFORECOPY                      WorkerActionRefName = "BEFORE_COPY"
+	WorkerActionRefNameBEFORECREATE                    WorkerActionRefName = "BEFORE_CREATE"
+	WorkerActionRefNameBEFORECREATETOKEN               WorkerActionRefName = "BEFORE_CREATE_TOKEN"
+	WorkerActionRefNameBEFOREDELETE                    WorkerActionRefName = "BEFORE_DELETE"
+	WorkerActionRefNameBEFOREDELETEREPLICATION         WorkerActionRefName = "BEFORE_DELETE_REPLICATION"
+	WorkerActionRefNameBEFOREDIRECTORYREPLICATION      WorkerActionRefName = "BEFORE_DIRECTORY_REPLICATION"
+	WorkerActionRefNameBEFOREDOWNLOAD                  WorkerActionRefName = "BEFORE_DOWNLOAD"
+	WorkerActionRefNameBEFOREDOWNLOADREQUEST           WorkerActionRefName = "BEFORE_DOWNLOAD_REQUEST"
+	WorkerActionRefNameBEFOREFILEREPLICATION           WorkerActionRefName = "BEFORE_FILE_REPLICATION"
+	WorkerActionRefNameBEFOREMOVE                      WorkerActionRefName = "BEFORE_MOVE"
+	WorkerActionRefNameBEFOREPROPERTYCREATE            WorkerActionRefName = "BEFORE_PROPERTY_CREATE"
+	WorkerActionRefNameBEFOREPROPERTYDELETE            WorkerActionRefName = "BEFORE_PROPERTY_DELETE"
+	WorkerActionRefNameBEFOREPROPERTYREPLICATION       WorkerActionRefName = "BEFORE_PROPERTY_REPLICATION"
+	WorkerActionRefNameBEFOREREMOTEDOWNLOAD            WorkerActionRefName = "BEFORE_REMOTE_DOWNLOAD"
+	WorkerActionRefNameBEFOREREMOTEINFO                WorkerActionRefName = "BEFORE_REMOTE_INFO"
+	WorkerActionRefNameBEFOREREMOTEINFOREQUEST         WorkerActionRefName = "BEFORE_REMOTE_INFO_REQUEST"
+	WorkerActionRefNameBEFOREREPOCREATE                WorkerActionRefName = "BEFORE_REPO_CREATE"
+	WorkerActionRefNameBEFOREREPODELETE                WorkerActionRefName = "BEFORE_REPO_DELETE"
+	WorkerActionRefNameBEFOREREPOUPDATE                WorkerActionRefName = "BEFORE_REPO_UPDATE"
+	WorkerActionRefNameBEFOREREVOKETOKEN               WorkerActionRefName = "BEFORE_REVOKE_TOKEN"
+	WorkerActionRefNameBEFORESTATISTICSREPLICATION     WorkerActionRefName = "BEFORE_STATISTICS_REPLICATION"
+	WorkerActionRefNameBEFORETOKENEXPIRY               WorkerActionRefName = "BEFORE_TOKEN_EXPIRY"
+	WorkerActionRefNameBEFOREUPLOAD                    WorkerActionRefName = "BEFORE_UPLOAD"
+	WorkerActionRefNameBEFOREUPLOADREQUEST             WorkerActionRefName = "BEFORE_UPLOAD_REQUEST"
+	WorkerActionRefNameGENERICEVENT                    WorkerActionRefName = "GENERIC_EVENT"
+	WorkerActionRefNameSCHEDULEDEVENT                  WorkerActionRefName = "SCHEDULED_EVENT"
+)
+
+// Valid indicates whether the value is a known member of the WorkerActionRefName enum.
+func (e WorkerActionRefName) Valid() bool {
+	switch e {
+	case WorkerActionRefNameAFTERBUILDINFOSAVE:
+		return true
+	case WorkerActionRefNameAFTERCOPY:
+		return true
+	case WorkerActionRefNameAFTERCREATE:
+		return true
+	case WorkerActionRefNameAFTERDELETE:
+		return true
+	case WorkerActionRefNameAFTERDOWNLOAD:
+		return true
+	case WorkerActionRefNameAFTERDOWNLOADERROR:
+		return true
+	case WorkerActionRefNameAFTERMOVE:
+		return true
+	case WorkerActionRefNameAFTERPROPERTYCREATE:
+		return true
+	case WorkerActionRefNameAFTERPROPERTYDELETE:
+		return true
+	case WorkerActionRefNameAFTERREMOTEDOWNLOAD:
+		return true
+	case WorkerActionRefNameAFTERREPOCREATE:
+		return true
+	case WorkerActionRefNameAFTERREPODELETE:
+		return true
+	case WorkerActionRefNameAFTERREPOUPDATE:
+		return true
+	case WorkerActionRefNameAFTERSAVE:
+		return true
+	case WorkerActionRefNameAFTERWORKLOADSTATECHANGE:
+		return true
+	case WorkerActionRefNameAFTERWORKLOADSTATECHANGEREQUEST:
+		return true
+	case WorkerActionRefNameALTALLRESPONSES:
+		return true
+	case WorkerActionRefNameALTREMOTECONTENT:
+		return true
+	case WorkerActionRefNameALTREMOTEPATH:
+		return true
+	case WorkerActionRefNameALTRESPONSE:
+		return true
+	case WorkerActionRefNameBEFOREBUILDINFOSAVE:
+		return true
+	case WorkerActionRefNameBEFORECOPY:
+		return true
+	case WorkerActionRefNameBEFORECREATE:
+		return true
+	case WorkerActionRefNameBEFORECREATETOKEN:
+		return true
+	case WorkerActionRefNameBEFOREDELETE:
+		return true
+	case WorkerActionRefNameBEFOREDELETEREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREDIRECTORYREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREDOWNLOAD:
+		return true
+	case WorkerActionRefNameBEFOREDOWNLOADREQUEST:
+		return true
+	case WorkerActionRefNameBEFOREFILEREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREMOVE:
+		return true
+	case WorkerActionRefNameBEFOREPROPERTYCREATE:
+		return true
+	case WorkerActionRefNameBEFOREPROPERTYDELETE:
+		return true
+	case WorkerActionRefNameBEFOREPROPERTYREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREREMOTEDOWNLOAD:
+		return true
+	case WorkerActionRefNameBEFOREREMOTEINFO:
+		return true
+	case WorkerActionRefNameBEFOREREMOTEINFOREQUEST:
+		return true
+	case WorkerActionRefNameBEFOREREPOCREATE:
+		return true
+	case WorkerActionRefNameBEFOREREPODELETE:
+		return true
+	case WorkerActionRefNameBEFOREREPOUPDATE:
+		return true
+	case WorkerActionRefNameBEFOREREVOKETOKEN:
+		return true
+	case WorkerActionRefNameBEFORESTATISTICSREPLICATION:
+		return true
+	case WorkerActionRefNameBEFORETOKENEXPIRY:
+		return true
+	case WorkerActionRefNameBEFOREUPLOAD:
+		return true
+	case WorkerActionRefNameBEFOREUPLOADREQUEST:
+		return true
+	case WorkerActionRefNameGENERICEVENT:
+		return true
+	case WorkerActionRefNameSCHEDULEDEVENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkerCreateRequestAction.
 const (
 	WorkerCreateRequestActionAFTERBUILDINFOSAVE              WorkerCreateRequestAction = "AFTER_BUILD_INFO_SAVE"
@@ -441,7 +618,7 @@ type ActionMetadata struct {
 	// FilterType Optional within this object. Which filterCriteria member applies: FILTER_REPO for artifactFilterCriteria, SCHEDULE for schedule. Absent for actions that take no filter.
 	FilterType *ActionMetadataFilterType `json:"filterType,omitempty"`
 
-	// MandatoryFilter Optional within this object. When true the action requires the filterCriteria member named by filterType; when absent or false the action rejects a filter.
+	// MandatoryFilter Optional within this object. When true the action requires the filterCriteria member named by filterType. When false and filterType is present, a filter is accepted but not required. An action without filterType rejects a filter.
 	MandatoryFilter *bool `json:"mandatoryFilter,omitempty"`
 
 	// Module Optional within this object. Event module within its application; empty for an event without a separate module.
@@ -481,7 +658,7 @@ type ErrorResponse struct {
 	} `json:"errors"`
 }
 
-// Worker A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Worker A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 type Worker struct {
 	// Action Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400.
 	Action *string `json:"action,omitempty"`
@@ -520,7 +697,22 @@ type Worker struct {
 	SourceCode *string `json:"sourceCode,omitempty"`
 }
 
-// WorkerCreateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// WorkerActionRef An action named with the application that raises it, as GET /api/v2/actions lists it in ActionMetadata.action.
+type WorkerActionRef struct {
+	// Application Required within this object. The application that raises the action.
+	Application WorkerActionRefApplication `json:"application"`
+
+	// Name Required within this object. The action name, one of the values action accepts on the v1 create. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
+	Name WorkerActionRefName `json:"name"`
+}
+
+// WorkerActionRefApplication Required within this object. The application that raises the action.
+type WorkerActionRefApplication string
+
+// WorkerActionRefName Required within this object. The action name, one of the values action accepts on the v1 create. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
+type WorkerActionRefName string
+
+// WorkerCreateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 type WorkerCreateRequest struct {
 	// Action Required within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 	Action WorkerCreateRequestAction `json:"action"`
@@ -558,6 +750,42 @@ type WorkerCreateRequest struct {
 
 // WorkerCreateRequestAction Required within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 type WorkerCreateRequestAction string
+
+// WorkerCreateRequestV2 A worker definition in the form the v2 save operations take: the v1 definition with action as {application, name} and an optional version. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine under the limits the v1 definition lists.
+type WorkerCreateRequestV2 struct {
+	// Action Required within this object. The event that runs the worker, named with the application that raises it. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400.
+	Action WorkerActionRef `json:"action"`
+
+	// Debug Optional within this object. When true every run is recorded in the execution history; when false, the default, only failed runs are.
+	Debug *bool `json:"debug,omitempty"`
+
+	// Description Optional within this object. Free text shown with the worker; empty for none.
+	Description *string `json:"description,omitempty"`
+
+	// Enabled Required within this object. Whether the worker runs when its event occurs.
+	Enabled bool `json:"enabled"`
+
+	// FilterCriteria Optional within this object. Which events trigger the worker. Required for actions whose metadata has mandatoryFilter true; may be omitted for the others.
+	FilterCriteria *WorkerFilterCriteria `json:"filterCriteria,omitempty"`
+
+	// Key Required within this object. Identifier of the worker, unique on the instance.
+	Key string `json:"key"`
+
+	// ProjectKey Optional within this object. Project that owns the worker; empty for a platform-level worker.
+	ProjectKey *string `json:"projectKey,omitempty"`
+
+	// Properties Optional within this object. Clear-text settings for the worker, merged by key on update; omitted when the worker has none.
+	Properties *[]WorkerProperty `json:"properties,omitempty"`
+
+	// Secrets Optional within this object. Secrets for the worker. On update, entries are merged by key; markedForRemoval deletes one. Omitted or null leaves the stored secrets unchanged. Values are never returned.
+	Secrets *[]WorkerSecret `json:"secrets,omitempty"`
+
+	// SourceCode Required within this object. The worker script, TypeScript or JavaScript, as plain text or as base64:<encoded source>. A script that does not transpile is rejected with 400 and the compiler message.
+	SourceCode string `json:"sourceCode"`
+
+	// Version Optional within this object. The version this save records; omitted, or with every member empty, for an unversioned save.
+	Version *WorkerVersion `json:"version,omitempty"`
+}
 
 // WorkerExecutionHistoryEntry One recorded run.
 type WorkerExecutionHistoryEntry struct {
@@ -656,6 +884,45 @@ type WorkerFilterCriteria struct {
 	} `json:"schedule,omitempty"`
 }
 
+// WorkerList The workers, wrapped in an object: {"workers": [...]}. This object form is the one `jf worker list` decodes; a bare array is not served.
+type WorkerList struct {
+	// Workers Required within this object. The workers, ordered by key; empty when none matches.
+	Workers []Worker `json:"workers"`
+}
+
+// WorkerOptions Server settings a client reads before saving a worker. The version bounds apply to the version object of the v2 save operations.
+type WorkerOptions struct {
+	// Edition Required within this object. Size limits of this server.
+	Edition struct {
+		// MaxCodeChars Required within this object. Most characters a worker's sourceCode may hold.
+		MaxCodeChars int `json:"maxCodeChars"`
+
+		// MaxVersionCommitShaChars Required within this object. Most characters version.commitSha may hold.
+		MaxVersionCommitShaChars int `json:"maxVersionCommitShaChars"`
+
+		// MaxVersionDescriptionChars Required within this object. Most characters version.description may hold.
+		MaxVersionDescriptionChars int `json:"maxVersionDescriptionChars"`
+
+		// MaxVersionNumberChars Required within this object. Most characters version.versionNumber may hold.
+		MaxVersionNumberChars int `json:"maxVersionNumberChars"`
+	} `json:"edition"`
+
+	// IsFeedbackEnabled Required within this object. Whether the server collects feedback on workers.
+	IsFeedbackEnabled bool `json:"isFeedbackEnabled"`
+
+	// IsHistoryEnabled Required within this object. Whether runs are recorded in the execution history.
+	IsHistoryEnabled bool `json:"isHistoryEnabled"`
+
+	// IsTutorialAvailable Required within this object. Whether the server offers a worker tutorial.
+	IsTutorialAvailable bool `json:"isTutorialAvailable"`
+
+	// MinArtifactoryVersionForProjectSupport Required within this object. Lowest server version, as major.minor.patch, from which workers can belong to a project. Clients compare it with the version the server reports.
+	MinArtifactoryVersionForProjectSupport string `json:"minArtifactoryVersionForProjectSupport"`
+
+	// ShouldEncodeSourceCodeInBase64 Optional within this object. When true clients send sourceCode as base64:<encoded source>; when false they send plain text unless asked otherwise. Absent when the server does not accept the base64 form.
+	ShouldEncodeSourceCodeInBase64 *bool `json:"shouldEncodeSourceCodeInBase64,omitempty"`
+}
+
 // WorkerProperty A named clear-text setting available to the worker. Unlike secrets, values are stored and returned as given.
 type WorkerProperty struct {
 	// Key Required within this object. Property name, unique within the worker.
@@ -710,10 +977,28 @@ type WorkerTestRequest struct {
 	StagedSecrets *[]WorkerSecret `json:"stagedSecrets,omitempty"`
 }
 
+// WorkerTestRequestV2 A test run of a script in the context of a saved worker, with the action named with its application. Staged secrets and properties overlay the saved worker's.
+type WorkerTestRequestV2 struct {
+	// Action Required within this object. The action whose input and result types apply.
+	Action WorkerActionRef `json:"action"`
+
+	// Code Required within this object. The script to run, TypeScript or JavaScript, plain or base64:<encoded>. Import statements are not allowed.
+	Code string `json:"code"`
+
+	// Data Required within this object. The input handed to the script as its data argument, in the action's request shape (GET /api/v2/actions gives a sample).
+	Data map[string]interface{} `json:"data"`
+
+	// StagedProperties Optional within this object. Properties for this run only, merged over the saved worker's by key.
+	StagedProperties *[]WorkerProperty `json:"stagedProperties,omitempty"`
+
+	// StagedSecrets Optional within this object. Secrets for this run only, merged over the saved worker's by key.
+	StagedSecrets *[]WorkerSecret `json:"stagedSecrets,omitempty"`
+}
+
 // WorkerTestResult Test run outcome keyed by the action name in lower camel case, for example {"genericEvent": {"data": ..., "executionStatus": "STATUS_SUCCESS"}} for GENERIC_EVENT or beforeDownload for BEFORE_DOWNLOAD.
 type WorkerTestResult map[string]WorkerExecutionResult
 
-// WorkerUpdateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// WorkerUpdateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 type WorkerUpdateRequest struct {
 	// Action Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 	Action *WorkerUpdateRequestAction `json:"action,omitempty"`
@@ -752,6 +1037,54 @@ type WorkerUpdateRequest struct {
 // WorkerUpdateRequestAction Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 type WorkerUpdateRequestAction string
 
+// WorkerUpdateRequestV2 A worker definition in the form the v2 save operations take: the v1 definition with action as {application, name} and an optional version. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine under the limits the v1 definition lists.
+type WorkerUpdateRequestV2 struct {
+	// Action Optional within this object. The event that runs the worker, named with the application that raises it. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400.
+	Action *WorkerActionRef `json:"action,omitempty"`
+
+	// Debug Optional within this object. When true every run is recorded in the execution history; when false, the default, only failed runs are.
+	Debug *bool `json:"debug,omitempty"`
+
+	// Description Optional within this object. Free text shown with the worker; empty for none.
+	Description *string `json:"description,omitempty"`
+
+	// Enabled Optional within this object. Whether the worker runs when its event occurs.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// FilterCriteria Optional within this object. Which events trigger the worker. Required for actions whose metadata has mandatoryFilter true; may be omitted for the others.
+	FilterCriteria *WorkerFilterCriteria `json:"filterCriteria,omitempty"`
+
+	// Key Required within this object. Identifier of the worker to update; it cannot be changed.
+	Key string `json:"key"`
+
+	// ProjectKey Optional within this object. Project that owns the worker; empty for a platform-level worker.
+	ProjectKey *string `json:"projectKey,omitempty"`
+
+	// Properties Optional within this object. Clear-text settings for the worker, merged by key on update; omitted when the worker has none.
+	Properties *[]WorkerProperty `json:"properties,omitempty"`
+
+	// Secrets Optional within this object. Secrets for the worker. On update, entries are merged by key; markedForRemoval deletes one. Omitted or null leaves the stored secrets unchanged. Values are never returned.
+	Secrets *[]WorkerSecret `json:"secrets,omitempty"`
+
+	// SourceCode Optional within this object. The worker script, TypeScript or JavaScript, as plain text or as base64:<encoded source>. A script that does not transpile is rejected with 400 and the compiler message.
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// Version Optional within this object. The version this save records; omitted, or with every member empty, for an unversioned save.
+	Version *WorkerVersion `json:"version,omitempty"`
+}
+
+// WorkerVersion The version a save records. Each member is free text bounded by the matching edition limit of GET /api/v1/options; an empty member records nothing.
+type WorkerVersion struct {
+	// CommitSha Optional within this object. Source-control commit the worker was built from, at most 128 characters.
+	CommitSha *string `json:"commitSha,omitempty"`
+
+	// Description Optional within this object. What changed in this version, at most 256 characters.
+	Description *string `json:"description,omitempty"`
+
+	// VersionNumber Optional within this object. Version label, such as 1.2.3, at most 64 characters.
+	VersionNumber *string `json:"versionNumber,omitempty"`
+}
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -772,6 +1105,12 @@ type WorkerNotFound = ErrorResponse
 
 // WorkerUnauthorized The error envelope for /worker. For a run stopped by a limit, code carries the errorCode and message the matching errorMessage.
 type WorkerUnauthorized = ErrorResponse
+
+// ExecuteHttpTriggeredWorkerParams defines parameters for ExecuteHttpTriggeredWorker.
+type ExecuteHttpTriggeredWorkerParams struct {
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
 
 // GetWorkerExecutionHistoryParams defines parameters for GetWorkerExecutionHistory.
 type GetWorkerExecutionHistoryParams struct {
@@ -794,9 +1133,15 @@ type GetWorkerExecutionHistoryParams struct {
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
+// GetWorkerOptionsParams defines parameters for GetWorkerOptions.
+type GetWorkerOptionsParams struct {
+	// ProjectKey Optional query parameter. Project to act for. Required for project administrators.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
 // RerunWorkerJSONBody defines parameters for RerunWorker.
 type RerunWorkerJSONBody struct {
-	// HistoryEntryId Required within this object. id of the history entry whose input is replayed.
+	// HistoryEntryId Required within this object. The traceId of the execution-history entry whose input is replayed.
 	HistoryEntryId string `json:"historyEntryId"`
 }
 
@@ -822,6 +1167,18 @@ type ExecuteWorkerTestGenericParams struct {
 type ExecuteWorkerTestParams struct {
 	// Debug Optional query parameter. When true the run's log lines are kept with the result. Defaults to false.
 	Debug *bool `form:"debug,omitempty" json:"debug,omitempty"`
+
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// GetWorkersParams defines parameters for GetWorkers.
+type GetWorkersParams struct {
+	// Action Optional query parameter. One action name, such as BEFORE_DOWNLOAD; only workers bound to that action are listed. Omitted lists workers of every action.
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+
+	// ProjectKey Optional query parameter. Project whose workers are listed. Required for project administrators; omitted lists the platform-level workers.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
 // CreateWorkerParams defines parameters for CreateWorker.
@@ -830,8 +1187,35 @@ type CreateWorkerParams struct {
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
+// DeleteWorkerParams defines parameters for DeleteWorker.
+type DeleteWorkerParams struct {
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// GetWorkerParams defines parameters for GetWorker.
+type GetWorkerParams struct {
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
 // GetWorkerActionsMetadataParams defines parameters for GetWorkerActionsMetadata.
 type GetWorkerActionsMetadataParams struct {
+	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// ExecuteWorkerTestV2Params defines parameters for ExecuteWorkerTestV2.
+type ExecuteWorkerTestV2Params struct {
+	// Debug Optional query parameter. When true the run's log lines are kept with the result. Defaults to false.
+	Debug *bool `form:"debug,omitempty" json:"debug,omitempty"`
+
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// CreateWorkerV2Params defines parameters for CreateWorkerV2.
+type CreateWorkerV2Params struct {
 	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
@@ -853,6 +1237,15 @@ type CreateWorkerJSONRequestBody = WorkerCreateRequest
 
 // UpdateWorkerJSONRequestBody defines body for UpdateWorker for application/json ContentType.
 type UpdateWorkerJSONRequestBody = WorkerUpdateRequest
+
+// ExecuteWorkerTestV2JSONRequestBody defines body for ExecuteWorkerTestV2 for application/json ContentType.
+type ExecuteWorkerTestV2JSONRequestBody = WorkerTestRequestV2
+
+// CreateWorkerV2JSONRequestBody defines body for CreateWorkerV2 for application/json ContentType.
+type CreateWorkerV2JSONRequestBody = WorkerCreateRequestV2
+
+// UpdateWorkerV2JSONRequestBody defines body for UpdateWorkerV2 for application/json ContentType.
+type UpdateWorkerV2JSONRequestBody = WorkerUpdateRequestV2
 
 // Getter for additional properties for WorkerExecutionResult. Returns the specified
 // element and whether it was found
@@ -974,10 +1367,13 @@ type ServerInterface interface {
 	GetWorkerActions(w http.ResponseWriter, r *http.Request)
 	// ExecuteHttpTriggeredWorker Execute a worker
 	// (POST /api/v1/execute/{workerKey})
-	ExecuteHttpTriggeredWorker(w http.ResponseWriter, r *http.Request, workerKey string)
+	ExecuteHttpTriggeredWorker(w http.ResponseWriter, r *http.Request, workerKey string, params ExecuteHttpTriggeredWorkerParams)
 	// GetWorkerExecutionHistory List recorded executions
 	// (GET /api/v1/execution_history)
 	GetWorkerExecutionHistory(w http.ResponseWriter, r *http.Request, params GetWorkerExecutionHistoryParams)
+	// GetWorkerOptions Get the worker settings
+	// (GET /api/v1/options)
+	GetWorkerOptions(w http.ResponseWriter, r *http.Request, params GetWorkerOptionsParams)
 	// RerunWorker Rerun a recorded execution
 	// (POST /api/v1/rerun/{workerKey})
 	RerunWorker(w http.ResponseWriter, r *http.Request, workerKey string, params RerunWorkerParams)
@@ -998,7 +1394,7 @@ type ServerInterface interface {
 	ExecuteWorkerTest(w http.ResponseWriter, r *http.Request, workerKey string, params ExecuteWorkerTestParams)
 	// GetWorkers List workers
 	// (GET /api/v1/workers)
-	GetWorkers(w http.ResponseWriter, r *http.Request)
+	GetWorkers(w http.ResponseWriter, r *http.Request, params GetWorkersParams)
 	// CreateWorker Create a worker
 	// (POST /api/v1/workers)
 	CreateWorker(w http.ResponseWriter, r *http.Request, params CreateWorkerParams)
@@ -1007,13 +1403,22 @@ type ServerInterface interface {
 	UpdateWorker(w http.ResponseWriter, r *http.Request)
 	// DeleteWorker Delete a worker
 	// (DELETE /api/v1/workers/{workerKey})
-	DeleteWorker(w http.ResponseWriter, r *http.Request, workerKey string)
+	DeleteWorker(w http.ResponseWriter, r *http.Request, workerKey string, params DeleteWorkerParams)
 	// GetWorker Get a worker
 	// (GET /api/v1/workers/{workerKey})
-	GetWorker(w http.ResponseWriter, r *http.Request, workerKey string)
+	GetWorker(w http.ResponseWriter, r *http.Request, workerKey string, params GetWorkerParams)
 	// GetWorkerActionsMetadata Describe the actions
 	// (GET /api/v2/actions)
 	GetWorkerActionsMetadata(w http.ResponseWriter, r *http.Request, params GetWorkerActionsMetadataParams)
+	// ExecuteWorkerTestV2 Test a saved worker (v2)
+	// (POST /api/v2/test/{workerKey})
+	ExecuteWorkerTestV2(w http.ResponseWriter, r *http.Request, workerKey string, params ExecuteWorkerTestV2Params)
+	// CreateWorkerV2 Create a worker (v2)
+	// (POST /api/v2/workers)
+	CreateWorkerV2(w http.ResponseWriter, r *http.Request, params CreateWorkerV2Params)
+	// UpdateWorkerV2 Update a worker (v2)
+	// (PUT /api/v2/workers)
+	UpdateWorkerV2(w http.ResponseWriter, r *http.Request)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -1028,13 +1433,19 @@ func (_ Unimplemented) GetWorkerActions(w http.ResponseWriter, r *http.Request) 
 
 // ExecuteHttpTriggeredWorker Execute a worker
 // (POST /api/v1/execute/{workerKey})
-func (_ Unimplemented) ExecuteHttpTriggeredWorker(w http.ResponseWriter, r *http.Request, workerKey string) {
+func (_ Unimplemented) ExecuteHttpTriggeredWorker(w http.ResponseWriter, r *http.Request, workerKey string, params ExecuteHttpTriggeredWorkerParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetWorkerExecutionHistory List recorded executions
 // (GET /api/v1/execution_history)
 func (_ Unimplemented) GetWorkerExecutionHistory(w http.ResponseWriter, r *http.Request, params GetWorkerExecutionHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWorkerOptions Get the worker settings
+// (GET /api/v1/options)
+func (_ Unimplemented) GetWorkerOptions(w http.ResponseWriter, r *http.Request, params GetWorkerOptionsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1076,7 +1487,7 @@ func (_ Unimplemented) ExecuteWorkerTest(w http.ResponseWriter, r *http.Request,
 
 // GetWorkers List workers
 // (GET /api/v1/workers)
-func (_ Unimplemented) GetWorkers(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) GetWorkers(w http.ResponseWriter, r *http.Request, params GetWorkersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1094,19 +1505,37 @@ func (_ Unimplemented) UpdateWorker(w http.ResponseWriter, r *http.Request) {
 
 // DeleteWorker Delete a worker
 // (DELETE /api/v1/workers/{workerKey})
-func (_ Unimplemented) DeleteWorker(w http.ResponseWriter, r *http.Request, workerKey string) {
+func (_ Unimplemented) DeleteWorker(w http.ResponseWriter, r *http.Request, workerKey string, params DeleteWorkerParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetWorker Get a worker
 // (GET /api/v1/workers/{workerKey})
-func (_ Unimplemented) GetWorker(w http.ResponseWriter, r *http.Request, workerKey string) {
+func (_ Unimplemented) GetWorker(w http.ResponseWriter, r *http.Request, workerKey string, params GetWorkerParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetWorkerActionsMetadata Describe the actions
 // (GET /api/v2/actions)
 func (_ Unimplemented) GetWorkerActionsMetadata(w http.ResponseWriter, r *http.Request, params GetWorkerActionsMetadataParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExecuteWorkerTestV2 Test a saved worker (v2)
+// (POST /api/v2/test/{workerKey})
+func (_ Unimplemented) ExecuteWorkerTestV2(w http.ResponseWriter, r *http.Request, workerKey string, params ExecuteWorkerTestV2Params) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateWorkerV2 Create a worker (v2)
+// (POST /api/v2/workers)
+func (_ Unimplemented) CreateWorkerV2(w http.ResponseWriter, r *http.Request, params CreateWorkerV2Params) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateWorkerV2 Update a worker (v2)
+// (PUT /api/v2/workers)
+func (_ Unimplemented) UpdateWorkerV2(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1148,8 +1577,24 @@ func (siw *ServerInterfaceWrapper) ExecuteHttpTriggeredWorker(w http.ResponseWri
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExecuteHttpTriggeredWorkerParams
+
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExecuteHttpTriggeredWorker(w, r, workerKey)
+		siw.Handler.ExecuteHttpTriggeredWorker(w, r, workerKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1248,6 +1693,39 @@ func (siw *ServerInterfaceWrapper) GetWorkerExecutionHistory(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWorkerExecutionHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkerOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkerOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkerOptionsParams
+
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkerOptions(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1424,6 +1902,19 @@ func (siw *ServerInterfaceWrapper) ExecuteWorkerTest(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExecuteWorkerTest(w, r, workerKey, params)
 	}))
@@ -1438,8 +1929,40 @@ func (siw *ServerInterfaceWrapper) ExecuteWorkerTest(w http.ResponseWriter, r *h
 // GetWorkers operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkers(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkersParams
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetWorkers(w, r)
+		siw.Handler.GetWorkers(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1511,8 +2034,24 @@ func (siw *ServerInterfaceWrapper) DeleteWorker(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteWorkerParams
+
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteWorker(w, r, workerKey)
+		siw.Handler.DeleteWorker(w, r, workerKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1537,8 +2076,24 @@ func (siw *ServerInterfaceWrapper) GetWorker(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkerParams
+
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetWorker(w, r, workerKey)
+		siw.Handler.GetWorker(w, r, workerKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1572,6 +2127,108 @@ func (siw *ServerInterfaceWrapper) GetWorkerActionsMetadata(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWorkerActionsMetadata(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExecuteWorkerTestV2 operation middleware
+func (siw *ServerInterfaceWrapper) ExecuteWorkerTestV2(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workerKey" -------------
+	var workerKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workerKey", chi.URLParam(r, "workerKey"), &workerKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workerKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExecuteWorkerTestV2Params
+
+	// ------------- Optional query parameter "debug" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "debug", r.URL.Query(), &params.Debug, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "debug"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "debug", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExecuteWorkerTestV2(w, r, workerKey, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorkerV2 operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkerV2(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateWorkerV2Params
+
+	// ------------- Optional query parameter "projectKey" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "projectKey", r.URL.Query(), &params.ProjectKey, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "projectKey"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkerV2(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWorkerV2 operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWorkerV2(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWorkerV2(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1704,6 +2361,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/execution_history", wrapper.GetWorkerExecutionHistory)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/options", wrapper.GetWorkerOptions)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/rerun/{workerKey}", wrapper.RerunWorker)
 	})
 	r.Group(func(r chi.Router) {
@@ -1738,6 +2398,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v2/actions", wrapper.GetWorkerActionsMetadata)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v2/test/{workerKey}", wrapper.ExecuteWorkerTestV2)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v2/workers", wrapper.CreateWorkerV2)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v2/workers", wrapper.UpdateWorkerV2)
 	})
 
 	return r
@@ -1852,6 +2521,7 @@ func (response GetWorkerActions503JSONResponse) VisitGetWorkerActionsResponse(w 
 
 type ExecuteHttpTriggeredWorkerRequestObject struct {
 	WorkerKey string `json:"workerKey"`
+	Params    ExecuteHttpTriggeredWorkerParams
 	Body      *ExecuteHttpTriggeredWorkerJSONRequestBody
 }
 
@@ -2045,6 +2715,98 @@ func (response GetWorkerExecutionHistory429JSONResponse) VisitGetWorkerExecution
 type GetWorkerExecutionHistory503JSONResponse struct{ ServiceUnavailableJSONResponse }
 
 func (response GetWorkerExecutionHistory503JSONResponse) VisitGetWorkerExecutionHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkerOptionsRequestObject struct {
+	Params GetWorkerOptionsParams
+}
+
+type GetWorkerOptionsResponseObject interface {
+	VisitGetWorkerOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetWorkerOptions200JSONResponse WorkerOptions
+
+func (response GetWorkerOptions200JSONResponse) VisitGetWorkerOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkerOptions401JSONResponse struct{ WorkerUnauthorizedJSONResponse }
+
+func (response GetWorkerOptions401JSONResponse) VisitGetWorkerOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkerOptions403JSONResponse struct{ WorkerForbiddenJSONResponse }
+
+func (response GetWorkerOptions403JSONResponse) VisitGetWorkerOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkerOptions429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetWorkerOptions429JSONResponse) VisitGetWorkerOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkerOptions503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetWorkerOptions503JSONResponse) VisitGetWorkerOptionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -2627,13 +3389,14 @@ func (response ExecuteWorkerTest503JSONResponse) VisitExecuteWorkerTestResponse(
 }
 
 type GetWorkersRequestObject struct {
+	Params GetWorkersParams
 }
 
 type GetWorkersResponseObject interface {
 	VisitGetWorkersResponse(w http.ResponseWriter) error
 }
 
-type GetWorkers200JSONResponse []Worker
+type GetWorkers200JSONResponse WorkerList
 
 func (response GetWorkers200JSONResponse) VisitGetWorkersResponse(w http.ResponseWriter) error {
 
@@ -2934,6 +3697,7 @@ func (response UpdateWorker503JSONResponse) VisitUpdateWorkerResponse(w http.Res
 
 type DeleteWorkerRequestObject struct {
 	WorkerKey string `json:"workerKey"`
+	Params    DeleteWorkerParams
 }
 
 type DeleteWorkerResponseObject interface {
@@ -3042,6 +3806,7 @@ func (response DeleteWorker503JSONResponse) VisitDeleteWorkerResponse(w http.Res
 
 type GetWorkerRequestObject struct {
 	WorkerKey string `json:"workerKey"`
+	Params    GetWorkerParams
 }
 
 type GetWorkerResponseObject interface {
@@ -3238,6 +4003,343 @@ func (response GetWorkerActionsMetadata503JSONResponse) VisitGetWorkerActionsMet
 	return err
 }
 
+type ExecuteWorkerTestV2RequestObject struct {
+	WorkerKey string `json:"workerKey"`
+	Params    ExecuteWorkerTestV2Params
+	Body      *ExecuteWorkerTestV2JSONRequestBody
+}
+
+type ExecuteWorkerTestV2ResponseObject interface {
+	VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error
+}
+
+type ExecuteWorkerTestV2200JSONResponse WorkerTestResult
+
+func (response ExecuteWorkerTestV2200JSONResponse) VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteWorkerTestV2400JSONResponse struct{ WorkerBadRequestJSONResponse }
+
+func (response ExecuteWorkerTestV2400JSONResponse) VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteWorkerTestV2401JSONResponse struct{ WorkerUnauthorizedJSONResponse }
+
+func (response ExecuteWorkerTestV2401JSONResponse) VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteWorkerTestV2403JSONResponse struct{ WorkerForbiddenJSONResponse }
+
+func (response ExecuteWorkerTestV2403JSONResponse) VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteWorkerTestV2404JSONResponse struct{ WorkerNotFoundJSONResponse }
+
+func (response ExecuteWorkerTestV2404JSONResponse) VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteWorkerTestV2429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ExecuteWorkerTestV2429JSONResponse) VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExecuteWorkerTestV2503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ExecuteWorkerTestV2503JSONResponse) VisitExecuteWorkerTestV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorkerV2RequestObject struct {
+	Params CreateWorkerV2Params
+	Body   *CreateWorkerV2JSONRequestBody
+}
+
+type CreateWorkerV2ResponseObject interface {
+	VisitCreateWorkerV2Response(w http.ResponseWriter) error
+}
+
+type CreateWorkerV2201Response struct {
+}
+
+func (response CreateWorkerV2201Response) VisitCreateWorkerV2Response(w http.ResponseWriter) error {
+	w.WriteHeader(201)
+	return nil
+}
+
+type CreateWorkerV2400JSONResponse struct{ WorkerBadRequestJSONResponse }
+
+func (response CreateWorkerV2400JSONResponse) VisitCreateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorkerV2401JSONResponse struct{ WorkerUnauthorizedJSONResponse }
+
+func (response CreateWorkerV2401JSONResponse) VisitCreateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorkerV2403JSONResponse struct{ WorkerForbiddenJSONResponse }
+
+func (response CreateWorkerV2403JSONResponse) VisitCreateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorkerV2429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CreateWorkerV2429JSONResponse) VisitCreateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorkerV2503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response CreateWorkerV2503JSONResponse) VisitCreateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkerV2RequestObject struct {
+	Body *UpdateWorkerV2JSONRequestBody
+}
+
+type UpdateWorkerV2ResponseObject interface {
+	VisitUpdateWorkerV2Response(w http.ResponseWriter) error
+}
+
+type UpdateWorkerV2204Response struct {
+}
+
+func (response UpdateWorkerV2204Response) VisitUpdateWorkerV2Response(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateWorkerV2400JSONResponse struct{ WorkerBadRequestJSONResponse }
+
+func (response UpdateWorkerV2400JSONResponse) VisitUpdateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkerV2401JSONResponse struct{ WorkerUnauthorizedJSONResponse }
+
+func (response UpdateWorkerV2401JSONResponse) VisitUpdateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkerV2403JSONResponse struct{ WorkerForbiddenJSONResponse }
+
+func (response UpdateWorkerV2403JSONResponse) VisitUpdateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkerV2404JSONResponse struct{ WorkerNotFoundJSONResponse }
+
+func (response UpdateWorkerV2404JSONResponse) VisitUpdateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkerV2429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response UpdateWorkerV2429JSONResponse) VisitUpdateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkerV2503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response UpdateWorkerV2503JSONResponse) VisitUpdateWorkerV2Response(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetWorkerActions List action names
@@ -3249,6 +4351,9 @@ type StrictServerInterface interface {
 	// GetWorkerExecutionHistory List recorded executions
 	// (GET /api/v1/execution_history)
 	GetWorkerExecutionHistory(ctx context.Context, request GetWorkerExecutionHistoryRequestObject) (GetWorkerExecutionHistoryResponseObject, error)
+	// GetWorkerOptions Get the worker settings
+	// (GET /api/v1/options)
+	GetWorkerOptions(ctx context.Context, request GetWorkerOptionsRequestObject) (GetWorkerOptionsResponseObject, error)
 	// RerunWorker Rerun a recorded execution
 	// (POST /api/v1/rerun/{workerKey})
 	RerunWorker(ctx context.Context, request RerunWorkerRequestObject) (RerunWorkerResponseObject, error)
@@ -3285,6 +4390,15 @@ type StrictServerInterface interface {
 	// GetWorkerActionsMetadata Describe the actions
 	// (GET /api/v2/actions)
 	GetWorkerActionsMetadata(ctx context.Context, request GetWorkerActionsMetadataRequestObject) (GetWorkerActionsMetadataResponseObject, error)
+	// ExecuteWorkerTestV2 Test a saved worker (v2)
+	// (POST /api/v2/test/{workerKey})
+	ExecuteWorkerTestV2(ctx context.Context, request ExecuteWorkerTestV2RequestObject) (ExecuteWorkerTestV2ResponseObject, error)
+	// CreateWorkerV2 Create a worker (v2)
+	// (POST /api/v2/workers)
+	CreateWorkerV2(ctx context.Context, request CreateWorkerV2RequestObject) (CreateWorkerV2ResponseObject, error)
+	// UpdateWorkerV2 Update a worker (v2)
+	// (PUT /api/v2/workers)
+	UpdateWorkerV2(ctx context.Context, request UpdateWorkerV2RequestObject) (UpdateWorkerV2ResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -3351,10 +4465,11 @@ func (sh *strictHandler) GetWorkerActions(w http.ResponseWriter, r *http.Request
 }
 
 // ExecuteHttpTriggeredWorker operation middleware
-func (sh *strictHandler) ExecuteHttpTriggeredWorker(w http.ResponseWriter, r *http.Request, workerKey string) {
+func (sh *strictHandler) ExecuteHttpTriggeredWorker(w http.ResponseWriter, r *http.Request, workerKey string, params ExecuteHttpTriggeredWorkerParams) {
 	var request ExecuteHttpTriggeredWorkerRequestObject
 
 	request.WorkerKey = workerKey
+	request.Params = params
 
 	var body ExecuteHttpTriggeredWorkerJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -3405,6 +4520,32 @@ func (sh *strictHandler) GetWorkerExecutionHistory(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetWorkerExecutionHistoryResponseObject); ok {
 		if err := validResponse.VisitGetWorkerExecutionHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkerOptions operation middleware
+func (sh *strictHandler) GetWorkerOptions(w http.ResponseWriter, r *http.Request, params GetWorkerOptionsParams) {
+	var request GetWorkerOptionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWorkerOptions(ctx, request.(GetWorkerOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkerOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkerOptionsResponseObject); ok {
+		if err := validResponse.VisitGetWorkerOptionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3588,8 +4729,10 @@ func (sh *strictHandler) ExecuteWorkerTest(w http.ResponseWriter, r *http.Reques
 }
 
 // GetWorkers operation middleware
-func (sh *strictHandler) GetWorkers(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) GetWorkers(w http.ResponseWriter, r *http.Request, params GetWorkersParams) {
 	var request GetWorkersRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetWorkers(ctx, request.(GetWorkersRequestObject))
@@ -3676,10 +4819,11 @@ func (sh *strictHandler) UpdateWorker(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteWorker operation middleware
-func (sh *strictHandler) DeleteWorker(w http.ResponseWriter, r *http.Request, workerKey string) {
+func (sh *strictHandler) DeleteWorker(w http.ResponseWriter, r *http.Request, workerKey string, params DeleteWorkerParams) {
 	var request DeleteWorkerRequestObject
 
 	request.WorkerKey = workerKey
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.DeleteWorker(ctx, request.(DeleteWorkerRequestObject))
@@ -3702,10 +4846,11 @@ func (sh *strictHandler) DeleteWorker(w http.ResponseWriter, r *http.Request, wo
 }
 
 // GetWorker operation middleware
-func (sh *strictHandler) GetWorker(w http.ResponseWriter, r *http.Request, workerKey string) {
+func (sh *strictHandler) GetWorker(w http.ResponseWriter, r *http.Request, workerKey string, params GetWorkerParams) {
 	var request GetWorkerRequestObject
 
 	request.WorkerKey = workerKey
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.GetWorker(ctx, request.(GetWorkerRequestObject))
@@ -3753,150 +4898,276 @@ func (sh *strictHandler) GetWorkerActionsMetadata(w http.ResponseWriter, r *http
 	}
 }
 
+// ExecuteWorkerTestV2 operation middleware
+func (sh *strictHandler) ExecuteWorkerTestV2(w http.ResponseWriter, r *http.Request, workerKey string, params ExecuteWorkerTestV2Params) {
+	var request ExecuteWorkerTestV2RequestObject
+
+	request.WorkerKey = workerKey
+	request.Params = params
+
+	var body ExecuteWorkerTestV2JSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ExecuteWorkerTestV2(ctx, request.(ExecuteWorkerTestV2RequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExecuteWorkerTestV2")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExecuteWorkerTestV2ResponseObject); ok {
+		if err := validResponse.VisitExecuteWorkerTestV2Response(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWorkerV2 operation middleware
+func (sh *strictHandler) CreateWorkerV2(w http.ResponseWriter, r *http.Request, params CreateWorkerV2Params) {
+	var request CreateWorkerV2RequestObject
+
+	request.Params = params
+
+	var body CreateWorkerV2JSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateWorkerV2(ctx, request.(CreateWorkerV2RequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWorkerV2")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWorkerV2ResponseObject); ok {
+		if err := validResponse.VisitCreateWorkerV2Response(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWorkerV2 operation middleware
+func (sh *strictHandler) UpdateWorkerV2(w http.ResponseWriter, r *http.Request) {
+	var request UpdateWorkerV2RequestObject
+
+	var body UpdateWorkerV2JSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateWorkerV2(ctx, request.(UpdateWorkerV2RequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWorkerV2")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWorkerV2ResponseObject); ok {
+		if err := validResponse.VisitUpdateWorkerV2Response(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

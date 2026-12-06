@@ -58,8 +58,10 @@ components:
           type: string
         mandatoryFilter:
           description: Optional within this object. When true the action requires the filterCriteria member named
-            by filterType; when absent or false the action rejects a filter.
+            by filterType. When false and filterType is present, a filter is accepted but not required. An action
+            without filterType rejects a filter.
           type: boolean
+          x-unverified: true
         module:
           description: Optional within this object. Event module within its application; empty for an event without
             a separate module.
@@ -86,12 +88,13 @@ components:
           type: string
       type: object
     Worker:
-      description: 'A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>,
-        transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper
-        process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at
-        twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100
-        KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4,
-        GOMAXPROCS); a run that waits longer than 30 s for a helper fails.'
+      description: 'A worker definition. Source is TypeScript or JavaScript, sent as plain text or as
+        base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution
+        runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach
+        and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at
+        most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most
+        100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a
+        helper fails.'
       properties:
         action:
           description: Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously
@@ -144,13 +147,83 @@ components:
           description: Optional within this object. The script exactly as last saved.
           type: string
       type: object
+    WorkerActionRef:
+      description: An action named with the application that raises it, as GET /api/v2/actions lists it in
+        ActionMetadata.action.
+      properties:
+        application:
+          description: Required within this object. The application that raises the action.
+          enum:
+          - access
+          - artifactory
+          - runtime
+          - worker
+          type: string
+        name:
+          description: Required within this object. The action name, one of the values action accepts on the v1
+            create. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST
+            are accepted as aliases.
+          enum:
+          - AFTER_BUILD_INFO_SAVE
+          - AFTER_COPY
+          - AFTER_CREATE
+          - AFTER_DELETE
+          - AFTER_DOWNLOAD
+          - AFTER_DOWNLOAD_ERROR
+          - AFTER_MOVE
+          - AFTER_PROPERTY_CREATE
+          - AFTER_PROPERTY_DELETE
+          - AFTER_REMOTE_DOWNLOAD
+          - AFTER_REPO_CREATE
+          - AFTER_REPO_DELETE
+          - AFTER_REPO_UPDATE
+          - AFTER_SAVE
+          - AFTER_WORKLOAD_STATE_CHANGE
+          - AFTER_WORKLOAD_STATE_CHANGE_REQUEST
+          - ALT_ALL_RESPONSES
+          - ALT_REMOTE_CONTENT
+          - ALT_REMOTE_PATH
+          - ALT_RESPONSE
+          - BEFORE_BUILD_INFO_SAVE
+          - BEFORE_COPY
+          - BEFORE_CREATE
+          - BEFORE_CREATE_TOKEN
+          - BEFORE_DELETE
+          - BEFORE_DELETE_REPLICATION
+          - BEFORE_DIRECTORY_REPLICATION
+          - BEFORE_DOWNLOAD
+          - BEFORE_DOWNLOAD_REQUEST
+          - BEFORE_FILE_REPLICATION
+          - BEFORE_MOVE
+          - BEFORE_PROPERTY_CREATE
+          - BEFORE_PROPERTY_DELETE
+          - BEFORE_PROPERTY_REPLICATION
+          - BEFORE_REMOTE_DOWNLOAD
+          - BEFORE_REMOTE_INFO
+          - BEFORE_REMOTE_INFO_REQUEST
+          - BEFORE_REPO_CREATE
+          - BEFORE_REPO_DELETE
+          - BEFORE_REPO_UPDATE
+          - BEFORE_REVOKE_TOKEN
+          - BEFORE_STATISTICS_REPLICATION
+          - BEFORE_TOKEN_EXPIRY
+          - BEFORE_UPLOAD
+          - BEFORE_UPLOAD_REQUEST
+          - GENERIC_EVENT
+          - SCHEDULED_EVENT
+          type: string
+      required:
+      - application
+      - name
+      type: object
     WorkerCreateRequest:
-      description: 'A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>,
-        transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper
-        process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at
-        twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100
-        KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4,
-        GOMAXPROCS); a run that waits longer than 30 s for a helper fails.'
+      description: 'A worker definition. Source is TypeScript or JavaScript, sent as plain text or as
+        base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution
+        runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach
+        and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at
+        most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most
+        100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a
+        helper fails.'
       properties:
         action:
           description: Required within this object. The event that runs the worker. BEFORE_ actions run synchronously
@@ -256,6 +329,70 @@ components:
       - sourceCode
       - action
       type: object
+    WorkerCreateRequestV2:
+      description: 'A worker definition in the form the v2 save operations take: the v1 definition with action
+        as {application, name} and an optional version. Source is TypeScript or JavaScript, sent as plain text or
+        as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine under the limits
+        the v1 definition lists.'
+      properties:
+        action:
+          allOf:
+          - $ref: '#/components/schemas/WorkerActionRef'
+          description: Required within this object. The event that runs the worker, named with the application
+            that raises it. The server accepts only the actions it can trigger, which GET /api/v2/actions
+            lists; any other value is rejected with 400.
+        debug:
+          description: Optional within this object. When true every run is recorded in the execution history; when
+            false, the default, only failed runs are.
+          type: boolean
+        description:
+          description: Optional within this object. Free text shown with the worker; empty for none.
+          type: string
+        enabled:
+          description: Required within this object. Whether the worker runs when its event occurs.
+          type: boolean
+        filterCriteria:
+          allOf:
+          - $ref: '#/components/schemas/WorkerFilterCriteria'
+          description: Optional within this object. Which events trigger the worker. Required for actions whose
+            metadata has mandatoryFilter true; may be omitted for the others.
+        key:
+          description: Required within this object. Identifier of the worker, unique on the instance.
+          type: string
+        projectKey:
+          description: Optional within this object. Project that owns the worker; empty for a platform-level worker.
+          type: string
+        properties:
+          description: Optional within this object. Clear-text settings for the worker, merged by key on update;
+            omitted when the worker has none.
+          items:
+            $ref: '#/components/schemas/WorkerProperty'
+          type: array
+        secrets:
+          description: Optional within this object. Secrets for the worker. On update, entries are merged by key;
+            markedForRemoval deletes one. Omitted or null leaves the stored secrets unchanged. Values are never
+            returned.
+          items:
+            $ref: '#/components/schemas/WorkerSecret'
+          nullable: true
+          type: array
+        sourceCode:
+          description: Required within this object. The worker script, TypeScript or JavaScript, as plain text or
+            as base64:<encoded source>. A script that does not transpile is rejected with 400 and the
+            compiler message.
+          type: string
+        version:
+          allOf:
+          - $ref: '#/components/schemas/WorkerVersion'
+          description: Optional within this object. The version this save records; omitted, or with every member
+            empty, for an unversioned save.
+      required:
+      - key
+      - enabled
+      - sourceCode
+      - action
+      type: object
+      x-unverified: true
     WorkerExecutionHistoryEntry:
       description: One recorded run.
       properties:
@@ -420,6 +557,70 @@ components:
           - cron
           type: object
       type: object
+    WorkerList:
+      description: 'The workers, wrapped in an object: {"workers": [...]}. This object form is the one `jf worker
+        list` decodes; a bare array is not served.'
+      properties:
+        workers:
+          description: Required within this object. The workers, ordered by key; empty when none matches.
+          items:
+            $ref: '#/components/schemas/Worker'
+          type: array
+      required:
+      - workers
+      type: object
+      x-unverified: true
+    WorkerOptions:
+      description: Server settings a client reads before saving a worker. The version bounds apply to the version
+        object of the v2 save operations.
+      properties:
+        edition:
+          description: Required within this object. Size limits of this server.
+          properties:
+            maxCodeChars:
+              description: Required within this object. Most characters a worker's sourceCode may hold.
+              type: integer
+            maxVersionCommitShaChars:
+              description: Required within this object. Most characters version.commitSha may hold.
+              type: integer
+            maxVersionDescriptionChars:
+              description: Required within this object. Most characters version.description may hold.
+              type: integer
+            maxVersionNumberChars:
+              description: Required within this object. Most characters version.versionNumber may hold.
+              type: integer
+          required:
+          - maxCodeChars
+          - maxVersionNumberChars
+          - maxVersionCommitShaChars
+          - maxVersionDescriptionChars
+          type: object
+        isFeedbackEnabled:
+          description: Required within this object. Whether the server collects feedback on workers.
+          type: boolean
+        isHistoryEnabled:
+          description: Required within this object. Whether runs are recorded in the execution history.
+          type: boolean
+        isTutorialAvailable:
+          description: Required within this object. Whether the server offers a worker tutorial.
+          type: boolean
+        minArtifactoryVersionForProjectSupport:
+          description: Required within this object. Lowest server version, as major.minor.patch, from which workers
+            can belong to a project. Clients compare it with the version the server reports.
+          type: string
+        shouldEncodeSourceCodeInBase64:
+          description: Optional within this object. When true clients send sourceCode as base64:<encoded source>;
+            when false they send plain text unless asked otherwise. Absent when the server does not accept the
+            base64 form.
+          type: boolean
+      required:
+      - edition
+      - minArtifactoryVersionForProjectSupport
+      - isTutorialAvailable
+      - isFeedbackEnabled
+      - isHistoryEnabled
+      type: object
+      x-unverified: true
     WorkerProperty:
       description: A named clear-text setting available to the worker. Unlike secrets, values are stored and returned
         as given.
@@ -511,6 +712,41 @@ components:
       - action
       - data
       type: object
+    WorkerTestRequestV2:
+      description: A test run of a script in the context of a saved worker, with the action named with its
+        application. Staged secrets and properties overlay the saved worker's.
+      properties:
+        action:
+          allOf:
+          - $ref: '#/components/schemas/WorkerActionRef'
+          description: Required within this object. The action whose input and result types apply.
+        code:
+          description: Required within this object. The script to run, TypeScript or JavaScript, plain or
+            base64:<encoded>. Import statements are not allowed.
+          type: string
+        data:
+          additionalProperties: true
+          description: Required within this object. The input handed to the script as its data argument, in the
+            action's request shape (GET /api/v2/actions gives a sample).
+          type: object
+        stagedProperties:
+          description: Optional within this object. Properties for this run only, merged over the saved worker's
+            by key.
+          items:
+            $ref: '#/components/schemas/WorkerProperty'
+          type: array
+        stagedSecrets:
+          description: Optional within this object. Secrets for this run only, merged over the saved worker's by
+            key.
+          items:
+            $ref: '#/components/schemas/WorkerSecret'
+          type: array
+      required:
+      - code
+      - action
+      - data
+      type: object
+      x-unverified: true
     WorkerTestResult:
       additionalProperties:
         $ref: '#/components/schemas/WorkerExecutionResult'
@@ -518,12 +754,13 @@ components:
         {"data": ..., "executionStatus": "STATUS_SUCCESS"}} for GENERIC_EVENT or beforeDownload for BEFORE_DOWNLOAD.'
       type: object
     WorkerUpdateRequest:
-      description: 'A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>,
-        transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper
-        process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at
-        twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100
-        KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4,
-        GOMAXPROCS); a run that waits longer than 30 s for a helper fails.'
+      description: 'A worker definition. Source is TypeScript or JavaScript, sent as plain text or as
+        base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution
+        runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach
+        and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at
+        most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most
+        100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a
+        helper fails.'
       properties:
         action:
           description: Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously
@@ -625,6 +862,85 @@ components:
       required:
       - key
       type: object
+    WorkerUpdateRequestV2:
+      description: 'A worker definition in the form the v2 save operations take: the v1 definition with action
+        as {application, name} and an optional version. Source is TypeScript or JavaScript, sent as plain text or
+        as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine under the limits
+        the v1 definition lists.'
+      properties:
+        action:
+          allOf:
+          - $ref: '#/components/schemas/WorkerActionRef'
+          description: Optional within this object. The event that runs the worker, named with the application
+            that raises it. The server accepts only the actions it can trigger, which GET /api/v2/actions
+            lists; any other value is rejected with 400.
+        debug:
+          description: Optional within this object. When true every run is recorded in the execution history; when
+            false, the default, only failed runs are.
+          type: boolean
+        description:
+          description: Optional within this object. Free text shown with the worker; empty for none.
+          type: string
+        enabled:
+          description: Optional within this object. Whether the worker runs when its event occurs.
+          type: boolean
+        filterCriteria:
+          allOf:
+          - $ref: '#/components/schemas/WorkerFilterCriteria'
+          description: Optional within this object. Which events trigger the worker. Required for actions whose
+            metadata has mandatoryFilter true; may be omitted for the others.
+        key:
+          description: Required within this object. Identifier of the worker to update; it cannot be changed.
+          type: string
+        projectKey:
+          description: Optional within this object. Project that owns the worker; empty for a platform-level worker.
+          type: string
+        properties:
+          description: Optional within this object. Clear-text settings for the worker, merged by key on update;
+            omitted when the worker has none.
+          items:
+            $ref: '#/components/schemas/WorkerProperty'
+          type: array
+        secrets:
+          description: Optional within this object. Secrets for the worker. On update, entries are merged by key;
+            markedForRemoval deletes one. Omitted or null leaves the stored secrets unchanged. Values are never
+            returned.
+          items:
+            $ref: '#/components/schemas/WorkerSecret'
+          nullable: true
+          type: array
+        sourceCode:
+          description: Optional within this object. The worker script, TypeScript or JavaScript, as plain text or
+            as base64:<encoded source>. A script that does not transpile is rejected with 400 and the
+            compiler message.
+          type: string
+        version:
+          allOf:
+          - $ref: '#/components/schemas/WorkerVersion'
+          description: Optional within this object. The version this save records; omitted, or with every member
+            empty, for an unversioned save.
+      required:
+      - key
+      type: object
+      x-unverified: true
+    WorkerVersion:
+      description: The version a save records. Each member is free text bounded by the matching edition limit of
+        GET /api/v1/options; an empty member records nothing.
+      properties:
+        commitSha:
+          description: Optional within this object. Source-control commit the worker was built from, at most 128
+            characters.
+          maxLength: 128
+          type: string
+        description:
+          description: Optional within this object. What changed in this version, at most 256 characters.
+          maxLength: 256
+          type: string
+        versionNumber:
+          description: Optional within this object. Version label, such as 1.2.3, at most 64 characters.
+          maxLength: 64
+          type: string
+      type: object
 paths:
   /api/v1/actions:
     get:
@@ -652,20 +968,25 @@ paths:
       x-pagination-next: none
   /api/v1/execute/{workerKey}:
     post:
-      description: 'Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}.
-        Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected
-        with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode,
-        and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory
-        (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform
-        or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of
-        at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s
-        for a helper fails.'
+      description: 'Runs a GENERIC_EVENT worker synchronously with the given input and returns {data,
+        executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any
+        other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution
+        history with its errorCode, and answered with 400. Each execution runs alone in a helper process under
+        these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that),
+        1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one
+        chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a
+        pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.'
       operationId: executeHttpTriggeredWorker
       parameters:
       - description: Required path parameter. Key of the worker.
         in: path
         name: workerKey
         required: true
+        schema:
+          type: string
+      - description: Optional query parameter. Project of the worker; required when the worker belongs to a project.
+        in: query
+        name: projectKey
         schema:
           type: string
       requestBody:
@@ -698,13 +1019,13 @@ paths:
       x-cost: expensive
   /api/v1/execution_history:
     get:
-      description: 'Returns recorded executions, newest first. Successful runs are recorded only for workers with
-        debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution
-        runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and
-        the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call
-        stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers
-        form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform
-        administrators only.'
+      description: 'Returns recorded executions, newest first. Successful runs are recorded only for workers
+        with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each
+        execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on
+        breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s
+        overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and
+        source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer
+        than 30 s for a helper fails. Platform administrators only.'
       operationId: getWorkerExecutionHistory
       parameters:
       - description: Optional query parameter. Return at most this many entries.
@@ -763,6 +1084,35 @@ paths:
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
+  /api/v1/options:
+    get:
+      description: Returns the server settings a client reads before saving a worker, as `jf worker deploy` does
+        (`FetchOptions` in `commands/common/cmd_worker_api.go`), with the shape of `OptionsMetadata` in
+        `commands/common/options.go`. Platform administrators, or project administrators with projectKey.
+      operationId: getWorkerOptions
+      parameters:
+      - description: Optional query parameter. Project to act for. Required for project administrators.
+        in: query
+        name: projectKey
+        schema:
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerOptions'
+          description: The settings.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+      summary: Get the worker settings
+      tags:
+      - workers
+      x-idempotency: safe
+      x-cost: ordinary
+      x-unverified: true
   /api/v1/rerun/{workerKey}:
     post:
       description: Runs the worker's current script again with the input of a recorded execution. Any authenticated
@@ -789,8 +1139,10 @@ paths:
               description: Identifies a recorded execution.
               properties:
                 historyEntryId:
-                  description: Required within this object. id of the history entry whose input is replayed.
+                  description: Required within this object. The traceId of the execution-history entry whose input
+                    is replayed.
                   type: string
+                  x-unverified: true
               required:
               - historyEntryId
               type: object
@@ -885,12 +1237,13 @@ paths:
   /api/v1/test:
     post:
       description: 'Transpiles and runs a script that is not saved, with the given action and input, and returns
-        its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with
-        400, its errorCode in the message. Each execution runs alone in a helper process under these limits:
-        64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time,
-        5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result,
-        and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer
-        than 30 s for a helper fails. Platform administrators only.'
+        its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered
+        with 400, its errorCode in the message. Each execution runs alone in a helper process under these
+        limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s
+        of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one
+        chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a
+        pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform
+        administrators only.'
       operationId: executeWorkerTestGeneric
       parameters:
       - description: Optional query parameter. When true the run's log lines are kept with the result. Defaults
@@ -929,14 +1282,14 @@ paths:
       x-cost: expensive
   /api/v1/test/{workerKey}:
     post:
-      description: 'Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid
-        by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run
-        that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process
-        under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice
-        that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of
-        JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS);
-        a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators
-        for the worker''s project.'
+      description: 'Runs the given script in the context of a saved worker: its secrets and properties apply,
+        overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real
+        operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in
+        a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper
+        replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested
+        worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000
+        characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper
+        fails. Platform administrators, or project administrators for the worker''s project.'
       operationId: executeWorkerTest
       parameters:
       - description: Required path parameter. Key of the worker.
@@ -952,6 +1305,11 @@ paths:
         required: false
         schema:
           type: boolean
+      - description: Optional query parameter. Project of the worker; required when the worker belongs to a project.
+        in: query
+        name: projectKey
+        schema:
+          type: string
       requestBody:
         content:
           application/json:
@@ -983,16 +1341,29 @@ paths:
       x-cost: expensive
   /api/v1/workers:
     get:
-      description: Returns every worker. Platform administrators only.
+      description: 'Returns the workers of one scope, wrapped as {"workers": [...]}. Without projectKey the
+        platform-level workers are listed; with it, the workers of that project. Platform administrators, or project
+        administrators with projectKey.'
       operationId: getWorkers
+      parameters:
+      - description: Optional query parameter. One action name, such as BEFORE_DOWNLOAD; only workers bound to
+          that action are listed. Omitted lists workers of every action.
+        in: query
+        name: action
+        schema:
+          type: string
+      - description: Optional query parameter. Project whose workers are listed. Required for project
+          administrators; omitted lists the platform-level workers.
+        in: query
+        name: projectKey
+        schema:
+          type: string
       responses:
         '200':
           content:
             application/json:
               schema:
-                items:
-                  $ref: '#/components/schemas/Worker'
-                type: array
+                $ref: '#/components/schemas/WorkerList'
           description: The workers, ordered by key.
         '401':
           $ref: '#/components/responses/WorkerUnauthorized'
@@ -1073,13 +1444,19 @@ paths:
       x-cost: expensive
   /api/v1/workers/{workerKey}:
     delete:
-      description: Deletes a worker; its recorded executions are removed with it. Platform administrators only.
+      description: Deletes a worker; its recorded executions are removed with it. Platform administrators, or
+        project administrators with projectKey.
       operationId: deleteWorker
       parameters:
       - description: Required path parameter. Key of the worker.
         in: path
         name: workerKey
         required: true
+        schema:
+          type: string
+      - description: Optional query parameter. Project of the worker; required when the worker belongs to a project.
+        in: query
+        name: projectKey
         schema:
           type: string
       responses:
@@ -1102,13 +1479,19 @@ paths:
       - path:workerKey
       x-cost: expensive
     get:
-      description: Returns one worker, including its script. Platform administrators only.
+      description: Returns one worker, including its script. Platform administrators, or project administrators
+        with projectKey.
       operationId: getWorker
       parameters:
       - description: Required path parameter. Key of the worker.
         in: path
         name: workerKey
         required: true
+        schema:
+          type: string
+      - description: Optional query parameter. Project of the worker; required when the worker belongs to a project.
+        in: query
+        name: projectKey
         schema:
           type: string
       responses:
@@ -1163,3 +1546,129 @@ paths:
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
+  /api/v2/test/{workerKey}:
+    post:
+      description: 'Runs the given script in the context of a saved worker, as the v1 keyed test does, with the
+        action named as {application, name}. This is the test request of the `jf worker` integration runner
+        (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any
+        staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that
+        breaches a limit is terminated and answered with 400. Platform administrators, or project administrators
+        for the worker''s project.'
+      operationId: executeWorkerTestV2
+      parameters:
+      - description: Required path parameter. Key of the worker.
+        in: path
+        name: workerKey
+        required: true
+        schema:
+          type: string
+      - description: Optional query parameter. When true the run's log lines are kept with the result. Defaults
+          to false.
+        in: query
+        name: debug
+        required: false
+        schema:
+          type: boolean
+      - description: Optional query parameter. Project of the worker; required when the worker belongs to a project.
+        in: query
+        name: projectKey
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkerTestRequestV2'
+        description: The script, its action and its input.
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerTestResult'
+          description: The worker ran and this is what it returned.
+        '400':
+          $ref: '#/components/responses/WorkerBadRequest'
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '404':
+          $ref: '#/components/responses/WorkerNotFound'
+      summary: Test a saved worker (v2)
+      tags:
+      - workers
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-cost: expensive
+      x-unverified: true
+  /api/v2/workers:
+    post:
+      description: Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends
+        when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201
+        with no body. Platform administrators, or project administrators with projectKey for actions that support
+        projects. A duplicate key is rejected with 400.
+      operationId: createWorkerV2
+      parameters:
+      - description: Optional query parameter. Project to act for. Required for project administrators, who must
+          also name the same project in the worker.
+        in: query
+        name: projectKey
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkerCreateRequestV2'
+        description: The worker to create.
+        required: true
+      responses:
+        '201':
+          description: The worker is saved.
+        '400':
+          $ref: '#/components/responses/WorkerBadRequest'
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+      summary: Create a worker (v2)
+      tags:
+      - workers
+      x-idempotency: natural
+      x-idempotency-natural:
+      - body:/key
+      x-cost: expensive
+      x-unverified: true
+    put:
+      description: Changes an existing worker, identified by key in the body, from the v2 definition `jf worker
+        deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script
+        is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+      operationId: updateWorkerV2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkerUpdateRequestV2'
+        description: The worker's new settings.
+        required: true
+      responses:
+        '204':
+          description: The worker is updated.
+        '400':
+          $ref: '#/components/responses/WorkerBadRequest'
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '404':
+          $ref: '#/components/responses/WorkerNotFound'
+      summary: Update a worker (v2)
+      tags:
+      - workers
+      x-idempotency: natural
+      x-idempotency-natural:
+      - body:/key
+      x-cost: expensive
+      x-unverified: true

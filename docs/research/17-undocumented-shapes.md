@@ -289,6 +289,7 @@ design, no source.
 - Evidence: `dryRunRequest` in commands/dry_run_cmd.go (JSON tags); integration test `AssertSecretValueFromServer` posts `{code, action, data}` to `/worker/api/v1/test/<key>`.
 - Confidence: confirmed. `x-unverified` removed.
 - Note: `jf worker test-run` always calls the keyed form with the local code; the CLI's integration runner also uses `POST /worker/api/v2/test/<key>` with `action: {application, name}` (not in the oracle).
+- v2 (2026-12-06, [#2245](https://github.com/weaveplatform/artifactweave/issues/2245)): specified as `executeWorkerTestV2` with `WorkerTestRequestV2` `{code, action: {application, name}, data, stagedSecrets?, stagedProperties?}`, query `debug` and `projectKey`, answering `WorkerTestResult`. Evidence: `TestRunWorker` in test/infra/itest_runner.go (b4948e3a2cb1, lines 301-321) [J]; the staged members and the result follow the v1 keyed test [I]. Marked `x-unverified`.
 
 #### Test and execute responses
 - Execute: `{"data": <script return>, "executionStatus": "STATUS_SUCCESS"}`. Test: keyed by action in lower camel case, `{"genericEvent": {"data": ..., "executionStatus": "STATUS_SUCCESS"}}`.
@@ -298,6 +299,7 @@ design, no source.
 
 #### WorkerExecutionHistoryEntry (`GET /worker/api/v1/execution_history`)
 - Shape: bare array of `{workerKey, workerType, workerProjectKey, executionStatus, startTimeMillis, endTimeMillis, triggeredBy, testRun, executedVersion, traceId}`; query `workerKey`, `showTestRun`, `projectKey` (plus the oracle's `maxItems`, `start`, `end`).
+- Rerun: the oracle's `rerunWorker` body asks for `historyEntryId`, but the confirmed entry has no `id`. `historyEntryId` is read as the entry's `traceId` (2026-12-06, [#2245](https://github.com/weaveplatform/artifactweave/issues/2245)); inferred, marked `x-unverified` and logged on #216.
 - Evidence: `executionHistoryEntry` in show_execution_history_cmd.go and `ExecutionHistoryEntryStub` in test_worker_server.go.
 - Confidence: confirmed. Replaced our invented entry (`id`, `action`, `status`, `startedAt`, `durationMillis`, `logs`, `payload`, `result`, `error`). `executionStatus` failure values still unverified; `errorCode`/`errorMessage` are artifactweave additions.
 
@@ -306,10 +308,13 @@ design, no source.
 - Evidence: `WorkerDetails` (CLI), terraform-provider-platform API model, oracle create request.
 - Confidence: confirmed. Added `secrets`, `properties`, `projectKey` (were missing).
 - filterCriteria: `artifactFilterCriteria {repoKeys, anyLocal, anyRemote, anyFederated, includePatterns, excludePatterns}`, `schedule {cron, timezone}`. Confirmed (CLI manifest model, provider). Added `schedule`.
-- v2 (`/worker/api/v2/workers`, used by `jf worker deploy`): `action` is `{application, name}` and a `version {commitSha, description, versionNumber}` object exists. Not in the oracle, not specified.
+- v2 (`/worker/api/v2/workers`, used by `jf worker deploy`): `action` is `{application, name}` and a `version {commitSha, description, versionNumber}` object exists. Not in the oracle. Specified on 2026-12-06 ([#2245](https://github.com/weaveplatform/artifactweave/issues/2245)) as `createWorkerV2` (`POST`, 201 with no body) and `updateWorkerV2` (`PUT`, 204), with `WorkerCreateRequestV2` and `WorkerUpdateRequestV2`: the fields of `deployRequest` in commands/deploy_cmd.go (b4948e3a2cb1, lines 20-32), `action` as `WorkerActionRef` and an optional `WorkerVersion`. The status codes are the client's `OkStatuses` (lines 198-221) [J]. `deploy` always sends `version`, with empty members when no `--changes-*` flag is set, and sends `secrets` as `null` under `--no-secrets`. The full bodies are confirmed from the client only, so they keep `x-unverified` until P19.
+- Options (`GET /worker/api/v1/options`, read by `jf worker deploy` before it saves): found on 2026-12-06 in commands/common/cmd_worker_api.go (`FetchOptions`, lines 67-90) and commands/common/options.go (`OptionsMetadata`). Shape: `{edition {maxCodeChars, maxVersionNumberChars, maxVersionCommitShaChars, maxVersionDescriptionChars}, minArtifactoryVersionForProjectSupport, isTutorialAvailable, isFeedbackEnabled, isHistoryEnabled, shouldEncodeSourceCodeInBase64?}`; the client's testdata/options.json holds 100000, 64, 128, 256, `7.95.0`, false, false, true and false. Specified as `getWorkerOptions`; the shape is [J], the values a server returns are [I].
+- `projectKey` query: `CallWorkerAPI` (commands/common/cmd_api.go:73-77) appends it whenever the caller names a project: on `GET v1/workers`, `GET v1/workers/{key}`, `execute`, `execution_history`, `test/{key}`, `v1/options`, `v2/actions` and `scaffold/tsconfig`. The v2 saves carry the project in the body only. The spec declares the query on every keyed operation, `DELETE v1/workers/{key}` included.
 
 #### ActionMetadata (`GET /worker/api/v2/actions`)
 - Shape: `{action: {application, name}, description, samplePayload, sampleCode, typesDefinitions, supportProjects, filterType: FILTER_REPO|SCHEDULE, mandatoryFilter, wikiUrl, async, executionRequestType}`.
+- `mandatoryFilter` (corrected 2026-12-06, [#2245](https://github.com/weaveplatform/artifactweave/issues/2245)): true requires the `filterCriteria` member `filterType` names; an action without `filterType` rejects a filter. The spec used to say an action with `mandatoryFilter` false rejects a filter, which the action table contradicts: `AFTER_COPY` has no filter and the client does not refuse one, and the provider's map refuses a filter only for `AFTER_BUILD_INFO_SAVE`. That a filter is accepted but not required when `mandatoryFilter` is false and `filterType` is present is inferred; the field is marked `x-unverified` and logged on #216.
 - Evidence: `ActionMetadata` in model/actions.go; 16 captured documents.
 - Confidence: confirmed. `filterType` now an enum. Our `requestSchema` field has no source (left as an optional extra).
 
@@ -400,7 +405,7 @@ Notes: `BEFORE_UPLOAD`, `BEFORE_DOWNLOAD_REQUEST` and `ALT_REMOTE_PATH` may retu
 3. `/test/{workerKey}` runs the supplied code with the saved worker's secrets, not the saved code.
 4. Worker definitions lacked `secrets`, `properties`, `projectKey`; filter criteria lacked `schedule`.
 5. Action enum lacked `SCHEDULED_EVENT`, `BEFORE_REMOTE_INFO`, `AFTER_WORKLOAD_STATE_CHANGE`.
-6. Unresolved: `GET /worker/api/v1/workers` is a bare array in the oracle (kept, for parity) but `jf worker list` decodes `{"workers": [...]}`; the JSON output path passes either through, the table output prints nothing for an array. Needs a live capture; if the object form is real, the spec and the parity baseline need a deliberate exception.
+6. Decided (user decision, 2026-12-06): `GET /worker/api/v1/workers` is a bare array in the oracle, but `jf worker list` decodes `{"workers": [...]}` (commands/list_cmd.go:19-21); the JSON output path passes either through, the table output prints nothing for an array. The spec now answers `WorkerList` `{"workers": [...]}` and takes the client's `action` and `projectKey` query parameters ([#2245](https://github.com/weaveplatform/artifactweave/issues/2245)). `api/parity-baseline.json` records the deliberate divergence, the `[]`-rooted properties the oracle lists, and #216 holds the live capture for P19.
 
 Decisions taken on these findings: the Workers queue wait follows the JFrog default of
 30 seconds (decision 0026 and the configuration reference were corrected from 5); the
@@ -409,10 +414,12 @@ Decisions taken on these findings: the Workers queue wait follows the JFrog defa
 `WORKER_FLOATING_PROMISE`, `WORKER_SCRIPT_ERROR`, `WORKER_PAYLOAD_TOO_LARGE`) are
 artifactweave's, since JFrog publishes failure messages but not codes. Two client facts
 change P17: `jf worker list` decodes `{"workers": [...]}` although the published
-definition shows a bare array (needs a live capture; the spec keeps the published form),
-and `jf worker deploy` uses `/worker/api/v2/workers` (with `action` as
-`{application, name}` and a `version` object) and the v2 test endpoint, neither of which
-is in the published definitions, so P17 specifies them from the CLI source.
+definition shows a bare array, and `jf worker deploy` uses `/worker/api/v2/workers` (with
+`action` as `{application, name}` and a `version` object), `GET /worker/api/v1/options`
+and the v2 test endpoint, none of which is in the published definitions. P17 specifies
+them from the CLI source ([#2245](https://github.com/weaveplatform/artifactweave/issues/2245)):
+the list answers the object form by the user's decision of 2026-12-06, recorded in the
+parity baseline, and P19 (#216) captures the list and the v2 operations.
 
 ## 4. Federation, topology, pairing, locks and replication
 
@@ -505,8 +512,9 @@ with more, narrower markers than it started with.
 
 Captures still worth taking on a live instance, in priority order:
 
-1. `GET /worker/api/v1/workers` (bare array or `{"workers": [...]}`) and the v2 Workers
-   endpoints `jf worker deploy` uses.
+1. `GET /worker/api/v1/workers` (the spec answers `{"workers": [...]}` by decision; a
+   capture confirms or corrects it) and the v2 Workers endpoints and `v1/options` that
+   `jf worker deploy` uses.
 2. `GET /api/federation/status/repo/{repoKey}` (v1 and v2) for the mirror record fields,
    and `GET /api/federation/state` and `stateList` for the field-name disagreements.
 3. The Distribution v1 tracker status body as a real server returns it.

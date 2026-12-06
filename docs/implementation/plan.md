@@ -1821,28 +1821,58 @@ and hosted full gates on the same merged revision. [#2195](https://github.com/we
 
 ## P17: Workers
 
-Decision: [0026](../research/decisions/0026-workers-runtime.md).
+Decision: [0026](../research/decisions/0026-workers-runtime.md). Research:
+[17 §3](../research/17-undocumented-shapes.md#3-workers-and-cold-storage-archive),
+[16 §5](../research/16-enterprise-products.md#5-workers).
+
+**Tracking.** [P17 implementation backlog and product baseline #2239](https://github.com/weaveplatform/artifactweave/issues/2239)
 
 **Tasks**
-0. Specify the Workers v2 endpoints the JFrog CLI uses but JFrog does not publish
-   (`/worker/api/v2/workers` with `action` as `{application, name}` and a `version`
-   object, and the v2 test endpoint) from the `jf worker` plugin source, and settle the
-   `jf worker list` response shape (`{"workers": [...]}` in the client, a bare array in
-   the published definition) with a live capture ([research 17](../research/17-undocumented-shapes.md)).
-1. The runtime: esbuild transpiles TypeScript; goja executes it in a pool of helper
-   processes (the same binary, hidden `worker-host` subcommand), one execution per
-   helper at a time, with the default limits of decision 0026 (64 MiB memory, 1 s CPU,
-   5 s per call, 20 s overall, call depth 100, 100 KiB payload); no host access;
-   outbound HTTP through the platform client with an allow-list.
-2. Hook points in the item and event services for the action catalogue; worker CRUD,
-   test, execute, rerun and execution history.
+
+Workers API and definitions:
+- API-01: the 19 operations specified: the 15 published ones and the 4 the pinned `jf worker` calls (`POST` and `PUT /worker/api/v2/workers`, `POST /worker/api/v2/test/{workerKey}`, `GET /worker/api/v1/options`), the `{"workers": [...]}` list shape with its `action` and `projectKey` filters, and `projectKey` on the keyed operations. The list shape follows the pinned client (user decision 2026-12-06); P19 (#216) captures it and the v2 operations.
+- API-02: the workers module assembled and wired into the application, the `workers.*` settings, and the action catalogue: `v1/actions`, `v2/actions` with our own samples, `scaffold/tsconfig`, `v1/options` and the two health probes.
+- API-03: worker definitions saved, listed and deleted through v1 and v2, with validation, compilation at save, sealed secrets, properties, the `version` object and project workers, and the Terraform `platform_workers_service` resource.
+
+The sandboxed runtime (0026):
+- RT-01: esbuild compiles worker TypeScript for goja at save time, refusing `import` and sources over 100,000 characters, with programs cached by source hash.
+- RT-02: the hidden `worker-host` helper runs one program per execution in a fresh goja runtime under JFrog's limits: 64 MiB memory, 1 s CPU, 5 s per call, 20 s overall and 100 KiB payloads.
+- RT-03: a pool of `min(4, GOMAXPROCS)` replaceable helpers with a 30 s queue wait, recycling after 1000 executions and replacing a helper that crashes, leaks or is killed.
+- RT-04: the worker `context`: `platformHttp` and `platformToken` into this instance, `axios` to allow-listed hosts only, `wait`, `state`, `getRemainingExecutionTime`, `crypto` and secrets.
+
+Execution:
+- EXE-01: one engine for every trigger, with filters evaluated before a runtime exists, one execution per worker at a time, the worker call depth of 5, history, failure back-off and blocking.
+- EXE-02: the six execution operations: `execute`, both v1 tests and the v2 test, `rerun` by history `traceId`, and `execution_history`.
+- EXE-03: `SCHEDULED_EVENT` workers run on their cron schedule and time zone.
+
+Action producers (the catalogue's 47 names):
+- HOOK-01: `BEFORE_DOWNLOAD_REQUEST` and `BEFORE_DOWNLOAD` refuse (403) or warn on downloads.
+- HOOK-02: `AFTER_CREATE` workers run from committed events through the work queue.
+- HOOK-03: `BEFORE_UPLOAD` and `BEFORE_CREATE` run before items are stored, with `modifiedRepoPath`.
+- HOOK-04: copy, move and delete workers, before and after.
+- HOOK-05: property create and delete workers, before and after.
+- HOOK-06: repository create, update and delete workers, before and after.
+- HOOK-07: build-info save workers on publish.
+- HOOK-08: workers before token creation, revocation and expiry, through an `access/api` token gate.
+- HOOK-09: `AFTER_DOWNLOAD` and `AFTER_DOWNLOAD_ERROR` workers.
+- HOOK-10: workers before and after remote downloads, and `BEFORE_REMOTE_INFO`.
+- HOOK-11: the `ALT_*` workers on remote fetches.
+- HOOK-12: workers before push replication items; `BEFORE_STATISTICS_REPLICATION` is owned by P37.
+
+Qualification:
+- QUA-01: the Terraform scenario for `platform_workers_service`: apply, clean plan and destroy.
+- QUA-02: `jf worker` end to end and the exit scenarios, with the action matrix P20 consumes.
+- QUA-03: phase qualification on merged main, decision 0026 amended in place, and Workers guidance for authors and operators.
 
 **Exit criteria**
 - A `BEFORE_DOWNLOAD` worker blocks a download and an `AFTER_CREATE` worker sets a
   property; a looping worker is terminated by its timeout; a worker allocating past
   64 MiB fails with the memory-limit error while the server's heap is unaffected, and
   the next execution runs on a healthy helper.
-- `platform_workers_service` applies, plans clean and destroys. **M4.**
+- `platform_workers_service` applies, plans clean and destroys.
+- `jf worker` deploys, lists, test-runs, executes, reads history and undeploys.
+- Every catalogue action has a producer test or a named P27 owner, in the action matrix.
+- P17 is qualified on merged main. **M4.**
 
 ## P18: Hardening and release
 
