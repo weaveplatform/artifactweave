@@ -150,6 +150,24 @@ func (a archiveRuns) Units(
 	return out, next, err
 }
 
+func (a archiveRuns) CountUnitOutcomes(ctx context.Context, id int64) (processed, failed int64, err error) {
+	err = a.store.Do(ctx, func() error {
+		for key, unit := range a.units().Rows {
+			if key.run != id {
+				continue
+			}
+			switch unit.State {
+			case model.ArchiveUnitMoved, model.ArchiveUnitDryRun:
+				processed++
+			case model.ArchiveUnitFailed:
+				failed++
+			}
+		}
+		return nil
+	})
+	return processed, failed, err
+}
+
 func (a archiveRuns) scheduleOwners() *memtx.Table[archivePolicyKey, model.ArchiveScheduleOwner] {
 	return memtx.TableOf[archivePolicyKey, model.ArchiveScheduleOwner](a.store.Store, "archive_schedule_owners")
 }

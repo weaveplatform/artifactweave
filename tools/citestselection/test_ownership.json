@@ -118,6 +118,7 @@
       "api_restrictions_parts_test.go",
       "archive_execution_test.go",
       "archive_legacy_runs_test.go",
+      "archive_minio_test.go",
       "archive_namespace_test.go",
       "archive_policies_test.go",
       "archive_preview_test.go",

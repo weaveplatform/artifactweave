@@ -37,7 +37,7 @@ func (s SmartArchiveRunsAPI) ViewSmartArchivingPolicyRunSummaryReport(
 	if err != nil {
 		return nil, smartArchiveReportError(ctx, err)
 	}
-	body, err := smartArchiveSummary(summary.Run, summary.Policy, summary.ObservedAt)
+	body, err := smartArchiveSummary(summary)
 	if err != nil {
 		return nil, smartArchiveReportError(ctx, err)
 	}

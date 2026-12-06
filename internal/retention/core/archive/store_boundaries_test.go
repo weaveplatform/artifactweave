@@ -106,6 +106,13 @@ func (s archiveBoundaryState) Units(ctx context.Context, id int64, page kernel.P
 	return s.ArchiveRunsStore.Units(ctx, id, page) //nolint:wrapcheck // forward the real store
 }
 
+func (s archiveBoundaryState) CountUnitOutcomes(ctx context.Context, id int64) (int64, int64, error) {
+	if s.fault == "report_counts" {
+		return 0, 0, kernel.ErrStore
+	}
+	return s.ArchiveRunsStore.CountUnitOutcomes(ctx, id) //nolint:wrapcheck // forward the real store
+}
+
 func (s archiveBoundaryState) RunForOccurrence(ctx context.Context, occurrence string) (int64, error) {
 	if s.fault == "occurrence" {
 		return 0, kernel.ErrStore

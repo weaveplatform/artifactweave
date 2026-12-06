@@ -36,4 +36,6 @@ type ArchiveRunsStore interface {
 	SettleUnit(context.Context, model.ArchiveRunUnit) error
 	// Units pages retained unit outcomes by ordinal.
 	Units(context.Context, int64, kernel.Page) ([]model.ArchiveRunUnit, string, error)
+	// CountUnitOutcomes counts archived or dry-run units and failed units for one run.
+	CountUnitOutcomes(ctx context.Context, id int64) (processed, failed int64, err error)
 }
