@@ -10134,7 +10134,7 @@ type ClientInterface interface {
 
 	// ViewSmartArchivingPolicyRunSummaryReport View a run summary
 	//
-	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
+	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
 	//
 	// Corresponds with GET /api/archive/v2/packages/policies/runs/summaryReports (the `ViewSmartArchivingPolicyRunSummaryReport` operationId).
 	ViewSmartArchivingPolicyRunSummaryReport(ctx context.Context, params *ViewSmartArchivingPolicyRunSummaryReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10241,7 +10241,7 @@ type ClientInterface interface {
 
 	// RestoreArchivedPackagesWithBody Restore archived package versions
 	//
-	// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10250,7 +10250,7 @@ type ClientInterface interface {
 
 	// RestoreArchivedPackages Restore archived package versions
 	//
-	// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12110,7 +12110,7 @@ type ClientInterface interface {
 
 	// SearchPackageArchivesWithBody Search archived package versions
 	//
-	// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12119,7 +12119,7 @@ type ClientInterface interface {
 
 	// SearchPackageArchives Search archived package versions
 	//
-	// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13981,7 +13981,7 @@ func (c *Client) StopAllRunningSmartArchivingPolicies(ctx context.Context, reqEd
 
 // ViewSmartArchivingPolicyRunSummaryReport View a run summary
 //
-// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
+// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
 //
 // Corresponds with GET /api/archive/v2/packages/policies/runs/summaryReports (the `ViewSmartArchivingPolicyRunSummaryReport` operationId).
 func (c *Client) ViewSmartArchivingPolicyRunSummaryReport(ctx context.Context, params *ViewSmartArchivingPolicyRunSummaryReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14218,7 +14218,7 @@ func (c *Client) RunSmartArchivingPolicy(ctx context.Context, policyKey string, 
 
 // RestoreArchivedPackagesWithBody Restore archived package versions
 //
-// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14237,7 +14237,7 @@ func (c *Client) RestoreArchivedPackagesWithBody(ctx context.Context, params *Re
 
 // RestoreArchivedPackages Restore archived package versions
 //
-// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18649,7 +18649,7 @@ func (c *Client) GetRestoreProcessStatus(ctx context.Context, params *GetRestore
 
 // SearchPackageArchivesWithBody Search archived package versions
 //
-// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18668,7 +18668,7 @@ func (c *Client) SearchPackageArchivesWithBody(ctx context.Context, params *Sear
 
 // SearchPackageArchives Search archived package versions
 //
-// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -40346,7 +40346,7 @@ type ClientWithResponsesInterface interface {
 
 	// ViewSmartArchivingPolicyRunSummaryReportWithResponse View a run summary
 	//
-	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
+	// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -40463,7 +40463,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreArchivedPackagesWithBodyWithResponse Restore archived package versions
 	//
-	// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40472,7 +40472,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreArchivedPackagesWithResponse Restore archived package versions
 	//
-	// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42658,7 +42658,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchPackageArchivesWithBodyWithResponse Search archived package versions
 	//
-	// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42667,7 +42667,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchPackageArchivesWithResponse Search archived package versions
 	//
-	// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -81570,7 +81570,7 @@ func (c *ClientWithResponses) StopAllRunningSmartArchivingPoliciesWithResponse(c
 
 // ViewSmartArchivingPolicyRunSummaryReportWithResponse View a run summary
 //
-// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage.
+// Returns the summary of one smart archiving run. Access uses the original run scope and current administration. Project administrators can read runs from the project lifetime they currently manage. Restore summaries and restore runSummaryId correlation are deferred to P19a.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -81765,7 +81765,7 @@ func (c *ClientWithResponses) RunSmartArchivingPolicyWithResponse(ctx context.Co
 
 // RestoreArchivedPackagesWithBodyWithResponse Restore archived package versions
 //
-// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -81780,7 +81780,7 @@ func (c *ClientWithResponses) RestoreArchivedPackagesWithBodyWithResponse(ctx co
 
 // RestoreArchivedPackagesWithResponse Restore archived package versions
 //
-// Copies the files of archived package versions from the cold tier back into the hot store and recreates their items, at the original location or a new one. The cold copy is kept. Platform administrators manage every policy; project administrators manage the policies of their own projects.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85501,7 +85501,7 @@ func (c *ClientWithResponses) GetRestoreProcessStatusWithResponse(ctx context.Co
 
 // SearchPackageArchivesWithBodyWithResponse Search archived package versions
 //
-// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -85516,7 +85516,7 @@ func (c *ClientWithResponses) SearchPackageArchivesWithBodyWithResponse(ctx cont
 
 // SearchPackageArchivesWithResponse Search archived package versions
 //
-// Finds archived package versions by type, repository, name, version and archive time. Platform administrators see global archives; with projectKey, a project's. Project administrators must pass projectKey.
+// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

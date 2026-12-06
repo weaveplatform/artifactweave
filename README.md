@@ -81,7 +81,8 @@ v0.2.x must be recreated ([schema migrations](docs/operations/configuration-refe
 | Full system descriptor and LDAP | Implemented in P12: XML descriptor export, base URL/reverse proxy/nginx, temporary loggers, baseline security, GC/trash can, global quota, mail, backup definitions, system message, LDAP connections/bind/group synchronization and NTLM/redirected proxy credentials; the applied sections are listed in the [configuration reference](docs/operations/configuration-reference.md). XML POST and backup execution remain P36 |
 | Peer federation and Access Federation | Qualified in [P13](docs/implementation/plan.md#p13-qualification-record) and [P14](docs/implementation/plan.md#p14-qualification-record), including platform topology |
 | Release bundles v1 and Distribution | Signing, bundle storage and edge distribution are implemented. [P15 qualification](docs/implementation/plan.md#p15-qualification-record) covers the native CLI and Terraform workflows |
-| Cold-storage workflows and Workers | Planned for P16 and P17 |
+| Cold-storage workflows | In-instance archive policies and runs, archived item AQL, legacy restore and expiry are implemented. [Operator guide](docs/operations/cold-storage.md) and [P16 qualification](docs/implementation/p16-qualification.md) |
+| Workers | Planned for P17 |
 | Initial hardening and live Artifactory comparison | Planned for P18 and P19; inferred compatibility details remain tracked in [#216](https://github.com/weaveplatform/artifactweave/issues/216) |
 | Enterprise authentication and SCIM | Planned for P21/P22, including SAML, human OIDC/OAuth, Crowd, HTTP-SSO and browser approval |
 | Evidence, Lifecycle/release bundles v2, AppTrust and security scanning | Planned for P23–P27, including Xray, Catalog, Advanced Security and Curation |

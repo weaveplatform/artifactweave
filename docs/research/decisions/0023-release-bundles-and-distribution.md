@@ -9,8 +9,9 @@ Implementation status (2026-12-04): **Implemented in P15**. The
 [P15 qualification record](../../implementation/plan.md#p15-qualification-record)
 links the [backlog](https://github.com/weaveplatform/artifactweave/issues/2074),
 merge commits, and executable evidence. RET-02 records DV-213. A delete with
-`archive=true` answers 400 and leaves the bundle in place. P16 owns the
-[archive effect](https://github.com/weaveplatform/artifactweave/issues/2146).
+`archive=true` answers 400 and leaves the bundle in place. P19 owns capture
+and P19a owns the observed archive effect.
+[#216](https://github.com/weaveplatform/artifactweave/issues/216) · [#2146](https://github.com/weaveplatform/artifactweave/issues/2146).
 P24 owns Lifecycle/RBv2 distribution; P26 the scan trigger; P37 vendor Edge
 interoperability; P40 external estate/bridge integration. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -692,8 +693,9 @@ flag, and 7.x archives packages, not release bundles v1 **[I]**. So both deletes
 `archive is not supported: artifactweave archives no release bundle version (DV-213)`,
 after the usual 401 and 403 and before the version is looked up, and delete nothing.
 `archive=false` or no flag deletes as before, and `archived` is always false
-([DV-213](../../implementation/deviations.md#api-behaviour)). P16's cold tier
-([0024](0024-cold-storage-tier.md)) delivers the effect once P19's capture shows it.
+([DV-213](../../implementation/deviations.md#api-behaviour)). P19a implements
+the observed effect after P19 captures a live Distribution.
+[#216](https://github.com/weaveplatform/artifactweave/issues/216) · [#2146](https://github.com/weaveplatform/artifactweave/issues/2146).
 
 **Permissions and tokens.** Distribution permissions (resource type `DESTINATION`) are
 projections of the internal Access v2 permission's `destination` resource
@@ -776,7 +778,7 @@ restrictions are left alone ([DV-212](../../implementation/deviations.md#hosting
 `archive=true` is refused rather than accepted because the caller asks to keep the
 version, and no source says how 7.x keeps it. Deleting it would lose what the caller
 meant to keep. Answering 204 and keeping the version under an invented archive would
-create a state that P16 might then have to undo
+create a state that the observed contract might require changing
 ([DV-213](../../implementation/deviations.md#api-behaviour)).
 
 Alternatives considered:
@@ -809,8 +811,8 @@ Alternatives considered:
 - Release bundles v2 and their distribution operations remain unimplemented until P24;
   P20 inventories the full operation set, including key, tracker and priority APIs.
 - The `archive` flag has no effect in P15: `archive=true` is refused with 400 and
-  deletes nothing (DV-213). P16 gives it the archiving effect, and what that effect is
-  stays **[I]** on #216 until P19 captures a live Distribution.
+  deletes nothing (DV-213). The effect stays **[I]** until P19 #216 captures
+  a live Distribution. P19a #2146 owns the observed implementation.
 
 ## Verification
 

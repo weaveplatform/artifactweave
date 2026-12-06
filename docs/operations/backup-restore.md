@@ -5,12 +5,13 @@ P36 owns complete migration, scheduled backup and import/export workflows. There
 `artifactweave backup` command yet. The
 [capability roadmap](../implementation/capability-roadmap.md) tracks both phases.
 
-artifactweave has two state stores:
+Back up the database and every configured storage tier.
 
 | Store | Contents | Backup |
 |---|---|---|
-| Database (SQLite file or PostgreSQL) | Repository and item metadata, package indexes, properties, statistics, identities, permissions, tokens, build-info, settings, work queue and blob references | SQLite: copy the database and any WAL sidecar after stopping every process using it. PostgreSQL: `pg_dump` |
-| Blob store (filesystem, S3, GCS, Azure or a mirror of named stores) | Content-addressed artifacts, derived files and Terraform state bytes | Snapshot or copy the configured directories/buckets. Preserve every referenced blob; for a mirror, preserve the member configuration and the copies the database records |
+| Database (SQLite file or PostgreSQL) | Repository and item metadata, package indexes, properties, statistics, identities, permissions, tokens, build-info, settings, work queue, archive metadata and blob references | SQLite: copy the database and any WAL sidecar after stopping every process using it. PostgreSQL: `pg_dump` |
+| Hot blob store (filesystem, S3, GCS, Azure or a mirror of named stores) | Content-addressed artifacts, derived files and Terraform state bytes | Snapshot or copy the configured directories/buckets. Preserve every referenced blob; for a mirror, preserve the member configuration and the copies the database records |
+| [Cold blob store](cold-storage.md) (if configured) | Archived content bytes | Snapshot or copy the cold directories, buckets or containers as part of the same recovery point. Preserve the cold store configuration and every cold blob referenced by the database |
 
 Stop writers and background work while taking a coordinated database/blob backup, and
 keep the application configuration with it. Immutability permits incremental blob copies,

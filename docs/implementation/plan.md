@@ -45,7 +45,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow on `5c596519`; the passing literal `make gate` for P13 is the [P14 record](#p14-qualification-record)'s on `689f7bd1`, which contains all of P13; epic closure is the maintainer's |
 | P14 Platform federation and topology | Qualified on merged main | Every AFED, TOPO and QUA task is merged ([#1999](https://github.com/weaveplatform/artifactweave/issues/1999)): Access Federation of users, groups, permissions, tokens, projects and environments on the `access` stream with its seven target operations; pfed followers and federations; Grid JPDs, topology and monitoring; and topology-linked federated repositories. The [P14 qualification record](#p14-qualification-record) holds the final full workflow and literal `make gate` on `689f7bd1`; epic closure is the maintainer's |
 | P15 Release bundles v1 and Distribution | Implemented | [Qualification record](#p15-qualification-record) and backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
-| P16 Cold storage archive and retention | Not started | |
+| P16 Cold storage archive and retention | Qualified on merged main | [P16 qualification record](p16-qualification.md) · [Operator guide](../operations/cold-storage.md) |
 | P17 Workers | Not started | **M4** |
 | P18 Hardening and release | Not started | Release-wide hardening and acceptance; published early releases do not complete this phase |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Brings artifactweave up to the latest Artifactory 7.x release: one comparison against a JFrog trial of that release for everything earlier phases could only infer (#216) |
@@ -1645,7 +1645,7 @@ Distribution to edges (0023, 0021):
 
 Retention and archive (0023):
 - RET-01: bundle retention v1, eight operations: configuration, enable (405 when disabled), keep marks, report, delete, audit and the cron run.
-- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its P16 dependency. Accepting the flag without effect does not close it. Result: no source establishes the effect, so `archive=true` answers 400 and deletes nothing until P16 (DV-213).
+- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its live-capture dependency. Accepting the flag without effect does not close it. Result: no source establishes the effect, so `archive=true` answers 400 and deletes nothing (DV-213). P19 #216 owns live capture and P19a #2146 owns the observed effect.
 
 Qualification:
 - QUA-01: source-and-edge `acceptance-peers` scenarios for every exit criterion, on SQLite and PostgreSQL, driven by `jf ds`, including a manifest altered in transit.
@@ -1689,7 +1689,7 @@ P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
 | DIST-07 ([#2101](https://github.com/weaveplatform/artifactweave/issues/2101)) | [#2155](https://github.com/weaveplatform/artifactweave/pull/2155) | `e290c1b5ba33` | `TestAccDistributionMaintenanceSQLite` and `TestAccDistributionMaintenancePostgres` |
 | DIST-08 ([#2102](https://github.com/weaveplatform/artifactweave/issues/2102)) | [#2159](https://github.com/weaveplatform/artifactweave/pull/2159) | `b88651b8e060` | Release event unit and store contracts and the source/edge event sequence in the peer distribution and delete scenarios |
 | RET-01 ([#2092](https://github.com/weaveplatform/artifactweave/issues/2092)) | [#2124](https://github.com/weaveplatform/artifactweave/pull/2124) | `ef7867e0ce46` | `TestUnitBundleRetentionScheduledByRuntime` and the bundle retention status matrix |
-| RET-02 ([#2093](https://github.com/weaveplatform/artifactweave/issues/2093)) | [#2145](https://github.com/weaveplatform/artifactweave/pull/2145) | `d83e29aa3a2c` | Archive refusal status matrix and DV-213. P16 receives the archived effect through #2146 |
+| RET-02 ([#2093](https://github.com/weaveplatform/artifactweave/issues/2093)) | [#2145](https://github.com/weaveplatform/artifactweave/pull/2145) | `d83e29aa3a2c` | Archive refusal status matrix and DV-213. P19a receives the observed effect through #2146 after P19 #216 captures it |
 | QUA-01 ([#2103](https://github.com/weaveplatform/artifactweave/issues/2103)) | [#2171](https://github.com/weaveplatform/artifactweave/pull/2171) | `f22136c420a7` | `TestAccReleaseBundleDistributionSQLite` and `TestAccReleaseBundleDistributionPostgres` |
 | QUA-02 ([#2104](https://github.com/weaveplatform/artifactweave/issues/2104)) | This qualification record | Commit containing this record | Merged-main full workflow and literal local `make gate` |
 
@@ -1732,12 +1732,10 @@ P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
 | [Signing and trusted keys #2075](https://github.com/weaveplatform/artifactweave/issues/2075) | KEY-01–04 above cover both key upload forms, propagation, trusted-key Terraform import, separate token and bundle defaults, passphrase precedence and response secrecy. RB-05 and DIST-03 verify signing and edge verification. |
 | [Release bundles v1 #2076](https://github.com/weaveplatform/artifactweave/issues/2076) | Criteria 1 and 6 cover native bundle commands and the federated repository resource. RB-02–05 cover caller permissions, immutability, retained stored copies and repository write restrictions. The API ledger records every served and retained operation. |
 | [Distribution to edges #2077](https://github.com/weaveplatform/artifactweave/issues/2077) | Criteria 2–4 cover rule selection, verification failure, deletion and edge restrictions. DIST-01 and DIST-04 cover pairing version and role, partition recovery, blob reuse and abort. DIST-08 covers transactional event producers. |
-| [Retention and the archive flag #2078](https://github.com/weaveplatform/artifactweave/issues/2078) | Criterion 5 and RET-01 cover count and age rules, keep marks, disabled responses, authorization, and audit. RET-02 records the archive flag as DV-213 and assigns its effect to P16. |
+| [Retention and the archive flag #2078](https://github.com/weaveplatform/artifactweave/issues/2078) | Criterion 5 and RET-01 cover count and age rules, keep marks, disabled responses, authorization, and audit. RET-02 records the archive flag as DV-213 and assigns capture to P19 #216 and implementation to P19a #2146. |
 | [P15 qualification #2079](https://github.com/weaveplatform/artifactweave/issues/2079) | The criteria table, 16-operation ledger, full coverage gate, task table and #216 capture entries form the qualification evidence. |
 
-P16 owns bundle-delete archiving (DV-213, #2146). P19 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)) owns live 7.x
-confirmation, including the three bundle view paths noted by the 7.146.7
-release notes. P19a owns receiver-observed webhook delivery. P24 owns
+P19 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)) owns live 7.x confirmation of the bundle-delete archive flag (DV-213) and the three bundle view paths noted by the 7.146.7 release notes. P19a owns the observed bundle-delete effect ([#2146](https://github.com/weaveplatform/artifactweave/issues/2146)) and receiver-observed webhook delivery. P24 owns
 Distribution v2 and Lifecycle. P26 owns the scan trigger. P18 and P38 own
 support bundles and metrics. P37 owns vendor Edge interoperability, and P40
 owns estate and bridge integration.
@@ -1810,10 +1808,16 @@ Decision: [0024](../research/decisions/0024-cold-storage-tier.md).
    capture and [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) tracks implementation.
 
 **Exit criteria**
-- An archive policy moves eligible versions to the cold tier (a MinIO bucket in tests),
-  archive AQL finds their files, and legacy restore uses the returned paths and
-  returns the files byte-identical.
-- `artifactory_archive_policy` applies, plans clean and destroys.
+- An archive policy moves eligible versions to the cold tier in MinIO on SQLite
+  and PostgreSQL. Archived item AQL finds the files, legacy restore uses the
+  returned paths and retrieves byte-identical files, and scheduled expiry
+  removes archive references.
+- The pinned `artifactory_archive_policy` applies, plans clean and destroys.
+
+The [qualification record](p16-qualification.md) maps the 30 operations and
+tracks the evidence. The [operator guide](../operations/cold-storage.md) covers
+configured and unconfigured servers. Maintainer signoff requires the local
+and hosted full gates on the same merged revision. [#2195](https://github.com/weaveplatform/artifactweave/issues/2195).
 
 ## P17: Workers
 

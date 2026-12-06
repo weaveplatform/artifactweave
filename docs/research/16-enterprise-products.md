@@ -124,7 +124,7 @@ with `metrics`, and `trigger_xray_scan`).
   P15's edge role, `distribution.edge_role`, follows those restrictions
   ([0023](decisions/0023-release-bundles-and-distribution.md#decision)).
 - The bundle-delete `archive` flag has no established 7.x meaning, so `archive=true`
-  answers 400 and deletes nothing until P16 (DV-213, [below](#the-bundle-delete-archive-flag)).
+  answers 400 and deletes nothing (DV-213, [below](#the-bundle-delete-archive-flag)).
   P15 imports release bundle archives from `distribution.import_dir`
   (default `<data_dir>/import`) and never from outside it (#2098).
 - In 7.x release bundles v1 remain available but are not forward-compatible with release
@@ -164,9 +164,9 @@ feature, which covers packages and not release bundles v1 **[I]**. The effect ca
 established, so RET-02 takes outcome B: `archive=true` answers 400 on both deletes and
 deletes nothing; `false` or no flag deletes as before, and `archived` stays false
 (DV-213). Refusing keeps what the caller asked to keep. Deleting on `archive=true`
-would destroy it. No client sends the flag, so `jf ds rbdel` is unaffected. P16, which
-owns the cold tier ([0024](decisions/0024-cold-storage-tier.md)), delivers the effect
-once P19's capture of a live Distribution shows it.
+would destroy it. No client sends the flag, so `jf ds rbdel` is unaffected.
+P19 owns the live Distribution capture and P19a owns the observed effect.
+[#216](https://github.com/weaveplatform/artifactweave/issues/216) · [#2146](https://github.com/weaveplatform/artifactweave/issues/2146).
 
 Timing: P15.
 
