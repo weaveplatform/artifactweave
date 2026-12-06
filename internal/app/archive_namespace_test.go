@@ -6,19 +6,27 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
+	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/port"
 )
 
 const (
@@ -107,6 +115,118 @@ func testArchiveNamespace(t *testing.T, cfg config.Config, scenario string) {
 		assertArchiveNamespaceIdentity(t, before, storekit.Get[instance.InstanceIdentity](t)(rt.Store.Instance().Get(t.Context())))
 		assertArchiveNamespaceHTTP(t, rt, cfg, before.NamespaceID)
 	})
+}
+
+func TestAccArchiveNamespaceRestoresAfterRestart(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			cfg := testConfig(t)
+			cfg.Bootstrap.AdminPassword = "archive-namespace-restore-admin"
+			cfg.MasterKey = keyOne
+			cfg.ColdBlob = config.Blob{BlobBackend: config.BlobBackend{Backend: "fs"}}
+			if backend == "postgres" {
+				cfg.Database.Driver = backend
+				cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
+			} else {
+				cfg.Database.DSN = filepath.Join(cfg.DataDir, "namespace-restart.sqlite")
+			}
+			testArchiveNamespaceRestoresAfterRestart(t, cfg)
+		})
+	}
+}
+
+func testArchiveNamespaceRestoresAfterRestart(t *testing.T, cfg config.Config) {
+	t.Helper()
+	const repository = "namespace-archive"
+	const file = "/artifactory/" + repository + "/folder/item.bin"
+	const contents = "archived before namespace restart"
+	logger := slog.New(slog.DiscardHandler)
+	previous := seedArchiveNamespaceIdentity(t, cfg, logger, "")
+	storekit.Same(t, "upgrade starts without an archive namespace", "", previous.NamespaceID)
+
+	headers := basic("admin", cfg.Bootstrap.AdminPassword)
+	open := func() (*Runtime, http.Handler) {
+		t.Helper()
+		rt := storekit.Get[*Runtime](t)(OpenRuntime(t.Context(), cfg, logger, RuntimeOptions{}))
+		router := NewRouter(RouterConfig{
+			Store: rt.Store, Blobs: rt.Blobs, ColdBlobs: rt.coldBlobs, Auth: rt.Auth, Tokens: rt.Tokens,
+			Retention: rt.modules.retention, Access: rt.modules.access.API(), Logging: rt.Logging,
+		})
+		return rt, router
+	}
+	namespace := func() string {
+		rt, router := open()
+		defer func() { storekit.Must(t, rt.Close(context.Background())) }()
+		// Drive the work admitted through HTTP once so the reopen cannot race an
+		// archive worker that is still publishing the original record.
+		rt.stopLoops()
+		rt.loops.Wait()
+		id := storekit.Get[string](t)(rt.Store.Instance().NamespaceID(t.Context()))
+		if id == "" {
+			t.Fatal("starting the upgraded instance did not assign a namespace")
+		}
+		assertArchiveNamespaceHTTP(t, rt, cfg, id)
+		archiveFileBeforeNamespaceRestart(t, rt, router, headers, repository, file, contents)
+		return id
+	}()
+
+	rt, router := open()
+	defer func() { storekit.Must(t, rt.Close(context.Background())) }()
+	previous.NamespaceID = namespace
+	assertArchiveNamespaceIdentity(t, previous, storekit.Get[instance.InstanceIdentity](t)(rt.Store.Instance().Get(t.Context())))
+	assertArchiveNamespaceHTTP(t, rt, cfg, namespace)
+	wantStatus(t, do(t, router, http.MethodGet, file, headers, ""), http.StatusNotFound)
+
+	headers["Content-Type"] = "text/plain"
+	query := `items.find({"repo":"namespace-archive","path":"folder","name":"item.bin"}).include("repo","path","name")`
+	search := do(t, router, http.MethodPost, archiveAQLRoute, headers, query)
+	wantStatus(t, search, http.StatusOK)
+	result := archiveResponse[struct {
+		Results []struct{ Repo, Path, Name string } `json:"results"`
+	}](t, search.Body.Bytes())
+	storekit.Same(t, "one archived item survived restart", 1, len(result.Results))
+	item := result.Results[0]
+	archivedPath := path.Join(item.Repo, item.Path, item.Name)
+	storekit.Same(t, "archive AQL preserved namespace and path", namespace+"/"+repository+"/folder/item.bin", archivedPath)
+
+	headers["Content-Type"] = "application/json"
+	body := fmt.Sprintf(`{"restoreType":"ARTIFACT_RESTORE","restoreToOriginal":true,"addNamespace":false,"itemsToRestore":[%q]}`, archivedPath)
+	rec := do(t, router, http.MethodPost, archiveRestorePath, headers, body)
+	wantStatus(t, rec, http.StatusAccepted)
+	accepted := archiveResponse[artgen.ColdStorageRestoreAccepted](t, rec.Body.Bytes())
+	if accepted.RestoreOperationId == nil {
+		t.Fatal("restore omitted its execution ID")
+	}
+	awaitArchiveRestore(t, rt, storekit.Get[int64](t)(strconv.ParseInt(*accepted.RestoreOperationId, 10, 64)))
+	download := do(t, router, http.MethodGet, file, headers, "")
+	wantStatus(t, download, http.StatusOK)
+	storekit.Same(t, "restored bytes after restart", contents, download.Body.String())
+}
+
+func archiveFileBeforeNamespaceRestart(
+	t *testing.T, rt *Runtime, router http.Handler, headers map[string]string, repository, file, contents string,
+) {
+	t.Helper()
+	const policy = "archive-restart"
+	const policyURL = legacyArchivePolicyBase + "/" + policy
+	headers["Content-Type"] = "application/json"
+	wantStatus(t, do(t, router, http.MethodPut, "/artifactory/api/repositories/"+repository, headers,
+		`{"rclass":"local","packageType":"generic"}`), http.StatusOK)
+	wantStatus(t, do(t, router, http.MethodPut, file, headers, contents), http.StatusCreated)
+	criteria := `"enabled":true,"cronExp":"0 0 0 1 1 ? 2099","skipTrashcan":true,` +
+		`"aqlQuery":"items.find({\"repo\":\"namespace-archive\",\"name\":\"item.bin\"})"`
+	wantStatus(t, do(t, router, http.MethodPost, policyURL, headers, archivePolicyBody(policy, criteria)), http.StatusCreated)
+	wantStatus(t, do(t, router, http.MethodPost, policyURL+"/trigger", headers, ""), http.StatusAccepted)
+	ctx := t.Context()
+	runs, _, err := rt.Store.Archive().Executions(ctx, port.ExecutionFilter{PolicyKey: policy, Kind: model.ExecutionArchive}, kernel.Page{})
+	storekit.Must(t, err)
+	storekit.Same(t, "one archive execution", 1, len(runs))
+	id := runs[0].ID
+	storekit.Must(t, rt.Work.EnsureFresh(ctx, archive.WorkKind, strconv.FormatInt(id, 10)))
+	execution := storekit.Get[model.ArchiveExecution](t)(rt.Store.Archive().Execution(ctx, id))
+	storekit.Same(t, "pre-restart archive completed", model.ExecutionComplete, execution.State)
+	storekit.Same(t, "one file archived", int64(1), execution.Completed)
+	wantStatus(t, do(t, router, http.MethodGet, file, headers, ""), http.StatusNotFound)
 }
 
 func seedArchiveNamespaceIdentity(t *testing.T, cfg config.Config, log *slog.Logger, namespace string) instance.InstanceIdentity {
