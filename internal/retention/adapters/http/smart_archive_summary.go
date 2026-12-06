@@ -4,16 +4,16 @@ import (
 	"time"
 
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 )
 
-func smartArchiveSummary(
-	run model.ArchiveExecution, policy *model.ArchivePolicy, observedAt time.Time,
-) (artgen.ArchiveRunSummaryReport, error) {
+func smartArchiveSummary(summary archive.SmartRunSummary) (artgen.ArchiveRunSummaryReport, error) {
+	run := summary.Run
 	timing := artgen.ArchiveRunTiming{StartedAt: optionalTime(run.Started), FinishedAt: optionalTime(run.Finished)}
 	end := run.Finished
 	if end.IsZero() {
-		end = observedAt
+		end = summary.ObservedAt
 	}
 	if !run.Started.IsZero() && !end.Before(run.Started) {
 		timing.DurationMillis = new(int(end.Sub(run.Started).Milliseconds()))
@@ -25,15 +25,19 @@ func smartArchiveSummary(
 		},
 		ExecutionSummary: &timing,
 		ProcessedItemsSummary: &artgen.ArchiveRunItemSummary{
-			ItemType: new("package"), TotalItems: new(int(run.Total)),
-			ProcessedItems: new(int(run.Completed)), FailedItems: new(int(run.Failed)),
+			ItemType: new("package"),
+			// A cold copy can share a blob with another item or reuse bytes
+			// already uploaded by another run.
 			ProcessedVirtualSizeBytes: new(int(run.SuccessBytes)),
-			// Execution counters are logical. A cold copy can share a blob
-			// with another item or reuse bytes already uploaded by another run.
 		},
 	}
-	if policy != nil {
-		cfg, err := smartArchiveRunConfiguration(*policy)
+	if counts := summary.Counts; counts != nil {
+		out.ProcessedItemsSummary.TotalItems = new(int(counts.Total))
+		out.ProcessedItemsSummary.ProcessedItems = new(int(counts.Processed))
+		out.ProcessedItemsSummary.FailedItems = new(int(counts.Failed))
+	}
+	if summary.Policy != nil {
+		cfg, err := smartArchiveRunConfiguration(*summary.Policy)
 		if err != nil {
 			return artgen.ArchiveRunSummaryReport{}, err
 		}

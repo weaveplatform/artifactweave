@@ -41,7 +41,7 @@ type smartArchiveRunFixture struct {
 	headers map[string]string
 }
 
-func newSmartArchiveRunFixture(t *testing.T, backend string) smartArchiveRunFixture {
+func newSmartArchiveRunFixture(t *testing.T, backend string, packageType repo.PackageType) smartArchiveRunFixture {
 	t.Helper()
 	const password = "smart-archive-run-fixture"
 	cfg := testConfig(t)
@@ -62,10 +62,11 @@ func newSmartArchiveRunFixture(t *testing.T, backend string) smartArchiveRunFixt
 	headers := basic("admin", password)
 	headers["Content-Type"] = "application/json"
 	f := smartArchiveRunFixture{t: t, rt: rt, router: router, headers: headers}
-	conf := repo.Config{Key: smartRunRepository, Class: repo.Local, PackageType: repo.NPM}
+	conf := repo.Config{Key: smartRunRepository, Class: repo.Local, PackageType: packageType}
 	storekit.Must(t, rt.Store.Repos().Create(t.Context(), *repo.Defaults(&conf)))
-	body := archivePolicyBody(smartRunPolicyKey,
-		`"description":"Select older versions","skipTrashcan":true,"searchCriteria":{"packageTypes":["npm"],"repos":["`+smartRunRepository+`"],"includedPackages":["**"]}`)
+	criteria := `"searchCriteria":{"packageTypes":["` + string(packageType) + `"],` +
+		`"repos":["` + smartRunRepository + `"],"includedPackages":["**"]}`
+	body := archivePolicyBody(smartRunPolicyKey, `"description":"Select older versions","skipTrashcan":true,`+criteria)
 	wantStatus(t, do(t, router, http.MethodPost, smartRunPolicyURL, headers, body), http.StatusCreated)
 	wantStatus(t, do(t, router, http.MethodPost, smartRunPolicyURL+"/enablement", headers, `{"enabled":true}`), http.StatusOK)
 	return f
@@ -121,9 +122,18 @@ func (f smartArchiveRunFixture) checkReports(run retmodel.ArchiveExecution, rows
 		StartedAt: &run.Started, FinishedAt: &run.Finished,
 		DurationMillis: new(int(run.Finished.Sub(run.Started).Milliseconds())),
 	}, result.ExecutionSummary)
-	storekit.Same(t, "public smart run counts and virtual bytes", &artgen.ArchiveRunItemSummary{
-		ItemType: new("package"), TotalItems: new(int(run.Total)), ProcessedItems: new(int(run.Completed)),
-		FailedItems: new(int(run.Failed)), ProcessedVirtualSizeBytes: new(int(run.SuccessBytes)),
+	var processed, failed int
+	for _, row := range rows {
+		switch row[4] {
+		case "archived", "dry_run":
+			processed++
+		case "failed":
+			failed++
+		}
+	}
+	storekit.Same(t, "public smart run version counts and virtual bytes", &artgen.ArchiveRunItemSummary{
+		ItemType: new("package"), TotalItems: new(len(rows)), ProcessedItems: &processed,
+		FailedItems: &failed, ProcessedVirtualSizeBytes: new(int(run.SuccessBytes)),
 	}, result.ProcessedItemsSummary)
 	if result.RunConfiguration == nil || result.RunConfiguration.Description == nil ||
 		*result.RunConfiguration.Description != "Select older versions" {
@@ -141,13 +151,38 @@ func TestAccSmartArchiveRunRoutes(t *testing.T) {
 	for _, backend := range []string{"sqlite", "postgres"} {
 		t.Run(backend, func(t *testing.T) {
 			t.Run("dry_and_mixed_version_outcomes", func(t *testing.T) {
-				testSmartArchiveVersionOutcomes(newSmartArchiveRunFixture(t, backend))
+				testSmartArchiveVersionOutcomes(newSmartArchiveRunFixture(t, backend, repo.NPM))
 			})
 			t.Run("single_stop_finishes_current_version", func(t *testing.T) {
-				testSmartArchiveStopBoundary(newSmartArchiveRunFixture(t, backend))
+				testSmartArchiveStopBoundary(newSmartArchiveRunFixture(t, backend, repo.NPM))
+			})
+			t.Run("one_version_with_two_files", func(t *testing.T) {
+				testSmartArchiveMultiFileVersionSummary(newSmartArchiveRunFixture(t, backend, repo.Maven))
 			})
 		})
 	}
+}
+
+func testSmartArchiveMultiFileVersionSummary(f smartArchiveRunFixture) {
+	t := f.t
+	t.Helper()
+	const jar = "widget test jar"
+	versionPOM := func(version string) string {
+		return `<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId><artifactId>widget</artifactId><version>` +
+			version + `</version></project>`
+	}
+	for _, version := range []string{"1.0", "2.0"} {
+		path := "/artifactory/" + smartRunRepository + "/org/example/widget/" + version + "/widget-" + version
+		wantStatus(t, do(t, f.router, http.MethodPut, path+".pom", f.headers, versionPOM(version)), http.StatusCreated)
+		wantStatus(t, do(t, f.router, http.MethodPut, path+".jar", f.headers, jar), http.StatusCreated)
+	}
+	run := f.execute(f.trigger(""))
+	storekit.Same(t, "execution still counts files", int64(2), run.Total)
+	storekit.Same(t, "both files archived", int64(2), run.Completed)
+	storekit.Same(t, "logical bytes include both files", int64(len(versionPOM("1.0"))+len(jar)), run.SuccessBytes)
+	f.checkReports(run, [][]string{
+		{smartRunRepository, "maven", "org.example:widget", "1.0", "archived", ""},
+	})
 }
 
 func testSmartArchiveStopBoundary(f smartArchiveRunFixture) {
