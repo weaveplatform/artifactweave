@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -41,7 +42,7 @@ type smartArchiveRunFixture struct {
 	headers map[string]string
 }
 
-func newSmartArchiveRunFixture(t *testing.T, backend string, packageType repo.PackageType) smartArchiveRunFixture {
+func openSmartArchiveRunFixture(t *testing.T, backend string) smartArchiveRunFixture {
 	t.Helper()
 	const password = "smart-archive-run-fixture"
 	cfg := testConfig(t)
@@ -61,14 +62,19 @@ func newSmartArchiveRunFixture(t *testing.T, backend string, packageType repo.Pa
 	})
 	headers := basic("admin", password)
 	headers["Content-Type"] = "application/json"
-	f := smartArchiveRunFixture{t: t, rt: rt, router: router, headers: headers}
+	return smartArchiveRunFixture{t: t, rt: rt, router: router, headers: headers}
+}
+
+func newSmartArchiveRunFixture(t *testing.T, backend string, packageType repo.PackageType) smartArchiveRunFixture {
+	t.Helper()
+	f := openSmartArchiveRunFixture(t, backend)
 	conf := repo.Config{Key: smartRunRepository, Class: repo.Local, PackageType: packageType}
-	storekit.Must(t, rt.Store.Repos().Create(t.Context(), *repo.Defaults(&conf)))
+	storekit.Must(t, f.rt.Store.Repos().Create(t.Context(), *repo.Defaults(&conf)))
 	criteria := `"searchCriteria":{"packageTypes":["` + string(packageType) + `"],` +
 		`"repos":["` + smartRunRepository + `"],"includedPackages":["**"]}`
 	body := archivePolicyBody(smartRunPolicyKey, `"description":"Select older versions","skipTrashcan":true,`+criteria)
-	wantStatus(t, do(t, router, http.MethodPost, smartRunPolicyURL, headers, body), http.StatusCreated)
-	wantStatus(t, do(t, router, http.MethodPost, smartRunPolicyURL+"/enablement", headers, `{"enabled":true}`), http.StatusOK)
+	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL, f.headers, body), http.StatusCreated)
+	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL+"/enablement", f.headers, `{"enabled":true}`), http.StatusOK)
 	return f
 }
 
@@ -159,7 +165,63 @@ func TestAccSmartArchiveRunRoutes(t *testing.T) {
 			t.Run("one_version_with_two_files", func(t *testing.T) {
 				testSmartArchiveMultiFileVersionSummary(newSmartArchiveRunFixture(t, backend, repo.Maven))
 			})
+			t.Run("dry_and_real_run_share_project_scope", func(t *testing.T) {
+				testSmartArchiveProjectSelection(openSmartArchiveRunFixture(t, backend))
+			})
 		})
+	}
+}
+
+func testSmartArchiveProjectSelection(f smartArchiveRunFixture) {
+	t := f.t
+	t.Helper()
+	const owner = "archive-project-owner"
+	const oldVersion = "/com/example/scoped/1.0/scoped-1.0"
+	admin := f.headers
+	for _, project := range []string{"alpha", "beta"} {
+		body := `{"project_key":"` + project + `","display_name":"Archive ` + project + `"}`
+		wantStatus(t, do(t, f.router, http.MethodPost, "/access/api/v1/projects", admin, body), http.StatusCreated)
+		body = `{"rclass":"local","packageType":"maven","projectKey":"` + project + `"}`
+		wantStatus(t, do(t, f.router, http.MethodPut, "/artifactory/api/repositories/"+project+"-maven", admin, body), http.StatusOK)
+		// Both projects receive the same candidate bytes and the same newer
+		// version, so only repository ownership distinguishes the candidates.
+		for _, version := range []string{"1.0", "2.0"} {
+			path := "/artifactory/" + project + "-maven/com/example/scoped/" + version + "/scoped-" + version
+			pom := `<project><modelVersion>4.0.0</modelVersion><groupId>com.example</groupId>` +
+				`<artifactId>scoped</artifactId><version>` + version + `</version></project>`
+			wantStatus(t, do(t, f.router, http.MethodPut, path+".pom", admin, pom), http.StatusCreated)
+			wantStatus(t, do(t, f.router, http.MethodPut, path+".jar", admin, "scoped package contents"), http.StatusCreated)
+		}
+	}
+	storekit.Must(t, f.rt.Store.Users().Create(t.Context(), accesstest.User{Name: owner, PasswordHash: cheapHash}))
+	wantStatus(t, do(t, f.router, http.MethodPut, "/access/api/v1/projects/alpha/users/"+owner, admin,
+		`{"roles":["Project Admin"]}`), http.StatusOK)
+	f.headers = basic(owner, "pw")
+	f.headers["Content-Type"] = "application/json"
+	fields := `"projectKey":"alpha","description":"Select older versions","skipTrashcan":true,` +
+		`"searchCriteria":{"packageTypes":["maven"],"repos":["**"],"includedPackages":["**"]}`
+	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL, f.headers,
+		archivePolicyBody(smartRunPolicyKey, fields)), http.StatusCreated)
+	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL+"/enablement", f.headers,
+		`{"enabled":true}`), http.StatusOK)
+
+	for _, tc := range []struct {
+		query, outcome string
+		dry            bool
+		wantAlpha      int
+	}{
+		{query: "?dryRun=true", outcome: "dry_run", dry: true, wantAlpha: http.StatusOK},
+		{outcome: "archived", wantAlpha: http.StatusNotFound},
+	} {
+		run := f.execute(f.trigger(tc.query))
+		storekit.Same(t, "terminal state", retmodel.ExecutionComplete, run.State)
+		storekit.Same(t, "dry run status", tc.dry, run.DryRun)
+		storekit.Same(t, "exact number of files in the project version", int64(2), run.Completed)
+		f.checkReports(run, [][]string{{"alpha-maven", "maven", "com.example:scoped", "1.0", tc.outcome, ""}})
+		for _, extension := range []string{".pom", ".jar"} {
+			wantStatus(t, do(t, f.router, http.MethodGet, "/artifactory/alpha-maven"+oldVersion+extension, admin, ""), tc.wantAlpha)
+			wantStatus(t, do(t, f.router, http.MethodGet, "/artifactory/beta-maven"+oldVersion+extension, admin, ""), http.StatusOK)
+		}
 	}
 }
 
