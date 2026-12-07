@@ -171,6 +171,7 @@ func (s VCSAPI) vcsArchive(
 		body: file, size: size, sums: resultChecksums(result),
 		modified: resultModified(result), used: result.Used,
 		name: archiveName(name, kind, ref, commit, ext), media: archiveMedia(ext),
+		repo: a.repo, path: resource.Path,
 	}, nil
 }
 
@@ -266,7 +267,7 @@ func (s VCSAPI) DownloadVcsTag(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadVcsBranch serves the archive of a branch's commit, as DownloadVcsTag
@@ -290,7 +291,7 @@ func (s VCSAPI) DownloadVcsBranch(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadVcsCommit serves the archive of a commit named by its ID, which
@@ -312,7 +313,7 @@ func (s VCSAPI) DownloadVcsCommit(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadVcsRelease serves the archive of a release, which resolves as the
@@ -334,7 +335,7 @@ func (s VCSAPI) DownloadVcsRelease(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadVcsTagAlternative serves a tag's archive for JFrog's short form,
@@ -356,7 +357,7 @@ func (s VCSAPI) DownloadVcsTagAlternative(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadVcsBranchAlternative serves a branch's archive for JFrog's short
@@ -378,7 +379,7 @@ func (s VCSAPI) DownloadVcsBranchAlternative(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadVcsTagFromSubgroupRepository serves a tag's archive for the
@@ -401,7 +402,7 @@ func (s VCSAPI) DownloadVcsTagFromSubgroupRepository(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadVcsBranchFromSubgroupRepository serves a branch's archive for the
@@ -424,7 +425,7 @@ func (s VCSAPI) DownloadVcsBranchFromSubgroupRepository(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: a, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: a, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // vcsFile is the file selector names, <ref>!<path>, within the tag or
@@ -483,6 +484,7 @@ func (s VCSAPI) vcsFile(
 		file.media = "application/zip"
 	}
 	file.used = used
+	file.repo, file.path = a.repo, owner+"/"+name+"/refs/"+kind+"/"+ref+"/"+filename
 	return file, nil
 }
 
@@ -551,7 +553,7 @@ func (s VCSAPI) DownloadFileWithinVcsTag(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: file, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: file, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadFileWithinVcsBranch serves one file of a branch, selected as
@@ -572,7 +574,7 @@ func (s VCSAPI) DownloadFileWithinVcsBranch(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: file, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: file, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadFileWithinVcsTagAlternative serves one file of a tag
@@ -594,7 +596,7 @@ func (s VCSAPI) DownloadFileWithinVcsTagAlternative(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: file, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: file, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadFileWithinVcsBranchAlternative serves one file of a branch
@@ -616,7 +618,7 @@ func (s VCSAPI) DownloadFileWithinVcsBranchAlternative(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: file, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: file, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadFileInVcsTagInSubgroupRepository serves one file of a tag
@@ -638,7 +640,7 @@ func (s VCSAPI) DownloadFileInVcsTagInSubgroupRepository(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: file, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: file, r: requestFrom(ctx), gate: s.gate}, nil
 }
 
 // DownloadFileInVcsBranchInSubgroupRepository serves one file of a branch
@@ -660,5 +662,5 @@ func (s VCSAPI) DownloadFileInVcsBranchInSubgroupRepository(
 	if err != nil {
 		return nil, err
 	}
-	return vcsResponse{file: file, r: requestFrom(ctx)}, nil
+	return vcsResponse{file: file, r: requestFrom(ctx), gate: s.gate}, nil
 }

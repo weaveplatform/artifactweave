@@ -79,6 +79,7 @@ func (g *Registry) readRegistry(r *http.Request, q Request, cached bool) (source
 	return result, nil
 }
 
+//nolint:contextcheck // the download gates return r with values added to r.Context(), so its context is inherited
 func (g *Registry) serveRemoteResult(w http.ResponseWriter, r *http.Request, q Request, result source.Result) {
 	stream, err := g.remoteStream(r, result)
 	if err != nil {
@@ -98,6 +99,12 @@ func (g *Registry) serveRemoteResult(w http.ResponseWriter, r *http.Request, q R
 	}
 	if q.Kind == KindManifest && !accepts(r.Header.Values("Accept"), stream.MediaType) {
 		Write(w, manifestUnknown(q))
+		return
+	}
+	// The upstream or the cache has answered; nothing of it is sent before
+	// the download gates (HOOK-01).
+	r, ok := g.gateDownload(w, r, q.Repo, remoteItemPath(q, result))
+	if !ok {
 		return
 	}
 	digest := "sha256:" + stream.Checksums.SHA256

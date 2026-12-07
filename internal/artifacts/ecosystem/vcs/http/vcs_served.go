@@ -14,6 +14,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
@@ -32,6 +33,10 @@ type vcsServed struct {
 	// used records the cached file's use once a GET has delivered all of it
 	// (source.Result.Used).
 	used func(context.Context) error
+	// repo and path locate the file for the download gates (gate); an
+	// empty path is not gated.
+	repo repo.Config
+	path string
 }
 
 // archiveName is the name 7.x gives the archive of ref, a tag, a branch or
@@ -259,9 +264,21 @@ func requestFrom(ctx context.Context) *http.Request {
 type vcsResponse struct {
 	file vcsServed
 	r    *http.Request
+	// gate runs the download gates before the file is sent (VCSAPI.gate);
+	// nil sends it.
+	gate func(http.ResponseWriter, *http.Request, vcsServed) (*http.Request, bool)
 }
 
-func (v vcsResponse) visit(w http.ResponseWriter) error { return v.file.serve(w, v.r) }
+func (v vcsResponse) visit(w http.ResponseWriter) error {
+	r := v.r
+	if v.gate != nil {
+		var ok bool
+		if r, ok = v.gate(w, r, v.file); !ok {
+			return nil
+		}
+	}
+	return v.file.serve(w, r)
+}
 
 func (v vcsResponse) VisitDownloadVcsTagResponse(w http.ResponseWriter) error {
 	return v.visit(w)

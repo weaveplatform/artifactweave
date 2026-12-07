@@ -138,6 +138,8 @@ type Module struct {
 	releases              releasesapi.BundleReader
 	allowedPrivateOrigins []string
 	api                   artifactsapi.API
+	// gate is the before-action gate RegisterGate stores; nil proceeds.
+	gate artifactsapi.Gate
 	// items runs the formats' derived work, and the remote policies ingest
 	// through it.
 	items        *item.Service
@@ -392,6 +394,15 @@ func (m *Module) VirtualCache() *virtual.Cache { return m.virtualCache }
 
 // ReleaseBundles is Deps.Releases, which the router hands the AQL handler.
 func (m *Module) ReleaseBundles() releasesapi.BundleReader { return m.releases }
+
+// RegisterGate stores the before-action gate (HOOK-01) the download routes
+// consult; internal/app registers the workers module's once both modules
+// exist. Nil, or no call, leaves every gated operation proceeding.
+func (m *Module) RegisterGate(g artifactsapi.Gate) { m.gate = g }
+
+// Gate returns the registered gate, nil without one. app passes it to the
+// item kit (itemkit.Deps.Gate).
+func (m *Module) Gate() artifactsapi.Gate { return m.gate }
 
 // FormatSettings returns the formats' options that New built, which the
 // server writes with and the Debian snapshot work takes.

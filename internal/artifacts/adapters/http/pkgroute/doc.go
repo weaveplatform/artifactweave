@@ -258,6 +258,11 @@
 // member's part through MergedPart
 // (https://github.com/weaveplatform/artifactweave/issues/1553).
 //
+// P17 added Options.GateDownload, which ServeResult asks before it sends a
+// remote file's stream; a refusal is the protocol's own error, and a stream
+// without a path, a document the protocol built, is not gated
+// (https://github.com/weaveplatform/artifactweave/issues/2256).
+//
 // # Testing
 //
 // The package's own tests mount a test protocol over the in-memory store,

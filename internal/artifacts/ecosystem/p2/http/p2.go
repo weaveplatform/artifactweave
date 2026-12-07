@@ -114,6 +114,7 @@ func p2ArchiveURL(raw string) (string, bool) {
 	return archive, true
 }
 
+//nolint:contextcheck // the download gates return r with values added to r.Context(), so its context is inherited
 func (s p2Items) serveP2Archive(w http.ResponseWriter, r *http.Request,
 	c repo.Config, cached bool, req itemkit.ItemRequest, p kernel.Principal, acc itemkit.Access,
 	archiveURL string,
@@ -181,6 +182,15 @@ func (s p2Items) serveP2Archive(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if !s.RemoteDeliveryAllowed(w, r, result, p.Anonymous) {
+		return
+	}
+	// The file is one of the archive's, served as a download (HOOK-01):
+	// gated before the archive is read.
+	if r, err = s.GateDownload(w, r, itemkit.DownloadTarget{Repo: c, Path: req.Path}); err != nil {
+		if result.Stream != nil {
+			_ = result.Stream.Body.Close()
+		}
+		httpkit.WriteErr(w, r, itemkit.GateRefusalError(err))
 		return
 	}
 	// Either copy is the server's, the cached archive or the spool file of

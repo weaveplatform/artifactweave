@@ -256,6 +256,9 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
 	}
+	// The gate is artifacts' contract and workers' implementation, so it is
+	// registered here, where both modules exist (decision 0044).
+	art.RegisterGate(wrk.Gates())
 	return modules{
 		access: acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
 		events: d.events, notifications: notify, workers: wrk, sandbox: pool,

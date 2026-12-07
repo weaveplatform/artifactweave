@@ -476,6 +476,8 @@ func (s *Kit) ServeRemoteStream(
 
 // serveRemoteStream is ServeRemoteStream for a request to requested, c or
 // a virtual repository whose walk found the file in c (serveRemoteRead).
+//
+//nolint:contextcheck // the download gates return r with values added to r.Context(), so its context is inherited
 func (s *Kit) serveRemoteStream(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -508,6 +510,15 @@ func (s *Kit) serveRemoteStream(
 		}
 		return
 	}
+	// The upstream has answered, as JFrog runs BEFORE_REMOTE_* before
+	// BEFORE_DOWNLOAD [I]; a refusal discards the stream before its first
+	// byte and leaves the cache as the fetch left it.
+	r, ok := s.beforeDownload(w, r, DownloadTarget{Repo: c, Path: req.Path, Modified: result.Stream.Modified})
+	if !ok {
+		_ = result.Stream.Body.Close()
+		return
+	}
+	ctx = r.Context()
 	// A remote file served from the upstream's stream answers If-Match and
 	// If-Unmodified-Since as its cached copy does: 7.x answers a remote
 	// download through the same isNotModified.

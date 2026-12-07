@@ -1,0 +1,69 @@
+// Package gate is the workers module's before-action gate: the
+// artifacts/api Gate that runs BEFORE_* workers synchronously before an
+// operation and combines their answers into one decision (decision 0026,
+// Hook points).
+//
+// # Role
+//
+// workers module, core layer. The artifacts module defines the Gate
+// contract in its api package and internal/app registers this
+// implementation with it, so artifacts never imports workers (decision
+// 0044, dependency rules 10-11). Every before-action producer (HOOK-01 to
+// HOOK-12) runs through it.
+//
+// # Inputs
+//
+//   - artapi.GateRequest: the action, the repository key and path of the
+//     item, the caller and the payload; a payload that is an
+//     artapi.GateTarget tells the repository's class.
+//   - Deps: the workers Store, whose enabled workers it indexes, the
+//     engine (execute.Engine) as its Runner, a logger, a clock and the
+//     refresh interval.
+//   - The definitions' commit hook (Observe) and a 10 s refresh loop
+//     (Start, Stop) keep the index current.
+//
+// # Outputs
+//
+//   - Wants: whether any enabled, unblocked worker of the action could
+//     match, answered from memory.
+//   - Before: artapi.GateDecision, proceed, refuse with the first STOP's
+//     message and worker, or warn with the WARN messages joined by "; ",
+//     and the first modifiedRepoPath.
+//   - ModifiedRepoPath: a worker's modifiedRepoPath as "repo/path".
+//
+// # Invariants
+//
+//   - Wants reads no store and starts no helper; the index is rebuilt
+//     after each definition commit here and every RefreshInterval for
+//     other instances' [I].
+//   - Workers run in key order; the first STOP ends the run, so no later
+//     worker runs [I].
+//   - A failed, blocked or chain-skipped worker never refuses: the
+//     operation proceeds, and a failure or block is logged at WARN with the
+//     worker and the trace id [I]. The engine records the failure.
+//   - The filter is checked before a worker runs, against the class of
+//     the repository that holds the item; no runtime is touched for a
+//     worker that does not match.
+//
+// # References
+//
+//   - Decision 0026: docs/research/decisions/0026-workers-runtime.md.
+//   - Research 17, Worker action table: docs/research/17-undocumented-shapes.md.
+//   - https://github.com/weaveplatform/artifactweave/issues/2256 (HOOK-01).
+//
+// # Status
+//
+// Implemented in HOOK-01: Wants, Before and the index's refresh. The item
+// routes, the native download routes, the Docker registry, VCS and P2 gate
+// BEFORE_DOWNLOAD and BEFORE_DOWNLOAD_REQUEST through it; the other
+// before-actions arrive with HOOK-03 to HOOK-12.
+//
+// # Testing
+//
+//   - gate_test.go: the key-order combination, the filter before any run,
+//     the index refresh on a commit and on the interval, modifiedRepoPath
+//     parsing, and a worker already on the call chain skipped through the
+//     real engine; BenchmarkUnitWantsWithoutWorkers keeps Wants cheap.
+//   - internal/app TestAccWorkersBeforeDownloadOverStores runs a
+//     TypeScript worker through the server on SQLite and PostgreSQL.
+package gate

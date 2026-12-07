@@ -78,6 +78,12 @@ func (g *Registry) getManifest(w http.ResponseWriter, r *http.Request, q Request
 }
 
 func (g *Registry) serveManifest(w http.ResponseWriter, r *http.Request, q Request, it model.Item) {
+	// Before the manifest is opened, decided as unchanged or redirected
+	// (HOOK-01).
+	r, ok := g.gateDownload(w, r, q.Repo, it.FullPath())
+	if !ok {
+		return
+	}
 	ctx := r.Context()
 	content, _, err := g.blobs.Open(r.Context(), it.Actual.SHA256)
 	if err != nil {

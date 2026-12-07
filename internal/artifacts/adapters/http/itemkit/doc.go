@@ -321,6 +321,10 @@
 // folder index every member's children (#1537), and the format overlays
 // the walk, merge and cache of the package handlers for a virtual
 // repository's index (Packages, VirtualGate; #1551).
+// P17 (HOOK-01, #2256) added the download gates (download_gate.go):
+// beforeDownload in serveFile, serveRemoteStream and getArchiveEntry, the
+// item route's BEFORE_DOWNLOAD_REQUEST with its rewrite, and GateDownload
+// for the protocols and the registry.
 //
 // # Testing
 //
@@ -352,5 +356,10 @@
 // name. kittest.WantDownloadConditionals checks a package route's
 // built documents from its own package's tests. The route suites under
 // test/server/artifacts and the router's guards in app reach the rest
-// through the router.
+// through the router. download_gate_test.go tests the gates over a router:
+// no gate asked without a worker, the refusal before the redirect, the 304
+// and the count, HEAD, the warning, a virtual repository's member, the
+// request gate's rewrite and the archive entry and remote stream sites;
+// download_sites_test.go keeps the inventory of handler sites that serve
+// content, each gated or generated (TestUnitDownloadSitesAreGated).
 package itemkit
