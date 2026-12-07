@@ -4,7 +4,7 @@
 # builds it as artifactweave-accept-maven and runs it with --network host, so
 # mvn reaches the binary on 127.0.0.1. maven-3.9/Dockerfile is the second
 # Maven client (#284).
-FROM maven:3-eclipse-temurin-27@sha256:3d8de45e72f62c97735db13bbae86445966001d5c05c2c8a137d062c5e8379b2
+FROM maven:3-eclipse-temurin-27@sha256:6cf6dbf7adbc1b36134edad7a1f0f0b3c1b2426f0ad9d1816e8aced6cee814c8
 
 # UX-01 verifies Ivy and direct Gradle recipes with released clients too.
 # Checksums are the upstream Maven Central SHA-512 and Gradle release SHA-256.
