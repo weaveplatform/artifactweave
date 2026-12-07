@@ -123,6 +123,21 @@ func TestUnitReady(t *testing.T) {
 	if !errors.As(err, &typed) || typed.Status != http.StatusServiceUnavailable {
 		t.Fatalf("readiness = %v, want 503", err)
 	}
+	// A sandbox that cannot run executions makes the module unready too.
+	pool := sandbox.NewPool(sandbox.PoolOptions{})
+	m, err = New(Deps{Store: db, Compiler: compiler, Sandbox: pool})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Ready(t.Context()); err != nil {
+		t.Fatalf("Ready with an idle sandbox = %v", err)
+	}
+	if err := pool.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Ready(t.Context()); err == nil {
+		t.Fatal("Ready with a closed sandbox = nil")
+	}
 }
 
 // TestUnitContextsWiring: the module builds the context runtime from its

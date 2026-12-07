@@ -287,15 +287,15 @@ func OpenRuntime(
 	// service, with the format settings the server writes with, and its
 	// kinds must be known before Run leases.
 	if err := art.RegisterWork(ctx); err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	if err := mods.events.RegisterWork(ctx); err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	// Release bundle signing enqueues the copy of a signed version into its
 	// storing repository; its kind must be known before Run leases.
 	if err := registerWork(queue, mods.retention.RegisterWork, mods.retention.RegisterRestoreWork, mods.releases.RegisterWork); err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	scheduler := &schedule.Service{Store: st}
 	scheduleHandlers := mods.retention.ScheduleHandlers()
@@ -304,16 +304,16 @@ func OpenRuntime(
 	} {
 		for kind, handler := range owner {
 			if _, exists := scheduleHandlers[kind]; exists {
-				return nil, errors.Join(fmt.Errorf("duplicate application schedule handler: %w", kernel.ErrStore), st.Close())
+				return nil, errors.Join(fmt.Errorf("duplicate application schedule handler: %w", kernel.ErrStore), mods.closeSandbox(ctx), st.Close())
 			}
 			scheduleHandlers[kind] = handler
 		}
 	}
 	if err := scheduler.Register(queue, scheduleHandlers); err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	if err := handleStorageWarnings(queue, st, mods); err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	// The loops outlive startup's context and stop only through close, after
 	// the HTTP server has drained.
@@ -339,18 +339,18 @@ func OpenRuntime(
 	}
 	if err := art.OpenRemoteSources(ctx); err != nil {
 		stop()
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	if err := mods.federation.OpenPush(ctx, art.API().TransferSource, federation.PushOptions{AllowedPrivateOrigins: cfg.Remote.AllowedPrivateOrigins}); err != nil {
 		stop()
 		art.Close()
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	if err := mods.federation.OpenPull(ctx, art.API().PullSource); err != nil {
 		stop()
 		mods.federation.Close()
 		art.Close()
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
 		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
@@ -360,7 +360,7 @@ func OpenRuntime(
 		stop()
 		mods.federation.Close()
 		art.Close()
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	transport.bind(mods.federation.DistributionTransport(), opts.DistributionTransport)
 	// A snapshot of a virtual repository walks its members as the package
@@ -375,7 +375,7 @@ func OpenRuntime(
 		stop()
 		mods.federation.Close()
 		art.Close()
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	for _, t := range []struct {
 		name string
@@ -434,21 +434,29 @@ func formatSettings(cfg config.Config, keys *crypt.Keyring) ecosystem.Settings {
 
 // Close stops the background loops, waits until ctx ends for mirror
 // commits still running after their quorum (so they are recorded rather
-// than left pending for the repair worker), and closes the store. It is
-// called once, after the HTTP server over the runtime has drained; the
-// error joins the mirrors' and the store's.
+// than left pending for the repair worker), closes the worker-host pool
+// (in-flight executions get until ctx ends, then every helper is killed and
+// reaped), stops the workers' fire-and-forget requests and outbound
+// clients, and closes the store. It is called once, after the HTTP server
+// over the runtime has drained; the error joins the mirrors', the pool's
+// and the store's.
 func (rt *Runtime) Close(ctx context.Context) error {
 	rt.modules.configuration.Close()
 	rt.modules.artifacts.Close()
 	rt.stopLoops()
 	rt.loops.Wait()
 	rt.modules.federation.Close()
-	if rt.modules.workers != nil {
-		rt.modules.workers.Close()
-	}
-	errs := make([]error, 0, len(rt.mirrors)+1)
+	errs := make([]error, 0, len(rt.mirrors)+2)
 	for _, m := range rt.mirrors {
 		errs = append(errs, m.WaitIdle(ctx))
+	}
+	// After the HTTP server and the loops, which start executions, and
+	// before the store: no worker-host helper outlives the server.
+	errs = append(errs, rt.modules.closeSandbox(ctx))
+	// After the pool: its draining executions may still call their context
+	// (Runtime.Close requires that executions have ended).
+	if rt.modules.workers != nil {
+		rt.modules.workers.Close()
 	}
 	if err := errors.Join(append(errs, rt.closeStore())...); err != nil {
 		return fmt.Errorf("close: %w", err)

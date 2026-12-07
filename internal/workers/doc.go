@@ -13,9 +13,11 @@
 // (sandbox.NewTranspiler with workers.source_limit), the access module's
 // Authorizer, Projects, Tokens and Identity, the workers.* limits
 // (config.WorkerLimits; the defaults when zero; their HTTPAllowList is the
-// axios allow-list), base_url and a logger. New refuses a nil store or
-// compiler, a base URL or allow-list entry it cannot use, and does no I/O.
-// SetPlatformHandler takes the router once app has built it. Planned: the artifacts/api Items and the event bus (target
+// axios allow-list), the Sandbox that runs programs (app passes the
+// adapters/sandbox worker-host pool built from the limits), base_url and a
+// logger. New refuses a nil store or compiler, a base URL or allow-list
+// entry it cannot use, and does no I/O. SetPlatformHandler takes the router
+// once app has built it. Planned: the artifacts/api Items and the event bus (target
 // layout, line 672).
 //
 // # Outputs
@@ -25,8 +27,9 @@
 //     (workershttp.WorkersAPI): the probes, the action catalogue, the
 //     scaffold tsconfig, the options document and the seven worker
 //     operations, which core/definitions serves.
-//   - Ready: whether the module can serve, which the readiness probe
-//     answers.
+//   - Ready: whether the module can serve (its store answers and its
+//     sandbox is neither closing nor failing to start helpers), which the
+//     readiness probe answers.
 //   - Limits: the limits the module runs workers with.
 //   - Contexts: the core/runctx runtime that builds each execution's
 //     context services; Close stops its fire-and-forget requests.
@@ -58,7 +61,8 @@
 // P17: the module is assembled and serves the probes, the action catalogue,
 // the scaffold tsconfig and the options document (API-02, #2247); the
 // transpiler is RT-01's (#2246); saving, reading, listing and deleting
-// workers, compiled on save, is API-03's (#2249); the context object's
-// services and the late-bound platform handler are RT-04's (#2251).
+// workers, compiled on save, is API-03's (#2249); the worker-host pool that
+// Deps.Sandbox carries and Ready checks is RT-03's (#2250); the context
+// object's services and the late-bound platform handler are RT-04's (#2251).
 // Execution and the hooks arrive with the later P17 tickets.
 package workers

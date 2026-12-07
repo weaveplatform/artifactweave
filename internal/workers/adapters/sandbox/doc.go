@@ -1,20 +1,23 @@
-// Package sandbox compiles worker TypeScript into programs goja runs and
-// defines the pipe protocol of the worker-host helpers that run them; the
-// pool, one execution per helper, will be the protocol's parent side.
+// Package sandbox compiles worker TypeScript into programs goja runs,
+// defines the pipe protocol of the worker-host helpers that run them, and
+// runs executions on a pool of those helpers, one execution per helper.
 //
 // # Role
 //
 // workers module, adapter layer. Transpiler implements the Compiler port that
-// workers/core/port declares, with esbuild's Go API. The planned pool will
-// implement the Sandbox port. Core never imports esbuild (decision 0044).
+// workers/core/port declares, with esbuild's Go API. Pool implements the
+// Sandbox port with worker-host processes. Core never imports esbuild or
+// os/exec (decision 0044).
 //
 // # Inputs
 //
 //   - For Transpiler.Compile, a worker's plain TypeScript source (a base64:
 //     sourceCode is decoded by the caller) and, through NewTranspiler, the
 //     source limit in characters.
-//   - Planned: executions from workers/core, each with its compiled program,
-//     payload and limits (target layout, lines 688-693).
+//   - For Pool.Run, an execution: its compiled program, its
+//     model.RunInput and the port.ContextServices that answer its context
+//     calls. NewPool takes the workers.* limits as PoolOptions, which
+//     internal/app maps from the configuration.
 //
 // # Outputs
 //
@@ -31,13 +34,15 @@
 //     that ends without a Result.
 //   - codes.go: the WORKER_* error codes and ErrorFor, which gives each
 //     JFrog's fixed message (api/src/worker/paths-workers.yaml).
-//   - Planned (target layout, lines 689-691): pool.go, the helper process
-//     pool, one execution per helper (RT-03).
+//   - pool.go: Pool, NewPool and PoolOptions. Run returns a
+//     model.RunOutput, a failed execution as an error code with JFrog's
+//     message; SetActive starts or drains the helpers; Ready reports a
+//     closing pool or failing starts; Close drains, kills and reaps.
 //
 // Each execution's result comes back over the pipe. A looping or
 // over-allocating worker is stopped by its limits in the helper (package
 // host) while the server's heap is unaffected (decision 0026; plan P17, exit
-// criteria).
+// criteria); the pool kills a helper that does not stop.
 //
 // # Invariants
 //
@@ -57,6 +62,30 @@
 //     transpiled once per process and always yields the same bytes.
 //   - Compile error positions are in the author's source: 1-based lines and
 //     1-based columns in characters.
+//   - The pool runs at most PoolOptions.Hosts helpers (min(4, GOMAXPROCS)
+//     by default), each started with an empty environment (SYSTEMROOT kept
+//     on Windows), an empty temporary working directory and its standard
+//     error copied to the log at debug, up to 64 KiB. A helper is usable
+//     after its ready frame; one that sends none within 10 s is killed, and
+//     three failed starts in a row fail the queued executions with
+//     WORKER_KILLED and stop starts until the next Run or SetActive(true).
+//   - Admission is first in, first out. Data over PayloadLimit (100 KiB)
+//     fails with WORKER_PAYLOAD_TOO_LARGE before any helper is used, a
+//     result value over it the same way; a wait over QueueTimeout (30 s)
+//     fails with WORKER_QUEUE_TIMEOUT. The Timeout (20 s) starts on the
+//     helper: queue time is not counted [I].
+//   - A program is loaded once per helper; NeedProgram is answered with one
+//     Load and the Run again. Each context call is answered on its own
+//     goroutine with the execution's context; past the deadline, or over
+//     MaxFrame, it is answered with an error.
+//   - The pool kills a helper that sends no result within 100 ms of a
+//     breach (the breach's code) or of the deadline
+//     (WORKER_EXECUTION_TIMEOUT); exit code 4 fails the execution with
+//     WORKER_MEMORY_LIMIT and any other end with WORKER_KILLED. Each kill or
+//     exit starts a replacement, and a helper is replaced after
+//     RecycleAfter (1000) executions once it is idle.
+//   - After Close, Run fails with WORKER_KILLED and "Worker pool rejected
+//     the task as it is in closing state" [I]; no helper outlives Close.
 //
 // # References
 //
@@ -74,15 +103,19 @@
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Placeholders".
-//   - https://github.com/weaveplatform/artifactweave/issues/2246 (RT-01)
-//     and https://github.com/weaveplatform/artifactweave/issues/2248
-//     (RT-02).
+//   - https://github.com/weaveplatform/artifactweave/issues/2246 (RT-01),
+//     https://github.com/weaveplatform/artifactweave/issues/2248 (RT-02)
+//     and https://github.com/weaveplatform/artifactweave/issues/2250
+//     (RT-03); the [I] items are logged on
+//     https://github.com/weaveplatform/artifactweave/issues/216.
+//   - Research 17: docs/research/17-undocumented-shapes.md, line 327 (the
+//     closing-state message).
 //
 // # Status
 //
-// Partly implemented P17: the transpiler (RT-01), and the pipe protocol and
-// error codes (RT-02), whose helper side is package host. The helper pool
-// arrives with RT-03.
+// Implemented P17: the transpiler (RT-01), the pipe protocol and error
+// codes (RT-02), whose helper side is package host, and the helper pool
+// (RT-03). The context services the pool calls arrive with RT-04.
 //
 // # Testing
 //
@@ -101,4 +134,16 @@
 //     TestUnitProtocolRefusesOversizedFrame,
 //     TestUnitProtocolRefusesMalformedFrames,
 //     TestUnitProtocolWriteErrors and TestUnitErrorForGivesJFrogMessages.
+//   - pool_test.go runs real helpers, the test binary re-executed by a
+//     TestMain branch on ARTIFACTWEAVE_TEST_WORKER_HOST (host.Main, or a
+//     scripted helper for what a real one never does):
+//     TestUnitPoolConcurrencyAndQueueTimeout, TestUnitPoolPayloadLimits,
+//     TestUnitPoolServerHeapUnaffected, TestUnitPoolKillsAfterBreach,
+//     TestUnitPoolReplacesExitedHelper, TestUnitPoolRecycle,
+//     TestUnitPoolLoadsProgramOnce, TestUnitPoolCloseDrainsAndReaps,
+//     TestUnitPoolEmptiesEnvironment, TestUnitPoolAnswersContextCalls,
+//     TestUnitPoolStartFailures, TestUnitPoolContextCancelled,
+//     TestUnitPoolHelperFaults, TestUnitPoolResultCarriesLogs and
+//     TestUnitPoolSetActive. The unit matrix runs them on Linux, macOS and
+//     Windows, so starting, killing and reaping are proven on each.
 package sandbox

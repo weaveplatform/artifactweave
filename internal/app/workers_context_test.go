@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -16,78 +17,45 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox/host"
 	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
-	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
 )
 
-// runInHelper runs src once in a worker-host helper served in this process
-// over pipes, answering its Call frames with services, and returns the
-// Result. It stands in for the pool (RT-03, #2250): the helper, the frames
-// and the context services are the production ones; EXE-01 (#2253) runs
-// the same execution through the pool.
-func runInHelper(t *testing.T, services port.ContextServices, src string, rc sandbox.RunContext) sandbox.Result {
+// helperEnv makes this test binary a worker-host helper when the pool
+// starts it: the pool empties a helper's environment of everything else,
+// and app's own pool would start the binary with "worker-host", which a
+// test binary does not understand.
+const helperEnv = "ARTIFACTWEAVE_TEST_WORKER_HOST"
+
+func TestMain(m *testing.M) {
+	if os.Getenv(helperEnv) == "1" {
+		os.Exit(host.Main(context.Background(), os.Stdin, os.Stdout))
+	}
+	os.Exit(m.Run())
+}
+
+// newHelperPool returns a one-helper worker-host pool whose helper is this
+// test binary, closed at cleanup.
+func newHelperPool(t *testing.T) *sandbox.Pool {
 	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	prog, err := sandbox.NewTranspiler(0).Compile(ctx, src)
+	exe, err := os.Executable()
 	if err != nil {
-		t.Fatalf("compile: %v", err)
+		t.Fatal(err)
 	}
-	inR, inW := io.Pipe()
-	outR, outW := io.Pipe()
-	exited := make(chan int, 1)
-	go func() {
-		exited <- host.Main(ctx, inR, outW)
-		_ = outW.Close()
-	}()
-	defer func() {
-		_ = inW.Close()
-		cancel()
-		<-exited
-	}()
-	var wmu sync.Mutex
-	write := func(m sandbox.Message) {
-		wmu.Lock()
-		defer wmu.Unlock()
-		if err := sandbox.WriteFrame(inW, m); err != nil {
-			t.Errorf("write %s: %v", m.FrameType(), err)
+	opts := sandbox.PoolOptions{Hosts: 1, Executable: exe, Args: []string{"-test.run=^$"}, Env: []string{helperEnv + "=1"}}
+	// A -cover test binary writes its counters to GOCOVERDIR when it exits
+	// without running its tests, so the helper's coverage reaches the merge.
+	if f := flag.Lookup("test.gocoverdir"); f != nil && f.Value.String() != "" {
+		opts.Env = append(opts.Env, "GOCOVERDIR="+f.Value.String())
+	}
+	p := sandbox.NewPool(opts)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := p.Close(ctx); err != nil {
+			t.Error(err)
 		}
-	}
-	if m, err := sandbox.ReadFrame(outR); err != nil || m.FrameType() != sandbox.TypeReady {
-		t.Fatalf("first frame %v, %v", m, err)
-	}
-	write(sandbox.Load{Hash: prog.Hash, JS: string(prog.JS)})
-	// Limits no test reaches: the helper shares this process's CPU time and
-	// heap with the server.
-	write(sandbox.Run{ExecutionID: "acc", Hash: prog.Hash, Context: rc, Limits: sandbox.Limits{
-		CallTimeout: time.Minute, Deadline: time.Now().Add(2 * time.Minute), MemoryLimit: 1 << 30, CPULimit: time.Hour,
-	}})
-	var calls sync.WaitGroup
-	defer calls.Wait()
-	for {
-		m, err := sandbox.ReadFrame(outR)
-		if err != nil {
-			t.Fatalf("read: %v", err)
-		}
-		switch m := m.(type) {
-		case *sandbox.Call:
-			calls.Add(1)
-			go func() {
-				defer calls.Done()
-				v, err := services.Call(ctx, m.Service, m.Method, m.Args)
-				r := sandbox.Reply{ExecutionID: m.ExecutionID, CallID: m.CallID, Value: v}
-				if err != nil {
-					r.Value, r.Error = nil, err.Error()
-				}
-				write(r)
-			}()
-		case *sandbox.Result:
-			return *m
-		case *sandbox.Breach:
-		default:
-			t.Fatalf("unexpected %s frame", m.FrameType())
-		}
-	}
+	})
+	return p
 }
 
 // TestAccWorkerContextPlatformHTTP: a worker's platformHttp reaches this
@@ -178,10 +146,23 @@ func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
 		_, out := send(http.MethodGet, "/artifactory/api/storage/wctx/a.txt?properties", "admin", "")
 		return out
 	}
-	execute := func(w wmodel.Worker, test bool, src string) (sandbox.Result, *runctx.Services) {
+	// The production pool and helper, with the services as the engine
+	// (EXE-01) will build them.
+	pool := newHelperPool(t)
+	compiler := sandbox.NewTranspiler(0)
+	execute := func(w wmodel.Worker, test bool, src string) (wmodel.RunOutput, *runctx.Services) {
 		t.Helper()
+		prog, err := compiler.Compile(t.Context(), src)
+		if err != nil {
+			t.Fatalf("compile: %v", err)
+		}
 		s := mod.Contexts().Services(runctx.Execution{Worker: w, Test: test, Deadline: time.Now().Add(2 * time.Minute)})
-		res := runInHelper(t, s, src, sandbox.RunContext{BaseURL: mod.Contexts().BaseURL()})
+		res, err := pool.Run(t.Context(), prog, wmodel.RunInput{
+			ExecutionID: "acc", Action: string(w.Action), BaseURL: mod.Contexts().BaseURL(),
+		}, s)
+		if err != nil {
+			t.Fatalf("run: %v", err)
+		}
 		return res, s
 	}
 	setProperty := `export default async (context) => {

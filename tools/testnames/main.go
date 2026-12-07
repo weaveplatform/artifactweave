@@ -23,11 +23,16 @@ var roots = []string{"api", "internal", "pkg", "test", "tools"}
 // explicit CI owners; new hooks or fuzz targets require a policy update.
 var testMainOwners = map[string]string{
 	"internal/access/core/authn/auth_test.go:TestMain": "three-OS Go test matrix",
+	// Re-executes the test binary as the worker-host helper the worker
+	// context acceptance runs through the pool.
+	"internal/app/workers_context_test.go:TestMain": "three-OS Go test matrix",
 	// Re-executes the test binary as a worker-host helper for the limit
 	// tests.
 	"internal/workers/adapters/sandbox/host/harness_test.go:TestMain": "three-OS Go test matrix",
-	"test/acceptance/acceptance_test.go:TestMain":                     "Linux native acceptance",
-	"test/platform/harness_test.go:TestMain":                          "real-cloud platform scenarios",
+	// Re-executes the test binary as the helpers the pool tests start.
+	"internal/workers/adapters/sandbox/pool_test.go:TestMain": "three-OS Go test matrix",
+	"test/acceptance/acceptance_test.go:TestMain":             "Linux native acceptance",
+	"test/platform/harness_test.go:TestMain":                  "real-cloud platform scenarios",
 }
 
 var fuzzOwners = map[string]string{

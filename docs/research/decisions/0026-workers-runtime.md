@@ -147,7 +147,20 @@ whose script's live heap reaches twice the memory cap exits with code 4, treated
 "Maximum call stack size exceeded", V8's text, because goja's own error has none **[I]**
 (RT-02, [#2248](https://github.com/weaveplatform/artifactweave/issues/2248)). Helpers are
 started when the first worker is enabled, replaced when they exit and recycled after a fixed number of executions to shed any slow
-leak.
+leak. The pool (`internal/workers/adapters/sandbox/pool.go`, RT-03,
+[#2250](https://github.com/weaveplatform/artifactweave/issues/2250)) also starts helpers on
+demand for an execution while no worker is enabled, so a test run never waits for one. It
+starts each with an empty environment (only `SYSTEMROOT` on Windows) and an empty temporary
+working directory, and copies its standard error to the server log at debug, up to 64 KiB. A
+helper that sends no `ready` within 10 s is killed and counts as a failed start; after three
+failed starts in a row the queued executions fail with `WORKER_KILLED` and an error is
+logged, and no further start is tried until the next execution, rather than restarting in a
+loop. A helper is recycled after 1,000 executions once it is idle, so no execution fails for
+it. When the server stops, the pool stops admission: a new execution fails with
+`WORKER_KILLED` and JFrog's "Worker pool rejected the task as it is in closing state"
+(research 17, line 327; the code is **[I]**). Executions already on a helper get until the
+shutdown deadline to finish; then every helper is killed and reaped, so none outlives the
+server.
 
 **Limits and defaults.** The defaults follow JFrog's documented Workers defaults so
 existing workers behave the same; every value is configurable globally under `workers.`
@@ -158,11 +171,11 @@ in the application configuration.
 | Memory per execution | 64 MiB | A watchdog in the helper samples heap held by objects (`runtime/metrics`) every 10 ms against the live heap measured after a collection before the run. Heap over the cap may be garbage, so the watchdog collects and rereads live heap, and only live growth over the cap in two consecutive collections calls goja's `Interrupt` and sends a `breach`: garbage a script drops is not counted. A final check when the script stops catches what it retained between two samples. The helper sets `debug.SetMemoryLimit` to the memory it holds plus twice the cap so the collector works hard before the ceiling. If live heap reaches baseline plus twice the cap (the interrupt did not land, for example inside one native call), the helper exits with code 4 and no result; if the interrupt has not landed within 100 ms of the `breach`, the server kills the helper. Either way a new helper starts and the execution fails with a memory-limit error |
 | CPU time per execution | 1 s | Process CPU time of the helper (`getrusage` on Unix, `GetProcessTimes` on Windows), sampled by the same watchdog and checked again when the script stops; exact because the helper runs nothing else, and it includes the garbage collection the script causes |
 | Wall-clock call time | 5 s per call | goja `Interrupt` from a timer on each contiguous run of JavaScript: the call into the default export and each continuation after an await. JFrog defines `callTimeMillis` only as call time, so this reading is **[I]**; `context.getRemainingExecutionTime()` reports what is left of the execution time |
-| Execution time | 20 s overall | the ceiling for a whole execution including awaited platform calls |
+| Execution time | 20 s overall | the ceiling for a whole execution including awaited platform calls, counted from its start on a helper: time spent queued for one is not counted **[I]** (RT-03). A helper with no result 100 ms after the deadline is killed and the execution fails with `WORKER_EXECUTION_TIMEOUT` |
 | Call depth | 5 | worker executions nested in one chain, a worker that runs another counting one level; a deeper one is not run. The default is 7.x's `maxCallDepth`; applying it to nested executions is **[I]** ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)). It does not bound the JavaScript call stack, which the runtime bounds itself |
-| Payload in and out | 100 KiB | checked before the payload is sent to the helper and on the result |
+| Payload in and out | 100 KiB | checked before the payload is queued, so an oversized one uses no helper, and on the result; either fails with `WORKER_PAYLOAD_TOO_LARGE` |
 | Source size | 100,000 characters | checked at save time |
-| Helpers | `min(4, GOMAXPROCS)` | executions queue for a free helper; a queue wait over 30 s (JFrog's `maxWaitingInQueueMillis` default) fails the execution |
+| Helpers | `min(4, GOMAXPROCS)` | executions queue first in, first out for a free helper; a queue wait over 30 s (JFrog's `maxWaitingInQueueMillis` default) fails the execution with `WORKER_QUEUE_TIMEOUT` ("Worker waited for too long in the queue") without using a helper |
 
 At most one execution of a given worker runs at a time (JFrog does not support concurrent
 runs of one worker's state). After ten failures within ten minutes a worker is blocked

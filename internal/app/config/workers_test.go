@@ -128,3 +128,24 @@ func TestUnitWorkersRefusals(t *testing.T) {
 		t.Fatalf("valid entries: %v %v", cfg.Workers.HTTPAllowList, err)
 	}
 }
+
+// TestUnitWorkersConfigBounds: the values the worker-host pool cannot run
+// with stop startup when the configuration file sets them, with an error
+// that names the key (RT-03).
+func TestUnitWorkersConfigBounds(t *testing.T) {
+	for _, c := range []struct{ file, key string }{
+		{"workers:\n  hosts: 0\n", "workers.hosts"},
+		{"workers:\n  memory_limit: 1MiB\n", "workers.memory_limit"},
+		{"workers:\n  queue_timeout: -1s\n", "workers.queue_timeout"},
+		{"workers:\n  host_recycle_after: 0\n", "workers.host_recycle_after"},
+	} {
+		_, err := Load(LoadOptions{File: writeFile(t, c.file)})
+		if !errors.Is(err, ErrInvalidValue) || !strings.Contains(err.Error(), c.key) {
+			t.Errorf("%q: %v, want an invalid value naming %s", c.file, err, c.key)
+		}
+	}
+	cfg, err := Load(LoadOptions{File: writeFile(t, "workers:\n  hosts: 1\n  memory_limit: 8MiB\n")})
+	if err != nil || cfg.Workers.Hosts != 1 || cfg.Workers.MemoryLimit != 8<<20 {
+		t.Fatalf("the lowest accepted values: %+v, %v", cfg.Workers, err)
+	}
+}

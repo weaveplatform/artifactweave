@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
@@ -30,9 +31,39 @@ func TestUnitBuildModulesDoesNoIO(t *testing.T) {
 		mods.retention == nil || mods.federation == nil || mods.releases == nil || mods.workers == nil {
 		t.Fatalf("modules = %+v, want all eight", mods)
 	}
+	// The worker-host pool is built without starting a helper, and closing
+	// it, as every failed start and Runtime.Close does, needs none.
+	if mods.sandbox == nil {
+		t.Fatal("no worker-host pool")
+	}
+	if err := mods.closeSandbox(t.Context()); err != nil {
+		t.Fatalf("close the unused pool: %v", err)
+	}
+	if err := (modules{}).closeSandbox(t.Context()); err != nil {
+		t.Fatalf("close without a pool: %v", err)
+	}
 	if _, err := buildModules(config.Default(), moduleDeps{}); err == nil ||
 		!strings.HasPrefix(err.Error(), "access: ") {
 		t.Fatalf("buildModules without a store = %v, want the access module's refusal", err)
+	}
+}
+
+// TestUnitPoolOptionsFromWorkerLimits: every workers.* limit the pool
+// enforces reaches its options under its own name.
+func TestUnitPoolOptionsFromWorkerLimits(t *testing.T) {
+	cfg, err := config.Load(config.LoadOptions{Flags: map[string]string{
+		"workers.hosts": "2", "workers.queue_timeout": "1s", "workers.timeout": "3s",
+		"workers.call_timeout": "2s", "workers.memory_limit": "16MiB", "workers.cpu_limit": "500ms",
+		"workers.payload_limit": "1KiB", "workers.host_recycle_after": "3",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := poolOptions(cfg.WorkerLimits(), nil)
+	if got.Hosts != 2 || got.QueueTimeout != time.Second || got.Timeout != 3*time.Second ||
+		got.CallTimeout != 2*time.Second || got.MemoryLimit != 16<<20 || got.CPULimit != 500*time.Millisecond ||
+		got.PayloadLimit != 1<<10 || got.RecycleAfter != 3 {
+		t.Fatalf("pool options %+v", got)
 	}
 }
 
