@@ -11,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/catalogue"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
 )
 
@@ -20,16 +21,11 @@ const (
 	readinessPath = "/worker/api/v1/system/readiness"
 )
 
-// The options document's fixed values. The version bounds and the minimum
-// version are the pinned client's testdata/options.json [J]; the flags are
-// what this server offers [I]: no tutorial or feedback, an execution history,
-// and plain source accepted as well as base64:.
-const (
-	maxVersionNumberChars      = 64
-	maxVersionCommitShaChars   = 128
-	maxVersionDescriptionChars = 256
-	minVersionForProjects      = "7.95.0"
-)
+// The options document's minimum version is the pinned client's
+// testdata/options.json [J], as are the version bounds (model.MaxVersion*);
+// the flags are what this server offers [I]: no tutorial or feedback, an
+// execution history, and plain source accepted as well as base64:.
+const minVersionForProjects = "7.95.0"
 
 // WorkersAPI is the workers module's part of the Workers spec's strict server.
 // Its zero value, which a router built without the module mounts, answers 501
@@ -41,6 +37,8 @@ type WorkersAPI struct {
 	// Limits are the workers.* settings; the options document reports the
 	// source limit.
 	Limits workersapi.Limits
+	// Definitions serves the seven worker operations; nil answers them 501.
+	Definitions *definitions.Service
 }
 
 func (s WorkersAPI) served() error {
@@ -172,9 +170,9 @@ func (s WorkersAPI) GetWorkerOptions(
 	}
 	var options workergen.WorkerOptions
 	options.Edition.MaxCodeChars = s.Limits.SourceLimit
-	options.Edition.MaxVersionNumberChars = maxVersionNumberChars
-	options.Edition.MaxVersionCommitShaChars = maxVersionCommitShaChars
-	options.Edition.MaxVersionDescriptionChars = maxVersionDescriptionChars
+	options.Edition.MaxVersionNumberChars = model.MaxVersionNumber
+	options.Edition.MaxVersionCommitShaChars = model.MaxVersionCommitSha
+	options.Edition.MaxVersionDescriptionChars = model.MaxVersionDescription
 	options.MinArtifactoryVersionForProjectSupport = minVersionForProjects
 	options.IsHistoryEnabled = true
 	options.ShouldEncodeSourceCodeInBase64 = httpkit.PtrTo(false)

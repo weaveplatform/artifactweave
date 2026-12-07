@@ -20,18 +20,30 @@ type WorkerFilter struct {
 }
 
 // WorkerStore persists Workers (decision 0026) with their key-value state,
-// sealed secrets and execution history.
+// properties, sealed secrets and execution history.
 type WorkerStore interface {
-	// Create stores w; kernel.ErrConflict when the key exists.
+	// Create stores w with its properties; kernel.ErrConflict when the key
+	// exists.
 	Create(ctx context.Context, w model.Worker) error
-	// Get returns the worker.
+	// Get returns the worker with its properties.
 	Get(ctx context.Context, key string) (model.Worker, error)
-	// Update replaces the worker.
+	// Update replaces the worker, its properties included.
 	Update(ctx context.Context, w model.Worker) error
-	// Delete removes the worker with its state, secrets and executions.
+	// Delete removes the worker with its state, properties, secrets and
+	// executions.
 	Delete(ctx context.Context, key string) error
-	// List returns matching workers ordered by key.
+	// List returns matching workers, with their properties, ordered by key.
 	List(ctx context.Context, f WorkerFilter) ([]model.Worker, error)
+
+	// PutProperty creates or replaces one property; kernel.ErrNotFound when
+	// the worker does not exist.
+	PutProperty(ctx context.Context, worker, key, value string) error
+	// Properties returns a worker's properties by key; kernel.ErrNotFound
+	// when the worker does not exist.
+	Properties(ctx context.Context, worker string) (map[string]string, error)
+	// DeleteProperty removes a property; kernel.ErrNotFound when it does not
+	// exist.
+	DeleteProperty(ctx context.Context, worker, key string) error
 
 	// State returns a worker's state entries; kernel.ErrNotFound when the
 	// worker does not exist.

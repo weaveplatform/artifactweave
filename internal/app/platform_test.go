@@ -610,31 +610,12 @@ func TestAccMigrateCommand(t *testing.T) {
 	if got := run("up", 0, ""); !strings.HasPrefix(got, "applied 0 ") {
 		t.Fatalf("second up: %q", got)
 	}
-	got := run("down", -1, "")
-	if !strings.HasPrefix(got, "reverted 1 ") {
-		t.Fatalf("down one step: %q", got)
-	}
-	// One step back is the newest migration of the last stream in the
-	// canonical module order.
-	if got != "reverted 1 migration(s): [workers:1]\n" {
-		t.Fatalf("down one step reverted %q; want workers:1", got)
-	}
-	if got := run("down", 0, ""); strings.HasPrefix(got, "reverted 0 ") {
-		t.Fatalf("down to 0: %q", got)
-	}
-	if got := run("version", 0, ""); !strings.HasPrefix(got, "schema version 0 of ") {
-		t.Fatalf("after down: %q", got)
-	}
-	if err := Migrate(ctx, cfg, "sideways", 0, "", &out); !errors.Is(err, ErrUnknownMigration) {
-		t.Fatalf("unknown action: %v", err)
-	}
-
-	// --module limits each action to one stream. Each stream's latest
-	// version is the number of its newest embedded SQLite migration, so a
-	// new migration changes the expected answers without editing this test
-	// (a hard-coded count broke main when federation gained 0009). It is
-	// read from the name, not counted: lanes reserve numbers, so a module
-	// can hold 0014 before another lane's 0013 lands.
+	// Each stream's latest version is the number of its newest embedded
+	// SQLite migration, so a new migration changes the expected answers
+	// without editing this test (a hard-coded count broke main when
+	// federation gained 0009). It is read from the name, not counted: lanes
+	// reserve numbers, so a module can hold 0014 before another lane's 0013
+	// lands.
 	latest := map[string]int{}
 	var order []string
 	for _, m := range appsql.Modules() {
@@ -649,6 +630,27 @@ func TestAccMigrateCommand(t *testing.T) {
 		latest[m.Name] = newest
 		order = append(order, m.Name)
 	}
+	got := run("down", -1, "")
+	if !strings.HasPrefix(got, "reverted 1 ") {
+		t.Fatalf("down one step: %q", got)
+	}
+	// One step back is the newest migration of the last stream in the
+	// canonical module order.
+	last := order[len(order)-1]
+	if want := fmt.Sprintf("reverted 1 migration(s): [%s:%d]\n", last, latest[last]); got != want {
+		t.Fatalf("down one step reverted %q; want %q", got, want)
+	}
+	if got := run("down", 0, ""); strings.HasPrefix(got, "reverted 0 ") {
+		t.Fatalf("down to 0: %q", got)
+	}
+	if got := run("version", 0, ""); !strings.HasPrefix(got, "schema version 0 of ") {
+		t.Fatalf("after down: %q", got)
+	}
+	if err := Migrate(ctx, cfg, "sideways", 0, "", &out); !errors.Is(err, ErrUnknownMigration) {
+		t.Fatalf("unknown action: %v", err)
+	}
+
+	// --module limits each action to one stream.
 	n := latest["artifacts"]
 	var steps []string
 	for v := 1; v <= n; v++ {

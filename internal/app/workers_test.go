@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -10,7 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/workers"
+	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
+	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
 )
 
 // The workers module's six operations (API-02, #2247): the probes answer
@@ -27,18 +31,57 @@ const (
 	stWrkOptions = "GET /worker/api/v1/options"
 )
 
-// withWorkers builds the workers module over the fixture's store.
+// The seven worker operations (API-03, #2249): platform administrators, or
+// project administrators with projectKey (internal/workers/core/definitions
+// tests the project cases).
+const (
+	stWrkList     = "GET /worker/api/v1/workers"
+	stWrkCreate   = "POST /worker/api/v1/workers"
+	stWrkUpdate   = "PUT /worker/api/v1/workers"
+	stWrkGet      = "GET /worker/api/v1/workers/{workerKey}"
+	stWrkDelete   = "DELETE /worker/api/v1/workers/{workerKey}"
+	stWrkCreateV2 = "POST /worker/api/v2/workers"
+	stWrkUpdateV2 = "PUT /worker/api/v2/workers"
+)
+
+// workerBody is a v1 definition of key that saves: AFTER_BUILD_INFO_SAVE
+// takes no filter.
+func workerBody(key string) string {
+	return `{"key":"` + key + `","action":"AFTER_BUILD_INFO_SAVE","enabled":true,` +
+		`"sourceCode":"export default async () => ({ message: 'ok' });"}`
+}
+
+// workerBodyV2 is workerBody's v2 form.
+func workerBodyV2(key string) string {
+	return `{"key":"` + key + `","action":{"application":"artifactory","name":"AFTER_BUILD_INFO_SAVE"},` +
+		`"enabled":true,"sourceCode":"export default async () => ({ message: 'ok' });","projectKey":""}`
+}
+
+// withWorkers builds the workers module over the fixture's store, with
+// the transpiler the runtime gives it.
 func withWorkers(cfg *RouterConfig) {
-	m, err := workers.New(workers.Deps{Store: cfg.Store.(workers.Store)})
+	m, err := workers.New(workers.Deps{Store: cfg.Store.(workers.Store), Compiler: sandbox.NewTranspiler(0)})
 	if err != nil {
 		panic(err)
 	}
 	cfg.Workers = m
 }
 
+// workerSeeded seeds the worker w-{p} for the principal p.
+func workerSeeded(t *testing.T, f *matrixFixture, p string) {
+	t.Helper()
+	if err := f.db.Workers().Create(t.Context(), wmodel.Worker{
+		Key: "w-" + p, Action: "AFTER_BUILD_INFO_SAVE", SourceCode: "export default 1",
+	}); err != nil && !errors.Is(err, kernel.ErrConflict) {
+		t.Fatal(err)
+	}
+}
+
 var workersStatusPart = statusPart{
 	generated: map[string]bool{
 		stWrkLive: true, stWrkReady: true, stWrkActions: true, stWrkMeta: true, stWrkTsc: true, stWrkOptions: true,
+		stWrkList: true, stWrkCreate: true, stWrkUpdate: true, stWrkGet: true, stWrkDelete: true,
+		stWrkCreateV2: true, stWrkUpdateV2: true,
 	},
 	tune: withWorkers,
 	rows: func() []statusCase {
@@ -65,7 +108,55 @@ var workersStatusPart = statusPart{
 				statusCase{route, path + "?projectKey=p1", "user", "", 403},
 			)
 		}
-		return rows
+		const (
+			v1    = "/worker/api/v1/workers"
+			v2    = "/worker/api/v2/workers"
+			st    = v1 + "/st-v1"
+			st2   = v1 + "/st-v2"
+			unset = v1 + "/st-none"
+		)
+		// In order, over one fixture: each worker is created, changed,
+		// read, listed and deleted.
+		return append(rows,
+			statusCase{stWrkCreate, v1, "", workerBody("st-v1"), 401},
+			statusCase{stWrkCreate, v1, "anonymous", workerBody("st-v1"), 401},
+			statusCase{stWrkCreate, v1, "user", workerBody("st-v1"), 403},
+			statusCase{stWrkCreate, v1, "admin", `{"key":"st-v1","action":"BEFORE_LUNCH","enabled":true,` +
+				`"sourceCode":"export default 1"}`, 400},
+			statusCase{stWrkCreate, v1, "admin", workerBody("st-v1"), 201},
+			statusCase{stWrkCreate, v1, "admin", workerBody("st-v1"), 400},
+			statusCase{stWrkCreate, v1 + "?projectKey=p1", "admin", workerBody("st-x"), 400},
+			statusCase{stWrkCreateV2, v2, "", workerBodyV2("st-v2"), 401},
+			statusCase{stWrkCreateV2, v2, "user", workerBodyV2("st-v2"), 403},
+			statusCase{stWrkCreateV2, v2, "admin-token", workerBodyV2("st-v2"), 201},
+			statusCase{stWrkCreateV2, v2, "admin", workerBodyV2("st-v2"), 400},
+			statusCase{stWrkUpdate, v1, "", `{"key":"st-v1","enabled":false}`, 401},
+			statusCase{stWrkUpdate, v1, "user", `{"key":"st-v1","enabled":false}`, 403},
+			statusCase{stWrkUpdate, v1, "admin", `{"key":"st-none","enabled":false}`, 404},
+			statusCase{stWrkUpdate, v1, "admin", `{"key":"st-v1","sourceCode":"export default async (("}`, 400},
+			statusCase{stWrkUpdate, v1, "admin", `{"key":"st-v1","enabled":false}`, 200},
+			statusCase{stWrkUpdateV2, v2, "", `{"key":"st-v2","enabled":false}`, 401},
+			statusCase{stWrkUpdateV2, v2, "user", `{"key":"st-v2","enabled":false}`, 403},
+			statusCase{stWrkUpdateV2, v2, "admin", `{"key":"st-none","enabled":false}`, 404},
+			statusCase{stWrkUpdateV2, v2, "admin", `{"key":"st-v2","enabled":false}`, 204},
+			statusCase{stWrkGet, st, "", "", 401},
+			statusCase{stWrkGet, st, "anonymous", "", 401},
+			statusCase{stWrkGet, st, "user", "", 403},
+			statusCase{stWrkGet, st, "admin", "", 200},
+			statusCase{stWrkGet, st2, "admin-token", "", 200},
+			statusCase{stWrkGet, unset, "admin", "", 404},
+			statusCase{stWrkGet, st + "?projectKey=p1", "admin", "", 404},
+			statusCase{stWrkList, v1, "", "", 401},
+			statusCase{stWrkList, v1, "user", "", 403},
+			statusCase{stWrkList, v1 + "?projectKey=p1", "user", "", 403},
+			statusCase{stWrkList, v1, "admin", "", 200},
+			statusCase{stWrkList, v1 + "?action=AFTER_BUILD_INFO_SAVE", "admin-token", "", 200},
+			statusCase{stWrkDelete, st, "", "", 401},
+			statusCase{stWrkDelete, st, "user", "", 403},
+			statusCase{stWrkDelete, st, "admin", "", 204},
+			statusCase{stWrkDelete, st, "admin", "", 404},
+			statusCase{stWrkDelete, st2, "admin-token", "", 204},
+		)
 	},
 }
 
@@ -82,6 +173,13 @@ var workersMatrixPart = matrixPart{
 			at(stWrkMeta, "", administrators, 200),
 			at(stWrkTsc, "", administrators, 200),
 			at(stWrkOptions, "", administrators, 200),
+			at(stWrkList, "", administrators, 200),
+			at(stWrkCreate, workerBody("c-{p}"), administrators, 201),
+			at(stWrkCreateV2, workerBodyV2("c2-{p}"), administrators, 201),
+			at(stWrkUpdate, `{"key":"w-{p}","enabled":false}`, administrators, 200).seeding(workerSeeded),
+			at(stWrkUpdateV2, `{"key":"w-{p}","enabled":false}`, administrators, 204).seeding(workerSeeded),
+			row(stWrkGet, "/worker/api/v1/workers/w-{p}", "", administrators, 200).seeding(workerSeeded),
+			row(stWrkDelete, "/worker/api/v1/workers/w-{p}", "", administrators, 204).seeding(workerSeeded).alone(),
 		}
 	},
 }
@@ -89,8 +187,8 @@ var workersMatrixPart = matrixPart{
 // TestAccWorkersOverRuntime: the runtime builds the workers module with the
 // configured limits. Its probes answer OK without credentials, the
 // catalogue lists 43 actions, options' maxCodeChars is
-// workers.source_limit, refusals use the Access envelope, and readiness
-// answers 503 once the store is closed.
+// workers.source_limit, which saves compile with, refusals use the Access
+// envelope, and readiness answers 503 once the store is closed.
 func TestAccWorkersOverRuntime(t *testing.T) {
 	const password = "workers-password"
 	cfg := testConfig(t)
@@ -112,11 +210,14 @@ func TestAccWorkersOverRuntime(t *testing.T) {
 			_ = rt.Close(context.Background())
 		}
 	})
-	call := func(path, user string) (int, string) {
+	send := func(method, path, user, body string) (int, string) {
 		t.Helper()
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+path, nil)
+		req, err := http.NewRequestWithContext(t.Context(), method, server.URL+path, strings.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
 		}
 		if user != "" {
 			req.SetBasicAuth(user, password)
@@ -131,6 +232,10 @@ func TestAccWorkersOverRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 		return resp.StatusCode, string(out)
+	}
+	call := func(path, user string) (int, string) {
+		t.Helper()
+		return send(http.MethodGet, path, user, "")
 	}
 	for _, path := range []string{"/worker/api/v1/system/liveness", "/worker/api/v1/system/readiness"} {
 		if status, body := call(path, ""); status != 200 || body != "OK" {
@@ -155,6 +260,33 @@ func TestAccWorkersOverRuntime(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(body), &envelope); status != 401 || err != nil || len(envelope.Errors) != 1 {
 		t.Fatalf("anonymous v2/actions: %d %s", status, body)
+	}
+
+	// Saves compile with workers.source_limit: one character over it is
+	// refused, and a source that fits is saved and read back as sent.
+	over := `{"key":"big","action":"AFTER_BUILD_INFO_SAVE","enabled":true,"sourceCode":"` +
+		strings.Repeat("x", 4322) + `"}`
+	if status, body := send(http.MethodPost, "/worker/api/v1/workers", "admin", over); status != 400 ||
+		!strings.Contains(body, "source must be 1 to 4321 characters") {
+		t.Fatalf("oversized source: %d %s", status, body)
+	}
+	if status, body := send(http.MethodPost, "/worker/api/v1/workers", "admin", workerBody("rt")); status != 201 {
+		t.Fatalf("save: %d %s", status, body)
+	}
+	status, body = call("/worker/api/v1/workers/rt", "admin")
+	var read struct {
+		SourceCode string `json:"sourceCode"`
+	}
+	if err := json.Unmarshal([]byte(body), &read); status != 200 || err != nil ||
+		read.SourceCode != "export default async () => ({ message: 'ok' });" {
+		t.Fatalf("read: %d %s", status, body)
+	}
+	// A missing worker answers the Access envelope with no key field,
+	// which `jf worker deploy` reads as a worker to create.
+	status, body = call("/worker/api/v1/workers/none", "admin")
+	if err := json.Unmarshal([]byte(body), &envelope); status != 404 || err != nil || len(envelope.Errors) != 1 ||
+		strings.Contains(body, `"key"`) {
+		t.Fatalf("missing worker: %d %s", status, body)
 	}
 
 	if err := rt.Close(context.Background()); err != nil {

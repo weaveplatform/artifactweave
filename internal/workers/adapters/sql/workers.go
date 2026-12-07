@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,9 +28,64 @@ const purposeWorkerSecret = "worker_secrets.value"
 var workerCols = []string{
 	"key", "action", "enabled", "debug", "shared", "project_key", "description", "source",
 	"program_hash", "failures", "blocked_until", "created_at", "updated_at", "filter_doc",
+	"created_by", "version_number", "version_commit_sha", "version_description",
+}
+
+// filterDoc is filter_doc: filterCriteria as it was sent. The lists carry
+// no omitempty, so a list sent empty is stored as [] and one not sent as
+// null, and the switches are pointers, so false stays false; the Terraform
+// provider plans a change for either difference.
+type filterDoc struct {
+	Artifact *artifactDoc `json:"artifact,omitempty"`
+	Schedule *scheduleDoc `json:"schedule,omitempty"`
+}
+
+type artifactDoc struct {
+	RepoKeys        []string `json:"repo_keys"`
+	IncludePatterns []string `json:"include_patterns"`
+	ExcludePatterns []string `json:"exclude_patterns"`
+	AnyLocal        *bool    `json:"any_local,omitempty"`
+	AnyRemote       *bool    `json:"any_remote,omitempty"`
+	AnyFederated    *bool    `json:"any_federated,omitempty"`
+}
+
+type scheduleDoc struct {
+	Cron     string `json:"cron"`
+	Timezone string `json:"timezone"`
+}
+
+func toFilterDoc(w model.Worker) filterDoc {
+	var d filterDoc
+	if f := w.Filter; f.Present {
+		d.Artifact = &artifactDoc{
+			RepoKeys: f.RepoKeys, IncludePatterns: f.IncludePatterns, ExcludePatterns: f.ExcludePatterns,
+			AnyLocal: f.AnyLocal, AnyRemote: f.AnyRemote, AnyFederated: f.AnyFederated,
+		}
+	}
+	if s := w.Schedule; s != nil {
+		d.Schedule = &scheduleDoc{Cron: s.Cron, Timezone: s.Timezone}
+	}
+	return d
+}
+
+func (d filterDoc) apply(w *model.Worker) {
+	if a := d.Artifact; a != nil {
+		w.Filter = model.WorkerFilter{
+			Present: true, RepoKeys: a.RepoKeys, IncludePatterns: a.IncludePatterns,
+			ExcludePatterns: a.ExcludePatterns, AnyLocal: a.AnyLocal, AnyRemote: a.AnyRemote,
+			AnyFederated: a.AnyFederated,
+		}
+	}
+	if s := d.Schedule; s != nil {
+		w.Schedule = &model.Schedule{Cron: s.Cron, Timezone: s.Timezone}
+	}
 }
 
 func workerRow(w model.Worker) []any {
+	var version model.WorkerVersion
+	if w.Version != nil {
+		version = *w.Version
+	}
 	return []any{
 		w.Key,
 		string(w.Action),
@@ -43,7 +100,11 @@ func workerRow(w model.Worker) []any {
 		dialect.Micros(w.BlockedUntil),
 		dialect.Micros(w.Created),
 		dialect.Micros(w.Updated),
-		dialect.MustJSON(w.Filter),
+		dialect.MustJSON(toFilterDoc(w)),
+		w.CreatedBy,
+		version.Number,
+		version.CommitSha,
+		version.Description,
 	}
 }
 
@@ -53,6 +114,7 @@ func scanWorker(r dialect.EntRow) (model.Worker, error) {
 		action                    string
 		blocked, created, updated sql.NullInt64
 		filter                    sql.NullString
+		version                   model.WorkerVersion
 	)
 	if err := r.Scan(
 		&w.Key,
@@ -69,6 +131,10 @@ func scanWorker(r dialect.EntRow) (model.Worker, error) {
 		&created,
 		&updated,
 		&filter,
+		&w.CreatedBy,
+		&version.Number,
+		&version.CommitSha,
+		&version.Description,
 	); err != nil {
 		return w, err //nolint:wrapcheck // wrapped by the caller
 	}
@@ -80,22 +146,60 @@ func scanWorker(r dialect.EntRow) (model.Worker, error) {
 	), dialect.FromMicros(
 		updated,
 	)
-	return w, dialect.FromJSON(filter, &w.Filter)
+	// The columns cannot tell an empty version from none, and a version is
+	// only worth reporting when it says something.
+	if version != (model.WorkerVersion{}) {
+		w.Version = &version
+	}
+	var doc filterDoc
+	if err := dialect.FromJSON(filter, &doc); err != nil {
+		return w, err //nolint:wrapcheck // wrapped by the caller
+	}
+	doc.apply(&w)
+	return w, nil
 }
 
 func (w workerStore) Create(ctx context.Context, v model.Worker) error {
-	_, err := w.s.Exec(
-		ctx,
-		"create worker "+v.Key,
-		dialect.Insert("workers", workerCols),
-		workerRow(v)...)
-	return err
+	return w.s.Tx(ctx, func(ctx context.Context) error {
+		if _, err := w.s.Exec(
+			ctx,
+			"create worker "+v.Key,
+			dialect.Insert("workers", workerCols),
+			workerRow(v)...); err != nil {
+			return err
+		}
+		return w.insertProperties(ctx, v.Key, v.Properties)
+	})
+}
+
+// insertProperties adds a worker's properties, which have no rows yet.
+func (w workerStore) insertProperties(ctx context.Context, worker string, props map[string]string) error {
+	for _, k := range slices.Sorted(maps.Keys(props)) {
+		if _, err := w.s.Exec(ctx, "put worker property",
+			dialect.Insert("worker_properties", []string{"worker_key", "key", "value"}),
+			worker, k, props[k]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (w workerStore) Get(ctx context.Context, key string) (model.Worker, error) {
-	out, err := scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
-		"SELECT "+strings.Join(workerCols, ", ")+" FROM workers WHERE key = ?"), key))
-	return out, w.s.Wrap("get worker "+key, err)
+	var out model.Worker
+	err := w.s.Tx(ctx, func(ctx context.Context) error {
+		var err error
+		out, err = scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
+			"SELECT "+strings.Join(workerCols, ", ")+" FROM workers WHERE key = ?"), key))
+		if err != nil {
+			return w.s.Wrap("get worker "+key, err)
+		}
+		props, err := w.properties(ctx, key)
+		if len(props) > 0 {
+			out.Properties = props
+		}
+		return err
+	})
+	return out, err
 }
 
 func (w workerStore) Update(ctx context.Context, v model.Worker) error {
@@ -104,42 +208,139 @@ func (w workerStore) Update(ctx context.Context, v model.Worker) error {
 	for _, c := range workerCols[1:] {
 		sets = append(sets, c+" = ?")
 	}
-	return w.s.ExecOne(ctx, "update worker "+v.Key,
-		"UPDATE workers SET "+strings.Join(sets, ", ")+" WHERE key = ?", append(row[1:], v.Key)...)
+	return w.s.Tx(ctx, func(ctx context.Context) error {
+		if err := w.s.ExecOne(ctx, "update worker "+v.Key,
+			"UPDATE workers SET "+strings.Join(sets, ", ")+" WHERE key = ?",
+			append(row[1:], v.Key)...); err != nil {
+			return err
+		}
+		if _, err := w.s.Exec(ctx, "replace worker properties",
+			"DELETE FROM worker_properties WHERE worker_key = ?", v.Key); err != nil {
+			return err
+		}
+		return w.insertProperties(ctx, v.Key, v.Properties)
+	})
 }
 
 func (w workerStore) Delete(ctx context.Context, key string) error {
-	// State, secrets and executions go with the row (ON DELETE CASCADE).
+	// State, properties, secrets and executions go with the row (ON DELETE
+	// CASCADE).
 	return w.s.ExecOne(ctx, "delete worker "+key, "DELETE FROM workers WHERE key = ?", key)
 }
 
 func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Worker, error) {
-	q := "SELECT " + strings.Join(workerCols, ", ") + " FROM workers WHERE 1 = 1"
+	cond := "1 = 1"
 	var args []any
 	if f.Action != "" {
-		q += " AND action = ?"
+		cond += " AND action = ?"
 		args = append(args, string(f.Action))
 	}
 	if f.ProjectKey != "" {
-		q += " AND project_key = ?"
+		cond += " AND project_key = ?"
 		args = append(args, f.ProjectKey)
 	}
 	if f.EnabledOnly {
-		q += " AND enabled = ?"
+		cond += " AND enabled = ?"
 		args = append(args, true)
 	}
-	q += " ORDER BY key"
+	q := "SELECT " + strings.Join(workerCols, ", ") + " FROM workers WHERE " + cond + " ORDER BY key"
 	if f.Limit > 0 {
 		q += " LIMIT ?"
 		args = append(args, f.Limit)
 	}
 	var out []model.Worker
-	err := w.s.Rows(ctx, "list workers", q, args, func(r *sql.Rows) error {
-		v, err := scanWorker(r)
-		out = append(out, v)
+	err := w.s.Tx(ctx, func(ctx context.Context) error {
+		if err := w.s.Rows(ctx, "list workers", q, args, func(r *sql.Rows) error {
+			v, err := scanWorker(r)
+			out = append(out, v)
+			return err
+		}); err != nil {
+			return err
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		// One read of the listed workers' properties, by the same query's
+		// keys, rather than one per worker.
+		at := make(map[string]int, len(out))
+		for i, v := range out {
+			at[v.Key] = i
+		}
+		return w.s.Rows(ctx, "list worker properties",
+			"SELECT worker_key, key, value FROM worker_properties WHERE worker_key IN (SELECT key FROM ("+
+				q+") listed)", args, func(r *sql.Rows) error {
+				var worker, k, v string
+				if err := r.Scan(&worker, &k, &v); err != nil {
+					return err //nolint:wrapcheck // wrapped by Rows
+				}
+				i := at[worker]
+				if out[i].Properties == nil {
+					out[i].Properties = map[string]string{}
+				}
+				out[i].Properties[k] = v
+				return nil
+			})
+	})
+	return out, err
+}
+
+// properties reads a worker's property rows.
+func (w workerStore) properties(ctx context.Context, worker string) (map[string]string, error) {
+	out := map[string]string{}
+	err := w.s.Rows(
+		ctx,
+		"list worker properties",
+		"SELECT key, value FROM worker_properties WHERE worker_key = ?",
+		[]any{worker},
+		func(r *sql.Rows) error {
+			var k, v string
+			if err := r.Scan(&k, &v); err != nil {
+				return err //nolint:wrapcheck // wrapped by Rows
+			}
+			out[k] = v
+			return nil
+		},
+	)
+	return out, err
+}
+
+func (w workerStore) PutProperty(ctx context.Context, worker, key, value string) error {
+	return w.s.Tx(ctx, func(ctx context.Context) error {
+		if err := w.requireWorker(ctx, worker); err != nil {
+			return err
+		}
+		_, err := w.s.Exec(
+			ctx,
+			"put worker property",
+			dialect.Upsert(
+				"worker_properties",
+				[]string{"worker_key", "key", "value"},
+				[]string{"worker_key", "key"},
+			),
+			worker,
+			key,
+			value,
+		)
+		return err
+	})
+}
+
+func (w workerStore) Properties(ctx context.Context, worker string) (map[string]string, error) {
+	var out map[string]string
+	err := w.s.Tx(ctx, func(ctx context.Context) error {
+		if err := w.requireWorker(ctx, worker); err != nil {
+			return err
+		}
+		var err error
+		out, err = w.properties(ctx, worker)
 		return err
 	})
 	return out, err
+}
+
+func (w workerStore) DeleteProperty(ctx context.Context, worker, key string) error {
+	return w.s.ExecOne(ctx, "delete worker property "+worker+"/"+key,
+		"DELETE FROM worker_properties WHERE worker_key = ? AND key = ?", worker, key)
 }
 
 // requireWorker fails with ErrNotFound when the worker is absent.

@@ -1087,6 +1087,7 @@ var apiReviewCollected = map[string]string{
 	"GET /artifactory/api/release/bundles/{bundleName}":                                                   "one bundle's signed and received versions, read in one transaction with each store job's status so that offset windows shifting under a concurrent delete neither skip nor repeat a version, and a name with none answers 404 before any byte; an administrator's read",
 	"GET /worker/api/v1/actions":                                                                          "the 43 canonical action names of the compiled-in catalogue, held in memory; no store is read",
 	"GET /worker/api/v2/actions":                                                                          "the 43 entries of the compiled-in catalogue, held in memory and filtered by project support; no store is read",
+	"GET /worker/api/v1/workers":                                                                          "one scope's workers with their properties and secret keys, read in one transaction so a concurrent save neither tears a worker nor shows its secrets out of step; workers are administrator configuration, which the spec lists whole without paging",
 }
 
 // apiReviewCheckComplete holds every served complete operation to the

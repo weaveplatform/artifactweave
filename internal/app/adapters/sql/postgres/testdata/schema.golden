@@ -1622,6 +1622,13 @@ constraint worker_executions.worker_executions_worker_key_fkey FOREIGN KEY (work
 index worker_executions.worker_executions_pkey CREATE UNIQUE INDEX worker_executions_pkey ON worker_executions USING btree (id)
 index worker_executions.worker_executions_started CREATE INDEX worker_executions_started ON worker_executions USING btree (started_at, id)
 index worker_executions.worker_executions_worker CREATE INDEX worker_executions_worker ON worker_executions USING btree (worker_key, started_at, id)
+table worker_properties
+column worker_properties.worker_key text COLLATE "C" NOT NULL
+column worker_properties.key text COLLATE "C" NOT NULL
+column worker_properties.value text NOT NULL
+constraint worker_properties.worker_properties_pkey PRIMARY KEY (worker_key, key)
+constraint worker_properties.worker_properties_worker_key_fkey FOREIGN KEY (worker_key) REFERENCES workers(key) ON DELETE CASCADE
+index worker_properties.worker_properties_pkey CREATE UNIQUE INDEX worker_properties_pkey ON worker_properties USING btree (worker_key, key)
 table worker_secrets
 column worker_secrets.worker_key text COLLATE "C" NOT NULL
 column worker_secrets.name text COLLATE "C" NOT NULL
@@ -1651,6 +1658,10 @@ column workers.blocked_until bigint
 column workers.created_at bigint
 column workers.updated_at bigint
 column workers.filter_doc text
+column workers.created_by text NOT NULL DEFAULT ''::text
+column workers.version_number text NOT NULL DEFAULT ''::text
+column workers.version_commit_sha text NOT NULL DEFAULT ''::text
+column workers.version_description text NOT NULL DEFAULT ''::text
 constraint workers.workers_pkey PRIMARY KEY (key)
 index workers.workers_action CREATE INDEX workers_action ON workers USING btree (action, key)
 index workers.workers_pkey CREATE UNIQUE INDEX workers_pkey ON workers USING btree (key)

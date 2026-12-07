@@ -10,6 +10,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	workershttp "github.com/weaveplatform/artifactweave/internal/workers/adapters/http"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
 )
 
@@ -18,26 +19,37 @@ type Store interface {
 	port.Store
 }
 
-// Deps supplies the module's store, the access module's authorizer, the
-// workers.* limits and a logger.
+// Deps supplies the module's store, compiler, the access module's
+// authorizer and projects, the workers.* limits and a logger.
 type Deps struct {
 	Store Store
-	// Authorizer is the access module's permission check. API-02's
-	// operations authorise through the request's Decider; the worker
-	// operations of API-03 onwards use it.
+	// Compiler compiles a worker's source on every save (decision 0026,
+	// Compilation): internal/app passes sandbox.NewTranspiler with
+	// workers.source_limit.
+	Compiler port.Compiler
+	// Authorizer is the access module's permission check. No operation
+	// uses it yet: the API-02 and API-03 operations authorise through the
+	// request's Decider.
 	Authorizer accessapi.Authorizer
+	// Projects tells whether a project exists, for project workers; nil
+	// refuses every project worker.
+	Projects accessapi.Projects
 	// Limits are the workers.* settings (config.WorkerLimits);
 	// workersapi.DefaultLimits when zero.
 	Limits workersapi.Limits
 	Log    *slog.Logger
 }
 
-var errNoStore = errors.New("workers: Deps.Store is required")
+var (
+	errNoStore    = errors.New("workers: Deps.Store is required")
+	errNoCompiler = errors.New("workers: Deps.Compiler is required")
+)
 
 // Module owns workers: their catalogue, definitions and executions.
 // Construction does no I/O and starts no goroutine.
 type Module struct {
-	deps Deps
+	deps        Deps
+	definitions *definitions.Service
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -45,13 +57,17 @@ func New(d Deps) (*Module, error) {
 	if d.Store == nil {
 		return nil, errNoStore
 	}
+	if d.Compiler == nil {
+		return nil, errNoCompiler
+	}
 	if d.Log == nil {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
 	if reflect.ValueOf(d.Limits).IsZero() {
 		d.Limits = workersapi.DefaultLimits()
 	}
-	return &Module{deps: d}, nil
+	defs := definitions.New(definitions.Deps{Store: d.Store, Compiler: d.Compiler, Projects: d.Projects})
+	return &Module{deps: d, definitions: defs}, nil
 }
 
 // API returns the module's published contracts.
@@ -62,7 +78,7 @@ func (m *Module) Limits() workersapi.Limits { return m.deps.Limits }
 
 // HTTP returns the module's partial strict server for the Workers spec.
 func (m *Module) HTTP() *workershttp.WorkersAPI {
-	return &workershttp.WorkersAPI{Ready: m.Ready, Limits: m.deps.Limits}
+	return &workershttp.WorkersAPI{Ready: m.Ready, Limits: m.deps.Limits, Definitions: m.definitions}
 }
 
 // Ready reports whether the module can run workers: whether its store

@@ -1177,7 +1177,7 @@ type GetWorkersParams struct {
 
 // CreateWorkerParams defines parameters for CreateWorker.
 type CreateWorkerParams struct {
-	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+	// ProjectKey Optional query parameter. Project to act for. When sent it must equal the worker's projectKey, the project a project administrator's rights are checked against.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
@@ -1210,7 +1210,7 @@ type ExecuteWorkerTestV2Params struct {
 
 // CreateWorkerV2Params defines parameters for CreateWorkerV2.
 type CreateWorkerV2Params struct {
-	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+	// ProjectKey Optional query parameter. Project to act for. When sent it must equal the worker's projectKey, the project a project administrator's rights are checked against; the pinned client sends it in the body alone.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
@@ -1569,7 +1569,7 @@ type ClientInterface interface {
 
 	// UpdateWorkerWithBody Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1578,7 +1578,7 @@ type ClientInterface interface {
 
 	// UpdateWorker Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1644,7 +1644,7 @@ type ClientInterface interface {
 
 	// UpdateWorkerV2WithBody Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1653,7 +1653,7 @@ type ClientInterface interface {
 
 	// UpdateWorkerV2 Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1972,7 +1972,7 @@ func (c *Client) CreateWorker(ctx context.Context, params *CreateWorkerParams, b
 
 // UpdateWorkerWithBody Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1991,7 +1991,7 @@ func (c *Client) UpdateWorkerWithBody(ctx context.Context, contentType string, b
 
 // UpdateWorker Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2137,7 +2137,7 @@ func (c *Client) CreateWorkerV2(ctx context.Context, params *CreateWorkerV2Param
 
 // UpdateWorkerV2WithBody Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2156,7 +2156,7 @@ func (c *Client) UpdateWorkerV2WithBody(ctx context.Context, contentType string,
 
 // UpdateWorkerV2 Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3518,7 +3518,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerWithBodyWithResponse Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3527,7 +3527,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerWithResponse Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3599,7 +3599,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerV2WithBodyWithResponse Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3608,7 +3608,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerV2WithResponse Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -5511,7 +5511,7 @@ func (c *ClientWithResponses) CreateWorkerWithResponse(ctx context.Context, para
 
 // UpdateWorkerWithBodyWithResponse Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5526,7 +5526,7 @@ func (c *ClientWithResponses) UpdateWorkerWithBodyWithResponse(ctx context.Conte
 
 // UpdateWorkerWithResponse Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5646,7 +5646,7 @@ func (c *ClientWithResponses) CreateWorkerV2WithResponse(ctx context.Context, pa
 
 // UpdateWorkerV2WithBodyWithResponse Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5661,7 +5661,7 @@ func (c *ClientWithResponses) UpdateWorkerV2WithBodyWithResponse(ctx context.Con
 
 // UpdateWorkerV2WithResponse Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

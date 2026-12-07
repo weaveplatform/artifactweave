@@ -1,6 +1,7 @@
 // Package sql is the SQL implementation of the workers module's stores:
-// worker definitions, their state, their sealed secrets and their
-// executions, with the module's registration with the SQL layer.
+// worker definitions with their properties, their state, their sealed
+// secrets and their executions, with the module's registration with the SQL
+// layer.
 //
 // # Role
 //
@@ -42,6 +43,11 @@
 //     (model.ValidateWorkerState); the store keeps what it is given.
 //   - The SQL text, the table names and the error texts are those the
 //     metadata store's SQL store used before the module owned them.
+//   - filter_doc is the adapter's own document, not a wire shape: it keeps
+//     whether artifactFilterCriteria was sent, nil and empty lists apart,
+//     the any* switches only when set, and the schedule. Migration 0002 adds
+//     the creator and version columns and worker_properties, whose rows a
+//     worker's Create and Update replace in the same transaction.
 //
 // # References
 //
@@ -62,7 +68,9 @@
 //
 // Implemented P2: the worker store with its sealed secrets, as the metadata
 // store's (pull request 3). Moved here in P9d, which added Store, New and
-// Module. The runtime that calls it arrives with P17.
+// Module. P17 API-03 (#2249) added migration 0002 with the properties, the
+// creator and the version, and is its first caller; the runtime arrives
+// with the rest of P17.
 //
 // # Testing
 //
@@ -73,6 +81,9 @@
 //   - workers_test.go: TestAccWorkersClosedDatabase (every call fails on a
 //     closed pool), TestAccWorkersCorruptRows (a corrupt document, a
 //     duration that is not a number and a secret sealed for another row
-//     fail to read) and TestAccWorkersFailingStatements (a state, secret or
-//     execution write fails when its INSERT does).
+//     fail to read), TestAccWorkersFailingStatements (a state, secret,
+//     property or execution write fails when its INSERT does, and a create
+//     whose properties fail keeps no row), TestAccWorkersPropertiesUnreadable
+//     and TestAccWorkerSecretsSealedAtRest (the stored value holds no
+//     plaintext, and the sealed-column registration is unchanged).
 package sql
