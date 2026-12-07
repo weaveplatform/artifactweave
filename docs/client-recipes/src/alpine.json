@@ -2,7 +2,7 @@
   "schema": 1,
   "type": "alpine",
   "name": "Alpine APK",
-  "client": "apk-tools bundled with Alpine 3.24 (immutable image)",
+  "client": "apk-tools bundled with Alpine 3.25 (immutable image)",
   "version_sources": [
     "test/acceptance/clients/alpine.Dockerfile"
   ],
