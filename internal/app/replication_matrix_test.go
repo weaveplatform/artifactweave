@@ -33,6 +33,8 @@ func replicationMatrix() []matrixRow {
 		row("PUT "+member, mine, body, administrators, 201).seeding(seed),
 		row("POST "+member, mine, `{"enabled":false}`, administrators, 200).seeding(seed),
 		row("DELETE "+member, mine, "", administrators, 200).seeding(seed),
+		at("POST /artifactory/api/replications/enable", `{"include":["https://none.example/*"]}`, administrators, 200),
+		at("POST /artifactory/api/replications/disable", `{"include":["https://none.example/*"]}`, administrators, 200),
 		at("GET /artifactory/api/system/replications", "", administrators, 200),
 		at("POST /artifactory/api/system/replications/block", "", administrators, 200),
 		at("POST /artifactory/api/system/replications/unblock", "", administrators, 200),

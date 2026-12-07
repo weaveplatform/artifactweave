@@ -177,3 +177,42 @@ func TestUnitCommandsRefuseACacheMissingAFamily(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestUnitFetchProblemsNotesVerifiedDefinitions: the three administration
+// indexes JFrog retired answer 404 on every fetch, and their verified full
+// definitions stand in (#2270). That is a note, not a failure, while a
+// parent-index stand-in, a missing family and a failed page still count.
+func TestUnitFetchProblemsNotesVerifiedDefinitions(t *testing.T) {
+	m := specoracle.Manifest{
+		Families: []specoracle.FamilyRecord{
+			{Family: "fine", Source: "https://d/fine/llms.txt"},
+			{
+				Family: "verified", Error: "status 404", Source: "https://r/registry",
+				Section: "System API", Discovery: "https://d/getclusterlocks",
+			},
+			{Family: "parent", Error: "status 404", Source: "https://d/llms.txt", Section: "Repos"},
+			{Family: "missing", Error: "status 404"},
+		},
+		Entries: []specoracle.ManifestEntry{
+			{URL: "https://d/ok"},
+			{URL: "https://d/broken", Error: "status 500"},
+		},
+	}
+	var out strings.Builder
+	if got := fetchProblems(&out, m); got != 3 {
+		t.Errorf("failures = %d, want 3 (parent, missing, broken page)", got)
+	}
+	for _, want := range []string{
+		`  note: verified: status 404; its full definition "System API" in https://r/registry stands in`,
+		`  parent: status 404; took its pages from "Repos" in https://d/llms.txt`,
+		"  missing: status 404",
+		"  https://d/broken: status 500",
+	} {
+		if !strings.Contains(out.String(), want+"\n") {
+			t.Errorf("output lacks %q:\n%s", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "fine") {
+		t.Errorf("a family without an error was reported:\n%s", out.String())
+	}
+}

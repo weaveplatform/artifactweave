@@ -9,11 +9,13 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
@@ -38,6 +40,54 @@ func (e EntityConfigType) Valid() bool {
 	case XrayCurationPkgType:
 		return true
 	case XrayCurationPolicy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FullSyncEntityStatusStatus.
+const (
+	Failure FullSyncEntityStatusStatus = "failure"
+	Pending FullSyncEntityStatusStatus = "pending"
+	Sent    FullSyncEntityStatusStatus = "sent"
+	Success FullSyncEntityStatusStatus = "success"
+)
+
+// Valid indicates whether the value is a known member of the FullSyncEntityStatusStatus enum.
+func (e FullSyncEntityStatusStatus) Valid() bool {
+	switch e {
+	case Failure:
+		return true
+	case Pending:
+		return true
+	case Sent:
+		return true
+	case Success:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FullSyncJobStatus.
+const (
+	Canceled  FullSyncJobStatus = "Canceled"
+	Completed FullSyncJobStatus = "Completed"
+	Ready     FullSyncJobStatus = "Ready"
+	Running   FullSyncJobStatus = "Running"
+)
+
+// Valid indicates whether the value is a known member of the FullSyncJobStatus enum.
+func (e FullSyncJobStatus) Valid() bool {
+	switch e {
+	case Canceled:
+		return true
+	case Completed:
+		return true
+	case Ready:
+		return true
+	case Running:
 		return true
 	default:
 		return false
@@ -88,8 +138,11 @@ type EntityConfigType string
 
 // ErrorResponse The flat error envelope used by /pfed.
 type ErrorResponse struct {
-	// Code Required within this object. The HTTP status code of the response, for example 404.
-	Code int `json:"code"`
+	// Code Required within this object. A symbolic code for the status, such as BAD_REQUEST or NOT_FOUND.
+	Code string `json:"code"`
+
+	// Details Optional within this object. Further details of the error, each a string under its own name; absent when there are none.
+	Details *map[string]string `json:"details,omitempty"`
 
 	// Message Required within this object. Human readable explanation.
 	Message string `json:"message"`
@@ -122,6 +175,90 @@ type FederationSummary struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// FullSyncEntityStatus The sync status of one entity sent to one follower.
+type FullSyncEntityStatus struct {
+	// EntityId Optional within this object. The entity's id.
+	EntityId *string `json:"entity_id,omitempty"`
+
+	// JpdId Optional within this object. The follower the entity was sent to.
+	JpdId *string `json:"jpd_id,omitempty"`
+
+	// Status Optional within this object. The entity's sync status on that follower.
+	Status *FullSyncEntityStatusStatus `json:"status,omitempty"`
+}
+
+// FullSyncEntityStatusStatus Optional within this object. The entity's sync status on that follower.
+type FullSyncEntityStatusStatus string
+
+// FullSyncJob A full sync job and its progress.
+type FullSyncJob struct {
+	// CreatedAt Optional within this object. When the job was started.
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+
+	// Entities Optional within this object. Each entity's status per follower; present only with include_entities true.
+	Entities *[]FullSyncEntityStatus `json:"entities,omitempty"`
+
+	// EntityTypes Optional within this object. The entity types the job synchronises.
+	EntityTypes *[]string `json:"entity_types,omitempty"`
+
+	// Id Optional within this object. Server-owned. The job id.
+	Id *string `json:"id,omitempty"`
+
+	// Stats Optional within this object. Entity syncs by outcome; given when one job is read, not in the list.
+	Stats *FullSyncStats `json:"stats,omitempty"`
+
+	// Status Optional within this object. The job's state.
+	Status *FullSyncJobStatus `json:"status,omitempty"`
+
+	// TargetJpds Optional within this object. Ids of the followers the job synchronises to.
+	TargetJpds *[]string `json:"target_jpds,omitempty"`
+
+	// UpdatedAt Optional within this object. When the job last changed.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// FullSyncJobStatus Optional within this object. The job's state.
+type FullSyncJobStatus string
+
+// FullSyncRequest Which federation to synchronise in full, and how far.
+type FullSyncRequest struct {
+	// CancelExisting Optional within this object. When true, running jobs for an overlapping entity type and follower are canceled and this one starts; when false, such a job answers 409. Defaults to false.
+	CancelExisting *bool `json:"cancel_existing,omitempty"`
+
+	// EntityTypes Optional within this object. Limits the sync to these entity types, each one the federation has. Defaults to all of the federation's types.
+	EntityTypes *[]string `json:"entity_types,omitempty"`
+
+	// FederationId Required within this object. Id of the federation, as returned at creation.
+	FederationId string `json:"federation_id"`
+
+	// TargetJpds Optional within this object. Limits the sync to these followers, each one in the federation. Defaults to all of the federation's followers.
+	TargetJpds *[]string `json:"target_jpds,omitempty"`
+
+	// TimeoutDurationMinutes Optional within this object. Minutes the job may run before it is canceled. Defaults to the service's timeout and cannot exceed the service's maximum.
+	TimeoutDurationMinutes *float32 `json:"timeout_duration_minutes,omitempty"`
+}
+
+// FullSyncResponse An accepted full sync job.
+type FullSyncResponse struct {
+	// CanceledJobs Optional within this object. Ids of the running jobs cancel_existing canceled; absent when none was.
+	CanceledJobs *[]string `json:"canceled_jobs,omitempty"`
+
+	// JobId Optional within this object. Server-owned. Id of the started job.
+	JobId *string `json:"job_id,omitempty"`
+}
+
+// FullSyncStats Counts of entity syncs by outcome.
+type FullSyncStats struct {
+	// Failed Optional within this object. Entity syncs that failed.
+	Failed *int `json:"failed,omitempty"`
+
+	// Pending Optional within this object. Entity syncs not yet done.
+	Pending *int `json:"pending,omitempty"`
+
+	// Success Optional within this object. Entity syncs that succeeded.
+	Success *int `json:"success,omitempty"`
+}
+
 // JpdResponse A follower instance as listed.
 type JpdResponse struct {
 	// Id Optional within this object. The follower id.
@@ -149,6 +286,9 @@ type UpdateJpdRequest struct {
 // FederationId defines model for FederationId.
 type FederationId = string
 
+// FullSyncJobId defines model for FullSyncJobId.
+type FullSyncJobId = string
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -161,6 +301,24 @@ type ServiceUnavailable = ErrorResponse
 // TooManyRequests The flat error envelope used by /pfed.
 type TooManyRequests = ErrorResponse
 
+// ListFullSyncJobsParams defines parameters for ListFullSyncJobs.
+type ListFullSyncJobsParams struct {
+	// EntityType Optional query parameter. Lists only jobs that include this entity type, such as `xray.curationPolicy`.
+	EntityType *string `form:"entity_type,omitempty" json:"entity_type,omitempty"`
+
+	// Limit Optional query parameter. Most jobs to list, 1 to 100; larger values are capped at 100. Defaults to 10.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetFullSyncJobParams defines parameters for GetFullSyncJob.
+type GetFullSyncJobParams struct {
+	// IncludeEntities Optional query parameter. When true, the answer also lists each entity's status per follower. Defaults to false.
+	IncludeEntities *bool `form:"include_entities,omitempty" json:"include_entities,omitempty"`
+}
+
+// TriggerFederationFullSyncJSONRequestBody defines body for TriggerFederationFullSync for application/json ContentType.
+type TriggerFederationFullSyncJSONRequestBody = FullSyncRequest
+
 // CreateFederationJSONRequestBody defines body for CreateFederation for application/json ContentType.
 type CreateFederationJSONRequestBody = CreateFederationRequest
 
@@ -172,6 +330,18 @@ type UpdateFollowerJpdJSONRequestBody = UpdateJpdRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListFullSyncJobs List full sync jobs (not supported)
+	// (GET /api/v1/federation/fullsync)
+	ListFullSyncJobs(w http.ResponseWriter, r *http.Request, params ListFullSyncJobsParams)
+	// TriggerFederationFullSync Trigger a federation full sync (not supported)
+	// (POST /api/v1/federation/fullsync)
+	TriggerFederationFullSync(w http.ResponseWriter, r *http.Request)
+	// CancelFullSyncJob Cancel a full sync job (not supported)
+	// (DELETE /api/v1/federation/fullsync/{id})
+	CancelFullSyncJob(w http.ResponseWriter, r *http.Request, id FullSyncJobId)
+	// GetFullSyncJob Get a full sync job (not supported)
+	// (GET /api/v1/federation/fullsync/{id})
+	GetFullSyncJob(w http.ResponseWriter, r *http.Request, id FullSyncJobId, params GetFullSyncJobParams)
 	// ListFederations List platform federations
 	// (GET /api/v1/federations)
 	ListFederations(w http.ResponseWriter, r *http.Request)
@@ -204,6 +374,30 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListFullSyncJobs List full sync jobs (not supported)
+// (GET /api/v1/federation/fullsync)
+func (_ Unimplemented) ListFullSyncJobs(w http.ResponseWriter, r *http.Request, params ListFullSyncJobsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TriggerFederationFullSync Trigger a federation full sync (not supported)
+// (POST /api/v1/federation/fullsync)
+func (_ Unimplemented) TriggerFederationFullSync(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelFullSyncJob Cancel a full sync job (not supported)
+// (DELETE /api/v1/federation/fullsync/{id})
+func (_ Unimplemented) CancelFullSyncJob(w http.ResponseWriter, r *http.Request, id FullSyncJobId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFullSyncJob Get a full sync job (not supported)
+// (GET /api/v1/federation/fullsync/{id})
+func (_ Unimplemented) GetFullSyncJob(w http.ResponseWriter, r *http.Request, id FullSyncJobId, params GetFullSyncJobParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListFederations List platform federations
 // (GET /api/v1/federations)
@@ -267,6 +461,134 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListFullSyncJobs operation middleware
+func (siw *ServerInterfaceWrapper) ListFullSyncJobs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFullSyncJobsParams
+
+	// ------------- Optional query parameter "entity_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entity_type", r.URL.Query(), &params.EntityType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entity_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entity_type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFullSyncJobs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TriggerFederationFullSync operation middleware
+func (siw *ServerInterfaceWrapper) TriggerFederationFullSync(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TriggerFederationFullSync(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelFullSyncJob operation middleware
+func (siw *ServerInterfaceWrapper) CancelFullSyncJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id FullSyncJobId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelFullSyncJob(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFullSyncJob operation middleware
+func (siw *ServerInterfaceWrapper) GetFullSyncJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id FullSyncJobId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFullSyncJobParams
+
+	// ------------- Optional query parameter "include_entities" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_entities", r.URL.Query(), &params.IncludeEntities, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_entities"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_entities", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFullSyncJob(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListFederations operation middleware
 func (siw *ServerInterfaceWrapper) ListFederations(w http.ResponseWriter, r *http.Request) {
@@ -568,6 +890,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/federation/fullsync", wrapper.ListFullSyncJobs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/federation/fullsync", wrapper.TriggerFederationFullSync)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/federation/fullsync/{id}", wrapper.CancelFullSyncJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/federation/fullsync/{id}", wrapper.GetFullSyncJob)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/federations", wrapper.ListFederations)
 	})
 	r.Group(func(r chi.Router) {
@@ -618,6 +952,593 @@ type TooManyRequestsJSONResponse struct {
 	Body ErrorResponse
 
 	Headers TooManyRequestsResponseHeaders
+}
+
+type ListFullSyncJobsRequestObject struct {
+	Params ListFullSyncJobsParams
+}
+
+type ListFullSyncJobsResponseObject interface {
+	VisitListFullSyncJobsResponse(w http.ResponseWriter) error
+}
+
+type ListFullSyncJobs200JSONResponse []FullSyncJob
+
+func (response ListFullSyncJobs200JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFullSyncJobs400JSONResponse ErrorResponse
+
+func (response ListFullSyncJobs400JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFullSyncJobs401JSONResponse ErrorResponse
+
+func (response ListFullSyncJobs401JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFullSyncJobs403JSONResponse ErrorResponse
+
+func (response ListFullSyncJobs403JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFullSyncJobs429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ListFullSyncJobs429JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFullSyncJobs500JSONResponse ErrorResponse
+
+func (response ListFullSyncJobs500JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFullSyncJobs501JSONResponse ErrorResponse
+
+func (response ListFullSyncJobs501JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFullSyncJobs503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response ListFullSyncJobs503JSONResponse) VisitListFullSyncJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSyncRequestObject struct {
+	Body *TriggerFederationFullSyncJSONRequestBody
+}
+
+type TriggerFederationFullSyncResponseObject interface {
+	VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error
+}
+
+type TriggerFederationFullSync202JSONResponse FullSyncResponse
+
+func (response TriggerFederationFullSync202JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync400JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync400JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync401JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync401JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync403JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync403JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync404JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync404JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync409JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync409JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync413JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync413JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response TriggerFederationFullSync429JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync500JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync500JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync501JSONResponse ErrorResponse
+
+func (response TriggerFederationFullSync501JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TriggerFederationFullSync503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response TriggerFederationFullSync503JSONResponse) VisitTriggerFederationFullSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJobRequestObject struct {
+	Id FullSyncJobId `json:"id"`
+}
+
+type CancelFullSyncJobResponseObject interface {
+	VisitCancelFullSyncJobResponse(w http.ResponseWriter) error
+}
+
+type CancelFullSyncJob204Response struct {
+}
+
+func (response CancelFullSyncJob204Response) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelFullSyncJob400JSONResponse ErrorResponse
+
+func (response CancelFullSyncJob400JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJob401JSONResponse ErrorResponse
+
+func (response CancelFullSyncJob401JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJob403JSONResponse ErrorResponse
+
+func (response CancelFullSyncJob403JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJob404JSONResponse ErrorResponse
+
+func (response CancelFullSyncJob404JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJob429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response CancelFullSyncJob429JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJob500JSONResponse ErrorResponse
+
+func (response CancelFullSyncJob500JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJob501JSONResponse ErrorResponse
+
+func (response CancelFullSyncJob501JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelFullSyncJob503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response CancelFullSyncJob503JSONResponse) VisitCancelFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJobRequestObject struct {
+	Id     FullSyncJobId `json:"id"`
+	Params GetFullSyncJobParams
+}
+
+type GetFullSyncJobResponseObject interface {
+	VisitGetFullSyncJobResponse(w http.ResponseWriter) error
+}
+
+type GetFullSyncJob200JSONResponse FullSyncJob
+
+func (response GetFullSyncJob200JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJob401JSONResponse ErrorResponse
+
+func (response GetFullSyncJob401JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJob403JSONResponse ErrorResponse
+
+func (response GetFullSyncJob403JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJob404JSONResponse ErrorResponse
+
+func (response GetFullSyncJob404JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJob429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response GetFullSyncJob429JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJob500JSONResponse ErrorResponse
+
+func (response GetFullSyncJob500JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJob501JSONResponse ErrorResponse
+
+func (response GetFullSyncJob501JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFullSyncJob503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response GetFullSyncJob503JSONResponse) VisitGetFullSyncJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RateLimit != nil {
+		w.Header().Set("RateLimit", fmt.Sprint(*response.Headers.RateLimit))
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		w.Header().Set("RateLimit-Policy", fmt.Sprint(*response.Headers.RateLimitPolicy))
+	}
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListFederationsRequestObject struct {
@@ -1697,6 +2618,18 @@ func (response UpdateFollowerJpd503JSONResponse) VisitUpdateFollowerJpdResponse(
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListFullSyncJobs List full sync jobs (not supported)
+	// (GET /api/v1/federation/fullsync)
+	ListFullSyncJobs(ctx context.Context, request ListFullSyncJobsRequestObject) (ListFullSyncJobsResponseObject, error)
+	// TriggerFederationFullSync Trigger a federation full sync (not supported)
+	// (POST /api/v1/federation/fullsync)
+	TriggerFederationFullSync(ctx context.Context, request TriggerFederationFullSyncRequestObject) (TriggerFederationFullSyncResponseObject, error)
+	// CancelFullSyncJob Cancel a full sync job (not supported)
+	// (DELETE /api/v1/federation/fullsync/{id})
+	CancelFullSyncJob(ctx context.Context, request CancelFullSyncJobRequestObject) (CancelFullSyncJobResponseObject, error)
+	// GetFullSyncJob Get a full sync job (not supported)
+	// (GET /api/v1/federation/fullsync/{id})
+	GetFullSyncJob(ctx context.Context, request GetFullSyncJobRequestObject) (GetFullSyncJobResponseObject, error)
 	// ListFederations List platform federations
 	// (GET /api/v1/federations)
 	ListFederations(ctx context.Context, request ListFederationsRequestObject) (ListFederationsResponseObject, error)
@@ -1763,6 +2696,116 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListFullSyncJobs operation middleware
+func (sh *strictHandler) ListFullSyncJobs(w http.ResponseWriter, r *http.Request, params ListFullSyncJobsParams) {
+	var request ListFullSyncJobsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListFullSyncJobs(ctx, request.(ListFullSyncJobsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFullSyncJobs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFullSyncJobsResponseObject); ok {
+		if err := validResponse.VisitListFullSyncJobsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TriggerFederationFullSync operation middleware
+func (sh *strictHandler) TriggerFederationFullSync(w http.ResponseWriter, r *http.Request) {
+	var request TriggerFederationFullSyncRequestObject
+
+	var body TriggerFederationFullSyncJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.TriggerFederationFullSync(ctx, request.(TriggerFederationFullSyncRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TriggerFederationFullSync")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TriggerFederationFullSyncResponseObject); ok {
+		if err := validResponse.VisitTriggerFederationFullSyncResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelFullSyncJob operation middleware
+func (sh *strictHandler) CancelFullSyncJob(w http.ResponseWriter, r *http.Request, id FullSyncJobId) {
+	var request CancelFullSyncJobRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CancelFullSyncJob(ctx, request.(CancelFullSyncJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelFullSyncJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelFullSyncJobResponseObject); ok {
+		if err := validResponse.VisitCancelFullSyncJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFullSyncJob operation middleware
+func (sh *strictHandler) GetFullSyncJob(w http.ResponseWriter, r *http.Request, id FullSyncJobId, params GetFullSyncJobParams) {
+	var request GetFullSyncJobRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetFullSyncJob(ctx, request.(GetFullSyncJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFullSyncJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFullSyncJobResponseObject); ok {
+		if err := validResponse.VisitGetFullSyncJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListFederations operation middleware
@@ -2017,82 +3060,109 @@ func (sh *strictHandler) UpdateFollowerJpd(w http.ResponseWriter, r *http.Reques
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

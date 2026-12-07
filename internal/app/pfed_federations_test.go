@@ -182,15 +182,16 @@ func testPfedFederations(t *testing.T, backend string) {
 	} {
 		got := admin(http.MethodPost, "/pfed/api/v1/federations", c.body, c.status)
 		var envelope struct {
-			Code    int    `json:"code"`
+			Code    string `json:"code"`
 			Message string `json:"message"`
 		}
-		if json.Unmarshal([]byte(got), &envelope) != nil || envelope.Code != c.status || envelope.Message != c.message {
+		if json.Unmarshal([]byte(got), &envelope) != nil || envelope.Code != pfedCode(c.status) ||
+			envelope.Message != c.message {
 			t.Errorf("POST %s: %s, want pfed's envelope with %d %q", c.body, got, c.status, c.message)
 		}
 	}
 	if got := admin(http.MethodGet, "/pfed/api/v1/federations/fed-absent", "", 404); got !=
-		`{"code":404,"message":"No federation has id fed-absent"}` {
+		`{"code":"NOT_FOUND","message":"No federation has id fed-absent"}` {
 		t.Errorf("absent: %s", got)
 	}
 
@@ -230,7 +231,7 @@ func testPfedFederations(t *testing.T, backend string) {
 		status, out := call(c.method, c.path, c.user, c.pass, c.body)
 		var envelope map[string]any
 		if status != c.status || json.Unmarshal([]byte(out), &envelope) != nil ||
-			envelope["code"] != float64(c.status) || envelope["message"] == "" {
+			envelope["code"] != pfedCode(c.status) || envelope["message"] == "" {
 			t.Errorf("%q %s %s: %d %s, want %d in pfed's envelope", c.user, c.method, c.path, status, out, c.status)
 		}
 	}

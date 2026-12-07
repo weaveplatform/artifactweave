@@ -39,8 +39,9 @@ const (
 	// carries the message, documented for import and export:
 	// {"errors":[{"status":400,"message":"..."}],"error":"..."}.
 	ProfileImportExport
-	// ProfilePlatformFederation is {"code":404,"message":"..."}, the HTTP status as
-	// an integer code, used by the platform federation service (/pfed).
+	// ProfilePlatformFederation is {"code":"NOT_FOUND","message":"..."}, a
+	// symbolic code, with details when Detail is a map of strings, used by the
+	// platform federation service (/pfed).
 	ProfilePlatformFederation
 	// ProfileGrid is {"code":"NOT_FOUND","message":"..."}, a symbolic code, with
 	// details when set, used by the topology service (/grid) and by the peer
@@ -58,8 +59,8 @@ const (
 )
 
 // Error carries everything needed to render with any profile. Code is the
-// symbolic code of the Access, OCI, Grid and Pub envelopes; the others ignore
-// it.
+// symbolic code of the Access, OCI, Grid, platform federation and Pub
+// envelopes; the others ignore it.
 type Error struct {
 	Status  int
 	Code    string
@@ -292,7 +293,16 @@ func envelope(s Profile, e *Error) any {
 			"error":  e.Message,
 		}
 	case ProfilePlatformFederation:
-		return map[string]any{"code": e.Status, "message": e.Message}
+		body := map[string]any{"code": e.Code, "message": e.Message}
+		if e.Code == "" {
+			body["code"] = defaultCode(e.Status)
+		}
+		// /pfed documents details as an object of strings; any other shape
+		// would break that contract, so it is left out rather than sent.
+		if details, ok := e.Detail.(map[string]string); ok && len(details) > 0 {
+			body["details"] = details
+		}
+		return body
 	case ProfileGrid:
 		body := map[string]any{"code": e.Code, "message": e.Message}
 		if e.Detail != nil {

@@ -100,15 +100,23 @@ func TestUnitWriteEnvelopes(t *testing.T) {
 			ProfilePlatformFederation,
 			New(409, "exists"),
 			409,
-			`{"code":409,"message":"exists"}`,
+			`{"code":"CONFLICT","message":"exists"}`,
 		},
-		// The /pfed envelope has no details field, so Detail is not sent.
 		{
 			"platform federation details",
 			ProfilePlatformFederation,
-			&Error{Status: 400, Code: "INVALID", Message: "bad", Detail: []string{"name"}},
+			&Error{Status: 400, Code: "INVALID", Message: "bad", Detail: map[string]string{"field": "name"}},
 			400,
-			`{"code":400,"message":"bad"}`,
+			`{"code":"INVALID","details":{"field":"name"},"message":"bad"}`,
+		},
+		// /pfed documents details as an object of strings, so another shape
+		// is not sent, and an error built without a code gets its status's.
+		{
+			"platform federation other details",
+			ProfilePlatformFederation,
+			&Error{Status: 400, Message: "bad", Detail: []string{"name"}},
+			400,
+			`{"code":"BAD_REQUEST","message":"bad"}`,
 		},
 		{"grid", ProfileGrid, New(409, "exists"), 409, `{"code":"CONFLICT","message":"exists"}`},
 		{
@@ -172,9 +180,9 @@ func TestUnitWriteText(t *testing.T) {
 	}
 }
 
-// TestUnitDefaultCodes: in the Access, Grid and Pub envelopes, each status
-// that a handler, the middleware or a remote's upstream can send through them
-// carries a code of its own beside the status and message as given: its JAX-RS
+// TestUnitDefaultCodes: in the Access, Grid, platform federation and Pub
+// envelopes, each status that a handler, the middleware or a remote's
+// upstream can send through them carries a code of its own beside the status and message as given: its JAX-RS
 // name, INTERNAL_ERROR for 500 and for a status Go has no text for,
 // UNSUPPORTED for 501, and for a status JAX-RS has no name for, the letters
 // of Go's text alone (#1248).
@@ -214,6 +222,12 @@ func TestUnitDefaultCodes(t *testing.T) {
 			`{"errors":[{"code":"%s","message":"refused"}]}`,
 		},
 		{"grid", ProfileGrid, "application/json", `{"code":"%s","message":"refused"}`},
+		{
+			"platform federation",
+			ProfilePlatformFederation,
+			"application/json",
+			`{"code":"%s","message":"refused"}`,
+		},
 		{
 			"pub",
 			ProfilePub,

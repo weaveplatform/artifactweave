@@ -2764,6 +2764,23 @@
     ]
   },
   {
+    "route": "DELETE /pfed/api/v1/federation/fullsync/{id}",
+    "spec": "pfed.openapi.yaml",
+    "operation_id": "cancelFullSyncJob",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501 until P27 synchronises Curation data. It would cancel a running full sync job; a job that has completed or was canceled answers 400. Administrators only.",
+    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:id",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/pfed/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
     "route": "DELETE /pfed/api/v1/federations/{id}",
     "spec": "pfed.openapi.yaml",
     "operation_id": "deleteFederation",
@@ -13710,6 +13727,51 @@
     ]
   },
   {
+    "route": "GET /pfed/api/v1/federation/fullsync",
+    "spec": "pfed.openapi.yaml",
+    "operation_id": "listFullSyncJobs",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501 until P27 synchronises Curation data. It would list the full sync jobs of this controller, most recent first. Administrators only.",
+    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "declared_page_controls": [
+      "query limit: Optional query parameter. Most jobs to list, 1 to 100; larger values are capped at 100. Defaults to 10."
+    ],
+    "response_collections": [
+      "200 application/json[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/pfed/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /pfed/api/v1/federation/fullsync/{id}",
+    "spec": "pfed.openapi.yaml",
+    "operation_id": "getFullSyncJob",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501 until P27 synchronises Curation data. It would return a full sync job with its counts of pending, successful and failed entity syncs, and with include_entities each entity's status per follower. Administrators only.",
+    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.entities[]",
+      "200 application/json.entity_types[]",
+      "200 application/json.target_jpds[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/pfed/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
     "route": "GET /pfed/api/v1/federations",
     "spec": "pfed.openapi.yaml",
     "operation_id": "listFederations",
@@ -20636,6 +20698,56 @@
     ]
   },
   {
+    "route": "POST /artifactory/api/replications/disable",
+    "spec": "artifactory.openapi.yaml",
+    "operation_id": "disableMultipleReplications",
+    "state": "implemented",
+    "contract": "Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.",
+    "handler": "internal/federation/adapters/http/replication.go: ReplicationAPI.DisableMultipleReplications",
+    "direct_calls": [
+      "s.setEnabled"
+    ],
+    "review_family": "content-and-configuration",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/include, body:/exclude: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "POST /artifactory/api/replications/enable",
+    "spec": "artifactory.openapi.yaml",
+    "operation_id": "enableMultipleReplications",
+    "state": "implemented",
+    "contract": "Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.",
+    "handler": "internal/federation/adapters/http/replication.go: ReplicationAPI.EnableMultipleReplications",
+    "direct_calls": [
+      "s.setEnabled"
+    ],
+    "review_family": "content-and-configuration",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/include, body:/exclude: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
+    ]
+  },
+  {
     "route": "POST /artifactory/api/replications/multiple/{repoKey}",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "updateMultiPushReplication",
@@ -20657,23 +20769,17 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "updateRepositoryReplicationConfiguration",
     "state": "implemented",
-    "contract": "Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.",
+    "contract": "Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.",
     "handler": "internal/federation/adapters/http/replication.go: ReplicationAPI.UpdateRepositoryReplicationConfiguration",
     "direct_calls": [
-      "bytes.NewReader",
-      "decoder.Decode",
-      "decoder.DisallowUnknownFields",
       "httpkit.BadRequestf",
-      "httpkit.Deref",
-      "json.NewDecoder",
       "req.Body.MarshalJSON",
       "s.service",
-      "svc.SetEnabled",
       "svc.Update"
     ],
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
-    "retry": "natural on path:repoKey, body:/include, body:/exclude: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "retry": "natural on path:repoKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "pagination_execution": "not a collection",
     "evidence": [
@@ -23713,6 +23819,26 @@
       "internal/access/adapters/sql/projects.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "POST /pfed/api/v1/federation/fullsync",
+    "spec": "pfed.openapi.yaml",
+    "operation_id": "triggerFederationFullSync",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.",
+    "handler": "internal/platform/gen/pfed/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "202 application/json.canceled_jobs[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/pfed/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {

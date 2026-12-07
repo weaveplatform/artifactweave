@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 )
@@ -34,6 +35,54 @@ func (e EntityConfigType) Valid() bool {
 	case XrayCurationPkgType:
 		return true
 	case XrayCurationPolicy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FullSyncEntityStatusStatus.
+const (
+	Failure FullSyncEntityStatusStatus = "failure"
+	Pending FullSyncEntityStatusStatus = "pending"
+	Sent    FullSyncEntityStatusStatus = "sent"
+	Success FullSyncEntityStatusStatus = "success"
+)
+
+// Valid indicates whether the value is a known member of the FullSyncEntityStatusStatus enum.
+func (e FullSyncEntityStatusStatus) Valid() bool {
+	switch e {
+	case Failure:
+		return true
+	case Pending:
+		return true
+	case Sent:
+		return true
+	case Success:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FullSyncJobStatus.
+const (
+	Canceled  FullSyncJobStatus = "Canceled"
+	Completed FullSyncJobStatus = "Completed"
+	Ready     FullSyncJobStatus = "Ready"
+	Running   FullSyncJobStatus = "Running"
+)
+
+// Valid indicates whether the value is a known member of the FullSyncJobStatus enum.
+func (e FullSyncJobStatus) Valid() bool {
+	switch e {
+	case Canceled:
+		return true
+	case Completed:
+		return true
+	case Ready:
+		return true
+	case Running:
 		return true
 	default:
 		return false
@@ -84,8 +133,11 @@ type EntityConfigType string
 
 // ErrorResponse The flat error envelope used by /pfed.
 type ErrorResponse struct {
-	// Code Required within this object. The HTTP status code of the response, for example 404.
-	Code int `json:"code"`
+	// Code Required within this object. A symbolic code for the status, such as BAD_REQUEST or NOT_FOUND.
+	Code string `json:"code"`
+
+	// Details Optional within this object. Further details of the error, each a string under its own name; absent when there are none.
+	Details *map[string]string `json:"details,omitempty"`
 
 	// Message Required within this object. Human readable explanation.
 	Message string `json:"message"`
@@ -118,6 +170,90 @@ type FederationSummary struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// FullSyncEntityStatus The sync status of one entity sent to one follower.
+type FullSyncEntityStatus struct {
+	// EntityId Optional within this object. The entity's id.
+	EntityId *string `json:"entity_id,omitempty"`
+
+	// JpdId Optional within this object. The follower the entity was sent to.
+	JpdId *string `json:"jpd_id,omitempty"`
+
+	// Status Optional within this object. The entity's sync status on that follower.
+	Status *FullSyncEntityStatusStatus `json:"status,omitempty"`
+}
+
+// FullSyncEntityStatusStatus Optional within this object. The entity's sync status on that follower.
+type FullSyncEntityStatusStatus string
+
+// FullSyncJob A full sync job and its progress.
+type FullSyncJob struct {
+	// CreatedAt Optional within this object. When the job was started.
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+
+	// Entities Optional within this object. Each entity's status per follower; present only with include_entities true.
+	Entities *[]FullSyncEntityStatus `json:"entities,omitempty"`
+
+	// EntityTypes Optional within this object. The entity types the job synchronises.
+	EntityTypes *[]string `json:"entity_types,omitempty"`
+
+	// Id Optional within this object. Server-owned. The job id.
+	Id *string `json:"id,omitempty"`
+
+	// Stats Optional within this object. Entity syncs by outcome; given when one job is read, not in the list.
+	Stats *FullSyncStats `json:"stats,omitempty"`
+
+	// Status Optional within this object. The job's state.
+	Status *FullSyncJobStatus `json:"status,omitempty"`
+
+	// TargetJpds Optional within this object. Ids of the followers the job synchronises to.
+	TargetJpds *[]string `json:"target_jpds,omitempty"`
+
+	// UpdatedAt Optional within this object. When the job last changed.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// FullSyncJobStatus Optional within this object. The job's state.
+type FullSyncJobStatus string
+
+// FullSyncRequest Which federation to synchronise in full, and how far.
+type FullSyncRequest struct {
+	// CancelExisting Optional within this object. When true, running jobs for an overlapping entity type and follower are canceled and this one starts; when false, such a job answers 409. Defaults to false.
+	CancelExisting *bool `json:"cancel_existing,omitempty"`
+
+	// EntityTypes Optional within this object. Limits the sync to these entity types, each one the federation has. Defaults to all of the federation's types.
+	EntityTypes *[]string `json:"entity_types,omitempty"`
+
+	// FederationId Required within this object. Id of the federation, as returned at creation.
+	FederationId string `json:"federation_id"`
+
+	// TargetJpds Optional within this object. Limits the sync to these followers, each one in the federation. Defaults to all of the federation's followers.
+	TargetJpds *[]string `json:"target_jpds,omitempty"`
+
+	// TimeoutDurationMinutes Optional within this object. Minutes the job may run before it is canceled. Defaults to the service's timeout and cannot exceed the service's maximum.
+	TimeoutDurationMinutes *float32 `json:"timeout_duration_minutes,omitempty"`
+}
+
+// FullSyncResponse An accepted full sync job.
+type FullSyncResponse struct {
+	// CanceledJobs Optional within this object. Ids of the running jobs cancel_existing canceled; absent when none was.
+	CanceledJobs *[]string `json:"canceled_jobs,omitempty"`
+
+	// JobId Optional within this object. Server-owned. Id of the started job.
+	JobId *string `json:"job_id,omitempty"`
+}
+
+// FullSyncStats Counts of entity syncs by outcome.
+type FullSyncStats struct {
+	// Failed Optional within this object. Entity syncs that failed.
+	Failed *int `json:"failed,omitempty"`
+
+	// Pending Optional within this object. Entity syncs not yet done.
+	Pending *int `json:"pending,omitempty"`
+
+	// Success Optional within this object. Entity syncs that succeeded.
+	Success *int `json:"success,omitempty"`
+}
+
 // JpdResponse A follower instance as listed.
 type JpdResponse struct {
 	// Id Optional within this object. The follower id.
@@ -145,6 +281,9 @@ type UpdateJpdRequest struct {
 // FederationId defines model for FederationId.
 type FederationId = string
 
+// FullSyncJobId defines model for FullSyncJobId.
+type FullSyncJobId = string
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -156,6 +295,24 @@ type ServiceUnavailable = ErrorResponse
 
 // TooManyRequests The flat error envelope used by /pfed.
 type TooManyRequests = ErrorResponse
+
+// ListFullSyncJobsParams defines parameters for ListFullSyncJobs.
+type ListFullSyncJobsParams struct {
+	// EntityType Optional query parameter. Lists only jobs that include this entity type, such as `xray.curationPolicy`.
+	EntityType *string `form:"entity_type,omitempty" json:"entity_type,omitempty"`
+
+	// Limit Optional query parameter. Most jobs to list, 1 to 100; larger values are capped at 100. Defaults to 10.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetFullSyncJobParams defines parameters for GetFullSyncJob.
+type GetFullSyncJobParams struct {
+	// IncludeEntities Optional query parameter. When true, the answer also lists each entity's status per follower. Defaults to false.
+	IncludeEntities *bool `form:"include_entities,omitempty" json:"include_entities,omitempty"`
+}
+
+// TriggerFederationFullSyncJSONRequestBody defines body for TriggerFederationFullSync for application/json ContentType.
+type TriggerFederationFullSyncJSONRequestBody = FullSyncRequest
 
 // CreateFederationJSONRequestBody defines body for CreateFederation for application/json ContentType.
 type CreateFederationJSONRequestBody = CreateFederationRequest
@@ -239,6 +396,45 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// ListFullSyncJobs List full sync jobs (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would list the full sync jobs of this controller, most recent first. Administrators only.
+	//
+	// Corresponds with GET /api/v1/federation/fullsync (the `ListFullSyncJobs` operationId).
+	ListFullSyncJobs(ctx context.Context, params *ListFullSyncJobsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TriggerFederationFullSyncWithBody Trigger a federation full sync (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+	TriggerFederationFullSyncWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TriggerFederationFullSync Trigger a federation full sync (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+	TriggerFederationFullSync(ctx context.Context, body TriggerFederationFullSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelFullSyncJob Cancel a full sync job (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would cancel a running full sync job; a job that has completed or was canceled answers 400. Administrators only.
+	//
+	// Corresponds with DELETE /api/v1/federation/fullsync/{id} (the `CancelFullSyncJob` operationId).
+	CancelFullSyncJob(ctx context.Context, id FullSyncJobId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFullSyncJob Get a full sync job (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would return a full sync job with its counts of pending, successful and failed entity syncs, and with include_entities each entity's status per follower. Administrators only.
+	//
+	// Corresponds with GET /api/v1/federation/fullsync/{id} (the `GetFullSyncJob` operationId).
+	GetFullSyncJob(ctx context.Context, id FullSyncJobId, params *GetFullSyncJobParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListFederations List platform federations
 	//
@@ -335,6 +531,95 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/jpd/{id} (the `UpdateFollowerJpd` operationId).
 	UpdateFollowerJpd(ctx context.Context, id JpdId, body UpdateFollowerJpdJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ListFullSyncJobs List full sync jobs (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would list the full sync jobs of this controller, most recent first. Administrators only.
+//
+// Corresponds with GET /api/v1/federation/fullsync (the `ListFullSyncJobs` operationId).
+func (c *Client) ListFullSyncJobs(ctx context.Context, params *ListFullSyncJobsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFullSyncJobsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TriggerFederationFullSyncWithBody Trigger a federation full sync (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+func (c *Client) TriggerFederationFullSyncWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTriggerFederationFullSyncRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TriggerFederationFullSync Trigger a federation full sync (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+func (c *Client) TriggerFederationFullSync(ctx context.Context, body TriggerFederationFullSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTriggerFederationFullSyncRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelFullSyncJob Cancel a full sync job (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would cancel a running full sync job; a job that has completed or was canceled answers 400. Administrators only.
+//
+// Corresponds with DELETE /api/v1/federation/fullsync/{id} (the `CancelFullSyncJob` operationId).
+func (c *Client) CancelFullSyncJob(ctx context.Context, id FullSyncJobId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelFullSyncJobRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFullSyncJob Get a full sync job (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would return a full sync job with its counts of pending, successful and failed entity syncs, and with include_entities each entity's status per follower. Administrators only.
+//
+// Corresponds with GET /api/v1/federation/fullsync/{id} (the `GetFullSyncJob` operationId).
+func (c *Client) GetFullSyncJob(ctx context.Context, id FullSyncJobId, params *GetFullSyncJobParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFullSyncJobRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListFederations List platform federations
@@ -551,6 +836,207 @@ func (c *Client) UpdateFollowerJpd(ctx context.Context, id JpdId, body UpdateFol
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListFullSyncJobsRequest constructs an http.Request for the ListFullSyncJobs method
+func NewListFullSyncJobsRequest(server string, params *ListFullSyncJobsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/federation/fullsync")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.EntityType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entity_type", *params.EntityType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTriggerFederationFullSyncRequest calls the generic TriggerFederationFullSync builder with application/json body
+func NewTriggerFederationFullSyncRequest(server string, body TriggerFederationFullSyncJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTriggerFederationFullSyncRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewTriggerFederationFullSyncRequestWithBody constructs an http.Request for the TriggerFederationFullSync method, with any body, and a specified content type
+func NewTriggerFederationFullSyncRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/federation/fullsync")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelFullSyncJobRequest constructs an http.Request for the CancelFullSyncJob method
+func NewCancelFullSyncJobRequest(server string, id FullSyncJobId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/federation/fullsync/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetFullSyncJobRequest constructs an http.Request for the GetFullSyncJob method
+func NewGetFullSyncJobRequest(server string, id FullSyncJobId, params *GetFullSyncJobParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/federation/fullsync/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.IncludeEntities != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_entities", *params.IncludeEntities, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewListFederationsRequest constructs an http.Request for the ListFederations method
@@ -914,6 +1400,51 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ListFullSyncJobsWithResponse List full sync jobs (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would list the full sync jobs of this controller, most recent first. Administrators only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/federation/fullsync (the `ListFullSyncJobs` operationId).
+	ListFullSyncJobsWithResponse(ctx context.Context, params *ListFullSyncJobsParams, reqEditors ...RequestEditorFn) (*ListFullSyncJobsResponse, error)
+
+	// TriggerFederationFullSyncWithBodyWithResponse Trigger a federation full sync (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+	TriggerFederationFullSyncWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TriggerFederationFullSyncResponse, error)
+
+	// TriggerFederationFullSyncWithResponse Trigger a federation full sync (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+	TriggerFederationFullSyncWithResponse(ctx context.Context, body TriggerFederationFullSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*TriggerFederationFullSyncResponse, error)
+
+	// CancelFullSyncJobWithResponse Cancel a full sync job (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would cancel a running full sync job; a job that has completed or was canceled answers 400. Administrators only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/federation/fullsync/{id} (the `CancelFullSyncJob` operationId).
+	CancelFullSyncJobWithResponse(ctx context.Context, id FullSyncJobId, reqEditors ...RequestEditorFn) (*CancelFullSyncJobResponse, error)
+
+	// GetFullSyncJobWithResponse Get a full sync job (not supported)
+	//
+	// Not implemented; answers 501 until P27 synchronises Curation data. It would return a full sync job with its counts of pending, successful and failed entity syncs, and with include_entities each entity's status per follower. Administrators only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/federation/fullsync/{id} (the `GetFullSyncJob` operationId).
+	GetFullSyncJobWithResponse(ctx context.Context, id FullSyncJobId, params *GetFullSyncJobParams, reqEditors ...RequestEditorFn) (*GetFullSyncJobResponse, error)
+
 	// ListFederationsWithResponse List platform federations
 	//
 	// Returns every platform federation defined on this controller instance. Administrators only.
@@ -1021,6 +1552,459 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/jpd/{id} (the `UpdateFollowerJpd` operationId).
 	UpdateFollowerJpdWithResponse(ctx context.Context, id JpdId, body UpdateFollowerJpdJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFollowerJpdResponse, error)
+}
+
+// ListFullSyncJobsResponse429Headers the declared response headers of an HTTP 429 response for ListFullSyncJobs
+type ListFullSyncJobsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// ListFullSyncJobsResponse503Headers the declared response headers of an HTTP 503 response for ListFullSyncJobs
+type ListFullSyncJobsResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type ListFullSyncJobsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]FullSyncJob
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ListFullSyncJobsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ListFullSyncJobsResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON200() *[]FullSyncJob {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ListFullSyncJobsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFullSyncJobsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFullSyncJobsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFullSyncJobsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFullSyncJobsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// TriggerFederationFullSyncResponse429Headers the declared response headers of an HTTP 429 response for TriggerFederationFullSync
+type TriggerFederationFullSyncResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// TriggerFederationFullSyncResponse503Headers the declared response headers of an HTTP 503 response for TriggerFederationFullSync
+type TriggerFederationFullSyncResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type TriggerFederationFullSyncResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *FullSyncResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *TriggerFederationFullSyncResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *TriggerFederationFullSyncResponse503Headers
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON202() *FullSyncResponse {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON413() *ErrorResponse {
+	return r.JSON413
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r TriggerFederationFullSyncResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r TriggerFederationFullSyncResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TriggerFederationFullSyncResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TriggerFederationFullSyncResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TriggerFederationFullSyncResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CancelFullSyncJobResponse429Headers the declared response headers of an HTTP 429 response for CancelFullSyncJob
+type CancelFullSyncJobResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// CancelFullSyncJobResponse503Headers the declared response headers of an HTTP 503 response for CancelFullSyncJob
+type CancelFullSyncJobResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type CancelFullSyncJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CancelFullSyncJobResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CancelFullSyncJobResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CancelFullSyncJobResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelFullSyncJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelFullSyncJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelFullSyncJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelFullSyncJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetFullSyncJobResponse429Headers the declared response headers of an HTTP 429 response for GetFullSyncJob
+type GetFullSyncJobResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// GetFullSyncJobResponse503Headers the declared response headers of an HTTP 503 response for GetFullSyncJob
+type GetFullSyncJobResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetFullSyncJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FullSyncJob
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetFullSyncJobResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetFullSyncJobResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON200() *FullSyncJob {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetFullSyncJobResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFullSyncJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFullSyncJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFullSyncJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFullSyncJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // ListFederationsResponse429Headers the declared response headers of an HTTP 429 response for ListFederations
@@ -1918,6 +2902,81 @@ func (r UpdateFollowerJpdResponse) ContentType() string {
 	return ""
 }
 
+// ListFullSyncJobsWithResponse List full sync jobs (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would list the full sync jobs of this controller, most recent first. Administrators only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/federation/fullsync (the `ListFullSyncJobs` operationId).
+func (c *ClientWithResponses) ListFullSyncJobsWithResponse(ctx context.Context, params *ListFullSyncJobsParams, reqEditors ...RequestEditorFn) (*ListFullSyncJobsResponse, error) {
+	rsp, err := c.ListFullSyncJobs(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFullSyncJobsResponse(rsp)
+}
+
+// TriggerFederationFullSyncWithBodyWithResponse Trigger a federation full sync (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+func (c *ClientWithResponses) TriggerFederationFullSyncWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TriggerFederationFullSyncResponse, error) {
+	rsp, err := c.TriggerFederationFullSyncWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTriggerFederationFullSyncResponse(rsp)
+}
+
+// TriggerFederationFullSyncWithResponse Trigger a federation full sync (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous full sync of a federation's entities from this controller to its followers, by default every entity type to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing is true. Administrators only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/federation/fullsync (the `TriggerFederationFullSync` operationId).
+func (c *ClientWithResponses) TriggerFederationFullSyncWithResponse(ctx context.Context, body TriggerFederationFullSyncJSONRequestBody, reqEditors ...RequestEditorFn) (*TriggerFederationFullSyncResponse, error) {
+	rsp, err := c.TriggerFederationFullSync(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTriggerFederationFullSyncResponse(rsp)
+}
+
+// CancelFullSyncJobWithResponse Cancel a full sync job (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would cancel a running full sync job; a job that has completed or was canceled answers 400. Administrators only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/federation/fullsync/{id} (the `CancelFullSyncJob` operationId).
+func (c *ClientWithResponses) CancelFullSyncJobWithResponse(ctx context.Context, id FullSyncJobId, reqEditors ...RequestEditorFn) (*CancelFullSyncJobResponse, error) {
+	rsp, err := c.CancelFullSyncJob(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelFullSyncJobResponse(rsp)
+}
+
+// GetFullSyncJobWithResponse Get a full sync job (not supported)
+//
+// Not implemented; answers 501 until P27 synchronises Curation data. It would return a full sync job with its counts of pending, successful and failed entity syncs, and with include_entities each entity's status per follower. Administrators only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/federation/fullsync/{id} (the `GetFullSyncJob` operationId).
+func (c *ClientWithResponses) GetFullSyncJobWithResponse(ctx context.Context, id FullSyncJobId, params *GetFullSyncJobParams, reqEditors ...RequestEditorFn) (*GetFullSyncJobResponse, error) {
+	rsp, err := c.GetFullSyncJob(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFullSyncJobResponse(rsp)
+}
+
 // ListFederationsWithResponse List platform federations
 //
 // Returns every platform federation defined on this controller instance. Administrators only.
@@ -2096,6 +3155,534 @@ func (c *ClientWithResponses) UpdateFollowerJpdWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseUpdateFollowerJpdResponse(rsp)
+}
+
+// ParseListFullSyncJobsResponse parses an HTTP response from a ListFullSyncJobsWithResponse call
+func ParseListFullSyncJobsResponse(rsp *http.Response) (*ListFullSyncJobsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFullSyncJobsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []FullSyncJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ListFullSyncJobsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ListFullSyncJobsResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseTriggerFederationFullSyncResponse parses an HTTP response from a TriggerFederationFullSyncWithResponse call
+func ParseTriggerFederationFullSyncResponse(rsp *http.Response) (*TriggerFederationFullSyncResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TriggerFederationFullSyncResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest FullSyncResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers TriggerFederationFullSyncResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers TriggerFederationFullSyncResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCancelFullSyncJobResponse parses an HTTP response from a CancelFullSyncJobWithResponse call
+func ParseCancelFullSyncJobResponse(rsp *http.Response) (*CancelFullSyncJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelFullSyncJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CancelFullSyncJobResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CancelFullSyncJobResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetFullSyncJobResponse parses an HTTP response from a GetFullSyncJobWithResponse call
+func ParseGetFullSyncJobResponse(rsp *http.Response) (*GetFullSyncJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFullSyncJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FullSyncJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetFullSyncJobResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetFullSyncJobResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseListFederationsResponse parses an HTTP response from a ListFederationsWithResponse call

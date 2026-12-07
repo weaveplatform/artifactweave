@@ -750,6 +750,14 @@ func (UnimplementedStrict) GetRemoteRepositoriesRegisteredForReplication(context
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) DisableMultipleReplications(context.Context, DisableMultipleReplicationsRequestObject) (DisableMultipleReplicationsResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) EnableMultipleReplications(context.Context, EnableMultipleReplicationsRequestObject) (EnableMultipleReplicationsResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) UpdateMultiPushReplication(context.Context, UpdateMultiPushReplicationRequestObject) (UpdateMultiPushReplicationResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

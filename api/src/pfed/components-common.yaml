@@ -7,8 +7,15 @@ components:
       required: [code, message]
       properties:
         code:
-          type: integer
-          description: Required within this object. The HTTP status code of the response, for example 404.
+          type: string
+          description: Required within this object. A symbolic code for the status, such as BAD_REQUEST or NOT_FOUND.
         message:
           type: string
           description: Required within this object. Human readable explanation.
+        details:
+          type: object
+          description: Optional within this object. Further details of the error, each a string under its own name;
+            absent when there are none.
+          additionalProperties:
+            type: string
+            description: One detail.

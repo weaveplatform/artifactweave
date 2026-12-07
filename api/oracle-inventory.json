@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-27T21:04:33.071799Z",
-  "pages": 651,
+  "generated_at": "2026-12-07T00:29:56.6187Z",
+  "pages": 657,
   "schemas": [
     {
       "family": "administration-jfrog-artifactory-import-export-api",
@@ -1186,90 +1186,6 @@
       "used_by": 1
     },
     {
-      "family": "administration-jfrog-platform-groups-api",
-      "name": "GroupListResponse",
-      "type": "object",
-      "fields": [
-        {
-          "name": "cursor",
-          "type": "string"
-        },
-        {
-          "name": "groups",
-          "type": "array",
-          "items": "GroupRecordResponse"
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
-      "family": "administration-jfrog-platform-groups-api",
-      "name": "GroupRecordResponse",
-      "type": "object",
-      "fields": [
-        {
-          "name": "group_name",
-          "type": "string"
-        },
-        {
-          "name": "uri",
-          "type": "string"
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
-      "family": "administration-jfrog-platform-groups-api",
-      "name": "GroupUpdateRequest",
-      "type": "object",
-      "fields": [
-        {
-          "name": "admin_privileges",
-          "type": "boolean"
-        },
-        {
-          "name": "auto_join",
-          "type": "boolean"
-        },
-        {
-          "name": "description",
-          "type": "string"
-        },
-        {
-          "name": "external_id",
-          "type": "string"
-        },
-        {
-          "name": "manage_resources",
-          "type": "boolean"
-        },
-        {
-          "name": "manage_webhook",
-          "type": "boolean"
-        },
-        {
-          "name": "policy_manager",
-          "type": "boolean"
-        },
-        {
-          "name": "policy_viewer",
-          "type": "boolean"
-        },
-        {
-          "name": "reports_manager",
-          "type": "boolean"
-        },
-        {
-          "name": "watch_manager",
-          "type": "boolean"
-        }
-      ],
-      "variants": 1,
-      "used_by": 1
-    },
-    {
       "family": "administration-jfrog-platform-rest-apis",
       "name": "AccessFederationConfiguration",
       "type": "object",
@@ -2131,7 +2047,11 @@
       "fields": [
         {
           "name": "code",
-          "type": "integer"
+          "type": "string"
+        },
+        {
+          "name": "details",
+          "type": "object"
         },
         {
           "name": "message",
@@ -2139,7 +2059,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 9
+      "used_by": 13
     },
     {
       "family": "administration-jfrog-platform-rest-apis",
@@ -2342,6 +2262,109 @@
           "name": "permission_filters",
           "type": "object",
           "ref": "PatternFilter"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
+      "name": "FullSyncJob",
+      "type": "object",
+      "fields": [
+        {
+          "name": "created_at",
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "name": "entities",
+          "type": "array",
+          "items": "object"
+        },
+        {
+          "name": "entity_types",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "stats",
+          "type": "object"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "enum": [
+            "Canceled",
+            "Completed",
+            "Ready",
+            "Running"
+          ]
+        },
+        {
+          "name": "target_jpds",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "updated_at",
+          "type": "string",
+          "format": "date-time"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
+      "name": "FullSyncRequest",
+      "type": "object",
+      "fields": [
+        {
+          "name": "cancel_existing",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "entity_types",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "federation_id",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "target_jpds",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "timeout_duration_minutes",
+          "type": "number"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
+      "name": "FullSyncResponse",
+      "type": "object",
+      "fields": [
+        {
+          "name": "canceled_jobs",
+          "type": "array",
+          "items": "string"
+        },
+        {
+          "name": "job_id",
+          "type": "string"
         }
       ],
       "variants": 1,
@@ -3548,6 +3571,11 @@
         {
           "name": "name",
           "type": "string"
+        },
+        {
+          "name": "organization",
+          "type": "string",
+          "write_only": true
         },
         {
           "name": "provider_type",
@@ -5278,6 +5306,49 @@
     },
     {
       "family": "administration-jfrog-platform-rest-apis",
+      "name": "UserLockPolicyConfig",
+      "type": "object",
+      "fields": [
+        {
+          "name": "adminPasswordExpirable",
+          "type": "boolean"
+        },
+        {
+          "name": "attempts",
+          "type": "integer"
+        },
+        {
+          "name": "baseLoginDelayMillis",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "name": "clientLoginSuspensionEnabled",
+          "type": "boolean"
+        },
+        {
+          "name": "maxLoginDelayIncorrectAttempts",
+          "type": "integer"
+        },
+        {
+          "name": "maxLoginDelayMillis",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "name": "passwordExpiryDays",
+          "type": "integer"
+        },
+        {
+          "name": "secondsToUnlock",
+          "type": "integer"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
       "name": "UserUpdateRequest",
       "type": "object",
       "fields": [
@@ -5972,7 +6043,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 2
+      "used_by": 1
     },
     {
       "family": "administration-storage-and-archive",
@@ -6007,7 +6078,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 2
+      "used_by": 1
     },
     {
       "family": "administration-storage-and-archive",
@@ -6149,7 +6220,7 @@
         }
       ],
       "variants": 2,
-      "used_by": 45
+      "used_by": 44
     },
     {
       "family": "administration-storage-and-archive",
@@ -7529,7 +7600,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 29
+      "used_by": 30
     },
     {
       "family": "artifactory-artifacts-storage-api",
@@ -10372,7 +10443,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 16
+      "used_by": 17
     },
     {
       "family": "artifactory-repository-replication-api",
@@ -10513,7 +10584,7 @@
         }
       ],
       "variants": 1,
-      "used_by": 1
+      "used_by": 2
     },
     {
       "family": "artifactory-repository-replication-api",
@@ -12585,6 +12656,25 @@
       ],
       "variants": 1,
       "used_by": 1
+    },
+    {
+      "family": "projects-jfrog-platform-projects-api",
+      "name": "SharePermissions",
+      "type": "string",
+      "fields": [
+        {
+          "name": "(value)",
+          "type": "string",
+          "enum": [
+            "READ_ONLY",
+            "READ_ONLY_PROXIED",
+            "READ_WRITE",
+            "READ_WRITE_PROXIED"
+          ]
+        }
+      ],
+      "variants": 1,
+      "used_by": 3
     }
   ],
   "operations": [
@@ -15409,7 +15499,7 @@
       "id": "deleteAccessFederation",
       "method": "DELETE",
       "path": "/access/api/v1/system/federation/{serverName}",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "source": "https://docs.jfrog.com/administration/reference/deleteaccessfederation.md",
       "params": [
         {
           "name": "serverName",
@@ -15432,7 +15522,7 @@
       "id": "deleteAccessFederation",
       "method": "DELETE",
       "path": "/access/api/v1/system/federation/{serverName}",
-      "source": "https://docs.jfrog.com/administration/reference/deleteaccessfederation.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
       "params": [
         {
           "name": "serverName",
@@ -15455,7 +15545,7 @@
       "id": "getAllAccessFederations",
       "method": "GET",
       "path": "/access/api/v1/system/federation",
-      "source": "https://docs.jfrog.com/administration/reference/getallaccessfederations.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
       "responses": {
         "200": [
           {
@@ -15474,7 +15564,7 @@
       "id": "getAllAccessFederations",
       "method": "GET",
       "path": "/access/api/v1/system/federation",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "source": "https://docs.jfrog.com/administration/reference/getallaccessfederations.md",
       "responses": {
         "200": [
           {
@@ -15484,6 +15574,35 @@
         ],
         "401": null,
         "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v1/system/federation/{}",
+      "family": "administration-jfrog-platform-access-federation-api",
+      "tag": "Federation",
+      "id": "getAccessFederation",
+      "method": "GET",
+      "path": "/access/api/v1/system/federation/{serverName}",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "params": [
+        {
+          "name": "serverName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "FederationTarget"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
       }
     },
     {
@@ -15516,42 +15635,13 @@
       }
     },
     {
-      "key": "GET /access/api/v1/system/federation/{}",
-      "family": "administration-jfrog-platform-access-federation-api",
-      "tag": "Federation",
-      "id": "getAccessFederation",
-      "method": "GET",
-      "path": "/access/api/v1/system/federation/{serverName}",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
-      "params": [
-        {
-          "name": "serverName",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "FederationTarget"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
       "key": "PATCH /access/api/v1/system/federation/{}",
       "family": "administration-jfrog-platform-access-federation-api",
       "tag": "Federation",
       "id": "updateAccessFederation",
       "method": "PATCH",
       "path": "/access/api/v1/system/federation/{serverName}",
-      "source": "https://docs.jfrog.com/administration/reference/updateaccessfederation.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
       "params": [
         {
           "name": "serverName",
@@ -15590,7 +15680,7 @@
       "id": "updateAccessFederation",
       "method": "PATCH",
       "path": "/access/api/v1/system/federation/{serverName}",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "source": "https://docs.jfrog.com/administration/reference/updateaccessfederation.md",
       "params": [
         {
           "name": "serverName",
@@ -15725,7 +15815,7 @@
       "id": "fullBroadcastAccessFederation",
       "method": "PUT",
       "path": "/access/api/v1/system/federation/{serverName}/full_broadcast",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "source": "https://docs.jfrog.com/administration/reference/fullbroadcastaccessfederation.md",
       "params": [
         {
           "name": "serverName",
@@ -15751,7 +15841,7 @@
       "id": "fullBroadcastAccessFederation",
       "method": "PUT",
       "path": "/access/api/v1/system/federation/{serverName}/full_broadcast",
-      "source": "https://docs.jfrog.com/administration/reference/fullbroadcastaccessfederation.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
       "params": [
         {
           "name": "serverName",
@@ -15833,7 +15923,7 @@
       "id": "deleteSupportBundle",
       "method": "DELETE",
       "path": "/artifactory/api/system/support/bundle/{bundleId}",
-      "source": "https://docs.jfrog.com/administration/reference/deletesupportbundle.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "bundleId",
@@ -15856,7 +15946,7 @@
       "id": "deleteSupportBundle",
       "method": "DELETE",
       "path": "/artifactory/api/system/support/bundle/{bundleId}",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/deletesupportbundle.md",
       "params": [
         {
           "name": "bundleId",
@@ -15879,7 +15969,7 @@
       "id": "getCurationInterfaceSettings",
       "method": "GET",
       "path": "/artifactory/api/curation/interfaceSettings",
-      "source": "https://docs.jfrog.com/administration/reference/getcurationinterfacesettings.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "responses": {
         "200": [
           {
@@ -15898,7 +15988,7 @@
       "id": "getCurationInterfaceSettings",
       "method": "GET",
       "path": "/artifactory/api/curation/interfaceSettings",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getcurationinterfacesettings.md",
       "responses": {
         "200": [
           {
@@ -15993,7 +16083,7 @@
       "id": "getReverseProxySnippet",
       "method": "GET",
       "path": "/artifactory/api/system/configuration/reverseProxy/nginx",
-      "source": "https://docs.jfrog.com/administration/reference/getreverseproxysnippet.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "responses": {
         "200": [
           {
@@ -16012,7 +16102,7 @@
       "id": "getReverseProxySnippet",
       "method": "GET",
       "path": "/artifactory/api/system/configuration/reverseProxy/nginx",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getreverseproxysnippet.md",
       "responses": {
         "200": [
           {
@@ -16069,7 +16159,7 @@
       "id": "getLicenseInfo",
       "method": "GET",
       "path": "/artifactory/api/system/license",
-      "source": "https://docs.jfrog.com/administration/reference/getlicenseinfo.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "responses": {
         "200": [
           {
@@ -16094,12 +16184,37 @@
       "id": "getLicenseInfo",
       "method": "GET",
       "path": "/artifactory/api/system/license",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getlicenseinfo.md",
       "responses": {
         "200": [
           {
             "media": "application/json",
             "schema": "object"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "GET /artifactory/api/system/licenses",
+      "family": "administration-jfrog-platform-artifactory-system-api",
+      "tag": "Artifactory System",
+      "id": "getHALicenseInfo",
+      "method": "GET",
+      "path": "/artifactory/api/system/licenses",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "[]object"
           }
         ],
         "400": [
@@ -16138,38 +16253,13 @@
       }
     },
     {
-      "key": "GET /artifactory/api/system/licenses",
-      "family": "administration-jfrog-platform-artifactory-system-api",
-      "tag": "Artifactory System",
-      "id": "getHALicenseInfo",
-      "method": "GET",
-      "path": "/artifactory/api/system/licenses",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "[]object"
-          }
-        ],
-        "400": [
-          {
-            "media": "application/json",
-            "schema": "object"
-          }
-        ],
-        "401": null,
-        "403": null
-      }
-    },
-    {
       "key": "GET /artifactory/api/system/locks",
       "family": "administration-jfrog-platform-artifactory-system-api",
       "tag": "Artifactory System",
       "id": "getClusterLocks",
       "method": "GET",
       "path": "/artifactory/api/system/locks",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getclusterlocks.md",
       "params": [
         {
           "name": "category",
@@ -16196,7 +16286,7 @@
       "id": "getClusterLocks",
       "method": "GET",
       "path": "/artifactory/api/system/locks",
-      "source": "https://docs.jfrog.com/administration/reference/getclusterlocks.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "category",
@@ -16277,7 +16367,7 @@
       "id": "artifactoryPing",
       "method": "GET",
       "path": "/artifactory/api/system/ping",
-      "source": "https://docs.jfrog.com/administration/reference/artifactoryping.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "responses": {
         "200": [
           {
@@ -16295,7 +16385,7 @@
       "id": "artifactoryPing",
       "method": "GET",
       "path": "/artifactory/api/system/ping",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/artifactoryping.md",
       "responses": {
         "200": [
           {
@@ -16313,7 +16403,7 @@
       "id": "getSupportBundleMetadata",
       "method": "GET",
       "path": "/artifactory/api/system/support/bundle/{bundleId}",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getsupportbundlemetadata.md",
       "params": [
         {
           "name": "bundleId",
@@ -16341,7 +16431,7 @@
       "id": "getSupportBundleMetadata",
       "method": "GET",
       "path": "/artifactory/api/system/support/bundle/{bundleId}",
-      "source": "https://docs.jfrog.com/administration/reference/getsupportbundlemetadata.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "bundleId",
@@ -16581,7 +16671,7 @@
       "id": "patchSystemConfiguration",
       "method": "PATCH",
       "path": "/artifactory/api/system/configuration",
-      "source": "https://docs.jfrog.com/administration/reference/patchsystemconfiguration.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/yaml",
@@ -16607,7 +16697,7 @@
       "id": "patchSystemConfiguration",
       "method": "PATCH",
       "path": "/artifactory/api/system/configuration",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/patchsystemconfiguration.md",
       "request": [
         {
           "media": "application/yaml",
@@ -16655,7 +16745,12 @@
         }
       ],
       "responses": {
-        "200": null,
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
         "202": null,
         "400": null,
         "401": null,
@@ -16710,7 +16805,7 @@
       "id": "saveSystemConfiguration",
       "method": "POST",
       "path": "/artifactory/api/system/configuration",
-      "source": "https://docs.jfrog.com/administration/reference/savesystemconfiguration.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/xml",
@@ -16731,11 +16826,32 @@
       "id": "saveSystemConfiguration",
       "method": "POST",
       "path": "/artifactory/api/system/configuration",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/savesystemconfiguration.md",
       "request": [
         {
           "media": "application/xml",
           "schema": "string"
+        }
+      ],
+      "responses": {
+        "200": null,
+        "400": null,
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "POST /artifactory/api/system/configuration/webServer",
+      "family": "administration-jfrog-platform-artifactory-system-api",
+      "tag": "Artifactory System",
+      "id": "updateReverseProxyConfiguration",
+      "method": "POST",
+      "path": "/artifactory/api/system/configuration/webServer",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
         }
       ],
       "responses": {
@@ -16767,34 +16883,13 @@
       }
     },
     {
-      "key": "POST /artifactory/api/system/configuration/webServer",
-      "family": "administration-jfrog-platform-artifactory-system-api",
-      "tag": "Artifactory System",
-      "id": "updateReverseProxyConfiguration",
-      "method": "POST",
-      "path": "/artifactory/api/system/configuration/webServer",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "object"
-        }
-      ],
-      "responses": {
-        "200": null,
-        "400": null,
-        "401": null,
-        "403": null
-      }
-    },
-    {
       "key": "POST /artifactory/api/system/license",
       "family": "administration-jfrog-platform-artifactory-system-api",
       "tag": "Artifactory System",
       "id": "installLicense",
       "method": "POST",
       "path": "/artifactory/api/system/license",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/installlicense.md",
       "request": [
         {
           "media": "application/json",
@@ -16820,7 +16915,7 @@
       "id": "installLicense",
       "method": "POST",
       "path": "/artifactory/api/system/license",
-      "source": "https://docs.jfrog.com/administration/reference/installlicense.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -16898,7 +16993,7 @@
       "id": "startSha256Migration",
       "method": "POST",
       "path": "/artifactory/api/system/migration/sha2/start",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/startsha256migration.md",
       "request": [
         {
           "media": "application/json",
@@ -16929,7 +17024,7 @@
       "id": "startSha256Migration",
       "method": "POST",
       "path": "/artifactory/api/system/migration/sha2/start",
-      "source": "https://docs.jfrog.com/administration/reference/startsha256migration.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -17014,7 +17109,7 @@
       "id": "createSupportBundle",
       "method": "POST",
       "path": "/artifactory/api/system/support/bundle",
-      "source": "https://docs.jfrog.com/administration/reference/createsupportbundle.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -17045,7 +17140,7 @@
       "id": "createSupportBundle",
       "method": "POST",
       "path": "/artifactory/api/system/support/bundle",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/createsupportbundle.md",
       "request": [
         {
           "media": "application/json",
@@ -17057,37 +17152,6 @@
           {
             "media": "application/json",
             "schema": "object"
-          }
-        ],
-        "400": [
-          {
-            "media": "application/json",
-            "schema": "object"
-          }
-        ],
-        "401": null,
-        "403": null
-      }
-    },
-    {
-      "key": "POST /artifactory/api/system/verifyconnection",
-      "family": "administration-jfrog-platform-artifactory-system-api",
-      "tag": "Artifactory System",
-      "id": "verifyConnection",
-      "method": "POST",
-      "path": "/artifactory/api/system/verifyconnection",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "object"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "text/plain",
-            "schema": "string"
           }
         ],
         "400": [
@@ -17132,13 +17196,44 @@
       }
     },
     {
+      "key": "POST /artifactory/api/system/verifyconnection",
+      "family": "administration-jfrog-platform-artifactory-system-api",
+      "tag": "Artifactory System",
+      "id": "verifyConnection",
+      "method": "POST",
+      "path": "/artifactory/api/system/verifyconnection",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": null,
+        "403": null
+      }
+    },
+    {
       "key": "PUT /artifactory/api/curation/interfaceSettings",
       "family": "administration-jfrog-platform-artifactory-system-api",
       "tag": "Curation",
       "id": "updateCurationInterfaceSettings",
       "method": "PUT",
       "path": "/artifactory/api/curation/interfaceSettings",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/updatecurationinterfacesettings.md",
       "request": [
         {
           "media": "application/json",
@@ -17159,7 +17254,7 @@
       "id": "updateCurationInterfaceSettings",
       "method": "PUT",
       "path": "/artifactory/api/curation/interfaceSettings",
-      "source": "https://docs.jfrog.com/administration/reference/updatecurationinterfacesettings.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -17232,7 +17327,7 @@
       "id": "deleteAwsIamRole",
       "method": "DELETE",
       "path": "/access/api/v1/aws/iam_role/{username}",
-      "source": "https://dash.readme.com/api/v1/api-registry/50lm8ormtsmm967",
+      "source": "https://docs.jfrog.com/administration/reference/deleteawsiamrole.md",
       "params": [
         {
           "name": "username",
@@ -17255,7 +17350,7 @@
       "id": "deleteAwsIamRole",
       "method": "DELETE",
       "path": "/access/api/v1/aws/iam_role/{username}",
-      "source": "https://docs.jfrog.com/administration/reference/deleteawsiamrole.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/50lm8ormtsmm967",
       "params": [
         {
           "name": "username",
@@ -17269,6 +17364,35 @@
         "400": null,
         "401": null,
         "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v1/aws/iam_role/{}",
+      "family": "administration-jfrog-platform-aws-iam-api",
+      "tag": "AWS IAM Role",
+      "id": "getAwsIamRole",
+      "method": "GET",
+      "path": "/access/api/v1/aws/iam_role/{username}",
+      "source": "https://dash.readme.com/api/v1/api-registry/50lm8ormtsmm967",
+      "params": [
+        {
+          "name": "username",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "AwsIamRoleAssignment"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
       }
     },
     {
@@ -17301,32 +17425,26 @@
       }
     },
     {
-      "key": "GET /access/api/v1/aws/iam_role/{}",
+      "key": "PUT /access/api/v1/aws/iam_role",
       "family": "administration-jfrog-platform-aws-iam-api",
       "tag": "AWS IAM Role",
-      "id": "getAwsIamRole",
-      "method": "GET",
-      "path": "/access/api/v1/aws/iam_role/{username}",
+      "id": "putAwsIamRole",
+      "method": "PUT",
+      "path": "/access/api/v1/aws/iam_role",
       "source": "https://dash.readme.com/api/v1/api-registry/50lm8ormtsmm967",
-      "params": [
+      "request": [
         {
-          "name": "username",
-          "in": "path",
-          "required": true,
-          "type": "string"
+          "media": "application/json",
+          "schema": "AwsIamRoleAssignment"
         }
       ],
       "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "AwsIamRoleAssignment"
-          }
-        ],
+        "204": null,
         "400": null,
         "401": null,
         "403": null,
-        "404": null
+        "404": null,
+        "409": null
       }
     },
     {
@@ -17353,36 +17471,13 @@
       }
     },
     {
-      "key": "PUT /access/api/v1/aws/iam_role",
-      "family": "administration-jfrog-platform-aws-iam-api",
-      "tag": "AWS IAM Role",
-      "id": "putAwsIamRole",
+      "key": "PUT /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-groups-api",
+      "tag": "Groups",
+      "id": "replaceGroup",
       "method": "PUT",
-      "path": "/access/api/v1/aws/iam_role",
-      "source": "https://dash.readme.com/api/v1/api-registry/50lm8ormtsmm967",
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "AwsIamRoleAssignment"
-        }
-      ],
-      "responses": {
-        "204": null,
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null,
-        "409": null
-      }
-    },
-    {
-      "key": "DELETE /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "deleteGroup",
-      "method": "DELETE",
       "path": "/access/api/v2/groups/{name}",
-      "source": "https://dash.readme.com/api/v1/api-registry/3evidmunlmze9",
+      "source": "https://docs.jfrog.com/administration/reference/replacegroup.md",
       "params": [
         {
           "name": "name",
@@ -17391,368 +17486,6 @@
           "type": "string"
         }
       ],
-      "responses": {
-        "204": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "DELETE /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "deleteGroup",
-      "method": "DELETE",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://docs.jfrog.com/administration/reference/deletegroup.md",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "204": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "GET /access/api/v2/groups",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "getGroupList",
-      "method": "GET",
-      "path": "/access/api/v2/groups",
-      "source": "https://dash.readme.com/api/v1/api-registry/3evidmunlmze9",
-      "params": [
-        {
-          "name": "cursor",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "descendingOrder",
-          "in": "query",
-          "type": "boolean",
-          "default": false
-        },
-        {
-          "name": "groupName",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "limit",
-          "in": "query",
-          "type": "integer",
-          "default": 1000
-        },
-        {
-          "name": "projectKey",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "resourceName",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "resourceType",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "role",
-          "in": "query",
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupListResponse"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null
-      }
-    },
-    {
-      "key": "GET /access/api/v2/groups",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "getGroupList",
-      "method": "GET",
-      "path": "/access/api/v2/groups",
-      "source": "https://docs.jfrog.com/administration/reference/getgrouplist.md",
-      "params": [
-        {
-          "name": "cursor",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "descendingOrder",
-          "in": "query",
-          "type": "boolean",
-          "default": false
-        },
-        {
-          "name": "groupName",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "limit",
-          "in": "query",
-          "type": "integer",
-          "default": 1000
-        },
-        {
-          "name": "projectKey",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "resourceName",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "resourceType",
-          "in": "query",
-          "type": "string"
-        },
-        {
-          "name": "role",
-          "in": "query",
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupListResponse"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null
-      }
-    },
-    {
-      "key": "GET /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "getGroupDetails",
-      "method": "GET",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://dash.readme.com/api/v1/api-registry/3evidmunlmze9",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "GET /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "getGroupDetails",
-      "method": "GET",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://docs.jfrog.com/administration/reference/getgroupdetails.md",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "PATCH /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "updateGroup",
-      "method": "PATCH",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://dash.readme.com/api/v1/api-registry/3evidmunlmze9",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "GroupUpdateRequest"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "PATCH /access/api/v2/groups/{}",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "updateGroup",
-      "method": "PATCH",
-      "path": "/access/api/v2/groups/{name}",
-      "source": "https://docs.jfrog.com/administration/reference/updategroup.md",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "GroupUpdateRequest"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "PATCH /access/api/v2/groups/{}/members",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "updateGroupMembers",
-      "method": "PATCH",
-      "path": "/access/api/v2/groups/{name}/members",
-      "source": "https://dash.readme.com/api/v1/api-registry/3evidmunlmze9",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "object"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "object"
-          }
-        ],
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "PATCH /access/api/v2/groups/{}/members",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "updateGroupMembers",
-      "method": "PATCH",
-      "path": "/access/api/v2/groups/{name}/members",
-      "source": "https://docs.jfrog.com/administration/reference/updategroupmembers.md",
-      "params": [
-        {
-          "name": "name",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "object"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "object"
-          }
-        ],
-        "401": null,
-        "403": null,
-        "404": null
-      }
-    },
-    {
-      "key": "POST /access/api/v2/groups",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "createGroup",
-      "method": "POST",
-      "path": "/access/api/v2/groups",
-      "source": "https://dash.readme.com/api/v1/api-registry/3evidmunlmze9",
       "request": [
         {
           "media": "application/json",
@@ -17760,6 +17493,12 @@
         }
       ],
       "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
         "201": [
           {
             "media": "application/json",
@@ -17769,36 +17508,7 @@
         "400": null,
         "401": null,
         "403": null,
-        "404": null,
-        "409": null
-      }
-    },
-    {
-      "key": "POST /access/api/v2/groups",
-      "family": "administration-jfrog-platform-groups-api",
-      "tag": "Groups",
-      "id": "createGroup",
-      "method": "POST",
-      "path": "/access/api/v2/groups",
-      "source": "https://docs.jfrog.com/administration/reference/creategroup.md",
-      "request": [
-        {
-          "media": "application/json",
-          "schema": "GroupCreateRequest"
-        }
-      ],
-      "responses": {
-        "201": [
-          {
-            "media": "application/json",
-            "schema": "GroupDetails"
-          }
-        ],
-        "400": null,
-        "401": null,
-        "403": null,
-        "404": null,
-        "409": null
+        "404": null
       }
     },
     {
@@ -18101,6 +17811,29 @@
       "params": [
         {
           "name": "vault_key",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "DELETE /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Groups",
+      "id": "deleteGroup",
+      "method": "DELETE",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://docs.jfrog.com/administration/reference/deletegroup.md",
+      "params": [
+        {
+          "name": "name",
           "in": "path",
           "required": true,
           "type": "string"
@@ -18480,6 +18213,56 @@
       }
     },
     {
+      "key": "DELETE /pfed/api/v1/federation/fullsync/{}",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Full Sync",
+      "id": "cancelFullSyncJob",
+      "method": "DELETE",
+      "path": "/pfed/api/v1/federation/fullsync/{id}",
+      "source": "https://docs.jfrog.com/administration/reference/cancelfullsyncjob.md",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
       "key": "DELETE /pfed/api/v1/federations/{}",
       "family": "administration-jfrog-platform-rest-apis",
       "tag": "Federations",
@@ -18648,6 +18431,25 @@
           {
             "media": "application/json",
             "schema": "object"
+          }
+        ],
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v1/config/security/user_lock_policy",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "System Config",
+      "id": "getAccessUserLockPolicy",
+      "method": "GET",
+      "path": "/access/api/v1/config/security/user_lock_policy",
+      "source": "https://docs.jfrog.com/administration/reference/getaccessuserlockpolicy.md",
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "UserLockPolicyConfig"
           }
         ],
         "401": null,
@@ -19411,6 +19213,99 @@
         ],
         "401": null,
         "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/groups",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Groups",
+      "id": "getGroupList",
+      "method": "GET",
+      "path": "/access/api/v2/groups",
+      "source": "https://docs.jfrog.com/administration/reference/getgrouplist.md",
+      "params": [
+        {
+          "name": "cursor",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "descendingOrder",
+          "in": "query",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "groupName",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer",
+          "default": 1000
+        },
+        {
+          "name": "projectKey",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "resourceName",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "resourceType",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "role",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupListResponse"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "GET /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Groups",
+      "id": "getGroupDetails",
+      "method": "GET",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://docs.jfrog.com/administration/reference/getgroupdetails.md",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
       }
     },
     {
@@ -20926,6 +20821,115 @@
       }
     },
     {
+      "key": "GET /pfed/api/v1/federation/fullsync",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Full Sync",
+      "id": "listFullSyncJobs",
+      "method": "GET",
+      "path": "/pfed/api/v1/federation/fullsync",
+      "source": "https://docs.jfrog.com/administration/reference/listfullsyncjobs.md",
+      "params": [
+        {
+          "name": "entity_type",
+          "in": "query",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer",
+          "default": 10
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "[]FullSyncJob"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /pfed/api/v1/federation/fullsync/{}",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Full Sync",
+      "id": "getFullSyncJob",
+      "method": "GET",
+      "path": "/pfed/api/v1/federation/fullsync/{id}",
+      "source": "https://docs.jfrog.com/administration/reference/getfullsyncjob.md",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "include_entities",
+          "in": "query",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "FullSyncJob"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
       "key": "GET /pfed/api/v1/federations",
       "family": "administration-jfrog-platform-rest-apis",
       "tag": "Federations",
@@ -21367,6 +21371,75 @@
         ],
         "400": null,
         "401": null,
+        "404": null
+      }
+    },
+    {
+      "key": "PATCH /access/api/v2/groups/{}",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Groups",
+      "id": "updateGroup",
+      "method": "PATCH",
+      "path": "/access/api/v2/groups/{name}",
+      "source": "https://docs.jfrog.com/administration/reference/updategroup.md",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "GroupUpdateRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "PATCH /access/api/v2/groups/{}/members",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Groups",
+      "id": "updateGroupMembers",
+      "method": "PATCH",
+      "path": "/access/api/v2/groups/{name}/members",
+      "source": "https://docs.jfrog.com/administration/reference/updategroupmembers.md",
+      "params": [
+        {
+          "name": "name",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "object"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "object"
+          }
+        ],
+        "401": null,
+        "403": null,
         "404": null
       }
     },
@@ -22222,6 +22295,34 @@
       }
     },
     {
+      "key": "POST /access/api/v2/groups",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Groups",
+      "id": "createGroup",
+      "method": "POST",
+      "path": "/access/api/v2/groups",
+      "source": "https://docs.jfrog.com/administration/reference/creategroup.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "GroupCreateRequest"
+        }
+      ],
+      "responses": {
+        "201": [
+          {
+            "media": "application/json",
+            "schema": "GroupDetails"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null,
+        "409": null
+      }
+    },
+    {
       "key": "POST /access/api/v2/permissions",
       "family": "administration-jfrog-platform-rest-apis",
       "tag": "Permissions",
@@ -23038,6 +23139,71 @@
       }
     },
     {
+      "key": "POST /pfed/api/v1/federation/fullsync",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Full Sync",
+      "id": "triggerFederationFullSync",
+      "method": "POST",
+      "path": "/pfed/api/v1/federation/fullsync",
+      "source": "https://docs.jfrog.com/administration/reference/triggerfederationfullsync.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "FullSyncRequest"
+        }
+      ],
+      "responses": {
+        "202": [
+          {
+            "media": "application/json",
+            "schema": "FullSyncResponse"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "404": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "409": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "413": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "500": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
       "key": "POST /pfed/api/v1/federations",
       "family": "administration-jfrog-platform-rest-apis",
       "tag": "Federations",
@@ -23345,6 +23511,32 @@
       ],
       "responses": {
         "204": null,
+        "400": null,
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "PUT /access/api/v1/config/security/user_lock_policy",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "System Config",
+      "id": "configureAccessUserLockPolicy",
+      "method": "PUT",
+      "path": "/access/api/v1/config/security/user_lock_policy",
+      "source": "https://docs.jfrog.com/administration/reference/configureaccessuserlockpolicy.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "UserLockPolicyConfig"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "UserLockPolicyConfig"
+          }
+        ],
         "400": null,
         "401": null,
         "403": null
@@ -24328,6 +24520,12 @@
             "schema": "string"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -24506,54 +24704,6 @@
         "401": null,
         "403": null,
         "500": null
-      }
-    },
-    {
-      "key": "GET /artifactory/api/cleanup/builds/policies",
-      "family": "administration-storage-and-archive",
-      "tag": "Build Cleanup Policies",
-      "id": "getAllBuildCleanupPolicies",
-      "method": "GET",
-      "path": "/artifactory/api/cleanup/builds/policies",
-      "source": "https://docs.jfrog.com/administration/reference/getallbuildcleanuppolicies.md",
-      "params": [
-        {
-          "name": "projectKey",
-          "in": "query",
-          "type": "string"
-        }
-      ],
-      "responses": {
-        "200": [
-          {
-            "media": "application/json",
-            "schema": "object"
-          }
-        ],
-        "400": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ],
-        "401": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ],
-        "403": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ],
-        "500": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ]
       }
     },
     {
@@ -25204,6 +25354,12 @@
             "schema": "[]ExecutionStatus"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -25237,6 +25393,12 @@
           {
             "media": "application/json",
             "schema": "[]ArchivePolicyResponse"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
           }
         ],
         "401": [
@@ -25282,6 +25444,12 @@
             "schema": "ArchivePolicyResponse"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -25321,6 +25489,12 @@
           {
             "media": "application/json",
             "schema": "object"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
           }
         ],
         "401": [
@@ -25368,6 +25542,12 @@
           {
             "media": "application/json",
             "schema": "[]ExecutionStatus"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
           }
         ],
         "401": [
@@ -25863,6 +26043,12 @@
             "schema": "string"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -25902,6 +26088,12 @@
           {
             "media": "application/json",
             "schema": "object"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
           }
         ],
         "401": [
@@ -25953,6 +26145,12 @@
             "schema": "ArchivePolicyResponse"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -26002,6 +26200,12 @@
             "schema": "PreviewResponse"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -26046,6 +26250,12 @@
       ],
       "responses": {
         "202": null,
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -26095,6 +26305,12 @@
             "schema": "string"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -26142,6 +26358,12 @@
             "schema": "RestoreResponse"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -26181,6 +26403,12 @@
           {
             "media": "application/json",
             "schema": "object"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
           }
         ],
         "401": [
@@ -26925,6 +27153,12 @@
             "schema": "ArchivePolicyResponse"
           }
         ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
         "401": [
           {
             "media": "application/json",
@@ -27543,8 +27777,18 @@
             "schema": "string"
           }
         ],
-        "401": null,
-        "403": null
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
       }
     },
     {
@@ -36472,25 +36716,17 @@
       }
     },
     {
-      "key": "POST /artifactory/api/replications/multiple/{}",
+      "key": "POST /artifactory/api/replications/disable",
       "family": "artifactory-repository-replication-api",
       "tag": "Repository Replication",
-      "id": "updateMultiPushReplication",
+      "id": "disableMultipleReplications",
       "method": "POST",
-      "path": "/artifactory/api/replications/multiple/{repoKey}",
-      "source": "https://docs.jfrog.com/artifactory/reference/updatemultipushreplication.md",
-      "params": [
-        {
-          "name": "repoKey",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
+      "path": "/artifactory/api/replications/disable",
+      "source": "https://docs.jfrog.com/artifactory/reference/disablemultiplereplications.md",
       "request": [
         {
           "media": "application/json",
-          "schema": "MultipleReplicationConfigRequest"
+          "schema": "ReplicationEnableDisableRequest"
         }
       ],
       "responses": {
@@ -36516,29 +36752,61 @@
       }
     },
     {
-      "key": "POST /artifactory/api/replications/{}",
+      "key": "POST /artifactory/api/replications/enable",
       "family": "artifactory-repository-replication-api",
       "tag": "Repository Replication",
-      "id": "enableOrDisableMultipleReplications",
+      "id": "enableMultipleReplications",
       "method": "POST",
-      "path": "/artifactory/api/replications/{action}",
-      "source": "https://docs.jfrog.com/artifactory/reference/enableordisablemultiplereplications.md",
+      "path": "/artifactory/api/replications/enable",
+      "source": "https://docs.jfrog.com/artifactory/reference/enablemultiplereplications.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "ReplicationEnableDisableRequest"
+        }
+      ],
+      "responses": {
+        "200": null,
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /artifactory/api/replications/multiple/{}",
+      "family": "artifactory-repository-replication-api",
+      "tag": "Repository Replication",
+      "id": "updateMultiPushReplication",
+      "method": "POST",
+      "path": "/artifactory/api/replications/multiple/{repoKey}",
+      "source": "https://docs.jfrog.com/artifactory/reference/updatemultipushreplication.md",
       "params": [
         {
-          "name": "action",
+          "name": "repoKey",
           "in": "path",
           "required": true,
-          "type": "string",
-          "enum": [
-            "disable",
-            "enable"
-          ]
+          "type": "string"
         }
       ],
       "request": [
         {
           "media": "application/json",
-          "schema": "ReplicationEnableDisableRequest"
+          "schema": "MultipleReplicationConfigRequest"
         }
       ],
       "responses": {
@@ -40411,6 +40679,22 @@
           "in": "path",
           "required": true,
           "type": "string"
+        },
+        {
+          "name": "mode",
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "READ_ONLY",
+            "READ_ONLY_PROXIED",
+            "READ_WRITE",
+            "READ_WRITE_PROXIED"
+          ]
+        },
+        {
+          "name": "readOnly",
+          "in": "query",
+          "type": "boolean"
         }
       ],
       "responses": {
@@ -40428,12 +40712,6 @@
           }
         ],
         "403": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ],
-        "404": [
           {
             "media": "application/json",
             "schema": "ErrorResponse"
@@ -40463,6 +40741,17 @@
           "type": "string"
         },
         {
+          "name": "mode",
+          "in": "query",
+          "type": "string",
+          "enum": [
+            "READ_ONLY",
+            "READ_ONLY_PROXIED",
+            "READ_WRITE",
+            "READ_WRITE_PROXIED"
+          ]
+        },
+        {
           "name": "readOnly",
           "in": "query",
           "type": "boolean"
@@ -40489,6 +40778,12 @@
           }
         ],
         "404": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "409": [
           {
             "media": "application/json",
             "schema": "ErrorResponse"

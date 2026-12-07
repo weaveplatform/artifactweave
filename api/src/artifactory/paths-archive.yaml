@@ -1602,6 +1602,12 @@ paths:
                   $ref: '#/components/schemas/ArchivePolicyResponse'
                 type: array
           description: The policies, ordered by key.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -1765,6 +1771,12 @@ paths:
               schema:
                 type: string
           description: The policy is deleted; the body is a short confirmation.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -1802,6 +1814,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ArchivePolicyResponse'
           description: The policy.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -1967,6 +1985,12 @@ paths:
       responses:
         '202':
           description: Stop requested.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -2047,6 +2071,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ColdStorageNamespace'
           description: The namespace.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':

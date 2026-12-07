@@ -2708,8 +2708,16 @@ paths:
                 type: string
           description: Metrics in OpenMetrics text format.
         '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: No credentials or invalid credentials.
         '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
       summary: Application metrics
       tags:
