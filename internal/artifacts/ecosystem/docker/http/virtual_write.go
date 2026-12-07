@@ -11,6 +11,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
+	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/registry"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
@@ -19,6 +20,15 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 )
+
+// virtualImport marks ctx's writes as the server's own (HOOK-03): a push
+// through a virtual repository copies the layers and child manifests its
+// default deployment repository lacks from the members, inside the
+// import's transaction. The client's push asks the item gates for what it
+// sent; the import is the server reading a member, as a cache fill is.
+func virtualImport(ctx context.Context) context.Context {
+	return artifactevents.WithServerWrite(ctx)
+}
 
 func virtualWrite(kind Kind, method string) bool {
 	return kind == KindUploads || kind == KindUpload || kind == KindManifest && method == http.MethodPut
@@ -149,7 +159,7 @@ func (g *Registry) copyVirtualBlob(r *http.Request, q Request, read virtualRead,
 		}
 	}
 	var copied bool
-	err := g.tx(r.Context(), func(ctx context.Context) error {
+	err := g.tx(virtualImport(r.Context()), func(ctx context.Context) error {
 		if err := g.checkImportRead(ctx, r, read); err != nil {
 			return err
 		}
@@ -200,7 +210,7 @@ func (g *Registry) importManifest(r *http.Request, q Request, read virtualRead, 
 	if err = g.syncVirtual(r, q, m, seen, depth); err != nil {
 		return err
 	}
-	err = g.tx(r.Context(), func(ctx context.Context) error {
+	err = g.tx(virtualImport(r.Context()), func(ctx context.Context) error {
 		if err := g.checkImportRead(ctx, r, read); err != nil {
 			return err
 		}

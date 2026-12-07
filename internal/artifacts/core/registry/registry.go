@@ -11,6 +11,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
@@ -62,6 +63,11 @@ type Service struct {
 	// answer the item service's edge refusal (item.Service.EdgeRole), from
 	// the upload's first request.
 	EdgeRole bool
+	// Gate is the before-action gate (item.Service.Gate) a push asks
+	// (HOOK-03): BEFORE_CREATE for each blob an upload or mount commits and
+	// each manifest file, and BEFORE_UPLOAD for a manifest PUT, whose path
+	// is known before its body. Nil means no workers.
+	Gate artapi.Gate
 
 	// locks serialise one session's requests in this process, striped by
 	// session id so the set stays bounded however many uploads run. Two
@@ -111,6 +117,7 @@ func (s *Service) now() time.Time {
 func (s *Service) items() *item.Service {
 	return &item.Service{
 		Store: s.Store, Blobs: s.Blobs, Now: s.Now, Formats: s.Formats, Work: s.Work, EdgeRole: s.EdgeRole,
+		Gate: s.Gate,
 	}
 }
 
@@ -407,7 +414,14 @@ func (s *Service) Mount(
 // Mount's local-image lookup cannot find. The caller checks the source's current
 // read permission and download policy before calling it.
 func (s *Service) CopyBlob(ctx context.Context, o Owner, from model.Item) (model.Item, bool, error) {
-	it, err := s.items().DeployByChecksum(ctx, uploadDeploy(o, from.Actual.SHA256))
+	items, d := s.items(), uploadDeploy(o, from.Actual.SHA256)
+	// A mount is the registry's commit of a blob, which asks BEFORE_CREATE
+	// alone: the checksum deploy would also ask BEFORE_UPLOAD, which the
+	// registry runs only for a manifest PUT [I].
+	if err := items.GateCreate(ctx, d, from.Size, false); err != nil {
+		return model.Item{}, false, err //nolint:wrapcheck // the worker's refusal is the answer
+	}
+	it, err := items.DeployByChecksum(item.WithCreatesGated(ctx), d)
 	if errors.Is(err, item.ErrNoBlob) {
 		return model.Item{}, false, nil
 	}

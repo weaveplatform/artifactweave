@@ -97,6 +97,10 @@ type Options struct {
 	// and returns the request to serve with; a *artapi.GateRefusal answers
 	// 403 DENIED (decision 0031). Nil serves every pull.
 	GateDownload func(w http.ResponseWriter, r *http.Request, c repo.Config, path string) (*http.Request, error)
+	// Gate is the before-action gate a push asks (registry.Service.Gate,
+	// HOOK-03); its refusal answers 403 DENIED with the worker's message.
+	// Nil accepts every push.
+	Gate artifactsapi.Gate
 	// Now supplies the time to upload sessions; nil means time.Now.
 	Now func() time.Time
 	// Tokens signs registry tokens; nil leaves the token endpoint
@@ -169,6 +173,7 @@ func New(o Options) *Registry {
 			Now:      o.Now,
 			Formats:  o.Formats,
 			EdgeRole: o.EdgeRole,
+			Gate:     o.Gate,
 		}
 		g.serveBlob = o.ServeBlob
 		if g.serveBlob == nil {

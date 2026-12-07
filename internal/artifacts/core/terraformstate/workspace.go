@@ -181,7 +181,16 @@ func (s *Service) CreateWorkspace(
 	if err != nil {
 		return Workspace{}, fmt.Errorf("terraformstate: store the record of %s: %w", name, err)
 	}
-	err = s.store().Tx(ctx, func(ctx context.Context) error {
+	// The workspace's folder and record are created inside the transaction
+	// below, where no worker may run, so BEFORE_CREATE asks about both here
+	// (HOOK-03).
+	if err := items.GateCreate(ctx, item.Deploy{Target: target(c, tfbe.Folder(name)), By: by}, 0, true); err != nil {
+		return Workspace{}, err //nolint:wrapcheck // the worker's refusal is the answer
+	}
+	if err := items.GateCreate(ctx, item.Deploy{Target: target(c, tfbe.RecordPath(name)), By: by}, info.Size, false); err != nil {
+		return Workspace{}, err //nolint:wrapcheck // the worker's refusal is the answer
+	}
+	err = s.store().Tx(item.WithCreatesGated(ctx), func(ctx context.Context) error {
 		if err := s.checkCurrent(ctx, c, tfbe.RecordPath(name), false, accessapi.ActionWrite); err != nil {
 			return err
 		}

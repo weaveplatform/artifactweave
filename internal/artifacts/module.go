@@ -140,6 +140,9 @@ type Module struct {
 	api                   artifactsapi.API
 	// gate is the before-action gate RegisterGate stores; nil proceeds.
 	gate artifactsapi.Gate
+	// restores is the item service of archive restores, the one module
+	// service that asks the gate (HOOK-03).
+	restores *item.Service
 	// items runs the formats' derived work, and the remote policies ingest
 	// through it.
 	items        *item.Service
@@ -230,7 +233,13 @@ func New(d Deps) (*Module, error) {
 	}
 	m.api.ItemRemoval = removal.New(d.Store, m.items, m.currentRemovalCaller)
 	m.api.ArchiveMover = item.NewArchiveMover(d.Store, m.items, d.ColdBlobs, d.Log)
-	m.api.ArchiveRestorer = item.NewArchiveRestorer(d.Store, m.items, d.ColdBlobs, d.Access.Projects)
+	// An archive restore writes on a user's request, so its BEFORE_CREATE
+	// workers run (HOOK-03): it has a service of its own that RegisterGate
+	// gives the gate, while m.items, which makes the server's own writes,
+	// never asks one.
+	restores := *m.items
+	m.restores = &restores
+	m.api.ArchiveRestorer = item.NewArchiveRestorer(d.Store, m.restores, d.ColdBlobs, d.Access.Projects)
 	m.api.ArchiveRestoreSource = item.NewArchiveRestoreSource(d.Store, d.Blobs, d.ColdBlobs)
 	m.api.FederatedItems = federatedItems{store: d.Store, items: m.items}
 	m.api.BundleItems = bundleItems{store: d.Store, items: m.items}
@@ -396,9 +405,15 @@ func (m *Module) VirtualCache() *virtual.Cache { return m.virtualCache }
 func (m *Module) ReleaseBundles() releasesapi.BundleReader { return m.releases }
 
 // RegisterGate stores the before-action gate (HOOK-01) the download routes
-// consult; internal/app registers the workers module's once both modules
-// exist. Nil, or no call, leaves every gated operation proceeding.
-func (m *Module) RegisterGate(g artifactsapi.Gate) { m.gate = g }
+// consult, and the write gates (HOOK-03) of archive restores ask;
+// internal/app registers the workers module's once both modules exist.
+// Nil, or no call, leaves every gated operation proceeding.
+func (m *Module) RegisterGate(g artifactsapi.Gate) {
+	m.gate = g
+	if m.restores != nil {
+		m.restores.Gate = g
+	}
+}
 
 // Gate returns the registered gate, nil without one. app passes it to the
 // item kit (itemkit.Deps.Gate).

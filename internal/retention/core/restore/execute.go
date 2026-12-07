@@ -82,7 +82,7 @@ func (s Service) restoreUnit(
 		return nil
 	case ctx.Err() != nil || errors.Is(err, work.ErrUnsettled):
 		return fmt.Errorf("restore archive unit %d: %w", next, err)
-	case !finalAttempt:
+	case !finalAttempt && !workerRefused(err):
 		if recordErr := s.recordRetry(ctx, execution.ID, fence); recordErr != nil {
 			return fmt.Errorf("record retryable restore failure: %w", errors.Join(work.ErrUnsettled, err, recordErr))
 		}
@@ -97,6 +97,14 @@ func (s Service) restoreUnit(
 		}
 		return nil
 	}
+}
+
+// workerRefused reports whether a BEFORE_CREATE worker refused the unit
+// (HOOK-03). The same worker answers a retry the same way, so the unit
+// fails at once instead of spending the queue's retry budget.
+func workerRefused(err error) bool {
+	var refusal *artapi.GateRefusal
+	return errors.As(err, &refusal)
 }
 
 func (s Service) begin(ctx context.Context, id int64, fence leaseFence) (model.ArchiveExecution, error) {

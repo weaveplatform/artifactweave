@@ -153,7 +153,10 @@
 // contract the item kit, the protocols and the registry ask before they send
 // an item, its payload types and the X-JFrog-Worker-Warning carrier; the
 // workers module implements it (workers/core/gate) and internal/app registers
-// it.
+// it. The write gates, implemented P17 (HOOK-03, #2258): BEFORE_UPLOAD and
+// BEFORE_CREATE, their payloads (hooks_upload.go) and GateClient, the write
+// request's headers and base URL the item services read below the handler.
+// GateHeaders also drops X-Api-Key and X-NuGet-ApiKey.
 //
 // # Testing
 //

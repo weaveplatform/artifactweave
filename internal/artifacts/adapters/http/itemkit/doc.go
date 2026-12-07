@@ -324,7 +324,10 @@
 // P17 (HOOK-01, #2256) added the download gates (download_gate.go):
 // beforeDownload in serveFile, serveRemoteStream and getArchiveEntry, the
 // item route's BEFORE_DOWNLOAD_REQUEST with its rewrite, and GateDownload
-// for the protocols and the registry.
+// for the protocols and the registry. HOOK-03 (#2258) added GateWrites
+// (write_gate.go), the router middleware that hands the item services' write
+// gates each write request's headers and answers their warnings, and the
+// item services Kit.Items builds carry the gate.
 //
 // # Testing
 //

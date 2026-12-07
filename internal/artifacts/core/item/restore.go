@@ -25,7 +25,9 @@ import (
 // folder already at the path keeps its content and gains the recorded
 // properties. A folder in the way of a file, or a file in the way of a
 // folder, is ErrConflict. Every restored item also carries
-// PropTrashOriginalRepository and PropTrashRestoredTime.
+// PropTrashOriginalRepository and PropTrashRestoredTime. It runs inside
+// its caller's transaction, so it asks no worker: the caller runs
+// GateCreate for each item before that transaction opens (HOOK-03).
 func (s *Service) Restore(
 	ctx context.Context,
 	t Target,

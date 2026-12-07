@@ -312,3 +312,18 @@ func TestUnitRestoreRollsBackCursorOnPublicationPersistenceFailure(t *testing.T)
 		})
 	}
 }
+
+// A BEFORE_CREATE worker's refusal of a unit (HOOK-03) settles it as
+// failed on the first attempt: a retry would be refused the same way.
+func TestUnitRestoreWorkerRefusalFailsTheUnitAtOnce(t *testing.T) {
+	ctx := t.Context()
+	f := newRestoreBoundaries()
+	run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, restoreTestUnit("libs", 1)))
+	f.service.Restorer = restoreStub(func(context.Context, artapi.ArchiveRestoreUnit, artapi.ArchiveRestoreChecks) error {
+		return &artapi.GateRefusal{Action: artapi.ActionBeforeCreate, Worker: "w", Message: "stays archived"}
+	})
+	storekit.Must(t, f.service.Execute(ctx, f.lease(t, "worker")))
+	finished := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+	storekit.Same(t, "refused unit counted as failed", int64(1), finished.Failed)
+	storekit.Same(t, "nothing completed", int64(0), finished.Completed)
+}

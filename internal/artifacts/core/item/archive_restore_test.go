@@ -3,6 +3,7 @@ package item
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"testing"
 	"time"
@@ -51,6 +52,29 @@ func TestAccArchiveRestoreUnit(t *testing.T) {
 		}
 		gotMembers := storekit.Get[[]int64](t)(w.db.Packages().Files(t.Context(), v.ID))
 		storekit.Same(t, "complete package membership", wantMembers, gotMembers)
+	})
+
+	t.Run("worker refusal of one file restores nothing", func(t *testing.T) {
+		w, archived, unit, records := archivedRestoreUnit(t)
+		gate := &refusePath{
+			fakeGate: &fakeGate{decide: map[string]artapi.GateDecision{artapi.ActionBeforeCreate: {}}},
+			path:     records[1].Item.FullPath(),
+		}
+		w.svc.Gate = gate
+		completed := 0
+		err := NewArchiveRestorer(w.db, w.svc, archived, nil).
+			RestoreArchiveUnit(t.Context(), unit, archiveRestoreProgress(w, &completed))
+		var refusal *artapi.GateRefusal
+		if !errors.As(err, &refusal) || refusal.Action != artapi.ActionBeforeCreate {
+			t.Fatalf("restore: %v", err)
+		}
+		for _, call := range gate.calls {
+			if call.Principal.Name == "" {
+				t.Fatalf("asked without the requesting user: %+v", call)
+			}
+		}
+		storekit.Same(t, "refused unit did not advance progress", 0, completed)
+		assertArchiveRestoreUnpublished(t, w, records)
 	})
 
 	t.Run("corrupt second cold read publishes nothing and retries", func(t *testing.T) {

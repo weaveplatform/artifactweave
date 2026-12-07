@@ -79,7 +79,11 @@
 //
 // Implemented P6 to P9c: the registry's uploads, manifests, tags,
 // promotion and retention in P6, and Helm OCI through them in P8. Moved here
-// in P9d.
+// in P9d. P17 HOOK-03 (#2258) asks Service.Gate before a push stores
+// anything: a manifest asks BEFORE_UPLOAD once and BEFORE_CREATE for its
+// file in each folder, before PutManifest's transaction; a blob asks
+// BEFORE_CREATE alone at its commit or mount, since a chunked session learns
+// its path only then [I]. A refusal is the registry's DENIED.
 //
 // # Testing
 //
@@ -92,6 +96,7 @@
 //     deletes and tag retention; helm_test.go: a Helm chart pushed as an
 //     OCI artifact (testdata/helm, kept byte for byte by its
 //     .gitattributes).
+//   - gate_test.go: a push's write gates on every store.
 //   - format_test.go: every write through the format hooks; fault_test.go,
 //     retention_fault_test.go and twins_fault_test.go: store failures.
 package registry

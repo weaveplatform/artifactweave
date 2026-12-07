@@ -15,13 +15,17 @@
 // # Outputs
 //
 // Sanitized outcome/actor metadata, descriptive repository/item snapshots,
-// bounded unambiguous entity keys and transaction-staged events. Two write
+// bounded unambiguous entity keys and transaction-staged events. Three write
 // markers ride the mutation's context: WithRemote/IsRemote, a federated
 // member's change applied here, which the item feed does not report back;
-// and WithBundleWrite/IsBundleWrite, a write release bundle signing or
+// WithBundleWrite/IsBundleWrite, a write release bundle signing or
 // distribution places through artifacts/api.BundleItems, which the
 // releasebundles format admits and an edge's read-only rule lets through,
-// and which the feed and events report as any local change.
+// and which the feed and events report as any local change; and
+// WithServerWrite/IsServerWrite, a write the server makes of its own (a
+// build-info document, a virtual registry's import, generated package
+// metadata), which no item write gate asks a worker about (HOOK-03). All
+// three exempt a write from the item gates.
 //
 // # Invariants
 //
@@ -41,11 +45,12 @@
 // # Status
 //
 // P11 EVT-02 producer support. Vendor envelopes/signatures remain in P19a.
-// P15 RB-04 adds the bundle-write marker (bundle.go).
+// P15 RB-04 adds the bundle-write marker (bundle.go). P17 HOOK-03 (#2258)
+// adds the server-write marker (server.go).
 //
 // # Testing
 //
 // Owning-service tests assert committed topics/facts and append-failure
 // rollback; platform contracts prove finalization and stable source identity.
-// bundle_test.go keeps the two write markers apart.
+// bundle_test.go keeps the write markers apart.
 package events

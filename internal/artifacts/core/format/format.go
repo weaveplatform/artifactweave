@@ -478,10 +478,19 @@ type RejectionError struct {
 	// it was asked for after the message (itemkit's lookupRefusal); every
 	// other surface answers Status and Message alone, as for any refusal.
 	Policy bool
+	// Cause is the typed refusal behind a rejection that is not the
+	// format's own, which errors.As finds through Unwrap: a worker's
+	// *artifacts/api.GateRefusal (HOOK-03). Carrying it in a RejectionError
+	// lets every surface that already answers a format's refusal in its own
+	// envelope answer a worker's too; nil for a format's refusal.
+	Cause error
 	// template and path are a PolicyRefusal's message before the key went
 	// in, kept so Named can state it for another key.
 	template, path string
 }
+
+// Unwrap returns Cause.
+func (r *RejectionError) Unwrap() error { return r.Cause }
 
 // Rejectf returns a RejectionError with a formatted message.
 func Rejectf(status int, format string, args ...any) *RejectionError {

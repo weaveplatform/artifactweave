@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	formatapi "github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	format "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/huggingface"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -207,10 +208,13 @@ func (h handler) publishCommit(
 	ops []commitOp,
 ) (string, error) {
 	var storedRev string
+	if err := h.gateCommit(target, id, rev, refPath, body, ops); err != nil {
+		return "", err
+	}
 	// MemberRequest derives the deployment member from target; keep it in the
 	// transaction context when publishing through a virtual repository.
 	//nolint:contextcheck // target.Context inherits the selected member.
-	err := h.k.Tx(target.Context(), func(ctx context.Context) error {
+	err := h.k.Tx(item.WithCreatesGated(target.Context()), func(ctx context.Context) error {
 		target := target.WithContext(format.DeferReindex(ctx))
 		parent, err := h.commitParent(target, refPath)
 		if err != nil {
@@ -237,13 +241,7 @@ func (h handler) publishCommit(
 			storedRev = parent
 			return nil
 		}
-		storedRev = rev
-		if refPath != "" {
-			hash := sha1.New() //nolint:gosec // Git-compatible 40-hex protocol revision.
-			_, _ = io.WriteString(hash, id.Kind+"/"+id.RepoID()+"\n"+parent+"\n")
-			_, _ = hash.Write(body)
-			storedRev = fmt.Sprintf("%x", hash.Sum(nil))
-		}
+		storedRev = commitRevision(id, rev, refPath, parent, body)
 		for _, it := range parentFiles {
 			name := strings.TrimPrefix(it.FullPath(), id.Prefix()+"/snapshots/"+parent+"/")
 			if commitReplaces(name, ops) {
@@ -284,6 +282,44 @@ func (h handler) publishCommit(
 		return "", fmt.Errorf("huggingface: publish commit: %w", err)
 	}
 	return storedRev, nil
+}
+
+// commitRevision is the revision a commit of body on parent publishes: rev
+// itself for a revision, otherwise a Git-compatible hash of the commit.
+func commitRevision(id format.Identity, rev, refPath, parent string, body []byte) string {
+	if refPath == "" {
+		return rev
+	}
+	hash := sha1.New() //nolint:gosec // Git-compatible 40-hex protocol revision.
+	_, _ = io.WriteString(hash, id.Kind+"/"+id.RepoID()+"\n"+parent+"\n")
+	_, _ = hash.Write(body)
+	return fmt.Sprintf("%x", hash.Sum(nil))
+}
+
+// gateCommit runs BEFORE_CREATE (HOOK-03) for each file the commit adds,
+// before the transaction that publishes them, where no worker may run. It
+// names each file at the revision the parent read here gives [I]: a
+// commit that races another on the same ref publishes under the revision
+// its transaction reads. The parent's files the snapshot carries over are
+// the server's copies, which no item gate covers.
+func (h handler) gateCommit(
+	target *http.Request, id format.Identity, rev, refPath string, body []byte, ops []commitOp,
+) error {
+	parent, err := h.commitParent(target, refPath)
+	if err != nil {
+		return err
+	}
+	at := commitRevision(id, rev, refPath, parent, body)
+	for _, op := range ops {
+		if op.shouldDeleteFile || op.shouldDeleteFolder {
+			continue
+		}
+		p, _ := format.SnapshotPath(id, at, op.name)
+		if err := h.k.GateCreate(target, p, op.size); err != nil {
+			return err //nolint:wrapcheck // the worker's refusal is the answer
+		}
+	}
+	return nil
 }
 
 func (h handler) carryParentFile(

@@ -1,9 +1,11 @@
 package dockerhttp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -73,6 +75,53 @@ func TestAccPullRefusedByAWorker(t *testing.T) {
 	fault = errors.New("boom")
 	if rec := w.do(http.MethodGet, "/v2/docker-local/team/app/manifests/open", "", nil); rec.Code != http.StatusInternalServerError {
 		t.Fatalf("fault: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// pushGate refuses BEFORE_CREATE of the paths refuse names.
+type pushGate struct {
+	refuse func(p string) bool
+	asked  []string
+}
+
+func (g *pushGate) Wants(action, _, _ string) bool { return action == artapi.ActionBeforeCreate }
+
+func (g *pushGate) Before(_ context.Context, req artapi.GateRequest) (artapi.GateDecision, error) {
+	g.asked = append(g.asked, req.RepoKey+"/"+req.Path)
+	if g.refuse(req.Path) {
+		return artapi.GateDecision{Outcome: artapi.GateRefuse, Message: "push refused", Worker: "w"}, nil
+	}
+	return artapi.GateDecision{}, nil
+}
+
+// TestAccPushRefusedByAWorker: a BEFORE_CREATE refusal of a manifest or of
+// a blob's upload answers 403 DENIED with the worker's message (HOOK-03),
+// and stores neither; a push the gate lets through is stored.
+func TestAccPushRefusedByAWorker(t *testing.T) {
+	g := &pushGate{refuse: func(p string) bool {
+		return strings.Contains(p, "/secret/") || strings.Contains(p, strings.TrimPrefix(digestOf("refused"), "sha256:"))
+	}}
+	w := newBlobWorld(t, func(o *Options) { o.Gate = g })
+	w.uploadBlobs("team/app", imageConfig, "layer")
+	denied := func(rec *httptest.ResponseRecorder) {
+		t.Helper()
+		var env struct {
+			Errors []struct{ Code, Message string } `json:"errors"`
+		}
+		if rec.Code != http.StatusForbidden || json.Unmarshal(rec.Body.Bytes(), &env) != nil || len(env.Errors) != 1 ||
+			env.Errors[0].Code != CodeDenied || env.Errors[0].Message != "push refused" {
+			t.Fatalf("refusal %d %s", rec.Code, rec.Body)
+		}
+	}
+	body := image("layer")
+	denied(w.do(http.MethodPut, "/v2/docker-local/team/app/manifests/secret", body, ociManifest))
+	expect(t, w.do(http.MethodGet, "/v2/docker-local/team/app/manifests/secret", "", nil), http.StatusNotFound, CodeManifestUnknown)
+	expect(t, w.do(http.MethodPut, "/v2/docker-local/team/app/manifests/open", body, ociManifest), http.StatusCreated, "")
+	denied(w.do(http.MethodPost, "/v2/docker-local/team/app/blobs/uploads/?digest="+digestOf("refused"), "refused", nil))
+	expect(t, w.do(http.MethodGet, "/v2/docker-local/team/app/blobs/"+digestOf("refused"), "", nil),
+		http.StatusNotFound, CodeBlobUnknown)
+	if !strings.Contains(strings.Join(g.asked, ","), "docker-local/team/app/open/"+layout.ManifestFile) {
+		t.Fatalf("asked %v", g.asked)
 	}
 }
 

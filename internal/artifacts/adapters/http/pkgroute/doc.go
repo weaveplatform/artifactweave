@@ -262,6 +262,10 @@
 // remote file's stream; a refusal is the protocol's own error, and a stream
 // without a path, a document the protocol built, is not gated
 // (https://github.com/weaveplatform/artifactweave/issues/2256).
+// HOOK-03 added Kit.GateCreate, the BEFORE_CREATE gate of a file a protocol
+// stores in its own transaction, and StoreOnce asks it before its
+// transaction; Upload asks BEFORE_UPLOAD only when the path is known
+// (https://github.com/weaveplatform/artifactweave/issues/2258).
 //
 // # Testing
 //

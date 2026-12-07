@@ -25,3 +25,22 @@ func TestUnitBundleWriteMarker(t *testing.T) {
 		t.Fatal("a federated application reads as a bundle write")
 	}
 }
+
+// The server-write marker is set only by WithServerWrite, and is apart
+// from the bundle and federation markers.
+func TestUnitServerWriteMarker(t *testing.T) {
+	ctx := context.Background()
+	if artifactevents.IsServerWrite(ctx) {
+		t.Fatal("an unmarked context reads as a server write")
+	}
+	marked := artifactevents.WithServerWrite(ctx)
+	if !artifactevents.IsServerWrite(marked) {
+		t.Fatal("the marker was lost")
+	}
+	if artifactevents.IsRemote(marked) || artifactevents.IsBundleWrite(marked) {
+		t.Fatal("a server write reads as another marker")
+	}
+	if artifactevents.IsServerWrite(artifactevents.WithBundleWrite(artifactevents.WithRemote(ctx))) {
+		t.Fatal("another marker reads as a server write")
+	}
+}

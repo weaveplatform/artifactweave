@@ -122,7 +122,14 @@ type Service struct {
 	// serve client requests set it on an edge; those that make the server's
 	// own writes (derived work, cleanup, bundle and federated writes) leave
 	// it off.
-	EdgeRole    bool
+	EdgeRole bool
+	// Gate is the before-action gate (HOOK-03) a client's writes ask:
+	// BEFORE_UPLOAD before a deploy's body is read, and BEFORE_CREATE
+	// before each item is recorded. Nil means no workers, and so do the
+	// writes Service.wants exempts. Like EdgeRole, only the services that
+	// serve client requests set it; those that make the server's own
+	// writes leave it nil.
+	Gate        artapi.Gate
 	readLayouts map[string]readLayout
 }
 
@@ -213,6 +220,14 @@ type Deploy struct {
 	// copy content the caller cannot read); a write that already holds the
 	// content, such as a registry upload's completion, leaves it nil.
 	Reusable func(ctx context.Context, b blob.Blob) (bool, error)
+	// Retarget moves the deploy to repoKey/path, a BEFORE_UPLOAD worker's
+	// modifiedRepoPath (HOOK-03), and returns it as it goes there: the
+	// caller resolves the repository and checks that the client may deploy
+	// to the path, as it did for d's own, and binds CheckCurrent and
+	// CanOverwritePath to it. A refusal is a *format.RejectionError, or
+	// wraps kernel.ErrForbidden or kernel.ErrNotFound; the deploy answers
+	// 403 for each. Nil refuses every modifiedRepoPath.
+	Retarget func(ctx context.Context, d Deploy, repoKey, path string) (Deploy, error) `json:"-"`
 }
 
 // ParseChecksums checks declared checksums: lowercase hex of the length of
@@ -257,9 +272,11 @@ func clientPolicy(c repo.Config) bool {
 	return c.ChecksumPolicyType != repo.ServerGeneratedChecksums
 }
 
-// Deploy streams d.Body into the blob store and stores the item.
+// Deploy streams d.Body into the blob store and stores the item. A
+// BEFORE_UPLOAD worker may move it (Deploy.Retarget) before anything is
+// read.
 func (s *Service) Deploy(ctx context.Context, d Deploy) (model.Item, error) {
-	info, err := s.Upload(ctx, d)
+	info, err := s.upload(ctx, &d, true)
 	if err != nil {
 		return model.Item{}, err
 	}
@@ -270,9 +287,22 @@ func (s *Service) Deploy(ctx context.Context, d Deploy) (model.Item, error) {
 // repository's checksum policy, as Deploy does, but stores no item, for a
 // caller that must see the content's digests before deciding what to
 // store: DeployCommitted then stores it. Content no item comes to
-// reference is collected as an orphan.
+// reference is collected as an orphan. Its caller stores the item at a
+// path of its own choosing, so a BEFORE_UPLOAD worker's modifiedRepoPath
+// cannot move it and refuses it instead.
 func (s *Service) Upload(ctx context.Context, d Deploy) (blob.Info, error) {
+	return s.upload(ctx, &d, false)
+}
+
+// upload is Upload, leaving *d as BEFORE_UPLOAD left it: moved when
+// retarget is set and a worker moved it.
+func (s *Service) upload(ctx context.Context, d *Deploy, retarget bool) (blob.Info, error) {
 	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
+		return blob.Info{}, err
+	}
+	// After the edge's refusal, which needs no worker, and before the
+	// checksums are read or anything streamed, so a refusal stores nothing.
+	if err := s.beforeUpload(ctx, d, retarget); err != nil {
 		return blob.Info{}, err
 	}
 	declared, err := ParseChecksums(d.Declared)
@@ -330,6 +360,9 @@ func (s *Service) DeployCommitted(
 	if err != nil {
 		return model.Item{}, err
 	}
+	if err := s.beforeCreate(ctx, d, info.Size, false); err != nil {
+		return model.Item{}, err
+	}
 	return s.storeCommitted(ctx, d, info, declared)
 }
 
@@ -382,6 +415,11 @@ func (s *Service) DeployByChecksum(ctx context.Context, d Deploy) (model.Item, e
 	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
 		return model.Item{}, err
 	}
+	// A checksum deploy is a client's deploy request, so BEFORE_UPLOAD runs
+	// for it, and may move it, before the content is looked up.
+	if err := s.beforeUpload(ctx, &d, true); err != nil {
+		return model.Item{}, err
+	}
 	declared, err := ParseChecksums(d.Declared)
 	if err != nil {
 		return model.Item{}, err
@@ -425,6 +463,9 @@ func (s *Service) DeployByChecksum(ctx context.Context, d Deploy) (model.Item, e
 	// UploadServiceUtils.setFileInfoChecksums); since 7.161.15 (RTDEV-80481)
 	// a deploy that sent only a SHA-256 no longer lacks a client SHA-1.
 	d.Trusted = true
+	if err := s.beforeCreate(ctx, d, b.Size, false); err != nil {
+		return model.Item{}, err
+	}
 	stored, err := s.storeFile(ctx, d, b.Checksums, b.Size, declared)
 	if errors.Is(err, ErrCollected) {
 		// Collected since it was found: a miss, so the client uploads it.
@@ -766,15 +807,34 @@ func (d *Deploy) mayReplace(ctx context.Context, full string, old model.Item, de
 
 // MakeFolder creates the folder at t.Path and its parents, once the format
 // admits it (format.FolderAdmitter); an existing folder is returned as it
-// is, with props added.
+// is, with props added. BEFORE_CREATE runs before its transaction for each
+// folder it would create, parents first; an existing folder is not
+// created, so it is not asked about.
 func (s *Service) MakeFolder(
 	ctx context.Context,
 	t Target,
 	props model.Properties,
 	by string,
 ) (model.Item, error) {
+	return s.makeFolder(ctx, t, props, by, true)
+}
+
+// makeFolder is MakeFolder; gate unset skips BEFORE_CREATE, for an explode
+// whose validation pass already asked it about every folder.
+func (s *Service) makeFolder(
+	ctx context.Context,
+	t Target,
+	props model.Properties,
+	by string,
+	gate bool,
+) (model.Item, error) {
 	if err := s.EdgeGate(ctx, t.Repo, t.Cached); err != nil {
 		return model.Item{}, err
+	}
+	if gate {
+		if err := s.beforeFolders(ctx, Deploy{Target: t}, strings.Trim(t.Path, "/")); err != nil {
+			return model.Item{}, err
+		}
 	}
 	ctx = artifactevents.WithActor(ctx, by)
 	now := s.now()

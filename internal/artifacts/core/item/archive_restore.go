@@ -41,5 +41,31 @@ func (m archiveRestorer) RestoreArchiveUnit(ctx context.Context, unit artapi.Arc
 	if err != nil {
 		return err
 	}
+	if err := m.gateRestoreUnit(ctx, snap, files); err != nil {
+		return err
+	}
 	return m.commitRestore(ctx, snap, unit, files, checks)
+}
+
+// gateRestoreUnit runs BEFORE_CREATE for each staged file, as the user who
+// asked for the restore, once its content is staged and before the
+// unit's publication transaction (HOOK-03). A refusal fails the unit as
+// any other failure does; its content stays staged for garbage
+// collection.
+func (m archiveRestorer) gateRestoreUnit(ctx context.Context, snap restoreSnapshot, files []stagedRestoreFile) error {
+	if m.items.Gate == nil {
+		return nil
+	}
+	// The queue's lease carries no caller; the snapshot's is the restoring
+	// user, authorised as the unit was read.
+	if snap.caller != nil {
+		ctx = snap.caller(ctx)
+	}
+	for _, f := range files {
+		d := Deploy{Target: f.target, By: snap.actor, Properties: f.record.Properties}
+		if err := m.items.GateCreate(ctx, d, f.record.Item.Size, false); err != nil {
+			return err
+		}
+	}
+	return nil
 }

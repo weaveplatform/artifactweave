@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	format "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/huggingface"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -119,7 +120,10 @@ func (h handler) migrateLegacy(w http.ResponseWriter, r *http.Request) {
 		h.k.Error(w, r, err)
 		return
 	}
-	err := h.k.Tx(r.Context(), func(ctx context.Context) error {
+	// An administrator's migration republishes files the server already
+	// holds under the current layout, inside one transaction: the server's
+	// own write, which no item gate covers (HOOK-03), as a copy's is not.
+	err := h.k.Tx(artifactevents.WithServerWrite(r.Context()), func(ctx context.Context) error {
 		p, _ := kernel.FromContext(ctx)
 		if !p.Admin {
 			return apierror.New(http.StatusForbidden, "legacy migration requires an administrator")

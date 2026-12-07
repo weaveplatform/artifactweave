@@ -223,7 +223,10 @@
 // P17 (HOOK-01, #2256) gates manifest and blob pulls, local, remote and
 // through a virtual repository, before any of them is opened (gate.go,
 // Options.GateDownload): a worker's refusal answers 403 DENIED with its
-// message.
+// message. HOOK-03 (#2258) passes Options.Gate to the registry service, so
+// a push asks the write gates and a refusal answers DENIED the same way; a
+// virtual repository's import into its default deployment repository is
+// the server's write and asks nothing.
 //
 // # Testing
 //
