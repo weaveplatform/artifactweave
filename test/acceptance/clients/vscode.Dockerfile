@@ -1,4 +1,4 @@
-# Client pins: VS Code official archive commit `261c84cb1eddf11235f9e2c921425e9663fbe556`; Ubuntu 26.10.
+# Client pins: VS Code official archive commit `261c84cb1eddf11235f9e2c921425e9663fbe556`; Ubuntu 27.04.
 # Native gallery installation is exercised on the pinned Ubuntu image.
 FROM ubuntu:27.04@sha256:158da66495647cbf4d8b6d341dcb76e7d85f97baa4e3e86712817d50692d392c
 
