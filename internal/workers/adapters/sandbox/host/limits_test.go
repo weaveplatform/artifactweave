@@ -14,6 +14,19 @@ import (
 // parallel; their wall-clock upper bounds leave room for a loaded runner,
 // and each checks the next execution on the same helper.
 
+// memoryOnly are the default limits with every time and CPU limit at 60 s,
+// for the memory tests: they assert memory accounting, not timing, and a slow
+// Windows runner under the race detector needed over 6 s to allocate the
+// 1 GiB of TestUnitHostGarbageIsNotCounted, past the 5 s call timeout. The
+// 64 MiB cap the ticket fixes is kept.
+func memoryOnly() sandbox.Limits {
+	l := defaults()
+	l.CallTimeout = time.Minute
+	l.Deadline = time.Now().Add(time.Minute)
+	l.CPULimit = time.Minute
+	return l
+}
+
 // breached fails the test unless out carries one Breach of kind.
 func breached(t *testing.T, out outcome, kind string) {
 	t.Helper()
@@ -86,24 +99,19 @@ func TestUnitHostDeadline(t *testing.T) {
 func TestUnitHostMemoryLimit(t *testing.T) {
 	t.Parallel()
 	c := startChild(t)
-	lim := func() sandbox.Limits {
-		l := defaults()
-		l.CPULimit = 10 * time.Second // the race detector slows allocation
-		return l
-	}
 	// Retained while the script keeps running: the watchdog interrupts it.
 	running := compile(t, `export default async (context) => {
 		const keep = [];
 		for (let i = 0; i < 80; i++) keep.push(new ArrayBuffer(1 << 20));
 		for (;;) await context.wait(10);
 	}`)
-	out := c.execute(running, "", lim(), false)
+	out := c.execute(running, "", memoryOnly(), false)
 	limitFailed(t, out, sandbox.CodeMemoryLimit)
 	breached(t, out, sandbox.BreachMemory)
 	if out.res.PeakHeap < 64<<20 {
 		t.Fatalf("peak heap growth %d, want over the 64 MiB cap", out.res.PeakHeap)
 	}
-	if out.elapsed > 10*time.Second {
+	if out.elapsed > 30*time.Second {
 		t.Fatalf("memory limit after %s, want well before the deadline", ms(out.elapsed))
 	}
 	healthy(t, c)
@@ -114,15 +122,13 @@ func TestUnitHostMemoryLimit(t *testing.T) {
 		for (let i = 0; i < 80; i++) globalThis.keep.push(new ArrayBuffer(1 << 20));
 		return 1;
 	}`)
-	limitFailed(t, c.execute(returned, "", lim(), false), sandbox.CodeMemoryLimit)
+	limitFailed(t, c.execute(returned, "", memoryOnly(), false), sandbox.CodeMemoryLimit)
 	healthy(t, c)
 }
 
 func TestUnitHostGarbageIsNotCounted(t *testing.T) {
 	t.Parallel()
 	c := startChild(t)
-	lim := defaults()
-	lim.CPULimit = 30 * time.Second // the race detector slows allocation
 	churn := compile(t, `export default () => {
 		let total = 0;
 		for (let i = 0; i < 1024; i++) {
@@ -131,7 +137,7 @@ func TestUnitHostGarbageIsNotCounted(t *testing.T) {
 		}
 		return total;
 	}`)
-	out := c.execute(churn, "", lim, false)
+	out := c.execute(churn, "", memoryOnly(), false)
 	succeeded(t, out, "1073741824")
 	if len(out.breaches) != 0 || out.res.PeakHeap >= 64<<20 {
 		t.Fatalf("breaches %+v, peak heap growth %d: garbage was counted", out.breaches, out.res.PeakHeap)
