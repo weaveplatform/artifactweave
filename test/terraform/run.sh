@@ -801,6 +801,50 @@ apply_distribution_keys() {
 	python3 -I "$here/check-p15.py" --step import-plan
 }
 
+#   worker_secret_proof NAME PHASE EXPECTED
+# proves one of the download gate's secrets in the store; the provider
+# never reads a secret back, so Terraform state cannot.
+worker_secret_proof() {
+	CONFIGURATION_PROOF_MASTER_KEY=terraform-master-key-0123456789abcdef0123456789abcdef \
+		CONFIGURATION_PROOF_PASSWORD=$3 \
+		"$work/configurationproof" "$work/data/artifactweave.db" \
+		"worker_secret/$TF_VAR_resource_prefix-download-gate/$1" "$2" "$work/worker-secret-proof.json"
+}
+
+# workers_revision N reads every worker back through the Workers API and
+# compares it with Terraform state field by field.
+workers_revision() {
+	tf output -json fixture >"$work/workers-fixture.json"
+	python3 -I "$here/check-workers.py" --fetch "$work/workers-fixture.json" "$work/workers-readback-$1.json"
+	tf show -json | PLATFORM_PROVIDER_VERSION="$PLATFORM_VERSION" \
+		python3 -I "$here/check-workers.py" --readback "$work/workers-readback-$1.json" "$workers_evidence"
+}
+
+# Three workers, one per filter shape: an artifact filter with an explicit
+# false and an empty set, a schedule on the provider's UTC default, and none.
+# Revision 2 rotates one secret, removes the other (markedForRemoval) and
+# changes the filter, the timezone, the description and the source.
+apply_workers() {
+	export TF_VAR_resource_prefix=tfp17 TF_VAR_revision=1 TF_VAR_secret_value=worker-private-fixture-1
+	export WORKERS_FIXTURE_SECRETS="worker-private-fixture-1
+worker-private-fixture-1-salt
+worker-private-fixture-2"
+	workers_evidence="${GOCOVERDIR:-$work/cover}/workers-provider-evidence.json"
+	rm -f "$workers_evidence"
+	build_configuration_proof
+	tf apply -auto-approve
+	tf plan -detailed-exitcode
+	workers_revision 1
+	worker_secret_proof gate_token present worker-private-fixture-1
+	worker_secret_proof gate_salt present worker-private-fixture-1-salt
+	export TF_VAR_revision=2 TF_VAR_secret_value=worker-private-fixture-2
+	tf apply -auto-approve
+	tf plan -detailed-exitcode
+	workers_revision 2
+	worker_secret_proof gate_token present worker-private-fixture-2
+	worker_secret_proof gate_salt removed ''
+}
+
 for scenario in "${scenarios[@]}"; do
 	dir="$work/scenarios/$scenario"
 	case $scenario in
@@ -822,6 +866,7 @@ for scenario in "${scenarios[@]}"; do
 	deploy/artifactweave/terraform/trashcan) apply_trashcan ;;
 	deploy/artifactweave/terraform/federated-repositories) apply_federated_repositories ;;
 	deploy/artifactweave/terraform/distribution-keys) apply_distribution_keys ;;
+	deploy/artifactweave/terraform/workers) apply_workers ;;
 	*)
 		echo "run.sh has no apply steps for $scenario" >&2
 		exit 1
@@ -899,6 +944,12 @@ for scenario in "${scenarios[@]}"; do
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/package-cleanup ]; then
 		python3 -I "$here/check-cleanup.py" --deleted "$work/cleanup-fixture.json" "$work/cleanup-runs.json" "$work/server.log"
+	fi
+	if [ "$scenario" = deploy/artifactweave/terraform/workers ]; then
+		tf state list >"$work/workers-remaining-resources.txt"
+		test ! -s "$work/workers-remaining-resources.txt"
+		python3 -I "$here/check-workers.py" --complete "$work" "$workers_evidence"
+		unset TF_VAR_resource_prefix TF_VAR_revision TF_VAR_secret_value WORKERS_FIXTURE_SECRETS
 	fi
 done
 

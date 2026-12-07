@@ -25,6 +25,7 @@ empty plan and destroys it, so a reference that stops working fails the build (s
 | [trashcan](terraform/trashcan/README.md) | The trash can policy (`artifactory_trashcan_config`): whether deletes go to the trash can and how many days a collection pass keeps them | `url`, `access_token` |
 | [federated-repositories](terraform/federated-repositories/README.md) | All 36 implemented federated provider resource types, each with three paired members, two configuration revisions and remote cleanup | `url`, `access_token`, `member_urls` |
 | [distribution-keys](terraform/distribution-keys/README.md) | Public keys trusted for verifying release bundle signatures (`artifactory_distribution_public_key`), one with tab-indented armour | `url`, `access_token`, `public_key`, `indented_public_key` |
+| [workers](terraform/workers/README.md) | Three worker definitions (`platform_workers_service`): a before-download gate with an artifact filter and sealed secrets, a disabled scheduled job and an after-build-save hook without a filter | `url`, `access_token`, `secret_value` |
 
 Every name a reference creates (repository keys, users, groups, permissions, OIDC providers)
 is an input with a default you can keep or change. Each README follows

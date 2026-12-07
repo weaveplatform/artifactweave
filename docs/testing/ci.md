@@ -1533,7 +1533,7 @@ All deployment roots require Terraform **1.17 or later**; CI pins **1.17.1**.
 identity, OIDC, CDN repositories, remote repositories, virtual repositories, webhooks, single
 replication, projects and package-cleanup references in `deploy/artifactweave/terraform/`,
 the `configuration` and `reverse-proxy` references, the `general-security` reference, the
-`ldap-groups`, `trashcan`, `federated-repositories` and `distribution-keys` references in that same tree. `configuration`,
+`ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers` references in that same tree. `configuration`,
 `reverse-proxy` and `ldap-groups` qualify the seven P12 resources (#1837):
 `artifactory_proxy`, `artifactory_property_set`, `artifactory_backup`,
 `artifactory_mail_server`, `artifactory_repository_layout`, `platform_reverse_proxy` and
@@ -1726,6 +1726,18 @@ signature committed in `deploy/ci/testdata/jfrog-providers`.
      After the destroy, `--deleted` requires both aliases gone, and `--complete` requires
      every step and writes sanitized provenance to
      `cover/terraform/p15-provider-evidence.json` (#2080).
+   - **workers:** apply three `platform_workers_service` resources: a `BEFORE_DOWNLOAD`
+     gate with an artifact filter holding an explicit `false` and an empty set and two
+     secrets, a disabled `SCHEDULED_EVENT` job on the provider's `UTC` default, and an
+     `AFTER_BUILD_INFO_SAVE` hook without a filter. Require an empty plan, read every
+     worker back through `GET /worker/api/v1/workers/{key}` and compare it field by field
+     with Terraform state in `test/terraform/check-workers.py`, then prove both secrets
+     sealed in the store with `tools/configurationproof`. Revision 2 changes the gate's
+     description, source and filter, rotates one secret and removes the other, and sets
+     the job's timezone; it is planned empty, read back and proved the same way. After
+     the destroy, each key must answer 404 and the state be empty. No secret or token may
+     appear in the logs, data or evidence. Sanitized evidence goes to
+     `cover/terraform/workers-provider-evidence.json` (#2252).
 4. Require `terraform plan -detailed-exitcode` to exit 0.
 5. Destroy.
 
