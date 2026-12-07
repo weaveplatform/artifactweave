@@ -331,6 +331,32 @@ func TestUnitPoolConcurrencyAndQueueTimeout(t *testing.T) {
 			t.Fatalf("%d helpers started, want 2", n)
 		}
 	})
+	// A queue deadline the engine set (its single-flight wait used part of
+	// the queue timeout) ends the wait before the pool's own timeout.
+	t.Run("deadline", func(t *testing.T) {
+		t.Parallel()
+		opts := relaxed()
+		opts.Hosts, opts.QueueTimeout = 1, time.Minute
+		p, rec := newPool(t, opts, "1")
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			succeeded(t, run(t, p, prog, "long", "3000"), "3000")
+		}()
+		rec.runSent(t, "long")
+		out, err := p.Run(t.Context(), prog, model.RunInput{
+			ExecutionID: "late", Action: "GENERIC_EVENT",
+			Data: json.RawMessage("0"), QueueDeadline: time.Now().Add(200 * time.Millisecond),
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		limitFailed(t, out, sandbox.CodeQueueTimeout)
+		if out.Queued >= time.Minute {
+			t.Fatalf("waited %v, the pool's whole queue timeout", out.Queued)
+		}
+		<-done
+	})
 	t.Run("waits", func(t *testing.T) {
 		t.Parallel()
 		opts := relaxed()

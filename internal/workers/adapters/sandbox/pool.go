@@ -39,8 +39,8 @@ const (
 	shutdownGrace = 10 * time.Second
 	// ClosingMessage is JFrog's answer to a task its worker pool refuses
 	// while closing (research 17, line 327); with CodeKilled, the code is
-	// [I].
-	ClosingMessage = "Worker pool rejected the task as it is in closing state"
+	// [I]. The engine retries only this killed execution, by its message.
+	ClosingMessage = model.MsgPoolClosing
 )
 
 // errPoolClosing ends a helper start that Close overtook.
@@ -212,7 +212,7 @@ func (p *Pool) Run(ctx context.Context, prog model.Program, in model.RunInput, s
 	p.mu.Unlock()
 	defer p.runs.Done()
 	queuedAt := time.Now()
-	h, out, err := p.acquire(ctx)
+	h, out, err := p.acquire(ctx, in.QueueDeadline)
 	queued := time.Since(queuedAt)
 	if err != nil {
 		return model.RunOutput{}, err
@@ -228,8 +228,10 @@ func (p *Pool) Run(ctx context.Context, prog model.Program, in model.RunInput, s
 
 // acquire waits, first in first out, for a free helper. It returns nil and
 // the failure when the wait times out, the pool closes or helpers cannot
-// start.
-func (p *Pool) acquire(ctx context.Context) (*helperProc, model.RunOutput, error) {
+// start. The wait ends at QueueTimeout, or at deadline when that comes
+// first: the engine's wait for the worker's single-flight slot counts
+// against the same queue timeout.
+func (p *Pool) acquire(ctx context.Context, deadline time.Time) (*helperProc, model.RunOutput, error) {
 	p.mu.Lock()
 	// A new execution starts a new round of start attempts.
 	p.broken, p.failures = false, 0
@@ -244,7 +246,11 @@ func (p *Pool) acquire(ctx context.Context) (*helperProc, model.RunOutput, error
 	el := p.waiters.PushBack(w)
 	p.fillLocked()
 	p.mu.Unlock()
-	timer := time.NewTimer(p.opts.QueueTimeout)
+	wait := p.opts.QueueTimeout
+	if !deadline.IsZero() {
+		wait = min(wait, time.Until(deadline))
+	}
+	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
 	case g := <-w.ch:

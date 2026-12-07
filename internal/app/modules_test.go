@@ -12,7 +12,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	fedmodel "github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	workersmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
@@ -67,34 +66,49 @@ func TestUnitPoolOptionsFromWorkerLimits(t *testing.T) {
 	}
 }
 
-// The workers model keeps its own copy of federation's include and exclude
-// glob rule, because neither module may import the other's model (decision
-// 0044, dependency rule 6). Only the composition root sees both, so it holds
-// the copy to the same answers.
-func TestUnitWorkerFilterGlobsMatchFederations(t *testing.T) {
+// TestUnitWorkerFilterPatternsAreAnt: a worker's includePatterns and
+// excludePatterns are Ant patterns, as the specification states (baseline
+// rule 6), read as a repository's include and exclude patterns read them:
+// only the composition root sees both modules, so it holds the workers
+// model to the artifacts module's answers for files. "**" crosses folders
+// and matches none, so "**/*.jar" matches a.jar and org/acme/a.jar.
+func TestUnitWorkerFilterPatternsAreAnt(t *testing.T) {
 	yes := true
 	for _, c := range []struct {
 		include, exclude []string
 		name             string
+		want             bool
 	}{
-		{nil, nil, "a.jar"},
-		{[]string{"*.jar"}, nil, "a.jar"},
-		{[]string{"*.jar"}, nil, "a.tmp"},
-		{nil, []string{"*.tmp"}, "a.tmp"},
-		{[]string{"team-*"}, []string{"team-secret"}, "team-a"},
-		{[]string{"team-*"}, []string{"team-secret"}, "team-secret"},
-		{[]string{"a/*"}, nil, "a/b"},
-		{[]string{"a/*"}, nil, "a/b/c"},
-		// A malformed glob matches nothing.
-		{[]string{"["}, nil, "a"},
-		{nil, []string{"["}, "a"},
+		{nil, nil, "a.jar", true},
+		{[]string{"**/*.jar"}, nil, "a.jar", true},
+		{[]string{"**/*.jar"}, nil, "org/acme/a.jar", true},
+		{[]string{"**/*.jar"}, nil, "org/acme/a.pom", false},
+		{[]string{"org/**"}, nil, "org/acme/a.jar", true},
+		{[]string{"org/**"}, nil, "com/acme/a.jar", false},
+		{[]string{"**/*.jar"}, []string{"tmp/**"}, "tmp/x/y.jar", false},
+		{[]string{"**/*.jar"}, []string{"tmp/**"}, "lib/x/y.jar", true},
+		{[]string{"*.jar"}, nil, "a.jar", true},
+		// A single star stays within one folder.
+		{[]string{"*.jar"}, nil, "org/a.jar", false},
+		{[]string{"a/*"}, nil, "a/b/c", false},
+		{[]string{"team-?"}, []string{"team-s"}, "team-a", true},
+		{[]string{"team-?"}, []string{"team-s"}, "team-s", false},
 	} {
-		federation := fedmodel.PatternFilter{Include: c.include, Exclude: c.exclude}.Matches(c.name)
 		worker := workersmodel.WorkerFilter{
 			AnyLocal: &yes, IncludePatterns: c.include, ExcludePatterns: c.exclude,
 		}.Matches("libs", repo.Local, c.name)
-		if worker != federation {
-			t.Errorf("%+v: workers %t, federation %t", c, worker, federation)
+		cfg := repo.Config{}
+		if len(c.include) > 0 {
+			in := strings.Join(c.include, ",")
+			cfg.IncludesPattern = &in
+		}
+		if len(c.exclude) > 0 {
+			ex := strings.Join(c.exclude, ",")
+			cfg.ExcludesPattern = &ex
+		}
+		repository := repo.PatternsOf(cfg).Accepts(c.name, false)
+		if worker != c.want || repository != c.want {
+			t.Errorf("%+v: worker %t, repository %t, want %t", c, worker, repository, c.want)
 		}
 	}
 }

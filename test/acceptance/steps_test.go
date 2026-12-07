@@ -654,15 +654,24 @@ func (w *world) serverAnsweredSinceCommand(status int, method, path string) erro
 	})
 }
 
+// serverAnswered waits, as auditLog does, for a line not logged yet. A
+// download's handler records the download after its client has the whole
+// body, so the last request of a client that exits at once (helm's .prov,
+// go's .zip) can still be running after the ping awaitLoggedSoFar sends,
+// and a check that reads the log once misses it (#2284).
 func (w *world) serverAnswered(status int, method, path string) error {
-	got := w.answers(method, path)
-	for _, s := range got {
-		if s == status {
+	deadline := time.Now().Add(auditLogWait)
+	for {
+		got := w.answers(method, path)
+		if slices.Contains(got, status) {
 			return nil
 		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%s %s was answered %v, not %d; requests logged: %v",
+				method, path, got, status, w.requests(method))
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	return fmt.Errorf("%s %s was answered %v, not %d; requests logged: %v",
-		method, path, got, status, w.requests(method))
 }
 
 // requests lists the logged requests of a method, for failure messages.

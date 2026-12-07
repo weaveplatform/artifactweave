@@ -158,3 +158,7 @@ workers:
   http_allow_list:
     - api.example.com
     - hooks.example.com:8443
+  history_enabled: true
+  history_max_age: 48h
+  history_max_entries: 20
+  history_max_entry_size: 64KiB

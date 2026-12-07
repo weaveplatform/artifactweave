@@ -69,6 +69,11 @@ type Action struct {
 	// DOWNLOAD gives DOWNLOAD_PROCEED, DOWNLOAD_STOP and DOWNLOAD_WARN;
 	// empty gives the bare PROCEED, STOP and WARN.
 	StatusFamily string
+	// Extras are the members of the response besides status and message
+	// that the action defines (modifiedRepoPath, requestHeaders,
+	// executionStatus), in declaration order; the engine keeps only these
+	// from what a worker returns.
+	Extras []string
 	// SamplePayload, SampleCode and TypesDefinitions are artifactweave's own
 	// text, written from research 17's payload and return types.
 	SamplePayload    string

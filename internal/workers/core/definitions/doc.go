@@ -63,7 +63,8 @@
 //
 // # Status
 //
-// Implemented P17 (API-03).
+// Implemented P17 (API-03). EXE-01 (#2253) exported PlainSource, so the
+// engine decodes a test's base64 code as a save does.
 //
 // # Testing
 //
