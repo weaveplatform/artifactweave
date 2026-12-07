@@ -83,15 +83,18 @@
 // declared. Compiler added in P17 (RT-01), WorkerFilter.Limit in API-02
 // (#2247), the properties in API-03 (#2249), whose core/definitions is the
 // first caller of the store port, Sandbox in RT-03 (#2250) and its
-// ContextServices implementation in RT-04 (#2251); the engine that calls
-// Sandbox arrives with EXE-01.
+// ContextServices implementation in RT-04 (#2251). EXE-01 (#2253), whose
+// core/execute calls Sandbox, added ExecutionQuery, RecordFailure,
+// ClearFailures, ExecutionByTrace, TrimExecutions and the batched
+// PruneExecutions.
 //
 // # Testing
 //
 // The package declares only ports, so it has no tests of its own.
 // adapters/sandbox tests its Compiler and its Sandbox pool. The
 // metadata store's Workers, WorkerState, WorkerSecrets, WorkerExecutions,
-// WorkerProperties and WorkerDefinitionRoundTrip contract subtests run the port on its in-memory, SQLite and PostgreSQL
+// WorkerExecutionQueries, WorkerBackoff, WorkerProperties and
+// WorkerDefinitionRoundTrip contract subtests run the port on its in-memory, SQLite and PostgreSQL
 // stores, and compile-time assertions in the in-memory and SQL stores'
 // tests show that both satisfy Store.
 package port

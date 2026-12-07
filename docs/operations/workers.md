@@ -9,8 +9,8 @@ tooling documents, and saving, reading, listing and deleting workers, all
 below; running workers (test, execute and rerun) and the execution history
 still answer 501. The `workers.*` limits are in the
 [configuration reference](configuration-reference.md#application-configuration-keys);
-the rest of the operator part (history and troubleshooting) arrives with the
-rest of P17.
+[How a worker runs](#how-a-worker-runs) covers the engine and the history; the
+rest of the operator part (troubleshooting) arrives with the rest of P17.
 
 ## Catalogue and tooling
 
@@ -126,6 +126,31 @@ in clear.
 
 Deleting a worker deletes its state, secrets, properties and execution
 records. Workers belong to no chain, so a delete never answers 409.
+
+## How a worker runs
+
+Every trigger runs a worker through one engine
+([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)); the triggers
+themselves (hooks, test, execute, rerun and the schedule) arrive with the rest of P17.
+
+- **Filters.** A worker whose `filterCriteria` do not select the artifact costs nothing.
+  Include and exclude patterns are Ant patterns: `**/*.jar` matches every jar, `*.jar`
+  only those at the root.
+- **One at a time.** An instance runs one execution of a worker at a time; another
+  waits within `workers.queue_timeout` and then fails with `WORKER_QUEUE_TIMEOUT`.
+- **Nesting.** A worker that triggers another through `platformHttp` nests one level;
+  past `workers.max_call_depth`, or for a worker already on the chain, the nested worker
+  is not run, the action proceeds and a WARN names the chain.
+- **Back-off.** Ten failures within ten minutes block a worker for 2 s, then 4 s, and
+  so on up to 1,024 s; a day after the last block it starts again from 2 s. Each block is
+  logged at WARN. While blocked, its events proceed without it. Test runs never count.
+- **History.** The execution history is off by default, as in 7.x. Set
+  `workers.history_enabled: true` (or `ARTIFACTWEAVE_WORKERS_HISTORY_ENABLED=true`) to
+  record every failed execution and every execution of a worker saved with `debug`.
+  Records keep the payload, result and console logs with every secret value replaced by
+  `***`, are cut to `workers.history_max_entry_size`, and are pruned after
+  `workers.history_max_age`, each worker keeping its `workers.history_max_entries`
+  newest. Console lines of a `debug` worker are also written to the server log at DEBUG.
 
 ## Authoring workers
 

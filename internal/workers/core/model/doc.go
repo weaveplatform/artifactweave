@@ -86,7 +86,10 @@
 // ScriptTarget and made Before cover the ALT_ actions; API-03 (#2249) made
 // the filter tri-state and added the schedule, properties, creator,
 // version and cron and timezone checks; RT-03 (#2250) added RunInput and
-// RunOutput. The rest of the behaviour that uses them arrives with P17.
+// RunOutput. EXE-01 (#2253) added the error codes (moved from
+// adapters/sandbox so the engine can name them), Decision and Outcome, the
+// back-off (Worker.Fail and ClearFailures), the execution record's fields
+// and RunInput.QueueDeadline, and made filter patterns Ant patterns.
 //
 // # Testing
 //
@@ -98,9 +101,14 @@
 //     parameter) and TestUnitCompileErrors.
 //   - cron_test.go: TestUnitWorkerFilterTriState, TestUnitValidateCron and
 //     TestUnitValidateTimezone.
+//   - backoff_test.go: TestUnitWorkerBackoff (ten failures in ten minutes,
+//     2^level seconds up to level 10, the daily reset),
+//     TestUnitDecisionAndOutcome and
+//     TestUnitModelErrorCodesCarryJFrogMessages.
 //
 // The metadata store's Workers, WorkerState, WorkerSecrets,
-// WorkerExecutions, WorkerProperties and WorkerDefinitionRoundTrip contract
+// WorkerExecutions, WorkerExecutionQueries, WorkerBackoff, WorkerProperties
+// and WorkerDefinitionRoundTrip contract
 // subtests store and read these values on its in-memory, SQLite and
 // PostgreSQL stores.
 package model

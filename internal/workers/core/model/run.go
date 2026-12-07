@@ -20,6 +20,10 @@ type RunInput struct {
 	Debug      bool
 	Properties map[string]string
 	State      map[string]string
+	// QueueDeadline, when set, ends the wait for a free helper before the
+	// sandbox's own queue timeout would: the engine's wait for the worker's
+	// single-flight slot has used part of that timeout already.
+	QueueDeadline time.Time
 }
 
 // RunOutput is one execution's outcome. A failed execution is a RunOutput
@@ -43,9 +47,10 @@ type RunOutput struct {
 	Ran    time.Duration
 }
 
-// LogEntry is one console call of an execution.
+// LogEntry is one console call of an execution. Its JSON form is what an
+// execution record's Logs holds, as a JSON array.
 type LogEntry struct {
-	Level   string
-	Message string
-	Time    time.Time
+	Level   string    `json:"level"`
+	Message string    `json:"message"`
+	Time    time.Time `json:"time"`
 }

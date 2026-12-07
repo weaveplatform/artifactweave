@@ -232,3 +232,7 @@ workers:
     queue_timeout: 30s
     host_recycle_after: 1000
     http_allow_list: []
+    history_enabled: false
+    history_max_age: 360h0m0s
+    history_max_entries: 100
+    history_max_entry_size: 130KiB
