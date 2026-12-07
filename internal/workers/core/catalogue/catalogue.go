@@ -163,6 +163,20 @@ func Canonical(name string) (string, bool) {
 	return name, true
 }
 
+// Spellings returns the names a worker of the canonical action name may be
+// stored under, sorted: name and the aliases that stand for it. A save
+// keeps an alias as sent (API-03), so a trigger lists each spelling.
+func Spellings(name string) []string {
+	out := []string{name}
+	for alias, target := range aliases {
+		if target == name {
+			out = append(out, alias)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // Lookup returns the action name names, through its alias when it is one.
 func Lookup(name string) (Action, bool) {
 	canonical, ok := Canonical(name)

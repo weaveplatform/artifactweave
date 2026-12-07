@@ -9,9 +9,10 @@
 //
 // # Inputs
 //
-// None yet. Planned: gate calls from artifacts and access before downloads,
-// uploads and token creation, and artifacts and access events for the AFTER_*
-// actions (target layout, lines 680-681).
+// Artifacts events for the AFTER_* actions: artifact.deployed and
+// artifact.cached so far (core/afteraction). Planned: gate calls from
+// artifacts and access before downloads, uploads and token creation, and
+// the other events (target layout, lines 680-681).
 //
 // # Outputs
 //
@@ -25,8 +26,9 @@
 //     platformHttp, axios, secrets): implemented as core/runctx (RT-04,
 //     #2251).
 //   - binding.go: which workers run for which repositories and filters.
-//   - gate.go and subscribe.go: BEFORE_* workers run synchronously, AFTER_*
-//     workers from events.
+//   - gate.go: BEFORE_* workers run synchronously.
+//   - AFTER_* workers from committed events and from Dispatch:
+//     implemented as core/afteraction (HOOK-02, #2257).
 //   - One execution with its payload, limits and result mapping, the
 //     execution record and its retention: implemented as core/execute and
 //     core/history (EXE-01, #2253). Execute, rerun, the test runs and the
@@ -51,5 +53,5 @@
 //
 // # Status
 //
-// Placeholder: implemented by P17.
+// Placeholder: implemented by P17. Its subpackages hold what is done.
 package core

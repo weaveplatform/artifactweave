@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -152,17 +153,24 @@ func (e *Engine) Wants(
 	ctx context.Context, action model.WorkerAction, repoKey string, class repo.Class, itemPath string,
 ) ([]model.Worker, error) {
 	want := canonical(action)
-	all, err := e.d.Store.Workers().List(ctx, port.WorkerFilter{EnabledOnly: true})
-	if err != nil {
-		return nil, fmt.Errorf("list workers of %s: %w", want, err)
-	}
 	var out []model.Worker
 	target := Target{RepoKey: repoKey, Class: class, Path: itemPath}
-	for _, w := range all {
-		if canonical(w.Action) == want && selects(w, &target) {
-			out = append(out, w)
+	// One indexed read per spelling (workers_action) rather than every
+	// enabled worker: an event trigger calls this for each committed
+	// create, so a deploy with no worker of the action costs one empty
+	// read, and no source is loaded for the workers of other actions.
+	for _, name := range catalogue.Spellings(want) {
+		listed, err := e.d.Store.Workers().List(ctx, port.WorkerFilter{Action: model.WorkerAction(name), EnabledOnly: true})
+		if err != nil {
+			return nil, fmt.Errorf("list workers of %s: %w", want, err)
+		}
+		for _, w := range listed {
+			if selects(w, &target) {
+				out = append(out, w)
+			}
 		}
 	}
+	slices.SortFunc(out, func(a, b model.Worker) int { return strings.Compare(a.Key, b.Key) })
 	return out, nil
 }
 

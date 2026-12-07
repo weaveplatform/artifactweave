@@ -253,6 +253,32 @@ yet supply. P27 owns that integration contract and producer; accepting their nam
 not complete support. P20 maps every advertised action to an owning producer and test.
 `GENERIC_EVENT` workers run from `POST /worker/api/v1/execute/{workerKey}` in the P17 design.
 
+**After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
+The workers module is the event bus's first production consumer: `workers.after-actions`
+subscribes to `artifact.deployed` and `artifact.cached`, and the later after-action topics
+join the same consumer. Inside the event's transaction its handler only reads (the
+repository's class through `artifacts/api`, the enabled workers of the action, an alias
+such as `AFTER_SAVE` included) and queues one self-contained `workers.run-after` work item
+per matching worker, keyed `<worker>/<delivery key>`, so a redelivery merges and two
+events never do ([0033](0033-persistent-work-queue.md)). No worker runs inside the
+creating transaction or the event's, and a crash between commit and run loses nothing:
+the event or the item is still there after a restart. Producers that are not events
+(downloads) queue the same item through `workers/api.Workers.Dispatch`. `AFTER_CREATE`
+fires for every created file, whether deployed, published, pushed or written by the
+server (a replication apply) **[I]**, and for a remote cache fill **[I]**: the action's
+filter offers `anyRemote`, which only cache writes could match. Folders and raw cache
+representations do not fire it **[I]**. The work handler runs outside any transaction and
+skips a worker that is gone, disabled, blocked or saved under another action since
+**[I]**. A script failure or a limit breach is recorded and counted, and the item
+completes: running a failing script again would only feed its back-off **[I]**. Only an
+infrastructure failure the engine marks retryable (a store failure,
+`WORKER_QUEUE_TIMEOUT`, the pool closing) goes back to the queue, which retries with its
+back-off and parks after its attempts. Runs are not ordered across items or workers
+**[I]**; one worker never runs twice at once. A worker that creates files from
+`AFTER_CREATE` triggers itself, and nothing prevents it **[I]**; the back-off and the
+single flight bound the damage. Setting a property emits `property.added`, so a worker
+that tags the created file does not.
+
 **Filters.** `filterCriteria.artifactFilterCriteria` (repository keys, include and exclude
 patterns, `anyLocal`, `anyRemote`, `anyFederated`) is evaluated before a runtime is
 created, so a worker that does not match costs nothing. Include and exclude patterns are
