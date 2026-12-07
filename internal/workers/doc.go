@@ -12,8 +12,9 @@
 // properties, state, secrets and executions), the Compiler every save runs
 // (sandbox.NewTranspiler with workers.source_limit), the access module's
 // Authorizer and Projects, the workers.* limits (config.WorkerLimits; the
-// defaults when zero) and a logger. New refuses a nil store or compiler and
-// does no I/O. Planned: the artifacts/api Items and the event bus (target
+// defaults when zero), the Sandbox that runs programs (app passes the
+// adapters/sandbox worker-host pool built from the limits) and a logger.
+// New refuses a nil store or compiler and does no I/O. Planned: the artifacts/api Items and the event bus (target
 // layout, line 672).
 //
 // # Outputs
@@ -23,8 +24,9 @@
 //     (workershttp.WorkersAPI): the probes, the action catalogue, the
 //     scaffold tsconfig, the options document and the seven worker
 //     operations, which core/definitions serves.
-//   - Ready: whether the module can serve, which the readiness probe
-//     answers.
+//   - Ready: whether the module can serve (its store answers and its
+//     sandbox is neither closing nor failing to start helpers), which the
+//     readiness probe answers.
 //   - Limits: the limits the module runs workers with.
 //
 // Planned: the module's gates, which app registers on artifacts and access
@@ -53,6 +55,7 @@
 // P17: the module is assembled and serves the probes, the action catalogue,
 // the scaffold tsconfig and the options document (API-02, #2247); the
 // transpiler is RT-01's (#2246); saving, reading, listing and deleting
-// workers, compiled on save, is API-03's (#2249). Execution and the hooks
-// arrive with the later P17 tickets.
+// workers, compiled on save, is API-03's (#2249); the worker-host pool that
+// Deps.Sandbox carries and Ready checks is RT-03's (#2250). Execution and the
+// hooks arrive with the later P17 tickets.
 package workers

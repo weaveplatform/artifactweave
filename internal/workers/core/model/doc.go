@@ -33,6 +33,8 @@
 //     and their sentinel ErrInvalidWorker.
 //   - Program, the compiled worker a port.Compiler returns; CompileError,
 //     CompileErrors and their sentinel ErrCompile.
+//   - RunInput, RunOutput and LogEntry, an execution as port.Sandbox takes
+//     and returns it.
 //
 // # Invariants
 //
@@ -83,8 +85,8 @@
 // count characters and take the configured limit; API-02 (#2247) added
 // ScriptTarget and made Before cover the ALT_ actions; API-03 (#2249) made
 // the filter tri-state and added the schedule, properties, creator,
-// version and cron and timezone checks. The rest of the behaviour that uses
-// them arrives with P17.
+// version and cron and timezone checks; RT-03 (#2250) added RunInput and
+// RunOutput. The rest of the behaviour that uses them arrives with P17.
 //
 // # Testing
 //

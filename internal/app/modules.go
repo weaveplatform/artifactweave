@@ -30,6 +30,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/retention"
 	"github.com/weaveplatform/artifactweave/internal/workers"
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
+	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 )
 
 // modules are the modules app builds, which the runtime holds for serve and
@@ -44,6 +45,32 @@ type modules struct {
 	events        *events.Bus
 	notifications *notifications.Module
 	workers       *workers.Module
+	// sandbox is the workers module's worker-host pool, which starts no
+	// helper until workers are in use; closeSandbox stops it.
+	sandbox *sandbox.Pool
+}
+
+// closeSandbox kills and reaps every worker-host helper, after letting
+// in-flight executions finish until ctx ends. A runtime that failed before
+// its modules were built has no pool.
+func (m modules) closeSandbox(ctx context.Context) error {
+	if m.sandbox == nil {
+		return nil
+	}
+	if err := m.sandbox.Close(ctx); err != nil {
+		return fmt.Errorf("workers sandbox: %w", err)
+	}
+	return nil
+}
+
+// poolOptions maps the workers.* limits onto the worker-host pool's
+// options.
+func poolOptions(l workersapi.Limits, log *slog.Logger) sandbox.PoolOptions {
+	return sandbox.PoolOptions{
+		Hosts: l.Hosts, QueueTimeout: l.QueueTimeout, Timeout: l.Timeout, CallTimeout: l.CallTimeout,
+		MemoryLimit: l.MemoryLimit, CPULimit: l.CPULimit, PayloadLimit: l.PayloadLimit,
+		RecycleAfter: l.HostRecycleAfter, Log: log,
+	}
 }
 
 // moduleStore is the metadata store the modules are built over: the store
@@ -201,16 +228,20 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}
 	limits := cfg.WorkerLimits()
+	workersLog := d.logging.Logger("artifactweave.workers")
+	// NewPool does no I/O and starts no helper, so building it here keeps
+	// buildModules free of I/O.
+	pool := sandbox.NewPool(poolOptions(limits, workersLog))
 	wrk, err := workers.New(workers.Deps{
 		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
-		Projects: accessAPI.Projects, Limits: limits, Log: d.logging.Logger("artifactweave.workers"),
+		Projects: accessAPI.Projects, Limits: limits, Sandbox: pool, Log: workersLog,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
 	}
 	return modules{
 		access: acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
-		events: d.events, notifications: notify, workers: wrk,
+		events: d.events, notifications: notify, workers: wrk, sandbox: pool,
 	}, nil
 }
 

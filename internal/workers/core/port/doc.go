@@ -1,6 +1,6 @@
 // Package port declares the workers module's ports: the worker store and
-// Store, the part of the metadata store the module uses, and Compiler, which
-// turns a worker's TypeScript into a program.
+// Store, the part of the metadata store the module uses, Compiler, which
+// turns a worker's TypeScript into a program, and Sandbox, which runs it.
 //
 // # Role
 //
@@ -9,9 +9,9 @@
 // adapters/inmem over a shared memtx.Store, both held to the contract in
 // adapters/storetest. The ports take and return the module's core/model
 // values and kernel.Page, and join the unit of work of platform/tx. The
-// target layout also puts the runtime's Sandbox port here, which arrives with
-// P17. adapters/sandbox implements Compiler with esbuild, so core never
-// imports it (decision 0044).
+// adapters/sandbox implements Compiler with esbuild and Sandbox with a pool
+// of worker-host processes, so core never imports esbuild or os/exec
+// (decision 0044).
 //
 // # Inputs
 //
@@ -20,6 +20,8 @@
 //     listing.
 //   - The context of the caller's transaction, which every store call joins.
 //   - For Compiler, a worker's plain TypeScript source.
+//   - For Sandbox.Run, a compiled program, a model.RunInput and the
+//     ContextServices that answer the script's context calls.
 //
 // # Outputs
 //
@@ -32,6 +34,9 @@
 //   - Store: tx.Runner and Workers.
 //   - Compiler: Compile, which returns a model.Program or an error carrying
 //     model.CompileErrors.
+//   - Sandbox: Run, which returns a model.RunOutput (a failed execution as
+//     its error code and message, never a Go error), SetActive and Ready.
+//     ContextServices, with Call, is what RT-04 implements.
 //
 // # Invariants
 //
@@ -45,6 +50,8 @@
 //     does, with model.ValidateWorkerState.
 //   - A Compiler refuses on save every source it cannot compile; the same
 //     source always yields the same model.Program.
+//   - A Sandbox's Go error means it could not answer at all, such as the
+//     caller's context ending; every execution outcome is a RunOutput.
 //
 // # References
 //
@@ -65,7 +72,8 @@
 //     (https://github.com/weaveplatform/artifactweave/issues/939).
 //   - https://github.com/weaveplatform/artifactweave/issues/1053
 //   - https://github.com/weaveplatform/artifactweave/issues/2246 (RT-01,
-//     Compiler).
+//     Compiler) and https://github.com/weaveplatform/artifactweave/issues/2250
+//     (RT-03, Sandbox).
 //
 // # Status
 //
@@ -73,12 +81,13 @@
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
 // declared. Compiler added in P17 (RT-01), WorkerFilter.Limit in API-02
 // (#2247), the properties in API-03 (#2249), whose core/definitions is the
-// first caller of the store port; the runtime arrives with the rest of P17.
+// first caller of the store port, and Sandbox and ContextServices in RT-03
+// (#2250); the engine that calls Sandbox arrives with EXE-01.
 //
 // # Testing
 //
 // The package declares only ports, so it has no tests of its own.
-// adapters/sandbox tests its Compiler. The
+// adapters/sandbox tests its Compiler and its Sandbox pool. The
 // metadata store's Workers, WorkerState, WorkerSecrets, WorkerExecutions,
 // WorkerProperties and WorkerDefinitionRoundTrip contract subtests run the port on its in-memory, SQLite and PostgreSQL
 // stores, and compile-time assertions in the in-memory and SQL stores'
