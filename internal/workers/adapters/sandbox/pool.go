@@ -608,7 +608,9 @@ func (p *Pool) converse(ctx context.Context, h *helperProc, prog model.Program, 
 			CallTimeout: p.opts.CallTimeout, Deadline: deadline,
 			MemoryLimit: p.opts.MemoryLimit, CPULimit: p.opts.CPULimit,
 		},
-		Context: RunContext{Action: in.Action, Debug: in.Debug, Properties: in.Properties, State: in.State},
+		Context: RunContext{
+			BaseURL: in.BaseURL, Action: in.Action, Debug: in.Debug, Properties: in.Properties, State: in.State,
+		},
 	}
 	callCtx, cancelCalls := context.WithDeadline(ctx, deadline)
 	defer cancelCalls()

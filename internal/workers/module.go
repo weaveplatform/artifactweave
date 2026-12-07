@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"reflect"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -12,6 +13,7 @@ import (
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
 )
 
 // Store is the workers metadata: definitions, state, secrets and executions.
@@ -35,8 +37,18 @@ type Deps struct {
 	// refuses every project worker.
 	Projects accessapi.Projects
 	// Limits are the workers.* settings (config.WorkerLimits);
-	// workersapi.DefaultLimits when zero.
+	// workersapi.DefaultLimits when zero. Their HTTPAllowList is the hosts
+	// a worker's axios client may reach.
 	Limits workersapi.Limits
+	// Tokens issues and revokes each execution's platformToken; nil leaves
+	// workers without one.
+	Tokens accessapi.Tokens
+	// Identity tells whether a worker's creator may still act, before a
+	// platformToken is issued for them; nil leaves workers without one.
+	Identity accessapi.Identity
+	// BaseURL is base_url: context.baseUrl, and the origin platformHttp
+	// reaches and axios never does.
+	BaseURL string
 	// Sandbox runs worker programs: internal/app passes the worker-host
 	// pool built from Limits, and closes it at shutdown. Nil until a
 	// caller needs one; Ready then checks only the store.
@@ -54,6 +66,7 @@ var (
 type Module struct {
 	deps        Deps
 	definitions *definitions.Service
+	contexts    *runctx.Runtime
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -71,8 +84,28 @@ func New(d Deps) (*Module, error) {
 		d.Limits = workersapi.DefaultLimits()
 	}
 	defs := definitions.New(definitions.Deps{Store: d.Store, Compiler: d.Compiler, Projects: d.Projects})
-	return &Module{deps: d, definitions: defs}, nil
+	contexts, err := runctx.New(runctx.Deps{
+		Tokens: d.Tokens, Identity: d.Identity, Store: d.Store, BaseURL: d.BaseURL,
+		AllowList: d.Limits.HTTPAllowList, Log: d.Log,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("workers: %w", err)
+	}
+	return &Module{deps: d, definitions: defs, contexts: contexts}, nil
 }
+
+// SetPlatformHandler binds the router a worker's platformHttp calls
+// in-process. app builds the router after the modules, so it binds it
+// before the server listens.
+func (m *Module) SetPlatformHandler(h http.Handler) { m.contexts.SetPlatformHandler(h) }
+
+// Contexts returns the runtime that builds each execution's context
+// services (runctx.Runtime.Services), for the execution engine (EXE-01).
+func (m *Module) Contexts() *runctx.Runtime { return m.contexts }
+
+// Close stops the workers' fire-and-forget requests and closes their
+// outbound clients.
+func (m *Module) Close() { m.contexts.Close() }
 
 // API returns the module's published contracts.
 func (m *Module) API() workersapi.API { return workersapi.API{} }

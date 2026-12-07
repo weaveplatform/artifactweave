@@ -64,6 +64,12 @@ type conn struct {
 	readErr error
 	// manual passes echo Calls to the test instead of answering them.
 	manual atomic.Bool
+	// services answers the Calls of the context members (token, platform,
+	// axios, secrets) when set; nil passes them to the test.
+	services atomic.Pointer[func(*sandbox.Call) *sandbox.Reply]
+	// runContext, when set, is every Run's context, with its action and
+	// debug flag.
+	runContext *sandbox.RunContext
 	// wait returns the helper's exit code once it has ended.
 	wait   func() int
 	stderr func() string
@@ -99,6 +105,15 @@ func (c *conn) read(r io.Reader) {
 				return
 			}
 			continue
+		}
+		if call, ok := m.(*sandbox.Call); ok && call.Service != "echo" {
+			if serve := c.services.Load(); serve != nil {
+				if err := c.write((*serve)(call)); err != nil {
+					c.readErr = err
+					return
+				}
+				continue
+			}
 		}
 		c.frames <- m
 	}
@@ -169,6 +184,10 @@ func (c *conn) execute(p model.Program, data string, lim sandbox.Limits, debug b
 		Hash:        p.Hash,
 		Limits:      lim,
 		Context:     sandbox.RunContext{Action: "GENERIC_EVENT", Debug: debug},
+	}
+	if c.runContext != nil {
+		run.Context = *c.runContext
+		run.Context.Action, run.Context.Debug = "GENERIC_EVENT", debug
 	}
 	if data != "" {
 		run.Data = json.RawMessage(data)

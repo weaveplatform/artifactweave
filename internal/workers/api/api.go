@@ -38,8 +38,11 @@ type Limits struct {
 	// HostRecycleAfter is how many executions a helper runs before it is
 	// replaced.
 	HostRecycleAfter int
-	// HTTPAllowList holds the host or host:port entries a worker's axios
-	// client may reach; empty reaches none.
+	// HTTPAllowList holds the entries a worker's axios client may reach:
+	// host, host:port, *.domain (its subdomains) and exact origins
+	// (scheme://host[:port], which may resolve to private addresses).
+	// Empty reaches none; loopback, link-local, metadata and this instance
+	// are refused whatever it holds.
 	HTTPAllowList []string
 }
 

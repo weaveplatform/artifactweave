@@ -12,7 +12,10 @@ type RunInput struct {
 	ExecutionID string
 	// Data is the JSON the worker's default export receives; the sandbox
 	// refuses it over the payload limit before any helper is used.
-	Data       json.RawMessage
+	Data json.RawMessage
+	// BaseURL is context.baseUrl: runctx.Runtime.BaseURL, the base_url the
+	// execution's ContextServices calls platformHttp against.
+	BaseURL    string
 	Action     string
 	Debug      bool
 	Properties map[string]string

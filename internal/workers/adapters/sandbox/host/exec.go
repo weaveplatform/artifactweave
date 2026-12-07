@@ -67,8 +67,10 @@ type execution struct {
 
 	logs logBook
 	// staged is the worker state the script leaves, returned as
-	// Result.StagedState; RT-04's state member fills it.
+	// Result.StagedState: the Run's state, changed by context.state.
 	staged map[string]string
+	// token is the platformToken once the server issued it.
+	token goja.Value
 
 	// pending counts the counted host operations the script started that
 	// have not settled; non-zero when its promise settles is a floating

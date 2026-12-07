@@ -36,7 +36,8 @@
 //     model.CompileErrors.
 //   - Sandbox: Run, which returns a model.RunOutput (a failed execution as
 //     its error code and message, never a Go error), SetActive and Ready.
-//     ContextServices, with Call, is what RT-04 implements.
+//   - ContextServices: Call, which answers one context call of a worker
+//     execution (core/runctx implements it).
 //
 // # Invariants
 //
@@ -81,8 +82,9 @@
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
 // declared. Compiler added in P17 (RT-01), WorkerFilter.Limit in API-02
 // (#2247), the properties in API-03 (#2249), whose core/definitions is the
-// first caller of the store port, and Sandbox and ContextServices in RT-03
-// (#2250); the engine that calls Sandbox arrives with EXE-01.
+// first caller of the store port, Sandbox in RT-03 (#2250) and its
+// ContextServices implementation in RT-04 (#2251); the engine that calls
+// Sandbox arrives with EXE-01.
 //
 // # Testing
 //

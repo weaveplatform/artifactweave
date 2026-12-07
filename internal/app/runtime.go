@@ -436,7 +436,8 @@ func formatSettings(cfg config.Config, keys *crypt.Keyring) ecosystem.Settings {
 // commits still running after their quorum (so they are recorded rather
 // than left pending for the repair worker), closes the worker-host pool
 // (in-flight executions get until ctx ends, then every helper is killed and
-// reaped) and closes the store. It is called once, after the HTTP server
+// reaped), stops the workers' fire-and-forget requests and outbound
+// clients, and closes the store. It is called once, after the HTTP server
 // over the runtime has drained; the error joins the mirrors', the pool's
 // and the store's.
 func (rt *Runtime) Close(ctx context.Context) error {
@@ -452,6 +453,11 @@ func (rt *Runtime) Close(ctx context.Context) error {
 	// After the HTTP server and the loops, which start executions, and
 	// before the store: no worker-host helper outlives the server.
 	errs = append(errs, rt.modules.closeSandbox(ctx))
+	// After the pool: its draining executions may still call their context
+	// (Runtime.Close requires that executions have ended).
+	if rt.modules.workers != nil {
+		rt.modules.workers.Close()
+	}
 	if err := errors.Join(append(errs, rt.closeStore())...); err != nil {
 		return fmt.Errorf("close: %w", err)
 	}

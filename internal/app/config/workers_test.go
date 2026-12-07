@@ -72,7 +72,8 @@ func TestUnitWorkersPrecedence(t *testing.T) {
 
 // TestUnitWorkersRefusals: an unknown workers key, a zero or negative
 // limit, a memory limit below 8MiB, an unparseable value and an allow-list
-// entry that is not host or host:port are refused at load, naming the key.
+// entry that is not host, host:port, *.domain or an origin are refused at
+// load, naming the key.
 func TestUnitWorkersRefusals(t *testing.T) {
 	if _, err := Load(LoadOptions{Flags: map[string]string{"workers.max_depth": "5"}}); !errors.Is(err, ErrUnknownKey) {
 		t.Errorf("unknown flag key: %v", err)
@@ -108,7 +109,9 @@ func TestUnitWorkersRefusals(t *testing.T) {
 		}
 	}
 	for _, entry := range []string{
-		"https://api.example.com", "api.example.com/path", "user@api.example.com", "*.example.com",
+		"api.example.com/path", "user@api.example.com", "*.*.example.com", "a.*.example.com", "*example.com",
+		"*.192.0.2.1", "ftp://api.example.com", "https://api.example.com/path", "https://u@api.example.com",
+		"https://api.example.com?q", "https://api.example.com:0", "https://*.example.com", "https://",
 		"api.example.com:0", "api.example.com:70000", "api.example.com:http", "-bad.example.com",
 		"bad-.example.com", "a..example.com", ":443", strings.Repeat("a", 64) + ".example.com",
 		strings.Repeat("a.", 127) + "aa",
@@ -118,9 +121,10 @@ func TestUnitWorkersRefusals(t *testing.T) {
 			t.Errorf("allow-list entry %q: %v", entry, err)
 		}
 	}
-	good := "api.example.com,hooks.example.com:8443,192.0.2.7,[2001:db8::1]:443,2001:db8::2,localhost"
+	good := "api.example.com,hooks.example.com:8443,192.0.2.7,[2001:db8::1]:443,2001:db8::2,localhost," +
+		"*.example.com,*.example.org:8443,https://svc.internal:8443,http://10.0.0.5,https://[2001:db8::3]/"
 	cfg, err := Load(LoadOptions{Flags: map[string]string{"workers.http_allow_list": good}})
-	if err != nil || len(cfg.Workers.HTTPAllowList) != 6 {
+	if err != nil || len(cfg.Workers.HTTPAllowList) != 11 {
 		t.Fatalf("valid entries: %v %v", cfg.Workers.HTTPAllowList, err)
 	}
 }
