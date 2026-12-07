@@ -1,0 +1,189 @@
+package host
+
+import (
+	"encoding/json"
+	"errors"
+	"math"
+	"time"
+
+	"github.com/dop251/goja"
+
+	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
+)
+
+// newContext builds the script's context object: wait and
+// getRemainingExecutionTime, then each member in the helper's options.
+// RT-04 adds the other members on the plumbing below.
+func (x *execution) newContext() (*goja.Object, error) {
+	c := x.vm.NewObject()
+	if err := c.Set("wait", x.wait); err != nil {
+		return nil, err //nolint:wrapcheck // goja's text is the script error
+	}
+	if err := c.Set("getRemainingExecutionTime", x.remainingTime); err != nil {
+		return nil, err //nolint:wrapcheck // goja's text is the script error
+	}
+	for _, m := range x.h.opts.members {
+		if err := m(x, c); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+}
+
+// wait returns a promise that resolves after the given milliseconds, or at
+// the deadline when that comes first; the deadline then fails the
+// execution. It is the only timer a worker has.
+func (x *execution) wait(call goja.FunctionCall) goja.Value {
+	ms := min(max(call.Argument(0).ToInteger(), 0), math.MaxInt64/int64(time.Millisecond))
+	d := time.Duration(ms) * time.Millisecond
+	if !x.deadline.IsZero() {
+		d = min(d, max(time.Until(x.deadline), 0))
+	}
+	p, settle := x.promise(true)
+	x.timers = append(x.timers, time.AfterFunc(d, func() {
+		settle(func() (goja.Value, error) { return goja.Undefined(), nil })
+	}))
+	return x.vm.ToValue(p)
+}
+
+// remainingTime is getRemainingExecutionTime: whole milliseconds to the
+// deadline, never negative; Infinity for a Run without one.
+func (x *execution) remainingTime(goja.FunctionCall) goja.Value {
+	if x.deadline.IsZero() {
+		return x.vm.ToValue(math.Inf(1))
+	}
+	return x.vm.ToValue(max(time.Until(x.deadline), 0).Milliseconds())
+}
+
+// promise returns a new promise and the function that settles it. settle
+// may be called once, from any goroutine: it queues a job that runs produce
+// on the loop and resolves the promise with its value, or rejects it with an
+// Error carrying produce's error text. A counted promise is a host operation
+// the script must await before its own promise settles, or the execution
+// fails with WORKER_FLOATING_PROMISE; RT-04's *AndForget calls are not
+// counted.
+func (x *execution) promise(counted bool) (*goja.Promise, func(produce func() (goja.Value, error))) {
+	p, resolve, reject := x.vm.NewPromise()
+	if counted {
+		x.pending++
+	}
+	settle := func(produce func() (goja.Value, error)) {
+		x.post(func() error {
+			if counted {
+				x.pending--
+			}
+			v, err := produce()
+			if err != nil {
+				e, nerr := x.vm.New(x.errorCtor, x.vm.ToValue(err.Error()))
+				if nerr != nil {
+					return nerr //nolint:wrapcheck // classified by failure
+				}
+				return reject(e)
+			}
+			return resolve(v)
+		})
+	}
+	return p, settle
+}
+
+// callAsync sends a Call frame for service.method with args and returns a
+// promise its Reply settles: with the reply's value parsed from JSON, or
+// rejected with an Error carrying the reply's error. Arguments JSON cannot
+// represent throw, as JSON.stringify would.
+func (x *execution) callAsync(service, method string, args []goja.Value, counted bool) goja.Value {
+	id, err := x.sendCall(service, method, args)
+	if err != nil {
+		x.throw(err)
+	}
+	p, settle := x.promise(counted)
+	x.calls[id] = func(r *sandbox.Reply) {
+		settle(func() (goja.Value, error) { return x.fromReply(r) })
+	}
+	return x.vm.ToValue(p)
+}
+
+// callSync sends a Call frame and holds the loop until its Reply, for a
+// synchronous member such as a property getter. The wait counts toward the
+// running call's timeout and the deadline: when either passes, it returns
+// and the pending interrupt stops the script. Replies to asynchronous calls
+// that arrive meanwhile are queued for the loop. It throws the reply's error
+// into the script.
+func (x *execution) callSync(service, method string, args []goja.Value) goja.Value {
+	id, err := x.sendCall(service, method, args)
+	if err != nil {
+		x.throw(err)
+	}
+	for {
+		select {
+		case f := <-x.h.frames:
+			r := x.dispatch(f, id)
+			if r == nil {
+				continue
+			}
+			v, err := x.fromReply(r)
+			if err != nil {
+				x.throw(err)
+			}
+			return v
+		case <-x.wake:
+			return goja.Undefined()
+		}
+	}
+}
+
+// sendCall writes a Call frame with args as a JSON array and returns its
+// call ID.
+func (x *execution) sendCall(service, method string, args []goja.Value) (uint64, error) {
+	items := make([]any, len(args))
+	for i, a := range args {
+		items[i] = a
+	}
+	s, err := x.stringify(goja.Undefined(), x.vm.NewArray(items...))
+	if err != nil {
+		return 0, err //nolint:wrapcheck // goja's text is the script's error
+	}
+	x.nextCall++
+	id := x.nextCall
+	err = x.h.out.write(sandbox.Call{
+		ExecutionID: x.run.ExecutionID,
+		CallID:      id,
+		Service:     service,
+		Method:      method,
+		Args:        json.RawMessage(s.String()),
+	})
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
+}
+
+// fromReply returns a Reply's value parsed from JSON, or its error.
+func (x *execution) fromReply(r *sandbox.Reply) (goja.Value, error) {
+	if r.Error != "" {
+		return nil, errors.New(r.Error) //nolint:err113 // the server's text for the script
+	}
+	if len(r.Value) == 0 {
+		return goja.Undefined(), nil
+	}
+	return x.parse(goja.Undefined(), x.vm.ToValue(string(r.Value))) //nolint:wrapcheck // the script's error
+}
+
+// throw raises err in the script from a host function: a JavaScript
+// exception or an uncatchable goja error as it is, any other error as an
+// Error with its text.
+func (x *execution) throw(err error) {
+	var exc *goja.Exception
+	if errors.As(err, &exc) {
+		panic(exc.Value())
+	}
+	var interrupted *goja.InterruptedError
+	var overflow *goja.StackOverflowError
+	if errors.As(err, &interrupted) || errors.As(err, &overflow) {
+		panic(err)
+	}
+	e, nerr := x.vm.New(x.errorCtor, x.vm.ToValue(err.Error()))
+	if nerr != nil {
+		panic(nerr)
+	}
+	panic(e)
+}

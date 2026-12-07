@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/platform/buildinfo"
+	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox/host"
 )
 
 // flagKeys maps flags to the dotted config keys they override.
@@ -68,6 +69,7 @@ func newRoot() *cobra.Command {
 		mailCmd(load),
 		keysCmd(load),
 		versionCmd(),
+		workerHostCmd(),
 	)
 	return root
 }
@@ -235,6 +237,24 @@ func versionCmd() *cobra.Command {
 				fmt.Fprint(cmd.OutOrStdout(), ")")
 			}
 			fmt.Fprintln(cmd.OutOrStdout())
+		},
+	}
+}
+
+// workerHostCmd is the helper process the workers pool starts: it runs
+// worker programs over its standard input and output and reads no
+// configuration, so a helper holds no secrets (decision 0026, Execution
+// hosts). Hidden because only the server starts it.
+func workerHostCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:    "worker-host",
+		Short:  "Run worker programs for the server (started by the server)",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		Run: func(cmd *cobra.Command, _ []string) {
+			if code := host.Main(cmd.Context(), os.Stdin, os.Stdout); code != 0 {
+				os.Exit(code)
+			}
 		},
 	}
 }

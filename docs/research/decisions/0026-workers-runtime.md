@@ -7,7 +7,11 @@ Status: Proposed
 Implementation status (2026-10-21): **planned P17**. The decision below describes
 intended behavior; generated API stubs and storage models do not implement it.
 On 2026-12-06 RT-01 implemented the compiler that Compilation describes
-(`internal/workers/adapters/sandbox`); the API does not call it yet.
+(`internal/workers/adapters/sandbox`); since API-03
+([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)) the API compiles
+on save. RT-02 ([#2248](https://github.com/weaveplatform/artifactweave/issues/2248))
+implemented the `worker-host` helpers, their frame protocol and the limits that
+Execution hosts and Limits describe; the server does not start them until RT-03.
 On 2026-12-07 API-02 ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247))
 assembled the workers module, served the probes, the catalogue, `scaffold/tsconfig` and
 the options document, and accepted the `workers.*` limits. It amended the call depth
@@ -73,11 +77,23 @@ record. No filesystem, no timers other than `wait`, no Node modules.
 **Execution hosts.** Workers do not run inside the registry process. A small pool of
 helper processes, the same `artifactweave` binary started with a hidden `worker-host`
 subcommand, each runs one execution at a time in a fresh goja runtime and talks to the
-server over a pipe with length-prefixed JSON frames. One execution per helper is what
-makes a memory cap enforceable with goja: the helper's heap growth during a run is that
-run's allocation, so it can be measured exactly. A crash, a kill or a leak in a script
-costs one helper, never the server. Helpers are started when the first worker is enabled,
-replaced when they exit and recycled after a fixed number of executions to shed any slow
+server over a pipe with length-prefixed JSON frames. Each frame is a 4-byte big-endian
+length and a JSON object with a `type`, at most 8 MiB: the server sends `load` (a compiled
+program, which the helper caches by hash), `run` (one execution with its limits and
+context), `reply` (the answer to a context call) and `shutdown`; the helper sends `ready`,
+`need_program`, `call`, `breach` (a limit interrupted the script) and `result`
+(`internal/workers/adapters/sandbox/protocol.go`). A helper reads no configuration: each
+`run` carries its limits, so a helper holds no master key or database credentials. One
+execution per helper is what makes a memory cap enforceable with goja: the helper's heap
+growth during a run is that run's allocation, so it can be measured exactly. A crash, a
+kill or a leak in a script costs one helper, never the server. A helper that reads a frame
+it cannot accept exits with code 3, which the server treats as `WORKER_KILLED`, and one
+whose script's live heap reaches twice the memory cap exits with code 4, treated as
+`WORKER_MEMORY_LIMIT`. The JavaScript call stack is bounded at 1,000 frames (goja
+`SetMaxCallStackSize`); a deeper script fails with `WORKER_SCRIPT_ERROR` and the message
+"Maximum call stack size exceeded", V8's text, because goja's own error has none **[I]**
+(RT-02, [#2248](https://github.com/weaveplatform/artifactweave/issues/2248)). Helpers are
+started when the first worker is enabled, replaced when they exit and recycled after a fixed number of executions to shed any slow
 leak.
 
 **Limits and defaults.** The defaults follow JFrog's documented Workers defaults so
@@ -86,9 +102,9 @@ in the application configuration.
 
 | Limit | Default | Enforcement |
 |---|---|---|
-| Memory per execution | 64 MiB | A watchdog in the helper samples heap in use (`runtime/metrics`) every 10 ms against the baseline taken before the run and calls goja's `Interrupt` when growth exceeds the cap. The helper sets `debug.SetMemoryLimit` to its baseline plus twice the cap so the collector works hard before the ceiling. If heap reaches baseline plus twice the cap, or the interrupt has not landed within 100 ms, the server kills the helper and starts a new one. The execution fails with a memory-limit error either way |
-| CPU time per execution | 1 s | Process CPU time of the helper (`getrusage` on Unix, `GetProcessTimes` on Windows), sampled by the same watchdog; exact because the helper runs nothing else |
-| Wall-clock call time | 5 s per call | goja `Interrupt` from a timer; `context.getRemainingExecutionTime()` reports what is left |
+| Memory per execution | 64 MiB | A watchdog in the helper samples heap held by objects (`runtime/metrics`) every 10 ms against the live heap measured after a collection before the run. Heap over the cap may be garbage, so the watchdog collects and rereads live heap, and only live growth over the cap in two consecutive collections calls goja's `Interrupt` and sends a `breach`: garbage a script drops is not counted. A final check when the script stops catches what it retained between two samples. The helper sets `debug.SetMemoryLimit` to the memory it holds plus twice the cap so the collector works hard before the ceiling. If live heap reaches baseline plus twice the cap (the interrupt did not land, for example inside one native call), the helper exits with code 4 and no result; if the interrupt has not landed within 100 ms of the `breach`, the server kills the helper. Either way a new helper starts and the execution fails with a memory-limit error |
+| CPU time per execution | 1 s | Process CPU time of the helper (`getrusage` on Unix, `GetProcessTimes` on Windows), sampled by the same watchdog and checked again when the script stops; exact because the helper runs nothing else, and it includes the garbage collection the script causes |
+| Wall-clock call time | 5 s per call | goja `Interrupt` from a timer on each contiguous run of JavaScript: the call into the default export and each continuation after an await. JFrog defines `callTimeMillis` only as call time, so this reading is **[I]**; `context.getRemainingExecutionTime()` reports what is left of the execution time |
 | Execution time | 20 s overall | the ceiling for a whole execution including awaited platform calls |
 | Call depth | 5 | worker executions nested in one chain, a worker that runs another counting one level; a deeper one is not run. The default is 7.x's `maxCallDepth`; applying it to nested executions is **[I]** ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)). It does not bound the JavaScript call stack, which the runtime bounds itself |
 | Payload in and out | 100 KiB | checked before the payload is sent to the helper and on the result |
