@@ -171,7 +171,9 @@ type Result struct {
 	// collection included.
 	CPU time.Duration `json:"cpu"`
 	// PeakHeap is the largest growth of live heap above the execution's
-	// baseline the helper observed, in bytes.
+	// baseline that a collection in the helper measured, in bytes: the
+	// watchdog's collections once heap passes the cap, and the one when the
+	// script stops.
 	PeakHeap int64 `json:"peak_heap"`
 	// StagedState is the worker state as the script left it; EXE-01 saves it
 	// only when the execution succeeds.

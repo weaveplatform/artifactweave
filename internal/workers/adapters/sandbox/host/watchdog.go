@@ -45,9 +45,11 @@ type watchdog struct {
 	baseHeap  int64
 	baseCPU   time.Duration
 	prevLimit int64
-	peak      int64 // only the watchdog's goroutine writes it until stop
-	done      chan struct{}
-	wg        sync.WaitGroup
+	// peak is the largest growth a collection confirmed; only the
+	// watchdog's goroutine writes it until stop.
+	peak int64
+	done chan struct{}
+	wg   sync.WaitGroup
 }
 
 // startWatchdog takes the execution's baselines after a collection, so the
@@ -95,13 +97,21 @@ func (w *watchdog) sample() {
 	if lim := w.limits.CPULimit; lim > 0 && processCPU()-w.baseCPU > lim {
 		w.x.breach(sandbox.BreachCPU)
 	}
-	w.observe(read(metricLive))
 	limit := w.limits.MemoryLimit
 	if limit <= 0 || read(metricObjects)-w.baseHeap <= limit {
 		return
 	}
-	runtime.GC()
-	growth := w.observe(read(metricLive))
+	growth := w.collect()
+	if growth > limit {
+		// The collector marks what the script allocates while it marks
+		// as live, so a script churning garbage fast enough can push one
+		// reading over the cap (ubuntu-latest under the race detector
+		// reported 69 MiB for 1 MiB chunks the script dropped at once).
+		// Retained memory is over the cap in a second collection too;
+		// churn has to be caught mid-mark twice.
+		growth = min(growth, w.collect())
+	}
+	w.peak = max(w.peak, growth)
 	if growth >= 2*limit {
 		w.hardExit(growth)
 	}
@@ -110,11 +120,11 @@ func (w *watchdog) sample() {
 	}
 }
 
-// observe records live heap's growth over the baseline and returns it.
-func (w *watchdog) observe(live int64) int64 {
-	growth := live - w.baseHeap
-	w.peak = max(w.peak, growth)
-	return growth
+// collect runs a collection and returns live heap's growth over the
+// baseline.
+func (w *watchdog) collect() int64 {
+	runtime.GC()
+	return read(metricLive) - w.baseHeap
 }
 
 // hardExit ends the helper with sandbox.ExitMemory and no Result; RT-03
@@ -135,8 +145,10 @@ func (w *watchdog) stop() usage {
 	close(w.done)
 	w.wg.Wait()
 	cpu := processCPU() - w.baseCPU
-	runtime.GC()
-	growth := w.observe(read(metricLive))
+	// The script has stopped, so nothing is allocated while this collection
+	// marks: one reading is exact.
+	growth := w.collect()
+	w.peak = max(w.peak, growth)
 	if lim := w.limits.CPULimit; lim > 0 && cpu > lim {
 		w.x.limit(sandbox.BreachCPU)
 	}
