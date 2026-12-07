@@ -91,14 +91,17 @@ type Worker struct {
 // Blocked reports whether repeated failures have suspended the worker.
 func (w Worker) Blocked(now time.Time) bool { return now.Before(w.BlockedUntil) }
 
-// ValidateWorkerSource applies the size limit checked on save.
-func ValidateWorkerSource(src string) error {
-	if src == "" || len(src) > MaxWorkerSource {
-		return fmt.Errorf(
-			"%w: source must be 1 to %d characters",
-			ErrInvalidWorker,
-			MaxWorkerSource,
-		)
+// ValidateWorkerSource applies the size limit checked on save: 1 to limit
+// characters, where limit is MaxWorkerSource unless configured. It counts
+// characters, not bytes, as JFrog's limit does; a byte count would refuse a
+// 100,000-character source written with multi-byte characters. The error
+// matches both ErrInvalidWorker and ErrCompile, because a Compiler refuses an
+// oversized source on save with the same answer as any other compile error.
+func ValidateWorkerSource(src string, limit int) error {
+	if src == "" || utf8.RuneCountInString(src) > limit {
+		return fmt.Errorf("%w: %w", ErrInvalidWorker, CompileErrors{{
+			Message: fmt.Sprintf("source must be 1 to %d characters", limit),
+		}})
 	}
 	return nil
 }

@@ -1,5 +1,6 @@
-// Package port declares the workers module's store ports: the worker store
-// and Store, the part of the metadata store the module uses.
+// Package port declares the workers module's ports: the worker store and
+// Store, the part of the metadata store the module uses, and Compiler, which
+// turns a worker's TypeScript into a program.
 //
 // # Role
 //
@@ -9,14 +10,16 @@
 // adapters/storetest. The ports take and return the module's core/model
 // values and kernel.Page, and join the unit of work of platform/tx. The
 // target layout also puts the runtime's Sandbox port here, which arrives with
-// P17.
+// P17. adapters/sandbox implements Compiler with esbuild, so core never
+// imports it (decision 0044).
 //
 // # Inputs
 //
 //   - Workers, state entries, secrets and executions to store; keys, names
 //     and ids to look up; a WorkerFilter or a kernel.Page to narrow a
 //     listing.
-//   - The context of the caller's transaction, which every call joins.
+//   - The context of the caller's transaction, which every store call joins.
+//   - For Compiler, a worker's plain TypeScript source.
 //
 // # Outputs
 //
@@ -25,6 +28,8 @@
 //     Execution, Executions and PruneExecutions.
 //   - WorkerFilter.
 //   - Store: tx.Runner and Workers.
+//   - Compiler: Compile, which returns a model.Program or an error carrying
+//     model.CompileErrors.
 //
 // # Invariants
 //
@@ -35,6 +40,8 @@
 //   - Secrets are sealed at rest (decision 0017).
 //   - The store does not apply the per-worker state limits; the caller
 //     does, with model.ValidateWorkerState.
+//   - A Compiler refuses on save every source it cannot compile; the same
+//     source always yields the same model.Program.
 //
 // # References
 //
@@ -54,16 +61,20 @@
 //     #p9d-modular-monolith-migration, epic STO
 //     (https://github.com/weaveplatform/artifactweave/issues/939).
 //   - https://github.com/weaveplatform/artifactweave/issues/1053
+//   - https://github.com/weaveplatform/artifactweave/issues/2246 (RT-01,
+//     Compiler).
 //
 // # Status
 //
 // Implemented P2: WorkerStore, with the metadata store's in-memory, SQLite
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
-// declared. The runtime that calls the port arrives with P17.
+// declared. Compiler added in P17 (RT-01); the runtime that calls the store
+// port arrives with the rest of P17.
 //
 // # Testing
 //
-// The package declares only ports, so it has no tests of its own. The
+// The package declares only ports, so it has no tests of its own.
+// adapters/sandbox tests its Compiler. The
 // metadata store's Workers, WorkerState, WorkerSecrets and WorkerExecutions
 // contract subtests run the port on its in-memory, SQLite and PostgreSQL
 // stores, and compile-time assertions in the in-memory and SQL stores'
