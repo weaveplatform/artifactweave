@@ -795,7 +795,7 @@ type WorkerExecutionHistoryEntry struct {
 	// ExecutedVersion Optional within this object. Version of the worker that ran, when the worker is versioned.
 	ExecutedVersion *string `json:"executedVersion,omitempty"`
 
-	// ExecutionStatus Required within this object. STATUS_SUCCESS, or STATUS_FAILURE for a failed run (see errorCode).
+	// ExecutionStatus Required within this object. STATUS_SUCCESS, or STATUS_FAIL for a failed run (see errorCode), the values the execute response documents.
 	ExecutionStatus string `json:"executionStatus"`
 
 	// StartTimeMillis Required within this object. When the run started, epoch milliseconds.
@@ -826,10 +826,10 @@ type WorkerExecutionHistoryEntryErrorCode string
 // WorkerExecutionPayload Input handed to the worker as its data argument. Its shape depends on the action; GET /api/v2/actions gives a sample payload and TypeScript types for each one.
 type WorkerExecutionPayload map[string]interface{}
 
-// WorkerExecutionResult The outcome of one run: the script's return value under data, and executionStatus.
+// WorkerExecutionResult The outcome of one run: the script's return value under data, and executionStatus. A test run sent with debug=true also carries logs, the run's console lines as {level, message, time}.
 type WorkerExecutionResult struct {
-	// Data Optional within this object. What the script returned, unchanged. For BEFORE_ actions it carries the decision (status and message) in the shape the action's types define.
-	Data *map[string]interface{} `json:"data,omitempty"`
+	// Data Optional within this object. What the script returned, unchanged, which may be any JSON value. For BEFORE_ actions it carries the decision (status and message) in the shape the action's types define. Absent when the script returned nothing.
+	Data interface{} `json:"data,omitempty"`
 
 	// ErrorCode Optional within this object. Set when the run failed. These codes come with a fixed errorMessage: WORKER_MEMORY_LIMIT ('Worker used too much memory'), WORKER_CPU_LIMIT ('Worker used too much cpu time'), WORKER_EXECUTION_TIMEOUT ('Worker execution timeout'), WORKER_QUEUE_TIMEOUT ('Worker waited for too long in the queue'), WORKER_KILLED ('The worker has been killed unexpectedly'), WORKER_FLOATING_PROMISE ('Floating promises are not allowed. Make sure to await all promises'). WORKER_SCRIPT_ERROR marks an exception thrown by the script, and WORKER_PAYLOAD_TOO_LARGE an input or result over 100 KiB.
 	ErrorCode *WorkerExecutionResultErrorCode `json:"errorCode,omitempty"`
@@ -837,7 +837,7 @@ type WorkerExecutionResult struct {
 	// ErrorMessage Optional within this object. Human readable reason for a failed run; see errorCode.
 	ErrorMessage *string `json:"errorMessage,omitempty"`
 
-	// ExecutionStatus Optional within this object. STATUS_SUCCESS when the script completed, STATUS_FAILURE for a failed run.
+	// ExecutionStatus Optional within this object. STATUS_SUCCESS when the script completed, STATUS_FAIL for a failed run, the values the execute response documents.
 	ExecutionStatus      *string                `json:"executionStatus,omitempty"`
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
@@ -1108,22 +1108,22 @@ type ExecuteHttpTriggeredWorkerParams struct {
 
 // GetWorkerExecutionHistoryParams defines parameters for GetWorkerExecutionHistory.
 type GetWorkerExecutionHistoryParams struct {
-	// MaxItems Optional query parameter. Return at most this many entries.
+	// MaxItems Optional query parameter. Return at most this many entries, the newest. Defaults to 100, which is also the most returned, as each worker keeps at most 100 entries.
 	MaxItems *int `form:"maxItems,omitempty" json:"maxItems,omitempty"`
 
-	// Start Optional query parameter. Exclude executions that started before this time, in epoch milliseconds.
+	// Start Optional query parameter. Exclude executions that started before this time, in epoch milliseconds; one that started in this millisecond is included.
 	Start *int64 `form:"start,omitempty" json:"start,omitempty"`
 
-	// End Optional query parameter. Exclude executions that started after this time, in epoch milliseconds.
+	// End Optional query parameter. Exclude executions that started after this time, in epoch milliseconds; one that started in this millisecond is included.
 	End *int64 `form:"end,omitempty" json:"end,omitempty"`
 
-	// WorkerKey Optional query parameter. Only runs of this worker.
+	// WorkerKey Optional query parameter. Only runs of this worker; a key no worker has lists none.
 	WorkerKey *string `form:"workerKey,omitempty" json:"workerKey,omitempty"`
 
 	// ShowTestRun Optional query parameter. When true, test runs are included. Defaults to false.
 	ShowTestRun *bool `form:"showTestRun,omitempty" json:"showTestRun,omitempty"`
 
-	// ProjectKey Optional query parameter. Project scope; required for project administrators.
+	// ProjectKey Optional query parameter. Only runs of this project's workers. Required for project administrators.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
@@ -1141,6 +1141,9 @@ type RerunWorkerJSONBody struct {
 
 // RerunWorkerParams defines parameters for RerunWorker.
 type RerunWorkerParams struct {
+	// ProjectKey Optional query parameter. Project of the worker; required for project administrators.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+
 	// ForceRecord Optional query parameter. Record this run in the history even when the worker has debug false. Defaults to false.
 	ForceRecord *bool `form:"forceRecord,omitempty" json:"forceRecord,omitempty"`
 }
@@ -1317,11 +1320,9 @@ func (a WorkerExecutionResult) MarshalJSON() ([]byte, error) {
 	var err error
 	object := make(map[string]json.RawMessage)
 
-	if a.Data != nil {
-		object["data"], err = json.Marshal(a.Data)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'data': %w", err)
-		}
+	object["data"], err = json.Marshal(a.Data)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'data': %w", err)
 	}
 
 	if a.ErrorCode != nil {
@@ -1437,7 +1438,7 @@ type ClientInterface interface {
 
 	// ExecuteHttpTriggeredWorkerWithBody Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1446,7 +1447,7 @@ type ClientInterface interface {
 
 	// ExecuteHttpTriggeredWorker Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1455,7 +1456,7 @@ type ClientInterface interface {
 
 	// GetWorkerExecutionHistory List recorded executions
 	//
-	// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Returns recorded executions, newest first, as a bare array. Executions are recorded only while the execution history is enabled (workers.history_enabled, off by default); with it off the answer is []. Successful runs are recorded only for workers with debug true, or when a rerun asks with forceRecord; failures, including runs stopped by a limit, always are, with errorCode set. Test runs are recorded only when a keyed test is sent with debug=true. An entry carries no payload, result or logs. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators with projectKey, who see only that project's workers.
 	//
 	// Corresponds with GET /api/v1/execution_history (the `GetWorkerExecutionHistory` operationId).
 	GetWorkerExecutionHistory(ctx context.Context, params *GetWorkerExecutionHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1469,7 +1470,7 @@ type ClientInterface interface {
 
 	// RerunWorkerWithBody Rerun a recorded execution
 	//
-	// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+	// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1478,7 +1479,7 @@ type ClientInterface interface {
 
 	// RerunWorker Rerun a recorded execution
 	//
-	// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+	// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1508,7 +1509,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestGenericWithBody Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1517,7 +1518,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestGeneric Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1526,7 +1527,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestWithBody Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1535,7 +1536,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTest Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1608,7 +1609,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestV2WithBody Test a saved worker (v2)
 	//
-	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1617,7 +1618,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestV2 Test a saved worker (v2)
 	//
-	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1680,7 +1681,7 @@ func (c *Client) GetWorkerActions(ctx context.Context, reqEditors ...RequestEdit
 
 // ExecuteHttpTriggeredWorkerWithBody Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1699,7 +1700,7 @@ func (c *Client) ExecuteHttpTriggeredWorkerWithBody(ctx context.Context, workerK
 
 // ExecuteHttpTriggeredWorker Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1718,7 +1719,7 @@ func (c *Client) ExecuteHttpTriggeredWorker(ctx context.Context, workerKey strin
 
 // GetWorkerExecutionHistory List recorded executions
 //
-// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Returns recorded executions, newest first, as a bare array. Executions are recorded only while the execution history is enabled (workers.history_enabled, off by default); with it off the answer is []. Successful runs are recorded only for workers with debug true, or when a rerun asks with forceRecord; failures, including runs stopped by a limit, always are, with errorCode set. Test runs are recorded only when a keyed test is sent with debug=true. An entry carries no payload, result or logs. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators with projectKey, who see only that project's workers.
 //
 // Corresponds with GET /api/v1/execution_history (the `GetWorkerExecutionHistory` operationId).
 func (c *Client) GetWorkerExecutionHistory(ctx context.Context, params *GetWorkerExecutionHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1752,7 +1753,7 @@ func (c *Client) GetWorkerOptions(ctx context.Context, params *GetWorkerOptionsP
 
 // RerunWorkerWithBody Rerun a recorded execution
 //
-// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1771,7 +1772,7 @@ func (c *Client) RerunWorkerWithBody(ctx context.Context, workerKey string, para
 
 // RerunWorker Rerun a recorded execution
 //
-// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1841,7 +1842,7 @@ func (c *Client) CheckWorkersReadiness(ctx context.Context, reqEditors ...Reques
 
 // ExecuteWorkerTestGenericWithBody Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1860,7 +1861,7 @@ func (c *Client) ExecuteWorkerTestGenericWithBody(ctx context.Context, params *E
 
 // ExecuteWorkerTestGeneric Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1879,7 +1880,7 @@ func (c *Client) ExecuteWorkerTestGeneric(ctx context.Context, params *ExecuteWo
 
 // ExecuteWorkerTestWithBody Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1898,7 +1899,7 @@ func (c *Client) ExecuteWorkerTestWithBody(ctx context.Context, workerKey string
 
 // ExecuteWorkerTest Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2061,7 +2062,7 @@ func (c *Client) GetWorkerActionsMetadata(ctx context.Context, params *GetWorker
 
 // ExecuteWorkerTestV2WithBody Test a saved worker (v2)
 //
-// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2080,7 +2081,7 @@ func (c *Client) ExecuteWorkerTestV2WithBody(ctx context.Context, workerKey stri
 
 // ExecuteWorkerTestV2 Test a saved worker (v2)
 //
-// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2487,6 +2488,18 @@ func NewRerunWorkerRequestWithBody(server string, workerKey string, params *Reru
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.ForceRecord != nil {
 
@@ -3374,7 +3387,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteHttpTriggeredWorkerWithBodyWithResponse Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3383,7 +3396,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteHttpTriggeredWorkerWithResponse Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3392,7 +3405,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetWorkerExecutionHistoryWithResponse List recorded executions
 	//
-	// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Returns recorded executions, newest first, as a bare array. Executions are recorded only while the execution history is enabled (workers.history_enabled, off by default); with it off the answer is []. Successful runs are recorded only for workers with debug true, or when a rerun asks with forceRecord; failures, including runs stopped by a limit, always are, with errorCode set. Test runs are recorded only when a keyed test is sent with debug=true. An entry carries no payload, result or logs. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators with projectKey, who see only that project's workers.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -3410,7 +3423,7 @@ type ClientWithResponsesInterface interface {
 
 	// RerunWorkerWithBodyWithResponse Rerun a recorded execution
 	//
-	// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+	// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3419,7 +3432,7 @@ type ClientWithResponsesInterface interface {
 
 	// RerunWorkerWithResponse Rerun a recorded execution
 	//
-	// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+	// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3455,7 +3468,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestGenericWithBodyWithResponse Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3464,7 +3477,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestGenericWithResponse Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3473,7 +3486,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestWithBodyWithResponse Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3482,7 +3495,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestWithResponse Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3563,7 +3576,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestV2WithBodyWithResponse Test a saved worker (v2)
 	//
-	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3572,7 +3585,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestV2WithResponse Test a saved worker (v2)
 	//
-	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4361,7 +4374,7 @@ type ExecuteWorkerTestResponse struct {
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *WorkerForbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *WorkerNotFound
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -4393,7 +4406,7 @@ func (r ExecuteWorkerTestResponse) GetJSON403() *WorkerForbidden {
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ExecuteWorkerTestResponse) GetJSON404() *WorkerNotFound {
+func (r ExecuteWorkerTestResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
@@ -4998,7 +5011,7 @@ type ExecuteWorkerTestV2Response struct {
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *WorkerForbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *WorkerNotFound
+	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -5030,7 +5043,7 @@ func (r ExecuteWorkerTestV2Response) GetJSON403() *WorkerForbidden {
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ExecuteWorkerTestV2Response) GetJSON404() *WorkerNotFound {
+func (r ExecuteWorkerTestV2Response) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
@@ -5271,7 +5284,7 @@ func (c *ClientWithResponses) GetWorkerActionsWithResponse(ctx context.Context, 
 
 // ExecuteHttpTriggeredWorkerWithBodyWithResponse Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5286,7 +5299,7 @@ func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithBodyWithResponse(ctx
 
 // ExecuteHttpTriggeredWorkerWithResponse Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5301,7 +5314,7 @@ func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithResponse(ctx context
 
 // GetWorkerExecutionHistoryWithResponse List recorded executions
 //
-// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Returns recorded executions, newest first, as a bare array. Executions are recorded only while the execution history is enabled (workers.history_enabled, off by default); with it off the answer is []. Successful runs are recorded only for workers with debug true, or when a rerun asks with forceRecord; failures, including runs stopped by a limit, always are, with errorCode set. Test runs are recorded only when a keyed test is sent with debug=true. An entry carries no payload, result or logs. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators with projectKey, who see only that project's workers.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -5331,7 +5344,7 @@ func (c *ClientWithResponses) GetWorkerOptionsWithResponse(ctx context.Context, 
 
 // RerunWorkerWithBodyWithResponse Rerun a recorded execution
 //
-// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5346,7 +5359,7 @@ func (c *ClientWithResponses) RerunWorkerWithBodyWithResponse(ctx context.Contex
 
 // RerunWorkerWithResponse Rerun a recorded execution
 //
-// Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+// Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5406,7 +5419,7 @@ func (c *ClientWithResponses) CheckWorkersReadinessWithResponse(ctx context.Cont
 
 // ExecuteWorkerTestGenericWithBodyWithResponse Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5421,7 +5434,7 @@ func (c *ClientWithResponses) ExecuteWorkerTestGenericWithBodyWithResponse(ctx c
 
 // ExecuteWorkerTestGenericWithResponse Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5436,7 +5449,7 @@ func (c *ClientWithResponses) ExecuteWorkerTestGenericWithResponse(ctx context.C
 
 // ExecuteWorkerTestWithBodyWithResponse Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5451,7 +5464,7 @@ func (c *ClientWithResponses) ExecuteWorkerTestWithBodyWithResponse(ctx context.
 
 // ExecuteWorkerTestWithResponse Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5586,7 +5599,7 @@ func (c *ClientWithResponses) GetWorkerActionsMetadataWithResponse(ctx context.C
 
 // ExecuteWorkerTestV2WithBodyWithResponse Test a saved worker (v2)
 //
-// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5601,7 +5614,7 @@ func (c *ClientWithResponses) ExecuteWorkerTestV2WithBodyWithResponse(ctx contex
 
 // ExecuteWorkerTestV2WithResponse Test a saved worker (v2)
 //
-// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6529,7 +6542,7 @@ func ParseExecuteWorkerTestResponse(rsp *http.Response) (*ExecuteWorkerTestRespo
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest WorkerNotFound
+		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -7304,7 +7317,7 @@ func ParseExecuteWorkerTestV2Response(rsp *http.Response) (*ExecuteWorkerTestV2R
 		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest WorkerNotFound
+		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -5,9 +5,9 @@ Workers API. They run before or after a platform action, on an HTTP call or
 on a schedule (decision
 [0026](../research/decisions/0026-workers-runtime.md)). Workers are being
 built in P17. The Workers API serves its probes, the action catalogue, the
-tooling documents, and saving, reading, listing and deleting workers, all
-below; running workers (test, execute and rerun) and the execution history
-still answer 501. The `workers.*` limits are in the
+tooling documents, saving, reading, listing and deleting workers, and
+[running workers](#running-workers) (test, execute and rerun) with the
+execution history, all below. The `workers.*` limits are in the
 [configuration reference](configuration-reference.md#application-configuration-keys);
 [How a worker runs](#how-a-worker-runs) covers the engine and the history; the
 rest of the operator part (troubleshooting) arrives with the rest of P17.
@@ -127,12 +127,63 @@ in clear.
 Deleting a worker deletes its state, secrets, properties and execution
 records. Workers belong to no chain, so a delete never answers 409.
 
+## Running workers
+
+These operations answer now ([#2254](https://github.com/weaveplatform/artifactweave/issues/2254)).
+A failure is answered in the Access error envelope.
+
+| Operation | Who may call it | Answer |
+|---|---|---|
+| `POST /worker/api/v1/execute/{key}` | A platform administrator; a project administrator naming the worker's project with `projectKey`; any signed-in user for a worker saved with `shared: true` | `{"data": <the script's value>, "executionStatus": "STATUS_SUCCESS"}` |
+| `POST /worker/api/v1/rerun/{key}` | As execute | As execute |
+| `POST /worker/api/v1/test` | A platform administrator | The result keyed by the action |
+| `POST /worker/api/v1/test/{key}` and `POST /worker/api/v2/test/{key}` | A platform administrator; a project administrator naming the project with `projectKey` | The result keyed by the action |
+| `GET /worker/api/v1/execution_history` | A platform administrator; a project administrator naming the project with `projectKey` | A bare array of entries, newest first |
+
+**Execute** runs a `GENERIC_EVENT` worker with the request body as its
+`data` (`{}` when there is none) and answers the value the script returned,
+unchanged; `data` is absent when it returned nothing. Another user gets 403
+for a worker that is not shared, whether or not it exists. A worker of
+another action, a disabled or a blocked worker, a script error, a limit
+(`WORKER_TIMEOUT`, memory) and a worker that cannot run because it is
+already in the call chain answer 400 with the error code and message.
+`jf worker execute <key> <payload>` calls it.
+
+**Rerun** replays a recorded execution: send `{"historyEntryId": "<traceId>"}`,
+the `traceId` the history lists, and the worker's current code runs again on
+the recorded payload, as a real execution. `?forceRecord=true` records the
+rerun even when it succeeds. It works for any action. While the history is
+off, and for an entry of another worker, it answers 404. jf has no rerun
+command.
+
+**Test** runs code without saving it, in a test run: `platformHttp`
+writes are refused, state, properties and the failure count are left as
+they were, and staged secrets (`stagedSecrets`, with `markedForRemoval` to
+hide a saved one) and properties replace the saved ones for that run only.
+The answer is keyed by the action in lower camel case, for example
+`{"genericEvent": {"data": {...}, "executionStatus": "STATUS_SUCCESS"}}`.
+A script error answers 200 with `STATUS_FAIL`, `errorCode` and
+`errorMessage` inside it; code that does not compile, an import, and a
+limit answer 400. With `?debug=true` the result also holds `logs`
+(`level`, `message`, `time`) with secret values replaced by `***`, and the
+run of a saved worker is recorded as a test run. A keyed test of a key not
+saved yet runs as an unsaved test, so `jf worker test-run` works before the
+first `jf worker deploy`; it sends `debug` from `manifest.json`.
+
+**History** lists a worker's recorded executions (`workerKey`), newest
+first. Test runs are listed only with `showTestRun=true`
+(`jf worker execution-history <key> --with-test-runs`). `start` and `end`
+are epoch milliseconds, each included, and `maxItems` defaults to 100,
+which is also the most returned. While the history is off it answers `[]`.
+Rerun and history need `workers.history_enabled: true`; see
+[How a worker runs](#how-a-worker-runs).
+
 ## How a worker runs
 
 Every trigger runs a worker through one engine
 ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)); the triggers
-themselves (hooks, test, execute and rerun) arrive with the rest of P17; the schedule
-is described below.
+[test, execute and rerun](#running-workers) answer now, the schedule is described
+under [Scheduled workers](#scheduled-workers), and the hooks arrive with the rest of P17.
 
 - **Filters.** A worker whose `filterCriteria` do not select the artifact costs nothing.
   Include and exclude patterns are Ant patterns: `**/*.jar` matches every jar, `*.jar`

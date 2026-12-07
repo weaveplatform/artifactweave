@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/catalogue"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/runs"
 )
 
 // The probe paths, which authentication skips (ProbeRequest).
@@ -39,6 +40,9 @@ type WorkersAPI struct {
 	Limits workersapi.Limits
 	// Definitions serves the seven worker operations; nil answers them 501.
 	Definitions *definitions.Service
+	// Runs serves execute, rerun, the three tests and the execution
+	// history; nil, as without a sandbox, answers them 501.
+	Runs *runs.Service
 }
 
 func (s WorkersAPI) served() error {

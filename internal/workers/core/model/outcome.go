@@ -44,6 +44,14 @@ type Outcome struct {
 	ExecutionStatus  Decision
 	// Data is GENERIC_EVENT's value, unchanged.
 	Data json.RawMessage
+	// Value is what the script returned, unchanged, whatever the action:
+	// the data execute, rerun and the test operations answer (EXE-02).
+	// Nil for a failed run.
+	Value json.RawMessage
+	// Logs are the run's console lines, secret values redacted, when the
+	// trigger asked for them (execute.RunOptions.KeepLogs); a test sent
+	// with debug=true answers them.
+	Logs []LogEntry
 	// TraceID names the execution; empty when the worker was not run.
 	TraceID string
 	// ErrorCode and ErrorMessage are set when the execution failed.

@@ -411,6 +411,43 @@ func TestUnitChainCarriedOnPlatformCalls(t *testing.T) {
 	}
 }
 
+// outerKey is a value an outer HTTP request's context carries, as chi's
+// route context and the caller's principal are.
+type outerKey struct{}
+
+// TestUnitPlatformCallsDropTheOuterRequestsValues: an execution started by
+// an HTTP request (execute, a test) calls the router with none of that
+// request's context values, so chi routes the in-process request afresh,
+// but with its cancellation and the chain (EXE-02).
+func TestUnitPlatformCallsDropTheOuterRequestsValues(t *testing.T) {
+	f := newFixture(t, nil)
+	var (
+		value    any
+		chain    workersapi.Chain
+		canceled bool
+	)
+	f.r.SetPlatformHandler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		value, chain = r.Context().Value(outerKey{}), workersapi.ChainFrom(r.Context())
+		select {
+		case <-r.Context().Done():
+			canceled = true
+		default:
+		}
+	}))
+	s := f.r.Services(Execution{Worker: worker()})
+	ctx, cancel := context.WithCancel(context.WithValue(t.Context(), outerKey{}, "outer"))
+	if _, err := s.Call(ctx, ServicePlatform, "request", json.RawMessage(`["GET","/x"]`)); err != nil {
+		t.Fatal(err)
+	}
+	if value != nil || len(chain) != 1 || chain[0] != "w" || canceled {
+		t.Fatalf("value %v, chain %v, canceled %v", value, chain, canceled)
+	}
+	cancel()
+	if _, err := s.Call(ctx, ServicePlatform, "request", json.RawMessage(`["GET","/x"]`)); err == nil && !canceled {
+		t.Fatal("the outer request's cancellation did not reach the call")
+	}
+}
+
 // target is a test server standing in for an outbound host. It counts the
 // requests it receives.
 type target struct {

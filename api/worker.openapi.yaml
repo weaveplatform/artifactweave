@@ -44,7 +44,7 @@ paths:
       x-pagination-next: none
   /api/v1/execute/{workerKey}:
     post:
-      description: 'Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.'
+      description: 'Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.'
       operationId: executeHttpTriggeredWorker
       parameters:
         - description: Required path parameter. Key of the worker.
@@ -92,27 +92,27 @@ paths:
       x-cost: expensive
   /api/v1/execution_history:
     get:
-      description: 'Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.'
+      description: 'Returns recorded executions, newest first, as a bare array. Executions are recorded only while the execution history is enabled (workers.history_enabled, off by default); with it off the answer is []. Successful runs are recorded only for workers with debug true, or when a rerun asks with forceRecord; failures, including runs stopped by a limit, always are, with errorCode set. Test runs are recorded only when a keyed test is sent with debug=true. An entry carries no payload, result or logs. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators with projectKey, who see only that project''s workers.'
       operationId: getWorkerExecutionHistory
       parameters:
-        - description: Optional query parameter. Return at most this many entries.
+        - description: Optional query parameter. Return at most this many entries, the newest. Defaults to 100, which is also the most returned, as each worker keeps at most 100 entries.
           in: query
           name: maxItems
           schema:
             type: integer
-        - description: Optional query parameter. Exclude executions that started before this time, in epoch milliseconds.
+        - description: Optional query parameter. Exclude executions that started before this time, in epoch milliseconds; one that started in this millisecond is included.
           in: query
           name: start
           schema:
             format: int64
             type: integer
-        - description: Optional query parameter. Exclude executions that started after this time, in epoch milliseconds.
+        - description: Optional query parameter. Exclude executions that started after this time, in epoch milliseconds; one that started in this millisecond is included.
           in: query
           name: end
           schema:
             format: int64
             type: integer
-        - description: Optional query parameter. Only runs of this worker.
+        - description: Optional query parameter. Only runs of this worker; a key no worker has lists none.
           in: query
           name: workerKey
           required: false
@@ -124,7 +124,7 @@ paths:
           required: false
           schema:
             type: boolean
-        - description: Optional query parameter. Project scope; required for project administrators.
+        - description: Optional query parameter. Only runs of this project's workers. Required for project administrators.
           in: query
           name: projectKey
           required: false
@@ -188,13 +188,18 @@ paths:
       x-unverified: true
   /api/v1/rerun/{workerKey}:
     post:
-      description: Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.
+      description: Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.
       operationId: rerunWorker
       parameters:
         - description: Required path parameter. Key of the worker.
           in: path
           name: workerKey
           required: true
+          schema:
+            type: string
+        - description: Optional query parameter. Project of the worker; required for project administrators.
+          in: query
+          name: projectKey
           schema:
             type: string
         - description: Optional query parameter. Record this run in the history even when the worker has debug false. Defaults to false.
@@ -317,7 +322,7 @@ paths:
       x-cost: exempt
   /api/v1/test:
     post:
-      description: 'Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.'
+      description: 'Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler''s message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.'
       operationId: executeWorkerTestGeneric
       parameters:
         - description: Optional query parameter. When true the run's log lines are kept with the result. Defaults to false.
@@ -359,7 +364,7 @@ paths:
       x-cost: expensive
   /api/v1/test/{workerKey}:
     post:
-      description: 'Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker''s project.'
+      description: 'Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker''s run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker''s project.'
       operationId: executeWorkerTest
       parameters:
         - description: Required path parameter. Key of the worker.
@@ -400,7 +405,11 @@ paths:
         '403':
           $ref: '#/components/responses/WorkerForbidden'
         '404':
-          $ref: '#/components/responses/WorkerNotFound'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A worker with this key exists outside the project projectKey names. The body carries the error envelope.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -634,7 +643,7 @@ paths:
       x-pagination-next: none
   /api/v2/test/{workerKey}:
     post:
-      description: 'Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker''s project.'
+      description: 'Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker''s project.'
       operationId: executeWorkerTestV2
       parameters:
         - description: Required path parameter. Key of the worker.
@@ -675,7 +684,11 @@ paths:
         '403':
           $ref: '#/components/responses/WorkerForbidden'
         '404':
-          $ref: '#/components/responses/WorkerNotFound'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A worker with this key exists outside the project projectKey names. The body carries the error envelope.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -1213,9 +1226,8 @@ components:
           description: Optional within this object. Version of the worker that ran, when the worker is versioned.
           type: string
         executionStatus:
-          description: Required within this object. STATUS_SUCCESS, or STATUS_FAILURE for a failed run (see errorCode).
+          description: Required within this object. STATUS_SUCCESS, or STATUS_FAIL for a failed run (see errorCode), the values the execute response documents.
           type: string
-          x-unverified: true
         startTimeMillis:
           description: Required within this object. When the run started, epoch milliseconds.
           format: int64
@@ -1249,12 +1261,10 @@ components:
       type: object
     WorkerExecutionResult:
       additionalProperties: true
-      description: 'The outcome of one run: the script''s return value under data, and executionStatus.'
+      description: 'The outcome of one run: the script''s return value under data, and executionStatus. A test run sent with debug=true also carries logs, the run''s console lines as {level, message, time}.'
       properties:
         data:
-          additionalProperties: true
-          description: Optional within this object. What the script returned, unchanged. For BEFORE_ actions it carries the decision (status and message) in the shape the action's types define.
-          type: object
+          description: Optional within this object. What the script returned, unchanged, which may be any JSON value. For BEFORE_ actions it carries the decision (status and message) in the shape the action's types define. Absent when the script returned nothing.
         errorCode:
           description: 'Optional within this object. Set when the run failed. These codes come with a fixed errorMessage: WORKER_MEMORY_LIMIT (''Worker used too much memory''), WORKER_CPU_LIMIT (''Worker used too much cpu time''), WORKER_EXECUTION_TIMEOUT (''Worker execution timeout''), WORKER_QUEUE_TIMEOUT (''Worker waited for too long in the queue''), WORKER_KILLED (''The worker has been killed unexpectedly''), WORKER_FLOATING_PROMISE (''Floating promises are not allowed. Make sure to await all promises''). WORKER_SCRIPT_ERROR marks an exception thrown by the script, and WORKER_PAYLOAD_TOO_LARGE an input or result over 100 KiB.'
           enum:
@@ -1271,9 +1281,8 @@ components:
           description: Optional within this object. Human readable reason for a failed run; see errorCode.
           type: string
         executionStatus:
-          description: Optional within this object. STATUS_SUCCESS when the script completed, STATUS_FAILURE for a failed run.
+          description: Optional within this object. STATUS_SUCCESS when the script completed, STATUS_FAIL for a failed run, the values the execute response documents.
           type: string
-          x-unverified: true
       type: object
     WorkerFilterCriteria:
       description: 'Selects the events that trigger a worker: artifactFilterCriteria for repository actions whose metadata filterType is FILTER_REPO, schedule for SCHEDULED_EVENT (filterType SCHEDULE). Repository keys and the any* switches combine with OR.'

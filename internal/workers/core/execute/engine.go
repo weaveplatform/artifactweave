@@ -88,6 +88,9 @@ type RunOptions struct {
 	// Code, when set, runs instead of the saved source: a test's. It is
 	// compiled for this run.
 	Code string
+	// KeepLogs returns the run's console lines in Outcome.Logs, redacted
+	// as the record's are: a test sent with debug=true asks for them.
+	KeepLogs bool
 	// Target is the artifact an artifact action's event concerns; the
 	// engine checks the worker's filter against it again.
 	Target *Target
@@ -390,8 +393,15 @@ func (e *Engine) finish(ctx context.Context, x *execution, out model.RunOutput, 
 			retry = fmt.Errorf("%w: save worker %s state: %w", ErrRetry, x.w.Key, err)
 			fallthrough
 		default:
-			normal.TraceID, normal.Ran = x.trace, true
+			normal.TraceID, normal.Ran, normal.Value = x.trace, true, out.Value
 			outcome = normal
+		}
+	}
+	if x.opts.KeepLogs {
+		// Only the redacted lines leave the engine; unreadable secrets
+		// leave none, as they leave the record none.
+		if r, ok := e.redactor(ctx, x); ok {
+			outcome.Logs = r.logs(out.Logs)
 		}
 	}
 	if out.ErrorCode != "" {

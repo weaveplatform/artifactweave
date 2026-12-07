@@ -69,8 +69,8 @@
 // object's services and the late-bound platform handler are RT-04's (#2251).
 // EXE-01 (#2253) added the engine (Engine), the sandbox's activation from
 // the enabled workers (Activate and the definitions observer) and the
-// history prune on the work queue (RegisterWork). EXE-03 (#2255) runs
-// SCHEDULED_EVENT workers on their cron (ScheduleHandlers,
-// ReconcileSchedules). The hooks and the run endpoints arrive with the
-// later P17 tickets.
+// history prune on the work queue (RegisterWork). EXE-02 (#2254) serves
+// execute, rerun, the test runs and the history through core/runs. EXE-03
+// (#2255) runs SCHEDULED_EVENT workers on their cron (ScheduleHandlers,
+// ReconcileSchedules). The hooks arrive with the later P17 tickets.
 package workers
