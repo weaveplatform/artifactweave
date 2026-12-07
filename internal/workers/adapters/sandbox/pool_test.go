@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -211,18 +210,19 @@ func newPool(t *testing.T, opts sandbox.PoolOptions, mode string) (*sandbox.Pool
 	return p, rec
 }
 
-// alive reports whether process pid exists. On Windows, FindProcess opens
-// the process and fails once it has been reaped.
-func alive(pid int) bool {
+// killPID kills process pid from outside the pool, as an operator or the
+// OOM killer would, and releases the handle FindProcess opened: on Windows
+// a handle left open keeps the exited process's object, and its pid, alive.
+func killPID(t *testing.T, pid int) {
+	t.Helper()
 	proc, err := os.FindProcess(pid)
 	if err != nil {
-		return false
+		t.Fatal(err)
 	}
 	defer func() { _ = proc.Release() }()
-	if runtime.GOOS == "windows" {
-		return true
+	if err := proc.Kill(); err != nil {
+		t.Fatal(err)
 	}
-	return proc.Signal(syscall.Signal(0)) == nil
 }
 
 // relaxed are limits a loaded runner never reaches, for the tests that do
@@ -446,13 +446,7 @@ func TestUnitPoolReplacesExitedHelper(t *testing.T) {
 		done := make(chan model.RunOutput, 1)
 		go func() { done <- run(t, p, prog, "victim", "60000") }()
 		victim := rec.runSent(t, "victim").PID
-		proc, err := os.FindProcess(victim)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := proc.Kill(); err != nil {
-			t.Fatal(err)
-		}
+		killPID(t, victim)
 		limitFailed(t, <-done, sandbox.CodeKilled)
 		succeeded(t, run(t, p, prog, "next", "0"), "0")
 		if rec.runSent(t, "next").PID == victim {
@@ -714,13 +708,7 @@ func TestUnitPoolSetActive(t *testing.T) {
 	p.SetActive(true)
 	started := waitPIDs(t, rec, 2)
 	// An idle helper that exits is replaced while the pool is active.
-	proc, err := os.FindProcess(started[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := proc.Kill(); err != nil {
-		t.Fatal(err)
-	}
+	killPID(t, started[0])
 	waitPIDs(t, rec, 3)
 	if err := p.Ready(context.Background()); err != nil {
 		t.Fatalf("an active pool is not ready: %v", err)
