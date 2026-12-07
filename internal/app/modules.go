@@ -204,6 +204,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	wrk, err := workers.New(workers.Deps{
 		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
 		Projects: accessAPI.Projects, Limits: limits, Log: d.logging.Logger("artifactweave.workers"),
+		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)

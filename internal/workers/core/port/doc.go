@@ -32,6 +32,8 @@
 //   - Store: tx.Runner and Workers.
 //   - Compiler: Compile, which returns a model.Program or an error carrying
 //     model.CompileErrors.
+//   - ContextServices: Call, which answers one context call of a worker
+//     execution (core/runctx implements it).
 //
 // # Invariants
 //
@@ -73,7 +75,8 @@
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
 // declared. Compiler added in P17 (RT-01), WorkerFilter.Limit in API-02
 // (#2247), the properties in API-03 (#2249), whose core/definitions is the
-// first caller of the store port; the runtime arrives with the rest of P17.
+// first caller of the store port, and ContextServices in RT-04 (#2251); the
+// runtime arrives with the rest of P17.
 //
 // # Testing
 //

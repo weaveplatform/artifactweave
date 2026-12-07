@@ -19,6 +19,10 @@ below from 100 to 5: 7.x documents `maxCallDepth` as "maximum call depth allowed
 single worker" with default 5
 ([Workers YAML](https://docs.jfrog.com/installation/docs/worker-yaml-configuration.md)),
 so the 100 was not JFrog's default.
+RT-04 ([#2251](https://github.com/weaveplatform/artifactweave/issues/2251)) implemented
+the `context` object that Execution, Outbound network and Secrets describe: the members
+in the helper (`internal/workers/adapters/sandbox/host`) and the server-side services
+they call (`internal/workers/core/runctx`); executions start with RT-03 and EXE-01.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -74,6 +78,55 @@ self-managed), which return as soon as the request is scheduled ([Workers releas
 artifactweave provides both. `console` output is captured into the execution
 record. No filesystem, no timers other than `wait`, no Node modules.
 
+The members follow JFrog's TypeScript definitions: the "TypeScript code for workers" page
+**[D]** ([page](https://docs.jfrog.com/administration/docs/typescript-code-for-workers.md))
+and the `jfrog-workers` npm package 0.20.0 that the pinned client's templates depend on
+**[J]**. Since RT-04 ([#2251](https://github.com/weaveplatform/artifactweave/issues/2251)):
+
+- `baseUrl` is `base_url` **[D]**. `platformToken` is a getter: the server issues the
+  token the first time a script reads it or calls `platformHttp`, so a worker that does
+  neither costs no token. It is an ordinary access token ([0005](0005-authentication-and-tokens.md))
+  for the worker's creator (`created_by`; the caller for a test of unsaved code) with scope
+  `applied-permissions/user`, force-revocable, not refreshable, expiring at the
+  execution's deadline plus one minute, and revoked by id when the execution ends. JFrog
+  scopes it "to the action" too; no token field carries that, so its description,
+  `worker:<key>:<action>`, does **[I]**. A creator who is unknown, disabled or
+  API-restricted gets no token: the getter throws `the platform token is unavailable`
+  **[I]**, and so does every `platformHttp` call.
+- `clients.platformHttp` has `get(endpoint, headers?)`, `post(endpoint, data?, headers?)`,
+  `put` and `patch` as `post`, and `delete(endpoint, headers?)` **[D]**, and
+  `request(method, endpoint, headers?, data?)` **[J]**: the documentation page and the
+  release note give `request(method, body, headers)` without the endpoint, which cannot
+  work, so the package's order is followed. It resolves with `{status, headers, data}`,
+  `data` parsed when the body is JSON, and rejects a status of 400 or more with
+  `PlatformHttpClientError {message, status}` **[D]** (the code samples). The server builds
+  the request for `base_url` plus the endpoint (a path, or an absolute URL on `base_url`'s
+  origin; any other is refused with `only this platform's API can be called` **[I]**),
+  sets `Authorization: Bearer <platformToken>` and calls the router's handler in-process,
+  so every authentication, authorization, limit and idempotency middleware applies and no
+  connection is made. `internal/app` binds the handler after building the router; until
+  then calls reject with `the platform client is not ready` **[I]**. The request context
+  carries the chain of worker keys (`workers/api.WithChain`), which EXE-01 uses to skip a
+  worker already on it. In a test run every method but `GET`, `HEAD` and `OPTIONS` rejects
+  with `writes are refused in a test run` **[I]** before the handler runs.
+- `clients.axios` has `request(config)`, `get`, `delete`, `head`, `post`, `put` and
+  `patch` with axios's argument order, response `{status, statusText, headers, data,
+  config}` and rejection (a status outside 2xx, or what `validateStatus` refuses, rejects
+  with an `AxiosError` carrying `response`) **[D]**, and the seven `*AndForget` methods
+  **[J]**, which resolve once the server has scheduled the request and are not floating
+  promises. Scheduled requests run on a server-wide pool of 32 for at most 20 s; their
+  outcome is logged at debug only.
+- `state` has `get`, `set`, `has`, `delete`, `clear` and `getAll`; `set` stores a value
+  that is not a string as its JSON **[D]** and throws when the state would break the
+  limits above, which `model.ValidateWorkerState` applies. `get` of an unknown key is
+  `undefined` **[I]**. The helper returns the whole state as the result's `StagedState`.
+- `crypto.hash(algorithm, data, encoding?)`, `crypto.hmac(algorithm, key, data,
+  encoding?)` and `crypto.randomBytes(size, encoding?)`, hex by default or base64, with
+  JFrog's error texts **[D]**.
+- `secrets.get(key)` and `properties.get(key)` **[J]**; see Secrets.
+- A `platformHttp` or `axios` response body over 8 MiB, the frame cap, rejects with
+  `response too large` (DV-214).
+
 **Execution hosts.** Workers do not run inside the registry process. A small pool of
 helper processes, the same `artifactweave` binary started with a hidden `worker-host`
 subcommand, each runs one execution at a time in a fresh goja runtime and talks to the
@@ -119,7 +172,21 @@ distinct error codes.
 
 **Outbound network.** `clients.axios` only reaches hosts on an allow-list in the
 application configuration (empty by default), never link-local or loopback addresses,
-and never this instance except through `platformHttp`. Self-managed JFrog Workers also
+and never this instance except through `platformHttp`. Every network call a worker makes,
+to this instance or outside, is made by the server, not the helper: the helper only sends
+`call` frames and has no network capability, so the allow-list, DNS pinning and
+credentials stay in one place, and an escape from goja into the helper gains no network
+access. This departs from the target layout's sketch of allow-listed outbound HTTP inside
+`host/` ([architecture option 5](../architecture-options/5-modular-monolith.md)). The
+server sends through `internal/platform/outbound`, one client per origin (at most 64
+kept), whose policy checks every DNS answer when the request is sent and dials the exact
+addresses it checked. `workers.http_allow_list` entries are `host`, `host:port`,
+`*.domain` (subdomains only) and exact origins `scheme://host[:port]`, matched
+case-insensitively; only an exact origin may resolve to a private address **[I]**.
+Loopback (literal, `localhost` or a name that resolves to it), link-local and
+cloud-metadata addresses, this instance's `base_url` origin and schemes other than `http`
+and `https` are refused whatever the list holds. A refusal rejects with
+`host is not allowed` **[I]** and sends nothing (RT-04). Self-managed JFrog Workers also
 refuse some hosts: with `enableLocalNetworkValidation`, on by default, `axios` cannot call
 localhost, "unicast IPs" or JFrog's domain names, and any other host is allowed
 ([Workers YAML](https://docs.jfrog.com/installation/docs/worker-yaml-configuration.md)).
@@ -152,7 +219,11 @@ pruned by age.
 
 **Secrets.** Values a worker needs (for example an outbound API key) are stored as worker
 secrets, sealed ([0017](0017-sealed-columns-and-master-key.md)), and exposed to the worker
-on `context` *(the JFrog field name for secrets is unverified)*. A save applies its
+as `context.secrets.get(key)`, the member JFrog's `jfrog-workers` type definitions
+declare **[J]**; properties likewise as `context.properties.get(key)` **[J]**. The server
+unseals a secret only when a script asks for it and sends that value alone; an unknown key
+reads as `undefined` **[I]**. In a test run a staged value replaces the saved one and a
+staged `markedForRemoval` hides it (RT-04). A save applies its
 `secrets` list in the order sent, as `jf worker deploy` sends a changed secret as a removal
 followed by its new value: a value sets the secret, `markedForRemoval` removes one that
 exists, and an entry without a value keeps the stored one on update and is refused

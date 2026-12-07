@@ -14,6 +14,7 @@ import (
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
 )
 
 // nothingStore is a Store whose every call panics, because its embedded
@@ -121,5 +122,36 @@ func TestUnitReady(t *testing.T) {
 	var typed *apierror.Error
 	if !errors.As(err, &typed) || typed.Status != http.StatusServiceUnavailable {
 		t.Fatalf("readiness = %v, want 503", err)
+	}
+}
+
+// TestUnitContextsWiring: the module builds the context runtime from its
+// Deps, refuses a base URL or allow-list entry it cannot use, and binds the
+// platform handler late.
+func TestUnitContextsWiring(t *testing.T) {
+	if _, err := New(Deps{Store: nothingStore{}, Compiler: compiler, BaseURL: "reg.example"}); err == nil {
+		t.Fatal("a base URL without a scheme was accepted")
+	}
+	bad := workersapi.DefaultLimits()
+	bad.HTTPAllowList = []string{"https://h/path"}
+	if _, err := New(Deps{Store: nothingStore{}, Compiler: compiler, Limits: bad}); err == nil {
+		t.Fatal("an allow-list entry with a path was accepted")
+	}
+	m, err := New(Deps{Store: nothingStore{}, Compiler: compiler, BaseURL: "https://reg.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if m.Contexts().BaseURL() != "https://reg.example" {
+		t.Fatalf("baseUrl = %q", m.Contexts().BaseURL())
+	}
+	called := false
+	m.SetPlatformHandler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }))
+	s := m.Contexts().Services(runctx.Execution{Worker: wmodel.Worker{Key: "w"}, Test: true})
+	// The handler is bound, so the call gets as far as the token, which
+	// this module cannot issue without Tokens.
+	_, err = s.Call(t.Context(), runctx.ServicePlatform, "request", []byte(`["GET","/x"]`))
+	if err == nil || err.Error() != runctx.MsgTokenUnavailable || called {
+		t.Fatalf("platformHttp without tokens: %v, handler called %v", err, called)
 	}
 }

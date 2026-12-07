@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -115,17 +116,41 @@ func (w Workers) validate() []error {
 	}
 	for _, entry := range w.HTTPAllowList {
 		if !validAllowEntry(entry) {
-			errs = append(errs, fmt.Errorf("%w: workers.http_allow_list entry %q is not host or host:port",
+			errs = append(errs, fmt.Errorf("%w: workers.http_allow_list entry %q is not host, host:port, *.domain or an origin",
 				ErrInvalidValue, entry))
 		}
 	}
 	return errs
 }
 
-// validAllowEntry reports whether entry is a host name or IP address,
-// optionally with a port from 1 to 65535: no scheme, path, user or
-// wildcard, which the runtime's matcher would never match.
+// validAllowEntry reports whether entry is a form the workers runtime
+// matches (internal/workers/core/runctx): a host name or IP address,
+// optionally with a port from 1 to 65535; *.domain, which matches its
+// subdomains; or an exact origin, scheme://host[:port] with http or https
+// and nothing after the authority, which also grants that origin's private
+// addresses. A path, query, user or other wildcard would never match.
 func validAllowEntry(entry string) bool {
+	if strings.Contains(entry, "://") {
+		u, err := url.Parse(entry)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil ||
+			(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
+			return false
+		}
+		host := u.Hostname()
+		if p := u.Port(); p != "" || strings.HasSuffix(u.Host, ":") {
+			host = net.JoinHostPort(host, p)
+		}
+		return validAllowHost(host)
+	}
+	if rest, ok := strings.CutPrefix(entry, "*."); ok {
+		return !strings.Contains(rest, "*") && net.ParseIP(rest) == nil && validAllowHost(rest)
+	}
+	return validAllowHost(entry)
+}
+
+// validAllowHost reports whether entry is a host name or IP address,
+// optionally with a port from 1 to 65535.
+func validAllowHost(entry string) bool {
 	host := entry
 	if h, port, err := net.SplitHostPort(entry); err == nil {
 		n, perr := strconv.Atoi(port)

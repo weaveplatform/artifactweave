@@ -443,6 +443,9 @@ func (rt *Runtime) Close(ctx context.Context) error {
 	rt.stopLoops()
 	rt.loops.Wait()
 	rt.modules.federation.Close()
+	if rt.modules.workers != nil {
+		rt.modules.workers.Close()
+	}
 	errs := make([]error, 0, len(rt.mirrors)+1)
 	for _, m := range rt.mirrors {
 		errs = append(errs, m.WaitIdle(ctx))

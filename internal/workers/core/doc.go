@@ -21,6 +21,9 @@
 //     BEFORE_CREATE_TOKEN: implemented as core/catalogue (API-02, #2247).
 //   - Saving, reading, listing and deleting worker definitions:
 //     implemented as core/definitions (API-03, #2249).
+//   - The server side of a worker's context object (platformToken,
+//     platformHttp, axios, secrets): implemented as core/runctx (RT-04,
+//     #2251).
 //   - binding.go: which workers run for which repositories and filters.
 //   - gate.go and subscribe.go: BEFORE_* workers run synchronously, AFTER_*
 //     workers from events.

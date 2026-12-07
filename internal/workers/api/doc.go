@@ -1,6 +1,6 @@
 // Package api is the workers module's published interface: the workers.*
-// limits now, and later worker administration and execution, and the
-// module's events.
+// limits and the worker chain a request carries now, and later worker
+// administration and execution, and the module's events.
 //
 // # Role
 //
@@ -19,6 +19,10 @@
 //   - Limits, DefaultLimits and the Default* constants: the workers.*
 //     settings and JFrog's documented defaults (decision 0026), max call
 //     depth 5 among them.
+//   - Chain, WithChain and ChainFrom: the keys of the workers whose
+//     executions led to a request, which a worker's platformHttp request
+//     carries in its context (RT-04), so the engine (EXE-01) and the gates
+//     (HOOK-01) can skip a worker already on it.
 //
 // Planned (target layout, lines 673-675): workers.go with Workers (List, Get,
 // Put, Delete, Execute, Test), and events.go with ExecutionFailed and
@@ -40,6 +44,7 @@
 //
 // # Status
 //
-// P17: Limits and its defaults (API-02, #2247). The contracts arrive with
-// the P17 tickets that need them.
+// P17: Limits and its defaults (API-02, #2247); Chain, WithChain and
+// ChainFrom (RT-04, #2251). The other contracts arrive with the P17 tickets
+// that need them.
 package api

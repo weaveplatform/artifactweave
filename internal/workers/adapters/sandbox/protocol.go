@@ -175,8 +175,10 @@ type Result struct {
 	// watchdog's collections once heap passes the cap, and the one when the
 	// script stops.
 	PeakHeap int64 `json:"peak_heap"`
-	// StagedState is the worker state as the script left it; EXE-01 saves it
-	// only when the execution succeeds.
+	// StagedState is the whole worker state as the script left it, the
+	// Run's state changed by context.state; none, after decoding, is an
+	// empty state. EXE-01 replaces the saved state with it only when the
+	// execution succeeds.
 	StagedState map[string]string `json:"staged_state,omitempty"`
 }
 

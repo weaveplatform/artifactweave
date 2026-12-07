@@ -163,6 +163,12 @@ func serve(
 		BaseContext:       func(net.Listener) context.Context { return reqCtx },
 		ErrorLog:          stdlog.New(serverLog{log}, "", 0),
 	}
+	// A worker's platformHttp runs its requests through this router
+	// in-process, which exists only now that the modules are built; it is
+	// bound before the listener serves, so no worker runs before it.
+	if rt.modules.workers != nil {
+		rt.modules.workers.SetPlatformHandler(srv.Handler)
+	}
 	logSigning(ctx, log, rt.Store, rt.Blobs)
 	log.Info("artifactweave listening",
 		"addr", ln.Addr().String(),

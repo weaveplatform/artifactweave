@@ -151,9 +151,34 @@ export default async function (context: PlatformContext, data: Greeting) {
 ```
 
 `PlatformContext` comes from JFrog's `jfrog-workers` type definitions.
-Use them in your editor, but do not import them in the saved source (see the
-next section). `jf worker deploy` removes the leading `import` lines before
+Use them in your editor, but do not import them in the saved source (see
+[What a worker cannot use](#what-a-worker-cannot-use)). `jf worker deploy` removes the leading `import` lines before
 it sends the source.
+
+### The context object
+
+`context` has the members of JFrog's `PlatformContext`
+([TypeScript code for workers](https://docs.jfrog.com/administration/docs/typescript-code-for-workers.md),
+and the `jfrog-workers` 0.20.0 type definitions). Every network call a worker
+makes is made by the server on its behalf; the helper process that runs the
+script has no network access of its own.
+
+| Member | What it does |
+|---|---|
+| `baseUrl` | This instance's `base_url`. |
+| `platformToken` | An access token for the worker's creator, issued the first time the script reads it (or calls `platformHttp`) and revoked when the execution ends. It carries the creator's own permissions (`applied-permissions/user`), never more, and lives until the execution's deadline plus one minute. Its description is `worker:<key>:<action>`. If the creator no longer exists, is disabled or is API-restricted, reading it throws `the platform token is unavailable`. |
+| `clients.platformHttp` | Calls this instance's own API, as the worker's creator: `get(endpoint, headers?)`, `post(endpoint, data?, headers?)`, `put`, `patch` as `post`, `delete(endpoint, headers?)` and `request(method, endpoint, headers?, data?)`. `endpoint` is a path such as `/artifactory/api/repositories`, or an absolute URL on `base_url`; any other URL rejects with `only this platform's API can be called`. The request runs inside the server, through the same authentication, permission checks and request limits as any other request. It resolves with `{status, headers, data}`; a status of 400 or more rejects with an error carrying `message` and `status`. In a test run every method but `GET`, `HEAD` and `OPTIONS` rejects with `writes are refused in a test run`. |
+| `clients.axios` | Calls an outside host on `workers.http_allow_list` ([configuration reference](configuration-reference.md#application-configuration-keys)): `request(config)`, `get`, `delete` and `head(url, config?)`, `post`, `put` and `patch(url, data?, config?)`, with axios's response (`{status, statusText, headers, data, config}`) and errors: a status outside 2xx rejects with an error whose `response` holds the response, unless the config's `validateStatus` accepts it. `getAndForget`, `postAndForget`, `putAndForget`, `patchAndForget`, `deleteAndForget`, `headAndForget` and `requestAndForget` take the same arguments, resolve as soon as the request is scheduled, and need not be awaited; the request then runs for up to 20 seconds and its outcome is not reported. A host that is not allowed rejects with `host is not allowed` and nothing is sent: loopback, link-local and cloud-metadata addresses, and this instance's own `base_url`, are refused even when listed, and a name that resolves to loopback is refused when the request is sent. A request that runs out of time rejects with `timeout exceeded`; one that fails without a response, with `Network Error`. |
+| `wait(ms)` | Resolves after `ms` milliseconds, or at the execution's deadline. The only timer. |
+| `state` | The worker's saved state: `get(key)`, `set(key, value)`, `has(key)`, `delete(key)`, `clear()` and `getAll()`. A value that is not a string is stored as its JSON. `set` throws when the state would hold more than 10 items, a key over 40 characters or a value over 250 characters. The state is saved only when the execution succeeds. |
+| `getRemainingExecutionTime()` | Milliseconds left before the execution times out. |
+| `crypto` | `hash(algorithm, data, encoding?)`, `hmac(algorithm, key, data, encoding?)` and `randomBytes(size, encoding?)`. The algorithm is `sha256` or `sha512`, the encoding `hex` (the default) or `base64`, and `size` 1 to 4,096. |
+| `secrets.get(key)` | The worker's secret, or `undefined` when it has none of that name. In a test run, a secret sent with the test replaces the saved one, and one marked for removal reads as `undefined`. A value is read only when the script asks for it and is never logged. |
+| `properties.get(key)` | The worker's property, or `undefined`. |
+
+A `platformHttp` or `axios` response whose body is over 8 MiB rejects with
+`response too large` (DV-214 in the
+[deviations](../implementation/deviations.md#api-behaviour)).
 
 ### What a worker cannot use
 

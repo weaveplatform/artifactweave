@@ -3,7 +3,9 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/dop251/goja"
@@ -11,15 +13,33 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
 )
 
-// newContext builds the script's context object: wait and
-// getRemainingExecutionTime, then each member in the helper's options.
-// RT-04 adds the other members on the plumbing below.
+// newContext builds the script's context object: JFrog's PlatformContext
+// (baseUrl, platformToken, clients, wait, state, getRemainingExecutionTime,
+// crypto, secrets and properties), then each member in the helper's
+// options. Every network call is a Call frame the server answers: the
+// helper has no network capability of its own.
 func (x *execution) newContext() (*goja.Object, error) {
 	c := x.vm.NewObject()
-	if err := c.Set("wait", x.wait); err != nil {
-		return nil, err //nolint:wrapcheck // goja's text is the script error
+	x.staged = make(map[string]string, len(x.run.Context.State))
+	maps.Copy(x.staged, x.run.Context.State)
+	members := map[string]any{
+		"baseUrl":                   x.run.Context.BaseURL,
+		"wait":                      x.wait,
+		"getRemainingExecutionTime": x.remainingTime,
+		"clients":                   x.newClients(),
+		"state":                     x.newState(),
+		"crypto":                    x.newCrypto(),
+		"secrets":                   x.object(map[string]any{"get": x.secret}),
+		"properties":                x.object(map[string]any{"get": x.property}),
 	}
-	if err := c.Set("getRemainingExecutionTime", x.remainingTime); err != nil {
+	for _, name := range slices.Sorted(maps.Keys(members)) {
+		if err := c.Set(name, members[name]); err != nil {
+			return nil, err //nolint:wrapcheck // goja's text is the script error
+		}
+	}
+	// A getter, so the token is issued only when the script reads it.
+	err := c.DefineAccessorProperty("platformToken", x.vm.ToValue(x.platformToken), nil, goja.FLAG_FALSE, goja.FLAG_TRUE)
+	if err != nil {
 		return nil, err //nolint:wrapcheck // goja's text is the script error
 	}
 	for _, m := range x.h.opts.members {
@@ -73,6 +93,10 @@ func (x *execution) promise(counted bool) (*goja.Promise, func(produce func() (g
 				x.pending--
 			}
 			v, err := produce()
+			var rj *rejection
+			if errors.As(err, &rj) {
+				return reject(rj.value)
+			}
 			if err != nil {
 				e, nerr := x.vm.New(x.errorCtor, x.vm.ToValue(err.Error()))
 				if nerr != nil {
@@ -91,16 +115,30 @@ func (x *execution) promise(counted bool) (*goja.Promise, func(produce func() (g
 // rejected with an Error carrying the reply's error. Arguments JSON cannot
 // represent throw, as JSON.stringify would.
 func (x *execution) callAsync(service, method string, args []goja.Value, counted bool) goja.Value {
+	return x.callAsyncWith(service, method, args, counted, x.fromReply)
+}
+
+// callAsyncWith is callAsync with its own conversion of the Reply, run on
+// the loop; a *rejection it returns rejects the promise with its value.
+func (x *execution) callAsyncWith(
+	service, method string, args []goja.Value, counted bool, convert func(*sandbox.Reply) (goja.Value, error),
+) goja.Value {
 	id, err := x.sendCall(service, method, args)
 	if err != nil {
 		x.throw(err)
 	}
 	p, settle := x.promise(counted)
 	x.calls[id] = func(r *sandbox.Reply) {
-		settle(func() (goja.Value, error) { return x.fromReply(r) })
+		settle(func() (goja.Value, error) { return convert(r) })
 	}
 	return x.vm.ToValue(p)
 }
+
+// rejection rejects a promise with a script value, such as an axios error
+// carrying its response, rather than an Error with a text.
+type rejection struct{ value goja.Value }
+
+func (r *rejection) Error() string { return r.value.String() }
 
 // callSync sends a Call frame and holds the loop until its Reply, for a
 // synchronous member such as a property getter. The wait counts toward the

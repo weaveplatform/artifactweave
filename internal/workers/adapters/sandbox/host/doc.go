@@ -40,9 +40,20 @@
 //     are kept.
 //   - The default export is called with (context, data) and its promise is
 //     awaited on a minimal event loop: one goroutine owns the runtime, and
-//     host operations settle their promises through its job queue. The
-//     context has wait and getRemainingExecutionTime here; RT-04 adds the
-//     other members on the call plumbing (callAsync, callSync, promise).
+//     host operations settle their promises through its job queue.
+//   - The context object is JFrog's PlatformContext (RT-04): baseUrl,
+//     wait, getRemainingExecutionTime, state, crypto and properties are
+//     answered in the helper; platformToken (a getter), secrets.get,
+//     clients.platformHttp and clients.axios send call frames the server's
+//     core/runctx answers, so the helper makes no network call itself.
+//     platformHttp rejects a status of 400 or more with {message, status};
+//     axios rejects outside 2xx (or what validateStatus refuses) with an
+//     AxiosError carrying response, and its *AndForget calls are not
+//     counted as pending. state.set holds the state to
+//     model.ValidateWorkerState's limits and throws past them; the whole
+//     state goes back as the result's StagedState. crypto hashes and HMACs
+//     with sha256 or sha512 and draws 1 to 4,096 random bytes, hex or
+//     base64, with JFrog's error texts.
 //   - Each contiguous run of JavaScript (the first call and each
 //     continuation after an await) is interrupted past the call timeout
 //     [I]; the whole execution, awaits included, past the deadline. Both
@@ -84,9 +95,9 @@
 //
 // # Status
 //
-// Partly implemented P17: the helper, its event loop, console capture and
-// the limits (RT-02). The context members other than wait and
-// getRemainingExecutionTime arrive with RT-04.
+// Implemented P17: the helper, its event loop, console capture and the
+// limits (RT-02); the context members (RT-04, #2251). The pool that starts
+// helpers is RT-03's.
 //
 // # Testing
 //
@@ -100,6 +111,10 @@
 //     TestUnitHostResultTooLarge,
 //     TestUnitHostProgramCacheEvictsLeastRecentlyUsed and
 //     TestUnitHostProcessCPUAdvances.
+//   - context_test.go runs the context members in-process, with a fake
+//     server answering their calls: TestUnitContextState,
+//     TestUnitContextCrypto, TestUnitContextRemainingTime and
+//     TestUnitContextMembers.
 //   - limits_test.go runs each limit in a helper in a child process, the
 //     test binary re-executed with ARTIFACTWEAVE_TEST_WORKER_HOST=1, so it
 //     measures the helper alone: TestUnitHostCPULimit,
