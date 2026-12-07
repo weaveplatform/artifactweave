@@ -209,7 +209,7 @@ it failed, if its worker has `debug`, or if the trigger forces it (a test run re
 then). History is off by default, as `worker.execution.history.enabled` is in 7.x **[D]**.
 A record holds the trace ID (32 hex digits, also the rerun key **[I]**), worker, action,
 trigger, who triggered it, test flag, executed version, project, start and end, status
-(`STATUS_SUCCESS` or `STATUS_FAILURE` **[I]**), error code and message, payload, result
+(`STATUS_SUCCESS` or `STATUS_FAIL`, the documented execute enum **[D]**), error code and message, payload, result
 and console logs. Every secret value the worker can read, saved or staged, is replaced
 by `***` in the logs, result and error before they are stored or logged **[I]**. A record
 over `workers.history_max_entry_size` (130 KiB) is cut, logs first, then the result to a

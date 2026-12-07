@@ -29,8 +29,8 @@
 //     workers from events.
 //   - One execution with its payload, limits and result mapping, the
 //     execution record and its retention: implemented as core/execute and
-//     core/history (EXE-01, #2253); rerun arrives with the API that serves
-//     it. The default limits of decision 0026 are workers/api.Limits.
+//     core/history (EXE-01, #2253). Execute, rerun, the test runs and the
+//     history list, with who may run what, are core/runs (EXE-02, #2254). The default limits of decision 0026 are workers/api.Limits.
 //
 // # References
 //

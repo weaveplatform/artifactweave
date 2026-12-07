@@ -49,7 +49,8 @@ func (s *Services) platform(ctx context.Context, args []json.RawMessage) (json.R
 		data = args[3]
 	}
 	reader, contentType := body(data)
-	req, err := http.NewRequestWithContext(workersapi.WithChain(ctx, s.chain), method, target.String(), reader)
+	//nolint:contextcheck // detached inherits ctx's deadline and cancellation; only its values are dropped.
+	req, err := http.NewRequestWithContext(workersapi.WithChain(detached{ctx}, s.chain), method, target.String(), reader)
 	if err != nil {
 		return nil, ErrForeignURL
 	}
@@ -94,3 +95,16 @@ func (r *Runtime) platformURL(endpoint string) (*url.URL, error) {
 	}
 	return &url.URL{Scheme: base.Scheme, Host: base.Host, Path: u.Path, RawPath: u.RawPath, RawQuery: u.RawQuery}, nil
 }
+
+// detached is a context with its parent's deadline and cancellation and
+// none of its values. An execution started by an HTTP request (execute, a
+// test, a before-action gate) runs under that request's context, which
+// carries the router's own state: chi's route context, whose path the
+// outer request has already consumed, would make the in-process request
+// route as a sub-router's and answer 405 or 404; the outer principal and
+// Decider must not stand in for the platformToken's either. Only the call
+// chain is carried over, explicitly.
+type detached struct{ context.Context } //nolint:containedctx // the parent is the point: its deadline and Done
+
+// Value answers nothing: no value of the parent reaches the request.
+func (detached) Value(any) any { return nil }

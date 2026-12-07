@@ -223,6 +223,7 @@
       "webserver_test.go",
       "workers_context_test.go",
       "workers_engine_test.go",
+      "workers_execution_test.go",
       "workers_test.go",
       "xz_test.go"
     ],
@@ -354,6 +355,7 @@
     ],
     "internal/workers/adapters/http": [
       "definitions_test.go",
+      "runs_test.go",
       "workers_test.go"
     ],
     "test/server/access": [
