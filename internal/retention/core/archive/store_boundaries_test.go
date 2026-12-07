@@ -259,16 +259,6 @@ func TestUnitArchiveScheduledRunRechecksProjectIncarnation(t *testing.T) {
 	}
 }
 
-type stopWakeFault struct{ archiveFaultQueue }
-
-func (q stopWakeFault) Enqueue(ctx context.Context, kind, key string, payload []byte, now time.Time) error {
-	return q.WorkQueue.Enqueue(ctx, kind, key, payload, now) //nolint:wrapcheck // fault only the wakeup after enqueue
-}
-
-func (stopWakeFault) Expedite(context.Context, string, string, time.Time) error {
-	return kernel.ErrStore
-}
-
 func TestUnitArchiveStopRollbackAndRetryAcrossPages(t *testing.T) {
 	t.Parallel()
 	f := newArchiveWorkerFixture(t)
@@ -279,7 +269,7 @@ func TestUnitArchiveStopRollbackAndRetryAcrossPages(t *testing.T) {
 		storekit.Must(t, f.store.Archive().CreatePolicy(ctx, p))
 		runs = append(runs, storekit.Get[archive.RunDetails](t)(f.runs.ManualRun(ctx, p.Family, p.Key, false)))
 	}
-	for _, fault := range []string{"list", "run", "cursor", "queue", "wakeup"} {
+	for _, fault := range []string{"list", "run", "cursor", "queue", "enqueue"} {
 		t.Run(fault, func(t *testing.T) {
 			broken := f.runs
 			broken.Store = archiveBoundaryStore{f.store, fault}
@@ -288,8 +278,8 @@ func TestUnitArchiveStopRollbackAndRetryAcrossPages(t *testing.T) {
 				broken.Store = stopWriteFailure{archiveBoundaryStore{f.store, fault}}
 			case "queue":
 				broken.Queue = nil
-			case "wakeup":
-				broken.Queue = stopWakeFault{archiveFaultQueue{f.runs.Queue}}
+			case "enqueue":
+				broken.Queue = archiveFaultQueue{f.runs.Queue}
 			}
 			storekit.WantErr(t, broken.StopGlobal(ctx), kernel.ErrStore)
 			for _, run := range runs {

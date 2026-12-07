@@ -107,11 +107,8 @@ func (s Runs) requestStop(ctx context.Context, run model.ArchiveExecution) error
 		return fmt.Errorf("persist archive stop request: %w", err)
 	}
 	now, key := s.now(), workKey(run.ID)
-	if err := s.Queue.Enqueue(ctx, WorkKind, key, nil, now); err != nil {
+	if err := s.Queue.EnqueueNow(ctx, WorkKind, key, nil, now); err != nil {
 		return fmt.Errorf("enqueue archive stop settlement: %w", err)
-	}
-	if err := s.Queue.Expedite(ctx, WorkKind, key, now); err != nil {
-		return fmt.Errorf("expedite archive stop settlement: %w", err)
 	}
 	return nil
 }
