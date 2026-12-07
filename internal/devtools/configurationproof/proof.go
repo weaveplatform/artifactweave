@@ -24,7 +24,7 @@ import (
 
 var (
 	errPhase           = errors.New("unknown proof phase")
-	errTarget          = errors.New("unknown proof target; use proxy/<key>, mail_server/mailserver or ldap/<key>")
+	errTarget          = errors.New("unknown proof target; use proxy/<key>, mail_server/mailserver, ldap/<key> or worker_secret/<worker>/<name>")
 	errMasterKey       = errors.New("invalid fixture master key")
 	errKeyring         = errors.New("cannot build fixture keyring")
 	errDatabasePath    = errors.New("cannot resolve fixture database")
@@ -62,13 +62,17 @@ var secretNames = map[configdoc.ConfigKind]string{
 }
 
 // Run verifies one lifecycle phase of target, proxy/<key>,
-// mail_server/mailserver or ldap/<key>, against the actual owned fixture store and
+// mail_server/mailserver, ldap/<key> or worker_secret/<worker>/<name>,
+// against the actual owned fixture store and
 // appends credential-free proof evidence only after every assertion passes.
 // It opens path read-only with the canonical keyring, never migrates or writes
 // the database, and returns redacted errors without credentials or stored data.
 // The caller owns path, evidence, the fixture secrets and phase ordering; Run
 // must not run concurrently against the same evidence file.
 func Run(ctx context.Context, path, target, phase, evidence, master, expected string) error {
+	if row, ok := strings.CutPrefix(target, workerSecretKind+"/"); ok {
+		return runWorkerSecret(ctx, path, row, phase, evidence, master, expected)
+	}
 	if !slices.Contains([]string{"created", "updated", "refreshed", "retained", "cleared", "deleted"}, phase) {
 		return errPhase
 	}
@@ -78,28 +82,12 @@ func Run(ctx context.Context, path, target, phase, evidence, master, expected st
 	if !known || key == "" {
 		return errTarget
 	}
-	material, err := crypt.ParseVersionedKey(master)
+	db, sealedStore, err := openStore(path, master)
 	if err != nil {
-		return errMasterKey
-	}
-	keys, err := crypt.NewKeyring(material)
-	if err != nil {
-		return errKeyring
-	}
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return errDatabasePath
-	}
-	// mode=ro refuses a missing file and prevents the checker from migrating,
-	// creating or changing the application's store while the server runs.
-	u := url.URL{Scheme: "file", Path: absolute, RawQuery: "mode=ro"}
-	db, err := sql.Open("sqlite", u.String())
-	if err != nil {
-		return errDatabaseOpen
+		return err
 	}
 	defer func() { _ = db.Close() }()
-	db.SetMaxOpenConns(1)
-	store := platformsql.New(dialect.New(db, sqlite.Dialect, keys))
+	store := platformsql.New(sealedStore)
 	doc, getErr := store.Configs().Get(ctx, configdoc.ConfigKind(kind), key)
 	result := proof{Phase: phase, DocumentPresent: getErr == nil}
 	if getErr != nil && !errors.Is(getErr, kernel.ErrNotFound) {
@@ -142,6 +130,32 @@ func Run(ctx context.Context, path, target, phase, evidence, master, expected st
 		return errPublicDocument
 	}
 	return retainEvidence(evidence, result)
+}
+
+// openStore opens path read-only behind a dialect store sealed with the
+// fixture master key, as the server's own stores are.
+func openStore(path, master string) (*sql.DB, *dialect.Store, error) {
+	material, err := crypt.ParseVersionedKey(master)
+	if err != nil {
+		return nil, nil, errMasterKey
+	}
+	keys, err := crypt.NewKeyring(material)
+	if err != nil {
+		return nil, nil, errKeyring
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, nil, errDatabasePath
+	}
+	// mode=ro refuses a missing file and prevents the checker from migrating,
+	// creating or changing the application's store while the server runs.
+	u := url.URL{Scheme: "file", Path: absolute, RawQuery: "mode=ro"}
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return nil, nil, errDatabaseOpen
+	}
+	db.SetMaxOpenConns(1)
+	return db, dialect.New(db, sqlite.Dialect, keys), nil
 }
 
 func retainEvidence(evidence string, result proof) error {

@@ -201,3 +201,19 @@ all provider `configSync` responses to be 200, remote deletion and the native un
 coverage; credentials and state remain in the private workspace. `P13LedgerTest` rejects
 missing or duplicate steps, failed or omitted `configSync` calls, runtime credential leaks,
 and a missing resource declaration.
+
+The required `workers` reference applies three pinned `platform_workers_service` resources,
+one per filter shape: a `BEFORE_DOWNLOAD` gate whose artifact filter sets `any_local = false`
+and `exclude_patterns = []` and which holds two secrets, a disabled `SCHEDULED_EVENT` job on
+the provider's `UTC` default, and an `AFTER_BUILD_INFO_SAVE` hook without a filter. After
+each revision's apply and empty plan, `check-workers.py --fetch` reads every worker back with
+`GET /worker/api/v1/workers/{key}` and `--readback` compares each field with `tf show -json`:
+the source byte for byte, the filter's sets as sets, and the secrets as keys without a value.
+The provider never reads a secret back, so `tools/configurationproof` proves each one through
+the workers module's sealed column (`worker_secret/<worker>/<name>`): both sealed with their
+values in revision 1; in revision 2 the rotated one holds its new value and the removed one,
+which the provider sends with `markedForRemoval`, has no row. After the destroy, `--complete`
+requires each key to answer 404 and the four proofs in order. It also scans the logs, the
+data directory and the evidence for the fixture secrets, and the logs and evidence for the
+token. It then writes `workers-provider-evidence.json` beside the coverage.
+`WorkersEvidenceTest` covers the checker's refusals.

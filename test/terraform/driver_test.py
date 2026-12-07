@@ -469,6 +469,106 @@ class ArchivePolicyEvidenceTest(unittest.TestCase):
             lifecycle(events[:5] + [("DELETE", path, 204), events[-1]])
 
 
+class WorkersEvidenceTest(unittest.TestCase):
+    """check-workers.py must refuse a read-back that differs from state or leaks a secret."""
+
+    def setUp(self):
+        import runpy
+
+        self.checker = runpy.run_path(str(ROOT / "test/terraform/check-workers.py"))
+        source = "export default async () => ({ status: 'DOWNLOAD_PROCEED', message: 'ok' });\n"
+        gate = {"repoKeys": ["tfp17-generic"], "anyLocal": False,
+                "includePatterns": ["**/*.jar"], "excludePatterns": []}
+        self.documents = {
+            "tfp17-download-gate": {
+                "key": "tfp17-download-gate", "description": "gate", "sourceCode": source,
+                "action": "BEFORE_DOWNLOAD", "enabled": True,
+                "filterCriteria": {"artifactFilterCriteria": gate},
+                "secrets": [{"key": "gate_token"}, {"key": "gate_salt"}],
+            },
+            "tfp17-nightly": {
+                "key": "tfp17-nightly", "description": "nightly", "sourceCode": source,
+                "action": "SCHEDULED_EVENT", "enabled": False,
+                "filterCriteria": {"schedule": {"cron": "0 2 * * *", "timezone": "UTC"}}, "secrets": [],
+            },
+            "tfp17-build-audit": {
+                "key": "tfp17-build-audit", "description": "audit", "sourceCode": source,
+                "action": "AFTER_BUILD_INFO_SAVE", "enabled": True, "filterCriteria": {}, "secrets": [],
+            },
+        }
+        artifact = {"repo_keys": ["tfp17-generic"], "any_local": False, "any_remote": None,
+                    "any_federated": None, "include_patterns": ["**/*.jar"], "exclude_patterns": []}
+        values = {
+            "download_gate": {"filter_criteria": {"artifact_filter_criteria": artifact, "schedule": None},
+                              "secrets": [{"key": "gate_salt", "value": "private-salt"},
+                                          {"key": "gate_token", "value": "private-token"}]},
+            "nightly": {"filter_criteria": {"artifact_filter_criteria": None,
+                                            "schedule": {"cron": "0 2 * * *", "timezone": "UTC"}},
+                        "secrets": None},
+            "build_audit": {"filter_criteria": None, "secrets": None},
+        }
+        resources = []
+        for name, document in zip(values, self.documents.values()):
+            values[name].update(key=document["key"], description=document["description"],
+                                source_code=document["sourceCode"], action=document["action"],
+                                enabled=document["enabled"])
+            resources.append({"type": "platform_workers_service", "name": name, "values": values[name]})
+        self.state = {"values": {"root_module": {"resources": resources}}}
+
+    def readback(self):
+        return self.checker["readback"](self.state, self.documents, "tfp17", 1)
+
+    def test_matching_readback_retains_keys_and_field_names_only(self):
+        checked = self.readback()
+        self.assertEqual(checked["download_gate"]["secret_keys"], ["gate_salt", "gate_token"])
+        self.assertNotIn("private", json.dumps(checked))
+
+    def test_a_secret_read_back_with_a_value_fails(self):
+        self.documents["tfp17-download-gate"]["secrets"][0]["value"] = "private-token"
+        with self.assertRaisesRegex(AssertionError, "read back with a value"):
+            self.readback()
+
+    def test_a_timezone_that_differs_from_state_fails(self):
+        self.documents["tfp17-nightly"]["filterCriteria"]["schedule"]["timezone"] = "Europe/London"
+        with self.assertRaisesRegex(AssertionError, "differs.*nightly schedule.timezone"):
+            self.readback()
+
+    def test_a_missing_any_local_fails(self):
+        del self.documents["tfp17-download-gate"]["filterCriteria"]["artifactFilterCriteria"]["anyLocal"]
+        with self.assertRaisesRegex(AssertionError, "differs.*download_gate anyLocal"):
+            self.readback()
+
+    def test_an_omitted_filter_must_read_back_as_the_empty_object(self):
+        self.documents["tfp17-build-audit"]["filterCriteria"] = {"schedule": None}
+        with self.assertRaisesRegex(AssertionError, "want the empty object"):
+            self.readback()
+
+    def test_agreeing_state_and_api_must_still_hold_the_fixture(self):
+        self.documents["tfp17-nightly"]["enabled"] = True
+        self.state["values"]["root_module"]["resources"][1]["values"]["enabled"] = True
+        with self.assertRaisesRegex(AssertionError, "unexpected enabled"):
+            self.readback()
+
+    def test_the_scan_finds_a_secret_in_the_log_and_the_token_in_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "data").mkdir()
+            (work / "data" / "artifactweave.db").write_bytes(b"sealed token-in-store")
+            evidence = work / "evidence.json"
+            evidence.write_text("{}")
+            (work / "server.log").write_text("clean\n")
+            os.environ["TF_VAR_access_token"] = "token-in-store"
+            self.addCleanup(os.environ.pop, "TF_VAR_access_token")
+            self.assertEqual(self.checker["scan"](work, evidence, [b"private-salt"]), 3)
+            (work / "server.log").write_text("private-salt\n")
+            with self.assertRaisesRegex(AssertionError, "server.log"):
+                self.checker["scan"](work, evidence, [b"private-salt"])
+            (work / "server.log").write_text("clean\n")
+            evidence.write_text('{"token": "token-in-store"}')
+            with self.assertRaisesRegex(AssertionError, "evidence.json"):
+                self.checker["scan"](work, evidence, [b"private-salt"])
+
+
 class P12LedgerTest(unittest.TestCase):
     """check-p12.py must fail a run that skipped a resource, a step or leaked a secret."""
 
