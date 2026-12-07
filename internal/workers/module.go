@@ -37,7 +37,11 @@ type Deps struct {
 	// Limits are the workers.* settings (config.WorkerLimits);
 	// workersapi.DefaultLimits when zero.
 	Limits workersapi.Limits
-	Log    *slog.Logger
+	// Sandbox runs worker programs: internal/app passes the worker-host
+	// pool built from Limits, and closes it at shutdown. Nil until a
+	// caller needs one; Ready then checks only the store.
+	Sandbox port.Sandbox
+	Log     *slog.Logger
 }
 
 var (
@@ -82,11 +86,16 @@ func (m *Module) HTTP() *workershttp.WorkersAPI {
 }
 
 // Ready reports whether the module can run workers: whether its store
-// answers a one-row read of the definitions. Executions arrive with RT-02
-// and EXE-01, whose host pool will join the check.
+// answers a one-row read of the definitions and its sandbox can run
+// executions (not closing, and its helpers not failing to start).
 func (m *Module) Ready(ctx context.Context) error {
 	if _, err := m.deps.Store.Workers().List(ctx, port.WorkerFilter{Limit: 1}); err != nil {
 		return fmt.Errorf("workers store: %w", err)
+	}
+	if m.deps.Sandbox != nil {
+		if err := m.deps.Sandbox.Ready(ctx); err != nil {
+			return fmt.Errorf("workers sandbox: %w", err)
+		}
 	}
 	return nil
 }
