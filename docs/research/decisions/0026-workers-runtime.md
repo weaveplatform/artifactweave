@@ -7,7 +7,11 @@ Status: Proposed
 Implementation status (2026-10-21): **planned P17**. The decision below describes
 intended behavior; generated API stubs and storage models do not implement it.
 On 2026-12-06 RT-01 implemented the compiler that Compilation describes
-(`internal/workers/adapters/sandbox`); the API does not call it yet.
+(`internal/workers/adapters/sandbox`); since API-03
+([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)) the API compiles
+on save. RT-02 ([#2248](https://github.com/weaveplatform/artifactweave/issues/2248))
+implemented the `worker-host` helpers, their frame protocol and the limits that
+Execution hosts and Limits describe; the server does not start them until RT-03.
 On 2026-12-07 API-02 ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247))
 assembled the workers module, served the probes, the catalogue, `scaffold/tsconfig` and
 the options document, and accepted the `workers.*` limits. It amended the call depth
