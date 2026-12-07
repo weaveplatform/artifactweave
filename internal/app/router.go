@@ -156,6 +156,10 @@ type RouterConfig struct {
 	// artifactory-edge-uploads, and the repositories API applies the edge's
 	// refusals (decision 0023, "Edge role").
 	EdgeRole bool
+	// Gate is the before-action gate the artifacts module holds
+	// (artifacts.Module.Gate): the workers module's, which the download
+	// routes consult (HOOK-01). Nil lets every download proceed.
+	Gate artifactsapi.Gate
 	// NativeLoginEnabled and NativeLoginOrigin configure optional browser approval.
 	NativeLoginEnabled bool
 	NativeLoginOrigin  string
@@ -374,6 +378,11 @@ func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 				itemkit.Found{Repo: c, Item: it},
 				mediaType,
 			)
+		},
+		// A pull is gated as any download (HOOK-01); the refusal keeps the
+		// registry's DENIED form, so it is not mapped here.
+		GateDownload: func(w http.ResponseWriter, r *http.Request, c repo.Config, p string) (*http.Request, error) {
+			return kit.GateDownload(w, r, itemkit.DownloadTarget{Repo: c, Path: p})
 		},
 		Tokens:   cfg.Access.Tokens,
 		Identity: cfg.Access.Identity,
@@ -651,6 +660,7 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		Access:                         cfg.Access,
 		EnforceIdenticalChecksumDeploy: cfg.EnforceIdenticalChecksumDeploy,
 		EdgeRole:                       cfg.EdgeRole,
+		Gate:                           cfg.Gate,
 		Logger:                         cfg.Logger,
 		Overlays:                       overlays,
 		Private:                        artifactshttp.PrivateItem,

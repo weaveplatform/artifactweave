@@ -27,6 +27,9 @@ EXE-01 ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)) imp
 the one engine every trigger runs through (`internal/workers/core/execute`): the filter
 pre-check, single flight, the call chain, the status table, state, the execution record,
 its retention (`internal/workers/core/history`) and the back-off, as amended below.
+HOOK-01 ([#2256](https://github.com/weaveplatform/artifactweave/issues/2256))
+implemented the first hook point, `BEFORE_DOWNLOAD` and `BEFORE_DOWNLOAD_REQUEST`, as the
+download gates that Hook points describe (`internal/workers/core/gate`).
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -253,6 +256,39 @@ yet supply. P27 owns that integration contract and producer; accepting their nam
 not complete support. P20 maps every advertised action to an owning producer and test.
 `GENERIC_EVENT` workers run from `POST /worker/api/v1/execute/{workerKey}` in the P17 design.
 
+**Download gates.** Since HOOK-01 the artifacts module asks a gate, the `Gate` contract in
+`internal/artifacts/api` (`hooks.go`), before it sends an item's content; the workers
+module implements it (`internal/workers/core/gate`) and `internal/app` registers it, so
+artifacts never imports workers (decision 0044). `Wants` answers from an in-memory index
+of the enabled workers by action, refreshed when a definition changes (the definitions
+`Observe` hook) and every 10 s **[I]**, so a download no worker selects costs no store
+query and no runtime; a worker blocked on another instance can still run here until the
+next refresh. `Before` runs the selected workers one after another in worker-key order
+**[I]**: the first `STOP` refuses and the rest do not run; `WARN` messages are joined
+with `"; "`, an empty one reading `Worker '<key>' returned a warning` **[I]**; the first
+`modifiedRepoPath` wins. A worker that fails (script error, timeout, limit, blocked)
+lets the download through, logged at WARN with its trace ID and recorded as any failed
+execution **[I]**. A refusal is 403 with the worker's message in the envelope of the API
+called (the Artifactory errors list, a protocol's own error, the registry's `DENIED`); an
+empty message reads `Download of '<repo>/<path>' was refused by worker '<key>'` **[I]**. A
+warning proceeds and sets `X-JFrog-Worker-Warning` **[I]**.
+
+`BEFORE_DOWNLOAD` runs where an item's content is served: the item route's file serving
+before the 304, the redirect, the blob open and the download count; a remote file's
+stream after it is fetched and before any of it is sent **[I]**; an archive entry; the
+registry's manifests and blobs; a P2 site archive's files; VCS archives and files. A
+virtual repository's download is gated as the member's file, with
+`metadata.originalRepoPath` naming the virtual path **[I]**. `HEAD` is gated as `GET`
+with `metadata.headOnly` true **[I]**. Indexes, metadata and other documents
+artifactweave computes, and checksum sidecars, are not artifact downloads and are not
+gated **[I]**, and neither are folder listings **[I]**; `TestUnitDownloadSitesAreGated`
+keeps the inventory. `BEFORE_DOWNLOAD_REQUEST` runs on the item route before the
+repository is resolved, and its `modifiedRepoPath` (`{key, path}` or `"repo/path"`
+**[I]**) re-reads the item from there, authorised again; on the protocol and registry
+routes it runs before `BEFORE_DOWNLOAD`, and a `modifiedRepoPath` that differs is ignored
+with a WARN log **[I]**. The payloads follow the catalogue's samples; the user context's
+`realm` reads `internal` **[I]** and the request payload carries no metadata **[I]**.
+
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
 subscribes to `artifact.deployed` and `artifact.cached`, and the later after-action topics
@@ -382,7 +418,9 @@ Alternatives considered (by the owner):
 ## Verification
 
 - A TypeScript `BEFORE_DOWNLOAD` worker refuses a download and an `AFTER_CREATE` worker
-  sets a property, in the acceptance suite.
+  sets a property, in the acceptance suite. The download half runs since HOOK-01:
+  `TestAccWorkersBeforeDownloadOverStores` and the `jf rt dl` scenario in
+  `workers_hooks.feature`, on SQLite and PostgreSQL.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
   block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own

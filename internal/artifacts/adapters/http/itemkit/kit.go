@@ -73,6 +73,10 @@ type Deps struct {
 	// .EdgeRole), and the repositories API applies the edge's refusals
 	// (decision 0023, "Edge role").
 	EdgeRole bool
+	// Gate is the before-action gate the artifacts module holds
+	// (RegisterGate): every download of an item's content asks it first
+	// (beforeDownload). Nil lets every download proceed.
+	Gate artifactsapi.Gate
 	// EnforceIdenticalChecksumDeploy makes a checksum deploy over a file
 	// with the same content need the delete permission (MayBeIdentical).
 	EnforceIdenticalChecksumDeploy bool

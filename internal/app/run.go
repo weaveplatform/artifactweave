@@ -158,6 +158,7 @@ func serve(
 			RemoteStatus:                   art.RemoteStatus,
 			VirtualCache:                   art.VirtualCache(),
 			EdgeRole:                       cfg.Distribution.EdgeRole,
+			Gate:                           art.Gate(),
 		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 		BaseContext:       func(net.Listener) context.Context { return reqCtx },

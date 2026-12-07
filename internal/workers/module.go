@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/afteraction"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/execute"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/gate"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/history"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
@@ -91,9 +92,10 @@ type Module struct {
 	deps        Deps
 	definitions *definitions.Service
 	contexts    *runctx.Runtime
-	// engine, activation and schedules exist only with a Sandbox.
+	// engine, activation, gate and schedules exist only with a Sandbox.
 	engine     *execute.Engine
 	activation *execute.Activation
+	gate       *gate.Gate
 	schedules  *wschedule.Scheduler
 	after      *afteraction.Service
 }
@@ -128,6 +130,8 @@ func New(d Deps) (*Module, error) {
 		})
 		m.activation = &execute.Activation{Store: d.Store, Sandbox: d.Sandbox, Log: d.Log}
 		defs.Observe(m.activation.Observe)
+		m.gate = gate.New(gate.Deps{Store: d.Store, Runner: m.engine, Log: d.Log})
+		defs.Observe(m.gate.Observe)
 		m.schedules = &wschedule.Scheduler{Store: d.Store, Engine: m.engine, Now: d.Now, Log: d.Log}
 		defs.Observe(m.schedules.Observe)
 		m.after = &afteraction.Service{
@@ -144,14 +148,28 @@ func New(d Deps) (*Module, error) {
 // (EXE-01); nil without a Sandbox.
 func (m *Module) Engine() *execute.Engine { return m.engine }
 
+// Gates returns the before-action gate (HOOK-01) that internal/app
+// registers with the artifacts module; nil without a Sandbox, which leaves
+// every gated operation proceeding.
+func (m *Module) Gates() artifactsapi.Gate {
+	if m.gate == nil {
+		return nil
+	}
+	return m.gate
+}
+
 // Activate starts the sandbox's helpers when an enabled worker exists, and
 // leaves them stopped otherwise; later saves and deletes keep that true.
-// internal/app calls it once at start-up, after the store opens.
+// It also reads the gate's index and starts its refresh, which Close
+// stops. internal/app calls it once at start-up, after the store opens.
 func (m *Module) Activate(ctx context.Context) error {
 	if m.activation == nil {
 		return nil
 	}
 	if err := m.activation.Sync(ctx); err != nil {
+		return fmt.Errorf("workers: %w", err)
+	}
+	if err := m.gate.Start(ctx); err != nil {
 		return fmt.Errorf("workers: %w", err)
 	}
 	return nil
@@ -240,9 +258,14 @@ func (m *Module) SetPlatformHandler(h http.Handler) { m.contexts.SetPlatformHand
 // services (runctx.Runtime.Services), for the execution engine (EXE-01).
 func (m *Module) Contexts() *runctx.Runtime { return m.contexts }
 
-// Close stops the workers' fire-and-forget requests and closes their
-// outbound clients.
-func (m *Module) Close() { m.contexts.Close() }
+// Close stops the gate's index refresh and the workers' fire-and-forget
+// requests, and closes their outbound clients.
+func (m *Module) Close() {
+	if m.gate != nil {
+		m.gate.Stop()
+	}
+	m.contexts.Close()
+}
 
 // API returns the module's published contracts. Workers is bound only
 // with a Sandbox and a work queue.

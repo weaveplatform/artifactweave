@@ -170,6 +170,10 @@
 // #775), as the server root's p2.go and p2_external.go. P9d moved it here
 // (WEB-15).
 //
+// P17 (HOOK-01, #2256) gates a remote site archive's files before the
+// archive is read (serveP2Archive asks itemkit.Kit.GateDownload); the
+// composite and artifacts metadata are not gated.
+//
 // # Testing
 //
 // The tests call the protocol's code without the router, over in-memory

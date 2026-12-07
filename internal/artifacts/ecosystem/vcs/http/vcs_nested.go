@@ -19,7 +19,7 @@ import (
 // an unsafe or invalid path answers 400; errors are written in the
 // artifactory profile.
 //
-//nolint:gocyclo // This bounded route grammar validates each documented subgroup form in one place.
+//nolint:gocyclo,contextcheck // This bounded route grammar validates each documented subgroup form in one place; the download gate returns r with values added to r.Context().
 func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 	const prefix = "/artifactory/api/vcs/"
 	rawPath := strings.ToLower(r.URL.RawPath)
@@ -177,6 +177,10 @@ func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 			apierror.Write(w, apierror.ProfileArtifactory, err)
 			return
 		}
+		r, ok := s.gate(w, r, served)
+		if !ok {
+			return
+		}
 		if err := served.serve(w, r); err != nil {
 			httpkit.NoteCause(r.Context(), err)
 		}
@@ -202,6 +206,10 @@ func (s VCSAPI) VCSNested(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		apierror.Write(w, apierror.ProfileArtifactory, err)
+		return
+	}
+	r, ok := s.gate(w, r, served)
+	if !ok {
 		return
 	}
 	if err := served.serve(w, r); err != nil {

@@ -92,6 +92,11 @@ type Options struct {
 	RedirectManifest func(
 		w http.ResponseWriter, r *http.Request, c repo.Config, it model.Item, mediaType string,
 	) bool
+	// GateDownload runs the download gates (HOOK-01) for the file at path
+	// in c, a manifest or a blob, before any of it is opened or redirected,
+	// and returns the request to serve with; a *artapi.GateRefusal answers
+	// 403 DENIED (decision 0031). Nil serves every pull.
+	GateDownload func(w http.ResponseWriter, r *http.Request, c repo.Config, path string) (*http.Request, error)
 	// Now supplies the time to upload sessions; nil means time.Now.
 	Now func() time.Time
 	// Tokens signs registry tokens; nil leaves the token endpoint
@@ -134,6 +139,7 @@ type Registry struct {
 	uploads          *registry.Service
 	serveBlob        func(http.ResponseWriter, *http.Request, repo.Config, model.Item)
 	redirectManifest func(http.ResponseWriter, *http.Request, repo.Config, model.Item, string) bool
+	gate             func(http.ResponseWriter, *http.Request, repo.Config, string) (*http.Request, error)
 	// tagLists keeps remote tags lists decoded, so that a later page of a
 	// list reads only its own tags (remoteTagList); nil keeps none.
 	tagLists  *tagCache
@@ -149,7 +155,7 @@ type endpointKey struct {
 func New(o Options) *Registry {
 	g := &Registry{
 		sources: o.Sources, authenticated: o.Authenticated, currentAccess: o.CurrentAccess,
-		store: o.Store, fault: o.Fault, tokens: o.Tokens, identity: o.Identity,
+		store: o.Store, fault: o.Fault, tokens: o.Tokens, identity: o.Identity, gate: o.GateDownload,
 		endpoints: map[endpointKey]Endpoint{}, tagLists: newTagCache(remoteTagsBudget), locations: layout.NewMemberLocations(),
 	}
 	if o.SubdomainMatch {

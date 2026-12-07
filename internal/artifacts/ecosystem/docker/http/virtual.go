@@ -9,6 +9,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -80,6 +81,7 @@ type virtualRead struct {
 	remote bool
 }
 
+//nolint:contextcheck // the download gates return r with values added to r.Context(), so its context is inherited
 func (g *Registry) serveVirtual(w http.ResponseWriter, r *http.Request, q Request) {
 	if err := g.requireVirtual(r, q); err != nil {
 		// A write-only pusher must be able to probe before uploading (Docker
@@ -136,12 +138,21 @@ func (g *Registry) serveVirtual(w http.ResponseWriter, r *http.Request, q Reques
 		}
 		return
 	}
+	if g.gate != nil {
+		// A member serves the pull; BEFORE_DOWNLOAD reports the virtual
+		// repository as originalRepoPath.
+		r = itemkit.WithDownloadOrigin(r, q.Repo.Key, q.storagePath())
+	}
 	if read.remote {
 		g.serveRemoteResult(w, r, read.q, read.result)
 		return
 	}
 	if q.Kind == KindManifest {
 		g.serveManifest(w, r, read.q, read.item)
+		return
+	}
+	r, ok := g.gateDownload(w, r, read.q.Repo, read.item.FullPath())
+	if !ok {
 		return
 	}
 	w.Header().Set(contentDigestHeader, q.Reference)

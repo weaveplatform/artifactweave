@@ -56,6 +56,8 @@ import (
 // corrupt archive does. A GET then reads it again, as 7.x streams the entry
 // it has checksummed; a failure there, once the status is sent, can only
 // be logged.
+//
+//nolint:contextcheck // the download gates return r with values added to r.Context(), so its context is inherited
 func (s *Kit) getArchiveEntry(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -67,6 +69,18 @@ func (s *Kit) getArchiveEntry(
 	if f.Item.Folder {
 		httpkit.WriteErr(w, r, ItemNotFound())
 		return
+	}
+	// Before the archive is opened for the entry's checksums, and so before
+	// the 304 decision (HOOK-01); an overlay's trace serves nothing and is
+	// not gated.
+	if overlayTraceOf(r) == nil {
+		t := FoundTarget(f)
+		t.Entry = entry
+		var ok bool
+		if r, ok = s.beforeDownload(w, r, t); !ok {
+			return
+		}
+		ctx = r.Context()
 	}
 	sums, size, err := s.entryDigests(ctx, st, f.Item, entry)
 	switch {

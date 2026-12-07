@@ -154,6 +154,10 @@
 // handlers the VCS partial strict server (WEB-08) and moved them here
 // (WEB-16).
 //
+// P17 (HOOK-01, #2256) gates archive and file downloads before they are
+// sent (vcs_gate.go): a worker's refusal answers 403 in the Artifactory
+// envelope.
+//
 // # Testing
 //
 //   - archive_test.go: provider tar and ZIP archives, traversal and
@@ -177,6 +181,8 @@
 //     the property filter's parsing and its match against a cached item's
 //     properties, archive requests refused before the source, and a
 //     result's revalidation, usage and missing cached blob.
+//   - vcs_gate_test.go: a refused archive answers 403 with the worker's
+//     message and closes the archive; a file without a path is not gated.
 //   - vcs_served_test.go: a download's headers, 304, range, 416 and HEAD,
 //     a body that cannot seek or whose checksums are not known, and
 //     KeepRequest.
