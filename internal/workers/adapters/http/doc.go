@@ -1,6 +1,7 @@
 // Package workershttp serves the Workers endpoints, v1 and v2: now the
-// probes, the action catalogue, the scaffold tsconfig, the options document
-// and the worker definitions; later test, execute and rerun.
+// probes, the action catalogue, the scaffold tsconfig, the options document,
+// the worker definitions, and the run operations: execute, rerun, the
+// three test forms and the execution history.
 //
 // # Role
 //
@@ -11,7 +12,8 @@
 //
 // Requests through the generated strict server in platform/gen/worker, with
 // the caller's principal and Decider in the context, and from the module the
-// readiness check, the workers.* limits and the definitions service.
+// readiness check, the workers.* limits, the definitions service and the
+// runs service (core/runs).
 //
 // # Outputs
 //
@@ -38,6 +40,14 @@
 //     no key field; a refused definition, and a duplicate key, 400. A read
 //     returns secret keys without values, filterCriteria as saved ({} when
 //     none was), and no version. Without definitions they answer 501.
+//   - The run operations answer what the pinned jf reads: execute and
+//     rerun 200 with {data, executionStatus}, data being the script's value
+//     unchanged and absent when it returned nothing; a test 200 with the
+//     result keyed by the action in lower camel case, a script error inside
+//     it as STATUS_FAIL with errorCode and errorMessage, and the redacted
+//     logs with debug=true; the history a bare array, [] while it is off. A
+//     refused or failed run is 400, a missing worker or entry 404, both in
+//     the Access envelope. Without the runs service they answer 501.
 //
 // # References
 //
@@ -51,7 +61,7 @@
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the
 //     map.
 //   - Decision 0026: docs/research/decisions/0026-workers-runtime.md,
-//     "Catalogue and tooling endpoints".
+//     "Catalogue and tooling endpoints" and "Execution record".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Composition and HTTP".
@@ -59,7 +69,8 @@
 // # Status
 //
 // P17: the six operations of API-02 (#2247) and the seven worker operations
-// of API-03 (#2249); test, execute and rerun are EXE-01's.
+// of API-03 (#2249); execute, rerun, the tests and the history are EXE-02's
+// (#2254).
 //
 // # Testing
 //
@@ -68,4 +79,6 @@
 // administrator of another project, a user and anonymous.
 // definitions_test.go: the seven operations' wire shapes and statuses, the
 // v1 and v2 action forms, the projectKey query, and the error mapping.
+// runs_test.go: the run operations' wire shapes, the 47 result keys, and
+// the error mapping, over a runs service with a fake engine.
 package workershttp

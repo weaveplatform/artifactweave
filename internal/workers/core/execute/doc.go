@@ -15,7 +15,8 @@
 //
 //   - A model.Worker, its trigger, the JSON payload and RunOptions: the
 //     principal, a test run, a forced record, a test's staged secrets,
-//     properties and code, and the artifact the event concerns.
+//     properties and code, whether to keep the redacted logs, and the
+//     artifact the event concerns.
 //   - The call chain the context carries (workersapi.ChainFrom).
 //   - Deps: the workers Store, a port.Compiler, a port.Sandbox, the
 //     context services of each execution (core/runctx), the base URL, the
@@ -25,8 +26,9 @@
 //
 //   - Engine with Run and Wants, the trigger's cheap filter pre-check.
 //   - model.Outcome: the decision (Proceed, Stop or Warn), the message, the
-//     extras the action defines, GENERIC_EVENT's data, the trace id and a
-//     failure's code and message.
+//     extras the action defines, GENERIC_EVENT's data, the script's value
+//     as it returned it, the redacted logs when asked for, the trace id and
+//     a failure's code and message.
 //   - ErrNotRunnable, ErrBlocked and ErrRetry, which wraps the error of a
 //     failure a queued trigger may retry.
 //   - One history entry per recorded execution, the saved state, the
@@ -77,8 +79,8 @@
 //
 // # Status
 //
-// Implemented P17 (EXE-01). No operation calls it yet: EXE-02, EXE-03,
-// HOOK-01 and HOOK-02 add its triggers.
+// Implemented P17 (EXE-01). EXE-02 (#2254) calls it for execute, rerun
+// and the test runs; EXE-03, HOOK-01 and HOOK-02 add the other triggers.
 //
 // # Testing
 //

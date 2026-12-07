@@ -10,10 +10,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/workers"
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
+	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	wmodel "github.com/weaveplatform/artifactweave/internal/workers/core/model"
 )
 
@@ -44,6 +48,38 @@ const (
 	stWrkUpdateV2 = "PUT /worker/api/v2/workers"
 )
 
+// The six run operations (EXE-02, #2254): execute and rerun admit platform
+// administrators, project administrators with projectKey and, for a shared
+// worker, anyone signed in; the tests admit administrators; the history
+// platform administrators and project administrators with projectKey
+// (internal/workers/core/runs tests the project cases).
+const (
+	stWrkExecute = "POST /worker/api/v1/execute/{workerKey}"
+	stWrkRerun   = "POST /worker/api/v1/rerun/{workerKey}"
+	stWrkHistory = "GET /worker/api/v1/execution_history"
+	stWrkTest    = "POST /worker/api/v1/test"
+	stWrkTestKey = "POST /worker/api/v1/test/{workerKey}"
+	stWrkTestV2  = "POST /worker/api/v2/test/{workerKey}"
+)
+
+// hookBody is a v1 GENERIC_EVENT definition of key that returns its input,
+// shared or not.
+func hookBody(key string, shared bool) string {
+	s := "false"
+	if shared {
+		s = "true"
+	}
+	return `{"key":"` + key + `","action":"GENERIC_EVENT","enabled":true,"shared":` + s + `,` +
+		`"sourceCode":"export default async (context, data) => data;"}`
+}
+
+// testRunBody is a test request whose GENERIC_EVENT code returns its input.
+const testRunBody = `{"action":"GENERIC_EVENT","code":"export default async (context, data) => data;","data":{"n":1}}`
+
+// testRunBodyV2 is testRunBody with the v2 action.
+const testRunBodyV2 = `{"action":{"application":"worker","name":"GENERIC_EVENT"},` +
+	`"code":"export default async (context, data) => data;","data":{"n":1}}`
+
 // workerBody is a v1 definition of key that saves: AFTER_BUILD_INFO_SAVE
 // takes no filter.
 func workerBody(key string) string {
@@ -58,9 +94,14 @@ func workerBodyV2(key string) string {
 }
 
 // withWorkers builds the workers module over the fixture's store, with
-// the transpiler the runtime gives it.
+// the transpiler the runtime gives it, the package's shared worker-host
+// pool and the history enabled, so that the run operations serve.
 func withWorkers(cfg *RouterConfig) {
-	m, err := workers.New(workers.Deps{Store: cfg.Store.(workers.Store), Compiler: sandbox.NewTranspiler(0)})
+	limits := workersapi.DefaultLimits()
+	limits.HistoryEnabled = true
+	m, err := workers.New(workers.Deps{
+		Store: cfg.Store.(workers.Store), Compiler: sandbox.NewTranspiler(0), Sandbox: testPool(), Limits: limits,
+	})
 	if err != nil {
 		panic(err)
 	}
@@ -77,13 +118,43 @@ func workerSeeded(t *testing.T, f *matrixFixture, p string) {
 	}
 }
 
+// hookSeeded seeds the GENERIC_EVENT worker x-{p}, which returns its
+// input, and its recorded execution tr-{p} for a rerun.
+func hookSeeded(t *testing.T, f *matrixFixture, p string) {
+	t.Helper()
+	seedHook(t, f.db, "x-"+p, "tr-"+p)
+}
+
+// seedHook seeds the GENERIC_EVENT worker key and its recorded execution
+// trace.
+func seedHook(t *testing.T, db *inmem.Store, key, trace string) {
+	t.Helper()
+	ctx := t.Context()
+	err := db.Workers().Create(ctx, wmodel.Worker{
+		Key: key, Action: "GENERIC_EVENT", Enabled: true, SourceCode: "export default async (context, data) => data;",
+	})
+	if err != nil && !errors.Is(err, kernel.ErrConflict) {
+		t.Fatal(err)
+	}
+	err = db.Workers().AddExecution(ctx, wmodel.WorkerExecution{
+		ID: trace, TraceID: trace, WorkerKey: key, Action: "GENERIC_EVENT", Status: wmodel.StatusSuccess,
+		Started: time.Now(), Ended: time.Now(), Payload: []byte(`{"seeded":true}`),
+	})
+	if err != nil && !errors.Is(err, kernel.ErrConflict) {
+		t.Fatal(err)
+	}
+}
+
 var workersStatusPart = statusPart{
 	generated: map[string]bool{
 		stWrkLive: true, stWrkReady: true, stWrkActions: true, stWrkMeta: true, stWrkTsc: true, stWrkOptions: true,
 		stWrkList: true, stWrkCreate: true, stWrkUpdate: true, stWrkGet: true, stWrkDelete: true,
 		stWrkCreateV2: true, stWrkUpdateV2: true,
+		stWrkExecute: true, stWrkRerun: true, stWrkHistory: true, stWrkTest: true, stWrkTestKey: true,
+		stWrkTestV2: true,
 	},
 	tune: withWorkers,
+	seed: func(t *testing.T, db *inmem.Store, _ blob.Store) { seedHook(t, db, "st-seeded", "st-trace") },
 	rows: func() []statusCase {
 		var rows []statusCase
 		for _, route := range []string{stWrkLive, stWrkReady} {
@@ -116,8 +187,8 @@ var workersStatusPart = statusPart{
 			unset = v1 + "/st-none"
 		)
 		// In order, over one fixture: each worker is created, changed,
-		// read, listed and deleted.
-		return append(rows,
+		// read, listed and deleted; then the run operations' rows.
+		rows = append(rows,
 			statusCase{stWrkCreate, v1, "", workerBody("st-v1"), 401},
 			statusCase{stWrkCreate, v1, "anonymous", workerBody("st-v1"), 401},
 			statusCase{stWrkCreate, v1, "user", workerBody("st-v1"), 403},
@@ -157,7 +228,71 @@ var workersStatusPart = statusPart{
 			statusCase{stWrkDelete, st, "admin", "", 404},
 			statusCase{stWrkDelete, st2, "admin-token", "", 204},
 		)
+		return append(rows, runStatusRows()...)
 	},
+}
+
+// runStatusRows are the run operations' rows, over workers they create.
+func runStatusRows() []statusCase {
+	const (
+		v1      = "/worker/api/v1/workers"
+		execute = "/worker/api/v1/execute/"
+		rerun   = "/worker/api/v1/rerun/st-seeded"
+		history = "/worker/api/v1/execution_history"
+		test    = "/worker/api/v1/test"
+		testV2  = "/worker/api/v2/test/"
+	)
+	throws := `{"key":"st-throws","action":"GENERIC_EVENT","enabled":true,` +
+		`"sourceCode":"export default async () => { throw new Error('boom'); };"}`
+	return []statusCase{
+		{stWrkCreate, v1, "admin", hookBody("st-hook", false), 201},
+		{stWrkCreate, v1, "admin", hookBody("st-shared", true), 201},
+		{stWrkCreate, v1, "admin", throws, 201},
+		{stWrkCreate, v1, "admin", workerBody("st-after"), 201},
+		{stWrkExecute, execute + "st-hook", "", `{"a":1}`, 401},
+		{stWrkExecute, execute + "st-hook", "anonymous", `{"a":1}`, 401},
+		{stWrkExecute, execute + "st-hook", "user", `{"a":1}`, 403},
+		{stWrkExecute, execute + "st-none", "user", `{"a":1}`, 403},
+		{stWrkExecute, execute + "st-shared", "user", `{"a":1}`, 200},
+		{stWrkExecute, execute + "st-hook", "admin", `{"a":1}`, 200},
+		{stWrkExecute, execute + "st-hook", "admin-token", "", 200},
+		{stWrkExecute, execute + "st-none", "admin", `{"a":1}`, 404},
+		{stWrkExecute, execute + "st-after", "admin", `{"a":1}`, 400},
+		{stWrkExecute, execute + "st-throws", "admin", `{"a":1}`, 400},
+		{stWrkExecute, execute + "st-hook?projectKey=p1", "admin", `{"a":1}`, 404},
+		{stWrkRerun, rerun, "", `{"historyEntryId":"st-trace"}`, 401},
+		{stWrkRerun, rerun, "user", `{"historyEntryId":"st-trace"}`, 403},
+		{stWrkRerun, rerun, "admin", `{"historyEntryId":"st-trace"}`, 200},
+		{stWrkRerun, rerun + "?forceRecord=true", "admin-token", `{"historyEntryId":"st-trace"}`, 200},
+		{stWrkRerun, rerun, "admin", `{"historyEntryId":"st-unknown"}`, 404},
+		{stWrkRerun, rerun, "admin", `{}`, 400},
+		{stWrkHistory, history, "", "", 401},
+		{stWrkHistory, history, "user", "", 403},
+		{stWrkHistory, history + "?projectKey=p1", "user", "", 403},
+		{stWrkHistory, history, "admin", "", 200},
+		{stWrkHistory, history + "?workerKey=st-throws&showTestRun=true&maxItems=5&start=0&end=" +
+			"9999999999999", "admin-token", "", 200},
+		{stWrkTest, test, "", testRunBody, 401},
+		{stWrkTest, test, "user", testRunBody, 403},
+		{stWrkTest, test, "admin", testRunBody, 200},
+		{stWrkTest, test, "admin", `{"action":"BEFORE_LUNCH","code":"export default 1","data":{}}`, 400},
+		{stWrkTest, test, "admin", `{"action":"GENERIC_EVENT","code":"import x from 'y';","data":{}}`, 400},
+		{stWrkTestKey, test + "/st-hook", "", testRunBody, 401},
+		{stWrkTestKey, test + "/st-hook", "user", testRunBody, 403},
+		{stWrkTestKey, test + "/st-hook?debug=true", "admin", testRunBody, 200},
+		{stWrkTestKey, test + "/st-never-deployed", "admin-token", testRunBody, 200},
+		{stWrkTestKey, test + "/st-hook?projectKey=p1", "admin", testRunBody, 404},
+		{stWrkTestKey, test + "/st-hook", "admin", `{"action":"GENERIC_EVENT","code":"x(","data":{}}`, 400},
+		{stWrkTestV2, testV2 + "st-hook", "", testRunBodyV2, 401},
+		{stWrkTestV2, testV2 + "st-hook", "user", testRunBodyV2, 403},
+		{stWrkTestV2, testV2 + "st-hook", "admin", testRunBodyV2, 200},
+		{stWrkTestV2, testV2 + "st-never-deployed", "admin", testRunBodyV2, 200},
+		{stWrkTestV2, testV2 + "st-hook?projectKey=p1", "admin", testRunBodyV2, 404},
+		{
+			stWrkTestV2, testV2 + "st-hook", "admin",
+			`{"action":{"application":"artifactory","name":"GENERIC_EVENT"},"code":"export default 1","data":{}}`, 400,
+		},
+	}
 }
 
 // open is r answered whatever credential comes with it.
@@ -180,6 +315,13 @@ var workersMatrixPart = matrixPart{
 			at(stWrkUpdateV2, `{"key":"w-{p}","enabled":false}`, administrators, 204).seeding(workerSeeded),
 			row(stWrkGet, "/worker/api/v1/workers/w-{p}", "", administrators, 200).seeding(workerSeeded),
 			row(stWrkDelete, "/worker/api/v1/workers/w-{p}", "", administrators, 204).seeding(workerSeeded).alone(),
+			row(stWrkExecute, "/worker/api/v1/execute/x-{p}", `{"a":1}`, administrators, 200).seeding(hookSeeded),
+			row(stWrkRerun, "/worker/api/v1/rerun/x-{p}", `{"historyEntryId":"tr-{p}"}`, administrators, 200).
+				seeding(hookSeeded),
+			at(stWrkHistory, "", administrators, 200),
+			at(stWrkTest, testRunBody, administrators, 200),
+			row(stWrkTestKey, "/worker/api/v1/test/x-{p}", testRunBody, administrators, 200).seeding(hookSeeded),
+			row(stWrkTestV2, "/worker/api/v2/test/x-{p}", testRunBodyV2, administrators, 200).seeding(hookSeeded),
 		}
 	},
 }

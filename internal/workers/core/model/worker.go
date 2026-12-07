@@ -209,11 +209,13 @@ const (
 	TriggerScheduled WorkerTrigger = "scheduled"
 )
 
-// The executionStatus of a recorded run. STATUS_FAILURE is [I]: research
-// 17 names only STATUS_SUCCESS.
+// The executionStatus of a run, as JFrog's execute response documents its
+// enum [D] (executehttptriggeredworker.md: STATUS_UNSPECIFIED, STATUS_FAIL,
+// STATUS_SUCCESS). The history entry and the test result use the same
+// values.
 const (
 	StatusSuccess = "STATUS_SUCCESS"
-	StatusFailure = "STATUS_FAILURE"
+	StatusFailure = "STATUS_FAIL"
 )
 
 // WorkerExecution is one recorded run of a worker: the spec's

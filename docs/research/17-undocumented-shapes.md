@@ -294,7 +294,7 @@ design, no source.
 #### Test and execute responses
 - Execute: `{"data": <script return>, "executionStatus": "STATUS_SUCCESS"}`. Test: keyed by action in lower camel case, `{"genericEvent": {"data": ..., "executionStatus": "STATUS_SUCCESS"}}`.
 - Evidence: execute_cmd_test.go `assertExecuteSucceed`; dry_run_cmd_test.go asserts `gotResponse["genericEvent"]`; workers-code-samples responses show `executionStatus: "STATUS_SUCCESS"`.
-- Confidence: confirmed for success and for the GENERIC_EVENT key; the lower-camel key for other actions is likely; the failure `executionStatus` value is unpublished (we write `STATUS_FAILURE`, still `x-unverified`).
+- Confidence: confirmed for success and for the GENERIC_EVENT key; the lower-camel key for other actions is likely; the failure `executionStatus` value is `STATUS_FAIL`, from the documented enum `STATUS_UNSPECIFIED`, `STATUS_FAIL`, `STATUS_SUCCESS` of the execute response (docs.jfrog.com, executehttptriggeredworker.md) [D]; `x-unverified` removed (EXE-02, [#2254](https://github.com/weaveplatform/artifactweave/issues/2254), which first serves it). A script error in a test run answers 200 with `STATUS_FAIL`, `errorCode` and `errorMessage` in the keyed result [I].
 - Spec: new `WorkerTestResult` (map of `WorkerExecutionResult`), `WorkerExecutionResult` gains `data`, `executionStatus`, `errorCode`, `errorMessage`.
 
 #### WorkerExecutionHistoryEntry (`GET /worker/api/v1/execution_history`)

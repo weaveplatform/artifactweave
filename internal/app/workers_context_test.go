@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -33,16 +34,17 @@ func TestMain(m *testing.M) {
 	if os.Getenv(helperEnv) == "1" || slices.Contains(os.Args[1:], "worker-host") {
 		os.Exit(host.Main(context.Background(), os.Stdin, os.Stdout))
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	closeSharedPool()
+	os.Exit(code)
 }
 
-// newHelperPool returns a one-helper worker-host pool whose helper is this
-// test binary, closed at cleanup.
-func newHelperPool(t *testing.T) *sandbox.Pool {
-	t.Helper()
+// helperPoolOptions starts a one-helper pool whose helper is this test
+// binary.
+func helperPoolOptions() sandbox.PoolOptions {
 	exe, err := os.Executable()
 	if err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
 	opts := sandbox.PoolOptions{Hosts: 1, Executable: exe, Args: []string{"-test.run=^$"}, Env: []string{helperEnv + "=1"}}
 	// A -cover test binary writes its counters to GOCOVERDIR when it exits
@@ -50,7 +52,36 @@ func newHelperPool(t *testing.T) *sandbox.Pool {
 	if f := flag.Lookup("test.gocoverdir"); f != nil && f.Value.String() != "" {
 		opts.Env = append(opts.Env, "GOCOVERDIR="+f.Value.String())
 	}
-	p := sandbox.NewPool(opts)
+	return opts
+}
+
+// sharedPool is the one pool the status table's and the matrix's fixtures
+// run workers on (EXE-02), built on first use and closed after the
+// package's tests: a pool per fixture would start a helper per fixture.
+var sharedPool struct {
+	once sync.Once
+	pool *sandbox.Pool
+}
+
+func testPool() *sandbox.Pool {
+	sharedPool.once.Do(func() { sharedPool.pool = sandbox.NewPool(helperPoolOptions()) })
+	return sharedPool.pool
+}
+
+func closeSharedPool() {
+	if sharedPool.pool == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_ = sharedPool.pool.Close(ctx)
+}
+
+// newHelperPool returns a one-helper worker-host pool whose helper is this
+// test binary, closed at cleanup.
+func newHelperPool(t *testing.T) *sandbox.Pool {
+	t.Helper()
+	p := sandbox.NewPool(helperPoolOptions())
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()

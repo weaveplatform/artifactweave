@@ -17,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/history"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/runs"
 )
 
 // Store is the workers metadata: definitions, state, secrets and executions.
@@ -177,7 +178,14 @@ func (m *Module) Limits() workersapi.Limits { return m.deps.Limits }
 
 // HTTP returns the module's partial strict server for the Workers spec.
 func (m *Module) HTTP() *workershttp.WorkersAPI {
-	return &workershttp.WorkersAPI{Ready: m.Ready, Limits: m.deps.Limits, Definitions: m.definitions}
+	api := &workershttp.WorkersAPI{Ready: m.Ready, Limits: m.deps.Limits, Definitions: m.definitions}
+	if m.engine != nil {
+		api.Runs = runs.New(runs.Deps{
+			Store: m.deps.Store, Compiler: m.deps.Compiler, Engine: m.engine,
+			HistoryEnabled: m.deps.Limits.HistoryEnabled,
+		})
+	}
+	return api
 }
 
 // Ready reports whether the module can run workers: whether its store

@@ -14062,20 +14062,30 @@
     "route": "GET /worker/api/v1/execution_history",
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkerExecutionHistory",
-    "state": "stub: 501",
-    "contract": "Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Returns recorded executions, newest first, as a bare array. Executions are recorded only while the execution history is enabled (workers.history_enabled, off by default); with it off the answer is []. Successful runs are recorded only for workers with debug true, or when a rerun asks with forceRecord; failures, including runs stopped by a limit, always are, with errorCode set. Test runs are recorded only when a keyed test is sent with debug=true. An entry carries no payload, result or logs. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators with projectKey, who see only that project's workers.",
+    "handler": "internal/workers/adapters/http/history.go: WorkersAPI.GetWorkerExecutionHistory",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.Runs.History",
+      "s.runsServed"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: at most 100 entries (maxItems, capped there), read newest first by one LIMITed query; the jf client and the spec take a bare array without paging; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -24051,68 +24061,115 @@
     "route": "POST /worker/api/v1/execute/{workerKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "executeHttpTriggeredWorker",
-    "state": "stub: 501",
-    "contract": "Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.",
+    "handler": "internal/workers/adapters/http/execute.go: WorkersAPI.ExecuteHttpTriggeredWorker",
+    "direct_calls": [
+      "apierror.New",
+      "httpkit.Deref",
+      "json.Marshal",
+      "json.RawMessage",
+      "s.Runs.Execute",
+      "s.runsServed",
+      "workergen.ExecuteHttpTriggeredWorker200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /worker/api/v1/rerun/{workerKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "rerunWorker",
-    "state": "stub: 501",
-    "contract": "Runs the worker's current script again with the input of a recorded execution. Any authenticated user allowed to run the worker; others get 403.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Runs the worker's current script again with the input of a recorded execution, for a worker of any action; a BEFORE_ decision is returned without being applied to any operation. The run is a real execution, recorded and counted towards the back-off as execute's are, and answered as execute answers. Any caller allowed to execute the worker (see executeHttpTriggeredWorker); others get 403. While the execution history is disabled no entry exists, so every historyEntryId answers 404.",
+    "handler": "internal/workers/adapters/http/execute.go: WorkersAPI.RerunWorker",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.Runs.Rerun",
+      "s.runsServed",
+      "workergen.RerunWorker200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /worker/api/v1/test",
     "spec": "worker.openapi.yaml",
     "operation_id": "executeWorkerTestGeneric",
-    "state": "stub: 501",
-    "contract": "Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored, recorded or changed: platformHttp writes are refused and no state is kept. A script that does not transpile, or imports, is answered with 400 and the compiler's message. A script that throws is answered with 200 and its errorCode in the result; a run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.",
+    "handler": "internal/workers/adapters/http/test.go: WorkersAPI.ExecuteWorkerTestGeneric",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.Runs.Test",
+      "s.runsServed",
+      "workergen.ExecuteWorkerTestGeneric200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /worker/api/v1/test/{workerKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "executeWorkerTest",
-    "state": "stub: 501",
-    "contract": "Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A key no worker has runs the script as an unsaved test with the staged secrets and properties alone, as `jf worker test-run` does before the first deploy. Nothing is changed: platformHttp writes are refused, and no state, failure count or back-off moves. With debug=true a saved worker's run is recorded as a test run, listed only with showTestRun=true; otherwise nothing is recorded. Errors are answered as the unsaved test answers them. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.",
+    "handler": "internal/workers/adapters/http/test.go: WorkersAPI.ExecuteWorkerTest",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.Runs.Test",
+      "s.runsServed",
+      "workergen.ExecuteWorkerTest200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -24147,17 +24204,28 @@
     "route": "POST /worker/api/v2/test/{workerKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "executeWorkerTestV2",
-    "state": "stub: 501",
-    "contract": "Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. It answers as the v1 keyed test does, a key no worker has included. Platform administrators, or project administrators for the worker's project.",
+    "handler": "internal/workers/adapters/http/test.go: WorkersAPI.ExecuteWorkerTestV2",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.Runs.Test",
+      "s.runsServed",
+      "workergen.ExecuteWorkerTestV2200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "none (external-effect): no retry protection; the effect reaches another service, peer, upstream or the file system and cannot roll back; reconcile before repeating",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
