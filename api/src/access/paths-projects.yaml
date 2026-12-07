@@ -433,6 +433,18 @@ components:
             type: string
           type: array
       type: object
+    SharePermissions:
+      description: >-
+        How a repository is shared. READ_WRITE and READ_ONLY give the consumer projects' members
+        direct permissions, READ_ONLY limiting them to reads. READ_ONLY_PROXIED and
+        READ_WRITE_PROXIED give no direct permissions; access goes through a project-scoped
+        smart-remote repository instead.
+      enum:
+        - READ_WRITE
+        - READ_ONLY
+        - READ_ONLY_PROXIED
+        - READ_WRITE_PROXIED
+      type: string
 paths:
   /api/v1/projects:
     get:
@@ -671,9 +683,16 @@ paths:
                   resource_name:
                     description: Optional within this object. The repository key.
                     type: string
+                  share_permissions:
+                    allOf:
+                      - $ref: '#/components/schemas/SharePermissions'
+                    description: >-
+                      Optional within this object. The repository's effective sharing mode,
+                      READ_ONLY or READ_WRITE for a share made without a mode.
                   shared_read_only:
                     description: >-
-                      Optional within this object. Whether the sharing grants read access only.
+                      Optional within this object. Deprecated: read share_permissions. True only
+                      when share_permissions is READ_ONLY.
                     type: boolean
                   shared_with_all_projects:
                     description: >-
@@ -773,8 +792,17 @@ paths:
           schema:
             type: string
         - description: >-
-            Optional query parameter. When true, the repository-wide sharing permission ceiling
-            permits reads only. Defaults to false.
+            Optional query parameter. The sharing mode, case-insensitive. It takes precedence
+            over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400,
+            and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and
+            anything else READ_WRITE. The proxied modes answer 501.
+          in: query
+          name: mode
+          schema:
+            $ref: '#/components/schemas/SharePermissions'
+        - description: >-
+            Optional query parameter. Legacy: true is the same as mode=READ_ONLY. When true, the
+            repository-wide sharing permission ceiling permits reads only. Defaults to false.
           in: query
           name: readOnly
           schema:
@@ -789,7 +817,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: >-
-            The request is malformed or fails validation; the error message names the problem.
+            The repository does not exist or cannot be shared, mode is unknown, mode and readOnly
+            disagree, or the repository is already shared with every project and the request
+            switches it to or from READ_ONLY (unshare it first).
         '401':
           content:
             application/json:
@@ -803,13 +833,14 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: >-
             The caller lacks the privilege this operation needs (see the description).
-        '404':
+        '501':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: >-
-            The project, member, role or repository named in the path does not exist.
+            mode names a proxied sharing mode, which needs project-scoped smart-remote
+            repositories that a later release brings.
       tags:
         - projects
       x-oracle-source: >-
@@ -892,8 +923,18 @@ paths:
           schema:
             type: string
         - description: >-
-            Optional query parameter. When true the target project's members get read access only,
-            whatever their roles. Defaults to false.
+            Optional query parameter. The sharing mode, case-insensitive. It takes precedence
+            over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400,
+            and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and
+            anything else READ_WRITE. The proxied modes answer 501.
+          in: query
+          name: mode
+          schema:
+            $ref: '#/components/schemas/SharePermissions'
+        - description: >-
+            Optional query parameter. Legacy: true is the same as mode=READ_ONLY. When true the
+            target project's members get read access only, whatever their roles. Defaults to
+            false.
           in: query
           name: readOnly
           schema:
@@ -907,7 +948,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: >-
-            The request is malformed or fails validation; the error message names the problem.
+            The repository does not exist or cannot be shared, mode is unknown, mode and readOnly
+            disagree, or the repository is already shared with every project.
         '401':
           content:
             application/json:
@@ -926,8 +968,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+          description: The target project does not exist.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: >-
-            The project, member, role or repository named in the path does not exist.
+            The repository is already shared with the target project; unshare it first to
+            change the mode.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: >-
+            mode names a proxied sharing mode, which needs project-scoped smart-remote
+            repositories that a later release brings.
       tags:
         - projects
       x-oracle-source: >-

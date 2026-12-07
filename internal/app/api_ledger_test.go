@@ -524,8 +524,8 @@ func apiReviewPolicy(e *apiReviewOperation) {
 		if method == "GET" {
 			e.Effects = "canonical owner/environment and standard-share snapshot; no upstream credential hydration or source activation"
 		} else {
-			e.Effects = "atomic repository configuration/binding or standard-share publication; detach retains shares and content; readOnly is a permission ceiling, never a producer source mode"
-			e.Retry = "no Idempotency-Key; reconcile current status/configuration; moving an existing owner requires explicit force; existing keys never change spelling"
+			e.Effects = "atomic repository configuration/binding or standard-share publication; detach retains shares and content; readOnly and the direct modes are a permission ceiling; the proxied modes answer 501 and never activate a producer source mode"
+			e.Retry = "no Idempotency-Key; reconcile current status/configuration; a repeated target share answers 409; moving an existing owner requires explicit force; existing keys never change spelling"
 		}
 		e.Evidence = append(
 			e.Evidence,

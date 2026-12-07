@@ -13,3 +13,7 @@ import (
 func ProjectAdministration(st access.Store, repositories artifactsapi.Repositories) project.Service {
 	return project.Service{Store: st, Repositories: repositories}
 }
+
+// ShareReadOnly is the direct read-only sharing mode, for cross-module tests
+// that share a repository through ProjectAdministration.
+const ShareReadOnly = project.ShareReadOnly

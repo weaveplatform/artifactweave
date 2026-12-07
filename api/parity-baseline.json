@@ -65,9 +65,6 @@
     "PUT /mc/api/v1/system/backup/import"
   ],
   "divergent": {
-    "GET /access/api/v1/projects/_/repositories/{}": [
-      "missing response 200 property share_permissions"
-    ],
     "GET /artifactory/api/docker/{}/v2/_catalog": [
       "missing response 400 property errors[].status",
       "missing response 401 property errors[].status",
@@ -138,13 +135,6 @@
       "missing request property [].projectScopedReadUpstream",
       "missing request property [].upstreamProjectKey",
       "missing request property [].upstreamRepoKey"
-    ],
-    "PUT /access/api/v1/projects/_/share/repositories/{}": [
-      "missing query parameter mode"
-    ],
-    "PUT /access/api/v1/projects/_/share/repositories/{}/{}": [
-      "missing query parameter mode",
-      "missing response 409"
     ],
     "PUT /artifactory/api/repositories/{}": [
       "missing request property projectScopedReadUpstream",

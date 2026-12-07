@@ -31,7 +31,7 @@ No live Artifactory instance was used. The ordinary compatibility baseline remai
 | [Connectable repositories](https://docs.jfrog.com/artifactory/reference/getconnectablerepositories) | **[D]** `GET /artifactory/api/admin/projects/{projectKey}/connectableRepos` requires that project's admin or a platform admin. Filters are `targetPackageType`, `keySearch`, `limit`. Documented responses: 200/400/401/403/500/503. |
 | [Project-scoped consumers](https://docs.jfrog.com/artifactory/reference/getprojectscopedconsumers) | **[D]** `GET /artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers` requires a platform admin, or a project admin when `projectKey` is supplied. That query filters consumers; `limit` bounds results. Documented responses: 200/400/401/403/500/503. |
 | [Unsharing](https://docs.jfrog.com/projects/docs/unshare-repositories-across-projects) | **[D]** Unsharing denies connected internal remote requests. The consumer repository remains until deleted or reconfigured. |
-| [Target share API](https://docs.jfrog.com/projects/reference/sharerepositorywithtargetproject), [all-project share API](https://docs.jfrog.com/projects/reference/sharerepositorywithallprojects) and [ownership changes](https://docs.jfrog.com/projects/docs/change-repository-ownership-from-project-to-project) | **[D]** Sharing requires platform administration and does not transfer ownership. The target API exposes `readOnly`; these references do not specify the new sharing-mode wire field. Ownership can be reassigned. |
+| [Target share API](https://docs.jfrog.com/projects/reference/sharerepositorywithtargetproject), [all-project share API](https://docs.jfrog.com/projects/reference/sharerepositorywithallprojects) and [ownership changes](https://docs.jfrog.com/projects/docs/change-repository-ownership-from-project-to-project) | **[D]** Sharing requires platform administration and does not transfer ownership. Since 7.174.0 both share APIs take `mode` (`READ_WRITE`, `READ_ONLY`, `READ_ONLY_PROXIED`, `READ_WRITE_PROXIED`) and the status reports `share_permissions`; the proxied modes are the project-aware sharing, which answers 501 until this handoff is implemented (#2275). Ownership can be reassigned. |
 
 The [SaaS release notes](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71734-saas)
 announce gradual rollout beginning with 7.173.4 (2026-10-08). The
@@ -167,11 +167,13 @@ repository and producer; it never presents the fetch as an administrator's read.
 | Consumer project change | Revalidate the entire connection against the new project, rotate its source generation and reject an invalid new assignment atomically. Existing cache/grants cannot move implicitly with the key. |
 
 P19a must extend the assignment model with a repository-wide sharing mode (`Direct` or
-`ProjectAware`), a share permission ceiling and a durable revision. Keep the set of
+`ProjectAware`, on the wire the direct `READ_WRITE`/`READ_ONLY` and the proxied
+`READ_ONLY_PROXIED`/`READ_WRITE_PROXIED`), a share permission ceiling and a durable revision. Keep the set of
 receiving projects, including all-project shares, distinct from the producer owner.
 Do not infer the new mode from `SharedReadOnly`: direct read-only sharing already exists
-as a separate concept. The exact new wire field is unresolved; the model names here are
-internal only. Connection rows bind both repository incarnations and project identities
+as a separate concept. The wire field is `mode` and the status property
+`share_permissions` (7.174.0); until P19a, `project.ParseShareMode` resolves them and
+the proxied modes answer 501 rather than degrade to a direct share. Connection rows bind both repository incarnations and project identities
 and support reverse lookup for `projectScopedConsumers`.
 
 For each request, the P19a source authorizer performs these checks in order:

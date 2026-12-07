@@ -107,7 +107,7 @@ func projectRepositoryLifetime(t *testing.T, db harness.Store) {
 	repositories := support.Repositories(db)
 	s := accesstest.ProjectAdministration(db, repositories)
 	storekit.Must(t, s.AttachRepository(ctx, key, "alpha", false))
-	storekit.Must(t, s.ShareRepository(ctx, key, "beta", false, true))
+	storekit.Must(t, s.ShareRepository(ctx, key, "beta", false, accesstest.ShareReadOnly))
 	before := storekit.Get[accesstest.ProjectAuthority](t)(db.Projects().Authority(ctx, "beta"))
 	atRead, release := make(chan struct{}), make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
