@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
@@ -60,27 +61,103 @@ func (s Service) DetachRepository(ctx context.Context, key string) error {
 	})
 }
 
+// ShareMode is a repository sharing mode, as the mode query parameter and the
+// status API's share_permissions name it (Artifactory 7.174.0).
+type ShareMode string
+
+// The four sharing modes. The proxied modes grant the consumer project no
+// direct permission; its access goes through a project-scoped smart remote.
+const (
+	ShareReadWrite        ShareMode = "READ_WRITE"
+	ShareReadOnly         ShareMode = "READ_ONLY"
+	ShareReadOnlyProxied  ShareMode = "READ_ONLY_PROXIED"
+	ShareReadWriteProxied ShareMode = "READ_WRITE_PROXIED"
+)
+
+// ErrProxiedSharing refuses the proxied modes. They need project-scoped
+// smart-remote repositories, which #487 brings; until then a proxied share
+// must not degrade to a direct one, which would grant what the mode withholds.
+var ErrProxiedSharing = errors.New("proxied sharing modes need project-scoped smart-remote repositories, which are not available yet")
+
+var shareModes = []ShareMode{ShareReadWrite, ShareReadOnly, ShareReadOnlyProxied, ShareReadWriteProxied}
+
+// Proxied reports whether the mode reaches the repository through a
+// project-scoped smart remote rather than direct permissions.
+func (m ShareMode) Proxied() bool { return m == ShareReadOnlyProxied || m == ShareReadWriteProxied }
+
+// ParseShareMode resolves the mode and legacy readOnly query parameters. mode
+// is case-insensitive and wins; a direct mode with a readOnly that disagrees is
+// invalid, and a proxied mode ignores readOnly, which has no proxied equivalent.
+// Without mode, readOnly=true is READ_ONLY and anything else READ_WRITE.
+func ParseShareMode(mode *string, readOnly *bool) (ShareMode, error) {
+	if mode == nil {
+		if readOnly != nil && *readOnly {
+			return ShareReadOnly, nil
+		}
+		return ShareReadWrite, nil
+	}
+	i := slices.IndexFunc(shareModes, func(m ShareMode) bool { return strings.EqualFold(string(m), *mode) })
+	if i < 0 {
+		return "", fmt.Errorf("unsupported `mode` query parameter `%s`; supported values are [READ_WRITE, READ_ONLY, READ_ONLY_PROXIED, READ_WRITE_PROXIED]: %w",
+			*mode, ErrInvalid)
+	}
+	m := shareModes[i]
+	if !m.Proxied() && readOnly != nil && *readOnly != (m == ShareReadOnly) {
+		return "", fmt.Errorf("`mode` query parameter `%s` disagrees with `readOnly=%t`; drop one of the two: %w", m, *readOnly, ErrInvalid)
+	}
+	return m, nil
+}
+
+// SharedMode is the effective mode of a stored share. Only the direct modes
+// are stored, so the read-only flag derives it, for shares made before mode
+// existed as for those made with one.
+func SharedMode(a model.RepositoryAssignment) ShareMode {
+	if a.SharedReadOnly {
+		return ShareReadOnly
+	}
+	return ShareReadWrite
+}
+
 // ShareRepository adds a target or the all-project target without changing the
 // owner. Sharing has one repository-wide permission ceiling, as represented by
-// the status API; readOnly never selects a producer-side sharing mode.
-func (s Service) ShareRepository(ctx context.Context, key, target string, all, readOnly bool) error {
-	return s.repositoryTransaction(ctx, key, false, func(ctx context.Context, c repo.Config, a model.RepositoryAssignment) error {
+// the status API; the mode sets it. A missing repository is invalid input, not
+// an absent path resource, as 7.x answers it. An explicit share refuses a
+// repository already shared with every project and a target it already has;
+// the all-project share refuses only a switch to or from READ_ONLY. Either
+// change needs an unshare first.
+func (s Service) ShareRepository(ctx context.Context, key, target string, all bool, mode ShareMode) error {
+	if mode.Proxied() {
+		return fmt.Errorf("sharing mode %s: %w", mode, ErrProxiedSharing)
+	}
+	err := s.repositoryTransaction(ctx, key, false, func(ctx context.Context, c repo.Config, a model.RepositoryAssignment) error {
 		if c.Class != repo.Local && c.Class != repo.Remote {
 			return fmt.Errorf("only local and remote repositories can be shared: %w", ErrInvalid)
 		}
+		readOnly := mode == ShareReadOnly
 		if all {
+			if a.SharedWithAll && a.SharedReadOnly != readOnly {
+				return fmt.Errorf("can't change readOnly value, already shared: %w", ErrInvalid)
+			}
 			a.SharedWithAll = true
 		} else {
 			if err := s.requireProject(ctx, target); err != nil {
 				return err
 			}
-			if !slices.Contains(a.SharedWith, target) {
-				a.SharedWith = append(a.SharedWith, target)
+			if a.SharedWithAll {
+				return fmt.Errorf("resource `%s` is already shared with all projects; cannot share with a specific project: %w", key, ErrInvalid)
 			}
+			if slices.Contains(a.SharedWith, target) {
+				return fmt.Errorf("resource `%s` is already shared with project `%s`: %w", key, target, ErrConflict)
+			}
+			a.SharedWith = append(a.SharedWith, target)
 		}
 		a.SharedReadOnly = readOnly
 		return s.publishRepositoryShares(ctx, a)
 	})
+	if errors.Is(err, errRepositoryNotFound) {
+		return fmt.Errorf("failed to verify repository exist '%s': %w", key, ErrInvalid)
+	}
+	return err
 }
 
 // UnshareRepository removes only the selected target kind. Removing the
@@ -108,6 +185,10 @@ func (s Service) publishRepositoryShares(ctx context.Context, a model.Repository
 	return nil
 }
 
+// errRepositoryNotFound is the ErrNotFound of the repository a binding names,
+// so ShareRepository can tell it from a missing target project, which stays 404.
+var errRepositoryNotFound = fmt.Errorf("%w", ErrNotFound)
+
 func (s Service) repositoryTransaction(
 	ctx context.Context, key string, configuration bool,
 	fn func(context.Context, repo.Config, model.RepositoryAssignment) error,
@@ -122,7 +203,7 @@ func (s Service) repositoryTransaction(
 		var c repo.Config
 		metadata, err := s.Repositories.ProjectRepository(ctx, key)
 		if errors.Is(err, kernel.ErrNotFound) {
-			return fmt.Errorf("repository %q: %w", key, ErrNotFound)
+			return fmt.Errorf("repository %q: %w", key, errRepositoryNotFound)
 		}
 		if err != nil {
 			return fmt.Errorf("project: read repository %q: %w", key, err)

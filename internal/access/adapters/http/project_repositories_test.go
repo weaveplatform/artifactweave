@@ -70,6 +70,56 @@ func TestUnitProjectRepositoryOperationsPublishAuthoredResponses(t *testing.T) {
 	checkProjectResponse(t, err, unshare.VisitUnshareRepositoryWithTargetProjectResponse, 204)
 }
 
+func TestUnitProjectRepositorySharingModesMapToStatuses(t *testing.T) {
+	s, db := projectAccessWorld(t)
+	s.deps.Repositories = support.Repositories(db)
+	ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "alice", Admin: true})
+	key := "moded"
+	if err := db.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: key, Class: repo.Local, PackageType: repo.Generic})); err != nil {
+		t.Fatal(err)
+	}
+	target := func(mode accessgen.SharePermissions, readOnly *bool) error {
+		_, err := s.ShareRepositoryWithTargetProject(ctx, accessgen.ShareRepositoryWithTargetProjectRequestObject{
+			RepoName: key, TargetProjectKey: "alpha", Params: accessgen.ShareRepositoryWithTargetProjectParams{Mode: &mode, ReadOnly: readOnly},
+		})
+		return err
+	}
+	all := func(mode accessgen.SharePermissions) error {
+		_, err := s.ShareRepositoryWithAllProjects(ctx, accessgen.ShareRepositoryWithAllProjectsRequestObject{
+			RepoName: key, Params: accessgen.ShareRepositoryWithAllProjectsParams{Mode: &mode},
+		})
+		return err
+	}
+	for _, c := range []struct {
+		name string
+		err  error
+		want int
+	}{
+		{"proxied target", target(accessgen.READONLYPROXIED, nil), 501},
+		{"proxied all", all(accessgen.READWRITEPROXIED), 501},
+		{"mode and readOnly disagree", target(accessgen.READWRITE, httpkit.PtrTo(true)), 400},
+		{"first share", target("read_only", nil), 0},
+		{"repeated target", target(accessgen.READONLY, nil), 409},
+		{"all projects", all(accessgen.READONLY), 0},
+		{"switch from READ_ONLY", all(accessgen.READWRITE), 400},
+	} {
+		if got := errStatus(c.err); got != c.want {
+			t.Errorf("%s: %v (status %d), want %d", c.name, c.err, got, c.want)
+		}
+	}
+	status, err := s.GetProjectRepositoryStatus(ctx, accessgen.GetProjectRepositoryStatusRequestObject{RepoName: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	if err := status.VisitGetProjectRepositoryStatusResponse(w); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(w.Body.String(), `"share_permissions":"READ_ONLY"`) || !strings.Contains(w.Body.String(), `"shared_read_only":true`) {
+		t.Fatalf("status does not report the effective mode: %s", w.Body.String())
+	}
+}
+
 func checkProjectResponse(t *testing.T, err error, visit func(http.ResponseWriter) error, status int) {
 	t.Helper()
 	if err != nil {

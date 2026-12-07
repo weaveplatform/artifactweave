@@ -250,6 +250,30 @@ func (e ProjectRoleType) Valid() bool {
 	}
 }
 
+// Defines values for SharePermissions.
+const (
+	READONLY         SharePermissions = "READ_ONLY"
+	READONLYPROXIED  SharePermissions = "READ_ONLY_PROXIED"
+	READWRITE        SharePermissions = "READ_WRITE"
+	READWRITEPROXIED SharePermissions = "READ_WRITE_PROXIED"
+)
+
+// Valid indicates whether the value is a known member of the SharePermissions enum.
+func (e SharePermissions) Valid() bool {
+	switch e {
+	case READONLY:
+		return true
+	case READONLYPROXIED:
+		return true
+	case READWRITE:
+		return true
+	case READWRITEPROXIED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TokenCreateRequestGrantType.
 const (
 	ClientCredentials TokenCreateRequestGrantType = "client_credentials"
@@ -1884,6 +1908,9 @@ type ServiceTrustMessage struct {
 	Message string `json:"message"`
 }
 
+// SharePermissions How a repository is shared. READ_WRITE and READ_ONLY give the consumer projects' members direct permissions, READ_ONLY limiting them to reads. READ_ONLY_PROXIED and READ_WRITE_PROXIED give no direct permissions; access goes through a project-scoped smart-remote repository instead.
+type SharePermissions string
+
 // TokenCreateRequest An access token request. Accepted as JSON or form-encoded. Every field is optional; the defaults mint an identity token for the caller that expires after the configured default expiry (31536000 seconds, one year, until an admin changes it).
 type TokenCreateRequest struct {
 	// Audience Optional within this object. Which services accept the token, as <service type>@<service id> patterns. Defaults to *@*, every service.
@@ -2335,13 +2362,19 @@ type AttachRepositoryToProjectParams struct {
 
 // ShareRepositoryWithAllProjectsParams defines parameters for ShareRepositoryWithAllProjects.
 type ShareRepositoryWithAllProjectsParams struct {
-	// ReadOnly Optional query parameter. When true, the repository-wide sharing permission ceiling permits reads only. Defaults to false.
+	// Mode Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. The proxied modes answer 501.
+	Mode *SharePermissions `form:"mode,omitempty" json:"mode,omitempty"`
+
+	// ReadOnly Optional query parameter. Legacy: true is the same as mode=READ_ONLY. When true, the repository-wide sharing permission ceiling permits reads only. Defaults to false.
 	ReadOnly *bool `form:"readOnly,omitempty" json:"readOnly,omitempty"`
 }
 
 // ShareRepositoryWithTargetProjectParams defines parameters for ShareRepositoryWithTargetProject.
 type ShareRepositoryWithTargetProjectParams struct {
-	// ReadOnly Optional query parameter. When true the target project's members get read access only, whatever their roles. Defaults to false.
+	// Mode Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. The proxied modes answer 501.
+	Mode *SharePermissions `form:"mode,omitempty" json:"mode,omitempty"`
+
+	// ReadOnly Optional query parameter. Legacy: true is the same as mode=READ_ONLY. When true the target project's members get read access only, whatever their roles. Defaults to false.
 	ReadOnly *bool `form:"readOnly,omitempty" json:"readOnly,omitempty"`
 }
 
@@ -10759,6 +10792,18 @@ func NewShareRepositoryWithAllProjectsRequest(server string, repoName string, pa
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
+		if params.Mode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "mode", *params.Mode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.ReadOnly != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "readOnly", *params.ReadOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
@@ -10867,6 +10912,18 @@ func NewShareRepositoryWithTargetProjectRequest(server string, repoName string, 
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.Mode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "mode", *params.Mode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.ReadOnly != nil {
 
@@ -21817,7 +21874,10 @@ type GetProjectRepositoryStatusResponse struct {
 		// ResourceName Optional within this object. The repository key.
 		ResourceName *string `json:"resource_name,omitempty"`
 
-		// SharedReadOnly Optional within this object. Whether the sharing grants read access only.
+		// SharePermissions Optional within this object. The repository's effective sharing mode, READ_ONLY or READ_WRITE for a share made without a mode.
+		SharePermissions *SharePermissions `json:"share_permissions,omitempty"`
+
+		// SharedReadOnly Optional within this object. Deprecated: read share_permissions. True only when share_permissions is READ_ONLY.
 		SharedReadOnly *bool `json:"shared_read_only,omitempty"`
 
 		// SharedWithAllProjects Optional within this object. Whether the repository is shared with every project.
@@ -21853,7 +21913,10 @@ func (r GetProjectRepositoryStatusResponse) GetJSON200() *struct {
 	// ResourceName Optional within this object. The repository key.
 	ResourceName *string `json:"resource_name,omitempty"`
 
-	// SharedReadOnly Optional within this object. Whether the sharing grants read access only.
+	// SharePermissions Optional within this object. The repository's effective sharing mode, READ_ONLY or READ_WRITE for a share made without a mode.
+	SharePermissions *SharePermissions `json:"share_permissions,omitempty"`
+
+	// SharedReadOnly Optional within this object. Deprecated: read share_permissions. True only when share_permissions is READ_ONLY.
 	SharedReadOnly *bool `json:"shared_read_only,omitempty"`
 
 	// SharedWithAllProjects Optional within this object. Whether the repository is shared with every project.
@@ -22029,10 +22092,10 @@ type ShareRepositoryWithAllProjectsResponse struct {
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
 	JSON403 *ErrorResponse
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -22056,14 +22119,14 @@ func (r ShareRepositoryWithAllProjectsResponse) GetJSON403() *ErrorResponse {
 	return r.JSON403
 }
 
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r ShareRepositoryWithAllProjectsResponse) GetJSON404() *ErrorResponse {
-	return r.JSON404
-}
-
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r ShareRepositoryWithAllProjectsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r ShareRepositoryWithAllProjectsResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -22212,8 +22275,12 @@ type ShareRepositoryWithTargetProjectResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -22242,9 +22309,19 @@ func (r ShareRepositoryWithTargetProjectResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ShareRepositoryWithTargetProjectResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
+}
+
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r ShareRepositoryWithTargetProjectResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r ShareRepositoryWithTargetProjectResponse) GetJSON501() *ErrorResponse {
+	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -40192,7 +40269,10 @@ func ParseGetProjectRepositoryStatusResponse(rsp *http.Response) (*GetProjectRep
 			// ResourceName Optional within this object. The repository key.
 			ResourceName *string `json:"resource_name,omitempty"`
 
-			// SharedReadOnly Optional within this object. Whether the sharing grants read access only.
+			// SharePermissions Optional within this object. The repository's effective sharing mode, READ_ONLY or READ_WRITE for a share made without a mode.
+			SharePermissions *SharePermissions `json:"share_permissions,omitempty"`
+
+			// SharedReadOnly Optional within this object. Deprecated: read share_permissions. True only when share_permissions is READ_ONLY.
 			SharedReadOnly *bool `json:"shared_read_only,omitempty"`
 
 			// SharedWithAllProjects Optional within this object. Whether the repository is shared with every project.
@@ -40443,19 +40523,19 @@ func ParseShareRepositoryWithAllProjectsResponse(rsp *http.Response) (*ShareRepo
 		}
 		response.JSON403 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest ErrorResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
@@ -40673,12 +40753,26 @@ func ParseShareRepositoryWithTargetProjectResponse(rsp *http.Response) (*ShareRe
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

@@ -173,7 +173,16 @@ deployment to remotes. **[D]**
 
 Those three Projects definitions report `updatedAt: 2026-04-05T17:23:57.000Z`, predating
 the feature announcement. **[D]** Their silence cannot establish that no newer private or
-UI API exists. Bounded searches of current JFrog documentation, the Projects reference
+UI API exists.
+
+**Superseded on 2026-12-01.** JFrog's current definitions of the three pages
+(`updatedAt: 2026-12-01T14:07:18.000Z`) add the wire contract this audit found missing:
+a case-insensitive `mode` query parameter on both share operations (`READ_WRITE`,
+`READ_ONLY`, `READ_ONLY_PROXIED`, `READ_WRITE_PROXIED`, Artifactory 7.174.0) that wins over
+`readOnly`, and a `share_permissions` status property with `shared_read_only` deprecated.
+The proxied modes are the project-aware sharing this audit calls `ProjectAware`. #2275
+serves the direct modes and answers 501 for the proxied ones until #487 brings
+project-scoped smart remotes. **[D]** Bounded searches of current JFrog documentation, the Projects reference
 index, public release notes, JFrog-owned indexed client source for
 `projectScopedReadUpstream`/`ProjectAware`, and the already available OSS 7.161.26 tree
 found no substantiated mode mutation contract. The old OSS tree predates introduction;
@@ -266,8 +275,8 @@ those products complete. **[S]**
 
 The implementation can concretely use the documented repository schemas and discovery
 operations, existing durable P9 source seam, local/remote producers and independent
-read/network capabilities. Complete share-mode API parity needs the missing primary
-contract; full #487 completion additionally needs all runtime evidence above. A successful
+read/network capabilities. The share-mode wire contract is now published (see
+"Superseded on 2026-12-01" above); full #487 completion additionally needs all runtime evidence above. A successful
 Artifactweave fixture proves its implementation, not a live JFrog response. **[S/I]**
 
 ## Retrieval provenance and validation

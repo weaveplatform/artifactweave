@@ -234,9 +234,16 @@ https://docs.jfrog.com/projects/docs/create-a-project.
 | GET / PUT / DELETE | `/access/api/v1/projects/{k}/roles/{role}` | 200 / 204 | PUT requires `type: "CUSTOM"` |
 | PUT | `/access/api/v1/projects/_/attach/repositories/{repo}/{targetProjectKey}?force=` | **204** | the `project_repository` resource then polls `GET /artifactory/api/repositories/{repo}` until `projectKey` equals the project, so the attach must be reflected in repository configuration synchronously |
 | DELETE | `/access/api/v1/projects/_/attach/repositories/{repo}` | 204 | unassign |
-| GET | `/access/api/v1/projects/_/repositories/{repo}` | 200 | `{resource_name, assigned_to, environments[], shared_with_projects[], shared_with_all_projects, shared_read_only}` |
-| PUT / DELETE | `/access/api/v1/projects/_/share/repositories/{repo}` | 204 | share or unshare with all projects |
-| PUT / DELETE | `/access/api/v1/projects/_/share/repositories/{repo}/{targetProjectKey}?readOnly=` | 204 | share with one project (7.90.1+) |
+| GET | `/access/api/v1/projects/_/repositories/{repo}` | 200 | `{resource_name, assigned_to, environments[], shared_with_projects[], shared_with_all_projects, shared_read_only, share_permissions}`; `share_permissions` (7.174.0) is the effective mode, `shared_read_only` is deprecated and true only for `READ_ONLY` |
+| PUT / DELETE | `/access/api/v1/projects/_/share/repositories/{repo}?mode=&readOnly=` | 204 | share or unshare with all projects; a missing repository is 400, and a repository already shared with all projects cannot switch to or from `READ_ONLY` (400) |
+| PUT / DELETE | `/access/api/v1/projects/_/share/repositories/{repo}/{targetProjectKey}?mode=&readOnly=` | 204 | share with one project (7.90.1+); a repeated target is 409 and a repository shared with all projects is 400 |
+
+`mode` (7.174.0) is `READ_WRITE`, `READ_ONLY`, `READ_ONLY_PROXIED` or `READ_WRITE_PROXIED`,
+case-insensitive, and wins over `readOnly`; a direct mode with a `readOnly` that disagrees is
+400. The proxied modes reach the repository through a project-scoped smart remote, which #487
+brings, so they answer 501 for now
+([share with target project](https://docs.jfrog.com/projects/reference/sharerepositorywithtargetproject.md),
+[share with all projects](https://docs.jfrog.com/projects/reference/sharerepositorywithallprojects.md)).
 | POST / GET | `/access/api/v1/projects/{k}/environments` | 201 / 200 | rename and delete as for global environments |
 
 Project shape (create):

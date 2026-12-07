@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
@@ -274,7 +275,12 @@ func TestAccProjectRepositorySharesUseCurrentConsumerRole(t *testing.T) {
 	projectRequest(t, h, "PUT", share+"/alpha?readOnly=true", "admin", "", 204)
 	request("GET", "initial.txt", "consumer", "", 200)
 	request("PUT", "read-only.txt", "consumer", "denied", 403)
-	projectRequest(t, h, "PUT", share+"/alpha?readOnly=false", "admin", "", 204)
+	// 7.174.0 refuses a repeated target, whatever its mode, so a mode change
+	// is an unshare followed by a new share.
+	projectRequest(t, h, "PUT", share+"/alpha?readOnly=false", "admin", "", 409)
+	request("PUT", "still-read-only.txt", "consumer", "denied", 403)
+	projectRequest(t, h, "DELETE", share+"/alpha", "admin", "", 204)
+	projectRequest(t, h, "PUT", share+"/alpha?mode=read_write", "admin", "", 204)
 	request("PUT", "writable.txt", "consumer", "accepted", 201)
 	projectRequest(t, h, "DELETE", share+"/alpha", "admin", "", 204)
 	request("GET", "initial.txt", "consumer", "", 403)
@@ -283,4 +289,78 @@ func TestAccProjectRepositorySharesUseCurrentConsumerRole(t *testing.T) {
 	request("PUT", "all-read-only.txt", "consumer", "denied", 403)
 	projectRequest(t, h, "DELETE", share, "admin", "", 204)
 	request("GET", "initial.txt", "consumer", "", 403)
+}
+
+// TestAccProjectRepositorySharingModes holds the 7.174.0 sharing contract:
+// sharerepositorywithtargetproject.md, sharerepositorywithallprojects.md and
+// getprojectrepositorystatus.md. Every refused share leaves the stored shares
+// as they were.
+func TestAccProjectRepositorySharingModes(t *testing.T) {
+	h := tokenFixture(t)
+	for _, key := range []string{"alpha", "beta"} {
+		projectRequest(t, h, "POST", "", "admin", `{"project_key":"`+key+`","display_name":"`+key+`"}`, 201)
+	}
+	for _, key := range []string{"modes-target", "modes-all"} {
+		wantStatus(t, do(t, h, "PUT", "/artifactory/api/repositories/"+key, jsonAs(basic("admin", "pw")), `{"rclass":"local","packageType":"generic"}`), 200)
+	}
+	const share = "/_/share/repositories/"
+	status := func(key string) map[string]any {
+		t.Helper()
+		return decodeObject(t, projectRequest(t, h, "GET", "/_/repositories/"+key, "admin", "", 200).Body.String())
+	}
+	mode := func(key, want string, readOnly bool) {
+		t.Helper()
+		if a := status(key); a["share_permissions"] != want || a["shared_read_only"] != readOnly {
+			t.Fatalf("%s status: want share_permissions %s, shared_read_only %t: %+v", key, want, readOnly, a)
+		}
+	}
+	mode("modes-target", "READ_WRITE", false)
+
+	// mode is case-insensitive, wins over readOnly, and must agree with it.
+	for _, query := range []string{"?mode=FULL_ACCESS", "?mode=READ_WRITE&readOnly=true", "?mode=read_only&readOnly=false"} {
+		projectRequest(t, h, "PUT", share+"modes-target/alpha"+query, "admin", "", 400)
+		projectRequest(t, h, "PUT", share+"modes-all"+query, "admin", "", 400)
+	}
+	// The proxied modes need project-scoped smart remotes; readOnly is ignored.
+	for _, query := range []string{"?mode=READ_ONLY_PROXIED", "?mode=read_write_proxied&readOnly=true"} {
+		body := projectRequest(t, h, "PUT", share+"modes-target/alpha"+query, "admin", "", 501).Body.String()
+		if !strings.Contains(body, "proxied sharing") {
+			t.Fatalf("proxied refusal does not say why: %s", body)
+		}
+		projectRequest(t, h, "PUT", share+"modes-all"+query, "admin", "", 501)
+	}
+	// A missing repository is invalid input on both routes; a missing target
+	// project stays 404.
+	projectRequest(t, h, "PUT", share+"no-such-repo", "admin", "", 400)
+	projectRequest(t, h, "PUT", share+"no-such-repo/alpha", "admin", "", 400)
+	projectRequest(t, h, "PUT", share+"modes-target/no-such-project", "admin", "", 404)
+	if a := status("modes-target"); len(a["shared_with_projects"].([]any)) != 0 || a["shared_with_all_projects"] != false {
+		t.Fatalf("a refused share changed the stored shares: %+v", a)
+	}
+
+	projectRequest(t, h, "PUT", share+"modes-target/alpha?mode=Read_Only", "admin", "", 204)
+	mode("modes-target", "READ_ONLY", true)
+	for _, query := range []string{"", "?mode=READ_ONLY", "?readOnly=false"} {
+		body := projectRequest(t, h, "PUT", share+"modes-target/alpha"+query, "admin", "", 409).Body.String()
+		if !strings.Contains(body, "CONFLICT") || !strings.Contains(body, "already shared with project `alpha`") {
+			t.Fatalf("repeated share body: %s", body)
+		}
+	}
+	mode("modes-target", "READ_ONLY", true)
+
+	// Shared with every project: no explicit target, and no switch to or
+	// from READ_ONLY until an unshare.
+	projectRequest(t, h, "PUT", share+"modes-all?readOnly=true", "admin", "", 204)
+	projectRequest(t, h, "PUT", share+"modes-all?mode=READ_ONLY", "admin", "", 204)
+	mode("modes-all", "READ_ONLY", true)
+	projectRequest(t, h, "PUT", share+"modes-all/beta", "admin", "", 400)
+	projectRequest(t, h, "PUT", share+"modes-all?mode=READ_WRITE", "admin", "", 400)
+	projectRequest(t, h, "PUT", share+"modes-all", "admin", "", 400)
+	mode("modes-all", "READ_ONLY", true)
+	projectRequest(t, h, "DELETE", share+"modes-all", "admin", "", 204)
+	projectRequest(t, h, "PUT", share+"modes-all?mode=READ_WRITE", "admin", "", 204)
+	mode("modes-all", "READ_WRITE", false)
+	if a := status("modes-all"); a["shared_with_all_projects"] != true || len(a["shared_with_projects"].([]any)) != 0 {
+		t.Fatalf("re-share with all projects: %+v", a)
+	}
 }

@@ -108,9 +108,9 @@ func TestUnitRepositoryStandardSharesDoNotRequireAnOwner(t *testing.T) {
 	c := *repo.Defaults(&repo.Config{Key: "shared-local", Class: repo.Local, PackageType: repo.Generic})
 	must(t, db.Repos().Create(ctx, c))
 	s := project.Service{Store: db, Repositories: support.Repositories(db)}
-	must(t, s.ShareRepository(ctx, c.Key, "alpha", false, true))
-	must(t, s.ShareRepository(ctx, c.Key, "beta", false, true))
-	must(t, s.ShareRepository(ctx, c.Key, "", true, true))
+	must(t, s.ShareRepository(ctx, c.Key, "alpha", false, project.ShareReadOnly))
+	must(t, s.ShareRepository(ctx, c.Key, "beta", false, project.ShareReadOnly))
+	must(t, s.ShareRepository(ctx, c.Key, "", true, project.ShareReadOnly))
 	a, err := s.RepositoryStatus(ctx, c.Key)
 	must(t, err)
 	if a.ProjectKey != "" || !a.SharedWithAll || !a.SharedReadOnly || !reflect.DeepEqual(a.SharedWith, []string{"alpha", "beta"}) {
@@ -191,7 +191,7 @@ func TestUnitRepositoryBindingFailuresPreserveCanonicalAndAccessState(t *testing
 			must(t, db.Repos().Create(ctx, c))
 			initial := project.Service{Store: db, Repositories: support.Repositories(db)}
 			must(t, initial.AttachRepository(ctx, c.Key, "alpha", false))
-			must(t, initial.ShareRepository(ctx, c.Key, "beta", false, true))
+			must(t, initial.ShareRepository(ctx, c.Key, "beta", false, project.ShareReadOnly))
 			configuration, err := db.Repos().Get(ctx, c.Key)
 			must(t, err)
 			assignment, err := db.Projects().Assignment(ctx, c.Key)
@@ -229,7 +229,7 @@ func TestUnitRepositorySharingRejectsUnsupportedClassAndUnknownTarget(t *testing
 	must(t, db.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: "virtual", Class: repo.Virtual, PackageType: repo.Generic})))
 	must(t, db.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: "local", Class: repo.Local, PackageType: repo.Generic})))
 	s := project.Service{Store: db, Repositories: support.Repositories(db)}
-	if err := s.ShareRepository(ctx, "virtual", "alpha", false, true); !errors.Is(err, project.ErrInvalid) {
+	if err := s.ShareRepository(ctx, "virtual", "alpha", false, project.ShareReadOnly); !errors.Is(err, project.ErrInvalid) {
 		t.Fatalf("virtual repository was shared: %v", err)
 	}
 	if err := s.UnshareRepository(ctx, "local", "missing", false); !errors.Is(err, project.ErrNotFound) {
@@ -239,5 +239,78 @@ func TestUnitRepositorySharingRejectsUnsupportedClassAndUnknownTarget(t *testing
 		if _, err := db.Projects().Assignment(ctx, key); !errors.Is(err, kernel.ErrNotFound) {
 			t.Fatalf("refused share changed binding for %s: %v", key, err)
 		}
+	}
+}
+
+func TestUnitParseShareModeFollowsModePrecedence(t *testing.T) {
+	str := func(s string) *string { return &s }
+	yes, no := new(bool), new(bool)
+	*yes = true
+	cases := []struct {
+		mode     *string
+		readOnly *bool
+		want     project.ShareMode
+		invalid  bool
+	}{
+		{nil, nil, project.ShareReadWrite, false},
+		{nil, no, project.ShareReadWrite, false},
+		{nil, yes, project.ShareReadOnly, false},
+		{str("read_only"), nil, project.ShareReadOnly, false},
+		{str("Read_Write"), no, project.ShareReadWrite, false},
+		{str("READ_ONLY"), yes, project.ShareReadOnly, false},
+		{str("READ_ONLY_PROXIED"), no, project.ShareReadOnlyProxied, false},
+		{str("read_write_proxied"), yes, project.ShareReadWriteProxied, false},
+		{str("READ_WRITE"), yes, "", true},
+		{str("READ_ONLY"), no, "", true},
+		{str("FULL_ACCESS"), nil, "", true},
+		{str(""), nil, "", true},
+	}
+	for _, c := range cases {
+		got, err := project.ParseShareMode(c.mode, c.readOnly)
+		if c.invalid != errors.Is(err, project.ErrInvalid) || got != c.want {
+			t.Errorf("ParseShareMode(%v, %v) = %q, %v; want %q, invalid %t", c.mode, c.readOnly, got, err, c.want, c.invalid)
+		}
+	}
+	if project.ShareReadWrite.Proxied() || project.ShareReadOnly.Proxied() || !project.ShareReadOnlyProxied.Proxied() || !project.ShareReadWriteProxied.Proxied() {
+		t.Fatal("Proxied misclassifies a mode")
+	}
+}
+
+func TestUnitRepositorySharingRefusesRepeatsAndReadOnlySwitches(t *testing.T) {
+	db, ctx := inmem.New(), t.Context()
+	must(t, db.Projects().Create(ctx, model.Project{Key: "alpha"}))
+	for _, key := range []string{"target", "all"} {
+		must(t, db.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: key, Class: repo.Local, PackageType: repo.Generic})))
+	}
+	s := project.Service{Store: db, Repositories: support.Repositories(db)}
+	expect := func(err, want error, what string) {
+		t.Helper()
+		if !errors.Is(err, want) {
+			t.Fatalf("%s: got %v, want %v", what, err, want)
+		}
+	}
+	expect(s.ShareRepository(ctx, "absent", "", true, project.ShareReadWrite), project.ErrInvalid, "missing repository, all projects")
+	expect(s.ShareRepository(ctx, "absent", "alpha", false, project.ShareReadWrite), project.ErrInvalid, "missing repository, target")
+	expect(s.ShareRepository(ctx, "target", "missing", false, project.ShareReadWrite), project.ErrNotFound, "missing target project")
+	expect(s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadOnlyProxied), project.ErrProxiedSharing, "proxied target")
+	expect(s.ShareRepository(ctx, "all", "", true, project.ShareReadWriteProxied), project.ErrProxiedSharing, "proxied all")
+
+	must(t, s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadOnly))
+	expect(s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadOnly), project.ErrConflict, "repeated target")
+	expect(s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadWrite), project.ErrConflict, "repeated target, new mode")
+
+	must(t, s.ShareRepository(ctx, "all", "", true, project.ShareReadWrite))
+	must(t, s.ShareRepository(ctx, "all", "", true, project.ShareReadWrite))
+	expect(s.ShareRepository(ctx, "all", "", true, project.ShareReadOnly), project.ErrInvalid, "switch to READ_ONLY")
+	expect(s.ShareRepository(ctx, "all", "alpha", false, project.ShareReadWrite), project.ErrInvalid, "target after all projects")
+	a, err := s.RepositoryStatus(ctx, "all")
+	must(t, err)
+	if project.SharedMode(a) != project.ShareReadWrite || len(a.SharedWith) != 0 || !a.SharedWithAll {
+		t.Fatalf("a refused share changed the all-project share: %+v", a)
+	}
+	a, err = s.RepositoryStatus(ctx, "target")
+	must(t, err)
+	if project.SharedMode(a) != project.ShareReadOnly || !reflect.DeepEqual(a.SharedWith, []string{"alpha"}) {
+		t.Fatalf("a refused share changed the target share: %+v", a)
 	}
 }
