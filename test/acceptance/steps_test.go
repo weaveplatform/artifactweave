@@ -190,6 +190,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	})
 	w.registerDescriptor(sc)
 	w.registerReleaseBundles(sc)
+	w.registerWorkers(sc)
 	w.registerCDN(sc)
 	w.registerCache(sc)
 	w.registerRemote(sc)

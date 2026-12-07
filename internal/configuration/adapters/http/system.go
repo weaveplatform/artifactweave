@@ -303,7 +303,7 @@ var systemPublicRoutes = map[string]bool{
 func PublicRoutes() map[string]bool { return maps.Clone(systemPublicRoutes) }
 
 // HealthRequest reports whether r is a GET of one of Artifactory's,
-// Access's or the router's probes. The router lets those pass every request
+// Access's, the router's or the Workers service's probes. The router lets those pass every request
 // limit and the API restriction check, so that a busy or restricted server
 // still answers its health checks.
 func HealthRequest(r *http.Request) bool {
@@ -319,7 +319,9 @@ func HealthRequest(r *http.Request) bool {
 		"/access/api/v1/system/liveness",
 		"/router/api/v1/system/health",
 		"/router/api/v1/system/readiness",
-		"/router/api/v1/system/liveness":
+		"/router/api/v1/system/liveness",
+		"/worker/api/v1/system/readiness",
+		"/worker/api/v1/system/liveness":
 		return true
 	}
 	return false

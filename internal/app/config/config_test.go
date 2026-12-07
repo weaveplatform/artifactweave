@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
+	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 )
 
 func writeFile(t *testing.T, content string) string {
@@ -182,6 +184,12 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			EdgeRole: true, SiteName: "edge-eu", CityName: "Lisbon", CountryCode: "PT",
 			ImportDir: "/srv/artifactweave/import",
 		},
+		Workers: Workers{
+			Timeout: 45 * time.Second, CallTimeout: 3 * time.Second, MemoryLimit: 128 << 20,
+			CPULimit: 2 * time.Second, MaxCallDepth: 3, PayloadLimit: 256 << 10, SourceLimit: 50000,
+			Hosts: 2, QueueTimeout: 10 * time.Second, HostRecycleAfter: 500,
+			HTTPAllowList: []string{"api.example.com", "hooks.example.com:8443"},
+		},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
 		t.Fatal(diff)
@@ -215,6 +223,8 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 			strings.HasPrefix(k, "nuget."), k == "federation.outbox_retention",
 			k == "federation.peer_probe_interval", strings.HasPrefix(k, "database.conn_max_"):
 			env[envName(k)] = "45s"
+		case strings.HasPrefix(k, "workers."):
+			env[envName(k)] = workerEnv[k]
 		default:
 			// String keys accept "true" as a plain string; the booleans parse it.
 			env[envName(k)] = "true"
@@ -257,7 +267,26 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		cfg.ColdBlob.GCS.CDN.CloudCDN.KeyFile != "true" {
 		t.Fatalf("env keys not applied: %+v", cfg)
 	}
+	if got := cfg.WorkerLimits(); !reflect.DeepEqual(got, workerEnvLimits) {
+		t.Fatalf("workers env keys not applied: %+v", got)
+	}
 }
+
+// workerEnv is a value for each workers.* key, and workerEnvLimits the
+// limits they set.
+var (
+	workerEnv = map[string]string{
+		"workers.timeout": "45s", "workers.call_timeout": "4s", "workers.memory_limit": "8MiB",
+		"workers.cpu_limit": "2s", "workers.max_call_depth": "3", "workers.payload_limit": "1KiB",
+		"workers.source_limit": "900", "workers.hosts": "2", "workers.queue_timeout": "9s",
+		"workers.host_recycle_after": "7", "workers.http_allow_list": " a.example , b.example:8443,",
+	}
+	workerEnvLimits = workersapi.Limits{
+		Timeout: 45 * time.Second, CallTimeout: 4 * time.Second, MemoryLimit: 8 << 20, CPULimit: 2 * time.Second,
+		MaxCallDepth: 3, PayloadLimit: 1 << 10, SourceLimit: 900, Hosts: 2, QueueTimeout: 9 * time.Second,
+		HostRecycleAfter: 7, HTTPAllowList: []string{"a.example", "b.example:8443"},
+	}
+)
 
 func TestUnitUnknownFileKeyIsAnError(t *testing.T) {
 	file := writeFile(t, "listen: ':1'\nlisten_addr: ':2'\n")

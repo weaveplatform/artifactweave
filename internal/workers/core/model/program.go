@@ -6,6 +6,14 @@ import (
 	"strings"
 )
 
+// ScriptTarget is the ECMAScript level worker programs are compiled to: the
+// target of adapters/sandbox's esbuild transpiler, and the target, module and
+// lib of the TypeScript settings GET /worker/api/v1/scaffold/tsconfig serves,
+// so an author's editor checks the source against the language the runtime
+// runs. It is a string because core never imports esbuild; the sandbox's
+// TestUnitTranspileTargetMatchesScriptTarget holds its esbuild target to it.
+const ScriptTarget = "ES2022"
+
 // ErrCompile reports a worker source that does not compile. Every error a
 // Compiler returns matches it with errors.Is, and errors.As extracts its
 // CompileErrors.

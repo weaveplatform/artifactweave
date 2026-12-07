@@ -52,6 +52,7 @@
     "internal/notifications/adapters/http": "shared",
     "internal/releases/adapters/http": "shared",
     "internal/retention/adapters/http": "shared",
+    "internal/workers/adapters/http": "shared",
     "test/server/access": "shared",
     "test/server/artifacts": "shared",
     "test/server/artifacts/agentpackages": "agentpackages",
@@ -220,6 +221,7 @@
       "webhooks_matrix_test.go",
       "webhooks_status_test.go",
       "webserver_test.go",
+      "workers_test.go",
       "xz_test.go"
     ],
     "internal/artifacts/adapters/http": [
@@ -347,6 +349,10 @@
       "smart_archive_csv_test.go",
       "smart_archive_runs_test.go",
       "smart_archive_summary_test.go"
+    ],
+    "internal/workers/adapters/http": [
+      "definitions_test.go",
+      "workers_test.go"
     ],
     "test/server/access": [
       "access_identity_test.go",

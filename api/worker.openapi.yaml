@@ -28,6 +28,8 @@ paths:
           description: The action names.
         '401':
           $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -284,16 +286,12 @@ paths:
               schema:
                 type: string
           description: The service is alive; the body is a short status text.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
       summary: Workers liveness
       tags:
         - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersliveness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/system/readiness:
     get:
       description: Answers when the Workers service can run workers. No authentication.
@@ -305,16 +303,18 @@ paths:
               schema:
                 type: string
           description: The service is ready; the body is a short status text.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
         '503':
-          $ref: '#/components/responses/ServiceUnavailable'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The service cannot run workers, for example because its store does not answer. The body carries the error envelope, which names no internal detail.
       summary: Workers readiness
       tags:
         - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersreadiness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/test:
     post:
       description: 'Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.'
@@ -454,7 +454,7 @@ paths:
       description: Saves a new worker after transpiling its script. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
       operationId: createWorker
       parameters:
-        - description: Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+        - description: Optional query parameter. Project to act for. When sent it must equal the worker's projectKey, the project a project administrator's rights are checked against.
           in: query
           name: projectKey
           schema:
@@ -488,7 +488,7 @@ paths:
         - body:/key
       x-cost: expensive
     put:
-      description: Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+      description: Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
       operationId: updateWorker
       requestBody:
         content:
@@ -692,7 +692,7 @@ paths:
       description: Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
       operationId: createWorkerV2
       parameters:
-        - description: Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+        - description: Optional query parameter. Project to act for. When sent it must equal the worker's projectKey, the project a project administrator's rights are checked against; the pinned client sends it in the body alone.
           in: query
           name: projectKey
           schema:
@@ -726,7 +726,7 @@ paths:
       x-cost: expensive
       x-unverified: true
     put:
-      description: Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+      description: Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
       operationId: updateWorkerV2
       requestBody:
         content:

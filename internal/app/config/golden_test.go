@@ -21,8 +21,13 @@ func TestUnitConfigStringGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// workers.hosts defaults to min(4, GOMAXPROCS), which depends on the
+	// machine running the test; the golden file holds the 4 of a machine
+	// with four or more cores.
+	defaults := Default()
+	defaults.Workers.Hosts = 4
 	for name, cfg := range map[string]Config{
-		"default":   Default(),
+		"default":   defaults,
 		"every-key": everyKey,
 	} {
 		t.Run(name, func(t *testing.T) {

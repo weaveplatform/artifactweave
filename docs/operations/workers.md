@@ -4,10 +4,128 @@ Workers are TypeScript functions that an administrator saves through the
 Workers API. They run before or after a platform action, on an HTTP call or
 on a schedule (decision
 [0026](../research/decisions/0026-workers-runtime.md)). Workers are being
-built in P17. The Workers API still answers 501, so this guide describes the
-compiler that its create and update operations will call. The operator part
-of this guide (configuration, limits, history and troubleshooting) arrives
-with the rest of P17.
+built in P17. The Workers API serves its probes, the action catalogue, the
+tooling documents, and saving, reading, listing and deleting workers, all
+below; running workers (test, execute and rerun) and the execution history
+still answer 501. The `workers.*` limits are in the
+[configuration reference](configuration-reference.md#application-configuration-keys);
+the rest of the operator part (history and troubleshooting) arrives with the
+rest of P17.
+
+## Catalogue and tooling
+
+These operations answer now ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247)):
+
+| Operation | Who may call it | Answer |
+|---|---|---|
+| `GET /worker/api/v1/system/liveness` | anyone, no credentials read | `OK` while the process serves requests |
+| `GET /worker/api/v1/system/readiness` | anyone, no credentials read | `OK` while the workers store answers; 503 otherwise |
+| `GET /worker/api/v1/actions` | platform administrators | the 43 action names, sorted |
+| `GET /worker/api/v2/actions` | platform administrators; with `projectKey`, that project's administrators | one entry per action: its application, filter, whether it runs asynchronously, and a sample payload, sample code and TypeScript type definitions for it. A project administrator sees only the actions a project worker may use |
+| `GET /worker/api/v1/scaffold/tsconfig` | as `v2/actions` | the TypeScript settings `jf worker init` writes: ES2022, strict, no output |
+| `GET /worker/api/v1/options` | as `v2/actions` | the settings `jf worker deploy` reads; `edition.maxCodeChars` is `workers.source_limit` |
+
+`jf worker init <ACTION> <name>` scaffolds a worker from these, and
+`jf worker list-event` prints the action names. The sample payloads, sample
+code and type definitions are artifactweave's own. Four older action names,
+`AFTER_SAVE`, `BEFORE_UPLOAD_REQUEST`, `BEFORE_REMOTE_INFO_REQUEST` and
+`AFTER_WORKLOAD_STATE_CHANGE_REQUEST`, are not listed. A worker may still be
+saved with one: it keeps the name it was saved with, is listed under either
+name, and is bound to `AFTER_CREATE`, `BEFORE_UPLOAD`, `BEFORE_REMOTE_INFO`
+or `AFTER_WORKLOAD_STATE_CHANGE`. Nothing raises `AFTER_WORKLOAD_STATE_CHANGE`
+until P27 or `BEFORE_STATISTICS_REPLICATION` until P37.
+
+## Saving, listing and deleting workers
+
+These operations answer now ([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)).
+Platform administrators may call each of them. A project administrator may
+call them for their own project's workers by naming the project, as shown
+in the table. Anyone else is refused with 403, or 401 without credentials,
+before anything is read.
+
+| Operation | How a project administrator names the project | Answer |
+|---|---|---|
+| `POST /worker/api/v1/workers` | `projectKey` in the body | 201, no body |
+| `POST /worker/api/v2/workers` | `projectKey` in the body | 201, no body |
+| `PUT /worker/api/v1/workers` | `projectKey` in the body | 200, no body |
+| `PUT /worker/api/v2/workers` | `projectKey` in the body | 204, no body |
+| `GET /worker/api/v1/workers` | `projectKey` query | `{"workers": [...]}`, ordered by key |
+| `GET /worker/api/v1/workers/{key}` | `projectKey` query | the worker |
+| `DELETE /worker/api/v1/workers/{key}` | `projectKey` query | 204 |
+
+A create may also send `projectKey` as a query. It must then equal the
+body's, or the save is refused with 400.
+
+The list returns one scope at a time. Without `projectKey` it returns the
+workers that belong to no project, and with it, that project's workers.
+`action` keeps only the workers bound to one action. An alias and the name
+it stands for select the same workers. A worker outside the project named
+answers 404, so a project administrator cannot learn about other projects'
+workers.
+
+`jf worker deploy` creates the worker in its directory's `manifest.json`,
+or updates it when it exists. `jf worker list` prints the workers, and
+`jf worker undeploy` deletes the worker. `jf worker undeploy` sends no
+`projectKey`, so only a platform administrator can undeploy with it. A
+project administrator deletes with `DELETE` and the `projectKey` query.
+
+### What a save checks
+
+A save that fails any of these checks answers 400 with a message that names
+the field, and nothing is stored:
+
+- **`key`**: 1 to 255 characters, without `/`. A key that exists is refused
+  on create. An unknown key answers 404 on update.
+- **`action`**: an action from the catalogue, or one of the four aliases.
+  On v2, `action.application` must be the catalogue's application for the
+  action.
+- **`filterCriteria`**, by the action's filter in
+  `GET /worker/api/v2/actions`:
+  - an action without a filter takes no `filterCriteria` members;
+  - a repository action takes `artifactFilterCriteria` and no `schedule`;
+    `SCHEDULED_EVENT` takes `schedule` and no `artifactFilterCriteria`;
+  - when the filter is mandatory and the worker is enabled, the member must
+    be sent. A repository filter must then name a repository in `repoKeys`
+    or set `anyLocal`, `anyRemote` or `anyFederated` to true. A disabled
+    worker may be saved without one;
+  - `includePatterns` and `excludePatterns` must not hold an empty pattern;
+  - `schedule.cron` has five fields (minute, hour, day of month, month, day
+    of week), each `*`, `?`, a value, a range `a-b` or a step `/n`, with
+    month and day names allowed. `schedule.timezone` is an IANA name such as
+    `Europe/London`, and is `UTC` when none is sent.
+- **`sourceCode`**: compiled on every save that sends it (see
+  [Size and compile errors](#size-and-compile-errors)). A source sent as
+  `base64:<encoded>` is decoded first, and must be valid base64. The source
+  is stored as sent, so a read returns it exactly as it was saved.
+- **`version`** (v2): `versionNumber`, `commitSha` and `description` at most
+  64, 128 and 256 characters. The version is stored but not returned by a
+  read.
+- **`projectKey`**: the project must exist, and the action must be one a
+  project worker may use (`supportProjects` in `GET /worker/api/v2/actions`).
+
+An update changes only the fields it sends. Every other field keeps its
+value.
+
+### Secrets and properties
+
+`secrets` and `properties` are lists of `{key, value}`. Each entry is
+applied in the order sent:
+
+- an entry with a value sets that key;
+- an entry with `"markedForRemoval": true` removes the key, which must
+  exist;
+- on update, an entry without a value keeps the stored one. On create, or
+  for a key that does not exist, it is refused.
+
+Lists that are not sent leave the stored secrets and properties as they
+are. A read returns each secret's key and never its value. Secret values are
+sealed with the master key before they are stored (decision
+[0017](../research/decisions/0017-sealed-columns-and-master-key.md)), and no
+answer, log line or error contains one. Properties are stored and returned
+in clear.
+
+Deleting a worker deletes its state, secrets, properties and execution
+records. Workers belong to no chain, so a delete never answers 409.
 
 ## Authoring workers
 
@@ -59,9 +177,10 @@ it sends the source.
 
 A source can be up to 100,000 characters long. The limit counts characters,
 not bytes, so a character such as `é` counts once although it takes two bytes. A `sourceCode`
-sent as `base64:<encoded>` is decoded before it is counted. The limit becomes
+sent as `base64:<encoded>` is decoded before it is counted. The limit is
 configurable as `workers.source_limit`
-([planned settings](configuration-reference.md#planned-application-settings)).
+([configuration reference](configuration-reference.md#application-configuration-keys)), and
+`GET /worker/api/v1/options` reports it as `edition.maxCodeChars`.
 
 The source is compiled when the worker is saved, never at its first
 execution. A source that does not compile is refused, and the worker is not

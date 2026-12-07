@@ -8,6 +8,13 @@ Implementation status (2026-10-21): **planned P17**. The decision below describe
 intended behavior; generated API stubs and storage models do not implement it.
 On 2026-12-06 RT-01 implemented the compiler that Compilation describes
 (`internal/workers/adapters/sandbox`); the API does not call it yet.
+On 2026-12-07 API-02 ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247))
+assembled the workers module, served the probes, the catalogue, `scaffold/tsconfig` and
+the options document, and accepted the `workers.*` limits. It amended the call depth
+below from 100 to 5: 7.x documents `maxCallDepth` as "maximum call depth allowed for a
+single worker" with default 5
+([Workers YAML](https://docs.jfrog.com/installation/docs/worker-yaml-configuration.md)),
+so the 100 was not JFrog's default.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -38,9 +45,13 @@ rejected with 400, as in JFrog: an `import` declaration including `import type`,
 `export … from`, a dynamic `import()` and a `require(…)`; the word `import` in a string or
 comment is not. JFrog's `jf worker deploy` strips leading `import` lines before it sends
 the source, so an import that reaches the server comes from a client that did not. Sources
-above 100,000 characters (not bytes) are rejected. The compiled program is cached by the
-SHA-256 of its source; a compile error is returned on save, never at first execution. The
-supported and refused features are listed for authors in the
+above `workers.source_limit` characters (not bytes; 100,000 by default) are rejected. The
+compiled program is cached by the SHA-256 of its source; a compile error is returned on
+save, never at first execution. Since API-03
+([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)) every create, and
+every update that sends a source, compiles it before the save's transaction opens, so a
+refused source stores nothing; the source is stored as sent, `base64:` prefix included,
+with the program's hash. The supported and refused features are listed for authors in the
 [authoring guide](../../operations/workers.md#language-features), whose table a test
 checks against the feature fixtures that compile and run on goja.
 
@@ -91,7 +102,7 @@ in the application configuration.
 | CPU time per execution | 1 s | Process CPU time of the helper (`getrusage` on Unix, `GetProcessTimes` on Windows), sampled by the same watchdog and checked again when the script stops; exact because the helper runs nothing else, and it includes the garbage collection the script causes |
 | Wall-clock call time | 5 s per call | goja `Interrupt` from a timer on each contiguous run of JavaScript: the call into the default export and each continuation after an await. JFrog defines `callTimeMillis` only as call time, so this reading is **[I]**; `context.getRemainingExecutionTime()` reports what is left of the execution time |
 | Execution time | 20 s overall | the ceiling for a whole execution including awaited platform calls |
-| Call stack depth | 100 | goja `SetMaxCallStackSize` |
+| Call depth | 5 | worker executions nested in one chain, a worker that runs another counting one level; a deeper one is not run. The default is 7.x's `maxCallDepth`; applying it to nested executions is **[I]** ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)). It does not bound the JavaScript call stack, which the runtime bounds itself |
 | Payload in and out | 100 KiB | checked before the payload is sent to the helper and on the result |
 | Source size | 100,000 characters | checked at save time |
 | Helpers | `min(4, GOMAXPROCS)` | executions queue for a free helper; a queue wait over 30 s (JFrog's `maxWaitingInQueueMillis` default) fails the execution |
@@ -128,7 +139,8 @@ created, so a worker that does not match costs nothing.
 
 **Catalogue and tooling endpoints.** `/worker/api/v1/actions` and `/v2/actions` list the
 actions artifactweave supports with its own sample payloads, sample code and TypeScript
-type definitions; `scaffold/tsconfig` returns a configuration targeting ES2022. `test`
+type definitions; `scaffold/tsconfig` returns a configuration targeting ES2022, the level
+the transpiler compiles to (`model.ScriptTarget`; a test holds the two equal). `test`
 runs unsaved code against a supplied payload without side effects through
 `platformHttp` (writes are refused); `rerun` replays a recorded execution's payload.
 Execution history keeps the payload, result, logs, duration and status per execution,
@@ -136,7 +148,13 @@ pruned by age.
 
 **Secrets.** Values a worker needs (for example an outbound API key) are stored as worker
 secrets, sealed ([0017](0017-sealed-columns-and-master-key.md)), and exposed to the worker
-on `context` *(the JFrog field name for secrets is unverified)*.
+on `context` *(the JFrog field name for secrets is unverified)*. A save applies its
+`secrets` list in the order sent, as `jf worker deploy` sends a changed secret as a removal
+followed by its new value: a value sets the secret, `markedForRemoval` removes one that
+exists, and an entry without a value keeps the stored one on update and is refused
+otherwise [I]. Each value is sealed with purpose `worker_secrets.value` for row
+`<worker>/<name>` in the save's transaction. A read returns secret keys alone, and no
+answer, log line or error carries a value (API-03).
 
 ## Rationale
 

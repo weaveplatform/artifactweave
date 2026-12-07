@@ -27,8 +27,8 @@ func TestUnitBuildModulesDoesNoIO(t *testing.T) {
 		t.Fatal(err)
 	}
 	if mods.access == nil || mods.artifacts == nil || mods.configuration == nil || mods.notifications == nil ||
-		mods.retention == nil || mods.federation == nil || mods.releases == nil {
-		t.Fatalf("modules = %+v, want all seven", mods)
+		mods.retention == nil || mods.federation == nil || mods.releases == nil || mods.workers == nil {
+		t.Fatalf("modules = %+v, want all eight", mods)
 	}
 	if _, err := buildModules(config.Default(), moduleDeps{}); err == nil ||
 		!strings.HasPrefix(err.Error(), "access: ") {
@@ -41,6 +41,7 @@ func TestUnitBuildModulesDoesNoIO(t *testing.T) {
 // 0044, dependency rule 6). Only the composition root sees both, so it holds
 // the copy to the same answers.
 func TestUnitWorkerFilterGlobsMatchFederations(t *testing.T) {
+	yes := true
 	for _, c := range []struct {
 		include, exclude []string
 		name             string
@@ -59,7 +60,7 @@ func TestUnitWorkerFilterGlobsMatchFederations(t *testing.T) {
 	} {
 		federation := fedmodel.PatternFilter{Include: c.include, Exclude: c.exclude}.Matches(c.name)
 		worker := workersmodel.WorkerFilter{
-			AnyLocal: true, IncludePatterns: c.include, ExcludePatterns: c.exclude,
+			AnyLocal: &yes, IncludePatterns: c.include, ExcludePatterns: c.exclude,
 		}.Matches("libs", repo.Local, c.name)
 		if worker != federation {
 			t.Errorf("%+v: workers %t, federation %t", c, worker, federation)

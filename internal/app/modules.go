@@ -28,6 +28,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	"github.com/weaveplatform/artifactweave/internal/retention"
+	"github.com/weaveplatform/artifactweave/internal/workers"
+	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
 )
 
 // modules are the modules app builds, which the runtime holds for serve and
@@ -41,6 +43,7 @@ type modules struct {
 	releases      *releases.Module
 	events        *events.Bus
 	notifications *notifications.Module
+	workers       *workers.Module
 }
 
 // moduleStore is the metadata store the modules are built over: the store
@@ -54,6 +57,7 @@ type moduleStore interface {
 	retention.Store
 	federation.Store
 	releases.Store
+	workers.Store
 }
 
 // moduleDeps is what OpenRuntime opens before the modules and buildModules
@@ -93,8 +97,8 @@ type moduleDeps struct {
 }
 
 // buildModules builds the access, federation, artifacts, configuration,
-// notifications, retention and releases modules over d with cfg's settings,
-// in that order, each over the APIs of the ones before it. The constructors do no I/O, so building them once the work
+// notifications, retention, releases and workers modules over d with cfg's
+// settings, in that order, each over the APIs of the ones before it. The constructors do no I/O, so building them once the work
 // queue is open moves none of OpenRuntime's I/O; a constructor's refusal is
 // returned wrapped with its module's name.
 func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
@@ -196,9 +200,17 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	if err != nil {
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}
+	limits := cfg.WorkerLimits()
+	wrk, err := workers.New(workers.Deps{
+		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
+		Projects: accessAPI.Projects, Limits: limits, Log: d.logging.Logger("artifactweave.workers"),
+	})
+	if err != nil {
+		return modules{}, fmt.Errorf("workers: %w", err)
+	}
 	return modules{
 		access: acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
-		events: d.events, notifications: notify,
+		events: d.events, notifications: notify, workers: wrk,
 	}, nil
 }
 

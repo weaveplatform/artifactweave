@@ -15,7 +15,7 @@
 //
 // # Inputs
 //
-//   - Workers, state entries, secrets and executions to store; keys, names
+//   - Workers, properties, state entries, secrets and executions to store; keys, names
 //     and ids to look up; a WorkerFilter or a kernel.Page to narrow a
 //     listing.
 //   - The context of the caller's transaction, which every store call joins.
@@ -23,10 +23,12 @@
 //
 // # Outputs
 //
-//   - WorkerStore: Create, Get, Update, Delete and List; State, SetState
-//     and DeleteState; PutSecret, Secrets and DeleteSecret; AddExecution,
-//     Execution, Executions and PruneExecutions.
-//   - WorkerFilter.
+//   - WorkerStore: Create, Get, Update, Delete and List, which carry each
+//     worker's properties; PutProperty, Properties and DeleteProperty;
+//     State, SetState and DeleteState; PutSecret, Secrets and DeleteSecret;
+//     AddExecution, Execution, Executions and PruneExecutions.
+//   - WorkerFilter, whose Limit caps a listing to the first workers by
+//     key (the readiness probe lists one).
 //   - Store: tx.Runner and Workers.
 //   - Compiler: Compile, which returns a model.Program or an error carrying
 //     model.CompileErrors.
@@ -36,7 +38,8 @@
 //   - Errors are the kernel's sentinels, wrapped: kernel.ErrConflict for a
 //     worker key or an execution id that exists, kernel.ErrNotFound for a
 //     missing worker.
-//   - Deleting a worker deletes its state, secrets and executions.
+//   - Deleting a worker deletes its state, properties, secrets and
+//     executions.
 //   - Secrets are sealed at rest (decision 0017).
 //   - The store does not apply the per-worker state limits; the caller
 //     does, with model.ValidateWorkerState.
@@ -68,15 +71,16 @@
 //
 // Implemented P2: WorkerStore, with the metadata store's in-memory, SQLite
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
-// declared. Compiler added in P17 (RT-01); the runtime that calls the store
-// port arrives with the rest of P17.
+// declared. Compiler added in P17 (RT-01), WorkerFilter.Limit in API-02
+// (#2247), the properties in API-03 (#2249), whose core/definitions is the
+// first caller of the store port; the runtime arrives with the rest of P17.
 //
 // # Testing
 //
 // The package declares only ports, so it has no tests of its own.
 // adapters/sandbox tests its Compiler. The
-// metadata store's Workers, WorkerState, WorkerSecrets and WorkerExecutions
-// contract subtests run the port on its in-memory, SQLite and PostgreSQL
+// metadata store's Workers, WorkerState, WorkerSecrets, WorkerExecutions,
+// WorkerProperties and WorkerDefinitionRoundTrip contract subtests run the port on its in-memory, SQLite and PostgreSQL
 // stores, and compile-time assertions in the in-memory and SQL stores'
 // tests show that both satisfy Store.
 package port

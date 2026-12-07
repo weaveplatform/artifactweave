@@ -1177,7 +1177,7 @@ type GetWorkersParams struct {
 
 // CreateWorkerParams defines parameters for CreateWorker.
 type CreateWorkerParams struct {
-	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+	// ProjectKey Optional query parameter. Project to act for. When sent it must equal the worker's projectKey, the project a project administrator's rights are checked against.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
@@ -1210,7 +1210,7 @@ type ExecuteWorkerTestV2Params struct {
 
 // CreateWorkerV2Params defines parameters for CreateWorkerV2.
 type CreateWorkerV2Params struct {
-	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+	// ProjectKey Optional query parameter. Project to act for. When sent it must equal the worker's projectKey, the project a project administrator's rights are checked against; the pinned client sends it in the body alone.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
@@ -1569,7 +1569,7 @@ type ClientInterface interface {
 
 	// UpdateWorkerWithBody Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1578,7 +1578,7 @@ type ClientInterface interface {
 
 	// UpdateWorker Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1644,7 +1644,7 @@ type ClientInterface interface {
 
 	// UpdateWorkerV2WithBody Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1653,7 +1653,7 @@ type ClientInterface interface {
 
 	// UpdateWorkerV2 Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1972,7 +1972,7 @@ func (c *Client) CreateWorker(ctx context.Context, params *CreateWorkerParams, b
 
 // UpdateWorkerWithBody Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1991,7 +1991,7 @@ func (c *Client) UpdateWorkerWithBody(ctx context.Context, contentType string, b
 
 // UpdateWorker Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2137,7 +2137,7 @@ func (c *Client) CreateWorkerV2(ctx context.Context, params *CreateWorkerV2Param
 
 // UpdateWorkerV2WithBody Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2156,7 +2156,7 @@ func (c *Client) UpdateWorkerV2WithBody(ctx context.Context, contentType string,
 
 // UpdateWorkerV2 Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3518,7 +3518,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerWithBodyWithResponse Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3527,7 +3527,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerWithResponse Update a worker
 	//
-	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+	// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3599,7 +3599,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerV2WithBodyWithResponse Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3608,7 +3608,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateWorkerV2WithResponse Update a worker (v2)
 	//
-	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -3637,6 +3637,8 @@ type GetWorkerActionsResponse struct {
 	JSON200 *[]string
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *WorkerUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *WorkerForbidden
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -3655,6 +3657,11 @@ func (r GetWorkerActionsResponse) GetJSON200() *[]string {
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r GetWorkerActionsResponse) GetJSON401() *WorkerUnauthorized {
 	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetWorkerActionsResponse) GetJSON403() *WorkerForbidden {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -4159,41 +4166,9 @@ func (r GetWorkerScaffoldTsConfigResponse) ContentType() string {
 	return ""
 }
 
-// CheckWorkersLivenessResponse429Headers the declared response headers of an HTTP 429 response for CheckWorkersLiveness
-type CheckWorkersLivenessResponse429Headers struct {
-	RateLimit       *string
-	RateLimitPolicy *string
-	RetryAfter      int
-}
-
-// CheckWorkersLivenessResponse503Headers the declared response headers of an HTTP 503 response for CheckWorkersLiveness
-type CheckWorkersLivenessResponse503Headers struct {
-	RateLimit       *string
-	RateLimitPolicy *string
-	RetryAfter      int
-}
-
 type CheckWorkersLivenessResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
-	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
-	// Headers429 the parsed response headers for an HTTP 429 response
-	Headers429 *CheckWorkersLivenessResponse429Headers
-	// Headers503 the parsed response headers for an HTTP 503 response
-	Headers503 *CheckWorkersLivenessResponse503Headers
-}
-
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r CheckWorkersLivenessResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
-}
-
-// GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CheckWorkersLivenessResponse) GetJSON503() *ServiceUnavailable {
-	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -4225,40 +4200,15 @@ func (r CheckWorkersLivenessResponse) ContentType() string {
 	return ""
 }
 
-// CheckWorkersReadinessResponse429Headers the declared response headers of an HTTP 429 response for CheckWorkersReadiness
-type CheckWorkersReadinessResponse429Headers struct {
-	RateLimit       *string
-	RateLimitPolicy *string
-	RetryAfter      int
-}
-
-// CheckWorkersReadinessResponse503Headers the declared response headers of an HTTP 503 response for CheckWorkersReadiness
-type CheckWorkersReadinessResponse503Headers struct {
-	RateLimit       *string
-	RateLimitPolicy *string
-	RetryAfter      int
-}
-
 type CheckWorkersReadinessResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON429 the response for an HTTP 429 `application/json` response
-	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
-	// Headers429 the parsed response headers for an HTTP 429 response
-	Headers429 *CheckWorkersReadinessResponse429Headers
-	// Headers503 the parsed response headers for an HTTP 503 response
-	Headers503 *CheckWorkersReadinessResponse503Headers
-}
-
-// GetJSON429 returns the response for an HTTP 429 `application/json` response
-func (r CheckWorkersReadinessResponse) GetJSON429() *TooManyRequests {
-	return r.JSON429
+	JSON503 *ErrorResponse
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r CheckWorkersReadinessResponse) GetJSON503() *ServiceUnavailable {
+func (r CheckWorkersReadinessResponse) GetJSON503() *ErrorResponse {
 	return r.JSON503
 }
 
@@ -5561,7 +5511,7 @@ func (c *ClientWithResponses) CreateWorkerWithResponse(ctx context.Context, para
 
 // UpdateWorkerWithBodyWithResponse Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5576,7 +5526,7 @@ func (c *ClientWithResponses) UpdateWorkerWithBodyWithResponse(ctx context.Conte
 
 // UpdateWorkerWithResponse Update a worker
 //
-// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.
+// Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5696,7 +5646,7 @@ func (c *ClientWithResponses) CreateWorkerV2WithResponse(ctx context.Context, pa
 
 // UpdateWorkerV2WithBodyWithResponse Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5711,7 +5661,7 @@ func (c *ClientWithResponses) UpdateWorkerV2WithBodyWithResponse(ctx context.Con
 
 // UpdateWorkerV2WithResponse Update a worker (v2)
 //
-// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project administrators for their project's workers, naming the project in the body's projectKey.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -5751,6 +5701,13 @@ func ParseGetWorkerActionsResponse(rsp *http.Response) (*GetWorkerActionsRespons
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest WorkerForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -6388,74 +6345,6 @@ func ParseCheckWorkersLivenessResponse(rsp *http.Response) (*CheckWorkersLivenes
 		HTTPResponse: rsp,
 	}
 
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
-
-	}
-
-	switch {
-	case rsp.StatusCode == 429:
-		var headers CheckWorkersLivenessResponse429Headers
-		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimit = &value
-		}
-		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = value
-		}
-		response.Headers429 = &headers
-	case rsp.StatusCode == 503:
-		var headers CheckWorkersLivenessResponse503Headers
-		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimit = &value
-		}
-		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = value
-		}
-		response.Headers503 = &headers
-	}
-
 	return response, nil
 }
 
@@ -6473,71 +6362,13 @@ func ParseCheckWorkersReadinessResponse(rsp *http.Response) (*CheckWorkersReadin
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON503 = &dest
 
-	}
-
-	switch {
-	case rsp.StatusCode == 429:
-		var headers CheckWorkersReadinessResponse429Headers
-		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimit = &value
-		}
-		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = value
-		}
-		response.Headers429 = &headers
-	case rsp.StatusCode == 503:
-		var headers CheckWorkersReadinessResponse503Headers
-		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimit = &value
-		}
-		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = value
-		}
-		response.Headers503 = &headers
 	}
 
 	return response, nil

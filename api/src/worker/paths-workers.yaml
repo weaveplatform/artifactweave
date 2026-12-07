@@ -958,6 +958,8 @@ paths:
           description: The action names.
         '401':
           $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
       summary: List action names
       tags:
       - workers
@@ -1216,7 +1218,7 @@ paths:
       - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersliveness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/system/readiness:
     get:
       description: Answers when the Workers service can run workers. No authentication.
@@ -1228,12 +1230,19 @@ paths:
               schema:
                 type: string
           description: The service is ready; the body is a short status text.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The service cannot run workers, for example because its store does not answer. The body
+            carries the error envelope, which names no internal detail.
       summary: Workers readiness
       tags:
       - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersreadiness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/test:
     post:
       description: 'Transpiles and runs a script that is not saved, with the given action and input, and returns
@@ -1382,8 +1391,8 @@ paths:
         with projectKey for actions that support projects. A duplicate key is rejected with 400.
       operationId: createWorker
       parameters:
-      - description: Optional query parameter. Project to act for. Required for project administrators, who must
-          also name the same project in the worker.
+      - description: Optional query parameter. Project to act for. When sent it must equal the worker's projectKey,
+          the project a project administrator's rights are checked against.
         in: query
         name: projectKey
         schema:
@@ -1414,7 +1423,8 @@ paths:
       x-cost: expensive
     put:
       description: Changes an existing worker, identified by key in the body; a new script is transpiled before
-        it is saved. Platform administrators only.
+        it is saved. Platform administrators, or project administrators for their project's workers, naming the
+        project in the body's projectKey.
       operationId: updateWorker
       requestBody:
         content:
@@ -1611,8 +1621,9 @@ paths:
         projects. A duplicate key is rejected with 400.
       operationId: createWorkerV2
       parameters:
-      - description: Optional query parameter. Project to act for. Required for project administrators, who must
-          also name the same project in the worker.
+      - description: Optional query parameter. Project to act for. When sent it must equal the worker's projectKey,
+          the project a project administrator's rights are checked against; the pinned client sends it in the body
+          alone.
         in: query
         name: projectKey
         schema:
@@ -1644,7 +1655,8 @@ paths:
     put:
       description: Changes an existing worker, identified by key in the body, from the v2 definition `jf worker
         deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script
-        is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+        is transpiled before it is saved. Answers 204 with no body. Platform administrators, or project
+        administrators for their project's workers, naming the project in the body's projectKey.
       operationId: updateWorkerV2
       requestBody:
         content:

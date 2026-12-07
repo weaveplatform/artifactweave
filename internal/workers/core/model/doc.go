@@ -18,12 +18,16 @@
 //   - For WorkerFilter.Matches, an event's repository key, repository class
 //     and item path.
 //   - For ValidateWorkerSource, a worker's source code and the source limit;
-//     for ValidateWorkerState, its state entries.
+//     for ValidateWorkerState, its state entries; for ValidateCron and
+//     ValidateTimezone, a schedule's cron expression and timezone.
 //
 // # Outputs
 //
-//   - Worker with Blocked, WorkerAction with Before, and WorkerFilter with
-//     Matches.
+//   - Worker with Blocked, WorkerAction with Before, WorkerFilter with
+//     Matches and AnyRepository, Schedule with DefaultTimezone, and
+//     WorkerVersion with the MaxVersion* limits.
+//   - ValidateCron and ValidateTimezone, whose errors match
+//     ErrInvalidWorker.
 //   - WorkerExecution and WorkerTrigger with its Trigger* constants.
 //   - The MaxWorker* limits, ValidateWorkerSource and ValidateWorkerState,
 //     and their sentinel ErrInvalidWorker.
@@ -42,6 +46,12 @@
 //   - A filter's include patterns, when there are any, must match and its
 //     exclude patterns must not: the federation model's PatternFilter rule,
 //     so a change to one changes both.
+//   - WorkerFilter keeps what was sent: Present for artifactFilterCriteria,
+//     nil and empty lists apart, and its any* switches as *bool, so a
+//     worker reads back as it was saved; Matches counts a nil switch as
+//     false.
+//   - A cron expression has the pinned client's five fields (robfig/cron's
+//     standard parser): minute, hour, day of month, month and day of week.
 //
 // # References
 //
@@ -70,8 +80,11 @@
 // Implemented P2: the worker values among the shared domain types (pull
 // request 3). Moved here in P9d, where the filter took its own matcher. P17
 // (RT-01) added Program and the compile errors, and made the source limit
-// count characters and take the configured limit. The rest of the behaviour
-// that uses them arrives with P17.
+// count characters and take the configured limit; API-02 (#2247) added
+// ScriptTarget and made Before cover the ALT_ actions; API-03 (#2249) made
+// the filter tri-state and added the schedule, properties, creator,
+// version and cron and timezone checks. The rest of the behaviour that uses
+// them arrives with P17.
 //
 // # Testing
 //
@@ -81,8 +94,11 @@
 //   - TestUnitValidateWorkerSourceCountsCharacters (100,000 two-byte
 //     characters pass, 100,001 and the empty source fail, the limit is a
 //     parameter) and TestUnitCompileErrors.
+//   - cron_test.go: TestUnitWorkerFilterTriState, TestUnitValidateCron and
+//     TestUnitValidateTimezone.
 //
-// The metadata store's Workers, WorkerState, WorkerSecrets and
-// WorkerExecutions contract subtests store and read these values on its
-// in-memory, SQLite and PostgreSQL stores.
+// The metadata store's Workers, WorkerState, WorkerSecrets,
+// WorkerExecutions, WorkerProperties and WorkerDefinitionRoundTrip contract
+// subtests store and read these values on its in-memory, SQLite and
+// PostgreSQL stores.
 package model

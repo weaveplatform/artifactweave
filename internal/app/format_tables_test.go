@@ -50,6 +50,7 @@ var statusParts = []statusPart{
 	gridStatusPart,
 	pfedStatusPart,
 	accessFedStatusPart,
+	workersStatusPart,
 }
 
 // matrixPart is a format's share of the route × principal matrix.
@@ -78,6 +79,7 @@ var matrixParts = []matrixPart{
 	gridMatrixPart,
 	pfedMatrixPart,
 	accessFedMatrixPart,
+	workersMatrixPart,
 }
 
 // partRoutes is the routes each status part lists under pick.

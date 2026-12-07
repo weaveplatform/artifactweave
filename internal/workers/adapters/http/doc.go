@@ -1,5 +1,6 @@
-// Package workershttp will serve the Workers endpoints, v1 and v2: worker
-// definitions, test, execute and rerun.
+// Package workershttp serves the Workers endpoints, v1 and v2: now the
+// probes, the action catalogue, the scaffold tsconfig, the options document
+// and the worker definitions; later test, execute and rerun.
 //
 // # Role
 //
@@ -8,15 +9,35 @@
 //
 // # Inputs
 //
-// None yet. Planned: requests through the generated strict server in
-// platform/gen/worker, including the v2 endpoints that plan P17 specifies
-// from the jf worker plugin source (target layout, lines 687 and 696).
+// Requests through the generated strict server in platform/gen/worker, with
+// the caller's principal and Decider in the context, and from the module the
+// readiness check, the workers.* limits and the definitions service.
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 687): strict_worker.go, the module's
-// part of that API, composed into the app router as a partial strict server
-// (decision 0044, composition and HTTP).
+// WorkersAPI, the module's part of that API, composed into the app router as
+// a partial strict server (decision 0044, composition and HTTP); its zero
+// value answers 501. ProbeRequest, the two probes, which the router's
+// authentication skips.
+//
+// # Invariants
+//
+//   - The probes read no credentials, so a load balancer needs none and a
+//     store that is down cannot fail authentication first. Readiness
+//     answers 503 without detail while the module cannot serve.
+//   - GET /worker/api/v1/actions is a platform administrator's. v2/actions,
+//     scaffold/tsconfig and options also admit the administrator of the
+//     project projectKey names, and v2/actions then lists only the actions
+//     with supportProjects. Anonymous gets 401 and everyone else 403.
+//   - The tsconfig's target, module and lib are model.ScriptTarget, the
+//     transpiler's target; options' edition.maxCodeChars is
+//     workers.source_limit.
+//   - The seven worker operations answer what the pinned clients read: v1
+//     create 201 and update 200, v2 create 201 and update 204, all without
+//     a body; delete 204; a missing worker 404 in the Access envelope, with
+//     no key field; a refused definition, and a duplicate key, 400. A read
+//     returns secret keys without values, filterCriteria as saved ({} when
+//     none was), and no version. Without definitions they answer 501.
 //
 // # References
 //
@@ -24,16 +45,27 @@
 //     docs/research/architecture-options/5-modular-monolith.md, "Workers
 //     (P17), a roadmap domain end to end", lines 687 and 696, and "Generated
 //     code and API specifications", line 815.
+//   - Spec: api/src/worker/paths-workers.yaml.
 //   - Plan: docs/implementation/plan.md#p17-workers.
 //   - Context map: the workers row, restated in the module root's doc.go;
 //     https://github.com/weaveplatform/artifactweave/issues/958 holds the
 //     map.
-//   - Decision 0026: docs/research/decisions/0026-workers-runtime.md.
+//   - Decision 0026: docs/research/decisions/0026-workers-runtime.md,
+//     "Catalogue and tooling endpoints".
 //   - Decision 0044:
 //     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+//     "Composition and HTTP".
 //
 // # Status
 //
-// Placeholder: implemented by P17.
+// P17: the six operations of API-02 (#2247) and the seven worker operations
+// of API-03 (#2249); test, execute and rerun are EXE-01's.
+//
+// # Testing
+//
+// workers_test.go: the zero value's 501s, the probes, and each operation's
+// answer to a platform administrator, a project administrator, the
+// administrator of another project, a user and anonymous.
+// definitions_test.go: the seven operations' wire shapes and statuses, the
+// v1 and v2 action forms, the projectKey query, and the error mapping.
 package workershttp

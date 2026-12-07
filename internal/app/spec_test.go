@@ -28,6 +28,7 @@ import (
 	workergen "github.com/weaveplatform/artifactweave/internal/platform/gen/worker"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
+	workershttp "github.com/weaveplatform/artifactweave/internal/workers/adapters/http"
 )
 
 // specFiles is every bundled service spec, so a new service is checked
@@ -195,7 +196,7 @@ func generatedMuxes() []generatedMux {
 		}},
 		{"worker.openapi.yaml", func(r chi.Router) {
 			workergen.HandlerWithOptions(
-				workergen.NewStrictHandler(workerService{}, nil),
+				workergen.NewStrictHandler(workerService{WorkersAPI: &workershttp.WorkersAPI{}}, nil),
 				workergen.ChiServerOptions{BaseRouter: r},
 			)
 		}},
