@@ -4,10 +4,36 @@ Workers are TypeScript functions that an administrator saves through the
 Workers API. They run before or after a platform action, on an HTTP call or
 on a schedule (decision
 [0026](../research/decisions/0026-workers-runtime.md)). Workers are being
-built in P17. The Workers API still answers 501, so this guide describes the
-compiler that its create and update operations will call. The operator part
-of this guide (configuration, limits, history and troubleshooting) arrives
-with the rest of P17.
+built in P17. The Workers API serves its probes, the action catalogue and the
+tooling documents below; saving, running and listing workers still answer
+501, so the authoring part of this guide describes the compiler that the
+create and update operations will call. The `workers.*` limits are in the
+[configuration reference](configuration-reference.md#application-configuration-keys);
+the rest of the operator part (history and troubleshooting) arrives with the
+rest of P17.
+
+## Catalogue and tooling
+
+These operations answer now ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247)):
+
+| Operation | Who may call it | Answer |
+|---|---|---|
+| `GET /worker/api/v1/system/liveness` | anyone, no credentials read | `OK` while the process serves requests |
+| `GET /worker/api/v1/system/readiness` | anyone, no credentials read | `OK` while the workers store answers; 503 otherwise |
+| `GET /worker/api/v1/actions` | platform administrators | the 43 action names, sorted |
+| `GET /worker/api/v2/actions` | platform administrators; with `projectKey`, that project's administrators | one entry per action: its application, filter, whether it runs asynchronously, and a sample payload, sample code and TypeScript type definitions for it. A project administrator sees only the actions a project worker may use |
+| `GET /worker/api/v1/scaffold/tsconfig` | as `v2/actions` | the TypeScript settings `jf worker init` writes: ES2022, strict, no output |
+| `GET /worker/api/v1/options` | as `v2/actions` | the settings `jf worker deploy` reads; `edition.maxCodeChars` is `workers.source_limit` |
+
+`jf worker init <ACTION> <name>` scaffolds a worker from these, and
+`jf worker list-event` prints the action names. The sample payloads, sample
+code and type definitions are artifactweave's own. Four older action names,
+`AFTER_SAVE`, `BEFORE_UPLOAD_REQUEST`, `BEFORE_REMOTE_INFO_REQUEST` and
+`AFTER_WORKLOAD_STATE_CHANGE_REQUEST`, are not listed; once saving arrives
+([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)), a worker
+saved with one is bound to `AFTER_CREATE`, `BEFORE_UPLOAD`,
+`BEFORE_REMOTE_INFO` or `AFTER_WORKLOAD_STATE_CHANGE`. Nothing raises `AFTER_WORKLOAD_STATE_CHANGE`
+until P27 or `BEFORE_STATISTICS_REPLICATION` until P37.
 
 ## Authoring workers
 
@@ -61,7 +87,8 @@ A source can be up to 100,000 characters long. The limit counts characters,
 not bytes, so a character such as `é` counts once although it takes two bytes. A `sourceCode`
 sent as `base64:<encoded>` is decoded before it is counted. The limit becomes
 configurable as `workers.source_limit`
-([planned settings](configuration-reference.md#planned-application-settings)).
+([configuration reference](configuration-reference.md#application-configuration-keys)), and
+`GET /worker/api/v1/options` reports it as `edition.maxCodeChars`.
 
 The source is compiled when the worker is saved, never at its first
 execution. A source that does not compile is refused, and the worker is not

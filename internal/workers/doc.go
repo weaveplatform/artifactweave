@@ -1,26 +1,33 @@
-// Package workers will be the workers module: the sandbox runtime, the worker
+// Package workers is the workers module: the sandbox runtime, the worker
 // catalogue, executions and hook bindings.
 //
 // # Role
 //
 // workers module, module root. Only app imports a module root; other modules
-// reach workers through workers/api (decision 0044, dependency rules). Its
-// storage skeleton (the module's ports, models and store adapters) sits in
-// subpackages ahead of its phase; skeleton modules get no constructor until
-// then (decision 0044, composition and HTTP).
+// reach workers through workers/api (decision 0044, dependency rules).
 //
 // # Inputs
 //
-// None yet. Planned: the Deps that app passes to New, among them the
-// artifacts/api Items, the access/api Authorizer and the event bus (target
-// layout, line 672).
+// Deps, which app passes to New: the module's Store (the worker definitions,
+// state, secrets and executions), the access module's Authorizer, the
+// workers.* limits (config.WorkerLimits; the defaults when zero) and a
+// logger. New refuses only a nil store and does no I/O. Planned: the
+// artifacts/api Items and the event bus (target layout, line 672).
 //
 // # Outputs
 //
-// None yet. Planned: module.go with New(Deps), and the module's gates, which
-// app registers on artifacts and access (target layout, lines 713-714 and
-// 801-802). The module's layers are its subpackages: api, core, adapters/http
-// and adapters/sandbox.
+//   - API: the module's workersapi.API, which declares nothing yet.
+//   - HTTP: the partial strict server app composes into its router
+//     (workershttp.WorkersAPI): the probes, the action catalogue, the
+//     scaffold tsconfig and the options document.
+//   - Ready: whether the module can serve, which the readiness probe
+//     answers.
+//   - Limits: the limits the module runs workers with.
+//
+// Planned: the module's gates, which app registers on artifacts and access
+// (target layout, lines 713-714 and 801-802). The module's layers are its
+// subpackages: api, core/catalogue, core/model, core/port, adapters/http,
+// adapters/sandbox and the store adapters.
 //
 // # References
 //
@@ -40,5 +47,8 @@
 //
 // # Status
 //
-// Placeholder: implemented by P17.
+// P17: the module is assembled and serves the probes, the action catalogue,
+// the scaffold tsconfig and the options document (API-02, #2247); the
+// transpiler is RT-01's (#2246). Worker administration, execution and the
+// hooks arrive with the later P17 tickets.
 package workers

@@ -88,6 +88,13 @@ func testWorkers(t *testing.T, s port.Store) {
 		[]string{"Tagger", "audit"},
 		keys(port.WorkerFilter{EnabledOnly: true}),
 	)
+	storekit.Same(t, "List(limit)", []string{"Tagger"}, keys(port.WorkerFilter{Limit: 1}))
+	storekit.Same(
+		t,
+		"List(action, limit)",
+		[]string{"Tagger", "audit"},
+		keys(port.WorkerFilter{Action: "AFTER_CREATE", Limit: 5}),
+	)
 
 	storekit.Must(t, ws.Delete(ctx, "audit"))
 	_, err = ws.Get(ctx, "audit")

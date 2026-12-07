@@ -28,6 +28,8 @@ paths:
           description: The action names.
         '401':
           $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -284,16 +286,12 @@ paths:
               schema:
                 type: string
           description: The service is alive; the body is a short status text.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '503':
-          $ref: '#/components/responses/ServiceUnavailable'
       summary: Workers liveness
       tags:
         - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersliveness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/system/readiness:
     get:
       description: Answers when the Workers service can run workers. No authentication.
@@ -305,16 +303,18 @@ paths:
               schema:
                 type: string
           description: The service is ready; the body is a short status text.
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
         '503':
-          $ref: '#/components/responses/ServiceUnavailable'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The service cannot run workers, for example because its store does not answer. The body carries the error envelope, which names no internal detail.
       summary: Workers readiness
       tags:
         - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersreadiness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/test:
     post:
       description: 'Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.'

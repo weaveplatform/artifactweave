@@ -104,6 +104,8 @@ import (
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/retention"
 	retentionhttp "github.com/weaveplatform/artifactweave/internal/retention/adapters/http"
+	"github.com/weaveplatform/artifactweave/internal/workers"
+	workershttp "github.com/weaveplatform/artifactweave/internal/workers/adapters/http"
 )
 
 // RouterStore is the metadata store NewRouter hands to the handlers,
@@ -250,6 +252,10 @@ type RouterConfig struct {
 	// release bundle operations. Nil, as in a router built for routing
 	// alone, leaves every one of them answering 501.
 	Releases *releases.Module
+	// Workers serves the Workers probes, action catalogue, scaffold
+	// tsconfig and options. Nil, as in a router built for routing alone,
+	// leaves every Workers operation answering 501.
+	Workers *workers.Module
 	// ReleaseBundles reads the release bundle versions the AQL releases and
 	// release_artifacts domains answer over: the artifacts module's
 	// Deps.Releases. Nil reads them through Releases when it is set, and
@@ -1088,7 +1094,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		workergen.HandlerWithOptions(
-			workergen.NewStrictHandlerWithOptions(workerService{}, keyed.worker(), workerOpts),
+			workergen.NewStrictHandlerWithOptions(workerService{WorkersAPI: workersAPI(cfg)}, keyed.worker(), workerOpts),
 			workergen.ChiServerOptions{
 				BaseURL:          "/worker",
 				BaseRouter:       g,
@@ -1171,8 +1177,10 @@ func redactLoggedPath(path string) string {
 // them: the multipart calls verify themselves, npm's login and logout are
 // skipped before the skips the caller adds, the registry decides where a
 // registry token is good and which paths challenge anonymous requests,
-// npm's configuration operations keep their credential, and Access's and
-// the system's public routes answer anyone.
+// npm's configuration operations keep their credential, Access's, the
+// system's and Distribution's token public routes answer anyone, and the
+// Workers probes skip authentication as Access's probes, mounted outside
+// it, do.
 func newAuthnOptions(
 	a *authn.Authenticator,
 	st accesshttp.Store,
@@ -1187,7 +1195,7 @@ func newAuthnOptions(
 		Store:              st,
 		Authorizer:         authorizer,
 		SelfAuthenticated:  artifactshttp.SelfAuthenticated(),
-		Skip:               append([]func(*http.Request) bool{npmhttp.NPMUserRequest}, skip...),
+		Skip:               append([]func(*http.Request) bool{npmhttp.NPMUserRequest, workershttp.ProbeRequest}, skip...),
 		RegistryPath:       dockerhttp.IsRegistryPath,
 		ChallengeAnonymous: dockerhttp.ChallengesAnonymous,
 		CredentialKeepers: []func(context.Context, *http.Request, kernel.Principal) context.Context{
@@ -1705,10 +1713,31 @@ type distributionService struct {
 	distributionStubs
 }
 
+// workersAPI returns the workers module's partial, or, without the module,
+// an empty one whose operations answer 501.
+func workersAPI(cfg RouterConfig) *workershttp.WorkersAPI {
+	if cfg.Workers == nil {
+		return &workershttp.WorkersAPI{}
+	}
+	return cfg.Workers.HTTP()
+}
+
+// workerStubs keeps the generated 501 for the Workers operations the
+// workers module does not serve yet; its extra depth lets WorkersAPI's
+// handlers win promotion.
+type workerStubs struct {
+	workergen.UnimplementedStrict
+}
+
+// workerService is /worker: the workers module's operations over the stubs.
+type workerService struct {
+	*workershttp.WorkersAPI
+	workerStubs
+}
+
 // The services brought into scope in P1b (research 16) start with every
 // operation stubbed; their phases replace the stubs.
 type (
-	workerService struct{ workergen.UnimplementedStrict }
 	// peerService is the peer API's server (decision 0021); its P13
 	// tickets replace the stubs. pair serves /pair (PEER-02); streams the
 	// stream events and blobs (PEER-04) and snapshots (PEER-05); repos
@@ -1988,7 +2017,7 @@ var (
 	_ accessgen.StrictServerInterface       = accessServer{}
 	_ eventgen.StrictServerInterface        = eventService{}
 	_ distributiongen.StrictServerInterface = distributionService{}
-	_ workergen.StrictServerInterface       = workerService{}
+	_ workergen.StrictServerInterface       = workerService{WorkersAPI: &workershttp.WorkersAPI{}}
 	_ pfedgen.StrictServerInterface         = pfedService{}
 	_ gridgen.StrictServerInterface         = gridService{}
 	_ peergen.StrictServerInterface         = peerService{}

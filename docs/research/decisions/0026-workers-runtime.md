@@ -8,6 +8,13 @@ Implementation status (2026-10-21): **planned P17**. The decision below describe
 intended behavior; generated API stubs and storage models do not implement it.
 On 2026-12-06 RT-01 implemented the compiler that Compilation describes
 (`internal/workers/adapters/sandbox`); the API does not call it yet.
+On 2026-12-07 API-02 ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247))
+assembled the workers module, served the probes, the catalogue, `scaffold/tsconfig` and
+the options document, and accepted the `workers.*` limits. It amended the call depth
+below from 100 to 5: 7.x documents `maxCallDepth` as "maximum call depth allowed for a
+single worker" with default 5
+([Workers YAML](https://docs.jfrog.com/installation/docs/worker-yaml-configuration.md)),
+so the 100 was not JFrog's default.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -79,7 +86,7 @@ in the application configuration.
 | CPU time per execution | 1 s | Process CPU time of the helper (`getrusage` on Unix, `GetProcessTimes` on Windows), sampled by the same watchdog; exact because the helper runs nothing else |
 | Wall-clock call time | 5 s per call | goja `Interrupt` from a timer; `context.getRemainingExecutionTime()` reports what is left |
 | Execution time | 20 s overall | the ceiling for a whole execution including awaited platform calls |
-| Call stack depth | 100 | goja `SetMaxCallStackSize` |
+| Call depth | 5 | worker executions nested in one chain, a worker that runs another counting one level; a deeper one is not run. The default is 7.x's `maxCallDepth`; applying it to nested executions is **[I]** ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)). It does not bound the JavaScript call stack, which the runtime bounds itself |
 | Payload in and out | 100 KiB | checked before the payload is sent to the helper and on the result |
 | Source size | 100,000 characters | checked at save time |
 | Helpers | `min(4, GOMAXPROCS)` | executions queue for a free helper; a queue wait over 30 s (JFrog's `maxWaitingInQueueMillis` default) fails the execution |
@@ -116,7 +123,8 @@ created, so a worker that does not match costs nothing.
 
 **Catalogue and tooling endpoints.** `/worker/api/v1/actions` and `/v2/actions` list the
 actions artifactweave supports with its own sample payloads, sample code and TypeScript
-type definitions; `scaffold/tsconfig` returns a configuration targeting ES2022. `test`
+type definitions; `scaffold/tsconfig` returns a configuration targeting ES2022, the level
+the transpiler compiles to (`model.ScriptTarget`; a test holds the two equal). `test`
 runs unsaved code against a supplied payload without side effects through
 `platformHttp` (writes are refused); `rerun` replays a recorded execution's payload.
 Execution history keeps the payload, result, logs, duration and status per execution,

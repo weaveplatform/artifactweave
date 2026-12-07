@@ -958,6 +958,8 @@ paths:
           description: The action names.
         '401':
           $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
       summary: List action names
       tags:
       - workers
@@ -1216,7 +1218,7 @@ paths:
       - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersliveness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/system/readiness:
     get:
       description: Answers when the Workers service can run workers. No authentication.
@@ -1228,12 +1230,19 @@ paths:
               schema:
                 type: string
           description: The service is ready; the body is a short status text.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The service cannot run workers, for example because its store does not answer. The body
+            carries the error envelope, which names no internal detail.
       summary: Workers readiness
       tags:
       - system
       x-oracle-source: https://docs.jfrog.com/administration/reference/checkworkersreadiness.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: exempt
   /api/v1/test:
     post:
       description: 'Transpiles and runs a script that is not saved, with the given action and input, and returns

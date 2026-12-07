@@ -1,0 +1,12 @@
+These 16 files are the action metadata documents JFrog's worker CLI captured
+from a live Workers service. They are copied unchanged from
+
+  github.com/jfrog/jfrog-cli-platform-services
+  version v1.10.1-0.20261030162302-b4948e3a2cb1 (commit b4948e3a2cb1, the
+  client jf 2.131.0 builds in as `jf worker`)
+  path commands/common/testdata/actions/*.json
+
+under that project's Apache License 2.0. Only catalogue_test.go reads them:
+to hold the catalogue's action facts to the captured ones, and to prove that
+no sample payload, sample code or type definition the catalogue serves is
+JFrog's text. Nothing outside the test reads or serves them.

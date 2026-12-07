@@ -13,6 +13,10 @@ type WorkerFilter struct {
 	Action      model.WorkerAction
 	ProjectKey  string
 	EnabledOnly bool
+	// Limit caps how many workers List returns, the first by key; zero
+	// returns them all. The readiness probe lists one, so that asking
+	// whether the store answers never reads every worker.
+	Limit int
 }
 
 // WorkerStore persists Workers (decision 0026) with their key-value state,
