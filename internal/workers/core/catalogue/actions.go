@@ -288,7 +288,11 @@ func (e entry) action() Action {
 		response.alias = "unknown"
 	}
 	if e.extras != nil {
-		response.fields = append(response.fields, e.extras(a)...)
+		extras := e.extras(a)
+		response.fields = append(response.fields, extras...)
+		for _, f := range extras {
+			a.Extras = append(a.Extras, f.name)
+		}
 	}
 	a.TypesDefinitions = typesDefinitions(request, response, status)
 	a.SamplePayload = samplePayload(request)

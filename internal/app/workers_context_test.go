@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,13 +22,15 @@ import (
 )
 
 // helperEnv makes this test binary a worker-host helper when the pool
-// starts it: the pool empties a helper's environment of everything else,
-// and app's own pool would start the binary with "worker-host", which a
-// test binary does not understand.
+// starts it: the pool empties a helper's environment of everything else.
+// App's own pool starts the binary with the "worker-host" argument
+// instead, since a test that saves an enabled worker activates it
+// (EXE-01); without the check below the binary would run every test again
+// in each helper it starts.
 const helperEnv = "ARTIFACTWEAVE_TEST_WORKER_HOST"
 
 func TestMain(m *testing.M) {
-	if os.Getenv(helperEnv) == "1" {
+	if os.Getenv(helperEnv) == "1" || slices.Contains(os.Args[1:], "worker-host") {
 		os.Exit(host.Main(context.Background(), os.Stdin, os.Stdout))
 	}
 	os.Exit(m.Run())

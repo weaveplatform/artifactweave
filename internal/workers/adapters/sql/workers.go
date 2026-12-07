@@ -29,6 +29,7 @@ var workerCols = []string{
 	"key", "action", "enabled", "debug", "shared", "project_key", "description", "source",
 	"program_hash", "failures", "blocked_until", "created_at", "updated_at", "filter_doc",
 	"created_by", "version_number", "version_commit_sha", "version_description",
+	"failure_window_start", "backoff_level", "backoff_reset_at",
 }
 
 // filterDoc is filter_doc: filterCriteria as it was sent. The lists carry
@@ -105,6 +106,9 @@ func workerRow(w model.Worker) []any {
 		version.Number,
 		version.CommitSha,
 		version.Description,
+		dialect.Micros(w.FailureWindowStart),
+		w.BackoffLevel,
+		dialect.Micros(w.BackoffResetAt),
 	}
 }
 
@@ -113,6 +117,7 @@ func scanWorker(r dialect.EntRow) (model.Worker, error) {
 		w                         model.Worker
 		action                    string
 		blocked, created, updated sql.NullInt64
+		window, resetAt           sql.NullInt64
 		filter                    sql.NullString
 		version                   model.WorkerVersion
 	)
@@ -135,6 +140,9 @@ func scanWorker(r dialect.EntRow) (model.Worker, error) {
 		&version.Number,
 		&version.CommitSha,
 		&version.Description,
+		&window,
+		&w.BackoffLevel,
+		&resetAt,
 	); err != nil {
 		return w, err //nolint:wrapcheck // wrapped by the caller
 	}
@@ -146,6 +154,7 @@ func scanWorker(r dialect.EntRow) (model.Worker, error) {
 	), dialect.FromMicros(
 		updated,
 	)
+	w.FailureWindowStart, w.BackoffResetAt = dialect.FromMicros(window), dialect.FromMicros(resetAt)
 	// The columns cannot tell an empty version from none, and a version is
 	// only worth reporting when it says something.
 	if version != (model.WorkerVersion{}) {
@@ -282,6 +291,54 @@ func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Wor
 			})
 	})
 	return out, err
+}
+
+// backoffSet assigns the columns RecordFailure and ClearFailures write;
+// backoffArgs gives its values and the key.
+const backoffSet = "failures = ?, failure_window_start = ?, blocked_until = ?, backoff_level = ?, backoff_reset_at = ?"
+
+func backoffArgs(v model.Worker) []any {
+	return []any{
+		v.Failures, dialect.Micros(v.FailureWindowStart), dialect.Micros(v.BlockedUntil),
+		v.BackoffLevel, dialect.Micros(v.BackoffResetAt), v.Key,
+	}
+}
+
+// changeBackoff reads the worker under its row lock, lets change update its
+// back-off and writes that back, in one transaction.
+func (w workerStore) changeBackoff(ctx context.Context, key string, change func(*model.Worker)) (model.Worker, error) {
+	var out model.Worker
+	err := w.s.Tx(ctx, func(ctx context.Context) error {
+		var err error
+		out, err = scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
+			"SELECT "+strings.Join(workerCols, ", ")+" FROM workers WHERE key = ?"+w.s.LockClause(ctx)), key))
+		if err != nil {
+			return w.s.Wrap("lock worker "+key, err)
+		}
+		change(&out)
+		if err := w.s.ExecOne(ctx, "save worker back-off "+key,
+			"UPDATE workers SET "+backoffSet+" WHERE key = ?", backoffArgs(out)...); err != nil {
+			return err
+		}
+		props, err := w.properties(ctx, key)
+		if len(props) > 0 {
+			out.Properties = props
+		}
+		return err
+	})
+	if err != nil {
+		return model.Worker{}, err
+	}
+	return out, nil
+}
+
+func (w workerStore) RecordFailure(ctx context.Context, key string, now time.Time) (model.Worker, error) {
+	return w.changeBackoff(ctx, key, func(v *model.Worker) { v.Fail(now.UTC().Truncate(time.Microsecond)) })
+}
+
+func (w workerStore) ClearFailures(ctx context.Context, key string) error {
+	_, err := w.changeBackoff(ctx, key, (*model.Worker).ClearFailures)
+	return err
 }
 
 // properties reads a worker's property rows.
@@ -462,7 +519,8 @@ func (w workerStore) DeleteSecret(ctx context.Context, worker, name string) erro
 
 var workerExecutionCols = []string{
 	"id", "worker_key", "action", "trigger_kind", "status", "started_at", "duration_ms",
-	"payload", "result", "logs", "error",
+	"payload", "result", "logs", "error", "trace_id", "triggered_by", "test_run",
+	"executed_version", "project_key", "ended_at", "error_code", "truncated",
 }
 
 func scanWorkerExecution(r dialect.EntRow) (model.WorkerExecution, error) {
@@ -470,13 +528,16 @@ func scanWorkerExecution(r dialect.EntRow) (model.WorkerExecution, error) {
 		e                model.WorkerExecution
 		action, trigger  string
 		started, elapsed int64
+		ended            sql.NullInt64
 	)
 	if err := r.Scan(&e.ID, &e.WorkerKey, &action, &trigger, &e.Status, &started, &elapsed,
-		&e.Payload, &e.Result, &e.Logs, &e.Error); err != nil {
+		&e.Payload, &e.Result, &e.Logs, &e.Error, &e.TraceID, &e.TriggeredBy, &e.TestRun,
+		&e.ExecutedVersion, &e.ProjectKey, &ended, &e.ErrorCode, &e.Truncated); err != nil {
 		return e, err //nolint:wrapcheck // wrapped by the caller
 	}
 	e.Action, e.Trigger = model.WorkerAction(action), model.WorkerTrigger(trigger)
 	e.Started, e.Duration = time.UnixMicro(started).UTC(), dialect.FromMillis(elapsed)
+	e.Ended = dialect.FromMicros(ended)
 	return e, nil
 }
 
@@ -502,6 +563,14 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 			dialect.EntBytes(e.Result),
 			dialect.EntBytes(e.Logs),
 			e.Error,
+			e.TraceID,
+			e.TriggeredBy,
+			e.TestRun,
+			e.ExecutedVersion,
+			e.ProjectKey,
+			dialect.Micros(e.Ended),
+			e.ErrorCode,
+			e.Truncated,
 		)
 		return err
 	})
@@ -509,18 +578,24 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 
 func (w workerStore) Execution(ctx context.Context, id string) (model.WorkerExecution, error) {
 	out, err := scanWorkerExecution(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
-		"SELECT "+strings.Join(
-			workerExecutionCols,
-			", ",
-		)+" FROM worker_executions WHERE id = ?",
-	), id))
+		"SELECT "+strings.Join(workerExecutionCols, ", ")+" FROM worker_executions WHERE id = ?"), id))
 	return out, w.s.Wrap("get worker execution "+id, err)
 }
 
+func (w workerStore) ExecutionByTrace(ctx context.Context, traceID string) (model.WorkerExecution, error) {
+	// A row that predates trace ids has '', which no lookup may find.
+	if traceID == "" {
+		return model.WorkerExecution{}, fmt.Errorf("worker execution trace %q: %w", traceID, kernel.ErrNotFound)
+	}
+	out, err := scanWorkerExecution(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
+		"SELECT "+strings.Join(workerExecutionCols, ", ")+" FROM worker_executions WHERE trace_id = ?"), traceID))
+	return out, w.s.Wrap("get worker execution by trace "+traceID, err)
+}
+
 func (w workerStore) Executions(
-	ctx context.Context, worker string, p kernel.Page,
+	ctx context.Context, q port.ExecutionQuery,
 ) ([]model.WorkerExecution, string, error) {
-	p, err := p.Normalize()
+	p, err := q.Page.Normalize()
 	if err != nil {
 		return nil, "", err //nolint:wrapcheck // already a store sentinel
 	}
@@ -529,9 +604,25 @@ func (w workerStore) Executions(
 	if err != nil {
 		return nil, "", err
 	}
-	if worker != "" {
+	if q.Worker != "" {
 		cond += " AND worker_key = ?"
-		args = append(args, worker)
+		args = append(args, q.Worker)
+	}
+	if q.ProjectKey != "" {
+		cond += " AND project_key = ?"
+		args = append(args, q.ProjectKey)
+	}
+	if !q.IncludeTests {
+		cond += " AND test_run = ?"
+		args = append(args, false)
+	}
+	if !q.From.IsZero() {
+		cond += " AND started_at >= ?"
+		args = append(args, q.From.UnixMicro())
+	}
+	if !q.To.IsZero() {
+		cond += " AND started_at <= ?"
+		args = append(args, q.To.UnixMicro())
 	}
 	var out []model.WorkerExecution
 	err = w.s.Rows(ctx, "list worker executions",
@@ -552,7 +643,18 @@ func (w workerStore) Executions(
 	return page, next, nil
 }
 
-func (w workerStore) PruneExecutions(ctx context.Context, before time.Time) (int64, error) {
+func (w workerStore) PruneExecutions(ctx context.Context, before time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		return w.s.Exec(ctx, "prune worker executions",
+			"DELETE FROM worker_executions WHERE started_at < ?", before.UnixMicro())
+	}
 	return w.s.Exec(ctx, "prune worker executions",
-		"DELETE FROM worker_executions WHERE started_at < ?", before.UnixMicro())
+		"DELETE FROM worker_executions WHERE id IN (SELECT id FROM worker_executions"+
+			" WHERE started_at < ? ORDER BY started_at, id LIMIT ?)", before.UnixMicro(), limit)
+}
+
+func (w workerStore) TrimExecutions(ctx context.Context, worker string, keep int) (int64, error) {
+	return w.s.Exec(ctx, "trim worker executions",
+		"DELETE FROM worker_executions WHERE worker_key = ? AND id NOT IN (SELECT id FROM worker_executions"+
+			" WHERE worker_key = ? ORDER BY started_at DESC, id DESC LIMIT ?)", worker, worker, max(keep, 0))
 }

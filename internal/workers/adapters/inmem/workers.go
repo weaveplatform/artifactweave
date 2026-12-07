@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
@@ -143,6 +142,32 @@ func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Wor
 	return out, err
 }
 
+// changeBackoff lets change update the worker's back-off in one
+// transaction, which memtx serialises, and returns the worker as saved.
+func (w workerStore) changeBackoff(ctx context.Context, key string, change func(*model.Worker)) (model.Worker, error) {
+	var out model.Worker
+	err := w.s.Do(ctx, func() error {
+		v, ok := w.workers().Get(key)
+		if !ok {
+			return memtx.NotFound("worker", key)
+		}
+		change(&v)
+		w.workers().Put(key, v)
+		out = w.read(v)
+		return nil
+	})
+	return out, err
+}
+
+func (w workerStore) RecordFailure(ctx context.Context, key string, now time.Time) (model.Worker, error) {
+	return w.changeBackoff(ctx, key, func(v *model.Worker) { v.Fail(now.UTC().Truncate(time.Microsecond)) })
+}
+
+func (w workerStore) ClearFailures(ctx context.Context, key string) error {
+	_, err := w.changeBackoff(ctx, key, (*model.Worker).ClearFailures)
+	return err
+}
+
 func (w workerStore) PutProperty(ctx context.Context, worker, key, value string) error {
 	return w.s.Do(ctx, func() error {
 		if err := w.exists(worker); err != nil {
@@ -250,12 +275,25 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 		if w.executions().Has(e.ID) {
 			return memtx.Conflict("worker execution", e.ID)
 		}
+		if e.TraceID != "" && w.byTrace(e.TraceID) != nil {
+			return memtx.Conflict("worker execution trace", e.TraceID)
+		}
 		if err := w.exists(e.WorkerKey); err != nil {
 			return err
 		}
 		w.executions().Put(e.ID, e)
 		return nil
 	})
+}
+
+// byTrace returns the execution with traceID, nil when none has it.
+func (w workerStore) byTrace(traceID string) *model.WorkerExecution {
+	for _, v := range w.executions().Rows {
+		if v.TraceID == traceID {
+			return &v
+		}
+	}
+	return nil
 }
 
 func (w workerStore) Execution(ctx context.Context, id string) (model.WorkerExecution, error) {
@@ -270,20 +308,42 @@ func (w workerStore) Execution(ctx context.Context, id string) (model.WorkerExec
 	return out, err
 }
 
+func (w workerStore) ExecutionByTrace(ctx context.Context, traceID string) (model.WorkerExecution, error) {
+	var out model.WorkerExecution
+	err := w.s.Do(ctx, func() error {
+		v := w.byTrace(traceID)
+		if traceID == "" || v == nil {
+			return memtx.NotFound("worker execution trace", traceID)
+		}
+		out = *v
+		return nil
+	})
+	return out, err
+}
+
+// newestFirst orders executions as every listing does: by Started, then
+// ID, both descending.
+func newestFirst(x, y model.WorkerExecution) int {
+	return cmp.Or(y.Started.Compare(x.Started), strings.Compare(y.ID, x.ID))
+}
+
 func (w workerStore) Executions(
-	ctx context.Context, worker string, p kernel.Page,
+	ctx context.Context, q port.ExecutionQuery,
 ) ([]model.WorkerExecution, string, error) {
 	var (
 		out  []model.WorkerExecution
 		next string
 	)
+	from, to := q.From.Truncate(time.Microsecond), q.To.Truncate(time.Microsecond)
 	err := w.s.Do(ctx, func() error {
 		var err error
 		out, next, err = w.executions().Page(func(_ string, v model.WorkerExecution) bool {
-			return worker == "" || v.WorkerKey == worker
-		}, func(x, y model.WorkerExecution) int {
-			return cmp.Or(y.Started.Compare(x.Started), strings.Compare(y.ID, x.ID))
-		}, p, true, func(v model.WorkerExecution) []any {
+			return (q.Worker == "" || v.WorkerKey == q.Worker) &&
+				(q.ProjectKey == "" || v.ProjectKey == q.ProjectKey) &&
+				(q.IncludeTests || !v.TestRun) &&
+				(q.From.IsZero() || !v.Started.Before(from)) &&
+				(q.To.IsZero() || !v.Started.After(to))
+		}, newestFirst, q.Page, true, func(v model.WorkerExecution) []any {
 			return []any{v.Started.UnixMicro(), v.ID}
 		})
 		return err //nolint:wrapcheck // Page's error wraps kernel.ErrInvalidCursor
@@ -291,12 +351,35 @@ func (w workerStore) Executions(
 	return out, next, err
 }
 
-func (w workerStore) PruneExecutions(ctx context.Context, before time.Time) (int64, error) {
+func (w workerStore) PruneExecutions(ctx context.Context, before time.Time, limit int) (int64, error) {
 	before = before.Truncate(time.Microsecond)
 	var n int64
 	err := w.s.Do(ctx, func() error {
-		n = w.executions().
-			DeleteWhere(func(_ string, v model.WorkerExecution) bool { return v.Started.Before(before) })
+		old := w.executions().All(func(_ string, v model.WorkerExecution) bool {
+			return v.Started.Before(before)
+		}, func(x, y model.WorkerExecution) int { return newestFirst(y, x) })
+		if limit > 0 && len(old) > limit {
+			old = old[:limit]
+		}
+		for _, v := range old {
+			w.executions().Del(v.ID)
+		}
+		n = int64(len(old))
+		return nil
+	})
+	return n, err
+}
+
+func (w workerStore) TrimExecutions(ctx context.Context, worker string, keep int) (int64, error) {
+	var n int64
+	err := w.s.Do(ctx, func() error {
+		mine := w.executions().All(func(_ string, v model.WorkerExecution) bool {
+			return v.WorkerKey == worker
+		}, newestFirst)
+		for _, v := range mine[min(max(keep, 0), len(mine)):] {
+			w.executions().Del(v.ID)
+			n++
+		}
 		return nil
 	})
 	return n, err

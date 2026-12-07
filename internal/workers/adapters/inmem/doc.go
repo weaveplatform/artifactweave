@@ -51,8 +51,8 @@
 //
 // Implemented P2: the worker store, as the metadata store's (pull request
 // 3). Moved here in P9d, which added Store and New; P17 API-03 (#2249) added
-// the properties. The runtime that calls it
-// arrives with P17.
+// the properties; EXE-01 (#2253) added the execution queries, the batched
+// prune and trim, and the back-off.
 //
 // # Testing
 //

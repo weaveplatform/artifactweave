@@ -64,5 +64,8 @@
 // workers, compiled on save, is API-03's (#2249); the worker-host pool that
 // Deps.Sandbox carries and Ready checks is RT-03's (#2250); the context
 // object's services and the late-bound platform handler are RT-04's (#2251).
-// Execution and the hooks arrive with the later P17 tickets.
+// EXE-01 (#2253) added the engine (Engine), the sandbox's activation from
+// the enabled workers (Activate and the definitions observer) and the
+// history prune on the work queue (RegisterWork). The hooks and the run
+// endpoints arrive with the later P17 tickets.
 package workers

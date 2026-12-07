@@ -27,9 +27,10 @@
 //   - binding.go: which workers run for which repositories and filters.
 //   - gate.go and subscribe.go: BEFORE_* workers run synchronously, AFTER_*
 //     workers from events.
-//   - execute.go, history.go and limits.go: one execution with its payload,
-//     limits and result mapping; execution history and rerun; the default
-//     limits of decision 0026.
+//   - One execution with its payload, limits and result mapping, the
+//     execution record and its retention: implemented as core/execute and
+//     core/history (EXE-01, #2253); rerun arrives with the API that serves
+//     it. The default limits of decision 0026 are workers/api.Limits.
 //
 // # References
 //

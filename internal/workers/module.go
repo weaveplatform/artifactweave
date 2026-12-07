@@ -9,9 +9,12 @@ import (
 	"reflect"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	workershttp "github.com/weaveplatform/artifactweave/internal/workers/adapters/http"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/execute"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/history"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
 )
@@ -59,6 +62,7 @@ type Deps struct {
 var (
 	errNoStore    = errors.New("workers: Deps.Store is required")
 	errNoCompiler = errors.New("workers: Deps.Compiler is required")
+	errNoQueue    = errors.New("no work queue")
 )
 
 // Module owns workers: their catalogue, definitions and executions.
@@ -67,6 +71,9 @@ type Module struct {
 	deps        Deps
 	definitions *definitions.Service
 	contexts    *runctx.Runtime
+	// engine and activation exist only with a Sandbox.
+	engine     *execute.Engine
+	activation *execute.Activation
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -91,8 +98,63 @@ func New(d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("workers: %w", err)
 	}
-	return &Module{deps: d, definitions: defs, contexts: contexts}, nil
+	m := &Module{deps: d, definitions: defs, contexts: contexts}
+	if d.Sandbox != nil {
+		m.engine = execute.New(execute.Deps{
+			Store: d.Store, Compiler: d.Compiler, Sandbox: d.Sandbox, BaseURL: d.BaseURL, Limits: d.Limits,
+			Log: d.Log, Services: func(e runctx.Execution) execute.Session { return contexts.Services(e) },
+		})
+		m.activation = &execute.Activation{Store: d.Store, Sandbox: d.Sandbox, Log: d.Log}
+		defs.Observe(m.activation.Observe)
+	}
+	return m, nil
 }
+
+// Engine returns the execution engine every trigger runs workers through
+// (EXE-01); nil without a Sandbox.
+func (m *Module) Engine() *execute.Engine { return m.engine }
+
+// Activate starts the sandbox's helpers when an enabled worker exists, and
+// leaves them stopped otherwise; later saves and deletes keep that true.
+// internal/app calls it once at start-up, after the store opens.
+func (m *Module) Activate(ctx context.Context) error {
+	if m.activation == nil {
+		return nil
+	}
+	if err := m.activation.Sync(ctx); err != nil {
+		return fmt.Errorf("workers: %w", err)
+	}
+	return nil
+}
+
+// RegisterWork registers the periodic history prune (history.PruneKind,
+// every history.PruneInterval) and queues its item, before the application
+// starts the queue. Each run queues the next, so the prune repeats.
+func (m *Module) RegisterWork(ctx context.Context, queue *work.Queue) error {
+	if queue == nil {
+		return fmt.Errorf("workers: the history prune needs a work queue: %w", errNoQueue)
+	}
+	l := m.deps.Limits
+	pruner := &history.Pruner{Store: m.deps.Store, MaxAge: l.HistoryMaxAge, MaxEntries: l.HistoryMaxEntries}
+	enqueue := func(ctx context.Context) error {
+		if err := queue.Enqueue(ctx, history.PruneKind, pruneItem, nil); err != nil {
+			return fmt.Errorf("queue the workers history prune: %w", err)
+		}
+		return nil
+	}
+	if err := queue.HandleEvery(history.PruneKind, history.PruneInterval, func(ctx context.Context, _ work.WorkItem) error {
+		if _, err := pruner.Prune(ctx); err != nil {
+			return err //nolint:wrapcheck // Prune names its own error
+		}
+		return enqueue(ctx)
+	}); err != nil {
+		return fmt.Errorf("workers: register the history prune: %w", err)
+	}
+	return enqueue(ctx)
+}
+
+// pruneItem is the key of the one history prune item.
+const pruneItem = "prune"
 
 // SetPlatformHandler binds the router a worker's platformHttp calls
 // in-process. app builds the router after the modules, so it binds it

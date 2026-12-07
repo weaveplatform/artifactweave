@@ -63,6 +63,22 @@ func (m modules) closeSandbox(ctx context.Context) error {
 	return nil
 }
 
+// startWorkers registers the workers history prune as periodic work and
+// tells the worker-host pool whether an enabled worker is stored: the
+// helpers start now only then, and from then on follow the saves and
+// deletes.
+func (m modules) startWorkers(ctx context.Context) func(*work.Queue) error {
+	return func(q *work.Queue) error {
+		if err := m.workers.RegisterWork(ctx, q); err != nil {
+			return fmt.Errorf("workers: %w", err)
+		}
+		if err := m.workers.Activate(ctx); err != nil {
+			return fmt.Errorf("workers: %w", err)
+		}
+		return nil
+	}
+}
+
 // poolOptions maps the workers.* limits onto the worker-host pool's
 // options.
 func poolOptions(l workersapi.Limits, log *slog.Logger) sandbox.PoolOptions {

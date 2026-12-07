@@ -202,17 +202,29 @@ func validKey(key string) error {
 	return nil
 }
 
+// PlainSource returns a sourceCode as the compiler takes it: decoded when
+// it was sent as base64:<encoded>, as saved otherwise. The engine compiles
+// the saved source with it, so a stored worker runs the program its save
+// compiled.
+func PlainSource(source string) (string, error) {
+	encoded, ok := strings.CutPrefix(source, base64Prefix)
+	if !ok {
+		return source, nil
+	}
+	decoded, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", invalid("sourceCode is not valid base64 after %q", base64Prefix)
+	}
+	return string(decoded), nil
+}
+
 // compile decodes a base64: source and compiles it, returning the program
 // hash. A source that does not compile is a refusal carrying the
 // compiler's message.
 func (s *Service) compile(ctx context.Context, source string) (string, error) {
-	plain := source
-	if encoded, ok := strings.CutPrefix(source, base64Prefix); ok {
-		decoded, err := base64.StdEncoding.DecodeString(encoded)
-		if err != nil {
-			return "", invalid("sourceCode is not valid base64 after %q", base64Prefix)
-		}
-		plain = string(decoded)
+	plain, err := PlainSource(source)
+	if err != nil {
+		return "", err
 	}
 	program, err := s.d.Compiler.Compile(ctx, plain)
 	if err != nil {
