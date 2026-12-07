@@ -70,8 +70,9 @@
 // Implemented P2: the worker values among the shared domain types (pull
 // request 3). Moved here in P9d, where the filter took its own matcher. P17
 // (RT-01) added Program and the compile errors, and made the source limit
-// count characters and take the configured limit. The rest of the behaviour
-// that uses them arrives with P17.
+// count characters and take the configured limit; API-02 (#2247) added
+// ScriptTarget and made Before cover the ALT_ actions. The rest of the
+// behaviour that uses them arrives with P17.
 //
 // # Testing
 //

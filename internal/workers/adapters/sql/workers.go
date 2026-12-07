@@ -128,8 +128,13 @@ func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Wor
 		q += " AND enabled = ?"
 		args = append(args, true)
 	}
+	q += " ORDER BY key"
+	if f.Limit > 0 {
+		q += " LIMIT ?"
+		args = append(args, f.Limit)
+	}
 	var out []model.Worker
-	err := w.s.Rows(ctx, "list workers", q+" ORDER BY key", args, func(r *sql.Rows) error {
+	err := w.s.Rows(ctx, "list workers", q, args, func(r *sql.Rows) error {
 		v, err := scanWorker(r)
 		out = append(out, v)
 		return err

@@ -144,3 +144,17 @@ distribution:
   city_name: Lisbon
   country_code: pt
   import_dir: /srv/artifactweave/import
+workers:
+  timeout: 45s
+  call_timeout: 3s
+  memory_limit: 128MiB
+  cpu_limit: 2s
+  max_call_depth: 3
+  payload_limit: 256KiB
+  source_limit: 50000
+  hosts: 2
+  queue_timeout: 10s
+  host_recycle_after: 500
+  http_allow_list:
+    - api.example.com
+    - hooks.example.com:8443

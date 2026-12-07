@@ -1,8 +1,8 @@
 # Configuration reference
 
 Status: current through P8. The strict app YAML schema in `internal/app/config` is the source
-of truth and `artifactweave config validate` rejects unknown keys. Planned settings are
-listed separately below and are not accepted by the current schema.
+of truth and `artifactweave config validate` rejects unknown keys. A setting a later phase
+plans is not accepted until that phase adds it.
 
 SQLite and PostgreSQL are the current database choices. MySQL/database portability is
 P34, multi-node availability is P35, and external KMS/Vault key sources are P38. Existing
@@ -88,6 +88,17 @@ artifactweave has three configuration layers (decision
 | `xz.dictionary_budget` | | `ARTIFACTWEAVE_XZ_DICTIONARY_BUDGET` | `1GiB` | Most memory that the LZMA2 dictionaries of this node's xz decodes hold at once. It covers Nix NARs and channel tarballs, Debian packages and indexes, CRAN `.tar.xz` source packages, p2 `.xml.xz` metadata and Terraform `.tar.xz` and `.xz` remote modules, read on a deploy, on a remote's fetch or by the work queue. Each dictionary is what its block header names, at most 1.5 GiB, lowered to what the format reads, and is allocated and counted as it fills, from 64 KiB, so a short file holds 64 KiB whatever its header names ([#1413](https://github.com/weaveplatform/artifactweave/issues/1413)). A decode whose dictionary does not fit, as it starts or as it grows, waits until other decodes give theirs back, and is never refused, so no answer changes: Artifactory decodes xz with no such limit. A dictionary larger than the budget decodes alone, once no other decode holds any, and when every decode that holds part of the budget waits to grow, the one that has waited longest grows alone past it. `0` turns the budget off ([#1354](https://github.com/weaveplatform/artifactweave/issues/1354)) |
 | `virtual.metadata_cache.max_entries` | | `ARTIFACTWEAVE_VIRTUAL_METADATA_CACHE_MAX_ENTRIES` | `10000` | Most merged virtual repository metadata documents this node keeps in memory, each for its virtual repository's `virtualRetrievalCachePeriodSecs` (decision [0008](../research/decisions/0008-virtual-repositories.md), R8). When the cache is full the least recently used document is dropped and is merged again on its next request. Artifactory keeps this metadata in each virtual repository's storage with no such bound. At least `1` ([#1543](https://github.com/weaveplatform/artifactweave/issues/1543)) |
 | `virtual.metadata_cache.max_size` | | `ARTIFACTWEAVE_VIRTUAL_METADATA_CACHE_MAX_SIZE` | `256MiB` | Most bytes those documents hold, headers included. A document larger than this is merged on every request rather than kept. More than zero |
+| `workers.timeout` | | `ARTIFACTWEAVE_WORKERS_TIMEOUT` | `20s` | Wall-clock limit of one worker execution, the calls it awaits included ([decision 0026](../research/decisions/0026-workers-runtime.md#limits)). More than zero |
+| `workers.call_timeout` | | `ARTIFACTWEAVE_WORKERS_CALL_TIMEOUT` | `5s` | Wall-clock limit of one call a worker makes (7.x `callTimeMillis`). More than zero |
+| `workers.memory_limit` | | `ARTIFACTWEAVE_WORKERS_MEMORY_LIMIT` | `64MiB` | Heap one execution may grow by; the helper is interrupted above it and killed at twice it (7.x `memoryMB`). At least `8MiB` |
+| `workers.cpu_limit` | | `ARTIFACTWEAVE_WORKERS_CPU_LIMIT` | `1s` | CPU time one execution may use (7.x `cpuTimeMillis`). More than zero |
+| `workers.max_call_depth` | | `ARTIFACTWEAVE_WORKERS_MAX_CALL_DEPTH` | `5` | How many worker executions one chain may nest, a worker that runs another counting one level; a deeper one is not run. 7.x's `maxCallDepth`, "maximum call depth allowed for a single worker", defaults to 5; applying it to nested executions is **[I]** and arrives with execution ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)). More than zero |
+| `workers.payload_limit` | | `ARTIFACTWEAVE_WORKERS_PAYLOAD_LIMIT` | `100KiB` | Size of the JSON an execution takes in and of the result it gives back (7.x `jsonPayloadLimitKB`). More than zero |
+| `workers.source_limit` | | `ARTIFACTWEAVE_WORKERS_SOURCE_LIMIT` | `100000` | Characters of worker source accepted when a worker is saved (7.x `maxCodeChars`); `GET /worker/api/v1/options` reports it as `edition.maxCodeChars`. More than zero |
+| `workers.hosts` | | `ARTIFACTWEAVE_WORKERS_HOSTS` | `min(4, GOMAXPROCS)` | Helper processes that run executions, each one at a time. More than zero |
+| `workers.queue_timeout` | | `ARTIFACTWEAVE_WORKERS_QUEUE_TIMEOUT` | `30s` | How long an execution may wait for a free helper before it fails. More than zero |
+| `workers.host_recycle_after` | | `ARTIFACTWEAVE_WORKERS_HOST_RECYCLE_AFTER` | `1000` | Executions after which a helper is replaced. More than zero |
+| `workers.http_allow_list` | | `ARTIFACTWEAVE_WORKERS_HTTP_ALLOW_LIST` | empty | Hosts a worker's outbound HTTP client may reach, each `host` or `host:port`, comma-separated in the environment; empty reaches none. A URL, a path or a wildcard refuses start naming the key. Loopback and link-local addresses are always refused ([decision 0026](../research/decisions/0026-workers-runtime.md#limits)) |
 | `maven.snapshot_cleanup_interval` | | `ARTIFACTWEAVE_MAVEN_SNAPSHOT_CLEANUP_INTERVAL` | `5m` | How often each node deletes the unique snapshot builds over a Maven, Gradle, Ivy or SBT repository's `maxUniqueSnapshots`, for the packages local deploys or remote cache admissions have marked in the work queue; Artifactory 7.x's interval. npm repositories ignore `maxUniqueSnapshots` (decision [0034](../research/decisions/0034-npm.md#maxuniquesnapshots)). At least `1s` (decision [0036](../research/decisions/0036-maven.md#decision)) |
 | `maven.metadata_version3_enabled` | | `ARTIFACTWEAVE_MAVEN_METADATA_VERSION3_ENABLED` | `true` | Include snapshotVersions in merged virtual snapshot metadata for Maven 3 capable clients. Ivy and Java user agents receive legacy metadata. Matches `mvn.metadata.version3.enabled` (decision [0036](../research/decisions/0036-maven.md)). |
 | `npm.merge_dist_tags_by_version` | | `ARTIFACTWEAVE_NPM_MERGE_DIST_TAGS_BY_VERSION` | off | Merge virtual npm custom dist-tags by highest SemVer across members; the default takes the first member's tag. Independent of `npm.tag_latest_by_publish`. Mirrors 7.75.3's global `artifactory.npm.merge.latest.dist.tag.base.strategy.enabled` (decision [0034](../research/decisions/0034-npm.md#virtual-reads)) |
@@ -233,26 +244,6 @@ server deadlines and typed refusals retain their existing status and envelope,
 including the configured AQL timeout's 408. The cancellation rule adds no setting
 and does not relax authentication or authorization. See
 [decision 0016](../research/decisions/0016-observability-and-health.md#decision).
-
-## Planned application settings
-
-The following design settings are not implemented and are rejected as unknown YAML keys.
-They remain here to describe the P17 worker design; the
-current persistent work queue uses `work.*`, not `workers.*`.
-
-| Planned key | Planned default | Intended meaning |
-|---|---|---|
-| `workers.timeout` | `20s` | Overall wall-clock limit per worker execution (decision 0026) |
-| `workers.call_timeout` | `5s` | Wall-clock limit per call into the worker |
-| `workers.memory_limit` | `64MiB` | Heap a single execution may allocate; the helper is interrupted above it and killed at twice it |
-| `workers.cpu_limit` | `1s` | CPU time per execution |
-| `workers.max_call_depth` | `100` | JavaScript call stack depth |
-| `workers.payload_limit` | `100KiB` | Size of the event payload in and the result out |
-| `workers.source_limit` | `100000` | Characters of TypeScript source accepted at save time |
-| `workers.hosts` | `min(4, GOMAXPROCS)` | Helper processes running executions; each runs one at a time |
-| `workers.queue_timeout` | `30s` | How long an execution may wait for a free helper before failing |
-| `workers.host_recycle_after` | `1000` | Executions after which a helper is replaced |
-| `workers.http_allow_list` | empty | Hosts a worker's outbound HTTP client may reach; loopback and link-local are always refused (decision 0026) |
 
 ## First start and authentication
 

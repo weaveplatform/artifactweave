@@ -13,8 +13,8 @@ import (
 var t0 = time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)
 
 func TestUnitWorkers(t *testing.T) {
-	if !model.WorkerAction("BEFORE_DOWNLOAD").Before() ||
-		model.WorkerAction("AFTER_CREATE").Before() {
+	if !model.WorkerAction("BEFORE_DOWNLOAD").Before() || !model.WorkerAction("ALT_REMOTE_PATH").Before() ||
+		model.WorkerAction("AFTER_CREATE").Before() || model.WorkerAction("GENERIC_EVENT").Before() {
 		t.Error("WorkerAction.Before")
 	}
 	wf := model.WorkerFilter{

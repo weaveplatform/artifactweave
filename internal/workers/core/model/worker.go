@@ -20,8 +20,12 @@ var ErrInvalidWorker = errors.New("invalid worker")
 type WorkerAction string
 
 // Before reports whether the action runs synchronously before the operation
-// and can refuse it (decision 0026).
-func (a WorkerAction) Before() bool { return strings.HasPrefix(string(a), "BEFORE_") }
+// and can refuse it (decision 0026): the BEFORE_ actions and the ALT_ actions,
+// which run before a remote's answer is used and return PROCEED, STOP or WARN
+// as they do (research 17, Worker action table).
+func (a WorkerAction) Before() bool {
+	return strings.HasPrefix(string(a), "BEFORE_") || strings.HasPrefix(string(a), "ALT_")
+}
 
 // Worker limits from decision 0026, matching JFrog's defaults.
 const (

@@ -1,5 +1,6 @@
-// Package api will be the workers module's published interface: worker
-// administration and execution, and the module's events.
+// Package api is the workers module's published interface: the workers.*
+// limits now, and later worker administration and execution, and the
+// module's events.
 //
 // # Role
 //
@@ -8,14 +9,20 @@
 //
 // # Inputs
 //
-// None yet. Planned callers: gateway/console and the operations module
+// None. app's config builds Limits from the workers.* settings; planned
+// callers of the contracts are gateway/console and the operations module
 // (target layout, line 674).
 //
 // # Outputs
 //
-// None yet. Planned (target layout, lines 673-675): workers.go with Workers
-// (List, Get, Put, Delete, Execute, Test), and events.go with ExecutionFailed
-// and WorkerChanged.
+//   - API, which declares no contract yet.
+//   - Limits, DefaultLimits and the Default* constants: the workers.*
+//     settings and JFrog's documented defaults (decision 0026), max call
+//     depth 5 among them.
+//
+// Planned (target layout, lines 673-675): workers.go with Workers (List, Get,
+// Put, Delete, Execute, Test), and events.go with ExecutionFailed and
+// WorkerChanged.
 //
 // # References
 //
@@ -33,5 +40,6 @@
 //
 // # Status
 //
-// Placeholder: implemented by P17.
+// P17: Limits and its defaults (API-02, #2247). The contracts arrive with
+// the P17 tickets that need them.
 package api

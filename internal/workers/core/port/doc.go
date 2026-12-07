@@ -26,7 +26,8 @@
 //   - WorkerStore: Create, Get, Update, Delete and List; State, SetState
 //     and DeleteState; PutSecret, Secrets and DeleteSecret; AddExecution,
 //     Execution, Executions and PruneExecutions.
-//   - WorkerFilter.
+//   - WorkerFilter, whose Limit caps a listing to the first workers by
+//     key (the readiness probe lists one).
 //   - Store: tx.Runner and Workers.
 //   - Compiler: Compile, which returns a model.Program or an error carrying
 //     model.CompileErrors.
@@ -68,7 +69,8 @@
 //
 // Implemented P2: WorkerStore, with the metadata store's in-memory, SQLite
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
-// declared. Compiler added in P17 (RT-01); the runtime that calls the store
+// declared. Compiler added in P17 (RT-01), WorkerFilter.Limit in API-02
+// (#2247); the runtime that calls the store
 // port arrives with the rest of P17.
 //
 // # Testing

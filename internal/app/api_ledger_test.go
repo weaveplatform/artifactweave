@@ -322,6 +322,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"internal/notifications/adapters/http",
 		"internal/releases/adapters/http",
 		"internal/retention/adapters/http",
+		"internal/workers/adapters/http",
 	} {
 		found, err := filepath.Glob(filepath.Join(root, dir, "*.go"))
 		if err != nil {
@@ -357,6 +358,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"AccessFederationAPI":  "access",
 		"DistributionAPI":      "distribution",
 		"ReleaseBundlesAPI":    "artifactory",
+		"WorkersAPI":           "worker",
 	}
 	out := map[string]apiReviewHandler{}
 	for _, file := range files {
@@ -1083,6 +1085,8 @@ var apiReviewCollected = map[string]string{
 	"POST /artifactory/api/search/buildArtifacts":                                                         "the files of one build run, which that run's record names",
 	"GET /artifactory/api/release/bundles":                                                                "versions are grouped under their bundle's name, an object the answer orders by name while the store reads newest first, so every version of the side is read, in one transaction with its store job's status, before the first byte; an administrator's read",
 	"GET /artifactory/api/release/bundles/{bundleName}":                                                   "one bundle's signed and received versions, read in one transaction with each store job's status so that offset windows shifting under a concurrent delete neither skip nor repeat a version, and a name with none answers 404 before any byte; an administrator's read",
+	"GET /worker/api/v1/actions":                                                                          "the 43 canonical action names of the compiled-in catalogue, held in memory; no store is read",
+	"GET /worker/api/v2/actions":                                                                          "the 43 entries of the compiled-in catalogue, held in memory and filtered by project support; no store is read",
 }
 
 // apiReviewCheckComplete holds every served complete operation to the

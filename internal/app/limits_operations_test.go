@@ -293,6 +293,7 @@ func TestAccAPILimitExemptProbes(t *testing.T) {
 	for name, store := range limitStores(t) {
 		worlds[name] = newItemWorld(t, false, func(c *RouterConfig) {
 			var err error
+			withWorkers(c)
 			c.RequestLimits, err = apilimit.New(store, o, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -301,6 +302,7 @@ func TestAccAPILimitExemptProbes(t *testing.T) {
 	}
 	worlds["unavailable"] = newItemWorld(t, false, func(c *RouterConfig) {
 		var err error
+		withWorkers(c)
 		c.RequestLimits, err = apilimit.New(unavailableBudgetStore{}, apilimit.Default(), nil)
 		if err != nil {
 			t.Fatal(err)
@@ -318,7 +320,9 @@ func TestAccAPILimitExemptProbes(t *testing.T) {
 			}
 		}
 	}
-	if len(probes) != 9 {
+	// Artifactory's three, Access's three and the Workers service's two
+	// besides the router's three hand-written ones.
+	if len(probes) != 11 {
 		t.Fatalf("probes %v", probes)
 	}
 }

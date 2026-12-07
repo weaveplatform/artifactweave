@@ -100,6 +100,9 @@ func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Wor
 				(f.ProjectKey == "" || v.ProjectKey == f.ProjectKey) &&
 				(!f.EnabledOnly || v.Enabled)
 		}, func(x, y model.Worker) int { return strings.Compare(x.Key, y.Key) })
+		if f.Limit > 0 && len(out) > f.Limit {
+			out = out[:f.Limit]
+		}
 		return nil
 	})
 	return out, err

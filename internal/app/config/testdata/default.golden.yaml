@@ -220,3 +220,15 @@ distribution:
     city_name: ""
     country_code: ""
     import_dir: ""
+workers:
+    timeout: 20s
+    call_timeout: 5s
+    memory_limit: 64MiB
+    cpu_limit: 1s
+    max_call_depth: 5
+    payload_limit: 100KiB
+    source_limit: 100000
+    hosts: 4
+    queue_timeout: 30s
+    host_recycle_after: 1000
+    http_allow_list: []

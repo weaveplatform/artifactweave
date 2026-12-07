@@ -17,8 +17,8 @@
 //
 // None yet. Planned (target layout, lines 677-685):
 //
-//   - catalogue.go: the action catalogue, such as BEFORE_DOWNLOAD,
-//     AFTER_CREATE and BEFORE_CREATE_TOKEN.
+//   - The action catalogue, such as BEFORE_DOWNLOAD, AFTER_CREATE and
+//     BEFORE_CREATE_TOKEN: implemented as core/catalogue (API-02, #2247).
 //   - binding.go: which workers run for which repositories and filters.
 //   - gate.go and subscribe.go: BEFORE_* workers run synchronously, AFTER_*
 //     workers from events.

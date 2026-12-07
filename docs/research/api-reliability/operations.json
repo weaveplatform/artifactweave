@@ -14020,20 +14020,30 @@
     "route": "GET /worker/api/v1/actions",
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkerActions",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the names of the actions this instance can trigger. Platform administrators only.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "handler": "internal/workers/adapters/http/workers.go: WorkersAPI.GetWorkerActions",
+    "direct_calls": [
+      "catalogue.Names",
+      "s.served",
+      "workergen.GetWorkerActions200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the 43 canonical action names of the compiled-in catalogue, held in memory; no store is read; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14060,72 +14070,111 @@
     "route": "GET /worker/api/v1/options",
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkerOptions",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the server settings a client reads before saving a worker, as `jf worker deploy` does (`FetchOptions` in `commands/common/cmd_worker_api.go`), with the shape of `OptionsMetadata` in `commands/common/options.go`. Platform administrators, or project administrators with projectKey.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "handler": "internal/workers/adapters/http/workers.go: WorkersAPI.GetWorkerOptions",
+    "direct_calls": [
+      "httpkit.PtrTo",
+      "s.served",
+      "workergen.GetWorkerOptions200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /worker/api/v1/scaffold/tsconfig",
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkerScaffoldTsConfig",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the TypeScript configuration worker scripts are compiled with. Platform administrators, or project administrators with projectKey.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "handler": "internal/workers/adapters/http/workers.go: WorkersAPI.GetWorkerScaffoldTsConfig",
+    "direct_calls": [
+      "s.served"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.exclude[]",
       "200 application/json.include[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /worker/api/v1/system/liveness",
     "spec": "worker.openapi.yaml",
     "operation_id": "checkWorkersLiveness",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Answers when the Workers service is running. No authentication. The service is part of the single process, so this mirrors the process liveness probe.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "handler": "internal/workers/adapters/http/workers.go: WorkersAPI.CheckWorkersLiveness",
+    "direct_calls": [
+      "s.served",
+      "workergen.CheckWorkersLiveness200TextResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "exempt: health exemption, no admission",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /worker/api/v1/system/readiness",
     "spec": "worker.openapi.yaml",
     "operation_id": "checkWorkersReadiness",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Answers when the Workers service can run workers. No authentication.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "handler": "internal/workers/adapters/http/workers.go: WorkersAPI.CheckWorkersReadiness",
+    "direct_calls": [
+      "apierror.New",
+      "httpkit.NoteCause",
+      "s.Ready",
+      "s.served",
+      "workergen.CheckWorkersReadiness200TextResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "exempt: health exemption, no admission",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14176,20 +14225,29 @@
     "route": "GET /worker/api/v2/actions",
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkerActionsMetadata",
-    "state": "stub: 501",
+    "state": "implemented",
     "contract": "Returns the metadata of each action this instance can trigger: sample input, TypeScript types, filter rules and sample code. Platform administrators, or project administrators with projectKey.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "handler": "internal/workers/adapters/http/workers.go: WorkersAPI.GetWorkerActionsMetadata",
+    "direct_calls": [
+      "catalogue.All",
+      "s.served"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: the 43 entries of the compiled-in catalogue, held in memory and filtered by project support; no store is read; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
