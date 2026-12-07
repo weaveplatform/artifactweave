@@ -2857,7 +2857,7 @@
     "spec": "worker.openapi.yaml",
     "operation_id": "deleteWorker",
     "state": "stub: 501",
-    "contract": "Deletes a worker; its recorded executions are removed with it. Platform administrators only.",
+    "contract": "Deletes a worker; its recorded executions are removed with it. Platform administrators, or project administrators with projectKey.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
@@ -13979,7 +13979,7 @@
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkerExecutionHistory",
     "state": "stub: 501",
-    "contract": "Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.",
+    "contract": "Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
@@ -13989,6 +13989,23 @@
       "200 application/json[]"
     ],
     "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /worker/api/v1/options",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "getWorkerOptions",
+    "state": "stub: 501",
+    "contract": "Returns the server settings a client reads before saving a worker, as `jf worker deploy` does (`FetchOptions` in `commands/common/cmd_worker_api.go`), with the shape of `OptionsMetadata` in `commands/common/options.go`. Platform administrators, or project administrators with projectKey.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
     "evidence": [
       "internal/platform/gen/worker/unimplemented.gen.go",
       "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
@@ -14054,14 +14071,14 @@
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkers",
     "state": "stub: 501",
-    "contract": "Returns every worker. Platform administrators only.",
+    "contract": "Returns the workers of one scope, wrapped as {\"workers\": [...]}. Without projectKey the platform-level workers are listed; with it, the workers of that project. Platform administrators, or project administrators with projectKey.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
     "retry": "501 is not transient; do not retry until support changes; intended safe",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
-      "200 application/json[]"
+      "200 application/json.workers[]"
     ],
     "pagination_execution": "schema-only; no collection query executes; declared complete",
     "evidence": [
@@ -14074,7 +14091,7 @@
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorker",
     "state": "stub: 501",
-    "contract": "Returns one worker, including its script. Platform administrators only.",
+    "contract": "Returns one worker, including its script. Platform administrators, or project administrators with projectKey.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
@@ -23818,7 +23835,7 @@
     "spec": "worker.openapi.yaml",
     "operation_id": "executeHttpTriggeredWorker",
     "state": "stub: 501",
-    "contract": "Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.",
+    "contract": "Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
@@ -23852,7 +23869,7 @@
     "spec": "worker.openapi.yaml",
     "operation_id": "executeWorkerTestGeneric",
     "state": "stub: 501",
-    "contract": "Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.",
+    "contract": "Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
@@ -23869,7 +23886,7 @@
     "spec": "worker.openapi.yaml",
     "operation_id": "executeWorkerTest",
     "state": "stub: 501",
-    "contract": "Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.",
+    "contract": "Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
@@ -23887,6 +23904,40 @@
     "operation_id": "createWorker",
     "state": "stub: 501",
     "contract": "Saves a new worker after transpiling its script. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /worker/api/v2/test/{workerKey}",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "executeWorkerTestV2",
+    "state": "stub: 501",
+    "contract": "Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended none (external-effect)",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /worker/api/v2/workers",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "createWorkerV2",
+    "state": "stub: 501",
+    "contract": "Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",
@@ -27239,6 +27290,23 @@
     "operation_id": "updateWorker",
     "state": "stub: 501",
     "contract": "Changes an existing worker, identified by key in the body; a new script is transpiled before it is saved. Platform administrators only.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "PUT /worker/api/v2/workers",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "updateWorkerV2",
+    "state": "stub: 501",
+    "contract": "Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.",
     "handler": "internal/platform/gen/worker/unimplemented.gen.go",
     "review_family": "content-and-configuration",
     "effects": "no operation effect; middleware still authenticates/admit-limits",

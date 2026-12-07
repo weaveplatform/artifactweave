@@ -34,6 +34,183 @@ func (e ActionMetadataFilterType) Valid() bool {
 	}
 }
 
+// Defines values for WorkerActionRefApplication.
+const (
+	WorkerActionRefApplicationAccess      WorkerActionRefApplication = "access"
+	WorkerActionRefApplicationArtifactory WorkerActionRefApplication = "artifactory"
+	WorkerActionRefApplicationRuntime     WorkerActionRefApplication = "runtime"
+	WorkerActionRefApplicationWorker      WorkerActionRefApplication = "worker"
+)
+
+// Valid indicates whether the value is a known member of the WorkerActionRefApplication enum.
+func (e WorkerActionRefApplication) Valid() bool {
+	switch e {
+	case WorkerActionRefApplicationAccess:
+		return true
+	case WorkerActionRefApplicationArtifactory:
+		return true
+	case WorkerActionRefApplicationRuntime:
+		return true
+	case WorkerActionRefApplicationWorker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkerActionRefName.
+const (
+	WorkerActionRefNameAFTERBUILDINFOSAVE              WorkerActionRefName = "AFTER_BUILD_INFO_SAVE"
+	WorkerActionRefNameAFTERCOPY                       WorkerActionRefName = "AFTER_COPY"
+	WorkerActionRefNameAFTERCREATE                     WorkerActionRefName = "AFTER_CREATE"
+	WorkerActionRefNameAFTERDELETE                     WorkerActionRefName = "AFTER_DELETE"
+	WorkerActionRefNameAFTERDOWNLOAD                   WorkerActionRefName = "AFTER_DOWNLOAD"
+	WorkerActionRefNameAFTERDOWNLOADERROR              WorkerActionRefName = "AFTER_DOWNLOAD_ERROR"
+	WorkerActionRefNameAFTERMOVE                       WorkerActionRefName = "AFTER_MOVE"
+	WorkerActionRefNameAFTERPROPERTYCREATE             WorkerActionRefName = "AFTER_PROPERTY_CREATE"
+	WorkerActionRefNameAFTERPROPERTYDELETE             WorkerActionRefName = "AFTER_PROPERTY_DELETE"
+	WorkerActionRefNameAFTERREMOTEDOWNLOAD             WorkerActionRefName = "AFTER_REMOTE_DOWNLOAD"
+	WorkerActionRefNameAFTERREPOCREATE                 WorkerActionRefName = "AFTER_REPO_CREATE"
+	WorkerActionRefNameAFTERREPODELETE                 WorkerActionRefName = "AFTER_REPO_DELETE"
+	WorkerActionRefNameAFTERREPOUPDATE                 WorkerActionRefName = "AFTER_REPO_UPDATE"
+	WorkerActionRefNameAFTERSAVE                       WorkerActionRefName = "AFTER_SAVE"
+	WorkerActionRefNameAFTERWORKLOADSTATECHANGE        WorkerActionRefName = "AFTER_WORKLOAD_STATE_CHANGE"
+	WorkerActionRefNameAFTERWORKLOADSTATECHANGEREQUEST WorkerActionRefName = "AFTER_WORKLOAD_STATE_CHANGE_REQUEST"
+	WorkerActionRefNameALTALLRESPONSES                 WorkerActionRefName = "ALT_ALL_RESPONSES"
+	WorkerActionRefNameALTREMOTECONTENT                WorkerActionRefName = "ALT_REMOTE_CONTENT"
+	WorkerActionRefNameALTREMOTEPATH                   WorkerActionRefName = "ALT_REMOTE_PATH"
+	WorkerActionRefNameALTRESPONSE                     WorkerActionRefName = "ALT_RESPONSE"
+	WorkerActionRefNameBEFOREBUILDINFOSAVE             WorkerActionRefName = "BEFORE_BUILD_INFO_SAVE"
+	WorkerActionRefNameBEFORECOPY                      WorkerActionRefName = "BEFORE_COPY"
+	WorkerActionRefNameBEFORECREATE                    WorkerActionRefName = "BEFORE_CREATE"
+	WorkerActionRefNameBEFORECREATETOKEN               WorkerActionRefName = "BEFORE_CREATE_TOKEN"
+	WorkerActionRefNameBEFOREDELETE                    WorkerActionRefName = "BEFORE_DELETE"
+	WorkerActionRefNameBEFOREDELETEREPLICATION         WorkerActionRefName = "BEFORE_DELETE_REPLICATION"
+	WorkerActionRefNameBEFOREDIRECTORYREPLICATION      WorkerActionRefName = "BEFORE_DIRECTORY_REPLICATION"
+	WorkerActionRefNameBEFOREDOWNLOAD                  WorkerActionRefName = "BEFORE_DOWNLOAD"
+	WorkerActionRefNameBEFOREDOWNLOADREQUEST           WorkerActionRefName = "BEFORE_DOWNLOAD_REQUEST"
+	WorkerActionRefNameBEFOREFILEREPLICATION           WorkerActionRefName = "BEFORE_FILE_REPLICATION"
+	WorkerActionRefNameBEFOREMOVE                      WorkerActionRefName = "BEFORE_MOVE"
+	WorkerActionRefNameBEFOREPROPERTYCREATE            WorkerActionRefName = "BEFORE_PROPERTY_CREATE"
+	WorkerActionRefNameBEFOREPROPERTYDELETE            WorkerActionRefName = "BEFORE_PROPERTY_DELETE"
+	WorkerActionRefNameBEFOREPROPERTYREPLICATION       WorkerActionRefName = "BEFORE_PROPERTY_REPLICATION"
+	WorkerActionRefNameBEFOREREMOTEDOWNLOAD            WorkerActionRefName = "BEFORE_REMOTE_DOWNLOAD"
+	WorkerActionRefNameBEFOREREMOTEINFO                WorkerActionRefName = "BEFORE_REMOTE_INFO"
+	WorkerActionRefNameBEFOREREMOTEINFOREQUEST         WorkerActionRefName = "BEFORE_REMOTE_INFO_REQUEST"
+	WorkerActionRefNameBEFOREREPOCREATE                WorkerActionRefName = "BEFORE_REPO_CREATE"
+	WorkerActionRefNameBEFOREREPODELETE                WorkerActionRefName = "BEFORE_REPO_DELETE"
+	WorkerActionRefNameBEFOREREPOUPDATE                WorkerActionRefName = "BEFORE_REPO_UPDATE"
+	WorkerActionRefNameBEFOREREVOKETOKEN               WorkerActionRefName = "BEFORE_REVOKE_TOKEN"
+	WorkerActionRefNameBEFORESTATISTICSREPLICATION     WorkerActionRefName = "BEFORE_STATISTICS_REPLICATION"
+	WorkerActionRefNameBEFORETOKENEXPIRY               WorkerActionRefName = "BEFORE_TOKEN_EXPIRY"
+	WorkerActionRefNameBEFOREUPLOAD                    WorkerActionRefName = "BEFORE_UPLOAD"
+	WorkerActionRefNameBEFOREUPLOADREQUEST             WorkerActionRefName = "BEFORE_UPLOAD_REQUEST"
+	WorkerActionRefNameGENERICEVENT                    WorkerActionRefName = "GENERIC_EVENT"
+	WorkerActionRefNameSCHEDULEDEVENT                  WorkerActionRefName = "SCHEDULED_EVENT"
+)
+
+// Valid indicates whether the value is a known member of the WorkerActionRefName enum.
+func (e WorkerActionRefName) Valid() bool {
+	switch e {
+	case WorkerActionRefNameAFTERBUILDINFOSAVE:
+		return true
+	case WorkerActionRefNameAFTERCOPY:
+		return true
+	case WorkerActionRefNameAFTERCREATE:
+		return true
+	case WorkerActionRefNameAFTERDELETE:
+		return true
+	case WorkerActionRefNameAFTERDOWNLOAD:
+		return true
+	case WorkerActionRefNameAFTERDOWNLOADERROR:
+		return true
+	case WorkerActionRefNameAFTERMOVE:
+		return true
+	case WorkerActionRefNameAFTERPROPERTYCREATE:
+		return true
+	case WorkerActionRefNameAFTERPROPERTYDELETE:
+		return true
+	case WorkerActionRefNameAFTERREMOTEDOWNLOAD:
+		return true
+	case WorkerActionRefNameAFTERREPOCREATE:
+		return true
+	case WorkerActionRefNameAFTERREPODELETE:
+		return true
+	case WorkerActionRefNameAFTERREPOUPDATE:
+		return true
+	case WorkerActionRefNameAFTERSAVE:
+		return true
+	case WorkerActionRefNameAFTERWORKLOADSTATECHANGE:
+		return true
+	case WorkerActionRefNameAFTERWORKLOADSTATECHANGEREQUEST:
+		return true
+	case WorkerActionRefNameALTALLRESPONSES:
+		return true
+	case WorkerActionRefNameALTREMOTECONTENT:
+		return true
+	case WorkerActionRefNameALTREMOTEPATH:
+		return true
+	case WorkerActionRefNameALTRESPONSE:
+		return true
+	case WorkerActionRefNameBEFOREBUILDINFOSAVE:
+		return true
+	case WorkerActionRefNameBEFORECOPY:
+		return true
+	case WorkerActionRefNameBEFORECREATE:
+		return true
+	case WorkerActionRefNameBEFORECREATETOKEN:
+		return true
+	case WorkerActionRefNameBEFOREDELETE:
+		return true
+	case WorkerActionRefNameBEFOREDELETEREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREDIRECTORYREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREDOWNLOAD:
+		return true
+	case WorkerActionRefNameBEFOREDOWNLOADREQUEST:
+		return true
+	case WorkerActionRefNameBEFOREFILEREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREMOVE:
+		return true
+	case WorkerActionRefNameBEFOREPROPERTYCREATE:
+		return true
+	case WorkerActionRefNameBEFOREPROPERTYDELETE:
+		return true
+	case WorkerActionRefNameBEFOREPROPERTYREPLICATION:
+		return true
+	case WorkerActionRefNameBEFOREREMOTEDOWNLOAD:
+		return true
+	case WorkerActionRefNameBEFOREREMOTEINFO:
+		return true
+	case WorkerActionRefNameBEFOREREMOTEINFOREQUEST:
+		return true
+	case WorkerActionRefNameBEFOREREPOCREATE:
+		return true
+	case WorkerActionRefNameBEFOREREPODELETE:
+		return true
+	case WorkerActionRefNameBEFOREREPOUPDATE:
+		return true
+	case WorkerActionRefNameBEFOREREVOKETOKEN:
+		return true
+	case WorkerActionRefNameBEFORESTATISTICSREPLICATION:
+		return true
+	case WorkerActionRefNameBEFORETOKENEXPIRY:
+		return true
+	case WorkerActionRefNameBEFOREUPLOAD:
+		return true
+	case WorkerActionRefNameBEFOREUPLOADREQUEST:
+		return true
+	case WorkerActionRefNameGENERICEVENT:
+		return true
+	case WorkerActionRefNameSCHEDULEDEVENT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkerCreateRequestAction.
 const (
 	WorkerCreateRequestActionAFTERBUILDINFOSAVE              WorkerCreateRequestAction = "AFTER_BUILD_INFO_SAVE"
@@ -435,7 +612,7 @@ type ActionMetadata struct {
 	// FilterType Optional within this object. Which filterCriteria member applies: FILTER_REPO for artifactFilterCriteria, SCHEDULE for schedule. Absent for actions that take no filter.
 	FilterType *ActionMetadataFilterType `json:"filterType,omitempty"`
 
-	// MandatoryFilter Optional within this object. When true the action requires the filterCriteria member named by filterType; when absent or false the action rejects a filter.
+	// MandatoryFilter Optional within this object. When true the action requires the filterCriteria member named by filterType. When false and filterType is present, a filter is accepted but not required. An action without filterType rejects a filter.
 	MandatoryFilter *bool `json:"mandatoryFilter,omitempty"`
 
 	// Module Optional within this object. Event module within its application; empty for an event without a separate module.
@@ -475,7 +652,7 @@ type ErrorResponse struct {
 	} `json:"errors"`
 }
 
-// Worker A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Worker A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 type Worker struct {
 	// Action Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400.
 	Action *string `json:"action,omitempty"`
@@ -514,7 +691,22 @@ type Worker struct {
 	SourceCode *string `json:"sourceCode,omitempty"`
 }
 
-// WorkerCreateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// WorkerActionRef An action named with the application that raises it, as GET /api/v2/actions lists it in ActionMetadata.action.
+type WorkerActionRef struct {
+	// Application Required within this object. The application that raises the action.
+	Application WorkerActionRefApplication `json:"application"`
+
+	// Name Required within this object. The action name, one of the values action accepts on the v1 create. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
+	Name WorkerActionRefName `json:"name"`
+}
+
+// WorkerActionRefApplication Required within this object. The application that raises the action.
+type WorkerActionRefApplication string
+
+// WorkerActionRefName Required within this object. The action name, one of the values action accepts on the v1 create. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
+type WorkerActionRefName string
+
+// WorkerCreateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 type WorkerCreateRequest struct {
 	// Action Required within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 	Action WorkerCreateRequestAction `json:"action"`
@@ -552,6 +744,42 @@ type WorkerCreateRequest struct {
 
 // WorkerCreateRequestAction Required within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 type WorkerCreateRequestAction string
+
+// WorkerCreateRequestV2 A worker definition in the form the v2 save operations take: the v1 definition with action as {application, name} and an optional version. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine under the limits the v1 definition lists.
+type WorkerCreateRequestV2 struct {
+	// Action Required within this object. The event that runs the worker, named with the application that raises it. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400.
+	Action WorkerActionRef `json:"action"`
+
+	// Debug Optional within this object. When true every run is recorded in the execution history; when false, the default, only failed runs are.
+	Debug *bool `json:"debug,omitempty"`
+
+	// Description Optional within this object. Free text shown with the worker; empty for none.
+	Description *string `json:"description,omitempty"`
+
+	// Enabled Required within this object. Whether the worker runs when its event occurs.
+	Enabled bool `json:"enabled"`
+
+	// FilterCriteria Optional within this object. Which events trigger the worker. Required for actions whose metadata has mandatoryFilter true; may be omitted for the others.
+	FilterCriteria *WorkerFilterCriteria `json:"filterCriteria,omitempty"`
+
+	// Key Required within this object. Identifier of the worker, unique on the instance.
+	Key string `json:"key"`
+
+	// ProjectKey Optional within this object. Project that owns the worker; empty for a platform-level worker.
+	ProjectKey *string `json:"projectKey,omitempty"`
+
+	// Properties Optional within this object. Clear-text settings for the worker, merged by key on update; omitted when the worker has none.
+	Properties *[]WorkerProperty `json:"properties,omitempty"`
+
+	// Secrets Optional within this object. Secrets for the worker. On update, entries are merged by key; markedForRemoval deletes one. Omitted or null leaves the stored secrets unchanged. Values are never returned.
+	Secrets *[]WorkerSecret `json:"secrets,omitempty"`
+
+	// SourceCode Required within this object. The worker script, TypeScript or JavaScript, as plain text or as base64:<encoded source>. A script that does not transpile is rejected with 400 and the compiler message.
+	SourceCode string `json:"sourceCode"`
+
+	// Version Optional within this object. The version this save records; omitted, or with every member empty, for an unversioned save.
+	Version *WorkerVersion `json:"version,omitempty"`
+}
 
 // WorkerExecutionHistoryEntry One recorded run.
 type WorkerExecutionHistoryEntry struct {
@@ -650,6 +878,45 @@ type WorkerFilterCriteria struct {
 	} `json:"schedule,omitempty"`
 }
 
+// WorkerList The workers, wrapped in an object: {"workers": [...]}. This object form is the one `jf worker list` decodes; a bare array is not served.
+type WorkerList struct {
+	// Workers Required within this object. The workers, ordered by key; empty when none matches.
+	Workers []Worker `json:"workers"`
+}
+
+// WorkerOptions Server settings a client reads before saving a worker. The version bounds apply to the version object of the v2 save operations.
+type WorkerOptions struct {
+	// Edition Required within this object. Size limits of this server.
+	Edition struct {
+		// MaxCodeChars Required within this object. Most characters a worker's sourceCode may hold.
+		MaxCodeChars int `json:"maxCodeChars"`
+
+		// MaxVersionCommitShaChars Required within this object. Most characters version.commitSha may hold.
+		MaxVersionCommitShaChars int `json:"maxVersionCommitShaChars"`
+
+		// MaxVersionDescriptionChars Required within this object. Most characters version.description may hold.
+		MaxVersionDescriptionChars int `json:"maxVersionDescriptionChars"`
+
+		// MaxVersionNumberChars Required within this object. Most characters version.versionNumber may hold.
+		MaxVersionNumberChars int `json:"maxVersionNumberChars"`
+	} `json:"edition"`
+
+	// IsFeedbackEnabled Required within this object. Whether the server collects feedback on workers.
+	IsFeedbackEnabled bool `json:"isFeedbackEnabled"`
+
+	// IsHistoryEnabled Required within this object. Whether runs are recorded in the execution history.
+	IsHistoryEnabled bool `json:"isHistoryEnabled"`
+
+	// IsTutorialAvailable Required within this object. Whether the server offers a worker tutorial.
+	IsTutorialAvailable bool `json:"isTutorialAvailable"`
+
+	// MinArtifactoryVersionForProjectSupport Required within this object. Lowest server version, as major.minor.patch, from which workers can belong to a project. Clients compare it with the version the server reports.
+	MinArtifactoryVersionForProjectSupport string `json:"minArtifactoryVersionForProjectSupport"`
+
+	// ShouldEncodeSourceCodeInBase64 Optional within this object. When true clients send sourceCode as base64:<encoded source>; when false they send plain text unless asked otherwise. Absent when the server does not accept the base64 form.
+	ShouldEncodeSourceCodeInBase64 *bool `json:"shouldEncodeSourceCodeInBase64,omitempty"`
+}
+
 // WorkerProperty A named clear-text setting available to the worker. Unlike secrets, values are stored and returned as given.
 type WorkerProperty struct {
 	// Key Required within this object. Property name, unique within the worker.
@@ -704,10 +971,28 @@ type WorkerTestRequest struct {
 	StagedSecrets *[]WorkerSecret `json:"stagedSecrets,omitempty"`
 }
 
+// WorkerTestRequestV2 A test run of a script in the context of a saved worker, with the action named with its application. Staged secrets and properties overlay the saved worker's.
+type WorkerTestRequestV2 struct {
+	// Action Required within this object. The action whose input and result types apply.
+	Action WorkerActionRef `json:"action"`
+
+	// Code Required within this object. The script to run, TypeScript or JavaScript, plain or base64:<encoded>. Import statements are not allowed.
+	Code string `json:"code"`
+
+	// Data Required within this object. The input handed to the script as its data argument, in the action's request shape (GET /api/v2/actions gives a sample).
+	Data map[string]interface{} `json:"data"`
+
+	// StagedProperties Optional within this object. Properties for this run only, merged over the saved worker's by key.
+	StagedProperties *[]WorkerProperty `json:"stagedProperties,omitempty"`
+
+	// StagedSecrets Optional within this object. Secrets for this run only, merged over the saved worker's by key.
+	StagedSecrets *[]WorkerSecret `json:"stagedSecrets,omitempty"`
+}
+
 // WorkerTestResult Test run outcome keyed by the action name in lower camel case, for example {"genericEvent": {"data": ..., "executionStatus": "STATUS_SUCCESS"}} for GENERIC_EVENT or beforeDownload for BEFORE_DOWNLOAD.
 type WorkerTestResult map[string]WorkerExecutionResult
 
-// WorkerUpdateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// WorkerUpdateRequest A worker definition. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 type WorkerUpdateRequest struct {
 	// Action Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 	Action *WorkerUpdateRequestAction `json:"action,omitempty"`
@@ -746,6 +1031,54 @@ type WorkerUpdateRequest struct {
 // WorkerUpdateRequestAction Optional within this object. The event that runs the worker. BEFORE_ actions run synchronously inside the operation and can veto or alter it; AFTER_ actions run after it has committed; GENERIC_EVENT workers run only when called through the execute operation. SCHEDULED_EVENT workers run on the cron schedule in filterCriteria.schedule. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400. AFTER_SAVE, BEFORE_UPLOAD_REQUEST, BEFORE_REMOTE_INFO_REQUEST and AFTER_WORKLOAD_STATE_CHANGE_REQUEST are accepted as aliases.
 type WorkerUpdateRequestAction string
 
+// WorkerUpdateRequestV2 A worker definition in the form the v2 save operations take: the v1 definition with action as {application, name} and an optional version. Source is TypeScript or JavaScript, sent as plain text or as base64:<encoded>, transpiled by esbuild when saved and run by the embedded goja engine under the limits the v1 definition lists.
+type WorkerUpdateRequestV2 struct {
+	// Action Optional within this object. The event that runs the worker, named with the application that raises it. The server accepts only the actions it can trigger, which GET /api/v2/actions lists; any other value is rejected with 400.
+	Action *WorkerActionRef `json:"action,omitempty"`
+
+	// Debug Optional within this object. When true every run is recorded in the execution history; when false, the default, only failed runs are.
+	Debug *bool `json:"debug,omitempty"`
+
+	// Description Optional within this object. Free text shown with the worker; empty for none.
+	Description *string `json:"description,omitempty"`
+
+	// Enabled Optional within this object. Whether the worker runs when its event occurs.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// FilterCriteria Optional within this object. Which events trigger the worker. Required for actions whose metadata has mandatoryFilter true; may be omitted for the others.
+	FilterCriteria *WorkerFilterCriteria `json:"filterCriteria,omitempty"`
+
+	// Key Required within this object. Identifier of the worker to update; it cannot be changed.
+	Key string `json:"key"`
+
+	// ProjectKey Optional within this object. Project that owns the worker; empty for a platform-level worker.
+	ProjectKey *string `json:"projectKey,omitempty"`
+
+	// Properties Optional within this object. Clear-text settings for the worker, merged by key on update; omitted when the worker has none.
+	Properties *[]WorkerProperty `json:"properties,omitempty"`
+
+	// Secrets Optional within this object. Secrets for the worker. On update, entries are merged by key; markedForRemoval deletes one. Omitted or null leaves the stored secrets unchanged. Values are never returned.
+	Secrets *[]WorkerSecret `json:"secrets,omitempty"`
+
+	// SourceCode Optional within this object. The worker script, TypeScript or JavaScript, as plain text or as base64:<encoded source>. A script that does not transpile is rejected with 400 and the compiler message.
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// Version Optional within this object. The version this save records; omitted, or with every member empty, for an unversioned save.
+	Version *WorkerVersion `json:"version,omitempty"`
+}
+
+// WorkerVersion The version a save records. Each member is free text bounded by the matching edition limit of GET /api/v1/options; an empty member records nothing.
+type WorkerVersion struct {
+	// CommitSha Optional within this object. Source-control commit the worker was built from, at most 128 characters.
+	CommitSha *string `json:"commitSha,omitempty"`
+
+	// Description Optional within this object. What changed in this version, at most 256 characters.
+	Description *string `json:"description,omitempty"`
+
+	// VersionNumber Optional within this object. Version label, such as 1.2.3, at most 64 characters.
+	VersionNumber *string `json:"versionNumber,omitempty"`
+}
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -766,6 +1099,12 @@ type WorkerNotFound = ErrorResponse
 
 // WorkerUnauthorized The error envelope for /worker. For a run stopped by a limit, code carries the errorCode and message the matching errorMessage.
 type WorkerUnauthorized = ErrorResponse
+
+// ExecuteHttpTriggeredWorkerParams defines parameters for ExecuteHttpTriggeredWorker.
+type ExecuteHttpTriggeredWorkerParams struct {
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
 
 // GetWorkerExecutionHistoryParams defines parameters for GetWorkerExecutionHistory.
 type GetWorkerExecutionHistoryParams struct {
@@ -788,9 +1127,15 @@ type GetWorkerExecutionHistoryParams struct {
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
+// GetWorkerOptionsParams defines parameters for GetWorkerOptions.
+type GetWorkerOptionsParams struct {
+	// ProjectKey Optional query parameter. Project to act for. Required for project administrators.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
 // RerunWorkerJSONBody defines parameters for RerunWorker.
 type RerunWorkerJSONBody struct {
-	// HistoryEntryId Required within this object. id of the history entry whose input is replayed.
+	// HistoryEntryId Required within this object. The traceId of the execution-history entry whose input is replayed.
 	HistoryEntryId string `json:"historyEntryId"`
 }
 
@@ -816,6 +1161,18 @@ type ExecuteWorkerTestGenericParams struct {
 type ExecuteWorkerTestParams struct {
 	// Debug Optional query parameter. When true the run's log lines are kept with the result. Defaults to false.
 	Debug *bool `form:"debug,omitempty" json:"debug,omitempty"`
+
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// GetWorkersParams defines parameters for GetWorkers.
+type GetWorkersParams struct {
+	// Action Optional query parameter. One action name, such as BEFORE_DOWNLOAD; only workers bound to that action are listed. Omitted lists workers of every action.
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+
+	// ProjectKey Optional query parameter. Project whose workers are listed. Required for project administrators; omitted lists the platform-level workers.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
 // CreateWorkerParams defines parameters for CreateWorker.
@@ -824,8 +1181,35 @@ type CreateWorkerParams struct {
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
 
+// DeleteWorkerParams defines parameters for DeleteWorker.
+type DeleteWorkerParams struct {
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// GetWorkerParams defines parameters for GetWorker.
+type GetWorkerParams struct {
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
 // GetWorkerActionsMetadataParams defines parameters for GetWorkerActionsMetadata.
 type GetWorkerActionsMetadataParams struct {
+	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// ExecuteWorkerTestV2Params defines parameters for ExecuteWorkerTestV2.
+type ExecuteWorkerTestV2Params struct {
+	// Debug Optional query parameter. When true the run's log lines are kept with the result. Defaults to false.
+	Debug *bool `form:"debug,omitempty" json:"debug,omitempty"`
+
+	// ProjectKey Optional query parameter. Project of the worker; required when the worker belongs to a project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+}
+
+// CreateWorkerV2Params defines parameters for CreateWorkerV2.
+type CreateWorkerV2Params struct {
 	// ProjectKey Optional query parameter. Project to act for. Required for project administrators, who must also name the same project in the worker.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
 }
@@ -847,6 +1231,15 @@ type CreateWorkerJSONRequestBody = WorkerCreateRequest
 
 // UpdateWorkerJSONRequestBody defines body for UpdateWorker for application/json ContentType.
 type UpdateWorkerJSONRequestBody = WorkerUpdateRequest
+
+// ExecuteWorkerTestV2JSONRequestBody defines body for ExecuteWorkerTestV2 for application/json ContentType.
+type ExecuteWorkerTestV2JSONRequestBody = WorkerTestRequestV2
+
+// CreateWorkerV2JSONRequestBody defines body for CreateWorkerV2 for application/json ContentType.
+type CreateWorkerV2JSONRequestBody = WorkerCreateRequestV2
+
+// UpdateWorkerV2JSONRequestBody defines body for UpdateWorkerV2 for application/json ContentType.
+type UpdateWorkerV2JSONRequestBody = WorkerUpdateRequestV2
 
 // Getter for additional properties for WorkerExecutionResult. Returns the specified
 // element and whether it was found
@@ -1044,28 +1437,35 @@ type ClientInterface interface {
 
 	// ExecuteHttpTriggeredWorkerWithBody Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-	ExecuteHttpTriggeredWorkerWithBody(ctx context.Context, workerKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ExecuteHttpTriggeredWorkerWithBody(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExecuteHttpTriggeredWorker Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-	ExecuteHttpTriggeredWorker(ctx context.Context, workerKey string, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ExecuteHttpTriggeredWorker(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorkerExecutionHistory List recorded executions
 	//
-	// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Corresponds with GET /api/v1/execution_history (the `GetWorkerExecutionHistory` operationId).
 	GetWorkerExecutionHistory(ctx context.Context, params *GetWorkerExecutionHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorkerOptions Get the worker settings
+	//
+	// Returns the server settings a client reads before saving a worker, as `jf worker deploy` does (`FetchOptions` in `commands/common/cmd_worker_api.go`), with the shape of `OptionsMetadata` in `commands/common/options.go`. Platform administrators, or project administrators with projectKey.
+	//
+	// Corresponds with GET /api/v1/options (the `GetWorkerOptions` operationId).
+	GetWorkerOptions(ctx context.Context, params *GetWorkerOptionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RerunWorkerWithBody Rerun a recorded execution
 	//
@@ -1108,7 +1508,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestGenericWithBody Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1117,7 +1517,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestGeneric Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1126,7 +1526,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTestWithBody Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1135,7 +1535,7 @@ type ClientInterface interface {
 
 	// ExecuteWorkerTest Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1144,10 +1544,10 @@ type ClientInterface interface {
 
 	// GetWorkers List workers
 	//
-	// Returns every worker. Platform administrators only.
+	// Returns the workers of one scope, wrapped as {"workers": [...]}. Without projectKey the platform-level workers are listed; with it, the workers of that project. Platform administrators, or project administrators with projectKey.
 	//
 	// Corresponds with GET /api/v1/workers (the `GetWorkers` operationId).
-	GetWorkers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetWorkers(ctx context.Context, params *GetWorkersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateWorkerWithBody Create a worker
 	//
@@ -1187,17 +1587,17 @@ type ClientInterface interface {
 
 	// DeleteWorker Delete a worker
 	//
-	// Deletes a worker; its recorded executions are removed with it. Platform administrators only.
+	// Deletes a worker; its recorded executions are removed with it. Platform administrators, or project administrators with projectKey.
 	//
 	// Corresponds with DELETE /api/v1/workers/{workerKey} (the `DeleteWorker` operationId).
-	DeleteWorker(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteWorker(ctx context.Context, workerKey string, params *DeleteWorkerParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorker Get a worker
 	//
-	// Returns one worker, including its script. Platform administrators only.
+	// Returns one worker, including its script. Platform administrators, or project administrators with projectKey.
 	//
 	// Corresponds with GET /api/v1/workers/{workerKey} (the `GetWorker` operationId).
-	GetWorker(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetWorker(ctx context.Context, workerKey string, params *GetWorkerParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWorkerActionsMetadata Describe the actions
 	//
@@ -1205,6 +1605,60 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v2/actions (the `GetWorkerActionsMetadata` operationId).
 	GetWorkerActionsMetadata(ctx context.Context, params *GetWorkerActionsMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExecuteWorkerTestV2WithBody Test a saved worker (v2)
+	//
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+	ExecuteWorkerTestV2WithBody(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExecuteWorkerTestV2 Test a saved worker (v2)
+	//
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+	ExecuteWorkerTestV2(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, body ExecuteWorkerTestV2JSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkerV2WithBody Create a worker (v2)
+	//
+	// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+	CreateWorkerV2WithBody(ctx context.Context, params *CreateWorkerV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkerV2 Create a worker (v2)
+	//
+	// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+	CreateWorkerV2(ctx context.Context, params *CreateWorkerV2Params, body CreateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkerV2WithBody Update a worker (v2)
+	//
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+	UpdateWorkerV2WithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkerV2 Update a worker (v2)
+	//
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+	UpdateWorkerV2(ctx context.Context, body UpdateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetWorkerActions List action names
@@ -1226,13 +1680,13 @@ func (c *Client) GetWorkerActions(ctx context.Context, reqEditors ...RequestEdit
 
 // ExecuteHttpTriggeredWorkerWithBody Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-func (c *Client) ExecuteHttpTriggeredWorkerWithBody(ctx context.Context, workerKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExecuteHttpTriggeredWorkerRequestWithBody(c.Server, workerKey, contentType, body)
+func (c *Client) ExecuteHttpTriggeredWorkerWithBody(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExecuteHttpTriggeredWorkerRequestWithBody(c.Server, workerKey, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1245,13 +1699,13 @@ func (c *Client) ExecuteHttpTriggeredWorkerWithBody(ctx context.Context, workerK
 
 // ExecuteHttpTriggeredWorker Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-func (c *Client) ExecuteHttpTriggeredWorker(ctx context.Context, workerKey string, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExecuteHttpTriggeredWorkerRequest(c.Server, workerKey, body)
+func (c *Client) ExecuteHttpTriggeredWorker(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExecuteHttpTriggeredWorkerRequest(c.Server, workerKey, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1264,11 +1718,28 @@ func (c *Client) ExecuteHttpTriggeredWorker(ctx context.Context, workerKey strin
 
 // GetWorkerExecutionHistory List recorded executions
 //
-// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Corresponds with GET /api/v1/execution_history (the `GetWorkerExecutionHistory` operationId).
 func (c *Client) GetWorkerExecutionHistory(ctx context.Context, params *GetWorkerExecutionHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWorkerExecutionHistoryRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWorkerOptions Get the worker settings
+//
+// Returns the server settings a client reads before saving a worker, as `jf worker deploy` does (`FetchOptions` in `commands/common/cmd_worker_api.go`), with the shape of `OptionsMetadata` in `commands/common/options.go`. Platform administrators, or project administrators with projectKey.
+//
+// Corresponds with GET /api/v1/options (the `GetWorkerOptions` operationId).
+func (c *Client) GetWorkerOptions(ctx context.Context, params *GetWorkerOptionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkerOptionsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1370,7 +1841,7 @@ func (c *Client) CheckWorkersReadiness(ctx context.Context, reqEditors ...Reques
 
 // ExecuteWorkerTestGenericWithBody Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1389,7 +1860,7 @@ func (c *Client) ExecuteWorkerTestGenericWithBody(ctx context.Context, params *E
 
 // ExecuteWorkerTestGeneric Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1408,7 +1879,7 @@ func (c *Client) ExecuteWorkerTestGeneric(ctx context.Context, params *ExecuteWo
 
 // ExecuteWorkerTestWithBody Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1427,7 +1898,7 @@ func (c *Client) ExecuteWorkerTestWithBody(ctx context.Context, workerKey string
 
 // ExecuteWorkerTest Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1446,11 +1917,11 @@ func (c *Client) ExecuteWorkerTest(ctx context.Context, workerKey string, params
 
 // GetWorkers List workers
 //
-// Returns every worker. Platform administrators only.
+// Returns the workers of one scope, wrapped as {"workers": [...]}. Without projectKey the platform-level workers are listed; with it, the workers of that project. Platform administrators, or project administrators with projectKey.
 //
 // Corresponds with GET /api/v1/workers (the `GetWorkers` operationId).
-func (c *Client) GetWorkers(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetWorkersRequest(c.Server)
+func (c *Client) GetWorkers(ctx context.Context, params *GetWorkersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkersRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1539,11 +2010,11 @@ func (c *Client) UpdateWorker(ctx context.Context, body UpdateWorkerJSONRequestB
 
 // DeleteWorker Delete a worker
 //
-// Deletes a worker; its recorded executions are removed with it. Platform administrators only.
+// Deletes a worker; its recorded executions are removed with it. Platform administrators, or project administrators with projectKey.
 //
 // Corresponds with DELETE /api/v1/workers/{workerKey} (the `DeleteWorker` operationId).
-func (c *Client) DeleteWorker(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteWorkerRequest(c.Server, workerKey)
+func (c *Client) DeleteWorker(ctx context.Context, workerKey string, params *DeleteWorkerParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWorkerRequest(c.Server, workerKey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1556,11 +2027,11 @@ func (c *Client) DeleteWorker(ctx context.Context, workerKey string, reqEditors 
 
 // GetWorker Get a worker
 //
-// Returns one worker, including its script. Platform administrators only.
+// Returns one worker, including its script. Platform administrators, or project administrators with projectKey.
 //
 // Corresponds with GET /api/v1/workers/{workerKey} (the `GetWorker` operationId).
-func (c *Client) GetWorker(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetWorkerRequest(c.Server, workerKey)
+func (c *Client) GetWorker(ctx context.Context, workerKey string, params *GetWorkerParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkerRequest(c.Server, workerKey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1578,6 +2049,120 @@ func (c *Client) GetWorker(ctx context.Context, workerKey string, reqEditors ...
 // Corresponds with GET /api/v2/actions (the `GetWorkerActionsMetadata` operationId).
 func (c *Client) GetWorkerActionsMetadata(ctx context.Context, params *GetWorkerActionsMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetWorkerActionsMetadataRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExecuteWorkerTestV2WithBody Test a saved worker (v2)
+//
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+func (c *Client) ExecuteWorkerTestV2WithBody(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExecuteWorkerTestV2RequestWithBody(c.Server, workerKey, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExecuteWorkerTestV2 Test a saved worker (v2)
+//
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+func (c *Client) ExecuteWorkerTestV2(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, body ExecuteWorkerTestV2JSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExecuteWorkerTestV2Request(c.Server, workerKey, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkerV2WithBody Create a worker (v2)
+//
+// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+func (c *Client) CreateWorkerV2WithBody(ctx context.Context, params *CreateWorkerV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkerV2RequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkerV2 Create a worker (v2)
+//
+// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+func (c *Client) CreateWorkerV2(ctx context.Context, params *CreateWorkerV2Params, body CreateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkerV2Request(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkerV2WithBody Update a worker (v2)
+//
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+func (c *Client) UpdateWorkerV2WithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkerV2RequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkerV2 Update a worker (v2)
+//
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+func (c *Client) UpdateWorkerV2(ctx context.Context, body UpdateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkerV2Request(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1616,18 +2201,18 @@ func NewGetWorkerActionsRequest(server string) (*http.Request, error) {
 }
 
 // NewExecuteHttpTriggeredWorkerRequest calls the generic ExecuteHttpTriggeredWorker builder with application/json body
-func NewExecuteHttpTriggeredWorkerRequest(server string, workerKey string, body ExecuteHttpTriggeredWorkerJSONRequestBody) (*http.Request, error) {
+func NewExecuteHttpTriggeredWorkerRequest(server string, workerKey string, params *ExecuteHttpTriggeredWorkerParams, body ExecuteHttpTriggeredWorkerJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewExecuteHttpTriggeredWorkerRequestWithBody(server, workerKey, "application/json", bodyReader)
+	return NewExecuteHttpTriggeredWorkerRequestWithBody(server, workerKey, params, "application/json", bodyReader)
 }
 
 // NewExecuteHttpTriggeredWorkerRequestWithBody constructs an http.Request for the ExecuteHttpTriggeredWorker method, with any body, and a specified content type
-func NewExecuteHttpTriggeredWorkerRequestWithBody(server string, workerKey string, contentType string, body io.Reader) (*http.Request, error) {
+func NewExecuteHttpTriggeredWorkerRequestWithBody(server string, workerKey string, params *ExecuteHttpTriggeredWorkerParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1650,6 +2235,33 @@ func NewExecuteHttpTriggeredWorkerRequestWithBody(server string, workerKey strin
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
@@ -1749,6 +2361,60 @@ func NewGetWorkerExecutionHistoryRequest(server string, params *GetWorkerExecuti
 			}
 
 		}
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorkerOptionsRequest constructs an http.Request for the GetWorkerOptions method
+func NewGetWorkerOptionsRequest(server string, params *GetWorkerOptionsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/options")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
 
 		if params.ProjectKey != nil {
 
@@ -2083,6 +2749,18 @@ func NewExecuteWorkerTestRequestWithBody(server string, workerKey string, params
 
 		}
 
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -2100,7 +2778,7 @@ func NewExecuteWorkerTestRequestWithBody(server string, workerKey string, params
 }
 
 // NewGetWorkersRequest constructs an http.Request for the GetWorkers method
-func NewGetWorkersRequest(server string) (*http.Request, error) {
+func NewGetWorkersRequest(server string, params *GetWorkersParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -2116,6 +2794,45 @@ func NewGetWorkersRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -2234,7 +2951,7 @@ func NewUpdateWorkerRequestWithBody(server string, contentType string, body io.R
 }
 
 // NewDeleteWorkerRequest constructs an http.Request for the DeleteWorker method
-func NewDeleteWorkerRequest(server string, workerKey string) (*http.Request, error) {
+func NewDeleteWorkerRequest(server string, workerKey string, params *DeleteWorkerParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -2257,6 +2974,33 @@ func NewDeleteWorkerRequest(server string, workerKey string) (*http.Request, err
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -2268,7 +3012,7 @@ func NewDeleteWorkerRequest(server string, workerKey string) (*http.Request, err
 }
 
 // NewGetWorkerRequest constructs an http.Request for the GetWorker method
-func NewGetWorkerRequest(server string, workerKey string) (*http.Request, error) {
+func NewGetWorkerRequest(server string, workerKey string, params *GetWorkerParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -2291,6 +3035,33 @@ func NewGetWorkerRequest(server string, workerKey string) (*http.Request, error)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -2355,6 +3126,199 @@ func NewGetWorkerActionsMetadataRequest(server string, params *GetWorkerActionsM
 	return req, nil
 }
 
+// NewExecuteWorkerTestV2Request calls the generic ExecuteWorkerTestV2 builder with application/json body
+func NewExecuteWorkerTestV2Request(server string, workerKey string, params *ExecuteWorkerTestV2Params, body ExecuteWorkerTestV2JSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewExecuteWorkerTestV2RequestWithBody(server, workerKey, params, "application/json", bodyReader)
+}
+
+// NewExecuteWorkerTestV2RequestWithBody constructs an http.Request for the ExecuteWorkerTestV2 method, with any body, and a specified content type
+func NewExecuteWorkerTestV2RequestWithBody(server string, workerKey string, params *ExecuteWorkerTestV2Params, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workerKey", workerKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/test/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Debug != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "debug", *params.Debug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateWorkerV2Request calls the generic CreateWorkerV2 builder with application/json body
+func NewCreateWorkerV2Request(server string, params *CreateWorkerV2Params, body CreateWorkerV2JSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWorkerV2RequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateWorkerV2RequestWithBody constructs an http.Request for the CreateWorkerV2 method, with any body, and a specified content type
+func NewCreateWorkerV2RequestWithBody(server string, params *CreateWorkerV2Params, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/workers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUpdateWorkerV2Request calls the generic UpdateWorkerV2 builder with application/json body
+func NewUpdateWorkerV2Request(server string, body UpdateWorkerV2JSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWorkerV2RequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUpdateWorkerV2RequestWithBody constructs an http.Request for the UpdateWorkerV2 method, with any body, and a specified content type
+func NewUpdateWorkerV2RequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/workers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2410,30 +3374,39 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteHttpTriggeredWorkerWithBodyWithResponse Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-	ExecuteHttpTriggeredWorkerWithBodyWithResponse(ctx context.Context, workerKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error)
+	ExecuteHttpTriggeredWorkerWithBodyWithResponse(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error)
 
 	// ExecuteHttpTriggeredWorkerWithResponse Execute a worker
 	//
-	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+	// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-	ExecuteHttpTriggeredWorkerWithResponse(ctx context.Context, workerKey string, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error)
+	ExecuteHttpTriggeredWorkerWithResponse(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error)
 
 	// GetWorkerExecutionHistoryWithResponse List recorded executions
 	//
-	// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/execution_history (the `GetWorkerExecutionHistory` operationId).
 	GetWorkerExecutionHistoryWithResponse(ctx context.Context, params *GetWorkerExecutionHistoryParams, reqEditors ...RequestEditorFn) (*GetWorkerExecutionHistoryResponse, error)
+
+	// GetWorkerOptionsWithResponse Get the worker settings
+	//
+	// Returns the server settings a client reads before saving a worker, as `jf worker deploy` does (`FetchOptions` in `commands/common/cmd_worker_api.go`), with the shape of `OptionsMetadata` in `commands/common/options.go`. Platform administrators, or project administrators with projectKey.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/options (the `GetWorkerOptions` operationId).
+	GetWorkerOptionsWithResponse(ctx context.Context, params *GetWorkerOptionsParams, reqEditors ...RequestEditorFn) (*GetWorkerOptionsResponse, error)
 
 	// RerunWorkerWithBodyWithResponse Rerun a recorded execution
 	//
@@ -2482,7 +3455,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestGenericWithBodyWithResponse Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2491,7 +3464,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestGenericWithResponse Test an unsaved script
 	//
-	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+	// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2500,7 +3473,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestWithBodyWithResponse Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2509,7 +3482,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteWorkerTestWithResponse Test a saved worker
 	//
-	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+	// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -2518,12 +3491,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetWorkersWithResponse List workers
 	//
-	// Returns every worker. Platform administrators only.
+	// Returns the workers of one scope, wrapped as {"workers": [...]}. Without projectKey the platform-level workers are listed; with it, the workers of that project. Platform administrators, or project administrators with projectKey.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/workers (the `GetWorkers` operationId).
-	GetWorkersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWorkersResponse, error)
+	GetWorkersWithResponse(ctx context.Context, params *GetWorkersParams, reqEditors ...RequestEditorFn) (*GetWorkersResponse, error)
 
 	// CreateWorkerWithBodyWithResponse Create a worker
 	//
@@ -2563,21 +3536,21 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteWorkerWithResponse Delete a worker
 	//
-	// Deletes a worker; its recorded executions are removed with it. Platform administrators only.
+	// Deletes a worker; its recorded executions are removed with it. Platform administrators, or project administrators with projectKey.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v1/workers/{workerKey} (the `DeleteWorker` operationId).
-	DeleteWorkerWithResponse(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*DeleteWorkerResponse, error)
+	DeleteWorkerWithResponse(ctx context.Context, workerKey string, params *DeleteWorkerParams, reqEditors ...RequestEditorFn) (*DeleteWorkerResponse, error)
 
 	// GetWorkerWithResponse Get a worker
 	//
-	// Returns one worker, including its script. Platform administrators only.
+	// Returns one worker, including its script. Platform administrators, or project administrators with projectKey.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/workers/{workerKey} (the `GetWorker` operationId).
-	GetWorkerWithResponse(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*GetWorkerResponse, error)
+	GetWorkerWithResponse(ctx context.Context, workerKey string, params *GetWorkerParams, reqEditors ...RequestEditorFn) (*GetWorkerResponse, error)
 
 	// GetWorkerActionsMetadataWithResponse Describe the actions
 	//
@@ -2587,6 +3560,60 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v2/actions (the `GetWorkerActionsMetadata` operationId).
 	GetWorkerActionsMetadataWithResponse(ctx context.Context, params *GetWorkerActionsMetadataParams, reqEditors ...RequestEditorFn) (*GetWorkerActionsMetadataResponse, error)
+
+	// ExecuteWorkerTestV2WithBodyWithResponse Test a saved worker (v2)
+	//
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+	ExecuteWorkerTestV2WithBodyWithResponse(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecuteWorkerTestV2Response, error)
+
+	// ExecuteWorkerTestV2WithResponse Test a saved worker (v2)
+	//
+	// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+	ExecuteWorkerTestV2WithResponse(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, body ExecuteWorkerTestV2JSONRequestBody, reqEditors ...RequestEditorFn) (*ExecuteWorkerTestV2Response, error)
+
+	// CreateWorkerV2WithBodyWithResponse Create a worker (v2)
+	//
+	// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+	CreateWorkerV2WithBodyWithResponse(ctx context.Context, params *CreateWorkerV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkerV2Response, error)
+
+	// CreateWorkerV2WithResponse Create a worker (v2)
+	//
+	// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+	CreateWorkerV2WithResponse(ctx context.Context, params *CreateWorkerV2Params, body CreateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkerV2Response, error)
+
+	// UpdateWorkerV2WithBodyWithResponse Update a worker (v2)
+	//
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+	UpdateWorkerV2WithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkerV2Response, error)
+
+	// UpdateWorkerV2WithResponse Update a worker (v2)
+	//
+	// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+	UpdateWorkerV2WithResponse(ctx context.Context, body UpdateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkerV2Response, error)
 }
 
 // GetWorkerActionsResponse429Headers the declared response headers of an HTTP 429 response for GetWorkerActions
@@ -2851,6 +3878,93 @@ func (r GetWorkerExecutionHistoryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetWorkerExecutionHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetWorkerOptionsResponse429Headers the declared response headers of an HTTP 429 response for GetWorkerOptions
+type GetWorkerOptionsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// GetWorkerOptionsResponse503Headers the declared response headers of an HTTP 503 response for GetWorkerOptions
+type GetWorkerOptionsResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetWorkerOptionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkerOptions
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *WorkerUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *WorkerForbidden
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetWorkerOptionsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetWorkerOptionsResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorkerOptionsResponse) GetJSON200() *WorkerOptions {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetWorkerOptionsResponse) GetJSON401() *WorkerUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetWorkerOptionsResponse) GetJSON403() *WorkerForbidden {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetWorkerOptionsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetWorkerOptionsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorkerOptionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkerOptionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkerOptionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkerOptionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3390,7 +4504,7 @@ type GetWorkersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Worker
+	JSON200 *WorkerList
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *WorkerUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -3406,7 +4520,7 @@ type GetWorkersResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetWorkersResponse) GetJSON200() *[]Worker {
+func (r GetWorkersResponse) GetJSON200() *WorkerList {
 	return r.JSON200
 }
 
@@ -3908,6 +5022,288 @@ func (r GetWorkerActionsMetadataResponse) ContentType() string {
 	return ""
 }
 
+// ExecuteWorkerTestV2Response429Headers the declared response headers of an HTTP 429 response for ExecuteWorkerTestV2
+type ExecuteWorkerTestV2Response429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// ExecuteWorkerTestV2Response503Headers the declared response headers of an HTTP 503 response for ExecuteWorkerTestV2
+type ExecuteWorkerTestV2Response503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type ExecuteWorkerTestV2Response struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkerTestResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *WorkerBadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *WorkerUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *WorkerForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *WorkerNotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ExecuteWorkerTestV2Response429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ExecuteWorkerTestV2Response503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExecuteWorkerTestV2Response) GetJSON200() *WorkerTestResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ExecuteWorkerTestV2Response) GetJSON400() *WorkerBadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ExecuteWorkerTestV2Response) GetJSON401() *WorkerUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ExecuteWorkerTestV2Response) GetJSON403() *WorkerForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ExecuteWorkerTestV2Response) GetJSON404() *WorkerNotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ExecuteWorkerTestV2Response) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ExecuteWorkerTestV2Response) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ExecuteWorkerTestV2Response) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExecuteWorkerTestV2Response) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExecuteWorkerTestV2Response) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExecuteWorkerTestV2Response) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CreateWorkerV2Response429Headers the declared response headers of an HTTP 429 response for CreateWorkerV2
+type CreateWorkerV2Response429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// CreateWorkerV2Response503Headers the declared response headers of an HTTP 503 response for CreateWorkerV2
+type CreateWorkerV2Response503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type CreateWorkerV2Response struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *WorkerBadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *WorkerUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *WorkerForbidden
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateWorkerV2Response429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateWorkerV2Response503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateWorkerV2Response) GetJSON400() *WorkerBadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateWorkerV2Response) GetJSON401() *WorkerUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateWorkerV2Response) GetJSON403() *WorkerForbidden {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r CreateWorkerV2Response) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r CreateWorkerV2Response) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWorkerV2Response) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWorkerV2Response) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWorkerV2Response) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWorkerV2Response) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateWorkerV2Response429Headers the declared response headers of an HTTP 429 response for UpdateWorkerV2
+type UpdateWorkerV2Response429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// UpdateWorkerV2Response503Headers the declared response headers of an HTTP 503 response for UpdateWorkerV2
+type UpdateWorkerV2Response503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type UpdateWorkerV2Response struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *WorkerBadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *WorkerUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *WorkerForbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *WorkerNotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateWorkerV2Response429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *UpdateWorkerV2Response503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateWorkerV2Response) GetJSON400() *WorkerBadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateWorkerV2Response) GetJSON401() *WorkerUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateWorkerV2Response) GetJSON403() *WorkerForbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateWorkerV2Response) GetJSON404() *WorkerNotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateWorkerV2Response) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateWorkerV2Response) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWorkerV2Response) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWorkerV2Response) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWorkerV2Response) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWorkerV2Response) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetWorkerActionsWithResponse List action names
 //
 // Returns the names of the actions this instance can trigger. Platform administrators only.
@@ -3925,13 +5321,13 @@ func (c *ClientWithResponses) GetWorkerActionsWithResponse(ctx context.Context, 
 
 // ExecuteHttpTriggeredWorkerWithBodyWithResponse Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithBodyWithResponse(ctx context.Context, workerKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error) {
-	rsp, err := c.ExecuteHttpTriggeredWorkerWithBody(ctx, workerKey, contentType, body, reqEditors...)
+func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithBodyWithResponse(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error) {
+	rsp, err := c.ExecuteHttpTriggeredWorkerWithBody(ctx, workerKey, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -3940,13 +5336,13 @@ func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithBodyWithResponse(ctx
 
 // ExecuteHttpTriggeredWorkerWithResponse Execute a worker
 //
-// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
+// Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Administrators, or any authenticated user when the worker is shared. A worker for any other action is rejected with 400; a run that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/execute/{workerKey} (the `ExecuteHttpTriggeredWorker` operationId).
-func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithResponse(ctx context.Context, workerKey string, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error) {
-	rsp, err := c.ExecuteHttpTriggeredWorker(ctx, workerKey, body, reqEditors...)
+func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithResponse(ctx context.Context, workerKey string, params *ExecuteHttpTriggeredWorkerParams, body ExecuteHttpTriggeredWorkerJSONRequestBody, reqEditors ...RequestEditorFn) (*ExecuteHttpTriggeredWorkerResponse, error) {
+	rsp, err := c.ExecuteHttpTriggeredWorker(ctx, workerKey, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -3955,7 +5351,7 @@ func (c *ClientWithResponses) ExecuteHttpTriggeredWorkerWithResponse(ctx context
 
 // GetWorkerExecutionHistoryWithResponse List recorded executions
 //
-// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Returns recorded executions, newest first. Successful runs are recorded only for workers with debug true; failures, including runs stopped by a limit, always are, with errorCode set. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -3966,6 +5362,21 @@ func (c *ClientWithResponses) GetWorkerExecutionHistoryWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseGetWorkerExecutionHistoryResponse(rsp)
+}
+
+// GetWorkerOptionsWithResponse Get the worker settings
+//
+// Returns the server settings a client reads before saving a worker, as `jf worker deploy` does (`FetchOptions` in `commands/common/cmd_worker_api.go`), with the shape of `OptionsMetadata` in `commands/common/options.go`. Platform administrators, or project administrators with projectKey.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/options (the `GetWorkerOptions` operationId).
+func (c *ClientWithResponses) GetWorkerOptionsWithResponse(ctx context.Context, params *GetWorkerOptionsParams, reqEditors ...RequestEditorFn) (*GetWorkerOptionsResponse, error) {
+	rsp, err := c.GetWorkerOptions(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkerOptionsResponse(rsp)
 }
 
 // RerunWorkerWithBodyWithResponse Rerun a recorded execution
@@ -4045,7 +5456,7 @@ func (c *ClientWithResponses) CheckWorkersReadinessWithResponse(ctx context.Cont
 
 // ExecuteWorkerTestGenericWithBodyWithResponse Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4060,7 +5471,7 @@ func (c *ClientWithResponses) ExecuteWorkerTestGenericWithBodyWithResponse(ctx c
 
 // ExecuteWorkerTestGenericWithResponse Test an unsaved script
 //
-// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
+// Transpiles and runs a script that is not saved, with the given action and input, and returns its outcome keyed by action. Nothing is stored. A run that breaches a limit is terminated and answered with 400, its errorCode in the message. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4075,7 +5486,7 @@ func (c *ClientWithResponses) ExecuteWorkerTestGenericWithResponse(ctx context.C
 
 // ExecuteWorkerTestWithBodyWithResponse Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4090,7 +5501,7 @@ func (c *ClientWithResponses) ExecuteWorkerTestWithBodyWithResponse(ctx context.
 
 // ExecuteWorkerTestWithResponse Test a saved worker
 //
-// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, a call stack depth of 100, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
+// Runs the given script in the context of a saved worker: its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails. Platform administrators, or project administrators for the worker's project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -4105,13 +5516,13 @@ func (c *ClientWithResponses) ExecuteWorkerTestWithResponse(ctx context.Context,
 
 // GetWorkersWithResponse List workers
 //
-// Returns every worker. Platform administrators only.
+// Returns the workers of one scope, wrapped as {"workers": [...]}. Without projectKey the platform-level workers are listed; with it, the workers of that project. Platform administrators, or project administrators with projectKey.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/workers (the `GetWorkers` operationId).
-func (c *ClientWithResponses) GetWorkersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWorkersResponse, error) {
-	rsp, err := c.GetWorkers(ctx, reqEditors...)
+func (c *ClientWithResponses) GetWorkersWithResponse(ctx context.Context, params *GetWorkersParams, reqEditors ...RequestEditorFn) (*GetWorkersResponse, error) {
+	rsp, err := c.GetWorkers(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -4180,13 +5591,13 @@ func (c *ClientWithResponses) UpdateWorkerWithResponse(ctx context.Context, body
 
 // DeleteWorkerWithResponse Delete a worker
 //
-// Deletes a worker; its recorded executions are removed with it. Platform administrators only.
+// Deletes a worker; its recorded executions are removed with it. Platform administrators, or project administrators with projectKey.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /api/v1/workers/{workerKey} (the `DeleteWorker` operationId).
-func (c *ClientWithResponses) DeleteWorkerWithResponse(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*DeleteWorkerResponse, error) {
-	rsp, err := c.DeleteWorker(ctx, workerKey, reqEditors...)
+func (c *ClientWithResponses) DeleteWorkerWithResponse(ctx context.Context, workerKey string, params *DeleteWorkerParams, reqEditors ...RequestEditorFn) (*DeleteWorkerResponse, error) {
+	rsp, err := c.DeleteWorker(ctx, workerKey, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -4195,13 +5606,13 @@ func (c *ClientWithResponses) DeleteWorkerWithResponse(ctx context.Context, work
 
 // GetWorkerWithResponse Get a worker
 //
-// Returns one worker, including its script. Platform administrators only.
+// Returns one worker, including its script. Platform administrators, or project administrators with projectKey.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/workers/{workerKey} (the `GetWorker` operationId).
-func (c *ClientWithResponses) GetWorkerWithResponse(ctx context.Context, workerKey string, reqEditors ...RequestEditorFn) (*GetWorkerResponse, error) {
-	rsp, err := c.GetWorker(ctx, workerKey, reqEditors...)
+func (c *ClientWithResponses) GetWorkerWithResponse(ctx context.Context, workerKey string, params *GetWorkerParams, reqEditors ...RequestEditorFn) (*GetWorkerResponse, error) {
+	rsp, err := c.GetWorker(ctx, workerKey, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -4221,6 +5632,96 @@ func (c *ClientWithResponses) GetWorkerActionsMetadataWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParseGetWorkerActionsMetadataResponse(rsp)
+}
+
+// ExecuteWorkerTestV2WithBodyWithResponse Test a saved worker (v2)
+//
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+func (c *ClientWithResponses) ExecuteWorkerTestV2WithBodyWithResponse(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExecuteWorkerTestV2Response, error) {
+	rsp, err := c.ExecuteWorkerTestV2WithBody(ctx, workerKey, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExecuteWorkerTestV2Response(rsp)
+}
+
+// ExecuteWorkerTestV2WithResponse Test a saved worker (v2)
+//
+// Runs the given script in the context of a saved worker, as the v1 keyed test does, with the action named as {application, name}. This is the test request of the `jf worker` integration runner (`TestRunWorker` in `test/infra/itest_runner.go`). Its secrets and properties apply, overlaid by any staged ones, and a BEFORE_ decision is returned without being applied to a real operation. A run that breaches a limit is terminated and answered with 400. Platform administrators, or project administrators for the worker's project.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/test/{workerKey} (the `ExecuteWorkerTestV2` operationId).
+func (c *ClientWithResponses) ExecuteWorkerTestV2WithResponse(ctx context.Context, workerKey string, params *ExecuteWorkerTestV2Params, body ExecuteWorkerTestV2JSONRequestBody, reqEditors ...RequestEditorFn) (*ExecuteWorkerTestV2Response, error) {
+	rsp, err := c.ExecuteWorkerTestV2(ctx, workerKey, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExecuteWorkerTestV2Response(rsp)
+}
+
+// CreateWorkerV2WithBodyWithResponse Create a worker (v2)
+//
+// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+func (c *ClientWithResponses) CreateWorkerV2WithBodyWithResponse(ctx context.Context, params *CreateWorkerV2Params, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkerV2Response, error) {
+	rsp, err := c.CreateWorkerV2WithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkerV2Response(rsp)
+}
+
+// CreateWorkerV2WithResponse Create a worker (v2)
+//
+// Saves a new worker after transpiling its script, from the v2 definition `jf worker deploy` sends when the worker does not exist yet (`deployCommandHandler.run` in `commands/deploy_cmd.go`). Answers 201 with no body. Platform administrators, or project administrators with projectKey for actions that support projects. A duplicate key is rejected with 400.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v2/workers (the `CreateWorkerV2` operationId).
+func (c *ClientWithResponses) CreateWorkerV2WithResponse(ctx context.Context, params *CreateWorkerV2Params, body CreateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkerV2Response, error) {
+	rsp, err := c.CreateWorkerV2(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkerV2Response(rsp)
+}
+
+// UpdateWorkerV2WithBodyWithResponse Update a worker (v2)
+//
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+func (c *ClientWithResponses) UpdateWorkerV2WithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkerV2Response, error) {
+	rsp, err := c.UpdateWorkerV2WithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkerV2Response(rsp)
+}
+
+// UpdateWorkerV2WithResponse Update a worker (v2)
+//
+// Changes an existing worker, identified by key in the body, from the v2 definition `jf worker deploy` sends when the worker exists (`deployCommandHandler.run` in `commands/deploy_cmd.go`); a new script is transpiled before it is saved. Answers 204 with no body. Platform administrators only.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v2/workers (the `UpdateWorkerV2` operationId).
+func (c *ClientWithResponses) UpdateWorkerV2WithResponse(ctx context.Context, body UpdateWorkerV2JSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkerV2Response, error) {
+	rsp, err := c.UpdateWorkerV2(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkerV2Response(rsp)
 }
 
 // ParseGetWorkerActionsResponse parses an HTTP response from a GetWorkerActionsWithResponse call
@@ -4518,6 +6019,111 @@ func ParseGetWorkerExecutionHistoryResponse(rsp *http.Response) (*GetWorkerExecu
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetWorkerExecutionHistoryResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetWorkerOptionsResponse parses an HTTP response from a GetWorkerOptionsWithResponse call
+func ParseGetWorkerOptionsResponse(rsp *http.Response) (*GetWorkerOptionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkerOptionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkerOptions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest WorkerUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest WorkerForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetWorkerOptionsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetWorkerOptionsResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -5183,7 +6789,7 @@ func ParseGetWorkersResponse(rsp *http.Response) (*GetWorkersResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Worker
+		var dest WorkerList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -5797,6 +7403,348 @@ func ParseGetWorkerActionsMetadataResponse(rsp *http.Response) (*GetWorkerAction
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetWorkerActionsMetadataResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseExecuteWorkerTestV2Response parses an HTTP response from a ExecuteWorkerTestV2WithResponse call
+func ParseExecuteWorkerTestV2Response(rsp *http.Response) (*ExecuteWorkerTestV2Response, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExecuteWorkerTestV2Response{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkerTestResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest WorkerBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest WorkerUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest WorkerForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest WorkerNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ExecuteWorkerTestV2Response429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ExecuteWorkerTestV2Response503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateWorkerV2Response parses an HTTP response from a CreateWorkerV2WithResponse call
+func ParseCreateWorkerV2Response(rsp *http.Response) (*CreateWorkerV2Response, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWorkerV2Response{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest WorkerBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest WorkerUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest WorkerForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers CreateWorkerV2Response429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateWorkerV2Response503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWorkerV2Response parses an HTTP response from a UpdateWorkerV2WithResponse call
+func ParseUpdateWorkerV2Response(rsp *http.Response) (*UpdateWorkerV2Response, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWorkerV2Response{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest WorkerBadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest WorkerUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest WorkerForbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest WorkerNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateWorkerV2Response429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers UpdateWorkerV2Response503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

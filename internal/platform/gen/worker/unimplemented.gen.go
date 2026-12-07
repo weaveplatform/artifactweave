@@ -26,6 +26,10 @@ func (UnimplementedStrict) GetWorkerExecutionHistory(context.Context, GetWorkerE
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) GetWorkerOptions(context.Context, GetWorkerOptionsRequestObject) (GetWorkerOptionsResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) RerunWorker(context.Context, RerunWorkerRequestObject) (RerunWorkerResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }
@@ -71,5 +75,17 @@ func (UnimplementedStrict) GetWorker(context.Context, GetWorkerRequestObject) (G
 }
 
 func (UnimplementedStrict) GetWorkerActionsMetadata(context.Context, GetWorkerActionsMetadataRequestObject) (GetWorkerActionsMetadataResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) ExecuteWorkerTestV2(context.Context, ExecuteWorkerTestV2RequestObject) (ExecuteWorkerTestV2ResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) CreateWorkerV2(context.Context, CreateWorkerV2RequestObject) (CreateWorkerV2ResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) UpdateWorkerV2(context.Context, UpdateWorkerV2RequestObject) (UpdateWorkerV2ResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

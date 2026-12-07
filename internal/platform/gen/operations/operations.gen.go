@@ -702,6 +702,7 @@ var Table = []Operation{
 	{Service: "worker", Method: "GET", Pattern: "/worker/api/v1/actions", OperationID: "getWorkerActions", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
 	{Service: "worker", Method: "POST", Pattern: "/worker/api/v1/execute/{workerKey}", OperationID: "executeHttpTriggeredWorker", Cost: "expensive", Idempotency: "none"},
 	{Service: "worker", Method: "GET", Pattern: "/worker/api/v1/execution_history", OperationID: "getWorkerExecutionHistory", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
+	{Service: "worker", Method: "GET", Pattern: "/worker/api/v1/options", OperationID: "getWorkerOptions", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "worker", Method: "POST", Pattern: "/worker/api/v1/rerun/{workerKey}", OperationID: "rerunWorker", Cost: "expensive", Idempotency: "none"},
 	{Service: "worker", Method: "GET", Pattern: "/worker/api/v1/scaffold/tsconfig", OperationID: "getWorkerScaffoldTsConfig", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "worker", Method: "GET", Pattern: "/worker/api/v1/system/liveness", OperationID: "checkWorkersLiveness", Cost: "ordinary", Idempotency: "safe"},
@@ -714,4 +715,7 @@ var Table = []Operation{
 	{Service: "worker", Method: "DELETE", Pattern: "/worker/api/v1/workers/{workerKey}", OperationID: "deleteWorker", Cost: "expensive", Idempotency: "natural"},
 	{Service: "worker", Method: "GET", Pattern: "/worker/api/v1/workers/{workerKey}", OperationID: "getWorker", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "worker", Method: "GET", Pattern: "/worker/api/v2/actions", OperationID: "getWorkerActionsMetadata", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
+	{Service: "worker", Method: "POST", Pattern: "/worker/api/v2/test/{workerKey}", OperationID: "executeWorkerTestV2", Cost: "expensive", Idempotency: "none"},
+	{Service: "worker", Method: "POST", Pattern: "/worker/api/v2/workers", OperationID: "createWorkerV2", Cost: "expensive", Idempotency: "natural"},
+	{Service: "worker", Method: "PUT", Pattern: "/worker/api/v2/workers", OperationID: "updateWorkerV2", Cost: "expensive", Idempotency: "natural"},
 }

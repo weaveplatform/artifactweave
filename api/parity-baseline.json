@@ -116,6 +116,16 @@
       "missing response 200 property upstreamProjectKey",
       "missing response 200 property upstreamRepoKey"
     ],
+    "GET /worker/api/v1/workers": [
+      "missing response 200 property [].action",
+      "missing response 200 property [].chainKey",
+      "missing response 200 property [].debug",
+      "missing response 200 property [].description",
+      "missing response 200 property [].enabled",
+      "missing response 200 property [].filterCriteria",
+      "missing response 200 property [].key",
+      "missing response 200 property [].sourceCode"
+    ],
     "POST /artifactory/api/repositories/{}": [
       "missing request property projectScopedReadUpstream",
       "missing request property upstreamProjectKey",
