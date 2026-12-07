@@ -413,32 +413,32 @@ func (s replayWorkStore) WorkQueue() work.WorkQueue { return s.queue }
 
 type replayQueueFailure struct {
 	work.WorkQueue
-	calls    int
-	expedite bool
-	failure  error
+	calls int
+	// written fails the second item after its write, so the rollback must
+	// undo a write the store made; otherwise it fails before writing.
+	written bool
+	failure error
 }
 
-func (q *replayQueueFailure) Enqueue(ctx context.Context, k, key string, p []byte, now time.Time) error {
+func (q *replayQueueFailure) EnqueueNow(ctx context.Context, k, key string, p []byte, now time.Time) error {
 	q.calls++
-	if !q.expedite && q.calls == 2 {
-		return q.failure
+	if q.calls != 2 {
+		return q.WorkQueue.EnqueueNow(ctx, k, key, p, now)
 	}
-	return q.WorkQueue.Enqueue(ctx, k, key, p, now)
-}
-
-func (q *replayQueueFailure) Expedite(ctx context.Context, k, key string, now time.Time) error {
-	if q.expedite && q.calls == 2 {
-		return q.failure
+	if q.written {
+		if err := q.WorkQueue.EnqueueNow(ctx, k, key, p, now); err != nil {
+			return err
+		}
 	}
-	return q.WorkQueue.Expedite(ctx, k, key, now)
+	return q.failure
 }
 
 func TestUnitReplayEnqueueFailureRollsBackWholeRequest(t *testing.T) {
-	for _, expedite := range []bool{false, true} {
-		t.Run(map[bool]string{false: "enqueue", true: "expedite"}[expedite], func(t *testing.T) {
+	for _, written := range []bool{false, true} {
+		t.Run(map[bool]string{false: "refused", true: "written"}[written], func(t *testing.T) {
 			b, s := binaryFixture(t)
 			boom := errors.New("queue unavailable")
-			st := replayWorkStore{store: s, queue: &replayQueueFailure{WorkQueue: s.WorkQueue(), expedite: expedite, failure: boom}}
+			st := replayWorkStore{store: s, queue: &replayQueueFailure{WorkQueue: s.WorkQueue(), written: written, failure: boom}}
 			q, err := work.New(st, work.Options{})
 			if err != nil {
 				t.Fatal(err)

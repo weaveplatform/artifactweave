@@ -62,6 +62,41 @@ func (w workQueue) Enqueue(
 	payload []byte,
 	now time.Time,
 ) error {
+	// A pending key keeps its schedule and attempts; a parked one starts over.
+	return w.upsert(ctx, "enqueue work "+kind, kind, key, payload, now,
+		"attempts = CASE WHEN work_items.state = 'parked' THEN 0 ELSE work_items.attempts END, "+
+			"not_before = CASE WHEN work_items.state = 'parked' THEN excluded.not_before "+
+			"ELSE work_items.not_before END")
+}
+
+// EnqueueNow is one upsert, not Enqueue followed by an expedite UPDATE.
+// Run outside a transaction, that UPDATE matched no row when another
+// holder had completed and deleted the item since the enqueue (#2273).
+// Letting it treat a missing row as done would stop the error, but between
+// the two writes the row it found could belong to a run that began after
+// this enqueue, or to another caller's later enqueue, and it would reset
+// their attempts; one statement resets exactly the item this call asked for.
+func (w workQueue) EnqueueNow(
+	ctx context.Context,
+	kind, key string,
+	payload []byte,
+	now time.Time,
+) error {
+	// not_before only matters once a leased item is pending again, which
+	// sets it, so every state may take now.
+	return w.upsert(ctx, "enqueue work now "+kind, kind, key, payload, now,
+		"attempts = 0, not_before = excluded.not_before, last_error = ''")
+}
+
+// upsert enqueues kind's work on key, with schedule setting the existing
+// row's attempts and not_before (and anything else it resets).
+func (w workQueue) upsert(
+	ctx context.Context,
+	op, kind, key string,
+	payload []byte,
+	now time.Time,
+	schedule string,
+) error {
 	if err := work.ValidateWork(kind, key, payload); err != nil {
 		return err //nolint:wrapcheck // the store's error names the item
 	}
@@ -70,14 +105,12 @@ func (w workQueue) Enqueue(
 	// the conflict and the second applies the rules of the first's row.
 	_, err := w.s.Exec(
 		ctx,
-		"enqueue work "+kind,
+		op,
 		"INSERT INTO work_items ("+workCols+") VALUES (?, ?, ?, 'pending', 0, 0, ?, '', NULL, NULL, '', ?, ?) "+
 			"ON CONFLICT (kind, key) DO UPDATE SET "+
 			"payload = excluded.payload, "+
 			"state = CASE WHEN work_items.state = 'parked' THEN 'pending' ELSE work_items.state END, "+
-			"attempts = CASE WHEN work_items.state = 'parked' THEN 0 ELSE work_items.attempts END, "+
-			"not_before = CASE WHEN work_items.state = 'parked' THEN excluded.not_before "+
-			"ELSE work_items.not_before END, "+
+			schedule+", "+
 			"enqueued_at = CASE WHEN work_items.state = 'parked' THEN excluded.enqueued_at "+
 			"ELSE work_items.enqueued_at END, "+
 			"dirty_since = CASE WHEN work_items.state = 'leased' "+
@@ -91,15 +124,6 @@ func (w workQueue) Enqueue(
 		n,
 	)
 	return err
-}
-
-func (w workQueue) Expedite(ctx context.Context, kind, key string, now time.Time) error {
-	return w.s.ExecOne(ctx, "expedite work "+kind, "UPDATE work_items SET "+
-		"not_before = CASE WHEN state IN ('pending','leased') THEN ? ELSE not_before END, "+
-		"attempts = CASE WHEN state IN ('pending','leased') THEN 0 ELSE attempts END, "+
-		"last_error = CASE WHEN state IN ('pending','leased') THEN '' ELSE last_error END, "+
-		"updated_at = CASE WHEN state IN ('pending','leased') THEN ? ELSE updated_at END "+
-		"WHERE kind = ? AND key = ?", now.UnixMicro(), now.UnixMicro(), kind, key)
 }
 
 // dueClause selects the items Lease may take at a time bound twice.
@@ -322,7 +346,7 @@ func (w workQueue) Fail(
 	f work.WorkFailure,
 ) error {
 	return w.s.Tx(ctx, func(ctx context.Context) error {
-		// Expedite resets attempts without taking a running item's lease.
+		// EnqueueNow resets attempts without taking a running item's lease.
 		// The old generation's failure cannot back off that fresh request.
 		err := w.held(ctx, "fail expedited work "+kind, kind, key, gen,
 			"dirty_since IS NOT NULL AND attempts = 0",

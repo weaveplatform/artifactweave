@@ -253,10 +253,20 @@ These assignments describe planned work, not current runtime support.
 ### Explicit operator replay
 
 `Queue.EnqueueNow` is the opt-in path for failed-binary operator replay (P13
-FED-06). It enqueues and expedites inside the authorization transaction: pending
-work becomes due now with attempts reset; parked work is revived. A running item
-keeps its generation and lease and gets a dirty mark with attempts reset to zero.
-When that old generation settles, its failure cannot apply its backoff or park the
-fresh request. Normal `Enqueue` retains its existing coalescing/backoff semantics.
-`WorkExpedite` in the common store contract covers due-time reset, rollback, lease
-preservation, settlement and parked recovery on every store implementation.
+FED-06), federation's token key sharing and a smart archive stop request. It
+enqueues and expedites in one store write (`WorkQueue.EnqueueNow`): pending work
+becomes due now with attempts reset; parked work is revived. A running item keeps
+its generation and lease and gets a dirty mark with attempts reset to zero. When
+that old generation settles, its failure cannot apply its backoff or park the fresh
+request. Normal `Enqueue` retains its existing coalescing/backoff semantics.
+
+The write is one statement rather than an enqueue followed by an expedite update
+(#2273). Outside a transaction, as federation queues its token key sharing at
+start, another node could lease, run and complete the item between the two, and
+the update then found no row and failed the caller. An update that took a missing
+row as done would also have stopped the error, but it could reset the attempts of
+a run that began after the enqueue or of a later caller's item.
+
+`WorkEnqueueNow` in the common store contract covers due-time reset, rollback,
+lease preservation, settlement and parked recovery on every store implementation;
+`WorkEnqueueNowAfterCompletion` covers an item another holder completes first.

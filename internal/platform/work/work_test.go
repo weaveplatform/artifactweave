@@ -644,3 +644,98 @@ func TestUnitEnqueueAhead(t *testing.T) {
 		t.Fatalf("an empty key: %v", err)
 	}
 }
+
+// completingQueue lets another node run and complete an item right after
+// each write that asks for it, the interleaving of #2273.
+type completingQueue struct {
+	work.WorkQueue
+	other *work.Queue
+}
+
+func (q completingQueue) Enqueue(ctx context.Context, k, key string, p []byte, now time.Time) error {
+	if err := q.WorkQueue.Enqueue(ctx, k, key, p, now); err != nil {
+		return err //nolint:wrapcheck // the test store's error as it is
+	}
+	return q.other.EnsureFresh(ctx, k, key) //nolint:wrapcheck // the other node's error as it is
+}
+
+func (q completingQueue) EnqueueNow(ctx context.Context, k, key string, p []byte, now time.Time) error {
+	if err := q.WorkQueue.EnqueueNow(ctx, k, key, p, now); err != nil {
+		return err //nolint:wrapcheck // the test store's error as it is
+	}
+	return q.other.EnsureFresh(ctx, k, key) //nolint:wrapcheck // the other node's error as it is
+}
+
+type completingStore struct {
+	*platinmem.Store
+	other *work.Queue
+}
+
+func (s completingStore) WorkQueue() work.WorkQueue {
+	return completingQueue{s.Store.WorkQueue(), s.other}
+}
+
+// EnqueueNow succeeds outside a transaction when another node on the same
+// store takes and completes the item as soon as it is written, as a second
+// runtime on one database did when federation queued its token key
+// sharing at start (#2273).
+func TestUnitEnqueueNowWhenAnotherNodeCompletesFirst(t *testing.T) {
+	ctx := context.Background()
+	st := platinmem.New(memtx.New())
+	other, err := work.New(st, work.Options{Holder: "other", Poll: 5 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ran atomic.Int64
+	if err := other.Handle(kind, func(context.Context, work.WorkItem) error {
+		ran.Add(1)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	this, err := work.New(completingStore{st, other}, work.Options{Holder: "this"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := this.EnqueueNow(ctx, kind, "share", nil); err != nil {
+		t.Fatalf("enqueue now after the other node completed the item: %v", err)
+	}
+	if ran.Load() != 1 {
+		t.Fatalf("the other node ran the item %d times, want 1", ran.Load())
+	}
+	if _, err := st.WorkQueue().Get(ctx, kind, "share"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("completed item left in the queue: %v", err)
+	}
+	if err := this.EnqueueNow(ctx, kind, "", nil); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("an empty key: %v", err)
+	}
+
+	// The same race with the other node's workers running freely.
+	plain, err := work.New(st, work.Options{Holder: "plain"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		_ = other.Run(runCtx)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	for i := range 200 {
+		if err := plain.EnqueueNow(ctx, kind, "share", nil); err != nil {
+			t.Fatalf("round %d: %v", i, err)
+		}
+	}
+	wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
+	defer wcancel()
+	if err := other.WaitIdle(wctx); err != nil {
+		t.Fatal(err)
+	}
+	if ran.Load() < 2 {
+		t.Fatalf("the other node's workers ran %d items", ran.Load())
+	}
+}

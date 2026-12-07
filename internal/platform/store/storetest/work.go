@@ -15,7 +15,10 @@ import (
 
 // runWork covers the persistent work queue (decision 0033).
 func runWork(t *testing.T, newStore func(*testing.T) Store) {
-	t.Run("WorkExpedite", func(t *testing.T) { testWorkExpedite(t, newStore(t)) })
+	t.Run("WorkEnqueueNow", func(t *testing.T) { testWorkEnqueueNow(t, newStore(t)) })
+	t.Run("WorkEnqueueNowAfterCompletion", func(t *testing.T) {
+		testWorkEnqueueNowAfterCompletion(t, newStore(t))
+	})
 	t.Run("WorkValidation", func(t *testing.T) { testWorkValidation(t, newStore(t)) })
 	t.Run("WorkLifecycle", func(t *testing.T) { testWorkLifecycle(t, newStore(t)) })
 	t.Run("WorkCoalescing", func(t *testing.T) { testWorkCoalescing(t, newStore(t)) })
@@ -457,11 +460,17 @@ func testWorkConcurrency(t *testing.T, s Store) {
 	}
 }
 
-func testWorkExpedite(t *testing.T, s Store) {
+func testWorkEnqueueNow(t *testing.T, s Store) {
 	ctx := t.Context()
 	q := s.WorkQueue()
 	const kind, key = "replay", "content"
-	storekit.WantErr(t, q.Expedite(ctx, kind, key, storekit.At(1)), kernel.ErrNotFound)
+	storekit.WantErr(t, q.EnqueueNow(ctx, kind, "", nil, storekit.At(1)), kernel.ErrInvalid)
+	storekit.Must(t, q.EnqueueNow(ctx, kind, "fresh", []byte(`{"n":1}`), storekit.At(1)))
+	fresh := storekit.Get[work.WorkItem](t)(q.Get(ctx, kind, "fresh"))
+	if fresh.State != work.WorkPending || fresh.Attempts != 0 || string(fresh.Payload) != `{"n":1}` ||
+		!fresh.NotBefore.Equal(storekit.Want(storekit.At(1))) {
+		t.Fatalf("new item not due now %+v", fresh)
+	}
 	storekit.Must(t, q.Enqueue(ctx, kind, key, nil, storekit.At(1)))
 	first, took, err := q.LeaseKey(ctx, kind, key, lease("one", 2, 1))
 	storekit.Must(t, err)
@@ -476,16 +485,17 @@ func testWorkExpedite(t *testing.T, s Store) {
 	}
 	rollback := errReplayRollback
 	err = s.Tx(ctx, func(ctx context.Context) error {
-		if err := q.Expedite(ctx, kind, key, storekit.At(4)); err != nil {
-			return fmt.Errorf("expedite replay fixture: %w", err)
+		if err := q.EnqueueNow(ctx, kind, key, []byte(`{"n":2}`), storekit.At(4)); err != nil {
+			return fmt.Errorf("enqueue replay fixture now: %w", err)
 		}
 		return rollback
 	})
 	storekit.WantErr(t, err, rollback)
-	storekit.Same(t, "rolled-back expedite", before, storekit.Get[work.WorkItem](t)(q.Get(ctx, kind, key)))
-	storekit.Must(t, q.Expedite(ctx, kind, key, storekit.At(4)))
+	storekit.Same(t, "rolled-back enqueue now", before, storekit.Get[work.WorkItem](t)(q.Get(ctx, kind, key)))
+	storekit.Must(t, q.EnqueueNow(ctx, kind, key, []byte(`{"n":2}`), storekit.At(4)))
 	it := storekit.Get[work.WorkItem](t)(q.Get(ctx, kind, key))
-	if it.Attempts != 0 || !it.NotBefore.Equal(storekit.Want(storekit.At(4))) {
+	if it.Attempts != 0 || it.LastError != "" || string(it.Payload) != `{"n":2}` ||
+		!it.NotBefore.Equal(storekit.Want(storekit.At(4))) || !it.Enqueued.Equal(before.Enqueued) {
 		t.Fatalf("not expedited %+v", it)
 	}
 	active, took, err := q.LeaseKey(ctx, kind, key, lease("two", 4, 1))
@@ -493,10 +503,11 @@ func testWorkExpedite(t *testing.T, s Store) {
 	if !took {
 		t.Fatal("expedited item not due")
 	}
-	storekit.Must(t, q.Enqueue(ctx, kind, key, nil, storekit.At(5)))
-	storekit.Must(t, q.Expedite(ctx, kind, key, storekit.At(5)))
+	storekit.Must(t, q.EnqueueNow(ctx, kind, key, nil, storekit.At(5)))
 	current := storekit.Get[work.WorkItem](t)(q.Get(ctx, kind, key))
-	if current.State != work.WorkLeased || current.Generation != active.Generation || !current.LeaseUntil.Equal(active.LeaseUntil) || current.Attempts != 0 {
+	if current.State != work.WorkLeased || current.Generation != active.Generation ||
+		!current.LeaseUntil.Equal(active.LeaseUntil) || current.Attempts != 0 ||
+		!current.DirtySince.Equal(storekit.Want(storekit.At(5))) {
 		t.Fatalf("replay changed lease %+v", current)
 	}
 	// The failed old generation cannot park or back off the new replay.
@@ -511,13 +522,76 @@ func testWorkExpedite(t *testing.T, s Store) {
 		t.Fatal("new replay not due")
 	}
 	storekit.Must(t, q.Fail(ctx, kind, key, retry.Generation, work.WorkFailure{Error: "down", Park: true, Now: storekit.At(7)}))
-	storekit.Must(t, q.Enqueue(ctx, kind, key, nil, storekit.At(8)))
-	storekit.Must(t, q.Expedite(ctx, kind, key, storekit.At(8)))
+	storekit.Must(t, q.EnqueueNow(ctx, kind, key, nil, storekit.At(8)))
 	current = storekit.Get[work.WorkItem](t)(q.Get(ctx, kind, key))
-	if current.State != work.WorkPending || current.Attempts != 0 {
+	if current.State != work.WorkPending || current.Attempts != 0 || current.LastError != "" ||
+		!current.NotBefore.Equal(storekit.Want(storekit.At(8))) ||
+		!current.Enqueued.Equal(storekit.Want(storekit.At(8))) {
 		t.Fatalf("parked replay not revived %+v", current)
 	}
 	storekit.WantErr(t, q.Complete(ctx, kind, key, active.Generation, storekit.At(8)), kernel.ErrConflict)
+}
+
+// testWorkEnqueueNowAfterCompletion covers #2273: a key is enqueued, then
+// another holder leases, runs and completes it, deleting it, before this
+// caller asks for it at once. Outside a transaction that request still
+// succeeds and leaves the key due now. The concurrent part races the two
+// on separate connections, as two runtimes on one database do; a separate
+// expedite write after the enqueue failed there with ErrNotFound.
+func testWorkEnqueueNowAfterCompletion(t *testing.T, s Store) {
+	ctx := t.Context()
+	q := s.WorkQueue()
+	const kind, key = "token-keys", "share"
+	storekit.Must(t, q.Enqueue(ctx, kind, key, nil, storekit.At(1)))
+	other, took, err := q.LeaseKey(ctx, kind, key, lease("other", 2, 1))
+	storekit.Must(t, err)
+	if !took {
+		t.Fatal("other holder did not take the item")
+	}
+	storekit.Must(t, q.Complete(ctx, kind, key, other.Generation, storekit.At(3)))
+	_, err = q.Get(ctx, kind, key)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	storekit.Must(t, q.EnqueueNow(ctx, kind, key, nil, storekit.At(4)))
+	it := storekit.Get[work.WorkItem](t)(q.Get(ctx, kind, key))
+	if it.State != work.WorkPending || it.Attempts != 0 || !it.NotBefore.Equal(storekit.Want(storekit.At(4))) {
+		t.Fatalf("completed item not asked for again %+v", it)
+	}
+
+	const rounds = 50
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			got, err := q.Lease(ctx, lease("other", 5, 1, kind))
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			for _, it := range got {
+				if err := q.Complete(ctx, it.Kind, it.Key, it.Generation, storekit.At(5)); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		}
+	})
+	for i := range rounds {
+		if err := q.Enqueue(ctx, kind, key, nil, storekit.At(5)); err != nil {
+			t.Errorf("round %d enqueue: %v", i, err)
+			break
+		}
+		if err := q.EnqueueNow(ctx, kind, key, nil, storekit.At(5)); err != nil {
+			t.Errorf("round %d enqueue now: %v", i, err)
+			break
+		}
+	}
+	close(done)
+	wg.Wait()
 }
 
 var errReplayRollback = errors.New("rollback replay")

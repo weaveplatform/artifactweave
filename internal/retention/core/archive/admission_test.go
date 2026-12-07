@@ -322,6 +322,11 @@ func (q archiveFaultQueue) Enqueue(context.Context, string, string, []byte, time
 	return kernel.ErrStore
 }
 
+// EnqueueNow fails too: admission enqueues, a stop request enqueues now.
+func (q archiveFaultQueue) EnqueueNow(context.Context, string, string, []byte, time.Time) error {
+	return kernel.ErrStore
+}
+
 func TestUnitArchiveQueueFailureRollsBackAdmissionAndStop(t *testing.T) {
 	t.Parallel()
 	f := newArchiveWorkerFixture(t)

@@ -32,6 +32,31 @@ func (w workQueue) Enqueue(
 	payload []byte,
 	now time.Time,
 ) error {
+	return w.upsert(ctx, kind, key, payload, now, func(*work.WorkItem) {})
+}
+
+// EnqueueNow resets the item in the same step as it enqueues it, as the
+// SQL store's single statement does, so no other holder's Complete can
+// delete the item in between (#2273).
+func (w workQueue) EnqueueNow(
+	ctx context.Context,
+	kind, key string,
+	payload []byte,
+	now time.Time,
+) error {
+	return w.upsert(ctx, kind, key, payload, now, func(it *work.WorkItem) {
+		it.NotBefore, it.Attempts, it.LastError = now, 0, ""
+	})
+}
+
+// upsert enqueues kind's work on key, then applies schedule to the item.
+func (w workQueue) upsert(
+	ctx context.Context,
+	kind, key string,
+	payload []byte,
+	now time.Time,
+	schedule func(*work.WorkItem),
+) error {
 	if err := work.ValidateWork(kind, key, payload); err != nil {
 		return err //nolint:wrapcheck // the store's error names the item
 	}
@@ -53,23 +78,9 @@ func (w workQueue) Enqueue(
 			it.State, it.Attempts, it.NotBefore, it.Enqueued = work.WorkPending, 0, now, now
 		case work.WorkPending:
 		}
+		schedule(&it)
 		it.Updated = now
 		w.items().Put(k, it)
-		return nil
-	})
-}
-
-func (w workQueue) Expedite(ctx context.Context, kind, key string, now time.Time) error {
-	return w.s.Do(ctx, func() error {
-		k := workKey{kind, key}
-		it, ok := w.items().Get(k)
-		if !ok {
-			return memtx.NotFound("work item", kind+" "+key)
-		}
-		if it.State == work.WorkPending || it.State == work.WorkLeased {
-			it.NotBefore, it.Attempts, it.LastError, it.Updated = now, 0, "", now
-			w.items().Put(k, it)
-		}
 		return nil
 	})
 }

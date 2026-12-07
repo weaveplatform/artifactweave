@@ -32,11 +32,19 @@ type WorkQueue interface {
 	// kernel.ErrInvalid for an empty or overlong kind or key, or a payload
 	// that is not JSON or exceeds MaxWorkPayload.
 	Enqueue(ctx context.Context, kind, key string, payload []byte, now time.Time) error
-	// Expedite resets attempts and makes pending work due now. A leased
-	// item keeps its generation and lease but its attempts reset to zero;
-	// paired with Enqueue's dirty mark, its settlement starts fresh work
-	// without the old run's backoff or parking. kernel.ErrNotFound if absent.
-	Expedite(ctx context.Context, kind, key string, now time.Time) error
+	// EnqueueNow is Enqueue that also drops any retry backoff: whatever the
+	// key's state, its attempts reset and its last error clears.
+	//   - A key with no item gets a pending one, due now.
+	//   - A pending key is due now and takes the new payload.
+	//   - A leased key keeps its generation and lease, takes the new payload
+	//     and is marked to run once more; with its attempts at zero, the old
+	//     run's failure can neither back off nor park that fresh run.
+	//   - A parked key is pending again from now.
+	// It is one write, not Enqueue followed by a separate update: outside a
+	// transaction another holder can lease, run and complete the item
+	// between two writes, deleting it, and the second write would then
+	// match no row (#2273). Errors as Enqueue's.
+	EnqueueNow(ctx context.Context, kind, key string, payload []byte, now time.Time) error
 	// Lease takes up to req.Limit due items of req.Kinds (every kind when
 	// empty) for req.Holder until req.Until: pending items from their
 	// NotBefore on, and leased items whose lease ran out, the longest due
