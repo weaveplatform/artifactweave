@@ -115,7 +115,9 @@
 //
 // Implemented P17: the transpiler (RT-01), the pipe protocol and error
 // codes (RT-02), whose helper side is package host, and the helper pool
-// (RT-03). The context services the pool calls arrive with RT-04.
+// (RT-03). The context services the pool calls arrive with RT-04. EXE-01
+// (#2253) moved the error codes to core/model, which these names alias, and
+// bounds a run's wait for a helper by RunInput.QueueDeadline.
 //
 // # Testing
 //

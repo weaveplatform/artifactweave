@@ -59,7 +59,8 @@
 // # Status
 //
 // Implemented P17 (API-02): the catalogue, its aliases and the rendering of
-// its samples and type definitions.
+// its samples and type definitions. EXE-01 (#2253) added Action.Extras, the
+// result fields an action keeps beside its status.
 //
 // # Testing
 //

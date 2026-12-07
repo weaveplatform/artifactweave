@@ -44,12 +44,25 @@ type Limits struct {
 	// Empty reaches none; loopback, link-local, metadata and this instance
 	// are refused whatever it holds.
 	HTTPAllowList []string
+	// HistoryEnabled records executions in the history; off, nothing is
+	// recorded. 7.x's worker.execution.history.enabled, false by default
+	// on self-managed installations [D].
+	HistoryEnabled bool
+	// HistoryMaxAge is how long an entry is kept (streamTtlDurationSeconds).
+	HistoryMaxAge time.Duration
+	// HistoryMaxEntries is how many entries each worker keeps, the newest
+	// (maxTrimLength).
+	HistoryMaxEntries int
+	// HistoryMaxEntrySize is the size in bytes an entry is truncated to,
+	// its logs first and then its result (maxEntrySizeKb).
+	HistoryMaxEntrySize int64
 }
 
 // JFrog's documented defaults (worker-yaml-configuration: memoryMB,
 // cpuTimeMillis, callTimeMillis, maxCallDepth, jsonPayloadLimitKB,
-// maxCodeChars; workers-limitations: 20 s per execution and 30 s in the
-// queue). The recycle count is artifactweave's own.
+// maxCodeChars, the history's maxTrimLength, maxEntrySizeKb and
+// streamTtlDurationSeconds; workers-limitations: 20 s per execution and
+// 30 s in the queue). The recycle count is artifactweave's own.
 const (
 	DefaultTimeout          = 20 * time.Second
 	DefaultCallTimeout      = 5 * time.Second
@@ -60,6 +73,9 @@ const (
 	DefaultSourceLimit      = 100000
 	DefaultQueueTimeout     = 30 * time.Second
 	DefaultHostRecycleAfter = 1000
+	DefaultHistoryMaxAge    = 360 * time.Hour
+	DefaultHistoryEntries   = 100
+	DefaultHistoryEntrySize = 130 << 10
 	// maxDefaultHosts caps the default helper count: a helper holds up to
 	// twice the memory limit, and more helpers than cores only queue for CPU.
 	maxDefaultHosts = 4
@@ -78,5 +94,9 @@ func DefaultLimits() Limits {
 		Hosts:            min(maxDefaultHosts, runtime.GOMAXPROCS(0)),
 		QueueTimeout:     DefaultQueueTimeout,
 		HostRecycleAfter: DefaultHostRecycleAfter,
+		// HistoryEnabled stays false, as 7.x's default does.
+		HistoryMaxAge:       DefaultHistoryMaxAge,
+		HistoryMaxEntries:   DefaultHistoryEntries,
+		HistoryMaxEntrySize: DefaultHistoryEntrySize,
 	}
 }

@@ -3,13 +3,13 @@ package model
 import (
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/kernel/antpath"
 )
 
 // ErrInvalidWorker reports a worker definition or state the runtime refuses.
@@ -55,6 +55,9 @@ type WorkerFilter struct {
 
 // Matches reports whether an event on itemPath in repository repoKey of
 // class c selects the worker. A switch that was not sent counts as false.
+// includePatterns and excludePatterns are Ant patterns, as the
+// specification states and repository patterns read them (baseline rule
+// 6): "**" crosses folders, so "**/*.jar" matches a.jar and org/acme/a.jar.
 func (f WorkerFilter) Matches(repoKey string, c repo.Class, itemPath string) bool {
 	repoOK := slices.Contains(f.RepoKeys, repoKey) ||
 		(isSet(f.AnyLocal) && c == repo.Local) ||
@@ -73,16 +76,11 @@ func (f WorkerFilter) AnyRepository() bool {
 
 func isSet(b *bool) bool { return b != nil && *b }
 
-// matchPatterns is what the federation model's PatternFilter.Matches does
-// for an access federation target: name passes when it matches an include
-// glob (path.Match), or there is none, and no exclude glob. The workers
-// model keeps its own copy because a module imports another only through
-// that module's api (decision 0044, dependency rule 6), and the federation
-// api does not carry PatternFilter. A change to the matching rule changes
-// both, and TestUnitWorkerFilterGlobsMatchFederations (internal/app) fails
-// until it does.
-func matchPatterns(include, exclude []string, name string) bool {
-	match := func(p string) bool { ok, err := path.Match(p, name); return err == nil && ok }
+// matchPatterns reports whether itemPath matches an include pattern, or
+// there is none, and no exclude pattern. The patterns are compiled per
+// call: a filter holds a handful, and an event checks one worker's once.
+func matchPatterns(include, exclude []string, itemPath string) bool {
+	match := func(p string) bool { return antpath.CompilePattern(p).Match(itemPath) }
 	if len(include) > 0 && !slices.ContainsFunc(include, match) {
 		return false
 	}
@@ -111,12 +109,21 @@ type Worker struct {
 	// the user whose permissions its platformToken will carry.
 	CreatedBy string
 	// Version is the v2 definition's version, nil when none was sent.
-	Version      *WorkerVersion
-	ProgramHash  string
-	Failures     int
-	BlockedUntil time.Time
-	Created      time.Time
-	Updated      time.Time
+	Version     *WorkerVersion
+	ProgramHash string
+	// Failures counts the failures since FailureWindowStart. Backoff.Fail
+	// keeps it, BlockedUntil, BackoffLevel and BackoffResetAt.
+	Failures           int
+	FailureWindowStart time.Time
+	BlockedUntil       time.Time
+	// BackoffLevel is the exponent of the last block, 2^level seconds;
+	// zero before the first block.
+	BackoffLevel int
+	// BackoffResetAt is when the counting began: 24 hours later the
+	// counters and the level start again.
+	BackoffResetAt time.Time
+	Created        time.Time
+	Updated        time.Time
 }
 
 // Schedule is a SCHEDULED_EVENT worker's filterCriteria.schedule: a
@@ -197,19 +204,54 @@ const (
 	TriggerHTTP  WorkerTrigger = "http"
 	TriggerTest  WorkerTrigger = "test"
 	TriggerRerun WorkerTrigger = "rerun"
+	// TriggerScheduled is a SCHEDULED_EVENT worker run by its cron
+	// schedule (EXE-03).
+	TriggerScheduled WorkerTrigger = "scheduled"
 )
 
-// WorkerExecution is one recorded run of a worker.
+// The executionStatus of a recorded run. STATUS_FAILURE is [I]: research
+// 17 names only STATUS_SUCCESS.
+const (
+	StatusSuccess = "STATUS_SUCCESS"
+	StatusFailure = "STATUS_FAILURE"
+)
+
+// WorkerExecution is one recorded run of a worker: the spec's
+// WorkerExecutionHistoryEntry with the run's payload, result and logs.
 type WorkerExecution struct {
+	// ID is the execution's id. The engine gives it the TraceID, so a
+	// rerun's historyEntryId resolves by either.
 	ID        string
 	WorkerKey string
 	Action    WorkerAction
 	Trigger   WorkerTrigger
-	Status    string
-	Started   time.Time
-	Duration  time.Duration
-	Payload   []byte
-	Result    []byte
-	Logs      []byte
+	// Status is StatusSuccess or StatusFailure.
+	Status   string
+	Started  time.Time
+	Ended    time.Time
+	Duration time.Duration
+	Payload  []byte
+	// Result is the script's value as JSON; a truncated one is a JSON
+	// string holding the start of that text.
+	Result []byte
+	// Logs is a JSON array of LogEntry.
+	Logs []byte
+	// Error is the errorMessage; ErrorCode is the WORKER_* code of a
+	// failed run.
 	Error     string
+	ErrorCode string
+	// TraceID is the 128-bit hex id the engine gives the execution.
+	TraceID string
+	// TriggeredBy is the principal or token subject whose operation ran the
+	// worker, or "scheduler".
+	TriggeredBy string
+	// TestRun marks a recorded test run.
+	TestRun bool
+	// ExecutedVersion is the worker's Version.Number when the run began.
+	ExecutedVersion string
+	// ProjectKey is the worker's project, empty at platform level.
+	ProjectKey string
+	// Truncated marks an entry cut to the history's entry size: its logs
+	// first, then its result.
+	Truncated bool
 }

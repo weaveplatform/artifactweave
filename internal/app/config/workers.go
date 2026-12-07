@@ -33,6 +33,11 @@ type Workers struct {
 	// HTTPAllowList is set from the environment or a flag as a
 	// comma-separated list.
 	HTTPAllowList []string `yaml:"http_allow_list"`
+	// The execution history: off by default, as in 7.x.
+	HistoryEnabled      bool          `yaml:"history_enabled"`
+	HistoryMaxAge       time.Duration `yaml:"history_max_age"`
+	HistoryMaxEntries   int           `yaml:"history_max_entries"`
+	HistoryMaxEntrySize ByteSize      `yaml:"history_max_entry_size"`
 }
 
 // defaultWorkers is the block with workersapi's defaults.
@@ -42,7 +47,8 @@ func defaultWorkers() Workers {
 		Timeout: l.Timeout, CallTimeout: l.CallTimeout, MemoryLimit: ByteSize(l.MemoryLimit),
 		CPULimit: l.CPULimit, MaxCallDepth: l.MaxCallDepth, PayloadLimit: ByteSize(l.PayloadLimit),
 		SourceLimit: l.SourceLimit, Hosts: l.Hosts, QueueTimeout: l.QueueTimeout,
-		HostRecycleAfter: l.HostRecycleAfter,
+		HostRecycleAfter: l.HostRecycleAfter, HistoryEnabled: l.HistoryEnabled, HistoryMaxAge: l.HistoryMaxAge,
+		HistoryMaxEntries: l.HistoryMaxEntries, HistoryMaxEntrySize: ByteSize(l.HistoryMaxEntrySize),
 	}
 }
 
@@ -59,6 +65,10 @@ var workerKeys = []string{
 	"workers.queue_timeout",
 	"workers.host_recycle_after",
 	"workers.http_allow_list",
+	"workers.history_enabled",
+	"workers.history_max_age",
+	"workers.history_max_entries",
+	"workers.history_max_entry_size",
 }
 
 // setWorkers assigns one key under workers; sub is the key without that
@@ -66,13 +76,19 @@ var workerKeys = []string{
 func setWorkers(w *Workers, sub, key, value string) error {
 	durations := map[string]*time.Duration{
 		"timeout": &w.Timeout, "call_timeout": &w.CallTimeout, "cpu_limit": &w.CPULimit,
-		"queue_timeout": &w.QueueTimeout,
+		"queue_timeout": &w.QueueTimeout, "history_max_age": &w.HistoryMaxAge,
 	}
 	ints := map[string]*int{
 		"max_call_depth": &w.MaxCallDepth, "source_limit": &w.SourceLimit, "hosts": &w.Hosts,
-		"host_recycle_after": &w.HostRecycleAfter,
+		"host_recycle_after": &w.HostRecycleAfter, "history_max_entries": &w.HistoryMaxEntries,
 	}
-	sizes := map[string]*ByteSize{"memory_limit": &w.MemoryLimit, "payload_limit": &w.PayloadLimit}
+	sizes := map[string]*ByteSize{
+		"memory_limit": &w.MemoryLimit, "payload_limit": &w.PayloadLimit,
+		"history_max_entry_size": &w.HistoryMaxEntrySize,
+	}
+	if sub == "history_enabled" {
+		return setBool(&w.HistoryEnabled, key, value)
+	}
 	if dst, ok := durations[sub]; ok {
 		return setDuration(dst, key, value)
 	}
@@ -110,6 +126,9 @@ func (w Workers) validate() []error {
 	positive("workers.hosts", w.Hosts > 0)
 	positive("workers.queue_timeout", w.QueueTimeout > 0)
 	positive("workers.host_recycle_after", w.HostRecycleAfter > 0)
+	positive("workers.history_max_age", w.HistoryMaxAge > 0)
+	positive("workers.history_max_entries", w.HistoryMaxEntries > 0)
+	positive("workers.history_max_entry_size", w.HistoryMaxEntrySize > 0)
 	if w.MemoryLimit < minWorkerMemoryLimit {
 		errs = append(errs, fmt.Errorf("%w: workers.memory_limit %s is below %s",
 			ErrInvalidValue, w.MemoryLimit, minWorkerMemoryLimit))
@@ -195,5 +214,7 @@ func (c Config) WorkerLimits() workersapi.Limits {
 		CPULimit: w.CPULimit, MaxCallDepth: w.MaxCallDepth, PayloadLimit: int64(w.PayloadLimit),
 		SourceLimit: w.SourceLimit, Hosts: w.Hosts, QueueTimeout: w.QueueTimeout,
 		HostRecycleAfter: w.HostRecycleAfter, HTTPAllowList: w.HTTPAllowList,
+		HistoryEnabled: w.HistoryEnabled, HistoryMaxAge: w.HistoryMaxAge,
+		HistoryMaxEntries: w.HistoryMaxEntries, HistoryMaxEntrySize: int64(w.HistoryMaxEntrySize),
 	}
 }

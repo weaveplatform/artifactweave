@@ -20,6 +20,9 @@ func TestUnitWorkersDefaults(t *testing.T) {
 		Timeout: 20 * time.Second, CallTimeout: 5 * time.Second, MemoryLimit: 64 << 20, CPULimit: time.Second,
 		MaxCallDepth: 5, PayloadLimit: 100 << 10, SourceLimit: 100000, Hosts: min(4, runtime.GOMAXPROCS(0)),
 		QueueTimeout: 30 * time.Second, HostRecycleAfter: 1000,
+		// The history is off by default, as 7.x's self-managed default is
+		// (the user's decision on #2253); its bounds are 7.x's.
+		HistoryEnabled: false, HistoryMaxAge: 360 * time.Hour, HistoryMaxEntries: 100, HistoryMaxEntrySize: 130 << 10,
 	}
 	if got.HTTPAllowList != nil || !equalLimits(got, want) {
 		t.Fatalf("defaults %+v, want %+v", got, want)
@@ -34,7 +37,9 @@ func equalLimits(a, b workersapi.Limits) bool {
 		a.Timeout == b.Timeout && a.CallTimeout == b.CallTimeout && a.MemoryLimit == b.MemoryLimit &&
 		a.CPULimit == b.CPULimit && a.MaxCallDepth == b.MaxCallDepth && a.PayloadLimit == b.PayloadLimit &&
 		a.SourceLimit == b.SourceLimit && a.Hosts == b.Hosts && a.QueueTimeout == b.QueueTimeout &&
-		a.HostRecycleAfter == b.HostRecycleAfter
+		a.HostRecycleAfter == b.HostRecycleAfter && a.HistoryEnabled == b.HistoryEnabled &&
+		a.HistoryMaxAge == b.HistoryMaxAge && a.HistoryMaxEntries == b.HistoryMaxEntries &&
+		a.HistoryMaxEntrySize == b.HistoryMaxEntrySize
 }
 
 // TestUnitWorkersPrecedence: each workers key is taken from the file, the
@@ -81,17 +86,28 @@ func TestUnitWorkersRefusals(t *testing.T) {
 	if _, err := Load(LoadOptions{File: writeFile(t, "workers:\n  max_depth: 5\n")}); !errors.Is(err, ErrUnknownKey) {
 		t.Errorf("unknown file key: %v", err)
 	}
+	// A history key that does not exist is refused by the strict YAML, in
+	// the file and as a flag.
+	if _, err := Load(LoadOptions{File: writeFile(t, "workers:\n  history_max_size: 5\n")}); !errors.Is(err, ErrUnknownKey) {
+		t.Errorf("unknown history file key: %v", err)
+	}
+	if _, err := Load(LoadOptions{Flags: map[string]string{"workers.history_on": "true"}}); !errors.Is(err, ErrUnknownKey) {
+		t.Errorf("unknown history flag key: %v", err)
+	}
 	for key, bad := range map[string]string{
-		"workers.timeout":            "0s",
-		"workers.call_timeout":       "-1s",
-		"workers.cpu_limit":          "0s",
-		"workers.max_call_depth":     "0",
-		"workers.payload_limit":      "0",
-		"workers.source_limit":       "-3",
-		"workers.hosts":              "0",
-		"workers.queue_timeout":      "0s",
-		"workers.host_recycle_after": "0",
-		"workers.memory_limit":       "4MiB",
+		"workers.timeout":                "0s",
+		"workers.call_timeout":           "-1s",
+		"workers.cpu_limit":              "0s",
+		"workers.max_call_depth":         "0",
+		"workers.payload_limit":          "0",
+		"workers.source_limit":           "-3",
+		"workers.hosts":                  "0",
+		"workers.queue_timeout":          "0s",
+		"workers.host_recycle_after":     "0",
+		"workers.memory_limit":           "4MiB",
+		"workers.history_max_age":        "0s",
+		"workers.history_max_entries":    "0",
+		"workers.history_max_entry_size": "0",
 	} {
 		_, err := Load(LoadOptions{Flags: map[string]string{key: bad}})
 		if !errors.Is(err, ErrInvalidValue) || !strings.Contains(err.Error(), key) {
@@ -99,9 +115,10 @@ func TestUnitWorkersRefusals(t *testing.T) {
 		}
 	}
 	for key, bad := range map[string]string{
-		"workers.timeout":       "soon",
-		"workers.hosts":         "many",
-		"workers.payload_limit": "big",
+		"workers.timeout":         "soon",
+		"workers.hosts":           "many",
+		"workers.payload_limit":   "big",
+		"workers.history_enabled": "maybe",
 	} {
 		_, err := Load(LoadOptions{Flags: map[string]string{key: bad}})
 		if err == nil || !strings.Contains(err.Error(), key) {
@@ -126,6 +143,30 @@ func TestUnitWorkersRefusals(t *testing.T) {
 	cfg, err := Load(LoadOptions{Flags: map[string]string{"workers.http_allow_list": good}})
 	if err != nil || len(cfg.Workers.HTTPAllowList) != 11 {
 		t.Fatalf("valid entries: %v %v", cfg.Workers.HTTPAllowList, err)
+	}
+}
+
+// TestUnitWorkersHistoryKeys: the four history keys are read from the
+// file, the environment and a flag, and reach the module's limits.
+func TestUnitWorkersHistoryKeys(t *testing.T) {
+	file := writeFile(t, "workers:\n  history_enabled: true\n  history_max_age: 24h\n"+
+		"  history_max_entries: 7\n  history_max_entry_size: 1KiB\n")
+	cfg, err := Load(LoadOptions{File: file})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := cfg.WorkerLimits()
+	if !l.HistoryEnabled || l.HistoryMaxAge != 24*time.Hour || l.HistoryMaxEntries != 7 || l.HistoryMaxEntrySize != 1<<10 {
+		t.Fatalf("file: %+v", l)
+	}
+	cfg, err = Load(LoadOptions{File: file, Env: envOf(map[string]string{
+		"ARTIFACTWEAVE_WORKERS_HISTORY_ENABLED": "false", "ARTIFACTWEAVE_WORKERS_HISTORY_MAX_ENTRIES": "9",
+	}), Flags: map[string]string{"workers.history_max_age": "1h"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l = cfg.WorkerLimits(); l.HistoryEnabled || l.HistoryMaxEntries != 9 || l.HistoryMaxAge != time.Hour {
+		t.Fatalf("env and flags: %+v", l)
 	}
 }
 
