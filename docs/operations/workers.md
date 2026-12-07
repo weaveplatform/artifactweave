@@ -9,7 +9,8 @@ tooling documents, saving, reading, listing and deleting workers, and
 [running workers](#running-workers) (test, execute and rerun) with the
 execution history, all below. The `workers.*` limits are in the
 [configuration reference](configuration-reference.md#application-configuration-keys);
-[How a worker runs](#how-a-worker-runs) covers the engine and the history; the
+[How a worker runs](#how-a-worker-runs) covers the engine and the history and
+[Download hooks](#download-hooks) the download workers; the
 rest of the operator part (troubleshooting) arrives with the rest of P17.
 
 ## Catalogue and tooling
@@ -183,7 +184,7 @@ Rerun and history need `workers.history_enabled: true`; see
 Every trigger runs a worker through one engine
 ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)); the triggers
 [test, execute and rerun](#running-workers) answer now, the schedule is described
-under [Scheduled workers](#scheduled-workers), and the hooks arrive with the rest of P17.
+under [Scheduled workers](#scheduled-workers), and the download hooks under [Download hooks](#download-hooks); the other hooks arrive with the rest of P17.
 
 - **Filters.** A worker whose `filterCriteria` do not select the artifact costs nothing.
   Include and exclude patterns are Ant patterns: `**/*.jar` matches every jar, `*.jar`
@@ -232,6 +233,30 @@ A `SCHEDULED_EVENT` worker runs on the cron in `filterCriteria.schedule`
   and counts towards the back-off, and is not retried. A run cut short by the instance
   stopping, or one that waited past `workers.queue_timeout`, is retried, so a worker
   may run twice for one occurrence when an instance dies mid-run.
+
+## Download hooks
+
+Enabled `BEFORE_DOWNLOAD` and `BEFORE_DOWNLOAD_REQUEST` workers decide whether a
+download goes ahead ([#2256](https://github.com/weaveplatform/artifactweave/issues/2256)):
+
+- **Answers.** `DOWNLOAD_STOP` (or `2`) refuses the download with 403 and the worker's
+  message, in the error format of the API called: the Artifactory errors list, a
+  package client's own format, or `DENIED` for Docker. `DOWNLOAD_WARN` (or `3`) lets it
+  through with the `X-JFrog-Worker-Warning` header. A `HEAD` runs the worker too, with
+  `metadata.headOnly` true.
+- **What is hooked.** Every artifact download: the item route, package clients' files,
+  remote files once fetched, archive entries, Docker manifests and blobs, VCS archives
+  and P2 archive files. A download through a virtual repository runs the workers of the
+  member that holds the file, with `metadata.originalRepoPath` naming the virtual path.
+  Indexes, metadata, checksum files and folder listings are not hooked.
+- **Several workers.** They run in key order; the first refusal stops the rest, and
+  warnings are joined with `; `.
+- **Failures.** A worker that fails, times out or is blocked never refuses: the download
+  goes ahead, and the failure is logged at WARN and counts towards the back-off.
+- **Rewrites.** On the item route, a `BEFORE_DOWNLOAD_REQUEST` worker's
+  `modifiedRepoPath` serves another item instead, after the caller's read permission on
+  it is checked. Package clients' routes ignore a rewrite and log it at WARN.
+- **Changes.** A save takes effect at once on its instance and within 10 s on the others.
 
 ## Authoring workers
 

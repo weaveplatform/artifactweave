@@ -502,6 +502,17 @@ func (k *Kit) ServeResult(w http.ResponseWriter, r *http.Request, result source.
 			return
 		}
 	}
+	if result.Stream != nil && result.Stream.Path != "" && k.o.GateDownload != nil {
+		// A stream with a path is the upstream's file; one without is a
+		// document the protocol built, which is not an artifact download.
+		gated, err := k.o.GateDownload(w, r, RequestFrom(r).Repo, result.Stream.Path)
+		if err != nil {
+			_ = result.Stream.Body.Close()
+			k.Error(w, r, err)
+			return
+		}
+		r = gated
+	}
 	tracked := &deliveryWriter{ResponseWriter: w}
 	if result.Stream != nil {
 		var names FileNames

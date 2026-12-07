@@ -89,6 +89,10 @@ func (s ArtifactoryAPI) ProtocolOptions() pkgroute.Options {
 			}
 			return itemkit.StreamNames(c, path.Base(p), form)
 		},
+		GateDownload: func(w http.ResponseWriter, r *http.Request, c repo.Config, p string) (*http.Request, error) {
+			r, err := s.GateDownload(w, r, itemkit.DownloadTarget{Repo: c, Path: p})
+			return r, itemkit.GateRefusalError(err)
+		},
 		DeployItem: func(w http.ResponseWriter, r *http.Request, c repo.Config, rest string) {
 			s.deployEscapedItem(w, r, url.PathEscape(c.Key)+"/"+rest, itemkit.OverwriteRefusal)
 		},

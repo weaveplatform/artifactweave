@@ -81,6 +81,12 @@ func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
 		g.writeErr(w, r, err)
 		return
 	}
+	// Before the blob is opened or redirected (HOOK-01); serveBlob's
+	// download then finds the gates run.
+	r, ok := g.gateDownload(w, r, q.Repo, it.FullPath())
+	if !ok {
+		return
+	}
 	w.Header().Set(contentDigestHeader, "sha256:"+hex)
 	setFileHeaders(w.Header(), q.Repo, it.Name)
 	g.serveBlob(w, pullRequest(r), q.Repo, it)

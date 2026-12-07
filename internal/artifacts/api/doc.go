@@ -137,8 +137,7 @@
 //
 // Repositories, Layouts and API implemented in P9d. Not created, because no
 // other module calls them today (decision 0044): the target layout's Items,
-// Packages, Builds and Search; Gate (hooks.go), with the download and deploy
-// gates of P17; and
+// Packages, Builds and Search; the deploy gates of P17; and
 // Repositories.SetProject, which a project attach will call (P11). The
 // artifacts settings are not published here (decision 0044). P11 events.go
 // publishes typed artifact/property, Docker and build topics and immutable
@@ -150,6 +149,11 @@
 // core/search's BundleQuery. BundleItems implemented P15 (RB-04, issue
 // #2083); its DeleteFolder by RB-06 (#2089), Hold and Release by
 // DIST-03 (#2095), and PruneFolder by DIST-06 (#2100).
+// Gate (hooks.go), the download gates, implemented P17 (HOOK-01, #2256): the
+// contract the item kit, the protocols and the registry ask before they send
+// an item, its payload types and the X-JFrog-Worker-Warning carrier; the
+// workers module implements it (workers/core/gate) and internal/app registers
+// it.
 //
 // # Testing
 //
@@ -159,4 +163,7 @@
 //     internal/artifacts/core/repos's TestUnitRepositories* tests, one per
 //     Repositories method, and artifacts/core/layout's
 //     TestUnitLayoutCheckerMatchesCompile.
+//   - TestUnitGateWarningCarrier, TestUnitGateRefusalIsForbidden and
+//     TestUnitGatePayloadParts: the warning header, a refusal as
+//     kernel.ErrForbidden, and the payload parts the gate sends.
 package api

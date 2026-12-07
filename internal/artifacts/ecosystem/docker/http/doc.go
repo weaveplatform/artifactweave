@@ -220,6 +220,11 @@
 // while each serving/writing member keeps its own current authority.
 // See docs/operations/virtual-repositories.md for family evidence and limits.
 //
+// P17 (HOOK-01, #2256) gates manifest and blob pulls, local, remote and
+// through a virtual repository, before any of them is opened (gate.go,
+// Options.GateDownload): a worker's refusal answers 403 DENIED with its
+// message.
+//
 // # Testing
 //
 //   - docker_test.go: path parsing, image names, registry paths and
@@ -261,6 +266,9 @@
 //   - refusal_test.go: 7.x's refusal message for each kind and method, the
 //     permissions asked before a registry token's grant, and a request
 //     without a decider on an authenticated server.
+//   - gate_test.go: a worker's refusal of a manifest and a blob, on GET and
+//     HEAD, as 403 DENIED before anything is opened, and the item path a
+//     remote pull is gated by.
 //   - The guard suites test/server/artifacts/docker and
 //     test/server/artifacts/helmoci, and the OCI conformance job, drive the
 //     registry through the whole server; the docker suite drives DockerAPI's

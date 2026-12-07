@@ -9,9 +9,9 @@
 //
 // # Inputs
 //
-// None yet. Planned: gate calls from artifacts and access before downloads,
-// uploads and token creation, and artifacts and access events for the AFTER_*
-// actions (target layout, lines 680-681).
+// Gate calls from artifacts before downloads: core/gate (HOOK-01, #2256).
+// Planned: gate calls before uploads and token creation, and artifacts and
+// access events for the AFTER_* actions (target layout, lines 680-681).
 //
 // # Outputs
 //
@@ -25,8 +25,10 @@
 //     platformHttp, axios, secrets): implemented as core/runctx (RT-04,
 //     #2251).
 //   - binding.go: which workers run for which repositories and filters.
-//   - gate.go and subscribe.go: BEFORE_* workers run synchronously, AFTER_*
-//     workers from events.
+//   - BEFORE_DOWNLOAD and BEFORE_DOWNLOAD_REQUEST run synchronously:
+//     implemented as core/gate, artifacts/api.Gate (HOOK-01, #2256). Planned:
+//     the other BEFORE_* gates, and subscribe.go running AFTER_* workers
+//     from events.
 //   - One execution with its payload, limits and result mapping, the
 //     execution record and its retention: implemented as core/execute and
 //     core/history (EXE-01, #2253). Execute, rerun, the test runs and the

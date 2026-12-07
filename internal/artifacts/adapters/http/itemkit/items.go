@@ -120,9 +120,14 @@ func (s *Kit) ItemError(ctx context.Context, op string, err error) error {
 	var refused *format.RejectionError
 	var sidecar *item.SidecarError
 	var overwrite *item.OverwriteDeniedError
+	var gated *artifactsapi.GateRefusal
 	switch {
 	case errors.As(err, &api):
 		return api
+	case errors.As(err, &gated):
+		// A worker refused the operation (HOOK-01's contract, which the
+		// item services' gates return from HOOK-03 on).
+		return apierror.New(http.StatusForbidden, gated.Message)
 	case errors.As(err, &refused):
 		return apierror.New(refused.Status, refused.Message)
 	case errors.As(err, &overwrite):
@@ -802,6 +807,7 @@ func (s *Kit) GetItem(w http.ResponseWriter, r *http.Request) {
 	s.getItem(w, r)
 }
 
+//nolint:gocyclo,contextcheck // one route of the item grammar; the download gates return r with values added to r.Context()
 func (s *Kit) getItem(w http.ResponseWriter, r *http.Request) {
 	// A read an overlay makes through GetItem while a trace runs it, such
 	// as a P2 virtual repository's member file, is decided, not traced again.
@@ -826,10 +832,24 @@ func (s *Kit) getItem(w http.ResponseWriter, r *http.Request) {
 		httpkit.WriteErr(w, r, err)
 		return
 	}
+	// Before the path is resolved, so a rewrite is resolved, authorised and
+	// gated as the path asked for.
+	r, req, ok := s.beforeDownloadRequest(w, r, req, p)
+	if !ok {
+		return
+	}
+	ctx = r.Context()
 	c, cached, err := ResolveRepo(ctx, st, req.Key)
 	if err != nil {
 		httpkit.WriteErr(w, r, s.ItemError(ctx, "resolve repository", err))
 		return
+	}
+	if c.Class == repo.Virtual && s.Gate != nil {
+		// A member serves the file; BEFORE_DOWNLOAD reports the virtual
+		// repository as originalRepoPath. Any other repository is its own
+		// origin, which costs a download without workers nothing.
+		r = WithDownloadOrigin(r, req.Key, req.Path)
+		ctx = r.Context()
 	}
 	// Format routes take precedence over the generic lookup, in their
 	// fixed dispatch order (Deps.Overlays).
@@ -1210,6 +1230,7 @@ func PackageDisposition(name string) string {
 	return `attachment; filename="` + httpkit.EscapeQuoted(name) + `"`
 }
 
+//nolint:contextcheck // the download gates return r with values added to r.Context(), so its context is inherited
 func (s *Kit) serveFile(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -1221,6 +1242,12 @@ func (s *Kit) serveFile(
 ) {
 	if traceServed(r, "Returning found resource from "+
 		traceRepoPath(f.Repo, f.Item.Cached, f.Item.FullPath())) {
+		return
+	}
+	// First: a refused download answers no 304, issues no redirect or CDN
+	// URL, opens no blob and is never counted (HOOK-01, decision 0029).
+	r, ok := s.beforeDownload(w, r, FoundTarget(f))
+	if !ok {
 		return
 	}
 	ctx := r.Context()

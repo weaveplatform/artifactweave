@@ -75,6 +75,12 @@ type Options struct {
 	// from its stream rather than from a kept copy, in the form ServeItem
 	// names the copy (ServeNamedStream). Nil names none.
 	NameStream func(c repo.Config, path string) FileNames
+	// GateDownload runs the download gates (HOOK-01) for the remote file at
+	// path in c before ServeResult serves it from its stream, and returns
+	// the request to serve with; an error is the refusal, which Error
+	// answers in the protocol's envelope. Nil serves every stream. A file
+	// served through ServeItem is gated there.
+	GateDownload func(w http.ResponseWriter, r *http.Request, c repo.Config, path string) (*http.Request, error)
 	// DeployItem delegates a PUT with its escaped repository-relative path,
 	// including matrix parameters and any trailing slash.
 	DeployItem func(http.ResponseWriter, *http.Request, repo.Config, string)
