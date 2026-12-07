@@ -10,7 +10,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
 )
 
-var t0 = time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)
+var (
+	t0  = time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)
+	yes = true
+)
 
 func TestUnitWorkers(t *testing.T) {
 	if !model.WorkerAction("BEFORE_DOWNLOAD").Before() || !model.WorkerAction("ALT_REMOTE_PATH").Before() ||
@@ -19,7 +22,7 @@ func TestUnitWorkers(t *testing.T) {
 	}
 	wf := model.WorkerFilter{
 		RepoKeys:        []string{"libs"},
-		AnyRemote:       true,
+		AnyRemote:       &yes,
 		ExcludePatterns: []string{"*.tmp"},
 	}
 	cases := []struct {
@@ -39,7 +42,7 @@ func TestUnitWorkers(t *testing.T) {
 			t.Errorf("%+v = %v", c, got)
 		}
 	}
-	if !(model.WorkerFilter{AnyLocal: true, AnyFederated: true}).Matches(
+	if !(model.WorkerFilter{AnyLocal: &yes, AnyFederated: &yes}).Matches(
 		"fed",
 		repo.Federated,
 		"x",

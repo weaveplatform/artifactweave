@@ -351,6 +351,7 @@
       "smart_archive_summary_test.go"
     ],
     "internal/workers/adapters/http": [
+      "definitions_test.go",
       "workers_test.go"
     ],
     "test/server/access": [

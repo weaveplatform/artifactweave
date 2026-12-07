@@ -225,6 +225,7 @@ index sqlite_autoindex_webhook_secrets_1 webhook_secrets
 index sqlite_autoindex_webhooks_1 webhooks
 index sqlite_autoindex_work_items_1 work_items
 index sqlite_autoindex_worker_executions_1 worker_executions
+index sqlite_autoindex_worker_properties_1 worker_properties
 index sqlite_autoindex_worker_secrets_1 worker_secrets
 index sqlite_autoindex_worker_state_1 worker_state
 index sqlite_autoindex_workers_1 workers
@@ -379,8 +380,9 @@ table webhook_secrets webhook_secrets CREATE TABLE webhook_secrets(webhook_key T
 table webhooks webhooks CREATE TABLE webhooks(key TEXT PRIMARY KEY,project_key TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',enabled BOOLEAN NOT NULL DEFAULT FALSE,debug BOOLEAN NOT NULL DEFAULT FALSE,domain TEXT NOT NULL DEFAULT '',created_at BIGINT,updated_at BIGINT,doc TEXT)
 table work_items work_items CREATE TABLE work_items(kind TEXT NOT NULL,key TEXT NOT NULL,payload TEXT,state TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,generation BIGINT NOT NULL DEFAULT 0,not_before BIGINT NOT NULL,leased_by TEXT NOT NULL DEFAULT '',lease_until BIGINT,dirty_since BIGINT,last_error TEXT NOT NULL DEFAULT '',enqueued_at BIGINT NOT NULL,updated_at BIGINT NOT NULL,PRIMARY KEY(kind,key))
 table worker_executions worker_executions CREATE TABLE worker_executions(id TEXT PRIMARY KEY,worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,action TEXT NOT NULL DEFAULT '',trigger_kind TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT '',started_at BIGINT NOT NULL,duration_ms BIGINT NOT NULL DEFAULT 0,payload BLOB,result BLOB,logs BLOB,error TEXT NOT NULL DEFAULT '')
+table worker_properties worker_properties CREATE TABLE worker_properties(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,key TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(worker_key,key))
 table worker_secrets worker_secrets CREATE TABLE worker_secrets(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,name TEXT NOT NULL,value BLOB,PRIMARY KEY(worker_key,name))
 table worker_state worker_state CREATE TABLE worker_state(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,key TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(worker_key,key))
-table workers workers CREATE TABLE workers(key TEXT PRIMARY KEY,action TEXT NOT NULL,enabled BOOLEAN NOT NULL DEFAULT FALSE,debug BOOLEAN NOT NULL DEFAULT FALSE,shared BOOLEAN NOT NULL DEFAULT FALSE,project_key TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',program_hash TEXT NOT NULL DEFAULT '',failures INTEGER NOT NULL DEFAULT 0,blocked_until BIGINT,created_at BIGINT,updated_at BIGINT,filter_doc TEXT)
+table workers workers CREATE TABLE workers(key TEXT PRIMARY KEY,action TEXT NOT NULL,enabled BOOLEAN NOT NULL DEFAULT FALSE,debug BOOLEAN NOT NULL DEFAULT FALSE,shared BOOLEAN NOT NULL DEFAULT FALSE,project_key TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',program_hash TEXT NOT NULL DEFAULT '',failures INTEGER NOT NULL DEFAULT 0,blocked_until BIGINT,created_at BIGINT,updated_at BIGINT,filter_doc TEXT,created_by TEXT NOT NULL DEFAULT '',version_number TEXT NOT NULL DEFAULT '',version_commit_sha TEXT NOT NULL DEFAULT '',version_description TEXT NOT NULL DEFAULT '')
 rows bundle_retention_config 1
 rows project_authority_guard 1

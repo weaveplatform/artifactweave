@@ -20,7 +20,9 @@
 //
 //   - Factory and Run.
 //   - The subtests, one per concern, each on a store of its own: Workers,
-//     WorkerState, WorkerSecrets and WorkerExecutions.
+//     WorkerState, WorkerSecrets, WorkerExecutions, WorkerProperties and
+//     WorkerDefinitionRoundTrip (P17 API-03, #2249: a worker reads back
+//     every field as saved, nil and empty lists and unset switches apart).
 //
 // # Invariants
 //

@@ -45,9 +45,13 @@ rejected with 400, as in JFrog: an `import` declaration including `import type`,
 `export … from`, a dynamic `import()` and a `require(…)`; the word `import` in a string or
 comment is not. JFrog's `jf worker deploy` strips leading `import` lines before it sends
 the source, so an import that reaches the server comes from a client that did not. Sources
-above 100,000 characters (not bytes) are rejected. The compiled program is cached by the
-SHA-256 of its source; a compile error is returned on save, never at first execution. The
-supported and refused features are listed for authors in the
+above `workers.source_limit` characters (not bytes; 100,000 by default) are rejected. The
+compiled program is cached by the SHA-256 of its source; a compile error is returned on
+save, never at first execution. Since API-03
+([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)) every create, and
+every update that sends a source, compiles it before the save's transaction opens, so a
+refused source stores nothing; the source is stored as sent, `base64:` prefix included,
+with the program's hash. The supported and refused features are listed for authors in the
 [authoring guide](../../operations/workers.md#language-features), whose table a test
 checks against the feature fixtures that compile and run on goja.
 
@@ -132,7 +136,13 @@ pruned by age.
 
 **Secrets.** Values a worker needs (for example an outbound API key) are stored as worker
 secrets, sealed ([0017](0017-sealed-columns-and-master-key.md)), and exposed to the worker
-on `context` *(the JFrog field name for secrets is unverified)*.
+on `context` *(the JFrog field name for secrets is unverified)*. A save applies its
+`secrets` list in the order sent, as `jf worker deploy` sends a changed secret as a removal
+followed by its new value: a value sets the secret, `markedForRemoval` removes one that
+exists, and an entry without a value keeps the stored one on update and is refused
+otherwise [I]. Each value is sealed with purpose `worker_secrets.value` for row
+`<worker>/<name>` in the save's transaction. A read returns secret keys alone, and no
+answer, log line or error carries a value (API-03).
 
 ## Rationale
 

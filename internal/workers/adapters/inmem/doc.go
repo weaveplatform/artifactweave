@@ -1,6 +1,6 @@
 // Package inmem is the in-memory implementation of the workers module's
-// stores: worker definitions, their state, their secrets and their
-// executions.
+// stores: worker definitions with their properties, their state, their
+// secrets and their executions.
 //
 // # Role
 //
@@ -24,11 +24,11 @@
 // # Invariants
 //
 //   - The rows live in tables of the shared memtx.Store under the SQL
-//     tables' names (workers, worker_state, worker_secrets,
+//     tables' names (workers, worker_properties, worker_state, worker_secrets,
 //     worker_executions), so every call joins the transaction that the
 //     caller's context carries, whichever module's store began it, and the
 //     tables are the same whichever store reaches them.
-//   - Deleting a worker deletes its state, secrets and executions in the
+//   - Deleting a worker deletes its properties, state, secrets and executions in the
 //     same call, as the SQL tables' cascades do.
 //
 // # References
@@ -50,7 +50,8 @@
 // # Status
 //
 // Implemented P2: the worker store, as the metadata store's (pull request
-// 3). Moved here in P9d, which added Store and New. The runtime that calls it
+// 3). Moved here in P9d, which added Store and New; P17 API-03 (#2249) added
+// the properties. The runtime that calls it
 // arrives with P17.
 //
 // # Testing

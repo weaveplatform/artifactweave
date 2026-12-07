@@ -35,28 +35,43 @@ const (
 	MaxWorkerStateValue = 250
 )
 
-// WorkerFilter restricts an artifact-event worker to repositories and paths.
+// WorkerFilter is a worker's filterCriteria.artifactFilterCriteria: the
+// repositories and paths an artifact-event worker runs for. It keeps exactly
+// what was sent, because the Terraform provider reads the definition back
+// and plans a change for any difference: a switch sent as false stays false
+// rather than becoming absent, and a list sent empty stays empty (non-nil)
+// rather than becoming absent (nil).
 type WorkerFilter struct {
-	RepoKeys        []string `json:"repo_keys,omitempty"`
-	IncludePatterns []string `json:"include_patterns,omitempty"`
-	ExcludePatterns []string `json:"exclude_patterns,omitempty"`
-	AnyLocal        bool     `json:"any_local,omitempty"`
-	AnyRemote       bool     `json:"any_remote,omitempty"`
-	AnyFederated    bool     `json:"any_federated,omitempty"`
+	// Present records whether an artifactFilterCriteria object was sent at
+	// all; the zero filter was not.
+	Present         bool
+	RepoKeys        []string
+	IncludePatterns []string
+	ExcludePatterns []string
+	AnyLocal        *bool
+	AnyRemote       *bool
+	AnyFederated    *bool
 }
 
 // Matches reports whether an event on itemPath in repository repoKey of
-// class c selects the worker.
+// class c selects the worker. A switch that was not sent counts as false.
 func (f WorkerFilter) Matches(repoKey string, c repo.Class, itemPath string) bool {
 	repoOK := slices.Contains(f.RepoKeys, repoKey) ||
-		(f.AnyLocal && c == repo.Local) ||
-		(f.AnyRemote && c == repo.Remote) ||
-		(f.AnyFederated && c == repo.Federated)
+		(isSet(f.AnyLocal) && c == repo.Local) ||
+		(isSet(f.AnyRemote) && c == repo.Remote) ||
+		(isSet(f.AnyFederated) && c == repo.Federated)
 	if !repoOK {
 		return false
 	}
 	return matchPatterns(f.IncludePatterns, f.ExcludePatterns, itemPath)
 }
+
+// AnyRepository reports whether one of the any* switches is true.
+func (f WorkerFilter) AnyRepository() bool {
+	return isSet(f.AnyLocal) || isSet(f.AnyRemote) || isSet(f.AnyFederated)
+}
+
+func isSet(b *bool) bool { return b != nil && *b }
 
 // matchPatterns is what the federation model's PatternFilter.Matches does
 // for an access federation target: name passes when it matches an include
@@ -76,21 +91,62 @@ func matchPatterns(include, exclude []string, name string) bool {
 
 // Worker is a TypeScript hook run by the embedded runtime.
 type Worker struct {
-	Key          string
-	Action       WorkerAction
-	SourceCode   string
-	Enabled      bool
-	Description  string
-	Debug        bool
-	Shared       bool
-	ProjectKey   string
-	Filter       WorkerFilter
+	Key string
+	// Action is the action name as it was sent, an alias included
+	// (catalogue.Canonical gives the action an alias stands for).
+	Action      WorkerAction
+	SourceCode  string
+	Enabled     bool
+	Description string
+	Debug       bool
+	Shared      bool
+	ProjectKey  string
+	Filter      WorkerFilter
+	// Schedule is filterCriteria.schedule, nil when none was sent.
+	Schedule *Schedule
+	// Properties are the worker's properties, in clear text. The store
+	// reads them back as nil when there are none.
+	Properties map[string]string
+	// CreatedBy is the subject of the principal that created the worker:
+	// the user whose permissions its platformToken will carry.
+	CreatedBy string
+	// Version is the v2 definition's version, nil when none was sent.
+	Version      *WorkerVersion
 	ProgramHash  string
 	Failures     int
 	BlockedUntil time.Time
 	Created      time.Time
 	Updated      time.Time
 }
+
+// Schedule is a SCHEDULED_EVENT worker's filterCriteria.schedule: a
+// five-field cron expression (ValidateCron) and the IANA timezone it is read
+// in.
+type Schedule struct {
+	Cron     string
+	Timezone string
+}
+
+// DefaultTimezone is the timezone of a schedule sent without one: it is
+// stored and returned, as the Terraform provider defaults it [J].
+const DefaultTimezone = "UTC"
+
+// WorkerVersion is the version a v2 definition carries, from `jf worker
+// deploy`'s version flags. An execution reports it as executedVersion.
+type WorkerVersion struct {
+	Number      string
+	CommitSha   string
+	Description string
+}
+
+// The version field limits, in characters, which the options document
+// reports as edition.maxVersion*Chars: the pinned client's
+// testdata/options.json [J].
+const (
+	MaxVersionNumber      = 64
+	MaxVersionCommitSha   = 128
+	MaxVersionDescription = 256
+)
 
 // Blocked reports whether repeated failures have suspended the worker.
 func (w Worker) Blocked(now time.Time) bool { return now.Before(w.BlockedUntil) }

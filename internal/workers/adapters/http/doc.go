@@ -1,6 +1,6 @@
 // Package workershttp serves the Workers endpoints, v1 and v2: now the
-// probes, the action catalogue, the scaffold tsconfig and the options
-// document; later worker definitions, test, execute and rerun.
+// probes, the action catalogue, the scaffold tsconfig, the options document
+// and the worker definitions; later test, execute and rerun.
 //
 // # Role
 //
@@ -11,7 +11,7 @@
 //
 // Requests through the generated strict server in platform/gen/worker, with
 // the caller's principal and Decider in the context, and from the module the
-// readiness check and the workers.* limits.
+// readiness check, the workers.* limits and the definitions service.
 //
 // # Outputs
 //
@@ -32,6 +32,12 @@
 //   - The tsconfig's target, module and lib are model.ScriptTarget, the
 //     transpiler's target; options' edition.maxCodeChars is
 //     workers.source_limit.
+//   - The seven worker operations answer what the pinned clients read: v1
+//     create 201 and update 200, v2 create 201 and update 204, all without
+//     a body; delete 204; a missing worker 404 in the Access envelope, with
+//     no key field; a refused definition, and a duplicate key, 400. A read
+//     returns secret keys without values, filterCriteria as saved ({} when
+//     none was), and no version. Without definitions they answer 501.
 //
 // # References
 //
@@ -52,12 +58,14 @@
 //
 // # Status
 //
-// P17: the six operations of API-02 (#2247). The worker definitions are
-// API-03's; test, execute and rerun are EXE-01's.
+// P17: the six operations of API-02 (#2247) and the seven worker operations
+// of API-03 (#2249); test, execute and rerun are EXE-01's.
 //
 // # Testing
 //
 // workers_test.go: the zero value's 501s, the probes, and each operation's
 // answer to a platform administrator, a project administrator, the
 // administrator of another project, a user and anonymous.
+// definitions_test.go: the seven operations' wire shapes and statuses, the
+// v1 and v2 action forms, the projectKey query, and the error mapping.
 package workershttp

@@ -38,6 +38,10 @@ func (w workerStore) executions() *memtx.Table[string, model.WorkerExecution] {
 	return memtx.TableOf[string, model.WorkerExecution](w.s.Store, "worker_executions")
 }
 
+func (w workerStore) properties() *memtx.Table[workerEntry, string] {
+	return memtx.TableOf[workerEntry, string](w.s.Store, "worker_properties")
+}
+
 // exists fails with ErrNotFound when the worker does not exist.
 func (w workerStore) exists(key string) error {
 	if !w.workers().Has(key) {
@@ -46,12 +50,37 @@ func (w workerStore) exists(key string) error {
 	return nil
 }
 
+// stored is v as the table keeps it: without its properties, which have a
+// table of their own as they have in SQL. The table copies what it keeps
+// and returns, so the caller's slices and pointers are never shared.
+func stored(v model.Worker) model.Worker {
+	v.Properties = nil
+	return v
+}
+
+// read is the stored worker with its properties, as the store returns it.
+func (w workerStore) read(v model.Worker) model.Worker {
+	if props := w.entries(w.properties(), v.Key); len(props) > 0 {
+		v.Properties = props
+	}
+	return v
+}
+
+// putProperties replaces a worker's properties with props.
+func (w workerStore) putProperties(worker string, props map[string]string) {
+	w.properties().DeleteWhere(func(k workerEntry, _ string) bool { return k.Worker == worker })
+	for k, v := range props {
+		w.properties().Put(workerEntry{worker, k}, v)
+	}
+}
+
 func (w workerStore) Create(ctx context.Context, v model.Worker) error {
 	return w.s.Do(ctx, func() error {
 		if w.workers().Has(v.Key) {
 			return memtx.Conflict("worker", v.Key)
 		}
-		w.workers().Put(v.Key, v)
+		w.workers().Put(v.Key, stored(v))
+		w.putProperties(v.Key, v.Properties)
 		return nil
 	})
 }
@@ -59,10 +88,11 @@ func (w workerStore) Create(ctx context.Context, v model.Worker) error {
 func (w workerStore) Get(ctx context.Context, key string) (model.Worker, error) {
 	var out model.Worker
 	err := w.s.Do(ctx, func() error {
-		var ok bool
-		if out, ok = w.workers().Get(key); !ok {
+		v, ok := w.workers().Get(key)
+		if !ok {
 			return memtx.NotFound("worker", key)
 		}
+		out = w.read(v)
 		return nil
 	})
 	return out, err
@@ -73,7 +103,8 @@ func (w workerStore) Update(ctx context.Context, v model.Worker) error {
 		if err := w.exists(v.Key); err != nil {
 			return err
 		}
-		w.workers().Put(v.Key, v)
+		w.workers().Put(v.Key, stored(v))
+		w.putProperties(v.Key, v.Properties)
 		return nil
 	})
 }
@@ -86,6 +117,7 @@ func (w workerStore) Delete(ctx context.Context, key string) error {
 		owned := func(k workerEntry, _ string) bool { return k.Worker == key }
 		w.state().DeleteWhere(owned)
 		w.secrets().DeleteWhere(owned)
+		w.properties().DeleteWhere(owned)
 		w.executions().
 			DeleteWhere(func(_ string, v model.WorkerExecution) bool { return v.WorkerKey == key })
 		return nil
@@ -103,9 +135,43 @@ func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Wor
 		if f.Limit > 0 && len(out) > f.Limit {
 			out = out[:f.Limit]
 		}
+		for i, v := range out {
+			out[i] = w.read(v)
+		}
 		return nil
 	})
 	return out, err
+}
+
+func (w workerStore) PutProperty(ctx context.Context, worker, key, value string) error {
+	return w.s.Do(ctx, func() error {
+		if err := w.exists(worker); err != nil {
+			return err
+		}
+		w.properties().Put(workerEntry{worker, key}, value)
+		return nil
+	})
+}
+
+func (w workerStore) Properties(ctx context.Context, worker string) (map[string]string, error) {
+	var out map[string]string
+	err := w.s.Do(ctx, func() error {
+		if err := w.exists(worker); err != nil {
+			return err
+		}
+		out = w.entries(w.properties(), worker)
+		return nil
+	})
+	return out, err
+}
+
+func (w workerStore) DeleteProperty(ctx context.Context, worker, key string) error {
+	return w.s.Do(ctx, func() error {
+		if !w.properties().Del(workerEntry{worker, key}) {
+			return memtx.NotFound("worker property", workerEntry{worker, key})
+		}
+		return nil
+	})
 }
 
 // entries collects a worker's rows of an entry table into a map.

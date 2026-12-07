@@ -29,6 +29,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	"github.com/weaveplatform/artifactweave/internal/retention"
 	"github.com/weaveplatform/artifactweave/internal/workers"
+	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
 )
 
 // modules are the modules app builds, which the runtime holds for serve and
@@ -199,9 +200,10 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	if err != nil {
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}
+	limits := cfg.WorkerLimits()
 	wrk, err := workers.New(workers.Deps{
-		Store: d.store, Authorizer: accessAPI.Authorizer, Limits: cfg.WorkerLimits(),
-		Log: d.logging.Logger("artifactweave.workers"),
+		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
+		Projects: accessAPI.Projects, Limits: limits, Log: d.logging.Logger("artifactweave.workers"),
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
