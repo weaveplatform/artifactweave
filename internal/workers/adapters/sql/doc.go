@@ -69,8 +69,9 @@
 // Implemented P2: the worker store with its sealed secrets, as the metadata
 // store's (pull request 3). Moved here in P9d, which added Store, New and
 // Module. P17 API-03 (#2249) added migration 0002 with the properties, the
-// creator and the version, and is its first caller; the runtime arrives
-// with the rest of P17.
+// creator and the version, and is its first caller. EXE-01 (#2253) added
+// migration 0003 with the execution record's columns and the back-off,
+// whose failures are counted under a row lock in one transaction.
 //
 // # Testing
 //

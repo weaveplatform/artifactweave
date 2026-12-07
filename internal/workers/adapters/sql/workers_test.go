@@ -69,9 +69,14 @@ func TestAccWorkersClosedDatabase(t *testing.T) {
 			ctx,
 			model.WorkerExecution{ID: "e", WorkerKey: "w"},
 		),
-		"Workers.Execution":       sqltest.Err(w.Execution(ctx, "e")),
-		"Workers.Executions":      sqltest.Err3(w.Executions(ctx, "", kernel.Page{})),
-		"Workers.PruneExecutions": sqltest.Err(w.PruneExecutions(ctx, time.Now())),
+		"Workers.Execution":        sqltest.Err(w.Execution(ctx, "e")),
+		"Workers.ExecutionByTrace": sqltest.Err(w.ExecutionByTrace(ctx, "e")),
+		"Workers.Executions":       sqltest.Err3(w.Executions(ctx, port.ExecutionQuery{})),
+		"Workers.PruneExecutions":  sqltest.Err(w.PruneExecutions(ctx, time.Now(), 0)),
+		"Workers.PruneBatch":       sqltest.Err(w.PruneExecutions(ctx, time.Now(), 10)),
+		"Workers.TrimExecutions":   sqltest.Err(w.TrimExecutions(ctx, "w", 1)),
+		"Workers.RecordFailure":    sqltest.Err(w.RecordFailure(ctx, "w", time.Now())),
+		"Workers.ClearFailures":    w.ClearFailures(ctx, "w"),
 	})
 }
 
@@ -91,11 +96,12 @@ func TestAccWorkersCorruptRows(t *testing.T) {
 			" WHERE name = 'token'",
 	)
 	sqltest.Fails(t, map[string]error{
-		"Workers.Get":        sqltest.Err(w.Get(ctx, "w")),
-		"Workers.List":       sqltest.Err(w.List(ctx, port.WorkerFilter{})),
-		"Workers.Secrets":    sqltest.Err(w.Secrets(ctx, "w")),
-		"Workers.Execution":  sqltest.Err(w.Execution(ctx, "e1")),
-		"Workers.Executions": sqltest.Err3(w.Executions(ctx, "", kernel.Page{})),
+		"Workers.Get":           sqltest.Err(w.Get(ctx, "w")),
+		"Workers.List":          sqltest.Err(w.List(ctx, port.WorkerFilter{})),
+		"Workers.RecordFailure": sqltest.Err(w.RecordFailure(ctx, "w", time.Now())),
+		"Workers.Secrets":       sqltest.Err(w.Secrets(ctx, "w")),
+		"Workers.Execution":     sqltest.Err(w.Execution(ctx, "e1")),
+		"Workers.Executions":    sqltest.Err3(w.Executions(ctx, port.ExecutionQuery{})),
 	})
 }
 
@@ -140,9 +146,10 @@ func TestAccWorkersPropertiesUnreadable(t *testing.T) {
 	w := s.Workers()
 	sqltest.Exec(t, s.DB(), "DROP TABLE worker_properties")
 	sqltest.Fails(t, map[string]error{
-		"Workers.Get":        sqltest.Err(w.Get(ctx, "w")),
-		"Workers.List":       sqltest.Err(w.List(ctx, port.WorkerFilter{})),
-		"Workers.Properties": sqltest.Err(w.Properties(ctx, "w")),
+		"Workers.Get":           sqltest.Err(w.Get(ctx, "w")),
+		"Workers.List":          sqltest.Err(w.List(ctx, port.WorkerFilter{})),
+		"Workers.Properties":    sqltest.Err(w.Properties(ctx, "w")),
+		"Workers.RecordFailure": sqltest.Err(w.RecordFailure(ctx, "w", time.Now())),
 	})
 }
 

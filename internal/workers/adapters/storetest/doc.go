@@ -50,7 +50,9 @@
 // # Status
 //
 // Implemented P2: the worker cases, in the metadata store's contract (pull
-// request 3). Moved here in P9d, which added Factory and Run.
+// request 3). Moved here in P9d, which added Factory and Run. EXE-01
+// (#2253) added WorkerExecutionQueries (filters, paging, the batched prune
+// and trim) and WorkerBackoff (concurrent failures all counted).
 //
 // # Testing
 //
