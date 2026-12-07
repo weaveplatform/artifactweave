@@ -38,6 +38,10 @@ type Store interface {
 	// Get locks the row when called inside a transaction.
 	Get(context.Context, Reference) (State, error)
 	Delete(context.Context, Reference) error
+	// List returns every schedule of one owner kind, in no set order and
+	// without locks: an owner reconciling after a crash finds there the
+	// references whose owner is gone.
+	List(ctx context.Context, kind string) ([]State, error)
 	// Due is bounded and ordered by (next_fire,kind,key), without write locks.
 	Due(context.Context, time.Time, int) ([]State, error)
 	// Advance requires a transaction and current enabled/revision/fire equality.

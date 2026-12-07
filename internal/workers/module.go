@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	workershttp "github.com/weaveplatform/artifactweave/internal/workers/adapters/http"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
@@ -18,11 +20,14 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runs"
+	wschedule "github.com/weaveplatform/artifactweave/internal/workers/core/schedule"
 )
 
-// Store is the workers metadata: definitions, state, secrets and executions.
+// Store is the workers metadata: definitions, state, secrets and
+// executions, with the platform's schedule positions and work queue that
+// scheduled workers run through.
 type Store interface {
-	port.Store
+	wschedule.Store
 }
 
 // Deps supplies the module's store, compiler, the access module's
@@ -57,7 +62,11 @@ type Deps struct {
 	// pool built from Limits, and closes it at shutdown. Nil until a
 	// caller needs one; Ready then checks only the store.
 	Sandbox port.Sandbox
-	Log     *slog.Logger
+	// Now is the clock of scheduled workers: their schedule positions and
+	// the missed-occurrence rule. internal/app passes the platform
+	// scheduler's, so a test moves both; time.Now when nil.
+	Now func() time.Time
+	Log *slog.Logger
 }
 
 var (
@@ -72,9 +81,10 @@ type Module struct {
 	deps        Deps
 	definitions *definitions.Service
 	contexts    *runctx.Runtime
-	// engine and activation exist only with a Sandbox.
+	// engine, activation and schedules exist only with a Sandbox.
 	engine     *execute.Engine
 	activation *execute.Activation
+	schedules  *wschedule.Scheduler
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -107,6 +117,8 @@ func New(d Deps) (*Module, error) {
 		})
 		m.activation = &execute.Activation{Store: d.Store, Sandbox: d.Sandbox, Log: d.Log}
 		defs.Observe(m.activation.Observe)
+		m.schedules = &wschedule.Scheduler{Store: d.Store, Engine: m.engine, Now: d.Now, Log: d.Log}
+		defs.Observe(m.schedules.Observe)
 	}
 	return m, nil
 }
@@ -123,6 +135,29 @@ func (m *Module) Activate(ctx context.Context) error {
 		return nil
 	}
 	if err := m.activation.Sync(ctx); err != nil {
+		return fmt.Errorf("workers: %w", err)
+	}
+	return nil
+}
+
+// ScheduleHandlers supplies the platform scheduler's handler of scheduled
+// workers (EXE-03); none without a Sandbox.
+func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
+	if m.schedules == nil {
+		return map[string]schedule.Handler{}
+	}
+	return map[string]schedule.Handler{wschedule.Kind: m.schedules.Handle}
+}
+
+// ReconcileSchedules brings every scheduled worker's schedule in line with
+// its definition, and removes the schedules of workers that are gone,
+// repairing a crash between a save and its observer. internal/app calls it
+// once at start-up, before the platform scheduler dispatches.
+func (m *Module) ReconcileSchedules(ctx context.Context) error {
+	if m.schedules == nil {
+		return nil
+	}
+	if err := m.schedules.Reconcile(ctx); err != nil {
 		return fmt.Errorf("workers: %w", err)
 	}
 	return nil

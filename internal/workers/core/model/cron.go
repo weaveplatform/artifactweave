@@ -44,49 +44,99 @@ var cronFields = [5]cronField{
 // field's end. Six fields, a seconds field, and descriptors such as @daily
 // are refused. The error matches ErrInvalidWorker.
 func ValidateCron(expr string) error {
+	_, err := ParseCron(expr)
+	return err
+}
+
+// Cron is a five-field cron expression as the pinned client's parser
+// (robfig/cron v3) reads it: the values each field selects, and whether a
+// day field is unrestricted.
+type Cron struct {
+	// Fields are minute, hour, day of month, month and day of week; bit v
+	// is set when the field selects value v. Day of week numbers Sunday 0.
+	Fields [5]uint64
+	// DomStar and DowStar are robfig's star bit: the field holds a * or ?,
+	// unstepped or stepped by 1. When either day field has it the two are
+	// ANDed, so the starred one restricts nothing; when neither has it they
+	// are ORed, so "0 0 1 * 1" runs on the 1st and on every Monday (robfig's
+	// dayMatches). 1-31 selects every day but is still restricted.
+	DomStar, DowStar bool
+}
+
+// Cron field indexes.
+const (
+	CronMinute = iota
+	CronHour
+	CronDom
+	CronMonth
+	CronDow
+)
+
+// ParseCron reads expr as ValidateCron accepts it. The error matches
+// ErrInvalidWorker.
+func ParseCron(expr string) (Cron, error) {
+	var out Cron
 	fields := strings.Fields(expr)
 	if len(fields) != len(cronFields) {
-		return fmt.Errorf("%w: %w: want 5 fields, got %d", ErrInvalidWorker, errCron, len(fields))
+		return Cron{}, fmt.Errorf("%w: %w: want 5 fields, got %d", ErrInvalidWorker, errCron, len(fields))
 	}
 	for i, f := range fields {
 		for part := range strings.SplitSeq(f, ",") {
-			if !cronFields[i].valid(part) {
-				return fmt.Errorf("%w: %w: %q", ErrInvalidWorker, errCron, f)
+			bits, star, ok := cronFields[i].parse(part)
+			if !ok {
+				return Cron{}, fmt.Errorf("%w: %w: %q", ErrInvalidWorker, errCron, f)
 			}
+			out.Fields[i] |= bits
+			// A list with one starred element is starred, as robfig ORs
+			// each element's bits, its star bit included.
+			out.DomStar = out.DomStar || i == CronDom && star
+			out.DowStar = out.DowStar || i == CronDow && star
 		}
 	}
-	return nil
+	return out, nil
 }
 
-// valid reports whether part, one list element, is a value, range or star,
-// optionally stepped, within the field's bounds.
-func (c cronField) valid(part string) bool {
-	rng, step, stepped := strings.Cut(part, "/")
+// parse reads part, one list element: a value, range or star, optionally
+// stepped, within the field's bounds. It returns the values part selects
+// and whether it carries robfig's star bit.
+func (c cronField) parse(part string) (bits uint64, star, ok bool) {
+	rng, stepText, stepped := strings.Cut(part, "/")
+	step := 1
 	if stepped {
-		n, ok := cronNumber(step)
+		n, ok := cronNumber(stepText)
 		if !ok || n == 0 {
-			return false
+			return 0, false, false
 		}
+		// Any step past the field's end selects the start alone; capping it
+		// keeps the loop below from overflowing on a huge one.
+		step = min(n, c.hi+1)
 	}
+	start, end := c.lo, c.hi
 	if rng == "*" || rng == "?" {
-		return true
-	}
-	low, high, isRange := strings.Cut(rng, "-")
-	start, ok := c.value(low)
-	if !ok {
-		return false
-	}
-	end := start
-	switch {
-	case isRange:
-		if end, ok = c.value(high); !ok {
-			return false
+		star = step == 1
+	} else {
+		low, high, isRange := strings.Cut(rng, "-")
+		if start, ok = c.value(low); !ok {
+			return 0, false, false
 		}
-	case stepped:
-		// A stepped single value, such as 5/15, runs to the field's end.
-		end = c.hi
+		end = start
+		switch {
+		case isRange:
+			if end, ok = c.value(high); !ok {
+				return 0, false, false
+			}
+		case stepped:
+			// A stepped single value, such as 5/15, runs to the field's end.
+			end = c.hi
+		}
 	}
-	return start >= c.lo && end <= c.hi && start <= end
+	if start < c.lo || end > c.hi || start > end {
+		return 0, false, false
+	}
+	for v := start; v <= end; v += step {
+		bits |= 1 << v
+	}
+	return bits, star, true
 }
 
 // value reads a number or one of the field's names, case-insensitively.

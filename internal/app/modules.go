@@ -63,10 +63,11 @@ func (m modules) closeSandbox(ctx context.Context) error {
 	return nil
 }
 
-// startWorkers registers the workers history prune as periodic work and
-// tells the worker-host pool whether an enabled worker is stored: the
+// startWorkers registers the workers history prune as periodic work,
+// tells the worker-host pool whether an enabled worker is stored (the
 // helpers start now only then, and from then on follow the saves and
-// deletes.
+// deletes) and reconciles the scheduled workers' schedules, before the
+// platform scheduler dispatches.
 func (m modules) startWorkers(ctx context.Context) func(*work.Queue) error {
 	return func(q *work.Queue) error {
 		if err := m.workers.RegisterWork(ctx, q); err != nil {
@@ -75,7 +76,7 @@ func (m modules) startWorkers(ctx context.Context) func(*work.Queue) error {
 		if err := m.workers.Activate(ctx); err != nil {
 			return fmt.Errorf("workers: %w", err)
 		}
-		return nil
+		return m.workers.ReconcileSchedules(ctx) //nolint:wrapcheck // names the workers module
 	}
 }
 
@@ -137,6 +138,8 @@ type moduleDeps struct {
 	// stuckAfter is RuntimeOptions.DistributionStuckAfter, zero in
 	// production.
 	stuckAfter time.Duration
+	// scheduleClock is RuntimeOptions.ScheduleClock, nil in production.
+	scheduleClock func() time.Time
 }
 
 // buildModules builds the access, federation, artifacts, configuration,
@@ -251,7 +254,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	wrk, err := workers.New(workers.Deps{
 		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
 		Projects: accessAPI.Projects, Limits: limits, Sandbox: pool, Log: workersLog,
-		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL,
+		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL, Now: d.scheduleClock,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)

@@ -259,6 +259,38 @@ created, so a worker that does not match costs nothing. Include and exclude patt
 Ant patterns, as JFrog documents them and as repository include patterns are matched
 (`**` crosses directories, `*` does not).
 
+**Scheduled workers.** A `SCHEDULED_EVENT` worker runs on `filterCriteria.schedule`
+`{cron, timezone}` ([#2255](https://github.com/weaveplatform/artifactweave/issues/2255)).
+The cron is the pinned client's dialect **[J]**: five fields (minute, hour, day of month,
+month, day of week) with minute resolution, as `jf worker edit-schedule` validates them
+with `robfig/cron/v3`, day of week 0-6 with Sunday 0, and the timezone defaults to UTC.
+The schedule runs through the platform scheduler ([0033](0033-persistent-work-queue.md)),
+which reads Quartz, so it is translated exactly:
+
+- each field becomes the values it selects (`*` for all of them), day of week shifted to
+  Quartz's Sunday 1;
+- `robfig/cron/v3` ANDs the two day fields when either is `*` or `?` (unstepped or
+  stepped by 1) and ORs them otherwise. With a starred day field that field becomes `?`
+  and one Quartz expression results. With both restricted, a field that selects every
+  day makes it every day; anything else, such as `0 0 1 * 1` (the 1st or a Monday),
+  becomes two expressions, by day of month and by day of week, kept as the references
+  `workers.scheduled/<key>` and `workers.scheduled/<key>/dow`. A minute both select runs
+  once: the day-of-week handler skips it.
+
+The schedule follows the worker's row, read under its row lock after each committed
+save, enable, disable, action change or delete; an edit or a re-enable starts from now
+without catching up, and a delete removes the references. A start-up reconciliation
+repairs a crash between a save's commit and that observer **[I]**. An occurrence is
+admitted once across instances by the scheduler's position and the queue lease, and runs
+through the engine triggered by `scheduler` with the payload `{"triggerID": <id>}`
+**[I]**. A missed occurrence, one whose next occurrence is already due, is skipped, so an
+instance back from downtime runs a worker once, not once per missed fire **[I]**. A
+disabled or blocked worker's occurrences are skipped and count nothing; a script failure
+is recorded and counted and never retried; an engine failure that may be retried (a store
+failure, `WORKER_QUEUE_TIMEOUT`, a pool closing) goes back to the queue, so a worker whose
+instance dies mid-run may run again for that occurrence: scheduled runs are at least
+once **[I]**.
+
 **Catalogue and tooling endpoints.** `/worker/api/v1/actions` and `/v2/actions` list the
 actions artifactweave supports with its own sample payloads, sample code and TypeScript
 type definitions; `scaffold/tsconfig` returns a configuration targeting ES2022, the level
@@ -333,6 +365,10 @@ Alternatives considered (by the owner):
 - A worker that burns more than 1 s of CPU fails with the CPU-limit error.
 - Outbound requests to a host outside the allow-list and to loopback are refused.
 - Terraform `platform_workers_service` applies, plans clean and destroys.
+- A scheduled worker's cron translates to Quartz expressions whose fires equal
+  `robfig/cron/v3`'s (`TestUnitCronToQuartz`); it runs once a minute, skips a blocked
+  worker, does not retry a script failure, runs once after downtime and once across two
+  instances (`TestAccWorkersScheduledOverStores`, `TestAccWorkersScheduledTwoInstances`).
 
 ## References
 
