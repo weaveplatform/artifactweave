@@ -213,6 +213,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 	}
 	for _, in := range c.Instances {
 		in.proxyThroughEgress(t)
+		in.holdBundleEvents(t)
 	}
 	return c
 }

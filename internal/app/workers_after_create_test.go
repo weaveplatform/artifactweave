@@ -255,6 +255,9 @@ func testWorkersAfterCreateOverStores(t *testing.T, backend string) {
 	}
 	released()
 	eventually("the AFTER_CREATE worker's property", func() bool { return seen("wlocal/gated/a.txt") })
+	// The record is written once the script has returned, after its
+	// property: wait for the item to complete.
+	eventually("the AFTER_CREATE worker's record", func() bool { ok, _ := runs("tag"); return len(ok) > 0 })
 	ok, _ := runs("tag")
 	if len(ok) != 1 || ok[0].Trigger != wmodel.TriggerEvent || ok[0].TriggeredBy != "admin" ||
 		!strings.Contains(string(ok[0].Payload), `"servletContextUrl":"http://registry.test:8082/artifactory"`) {
