@@ -28,9 +28,11 @@ platform-specific and build-tagged sources; `go run ./tools/testnames -json`
 prints the complete inventory. `make test`, `make accept-go` and `make accept`
 run the guard. The `Select CI tests` job runs it before planning any profile.
 
-Go reserves `TestMain` for a package hook. Its three reviewed owners are
-`internal/access/core/authn` (three-OS Go matrix), `test/acceptance` (Linux native
-acceptance), and `test/platform` (real-cloud platform scenarios). The five
+Go reserves `TestMain` for a package hook. Its four reviewed owners are
+`internal/access/core/authn` and `internal/workers/adapters/sandbox/host` (three-OS Go
+matrix; the second re-executes the test binary as a `worker-host` helper for the
+workers limit tests), `test/acceptance` (Linux native acceptance), and `test/platform`
+(real-cloud platform scenarios). The five
 `Fuzz...` entry points, `FuzzPatternMatch`, `FuzzPatternMatchAllBelow`, `FuzzXetWireParsing`,
 `FuzzPDBKey` and `FuzzParseScope`,
 retain Go's required names and run their seed corpora in the three-OS Go test

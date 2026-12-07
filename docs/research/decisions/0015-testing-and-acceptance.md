@@ -58,7 +58,7 @@ integration and real-client evidence. The kind belongs to the test, not its
 file or package; mixed-kind packages are valid. An AST guard inspects every
 application `_test.go` source, including build-tagged and platform-specific
 files, before the Go test and native acceptance targets run. It records the
-three required `TestMain` hooks and the three `Fuzz...` seed-corpus targets
+required `TestMain` hooks and the `Fuzz...` seed-corpus targets
 with explicit CI owners. Their Go-required names remain unchanged. The
 impact plan selects by prefix within reviewed packages and retains exact test
 names as a run artifact. The `TestMain` hooks remain Go hooks and the `Fuzz`
