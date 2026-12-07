@@ -3,6 +3,7 @@ package peers_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/test/peers"
@@ -68,34 +69,34 @@ func testPfedFollowers(t *testing.T, driver peers.Driver) {
 	}
 
 	w.expect(w.a, http.MethodPost, stPfedJPD, add("again", first), http.StatusBadRequest,
-		`{"code":400,"message":"The pairing token was already used"}`)
+		`{"code":"BAD_REQUEST","message":"The pairing token was already used"}`)
 	// A taken id is refused before B is called, so its token stays usable.
 	unspent := pfToken()
 	w.expect(w.a, http.MethodPost, stPfedJPD, add("follower-b", unspent), http.StatusConflict,
-		`{"code":409,"message":"A follower JPD with id follower-b already exists"}`)
+		`{"code":"CONFLICT","message":"A follower JPD with id follower-b already exists"}`)
 	w.expect(w.a, http.MethodPost, stPfedJPD, add("other", pfToken()), http.StatusConflict,
-		`{"code":409,"message":"The instance is already a follower JPD under another id"}`)
+		`{"code":"CONFLICT","message":"The instance is already a follower JPD under another id"}`)
 
 	// An unreachable URL is refused and changes nothing.
 	w.expect(w.a, http.MethodPut, stPfedJPD+"/follower-b",
 		`{"url":"http://127.0.0.1:9","pairing_token":"`+pfToken()+`"}`, http.StatusBadRequest,
-		`{"code":400,"message":"Error exchanging token due to network failure"}`)
+		`{"code":"BAD_REQUEST","message":"Error exchanging token due to network failure"}`)
 	w.expect(w.a, http.MethodPut, stPfedJPD+"/follower-b",
 		`{"url":"`+w.b.URL+`/artifactory/","pairing_token":"`+unspent+`"}`, http.StatusNoContent, "")
 	w.expect(w.a, http.MethodGet, stPfedJPD+"/follower-b", "", http.StatusOK, `{"url":"`+w.b.URL+`"}`)
 	w.expect(w.a, http.MethodPut, stPfedJPD+"/follower-b",
 		`{"url":"`+w.b.URL+`","pairing_token":"`+unspent+`"}`, http.StatusBadRequest,
-		`{"code":400,"message":"The pairing token was already used"}`)
+		`{"code":"BAD_REQUEST","message":"The pairing token was already used"}`)
 	w.expect(w.a, http.MethodPut, stPfedJPD+"/nobody",
 		`{"url":"`+w.b.URL+`","pairing_token":"`+pfToken()+`"}`, http.StatusNotFound,
-		`{"code":404,"message":"No follower JPD has id nobody"}`)
+		`{"code":"NOT_FOUND","message":"No follower JPD has id nobody"}`)
 
 	// Removing the follower leaves the instances' other pairing intact.
 	pair(t, w.b, w.a)
 	w.expect(w.a, http.MethodDelete, stPfedJPD+"/follower-b", "", http.StatusNoContent, "")
 	w.expect(w.a, http.MethodGet, stPfedJPD, "", http.StatusOK, "[]")
 	w.expect(w.a, http.MethodDelete, stPfedJPD+"/follower-b", "", http.StatusNotFound,
-		`{"code":404,"message":"No follower JPD has id follower-b"}`)
+		`{"code":"NOT_FOUND","message":"No follower JPD has id follower-b"}`)
 	for _, in := range []*peers.Instance{w.a, w.b} {
 		if got := w.pairings(in, "platform-federation"); got != "[]" {
 			t.Fatalf("%s still pairs platform-federation: %s", in.Name, got)
@@ -113,7 +114,7 @@ func testPfedFollowers(t *testing.T, driver peers.Driver) {
 		method, path string
 	}{{http.MethodGet, stPfedJPD}, {http.MethodDelete, stPfedJPD + "/follower-b"}} {
 		if status, body := w.call(w.a, true, anon.method, anon.path, ""); status != http.StatusUnauthorized ||
-			body == "" || body[:11] != `{"code":401` {
+			!strings.HasPrefix(body, `{"code":"UNAUTHORIZED"`) {
 			t.Fatalf("anonymous %s %s: %d %s", anon.method, anon.path, status, body)
 		}
 	}

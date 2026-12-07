@@ -10891,6 +10891,108 @@ paths:
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
+  /api/replications/disable:
+    post:
+      description: Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+      operationId: disableMultipleReplications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplicationEnableDisableRequest'
+        description: The target URL patterns to include and exclude.
+        required: true
+      responses:
+        '200':
+          description: The matching replications are disabled.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The body is not an object of include and exclude pattern lists.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not a platform administrator.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A matching configuration names a repository that no longer exists.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      tags:
+        - replication
+      x-oracle-source: https://docs.jfrog.com/artifactory/reference/disablemultiplereplications.md
+      x-tier: implemented
+      x-idempotency: natural
+      x-idempotency-natural:
+        - body:/include
+        - body:/exclude
+      x-cost: expensive
+  /api/replications/enable:
+    post:
+      description: Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+      operationId: enableMultipleReplications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplicationEnableDisableRequest'
+        description: The target URL patterns to include and exclude.
+        required: true
+      responses:
+        '200':
+          description: The matching replications are enabled.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The body is not an object of include and exclude pattern lists, or a matching configuration cannot be enabled.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not a platform administrator.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A matching configuration names a repository that no longer exists.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      tags:
+        - replication
+      x-oracle-source: https://docs.jfrog.com/artifactory/reference/enablemultiplereplications.md
+      x-tier: implemented
+      x-idempotency: natural
+      x-idempotency-natural:
+        - body:/include
+        - body:/exclude
+      x-cost: expensive
   /api/replications/multiple/{repoKey}:
     post:
       description: Not implemented; answers 501. It would update a multi-push replication configuration. Configure one single-target replication per repository instead.
@@ -11109,10 +11211,10 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: 'Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.'
+      description: Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
       operationId: updateRepositoryReplicationConfiguration
       parameters:
-        - description: Required path parameter. Key of the local or remote repository, or the reserved value `enable` or `disable` for the bulk operation.
+        - description: Required path parameter. Key of the local or remote repository.
           in: path
           name: repoKey
           required: true
@@ -11125,11 +11227,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateSingleReplicationConfigurationRequest'
-        description: The fields to change, or for the reserved keys the target URL patterns to include and exclude.
+        description: The fields to change.
         required: true
       responses:
         '200':
-          description: Configuration updated, or the matching replications were switched.
+          description: Configuration updated.
         '400':
           content:
             application/json:
@@ -11161,12 +11263,9 @@ paths:
       tags:
         - replication
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/updaterepositoryreplicationconfiguration.md
-      x-oracle-source-also: https://docs.jfrog.com/artifactory/reference/enableordisablemultiplereplications.md
       x-idempotency: natural
       x-idempotency-natural:
         - path:repoKey
-        - body:/include
-        - body:/exclude
       x-cost: expensive
     put:
       description: Creates or replaces the replication configuration of a local or remote repository. The body is one configuration or a one-element array. Several targets in the array amount to multi-push, which is rejected with 400. Event-driven and checksum replication options are rejected rather than accepted without execution. Requires platform or current project repository management. Answers 201 when the configuration is stored.
@@ -12029,6 +12128,12 @@ paths:
                   $ref: '#/components/schemas/ArchivePolicyResponse'
                 type: array
           description: The policies, ordered by key.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -12177,6 +12282,12 @@ paths:
               schema:
                 type: string
           description: The policy is deleted; the body is a short confirmation.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -12214,6 +12325,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ArchivePolicyResponse'
           description: The policy.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -12376,6 +12493,12 @@ paths:
       responses:
         '202':
           description: Stop requested.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -12453,6 +12576,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ColdStorageNamespace'
           description: The namespace.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStorageErrorResponse'
+          description: Not returned.
         '401':
           $ref: '#/components/responses/ColdStorageUnauthorized'
         '403':
@@ -18477,8 +18606,16 @@ paths:
                 type: string
           description: Metrics in OpenMetrics text format.
         '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: No credentials or invalid credentials.
         '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: The caller lacks the permission the operation needs.
         '429':
           $ref: '#/components/responses/TooManyRequests'
@@ -31084,7 +31221,7 @@ components:
           description: Optional within this object. Download statistics merged into the file's own. A folder has none, so sending this for a folder is refused with 400.
       type: object
     UpdateSingleReplicationConfigurationRequest:
-      description: A partial target update, or URL patterns for the reserved bulk enable/disable operations.
+      description: A partial target update. A body with include or exclude URL patterns is refused with 400; the bulk enable and disable operations take them.
       anyOf:
         - $ref: '#/components/schemas/ReplicationConfigRequest'
         - $ref: '#/components/schemas/ReplicationEnableDisableRequest'

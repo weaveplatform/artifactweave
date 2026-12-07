@@ -29,7 +29,7 @@ var aliasCases = []aliasCase{
 		"system",
 		"artifactory-system-api",
 		"getclusterlocks",
-		"artifactory-system-api.yaml",
+		"artifactory-system-openapi.yml",
 		"JFrog Platform - Artifactory System API",
 		"system-1",
 		"/artifactory/api/system/locks",

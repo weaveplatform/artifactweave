@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/replication"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -34,6 +35,14 @@ func TestUnitReplicationUnboundAdapterKeepsOperationOwner(t *testing.T) {
 		},
 		func() error {
 			_, e := s.DeleteRepositoryReplicationConfiguration(ctx, artgen.DeleteRepositoryReplicationConfigurationRequestObject{})
+			return e
+		},
+		func() error {
+			_, e := s.EnableMultipleReplications(ctx, artgen.EnableMultipleReplicationsRequestObject{})
+			return e
+		},
+		func() error {
+			_, e := s.DisableMultipleReplications(ctx, artgen.DisableMultipleReplicationsRequestObject{})
 			return e
 		},
 		func() error {
@@ -77,15 +86,54 @@ func TestUnitReplicationAdapterRejectsMalformedSingleTargetBodies(t *testing.T) 
 		_, err := s.SetRepositoryReplicationConfiguration(t.Context(), artgen.SetRepositoryReplicationConfigurationRequestObject{RepoKey: "local", Body: &body})
 		requireStatus(t, err, 400)
 	}
-	for _, tc := range []struct{ key, raw string }{
-		{"local", `[]`}, {"local", `{"enabled":"yes"}`}, {"enable", `[]`}, {"disable", `{"enabled":false}`}, {"enable", `{"include":4}`},
-	} {
+	for _, raw := range []string{`[]`, `{"enabled":"yes"}`, `{"include":["*"]}`} {
 		var body artgen.UpdateRepositoryReplicationConfigurationJSONRequestBody
-		if err := body.UnmarshalJSON([]byte(tc.raw)); err != nil {
+		if err := body.UnmarshalJSON([]byte(raw)); err != nil {
 			t.Fatal(err)
 		}
-		_, err := s.UpdateRepositoryReplicationConfiguration(t.Context(), artgen.UpdateRepositoryReplicationConfigurationRequestObject{RepoKey: tc.key, Body: &body})
+		_, err := s.UpdateRepositoryReplicationConfiguration(t.Context(), artgen.UpdateRepositoryReplicationConfigurationRequestObject{RepoKey: "local", Body: &body})
 		requireStatus(t, err, 400)
+	}
+}
+
+// TestUnitReplicationBulkFiltersDecodeStrictly: the bulk operations read
+// their raw body, so a body that is not an object, a field of the wrong type
+// and an unknown field, such as a misspelt include that would otherwise
+// select every replication, each answer 400 before any replication changes.
+func TestUnitReplicationBulkFiltersDecodeStrictly(t *testing.T) {
+	s := federationhttp.ReplicationAPI{Configurations: &replication.Service{}}
+	for _, raw := range []string{"", `[]`, `null`, `{"inclde":["https://a/*"]}`, `{"include":4}`, `{"enabled":false}`} {
+		ctx := httpkit.WithRawBody(t.Context(), []byte(raw))
+		_, err := s.EnableMultipleReplications(ctx, artgen.EnableMultipleReplicationsRequestObject{})
+		requireStatus(t, err, 400)
+		_, err = s.DisableMultipleReplications(ctx, artgen.DisableMultipleReplicationsRequestObject{})
+		requireStatus(t, err, 400)
+	}
+}
+
+// TestUnitReplicationBulkFiltersSwitchMatchingReplications enables and
+// disables through the bulk operations and maps a refused caller to its
+// error.
+func TestUnitReplicationBulkFiltersSwitchMatchingReplications(t *testing.T) {
+	st := fedinmem.New(memtx.New())
+	if err := st.Replications().Put(t.Context(), model.Replication{Key: "a", RepoKey: "local", URL: "https://a.example/artifactory/local", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	service := replication.Service{Store: st, Ownership: localRepository{}, Authorize: func(context.Context) (replication.Policy, error) { return publicPolicy{}, nil }}
+	s := federationhttp.ReplicationAPI{Configurations: &service}
+	ctx := httpkit.WithRawBody(t.Context(), []byte(`{"include":["https://a.example/*"],"exclude":[]}`))
+	if _, err := s.DisableMultipleReplications(ctx, artgen.DisableMultipleReplicationsRequestObject{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Replications().List(t.Context())
+	if err != nil || len(got) != 1 || got[0].Enabled {
+		t.Fatalf("after disable: %+v, %v", got, err)
+	}
+
+	refused := replication.Service{Store: st, Authorize: func(context.Context) (replication.Policy, error) { return nil, kernel.ErrForbidden }}
+	s = federationhttp.ReplicationAPI{Configurations: &refused}
+	if _, err := s.EnableMultipleReplications(ctx, artgen.EnableMultipleReplicationsRequestObject{}); !errors.Is(err, kernel.ErrForbidden) {
+		t.Fatalf("refused enable: %v", err)
 	}
 }
 

@@ -124,7 +124,7 @@ OCI registries have distinct profiles.
 | JFrog Distribution (`/distribution/`) | `{"status_code":<int>,"message":"<string>","errors":[{"status":<int>,"message":"<string>"}]}`, with `detail` when set |
 | Cold-storage retention (`/api/retention/`) | the Artifactory envelope plus top-level `error` (the status text) and `message` |
 | Import and export (`/api/import/`, `/api/export/`, `/api/artifactexport/`) | the Artifactory envelope plus top-level `error`, which carries the message |
-| Platform federation (`/pfed/`) | `{"code":<int>,"message":"<string>"}`; `code` is the HTTP status |
+| Platform federation (`/pfed/`) | `{"code":"<CODE>","message":"<string>"}`, with `details` (an object of strings) when set |
 | Grid (`/grid/`) | `{"code":"<CODE>","message":"<string>"}`; `details` when set |
 | OCI `/v2/` | `{"errors":[{"code","message","detail"}]}` with the OCI spec codes |
 | Xray (stub) | `{"error":"<string>"}` |
@@ -133,8 +133,11 @@ OCI registries have distinct profiles.
 | Go proxy, PyPI | plain text |
 | NuGet | text or XML as the NuGet client expects |
 
-The `/pfed` row follows the `ErrorResponse` every `/pfed` page documents, an integer `code`
-([Add Follower JPD](https://docs.jfrog.com/administration/reference/addfollowerjpd.md)), and
+The `/pfed` row follows the `ErrorResponse` every `/pfed` page documents, a symbolic string
+`code` with an optional `details` object since the fetch of 2026-12-07, in place of the
+integer `code` the pages documented before
+([Add Follower JPD](https://docs.jfrog.com/administration/reference/addfollowerjpd.md),
+[#2270](https://github.com/weaveplatform/artifactweave/issues/2270)), and
 the import and export row the one their pages document, `errors[]` beside `error`, the
 "simple error message (legacy format)", with no top-level `message`
 ([Export Repository with Metadata](https://docs.jfrog.com/administration/reference/exportrepositorywithmetadata.md)).

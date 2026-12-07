@@ -61,9 +61,10 @@
 //   - Envelopes, statuses, content types, challenges and messages are what
 //     JFrog's clients and the native package clients read or print, so they
 //     stay byte-identical.
-//   - New sets Code from the status, the code that the Access, Grid and Pub
-//     envelopes carry when a handler gives none: the name of the status's
-//     constant in JAX-RS's Response.Status, as 7.x Access names its codes,
+//   - New sets Code from the status, the code that the Access, Grid,
+//     platform federation and Pub envelopes carry when a handler gives
+//     none: the name of the status's constant in JAX-RS's Response.Status,
+//     as 7.x Access names its codes,
 //     which is Go's status text in upper case with underscores for spaces
 //     (BAD_REQUEST, METHOD_NOT_ALLOWED, REQUEST_ENTITY_TOO_LARGE,
 //     TOO_MANY_REQUESTS, SERVICE_UNAVAILABLE). 500 is INTERNAL_ERROR, as is
@@ -130,6 +131,9 @@
 // and legacy Artifactory envelopes (P1b, task 1). P3 added the Basic
 // challenge on a 401 (#43), and the 7.x envelope audit gave platform
 // federation, topology, and import and export envelopes of their own (#404).
+// The platform federation envelope took the symbolic code and the details
+// object its pages document from 2026-12 in place of the integer status
+// (#2270).
 // Later phases added the profiles and fields of their surfaces: the
 // Terraform backend (P8, #558), NoChallenge and RetryAfterSeconds for remote
 // sources (P9, #616), APM (P9b, #692), and the Swift registry and Dart pub
@@ -160,9 +164,9 @@
 //     status or an upstream's refusal (#1279).
 //   - TestUnitDefaultCodes: a table over status and profile. For each status
 //     that a handler, the middleware or a remote's upstream can send through
-//     the Access, Grid and Pub envelopes, the code New derives, with the
-//     status, content type and message, in each of the three; and the text
-//     of Error.
+//     the Access, Grid, platform federation and Pub envelopes, the code New
+//     derives, with the status, content type and message, in each of the
+//     four; and the text of Error.
 //   - TestUnitOCICodes: the OCI envelope's code for an error built with New,
 //     one with no code and one a handler gave a code, and that rendering
 //     leaves the error unchanged.

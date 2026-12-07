@@ -1261,9 +1261,11 @@ func requestDetails(o detailOptions) func(http.Handler) http.Handler {
 // newDetailOptions returns requestDetails' options as the router composes
 // them, from the contributions beside each handler, access's through
 // DetailRules: the raw queries for searches, archive history and release
-// bundle lists, the policy body rewrite, and the raw bodies of repository updates, build-info publishes
-// and appends, permission creates, group updates and keyed requests, whose
-// exact bytes the replay's fingerprint digests.
+// bundle lists, the policy body rewrite, the raw bodies of the bulk replication
+// URL filters, which are decoded strictly, and the raw bodies of repository
+// updates, build-info publishes and appends, permission creates, group
+// updates and keyed requests, whose exact bytes the replay's fingerprint
+// digests.
 func newDetailOptions() detailOptions {
 	access := accesshttp.DetailRules()
 	return detailOptions{
@@ -1280,6 +1282,7 @@ func newDetailOptions() detailOptions {
 				releaseshttp.KeepsSettingsBody,
 				retentionhttp.KeepsArchivePolicyBody,
 				retentionhttp.KeepsArchivePreviewBody,
+				federationhttp.KeepsReplicationFilterBody,
 				idempotency.Keyed,
 			},
 			access.RawBody...,

@@ -262,7 +262,8 @@ response object declares those headers. User authentication skips the prefix: a 
 carries no user credential, and the signature is its authentication. Errors use
 `/grid`'s flat envelope (`apierror.ProfileGrid`), `{code, message, details}` with
 `expected_seq` on a sequence conflict, because a peer branches on a symbolic code and
-`/pfed`'s integer code only repeats the status. Event, snapshot entry and error
+`/pfed`'s integer code only repeated the status (`/pfed` has carried a symbolic code
+since [#2270](https://github.com/weaveplatform/artifactweave/issues/2270)). Event, snapshot entry and error
 schemas are versioned with the protocol and only gain fields in a minor version.
 Collections page by cursor, default 100 and at most 1000.
 

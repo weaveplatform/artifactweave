@@ -403,21 +403,20 @@ func TestAccStubsAndEnvelopes(t *testing.T) {
 			404,
 			`{"status_code":404,"message":"not found: GET /distribution/api/v9/nothing","errors":[{"status":404,"message":"not found: GET /distribution/api/v9/nothing"}]}`,
 		},
-		// /pfed carries the status as an integer code; /grid keeps its
-		// symbolic one.
+		// /pfed carries a symbolic code, as /grid does.
 		{
 			"pfed unknown path",
 			"GET",
 			"/pfed/api/v9/nothing",
 			404,
-			`{"code":404,"message":"not found: GET /pfed/api/v9/nothing"}`,
+			`{"code":"NOT_FOUND","message":"not found: GET /pfed/api/v9/nothing"}`,
 		},
 		{
 			"pfed specified, unimplemented",
 			"GET",
 			"/pfed/api/v1/federations",
 			501,
-			`{"code":501,"message":"not implemented by artifactweave yet"}`,
+			`{"code":"NOT_IMPLEMENTED","message":"not implemented by artifactweave yet"}`,
 		},
 		// The peer API takes /grid's flat envelope, under its own prefix
 		// only: the rest of /artifactweave/ keeps the default. Every

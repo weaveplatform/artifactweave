@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -51,6 +52,11 @@ var Indexes = []string{
 	"https://docs.jfrog.com/administration/reference/jfrog-artifactory-security-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-artifactory-loggers-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-artifactory-import-export-api/llms.txt",
+	// These three indexes are gone, not renamed: docs.jfrog.com/llms.txt no
+	// longer lists them, and their pages sit under Artifactory System, AWS
+	// IAM Role and Federation in the REST APIs index above. Each family is
+	// its full definition, which fetch follows from a current page (#1988),
+	// so the 404 is reported as a note, not a failure (#2270).
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-artifactory-system-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-aws-iam-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-access-federation-api/llms.txt",
@@ -223,30 +229,11 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		failed := 0
-		for _, fam := range m.Families {
-			if fam.Error == "" {
-				continue
-			}
-			failed++
-			if fam.Source != "" {
-				fmt.Fprintf(os.Stderr, "  %s: %s; took its pages from %q in %s\n",
-					fam.Family, fam.Error, fam.Section, fam.Source)
-				continue
-			}
-			fmt.Fprintf(os.Stderr, "  %s: %s\n", fam.Family, fam.Error)
-		}
-		for _, e := range m.Entries {
-			if e.Error != "" {
-				failed++
-				fmt.Fprintf(os.Stderr, "  %s: %s\n", e.URL, e.Error)
-			}
-		}
 		fmt.Printf(
 			"fetched %d pages, %d OpenAPI blocks, %d failures, cache %s\n",
 			len(m.Entries),
 			m.Blocks(),
-			failed,
+			fetchProblems(os.Stderr, m),
 			*cache,
 		)
 		// The cache is kept so it can be looked at, and the parity test
@@ -290,6 +277,38 @@ func run(args []string) error {
 	default:
 		return fmt.Errorf("%w: %q", errUsage, args[0])
 	}
+}
+
+// fetchProblems writes each family and page problem of m to w and returns
+// the number of failures among them. A family whose full definition was
+// verified (Discovery) is that family's current publication, so its retired
+// index is written as a note and is not a failure. A parent-index section
+// stands in on page overlap alone and still counts: it asks for the rename
+// to be followed in Indexes.
+func fetchProblems(w io.Writer, m specoracle.Manifest) int {
+	failed := 0
+	for _, fam := range m.Families {
+		switch {
+		case fam.Error == "":
+		case fam.Discovery != "" && fam.Source != "":
+			fmt.Fprintf(w, "  note: %s: %s; its full definition %q in %s stands in\n",
+				fam.Family, fam.Error, fam.Section, fam.Source)
+		case fam.Source != "":
+			failed++
+			fmt.Fprintf(w, "  %s: %s; took its pages from %q in %s\n",
+				fam.Family, fam.Error, fam.Section, fam.Source)
+		default:
+			failed++
+			fmt.Fprintf(w, "  %s: %s\n", fam.Family, fam.Error)
+		}
+	}
+	for _, e := range m.Entries {
+		if e.Error != "" {
+			failed++
+			fmt.Fprintf(w, "  %s: %s\n", e.URL, e.Error)
+		}
+	}
+	return failed
 }
 
 func compare(cache, api string) (specoracle.Report, error) {

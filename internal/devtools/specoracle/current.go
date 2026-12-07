@@ -28,9 +28,13 @@ type currentFamilySource struct{ page, schema, title string }
 
 // These are evidenced current publications, not guessed replacements for any
 // failed index. Resolve the live handle each time; registry IDs may change.
+// The schema file is pinned, so a rename of it leaves the family missing
+// until it is followed here: JFrog renamed the system definition from
+// artifactory-system-api.yaml to artifactory-system-openapi.yml by
+// 2026-12-07, keeping its title, registry ID and operations (#2270).
 var currentFamilySources = map[string]currentFamilySource{
 	groupsFamily: {"groups", "groups-openapi.yml", "JFrog Platform - Groups API"},
-	"administration-jfrog-platform-artifactory-system-api": {"getclusterlocks", "artifactory-system-api.yaml", "JFrog Platform - Artifactory System API"},
+	"administration-jfrog-platform-artifactory-system-api": {"getclusterlocks", "artifactory-system-openapi.yml", "JFrog Platform - Artifactory System API"},
 	"administration-jfrog-platform-aws-iam-api":            {"getawsiamrole", "aws-iam-openapi.yml", "JFrog Platform - AWS IAM API"},
 	"administration-jfrog-platform-access-federation-api":  {"getallaccessfederations", "federation-openapi.yml", "JFrog Platform - Access Federation API"},
 }

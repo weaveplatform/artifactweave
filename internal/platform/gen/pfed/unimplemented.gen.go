@@ -14,6 +14,22 @@ type UnimplementedStrict struct{}
 
 var _ StrictServerInterface = UnimplementedStrict{}
 
+func (UnimplementedStrict) ListFullSyncJobs(context.Context, ListFullSyncJobsRequestObject) (ListFullSyncJobsResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) TriggerFederationFullSync(context.Context, TriggerFederationFullSyncRequestObject) (TriggerFederationFullSyncResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) CancelFullSyncJob(context.Context, CancelFullSyncJobRequestObject) (CancelFullSyncJobResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) GetFullSyncJob(context.Context, GetFullSyncJobRequestObject) (GetFullSyncJobResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) ListFederations(context.Context, ListFederationsRequestObject) (ListFederationsResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

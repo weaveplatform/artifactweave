@@ -6813,7 +6813,7 @@ type UpdatePropertiesRequest_Props_AdditionalProperties struct {
 	union json.RawMessage
 }
 
-// UpdateSingleReplicationConfigurationRequest A partial target update, or URL patterns for the reserved bulk enable/disable operations.
+// UpdateSingleReplicationConfigurationRequest A partial target update. A body with include or exclude URL patterns is refused with 400; the bulk enable and disable operations take them.
 type UpdateSingleReplicationConfigurationRequest struct {
 	union json.RawMessage
 }
@@ -8733,6 +8733,12 @@ type ReindexMetadataServerJSONRequestBody ReindexMetadataServerJSONBody
 
 // ImportReleaseBundleVersionJSONRequestBody defines body for ImportReleaseBundleVersion for application/json ContentType.
 type ImportReleaseBundleVersionJSONRequestBody = ImportReleaseBundleVersionJSONBody
+
+// DisableMultipleReplicationsJSONRequestBody defines body for DisableMultipleReplications for application/json ContentType.
+type DisableMultipleReplicationsJSONRequestBody = ReplicationEnableDisableRequest
+
+// EnableMultipleReplicationsJSONRequestBody defines body for EnableMultipleReplications for application/json ContentType.
+type EnableMultipleReplicationsJSONRequestBody = ReplicationEnableDisableRequest
 
 // UpdateMultiPushReplicationJSONRequestBody defines body for UpdateMultiPushReplication for application/json ContentType.
 type UpdateMultiPushReplicationJSONRequestBody = MultipleReplicationConfigRequest
@@ -11745,6 +11751,30 @@ type ClientInterface interface {
 	// Not implemented; answers 501. It would list the remote instances subscribed to a local repository for event-based pull replication.
 	GetRemoteRepositoriesRegisteredForReplication(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DisableMultipleReplicationsWithBody performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+	DisableMultipleReplicationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisableMultipleReplications performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+	DisableMultipleReplications(ctx context.Context, body DisableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnableMultipleReplicationsWithBody performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+	EnableMultipleReplicationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnableMultipleReplications performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+	EnableMultipleReplications(ctx context.Context, body EnableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateMultiPushReplicationWithBody performs a POST /api/replications/multiple/{repoKey} (the `UpdateMultiPushReplication` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -11782,13 +11812,13 @@ type ClientInterface interface {
 	// UpdateRepositoryReplicationConfigurationWithBody performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+	// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 	UpdateRepositoryReplicationConfigurationWithBody(ctx context.Context, repoKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateRepositoryReplicationConfiguration performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+	// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 	UpdateRepositoryReplicationConfiguration(ctx context.Context, repoKey string, body UpdateRepositoryReplicationConfigurationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetRepositoryReplicationConfigurationWithBody performs a PUT /api/replications/{repoKey} (the `SetRepositoryReplicationConfiguration` operationId) request,
@@ -17815,6 +17845,70 @@ func (c *Client) GetRemoteRepositoriesRegisteredForReplication(ctx context.Conte
 	return c.Client.Do(req)
 }
 
+// DisableMultipleReplicationsWithBody performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request,
+// with any type of body and a specified content type.
+//
+// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+func (c *Client) DisableMultipleReplicationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisableMultipleReplicationsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DisableMultipleReplications performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+func (c *Client) DisableMultipleReplications(ctx context.Context, body DisableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisableMultipleReplicationsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnableMultipleReplicationsWithBody performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request,
+// with any type of body and a specified content type.
+//
+// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+func (c *Client) EnableMultipleReplicationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnableMultipleReplicationsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnableMultipleReplications performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+func (c *Client) EnableMultipleReplications(ctx context.Context, body EnableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnableMultipleReplicationsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UpdateMultiPushReplicationWithBody performs a POST /api/replications/multiple/{repoKey} (the `UpdateMultiPushReplication` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -17912,7 +18006,7 @@ func (c *Client) GetRepositoryReplicationConfiguration(ctx context.Context, repo
 // UpdateRepositoryReplicationConfigurationWithBody performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request,
 // with any type of body and a specified content type.
 //
-// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 func (c *Client) UpdateRepositoryReplicationConfigurationWithBody(ctx context.Context, repoKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateRepositoryReplicationConfigurationRequestWithBody(c.Server, repoKey, contentType, body)
 	if err != nil {
@@ -17928,7 +18022,7 @@ func (c *Client) UpdateRepositoryReplicationConfigurationWithBody(ctx context.Co
 // UpdateRepositoryReplicationConfiguration performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 func (c *Client) UpdateRepositoryReplicationConfiguration(ctx context.Context, repoKey string, body UpdateRepositoryReplicationConfigurationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateRepositoryReplicationConfigurationRequest(c.Server, repoKey, body)
 	if err != nil {
@@ -31043,6 +31137,86 @@ func NewGetRemoteRepositoriesRegisteredForReplicationRequest(server string, repo
 	return req, nil
 }
 
+// NewDisableMultipleReplicationsRequest calls the generic DisableMultipleReplications builder with application/json body
+func NewDisableMultipleReplicationsRequest(server string, body DisableMultipleReplicationsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDisableMultipleReplicationsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDisableMultipleReplicationsRequestWithBody constructs an http.Request for the DisableMultipleReplications method, with any body, and a specified content type
+func NewDisableMultipleReplicationsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/replications/disable")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEnableMultipleReplicationsRequest calls the generic EnableMultipleReplications builder with application/json body
+func NewEnableMultipleReplicationsRequest(server string, body EnableMultipleReplicationsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEnableMultipleReplicationsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewEnableMultipleReplicationsRequestWithBody constructs an http.Request for the EnableMultipleReplications method, with any body, and a specified content type
+func NewEnableMultipleReplicationsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/replications/enable")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewUpdateMultiPushReplicationRequest calls the generic UpdateMultiPushReplication builder with application/json body
 func NewUpdateMultiPushReplicationRequest(server string, repoKey string, body UpdateMultiPushReplicationJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -42251,6 +42425,34 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetRemoteRepositoriesRegisteredForReplicationWithResponse(ctx context.Context, repoKey string, reqEditors ...RequestEditorFn) (*GetRemoteRepositoriesRegisteredForReplicationResponse, error)
 
+	// DisableMultipleReplicationsWithBodyWithResponse performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DisableMultipleReplicationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisableMultipleReplicationsResponse, error)
+
+	// DisableMultipleReplicationsWithResponse performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+	DisableMultipleReplicationsWithResponse(ctx context.Context, body DisableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*DisableMultipleReplicationsResponse, error)
+
+	// EnableMultipleReplicationsWithBodyWithResponse performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	EnableMultipleReplicationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnableMultipleReplicationsResponse, error)
+
+	// EnableMultipleReplicationsWithResponse performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+	EnableMultipleReplicationsWithResponse(ctx context.Context, body EnableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableMultipleReplicationsResponse, error)
+
 	// UpdateMultiPushReplicationWithBodyWithResponse performs a POST /api/replications/multiple/{repoKey} (the `UpdateMultiPushReplication` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -42296,7 +42498,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateRepositoryReplicationConfigurationWithBodyWithResponse performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+	// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UpdateRepositoryReplicationConfigurationWithBodyWithResponse(ctx context.Context, repoKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRepositoryReplicationConfigurationResponse, error)
@@ -42304,7 +42506,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateRepositoryReplicationConfigurationWithResponse performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+	// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 	UpdateRepositoryReplicationConfigurationWithResponse(ctx context.Context, repoKey string, body UpdateRepositoryReplicationConfigurationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRepositoryReplicationConfigurationResponse, error)
 
 	// SetRepositoryReplicationConfigurationWithBodyWithResponse performs a PUT /api/replications/{repoKey} (the `SetRepositoryReplicationConfiguration` operationId) request,
@@ -62092,6 +62294,194 @@ func (r GetRemoteRepositoriesRegisteredForReplicationResponse) ContentType() str
 	return ""
 }
 
+// DisableMultipleReplicationsResponse429Headers the declared response headers of an HTTP 429 response for DisableMultipleReplications
+type DisableMultipleReplicationsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// DisableMultipleReplicationsResponse503Headers the declared response headers of an HTTP 503 response for DisableMultipleReplications
+type DisableMultipleReplicationsResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type DisableMultipleReplicationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DisableMultipleReplicationsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DisableMultipleReplicationsResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DisableMultipleReplicationsResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DisableMultipleReplicationsResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DisableMultipleReplicationsResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DisableMultipleReplicationsResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r DisableMultipleReplicationsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r DisableMultipleReplicationsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DisableMultipleReplicationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DisableMultipleReplicationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisableMultipleReplicationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisableMultipleReplicationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// EnableMultipleReplicationsResponse429Headers the declared response headers of an HTTP 429 response for EnableMultipleReplications
+type EnableMultipleReplicationsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// EnableMultipleReplicationsResponse503Headers the declared response headers of an HTTP 503 response for EnableMultipleReplications
+type EnableMultipleReplicationsResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type EnableMultipleReplicationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *EnableMultipleReplicationsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *EnableMultipleReplicationsResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r EnableMultipleReplicationsResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r EnableMultipleReplicationsResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r EnableMultipleReplicationsResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r EnableMultipleReplicationsResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r EnableMultipleReplicationsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r EnableMultipleReplicationsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r EnableMultipleReplicationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EnableMultipleReplicationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EnableMultipleReplicationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EnableMultipleReplicationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // UpdateMultiPushReplicationResponse429Headers the declared response headers of an HTTP 429 response for UpdateMultiPushReplication
 type UpdateMultiPushReplicationResponse429Headers struct {
 	RateLimit       *string
@@ -63779,6 +64169,8 @@ type GetAllArchivePoliciesResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]ArchivePolicyResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -63798,6 +64190,11 @@ type GetAllArchivePoliciesResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetAllArchivePoliciesResponse) GetJSON200() *[]ArchivePolicyResponse {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetAllArchivePoliciesResponse) GetJSON400() *ColdStorageErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -64073,6 +64470,8 @@ type DeleteArchivePolicyResponse503Headers struct {
 type DeleteArchivePolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -64089,6 +64488,11 @@ type DeleteArchivePolicyResponse struct {
 	Headers429 *DeleteArchivePolicyResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *DeleteArchivePolicyResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteArchivePolicyResponse) GetJSON400() *ColdStorageErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -64169,6 +64573,8 @@ type GetArchivePolicyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ArchivePolicyResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -64190,6 +64596,11 @@ type GetArchivePolicyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetArchivePolicyResponse) GetJSON200() *ArchivePolicyResponse {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetArchivePolicyResponse) GetJSON400() *ColdStorageErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -64592,6 +65003,8 @@ type StopArchivePolicyResponse503Headers struct {
 type StopArchivePolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -64608,6 +65021,11 @@ type StopArchivePolicyResponse struct {
 	Headers429 *StopArchivePolicyResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *StopArchivePolicyResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StopArchivePolicyResponse) GetJSON400() *ColdStorageErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -64796,6 +65214,8 @@ type GetNamespaceResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ColdStorageNamespace
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ColdStorageErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ColdStorageUnauthorized
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -64815,6 +65235,11 @@ type GetNamespaceResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r GetNamespaceResponse) GetJSON200() *ColdStorageNamespace {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetNamespaceResponse) GetJSON400() *ColdStorageErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -76409,6 +76834,10 @@ type GetArtifactoryApplicationMetricsResponse503Headers struct {
 type GetArtifactoryApplicationMetricsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -76417,6 +76846,16 @@ type GetArtifactoryApplicationMetricsResponse struct {
 	Headers429 *GetArtifactoryApplicationMetricsResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *GetArtifactoryApplicationMetricsResponse503Headers
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetArtifactoryApplicationMetricsResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetArtifactoryApplicationMetricsResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -84812,6 +85251,58 @@ func (c *ClientWithResponses) GetRemoteRepositoriesRegisteredForReplicationWithR
 	return ParseGetRemoteRepositoriesRegisteredForReplicationResponse(rsp)
 }
 
+// DisableMultipleReplicationsWithBodyWithResponse performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request,
+// with any type of body and a specified content type.
+//
+// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DisableMultipleReplicationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisableMultipleReplicationsResponse, error) {
+	rsp, err := c.DisableMultipleReplicationsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisableMultipleReplicationsResponse(rsp)
+}
+
+// DisableMultipleReplicationsWithResponse performs a POST /api/replications/disable (the `DisableMultipleReplications` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Disables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Configurations already disabled stay as they are. Platform administrators only.
+func (c *ClientWithResponses) DisableMultipleReplicationsWithResponse(ctx context.Context, body DisableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*DisableMultipleReplicationsResponse, error) {
+	rsp, err := c.DisableMultipleReplications(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisableMultipleReplicationsResponse(rsp)
+}
+
+// EnableMultipleReplicationsWithBodyWithResponse performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request,
+// with any type of body and a specified content type.
+//
+// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) EnableMultipleReplicationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnableMultipleReplicationsResponse, error) {
+	rsp, err := c.EnableMultipleReplicationsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnableMultipleReplicationsResponse(rsp)
+}
+
+// EnableMultipleReplicationsWithResponse performs a POST /api/replications/enable (the `EnableMultipleReplications` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Enables, in one change, every single-target replication whose target URL matches the include patterns and none of the exclude patterns. Each one is checked as a configuration update would be, and a scheduled replication starts running on its cron expression. Platform administrators only.
+func (c *ClientWithResponses) EnableMultipleReplicationsWithResponse(ctx context.Context, body EnableMultipleReplicationsJSONRequestBody, reqEditors ...RequestEditorFn) (*EnableMultipleReplicationsResponse, error) {
+	rsp, err := c.EnableMultipleReplications(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnableMultipleReplicationsResponse(rsp)
+}
+
 // UpdateMultiPushReplicationWithBodyWithResponse performs a POST /api/replications/multiple/{repoKey} (the `UpdateMultiPushReplication` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -84893,7 +85384,7 @@ func (c *ClientWithResponses) GetRepositoryReplicationConfigurationWithResponse(
 // UpdateRepositoryReplicationConfigurationWithBodyWithResponse performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request,
 // with any type of body and a specified content type.
 //
-// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UpdateRepositoryReplicationConfigurationWithBodyWithResponse(ctx context.Context, repoKey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRepositoryReplicationConfigurationResponse, error) {
@@ -84907,7 +85398,7 @@ func (c *ClientWithResponses) UpdateRepositoryReplicationConfigurationWithBodyWi
 // UpdateRepositoryReplicationConfigurationWithResponse performs a POST /api/replications/{repoKey} (the `UpdateRepositoryReplicationConfiguration` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Updates fields of an existing replication configuration; omitted fields keep their values. Two reserved keys share the same path: when repoKey is `enable` or `disable` the body is an enable/disable request and the call switches many replications on or off at once, selected by wildcard patterns over their target URLs. Repositories named `enable` or `disable` therefore cannot have their replication updated through this path. Single-target updates require platform or current project repository management; bulk operations require platform administration.
+// Updates fields of an existing replication configuration; omitted fields keep their values. `POST /artifactory/api/replications/enable` and `/disable` are the bulk operations, so repositories named `enable` or `disable` cannot have their replication updated through this path. Requires platform or current project repository management.
 func (c *ClientWithResponses) UpdateRepositoryReplicationConfigurationWithResponse(ctx context.Context, repoKey string, body UpdateRepositoryReplicationConfigurationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRepositoryReplicationConfigurationResponse, error) {
 	rsp, err := c.UpdateRepositoryReplicationConfiguration(ctx, repoKey, body, reqEditors...)
 	if err != nil {
@@ -109497,6 +109988,236 @@ func ParseGetRemoteRepositoriesRegisteredForReplicationResponse(rsp *http.Respon
 	return response, nil
 }
 
+// ParseDisableMultipleReplicationsResponse parses an HTTP response from a DisableMultipleReplicationsWithResponse call
+func ParseDisableMultipleReplicationsResponse(rsp *http.Response) (*DisableMultipleReplicationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisableMultipleReplicationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers DisableMultipleReplicationsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers DisableMultipleReplicationsResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseEnableMultipleReplicationsResponse parses an HTTP response from a EnableMultipleReplicationsWithResponse call
+func ParseEnableMultipleReplicationsResponse(rsp *http.Response) (*EnableMultipleReplicationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EnableMultipleReplicationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers EnableMultipleReplicationsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers EnableMultipleReplicationsResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseUpdateMultiPushReplicationResponse parses an HTTP response from a UpdateMultiPushReplicationWithResponse call
 func ParseUpdateMultiPushReplicationResponse(rsp *http.Response) (*UpdateMultiPushReplicationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -111420,6 +112141,13 @@ func ParseGetAllArchivePoliciesResponse(rsp *http.Response) (*GetAllArchivePolic
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -111763,6 +112491,13 @@ func ParseDeleteArchivePolicyResponse(rsp *http.Response) (*DeleteArchivePolicyR
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -111881,6 +112616,13 @@ func ParseGetArchivePolicyResponse(rsp *http.Response) (*GetArchivePolicyRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
@@ -112375,6 +113117,13 @@ func ParseStopArchivePolicyResponse(rsp *http.Response) (*StopArchivePolicyRespo
 	case rsp.StatusCode == 202:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -112619,6 +113368,13 @@ func ParseGetNamespaceResponse(rsp *http.Response) (*GetNamespaceResponse, error
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ColdStorageErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ColdStorageUnauthorized
@@ -126481,11 +127237,19 @@ func ParseGetArtifactoryApplicationMetricsResponse(rsp *http.Response) (*GetArti
 	}
 
 	switch {
-	case rsp.StatusCode == 401:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
-	case rsp.StatusCode == 403:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

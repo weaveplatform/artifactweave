@@ -7,6 +7,13 @@ components:
       required: true
       schema:
         type: string
+    FullSyncJobId:
+      description: Required path parameter. Id of the full sync job, as returned when it was started.
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
     JpdId:
       description: Required path parameter. Id of the follower JPD, as given when it was added.
       in: path
@@ -130,6 +137,130 @@ components:
           description: Optional within this object. The federation name.
           type: string
       type: object
+    FullSyncEntityStatus:
+      description: The sync status of one entity sent to one follower.
+      properties:
+        entity_id:
+          description: Optional within this object. The entity's id.
+          type: string
+        jpd_id:
+          description: Optional within this object. The follower the entity was sent to.
+          type: string
+        status:
+          description: Optional within this object. The entity's sync status on that follower.
+          enum:
+          - pending
+          - sent
+          - success
+          - failure
+          type: string
+      type: object
+    FullSyncJob:
+      description: A full sync job and its progress.
+      properties:
+        created_at:
+          description: Optional within this object. When the job was started.
+          format: date-time
+          type: string
+        entities:
+          description: Optional within this object. Each entity's status per follower; present only with include_entities
+            true.
+          items:
+            $ref: '#/components/schemas/FullSyncEntityStatus'
+          type: array
+        entity_types:
+          description: Optional within this object. The entity types the job synchronises.
+          items:
+            description: An entity type, such as `xray.curationPolicy`.
+            type: string
+          type: array
+        id:
+          description: Optional within this object. Server-owned. The job id.
+          type: string
+        stats:
+          allOf:
+          - $ref: '#/components/schemas/FullSyncStats'
+          description: Optional within this object. Entity syncs by outcome; given when one job is read, not in the
+            list.
+        status:
+          description: Optional within this object. The job's state.
+          enum:
+          - Ready
+          - Running
+          - Completed
+          - Canceled
+          type: string
+        target_jpds:
+          description: Optional within this object. Ids of the followers the job synchronises to.
+          items:
+            description: A follower JPD id.
+            type: string
+          type: array
+        updated_at:
+          description: Optional within this object. When the job last changed.
+          format: date-time
+          type: string
+      type: object
+    FullSyncRequest:
+      description: Which federation to synchronise in full, and how far.
+      properties:
+        cancel_existing:
+          default: false
+          description: Optional within this object. When true, running jobs for an overlapping entity type and follower
+            are canceled and this one starts; when false, such a job answers 409. Defaults to false.
+          type: boolean
+        entity_types:
+          description: Optional within this object. Limits the sync to these entity types, each one the federation
+            has. Defaults to all of the federation's types.
+          items:
+            description: An entity type, such as `xray.curationPolicy`.
+            type: string
+          type: array
+        federation_id:
+          description: Required within this object. Id of the federation, as returned at creation.
+          maxLength: 255
+          type: string
+        target_jpds:
+          description: Optional within this object. Limits the sync to these followers, each one in the federation.
+            Defaults to all of the federation's followers.
+          items:
+            description: A follower JPD id.
+            type: string
+          type: array
+        timeout_duration_minutes:
+          description: Optional within this object. Minutes the job may run before it is canceled. Defaults to the
+            service's timeout and cannot exceed the service's maximum.
+          type: number
+      required:
+      - federation_id
+      type: object
+    FullSyncResponse:
+      description: An accepted full sync job.
+      properties:
+        canceled_jobs:
+          description: Optional within this object. Ids of the running jobs cancel_existing canceled; absent when none
+            was.
+          items:
+            description: A full sync job id.
+            type: string
+          type: array
+        job_id:
+          description: Optional within this object. Server-owned. Id of the started job.
+          type: string
+      type: object
+    FullSyncStats:
+      description: Counts of entity syncs by outcome.
+      properties:
+        failed:
+          description: Optional within this object. Entity syncs that failed.
+          type: integer
+        pending:
+          description: Optional within this object. Entity syncs not yet done.
+          type: integer
+        success:
+          description: Optional within this object. Entity syncs that succeeded.
+          type: integer
+      type: object
     JpdResponse:
       description: A follower instance as listed.
       properties:
@@ -164,6 +295,267 @@ components:
       - pairing_token
       type: object
 paths:
+  /api/v1/federation/fullsync:
+    get:
+      description: Not implemented; answers 501 until P27 synchronises Curation data. It would list the full sync
+        jobs of this controller, most recent first. Administrators only.
+      operationId: listFullSyncJobs
+      parameters:
+      - description: Optional query parameter. Lists only jobs that include this entity type, such as `xray.curationPolicy`.
+        in: query
+        name: entity_type
+        required: false
+        schema:
+          type: string
+      - description: Optional query parameter. Most jobs to list, 1 to 100; larger values are capped at 100. Defaults
+          to 10.
+        in: query
+        name: limit
+        required: false
+        schema:
+          default: 10
+          maximum: 100
+          minimum: 1
+          type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/FullSyncJob'
+                type: array
+          description: The jobs, most recent first.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: limit is not a positive integer.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator.
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unexpected server error.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: full sync is not implemented.'
+      summary: List full sync jobs (not supported)
+      tags:
+      - federation
+      x-oracle-source: https://docs.jfrog.com/administration/reference/listfullsyncjobs.md
+      x-tier: stub
+      x-idempotency: safe
+      x-cost: ordinary
+      x-pagination: complete
+      x-pagination-next: none
+    post:
+      description: Not implemented; answers 501 until P27 synchronises Curation data. It would start an asynchronous
+        full sync of a federation's entities from this controller to its followers, by default every entity type
+        to every follower, and answer with the job id. An overlapping running job answers 409 unless cancel_existing
+        is true. Administrators only.
+      operationId: triggerFederationFullSync
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FullSyncRequest'
+        description: The federation to synchronise and how far.
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FullSyncResponse'
+          description: The job was accepted and started.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Invalid body: malformed JSON, no federation_id, an entity type or follower outside the federation,
+            or a timeout above the maximum.'
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No federation has this id.
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: A job for an overlapping entity type and follower is running, and cancel_existing is not true.
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The body is larger than the size limit.
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unexpected server error.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: full sync is not implemented.'
+      summary: Trigger a federation full sync (not supported)
+      tags:
+      - federation
+      x-oracle-source: https://docs.jfrog.com/administration/reference/triggerfederationfullsync.md
+      x-tier: stub
+      x-idempotency: none
+      x-idempotency-reason: external-effect
+      x-cost: expensive
+  /api/v1/federation/fullsync/{id}:
+    delete:
+      description: Not implemented; answers 501 until P27 synchronises Curation data. It would cancel a running
+        full sync job; a job that has completed or was canceled answers 400. Administrators only.
+      operationId: cancelFullSyncJob
+      parameters:
+      - $ref: '#/components/parameters/FullSyncJobId'
+      responses:
+        '204':
+          description: The job was canceled.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The job has already completed or been canceled.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No full sync job has this id.
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unexpected server error.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: full sync is not implemented.'
+      summary: Cancel a full sync job (not supported)
+      tags:
+      - federation
+      x-oracle-source: https://docs.jfrog.com/administration/reference/cancelfullsyncjob.md
+      x-tier: stub
+      x-idempotency: natural
+      x-idempotency-natural:
+      - path:id
+      x-cost: expensive
+    get:
+      description: Not implemented; answers 501 until P27 synchronises Curation data. It would return a full sync
+        job with its counts of pending, successful and failed entity syncs, and with include_entities each entity's
+        status per follower. Administrators only.
+      operationId: getFullSyncJob
+      parameters:
+      - $ref: '#/components/parameters/FullSyncJobId'
+      - description: Optional query parameter. When true, the answer also lists each entity's status per follower.
+          Defaults to false.
+        in: query
+        name: include_entities
+        required: false
+        schema:
+          default: false
+          type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FullSyncJob'
+          description: The job.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not an administrator.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No full sync job has this id.
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unexpected server error.
+        '501':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Always returned: full sync is not implemented.'
+      summary: Get a full sync job (not supported)
+      tags:
+      - federation
+      x-oracle-source: https://docs.jfrog.com/administration/reference/getfullsyncjob.md
+      x-tier: stub
+      x-idempotency: safe
+      x-cost: ordinary
   /api/v1/federations:
     get:
       description: Returns every platform federation defined on this controller instance. Administrators only.

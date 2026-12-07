@@ -48,7 +48,7 @@ is not runtime support. Client contracts are recorded in
 | Distribution (`/distribution/...`) | `{"status_code":<int>,"message":"<string>","detail":"<string>","errors":[{"status":<int>,"message":"<string>"}]}` |
 | Cold-storage retention (`/api/retention/...`) | the Artifactory envelope plus top-level `"error":"<status text>"` and `"message":"<string>"` |
 | Import and export (`/api/import/...`, `/api/export/...`, `/api/artifactexport/...`) | `{"errors":[{"status":<int>,"message":"<string>"}],"error":"<string>"}`; `error` carries the message |
-| Platform federation (`/pfed/...`) | `{"code":<int>,"message":"<string>"}`; `code` is the HTTP status |
+| Platform federation (`/pfed/...`) | `{"code":"<CODE>","message":"<string>"}`, with `details` (an object of strings) when set |
 | Grid (`/grid/...`) | `{"code":"<CODE>","message":"<string>"}`, with `details` when set |
 | Workers (`/worker/...`) | as Access *(JFrog documents none; unverified)* |
 | Xray (`/xray/...`) | `{"error":"<string>"}` |
@@ -160,10 +160,13 @@ or Smart Remote targets are not part of its documented contract.
 **Envelopes and legacy endpoints.** The audit of 2026-10-18
 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)) settled two rows of the
 envelope table:
-- The `/pfed` error envelope carries `code` as the integer HTTP status, on every documented
-  `/pfed` operation (9 in the fetch of 2026-10-19); only `/grid` uses a string `code`
-  ([Add Follower JPD](https://docs.jfrog.com/administration/reference/addfollowerjpd.md),
-  `ErrorResponse`: `"code": {"type": "integer", "description": "HTTP status code"}`).
+- The `/pfed` error envelope carried `code` as the integer HTTP status on every documented
+  `/pfed` operation (9 in the fetch of 2026-10-19). The fetch of 2026-12-07 found every
+  `/pfed` page, the four new full sync operations included, documenting a symbolic string
+  `code` beside `message` and an optional `details` object of strings, as `/grid` uses a
+  string `code` ([Add Follower JPD](https://docs.jfrog.com/administration/reference/addfollowerjpd.md),
+  `ErrorResponse`: `"code": {"type": "string", "example": "BAD_REQUEST"}`), so `/pfed`
+  answers that shape ([#2270](https://github.com/weaveplatform/artifactweave/issues/2270)).
 - On `/api/import`, `/api/export` and `/api/artifactexport`, `error` is the "simple error
   message (legacy format)" beside `errors[]`, with no top-level `message`
   ([Export Repository with Metadata](https://docs.jfrog.com/administration/reference/exportrepositorywithmetadata.md),

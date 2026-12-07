@@ -120,8 +120,9 @@ func (s ReplicationAPI) SetRepositoryReplicationConfiguration(
 	return artgen.SetRepositoryReplicationConfiguration201Response{}, nil
 }
 
-// UpdateRepositoryReplicationConfiguration applies a partial target update, or
-// the URL-filtered bulk control selected by the two reserved repository keys.
+// UpdateRepositoryReplicationConfiguration applies a partial target update.
+// The router sends POST .../replications/enable and .../disable to the bulk
+// operations, so their keys never reach it.
 func (s ReplicationAPI) UpdateRepositoryReplicationConfiguration(
 	ctx context.Context,
 	req artgen.UpdateRepositoryReplicationConfigurationRequestObject,
@@ -137,28 +138,64 @@ func (s ReplicationAPI) UpdateRepositoryReplicationConfiguration(
 	if err != nil {
 		return nil, httpkit.BadRequestf("invalid replication update")
 	}
-	if req.RepoKey == "enable" || req.RepoKey == "disable" {
-		var selection artgen.ReplicationEnableDisableRequest
-		if !object(raw) {
-			return nil, httpkit.BadRequestf("replication URL filters must be an object")
-		}
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&selection); err != nil {
-			return nil, httpkit.BadRequestf("invalid replication URL filters")
-		}
-		err = svc.SetEnabled(ctx, req.RepoKey == "enable", httpkit.Deref(selection.Include), httpkit.Deref(selection.Exclude))
-	} else {
-		body, parseErr := singleConfiguration(raw, false)
-		if parseErr != nil {
-			return nil, parseErr
-		}
-		err = svc.Update(ctx, req.RepoKey, configurationInput(body))
-	}
+	body, err := singleConfiguration(raw, false)
 	if err != nil {
+		return nil, err
+	}
+	if err := svc.Update(ctx, req.RepoKey, configurationInput(body)); err != nil {
 		return nil, replicationError(ctx, err)
 	}
 	return artgen.UpdateRepositoryReplicationConfiguration200Response{}, nil
+}
+
+// KeepsReplicationFilterBody keeps the raw body of the bulk enable and
+// disable operations, which setEnabled decodes strictly.
+func KeepsReplicationFilterBody(r *http.Request) bool {
+	return r.Method == http.MethodPost && (r.URL.Path == "/artifactory/api/replications/enable" ||
+		r.URL.Path == "/artifactory/api/replications/disable")
+}
+
+// EnableMultipleReplications enables every replication its URL filters select.
+func (s ReplicationAPI) EnableMultipleReplications(
+	ctx context.Context,
+	_ artgen.EnableMultipleReplicationsRequestObject,
+) (artgen.EnableMultipleReplicationsResponseObject, error) {
+	if err := s.setEnabled(ctx, true); err != nil {
+		return nil, err
+	}
+	return artgen.EnableMultipleReplications200Response{}, nil
+}
+
+// DisableMultipleReplications disables every replication its URL filters select.
+func (s ReplicationAPI) DisableMultipleReplications(
+	ctx context.Context,
+	_ artgen.DisableMultipleReplicationsRequestObject,
+) (artgen.DisableMultipleReplicationsResponseObject, error) {
+	if err := s.setEnabled(ctx, false); err != nil {
+		return nil, err
+	}
+	return artgen.DisableMultipleReplications200Response{}, nil
+}
+
+// setEnabled decodes the URL filters from the raw body, refusing an unknown
+// field: the generated decoder would drop a misspelt "include", and an empty
+// include selects every replication, so a typo would switch them all.
+func (s ReplicationAPI) setEnabled(ctx context.Context, enabled bool) error {
+	svc, err := s.service()
+	if err != nil {
+		return err
+	}
+	raw := httpkit.RawBody(ctx)
+	if !object(raw) {
+		return httpkit.BadRequestf("replication URL filters must be an object")
+	}
+	var selection artgen.ReplicationEnableDisableRequest
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&selection); err != nil {
+		return httpkit.BadRequestf("invalid replication URL filters")
+	}
+	return replicationError(ctx, svc.SetEnabled(ctx, enabled, httpkit.Deref(selection.Include), httpkit.Deref(selection.Exclude)))
 }
 
 // DeleteRepositoryReplicationConfiguration removes only the selected target.

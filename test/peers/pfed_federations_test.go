@@ -67,9 +67,9 @@ func testPfedFederations(t *testing.T, driver peers.Driver) {
 	w.expect(w.a, http.MethodGet, stPfedFederations, "", http.StatusOK, `[{"id":"`+curation+`","name":"curation"}]`)
 	group(curation, `["follower-b"]`)
 	create(w.a, "curation", `["follower-b"]`, http.StatusConflict,
-		`{"code":409,"message":"A federation named curation already exists"}`)
+		`{"code":"CONFLICT","message":"A federation named curation already exists"}`)
 	create(w.a, "other", `["follower-c"]`, http.StatusBadRequest,
-		`{"code":400,"message":"No follower JPD has id follower-c"}`)
+		`{"code":"BAD_REQUEST","message":"No follower JPD has id follower-c"}`)
 	// B is paired with A for platform-federation too, but A is B's
 	// controller, not its follower, so B can federate nobody.
 	create(w.b, "reverse", `["`+w.a.Identity(t).InstanceID+`"]`, http.StatusBadRequest, "")
@@ -91,11 +91,11 @@ func testPfedFederations(t *testing.T, driver peers.Driver) {
 	third := idOf(create(w.a, "third", `["follower-b"]`, http.StatusCreated, ""))
 	w.expect(w.a, http.MethodDelete, stPfedFederations+"/"+third, "", http.StatusNoContent, "")
 	w.expect(w.a, http.MethodGet, stPfedFederations+"/"+third, "", http.StatusNotFound,
-		`{"code":404,"message":"No federation has id `+third+`"}`)
+		`{"code":"NOT_FOUND","message":"No federation has id `+third+`"}`)
 	w.expect(w.a, http.MethodGet, stPfedJPD, "", http.StatusOK, `[{"id":"follower-b","url":"`+w.b.URL+`"}]`)
 
 	if status, body := w.call(w.a, true, http.MethodGet, stPfedFederations, ""); status != http.StatusUnauthorized ||
-		!strings.HasPrefix(body, `{"code":401`) {
+		!strings.HasPrefix(body, `{"code":"UNAUTHORIZED"`) {
 		t.Fatalf("anonymous list: %d %s", status, body)
 	}
 }
