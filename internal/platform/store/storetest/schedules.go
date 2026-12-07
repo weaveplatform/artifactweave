@@ -101,6 +101,22 @@ func scheduleState(t *testing.T, s Store) {
 	if len(states) != 2 || states[0].Key != "a" || states[1].Key != "key" {
 		t.Fatalf("bounded due order=%+v", states)
 	}
+	other := recreated
+	other.Kind, other.Key = "replication", "b"
+	storekit.Must(t, s.Schedules().Put(ctx, other))
+	cleanups := storekit.Get[[]schedule.State](t)(s.Schedules().List(ctx, "cleanup"))
+	listed := make([]string, 0, len(cleanups))
+	for _, state := range cleanups {
+		if state.Kind != "cleanup" || state.Cron != recreated.Cron {
+			t.Fatalf("listed %+v", state)
+		}
+		listed = append(listed, state.Key)
+	}
+	slices.Sort(listed)
+	storekit.Same(t, "one kind's schedules", []string{"A", "a", "key", "z", "é"}, listed)
+	if none := storekit.Get[[]schedule.State](t)(s.Schedules().List(ctx, "none")); len(none) != 0 {
+		t.Fatalf("a kind without schedules lists %+v", none)
+	}
 	bad := recreated
 	bad.Revision = ""
 	storekit.WantErr(t, s.Schedules().Put(ctx, bad), kernel.ErrInvalid)
@@ -119,6 +135,8 @@ func scheduleState(t *testing.T, s Store) {
 	_, err = s.Schedules().Get(cancelled, ref)
 	storekit.WantErr(t, err, context.Canceled)
 	_, err = s.Schedules().Due(cancelled, now, 0)
+	storekit.WantErr(t, err, context.Canceled)
+	_, err = s.Schedules().List(cancelled, "cleanup")
 	storekit.WantErr(t, err, context.Canceled)
 	storekit.WantErr(t, s.Schedules().Put(cancelled, recreated), context.Canceled)
 	storekit.WantErr(t, s.Schedules().Delete(cancelled, ref), context.Canceled)

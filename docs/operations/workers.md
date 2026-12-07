@@ -9,7 +9,8 @@ tooling documents, saving, reading, listing and deleting workers, and
 [running workers](#running-workers) (test, execute and rerun) with the
 execution history, all below. The `workers.*` limits are in the
 [configuration reference](configuration-reference.md#application-configuration-keys);
-[How a worker runs](#how-a-worker-runs) covers the engine and the history; the
+[How a worker runs](#how-a-worker-runs) covers the engine and the history and
+[Download hooks](#download-hooks) the download workers; the
 rest of the operator part (troubleshooting) arrives with the rest of P17.
 
 ## Catalogue and tooling
@@ -182,8 +183,8 @@ Rerun and history need `workers.history_enabled: true`; see
 
 Every trigger runs a worker through one engine
 ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)); the triggers
-[test, execute and rerun](#running-workers) answer now, and the hooks and the schedule
-arrive with the rest of P17.
+[test, execute and rerun](#running-workers) answer now, the schedule is described
+under [Scheduled workers](#scheduled-workers), and the download hooks under [Download hooks](#download-hooks); the other hooks arrive with the rest of P17.
 
 - **Filters.** A worker whose `filterCriteria` do not select the artifact costs nothing.
   Include and exclude patterns are Ant patterns: `**/*.jar` matches every jar, `*.jar`
@@ -203,6 +204,59 @@ arrive with the rest of P17.
   `***`, are cut to `workers.history_max_entry_size`, and are pruned after
   `workers.history_max_age`, each worker keeping its `workers.history_max_entries`
   newest. Console lines of a `debug` worker are also written to the server log at DEBUG.
+
+## Scheduled workers
+
+A `SCHEDULED_EVENT` worker runs on the cron in `filterCriteria.schedule`
+([#2255](https://github.com/weaveplatform/artifactweave/issues/2255)):
+
+```json
+"filterCriteria": { "schedule": { "cron": "0 9 * * 1-5", "timezone": "Europe/Paris" } }
+```
+
+- **Dialect.** Five fields, minute, hour, day of month, month and day of week, as
+  `jf worker edit-schedule` writes them: `*`, `?`, values, ranges, lists, steps, and
+  month and weekday names. Day of week runs from 0 (Sunday) to 6; there are no seconds.
+  The timezone is an IANA name and defaults to `UTC`; reads return both as saved.
+- **Either day.** When both day fields are restricted, the worker runs on either, as
+  `jf` and JFrog read them: `0 0 1 * 1` runs at midnight on every 1st and every Monday,
+  once when the 1st is a Monday. A `*` or `?` in one day field leaves only the other.
+- **Changes.** Saving, enabling, disabling, changing the action or deleting the worker
+  takes effect at the next occurrence. Enabling starts from now: occurrences missed
+  while disabled do not run.
+- **Once per occurrence.** Each occurrence runs once, on one instance, triggered by
+  `scheduler`, with the payload `{"triggerID": "<occurrence id>"}`; with
+  `workers.history_enabled` a `debug` worker's runs are recorded.
+- **Downtime.** After a restart or a long pause, a worker runs once for the latest
+  missed occurrence, not once per missed one.
+- **Failures.** A blocked worker's occurrences are skipped. A script failure is recorded
+  and counts towards the back-off, and is not retried. A run cut short by the instance
+  stopping, or one that waited past `workers.queue_timeout`, is retried, so a worker
+  may run twice for one occurrence when an instance dies mid-run.
+
+## Download hooks
+
+Enabled `BEFORE_DOWNLOAD` and `BEFORE_DOWNLOAD_REQUEST` workers decide whether a
+download goes ahead ([#2256](https://github.com/weaveplatform/artifactweave/issues/2256)):
+
+- **Answers.** `DOWNLOAD_STOP` (or `2`) refuses the download with 403 and the worker's
+  message, in the error format of the API called: the Artifactory errors list, a
+  package client's own format, or `DENIED` for Docker. `DOWNLOAD_WARN` (or `3`) lets it
+  through with the `X-JFrog-Worker-Warning` header. A `HEAD` runs the worker too, with
+  `metadata.headOnly` true.
+- **What is hooked.** Every artifact download: the item route, package clients' files,
+  remote files once fetched, archive entries, Docker manifests and blobs, VCS archives
+  and P2 archive files. A download through a virtual repository runs the workers of the
+  member that holds the file, with `metadata.originalRepoPath` naming the virtual path.
+  Indexes, metadata, checksum files and folder listings are not hooked.
+- **Several workers.** They run in key order; the first refusal stops the rest, and
+  warnings are joined with `; `.
+- **Failures.** A worker that fails, times out or is blocked never refuses: the download
+  goes ahead, and the failure is logged at WARN and counts towards the back-off.
+- **Rewrites.** On the item route, a `BEFORE_DOWNLOAD_REQUEST` worker's
+  `modifiedRepoPath` serves another item instead, after the caller's read permission on
+  it is checked. Package clients' routes ignore a rewrite and log it at WARN.
+- **Changes.** A save takes effect at once on its instance and within 10 s on the others.
 
 ## Authoring workers
 

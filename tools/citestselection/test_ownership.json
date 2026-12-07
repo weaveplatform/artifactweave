@@ -226,6 +226,7 @@
       "workers_context_test.go",
       "workers_engine_test.go",
       "workers_execution_test.go",
+      "workers_schedule_test.go",
       "workers_test.go",
       "xz_test.go"
     ],

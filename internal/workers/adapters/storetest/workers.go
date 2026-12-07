@@ -20,6 +20,7 @@ func runWorkers(t *testing.T, newStore Factory) {
 	t.Run("WorkerExecutions", func(t *testing.T) { testWorkerExecutions(t, newStore(t)) })
 	t.Run("WorkerExecutionQueries", func(t *testing.T) { testWorkerExecutionQueries(t, newStore(t)) })
 	t.Run("WorkerBackoff", func(t *testing.T) { testWorkerBackoff(t, newStore(t)) })
+	t.Run("WorkerLock", func(t *testing.T) { testWorkerLock(t, newStore(t)) })
 	t.Run("WorkerProperties", func(t *testing.T) { testWorkerProperties(t, newStore(t)) })
 	t.Run("WorkerDefinitionRoundTrip", func(t *testing.T) { testWorkerDefinitionRoundTrip(t, newStore(t)) })
 }
@@ -454,6 +455,51 @@ func testWorkerExecutionQueries(t *testing.T, s port.Store) {
 	if n != 1 {
 		t.Fatalf("TrimExecutions(keep 0) removed %d, want 1", n)
 	}
+}
+
+// testWorkerLock covers Lock: it needs a transaction, reads the worker with
+// its properties, and holds off a write to that worker until the
+// transaction ends, so the schedule observer configures from a row no edit
+// can overtake.
+func testWorkerLock(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ws := s.Workers()
+	w := fxWorker("a", "SCHEDULED_EVENT")
+	w.Properties = map[string]string{"team": "ops"}
+	storekit.Must(t, ws.Create(ctx, w))
+	_, err := ws.Lock(ctx, "a")
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+	storekit.WantErr(t, s.Tx(ctx, func(ctx context.Context) error {
+		_, err := ws.Lock(ctx, "missing")
+		return err //nolint:wrapcheck // the test checks the store's own error
+	}), kernel.ErrNotFound)
+	written := make(chan error, 1)
+	storekit.Must(t, s.Tx(ctx, func(tctx context.Context) error {
+		got, err := ws.Lock(tctx, "a")
+		if err != nil {
+			return err //nolint:wrapcheck // the test checks the store's own error
+		}
+		if got.Description != w.Description || got.Properties["team"] != "ops" {
+			t.Errorf("Lock read %+v", got)
+		}
+		go func() {
+			changed := got
+			changed.Description = "changed"
+			written <- ws.Update(ctx, changed)
+		}()
+		// A write that finished while the lock is held would let an older
+		// configuration overtake a newer one. Waiting can only miss a
+		// broken lock, never fail a working one.
+		select {
+		case err := <-written:
+			t.Errorf("an update finished under the lock: %v", err)
+		case <-time.After(50 * time.Millisecond):
+		}
+		return nil
+	}))
+	storekit.Must(t, <-written)
+	storekit.Same(t, "the description after the lock", "changed",
+		storekit.Get[model.Worker](t)(ws.Get(ctx, "a")).Description)
 }
 
 // testWorkerBackoff covers RecordFailure and ClearFailures: the rule is
