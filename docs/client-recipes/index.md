@@ -9,7 +9,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Agent packages](agentpackages.md) | Agent Package Manager 0.35.0 | local, federated | local, federated |
 | [Agent plugins](agentplugins.md) | JFrog CLI 2.131.0; Cursor installation adapter | local | local |
 | [VS Code extensions](aieditorextensions.md) | VS Code from its checksum-pinned official archive; Microsoft Hex Editor 1.11.1 | none | remote |
-| [Alpine APK](alpine.md) | apk-tools bundled with Alpine 3.24 (immutable image) | local, federated | local, remote, virtual, federated |
+| [Alpine APK](alpine.md) | apk-tools bundled with Alpine 3.25 (immutable image) | local, federated | local, remote, virtual, federated |
 | [Ansible Galaxy collections](ansible.md) | ansible-core 2.22.0 on Python 3.15.2 | local, federated | local, remote, virtual, federated |
 | [Bazel Bzlmod registries](bazelmodules.md) | Bazel from the pinned linux/amd64 image (runtime version recorded by native CI) | local, federated | local, remote, virtual, federated |
 | [Bower with Artifactory resolver](bower.md) | Bower 1.8.14; bower-art-resolver 2.0.10; Node 26.14.0 | local, federated | local, remote, virtual, federated |
@@ -20,7 +20,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Conan revisions](conan.md) | Conan 2.34.0 primary; Conan 1.66.0 legacy | local, virtual, federated | local, remote, virtual, federated |
 | [Conda channels with micromamba](conda.md) | micromamba 2.10.0 (Conda package protocol) | local, federated | local, remote, virtual, federated |
 | [CRAN source repositories](cran.md) | R 4.6.2 | local, federated | local, remote, virtual, federated |
-| [Debian APT](debian.md) | APT bundled with Ubuntu 26.10 (immutable image) | local, federated | local, remote, virtual, federated |
+| [Debian APT](debian.md) | APT bundled with Ubuntu 27.04 (immutable image) | local, federated | local, remote, virtual, federated |
 | [Docker images](docker.md) | Docker CLI/daemon supplied by the CI runner; crane 0.22.1 | local, virtual, federated | local, remote, virtual, federated |
 | [RubyGems and Bundler](gems.md) | RubyGems 4.0.23 and Bundler 4.0.23 on Ruby 4.0.10 | local, federated | local, remote, virtual, federated |
 | [Generic files](generic.md) | JFrog CLI 2.131.0 | local, federated | local, remote, virtual, federated |
@@ -43,7 +43,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [OCI artifacts](oci.md) | ORAS 1.3.6; crane 0.22.1; Cosign 3.1.4 | local, virtual, federated | local, remote, virtual, federated |
 | [Opkg feeds](opkg.md) | opkg 0.10.0 | local, federated | local, remote, virtual, federated |
 | [Eclipse P2 update sites](p2.md) | Eclipse Platform / Equinox P2 4.41, Java 21 | none | remote, virtual |
-| [Dart pub hosted registry](pub.md) | Dart/pub 3.14.1 | local, virtual, federated | local, remote, virtual, federated |
+| [Dart pub hosted registry](pub.md) | Dart/pub 3.14.2 | local, virtual, federated | local, remote, virtual, federated |
 | [Puppet Forge modules](puppet.md) | Puppet 8.10.0 on Ruby 3.3.14 | local, federated | local, remote, virtual, federated |
 | [Python simple index](pypi.md) | Python 3.15.2; pip 26.3; Twine 7.0.0; uv 0.13.7; Poetry 2.5.1 | local, virtual | local, remote, virtual |
 | [RPM / DNF](rpm.md) | DNF and RPM bundled with Fedora 45 (immutable image) | local, federated | local, remote, virtual, federated |
