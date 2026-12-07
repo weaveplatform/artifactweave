@@ -33,11 +33,14 @@
 //   - Limits: the limits the module runs workers with.
 //   - Contexts: the core/runctx runtime that builds each execution's
 //     context services; Close stops its fire-and-forget requests.
+//   - ScheduleHandlers and ReconcileSchedules: the platform scheduler's
+//     handler of scheduled workers, and the start-up repair of their
+//     schedules (core/schedule); Deps.Now is their clock.
 //
 // Planned: the module's gates, which app registers on artifacts and access
 // (target layout, lines 713-714 and 801-802). The module's layers are its
 // subpackages: api, core/catalogue, core/definitions, core/model, core/port,
-// core/runctx,
+// core/runctx, core/schedule,
 // adapters/http, adapters/sandbox and the store adapters.
 //
 // # References
@@ -66,6 +69,8 @@
 // object's services and the late-bound platform handler are RT-04's (#2251).
 // EXE-01 (#2253) added the engine (Engine), the sandbox's activation from
 // the enabled workers (Activate and the definitions observer) and the
-// history prune on the work queue (RegisterWork). The hooks and the run
-// endpoints arrive with the later P17 tickets.
+// history prune on the work queue (RegisterWork). EXE-03 (#2255) runs
+// SCHEDULED_EVENT workers on their cron (ScheduleHandlers,
+// ReconcileSchedules). The hooks and the run endpoints arrive with the
+// later P17 tickets.
 package workers

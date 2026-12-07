@@ -41,6 +41,10 @@ type WorkerStore interface {
 	Create(ctx context.Context, w model.Worker) error
 	// Get returns the worker with its properties.
 	Get(ctx context.Context, key string) (model.Worker, error)
+	// Lock is Get holding the worker's row lock until the caller's
+	// transaction ends, so a definition write to it waits for that
+	// transaction; it requires one (kernel.ErrInvalid otherwise).
+	Lock(ctx context.Context, key string) (model.Worker, error)
 	// Update replaces the worker, its properties included.
 	Update(ctx context.Context, w model.Worker) error
 	// Delete removes the worker with its state, properties, secrets and

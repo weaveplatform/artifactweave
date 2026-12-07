@@ -53,6 +53,23 @@ func (s schedules) Delete(ctx context.Context, ref schedule.Reference) error {
 	return s.s.ExecOne(ctx, "delete schedule", "DELETE FROM schedules WHERE kind=? AND key=?", ref.Kind, ref.Key)
 }
 
+func (s schedules) List(ctx context.Context, kind string) ([]schedule.State, error) {
+	var states []schedule.State
+	err := s.s.Rows(ctx, "list schedules", "SELECT "+scheduleCols+" FROM schedules WHERE kind=?",
+		[]any{kind}, func(rows *sql.Rows) error {
+			state, err := scanSchedule(rows)
+			if err != nil {
+				return err
+			}
+			states = append(states, state)
+			return nil
+		})
+	if err != nil {
+		return nil, err
+	}
+	return states, nil
+}
+
 func (s schedules) Due(ctx context.Context, now time.Time, limit int) ([]schedule.State, error) {
 	if limit <= 0 {
 		limit = kernel.DefaultLimit

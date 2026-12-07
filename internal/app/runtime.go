@@ -138,6 +138,11 @@ type RuntimeOptions struct {
 	// a test instance's seam, so a scenario partitions an edge for seconds
 	// rather than the hour production waits. Production passes none.
 	DistributionStuckAfter time.Duration
+	// ScheduleClock, when set, is the clock of the shared scheduler and of
+	// the workers' schedules: a test instance's seam, so a scenario moves
+	// scheduled occurrences on without waiting for them. Production passes
+	// none, which is time.Now.
+	ScheduleClock func() time.Time
 }
 
 // withDefaults returns o with each zero field set to the package default.
@@ -276,7 +281,7 @@ func OpenRuntime(
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
 		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
-		stuckAfter: opts.DistributionStuckAfter,
+		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
 	})
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
@@ -298,10 +303,11 @@ func OpenRuntime(
 		mods.releases.RegisterWork, mods.startWorkers(ctx)); err != nil {
 		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
-	scheduler := &schedule.Service{Store: st}
+	scheduler := &schedule.Service{Store: st, Now: opts.ScheduleClock}
 	scheduleHandlers := mods.retention.ScheduleHandlers()
 	for _, owner := range []map[string]schedule.Handler{
 		mods.federation.ScheduleHandlers(), art.ScheduleHandlers(), mods.releases.ScheduleHandlers(),
+		mods.workers.ScheduleHandlers(),
 	} {
 		for kind, handler := range owner {
 			if _, exists := scheduleHandlers[kind]; exists {

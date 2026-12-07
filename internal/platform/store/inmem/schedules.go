@@ -61,6 +61,19 @@ func compareSchedule(a, b schedule.State) int {
 	return cmp.Or(a.Next.Compare(b.Next), strings.Compare(a.Kind, b.Kind), strings.Compare(a.Key, b.Key))
 }
 
+func (s schedules) List(ctx context.Context, kind string) ([]schedule.State, error) {
+	var states []schedule.State
+	err := s.s.Do(ctx, func() error {
+		for _, state := range s.table().Rows {
+			if state.Kind == kind {
+				states = append(states, state)
+			}
+		}
+		return nil
+	})
+	return states, err
+}
+
 func (s schedules) Due(ctx context.Context, now time.Time, limit int) ([]schedule.State, error) {
 	limit = limitOr(limit)
 	var states []schedule.State

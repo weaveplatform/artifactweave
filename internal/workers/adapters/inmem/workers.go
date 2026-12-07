@@ -3,9 +3,11 @@ package inmem
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
@@ -95,6 +97,15 @@ func (w workerStore) Get(ctx context.Context, key string) (model.Worker, error) 
 		return nil
 	})
 	return out, err
+}
+
+// Lock is Get: memtx runs one transaction at a time, so the transaction
+// it requires already excludes every write.
+func (w workerStore) Lock(ctx context.Context, key string) (model.Worker, error) {
+	if !w.s.InTx(ctx) {
+		return model.Worker{}, fmt.Errorf("lock worker %q outside a transaction: %w", key, kernel.ErrInvalid)
+	}
+	return w.Get(ctx, key)
 }
 
 func (w workerStore) Update(ctx context.Context, v model.Worker) error {

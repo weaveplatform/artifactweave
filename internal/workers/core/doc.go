@@ -31,6 +31,8 @@
 //     execution record and its retention: implemented as core/execute and
 //     core/history (EXE-01, #2253); rerun arrives with the API that serves
 //     it. The default limits of decision 0026 are workers/api.Limits.
+//   - SCHEDULED_EVENT workers on their cron, through the platform
+//     scheduler: implemented as core/schedule (EXE-03, #2255).
 //
 // # References
 //

@@ -304,16 +304,41 @@ func backoffArgs(v model.Worker) []any {
 	}
 }
 
+// lockRow reads the worker's row, without its properties, under its row
+// lock: FOR UPDATE on PostgreSQL; SQLite's IMMEDIATE transaction already
+// holds the database's write lock.
+func (w workerStore) lockRow(ctx context.Context, key string) (model.Worker, error) {
+	out, err := scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
+		"SELECT "+strings.Join(workerCols, ", ")+" FROM workers WHERE key = ?"+w.s.LockClause(ctx)), key))
+	if err != nil {
+		return model.Worker{}, w.s.Wrap("lock worker "+key, err)
+	}
+	return out, nil
+}
+
+func (w workerStore) Lock(ctx context.Context, key string) (model.Worker, error) {
+	if !w.s.InTx(ctx) {
+		return model.Worker{}, fmt.Errorf("lock worker %q outside a transaction: %w", key, kernel.ErrInvalid)
+	}
+	out, err := w.lockRow(ctx, key)
+	if err != nil {
+		return model.Worker{}, err
+	}
+	props, err := w.properties(ctx, key)
+	if len(props) > 0 {
+		out.Properties = props
+	}
+	return out, err
+}
+
 // changeBackoff reads the worker under its row lock, lets change update its
 // back-off and writes that back, in one transaction.
 func (w workerStore) changeBackoff(ctx context.Context, key string, change func(*model.Worker)) (model.Worker, error) {
 	var out model.Worker
 	err := w.s.Tx(ctx, func(ctx context.Context) error {
 		var err error
-		out, err = scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
-			"SELECT "+strings.Join(workerCols, ", ")+" FROM workers WHERE key = ?"+w.s.LockClause(ctx)), key))
-		if err != nil {
-			return w.s.Wrap("lock worker "+key, err)
+		if out, err = w.lockRow(ctx, key); err != nil {
+			return err
 		}
 		change(&out)
 		if err := w.s.ExecOne(ctx, "save worker back-off "+key,

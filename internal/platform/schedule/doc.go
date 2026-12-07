@@ -65,7 +65,10 @@
 //
 // Implemented for P11 CLN-01; P12 CFG-05 moved garbage collection onto it
 // and accepted the bare increment
-// (https://github.com/weaveplatform/artifactweave/issues/1829). Cleanup and
+// (https://github.com/weaveplatform/artifactweave/issues/1829). P17 EXE-03
+// runs scheduled workers on it and added Store.List, with which an owner
+// reconciling at start-up finds references whose owner is gone
+// (https://github.com/weaveplatform/artifactweave/issues/2255). Cleanup and
 // replication owners consume this
 // foundation in their execution tickets; this package does not activate their
 // public APIs or replace unrelated fixed-interval maintenance jobs.
