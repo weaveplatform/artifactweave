@@ -80,7 +80,7 @@ func TestAccAuditLogWaitsForRunningHandler(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if w.serverAnswered(http.StatusOK, http.MethodGet, "/provider.zip") == nil {
+	if len(w.answers(http.MethodGet, "/provider.zip")) != 0 {
 		t.Fatal("the download was logged before its handler returned; the test no longer models #2035")
 	}
 
@@ -90,6 +90,21 @@ func TestAccAuditLogWaitsForRunningHandler(t *testing.T) {
 	}()
 	if err := w.serverAnsweredSinceCommand(http.StatusOK, http.MethodGet, "/provider.zip"); err != nil {
 		t.Fatalf("command audit missed a download whose handler was still running: %v", err)
+	}
+}
+
+// TestAccServerAnsweredWaitsForRunningHandler: "the server answered" finds
+// a download whose line is logged only after the check has begun, as a
+// helm .prov or go .zip download's is when its handler records the
+// download after the client has exited (#2284).
+func TestAccServerAnsweredWaitsForRunningHandler(t *testing.T) {
+	w := &world{}
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		_, _ = io.WriteString(&w.stderr, `{"msg":"request","method":"GET","path":"/acme-0.1.0.tgz.prov","status":200}`+"\n")
+	}()
+	if err := w.serverAnswered(http.StatusOK, http.MethodGet, "/acme-0.1.0.tgz.prov"); err != nil {
+		t.Fatalf("missed a line logged after the check began: %v", err)
 	}
 }
 

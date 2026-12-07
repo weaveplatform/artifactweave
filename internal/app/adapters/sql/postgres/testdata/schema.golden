@@ -1617,10 +1617,20 @@ column worker_executions.payload bytea
 column worker_executions.result bytea
 column worker_executions.logs bytea
 column worker_executions.error text NOT NULL DEFAULT ''::text
+column worker_executions.trace_id text COLLATE "C" NOT NULL DEFAULT ''::text
+column worker_executions.triggered_by text NOT NULL DEFAULT ''::text
+column worker_executions.test_run boolean NOT NULL DEFAULT false
+column worker_executions.executed_version text NOT NULL DEFAULT ''::text
+column worker_executions.project_key text NOT NULL DEFAULT ''::text
+column worker_executions.ended_at bigint
+column worker_executions.error_code text NOT NULL DEFAULT ''::text
+column worker_executions.truncated boolean NOT NULL DEFAULT false
 constraint worker_executions.worker_executions_pkey PRIMARY KEY (id)
 constraint worker_executions.worker_executions_worker_key_fkey FOREIGN KEY (worker_key) REFERENCES workers(key) ON DELETE CASCADE
+index worker_executions.worker_executions_filter CREATE INDEX worker_executions_filter ON worker_executions USING btree (worker_key, test_run, started_at, id)
 index worker_executions.worker_executions_pkey CREATE UNIQUE INDEX worker_executions_pkey ON worker_executions USING btree (id)
 index worker_executions.worker_executions_started CREATE INDEX worker_executions_started ON worker_executions USING btree (started_at, id)
+index worker_executions.worker_executions_trace CREATE UNIQUE INDEX worker_executions_trace ON worker_executions USING btree (trace_id) WHERE (trace_id <> ''::text)
 index worker_executions.worker_executions_worker CREATE INDEX worker_executions_worker ON worker_executions USING btree (worker_key, started_at, id)
 table worker_properties
 column worker_properties.worker_key text COLLATE "C" NOT NULL
@@ -1662,6 +1672,9 @@ column workers.created_by text NOT NULL DEFAULT ''::text
 column workers.version_number text NOT NULL DEFAULT ''::text
 column workers.version_commit_sha text NOT NULL DEFAULT ''::text
 column workers.version_description text NOT NULL DEFAULT ''::text
+column workers.failure_window_start bigint
+column workers.backoff_level integer NOT NULL DEFAULT 0
+column workers.backoff_reset_at bigint
 constraint workers.workers_pkey PRIMARY KEY (key)
 index workers.workers_action CREATE INDEX workers_action ON workers USING btree (action, key)
 index workers.workers_pkey CREATE UNIQUE INDEX workers_pkey ON workers USING btree (key)

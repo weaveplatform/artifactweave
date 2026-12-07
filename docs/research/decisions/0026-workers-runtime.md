@@ -23,6 +23,10 @@ RT-04 ([#2251](https://github.com/weaveplatform/artifactweave/issues/2251)) impl
 the `context` object that Execution, Outbound network and Secrets describe: the members
 in the helper (`internal/workers/adapters/sandbox/host`) and the server-side services
 they call (`internal/workers/core/runctx`); executions start with RT-03 and EXE-01.
+EXE-01 ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)) implemented
+the one engine every trigger runs through (`internal/workers/core/execute`): the filter
+pre-check, single flight, the call chain, the status table, state, the execution record,
+its retention (`internal/workers/core/history`) and the back-off, as amended below.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -172,16 +176,48 @@ in the application configuration.
 | CPU time per execution | 1 s | Process CPU time of the helper (`getrusage` on Unix, `GetProcessTimes` on Windows), sampled by the same watchdog and checked again when the script stops; exact because the helper runs nothing else, and it includes the garbage collection the script causes |
 | Wall-clock call time | 5 s per call | goja `Interrupt` from a timer on each contiguous run of JavaScript: the call into the default export and each continuation after an await. JFrog defines `callTimeMillis` only as call time, so this reading is **[I]**; `context.getRemainingExecutionTime()` reports what is left of the execution time |
 | Execution time | 20 s overall | the ceiling for a whole execution including awaited platform calls, counted from its start on a helper: time spent queued for one is not counted **[I]** (RT-03). A helper with no result 100 ms after the deadline is killed and the execution fails with `WORKER_EXECUTION_TIMEOUT` |
-| Call depth | 5 | worker executions nested in one chain, a worker that runs another counting one level; a deeper one is not run. The default is 7.x's `maxCallDepth`; applying it to nested executions is **[I]** ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)). It does not bound the JavaScript call stack, which the runtime bounds itself |
+| Call depth | 5 | worker executions nested in one chain, a worker that runs another through `platformHttp` counting one level; a deeper one is not run, is not recorded, and returns proceed with a WARN naming the chain, so the outer execution goes on. A worker already on the chain is skipped at once in the same way, so a `BEFORE_DOWNLOAD` worker that downloads a file its own filter selects completes **[I]**. The default is 7.x's `maxCallDepth`; applying it to nested executions is **[I]** ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)). It does not bound the JavaScript call stack, which the runtime bounds itself |
 | Payload in and out | 100 KiB | checked before the payload is queued, so an oversized one uses no helper, and on the result; either fails with `WORKER_PAYLOAD_TOO_LARGE` |
 | Source size | 100,000 characters | checked at save time |
 | Helpers | `min(4, GOMAXPROCS)` | executions queue first in, first out for a free helper; a queue wait over 30 s (JFrog's `maxWaitingInQueueMillis` default) fails the execution with `WORKER_QUEUE_TIMEOUT` ("Worker waited for too long in the queue") without using a helper |
 
-At most one execution of a given worker runs at a time (JFrog does not support concurrent
-runs of one worker's state). After ten failures within ten minutes a worker is blocked
-with exponential back-off up to 17 minutes, reset daily, matching JFrog's documented
-behaviour. Memory, CPU and time failures are recorded in the execution history with
-distinct error codes.
+At most one execution of a given worker runs at a time on one instance (JFrog does not
+support concurrent runs of one worker's state); a second waits for the first within the
+same `workers.queue_timeout`, which also bounds its wait for a helper, and fails with
+`WORKER_QUEUE_TIMEOUT` past it. Single flight is per instance **[I]**: state is saved in
+one transaction after the run, so two instances' executions cannot interleave a write.
+
+After ten failures within ten minutes a worker is blocked for 2^level seconds, the level
+rising from 1 to 10 (2 s up to 1,024 s, about 17 minutes) with each block and returning
+to 0 a day after the last block, the shape of 7.x's `errorRateLimiter`. The block is
+logged at WARN. A blocked worker is not run, recorded or counted; its event proceeds. Test
+runs, queue timeouts and a closing pool never count. A failure is counted in the worker's
+row in one transaction, so concurrent failures on several instances are all counted.
+
+**Results.** A before-action's `status` is accepted as its number (1 proceed, 2 stop,
+3 warn, as JFrog's samples return them), as the action's family name
+(`DOWNLOAD_PROCEED`, `UPLOAD_STOP` and so on, `CREATE_TOKEN_*` too for
+`BEFORE_TOKEN_EXPIRY`) or as the bare `PROCEED`, `STOP` or `WARN` **[I]**. Anything else
+is `WORKER_SCRIPT_ERROR` "invalid status for <action>". The extras an action defines
+(`modifiedRepoPath`, `requestHeaders`, `executionStatus`) are kept for that action
+alone. A successful run's staged `state` replaces the saved state in one transaction,
+within the `state` limits; a failed run, a test run or state over the limits saves
+nothing.
+
+**Execution record.** An execution is recorded, when `workers.history_enabled` is on, if
+it failed, if its worker has `debug`, or if the trigger forces it (a test run records only
+then). History is off by default, as `worker.execution.history.enabled` is in 7.x **[D]**.
+A record holds the trace ID (32 hex digits, also the rerun key **[I]**), worker, action,
+trigger, who triggered it, test flag, executed version, project, start and end, status
+(`STATUS_SUCCESS` or `STATUS_FAILURE` **[I]**), error code and message, payload, result
+and console logs. Every secret value the worker can read, saved or staged, is replaced
+by `***` in the logs, result and error before they are stored or logged **[I]**. A record
+over `workers.history_max_entry_size` (130 KiB) is cut, logs first, then the result to a
+prefix of its text, then the payload, and marked truncated. Records older than
+`workers.history_max_age` (15 days) are pruned every minute in batches, and each worker
+keeps its `workers.history_max_entries` (100) newest, 7.x's `ttl`, `maxTrimLength` and
+`trimInterval` defaults **[D]**. Memory, CPU and time failures are recorded with distinct
+error codes.
 
 **Outbound network.** `clients.axios` only reaches hosts on an allow-list in the
 application configuration (empty by default), never link-local or loopback addresses,
@@ -219,7 +255,9 @@ not complete support. P20 maps every advertised action to an owning producer and
 
 **Filters.** `filterCriteria.artifactFilterCriteria` (repository keys, include and exclude
 patterns, `anyLocal`, `anyRemote`, `anyFederated`) is evaluated before a runtime is
-created, so a worker that does not match costs nothing.
+created, so a worker that does not match costs nothing. Include and exclude patterns are
+Ant patterns, as JFrog documents them and as repository include patterns are matched
+(`**` crosses directories, `*` does not).
 
 **Catalogue and tooling endpoints.** `/worker/api/v1/actions` and `/v2/actions` list the
 actions artifactweave supports with its own sample payloads, sample code and TypeScript
@@ -279,15 +317,16 @@ Alternatives considered (by the owner):
 - Before-actions add latency to the hooked requests; the execution time of before-actions
   is reported in metrics per worker.
 - The stop and warn result statuses per action are not documented beyond
-  `DOWNLOAD_PROCEED`; artifactweave defines `<VERB>_PROCEED`, `<VERB>_STOP` and
-  `<VERB>_WARN` per action and records them as unverified until captured.
+  `DOWNLOAD_PROCEED`; artifactweave defines `<FAMILY>_PROCEED`, `<FAMILY>_STOP` and
+  `<FAMILY>_WARN` per action, accepts the numbers and bare names beside them, and records
+  them as unverified until captured (#216).
 
 ## Verification
 
 - A TypeScript `BEFORE_DOWNLOAD` worker refuses a download and an `AFTER_CREATE` worker
   sets a property, in the acceptance suite.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
-  block the worker.
+  block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own
   heap is unaffected, and the next execution runs on a healthy helper; a script that
   ignores the interrupt is killed and its helper replaced.

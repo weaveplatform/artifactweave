@@ -1,0 +1,589 @@
+package execute
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"maps"
+	"reflect"
+	"strings"
+	"time"
+
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/catalogue"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
+)
+
+// The engine's sentinels. A trigger tells them apart with errors.Is.
+var (
+	// ErrNotRunnable: the worker is disabled; only a test run runs it.
+	ErrNotRunnable = errors.New("worker is disabled")
+	// ErrBlocked: repeated failures have blocked the worker; only a test
+	// run runs it until the block ends.
+	ErrBlocked = errors.New("worker is blocked after repeated failures")
+	// ErrRetry wraps the error Run returns, beside the recorded outcome,
+	// when running again may succeed: a store failure, WORKER_QUEUE_TIMEOUT
+	// and a WORKER_KILLED caused by the pool closing. A queued trigger
+	// retries only these; every other failure is final.
+	ErrRetry = errors.New("worker execution may be retried")
+)
+
+// SchedulerPrincipal is the triggeredBy of a scheduled run.
+const SchedulerPrincipal = "scheduler"
+
+// Session is one execution's context services, closed when it ends:
+// runctx.Services in production.
+type Session interface {
+	port.ContextServices
+	Close(ctx context.Context) error
+}
+
+// Deps are the engine's collaborators.
+type Deps struct {
+	Store    port.Store
+	Compiler port.Compiler
+	Sandbox  port.Sandbox
+	// Services builds one execution's context services; internal/app's
+	// module passes runctx.Runtime.Services.
+	Services func(runctx.Execution) Session
+	// BaseURL is context.baseUrl.
+	BaseURL string
+	// Limits are the workers.* settings; workersapi.DefaultLimits when
+	// zero.
+	Limits workersapi.Limits
+	// Log is artifactweave.workers: blocks and chain skips at WARN, a
+	// debug worker's console lines at DEBUG.
+	Log *slog.Logger
+	// Now is the clock of the back-off, the block and the record;
+	// time.Now when nil. Waits use real time.
+	Now func() time.Time
+}
+
+// RunOptions are what a trigger adds to a run.
+type RunOptions struct {
+	// TriggeredBy is the principal or token subject whose operation raised
+	// the run, or SchedulerPrincipal; a test of unsaved code runs as it.
+	TriggeredBy string
+	// TestRun marks a run without side effects: a disabled or blocked
+	// worker runs, platformHttp only reads, and no state or failure count
+	// changes (baseline rule 13).
+	TestRun bool
+	// ForceRecord records the run whatever its outcome and the worker's
+	// debug, as a keyed test sent with debug=true is (EXE-02). The history
+	// must still be enabled.
+	ForceRecord bool
+	// StagedSecrets and StagedProperties are a test request's, applied in
+	// order over the saved ones.
+	StagedSecrets    []definitions.Entry
+	StagedProperties []definitions.Entry
+	// Code, when set, runs instead of the saved source: a test's. It is
+	// compiled for this run.
+	Code string
+	// Target is the artifact an artifact action's event concerns; the
+	// engine checks the worker's filter against it again.
+	Target *Target
+}
+
+// Target is an artifact an event concerns.
+type Target struct {
+	RepoKey string
+	Class   repo.Class
+	Path    string
+}
+
+// Engine runs workers for every trigger (decision 0026): it decides
+// whether a worker runs, admits one execution per worker at a time, hands
+// the compiled program to the sandbox and turns the script's answer into a
+// model.Outcome; it saves state, records the execution and counts
+// failures. It never holds a transaction across the sandbox (baseline rule
+// 13).
+type Engine struct {
+	d      Deps
+	limits workersapi.Limits
+	flight flight
+}
+
+// New returns an engine over d. It does no I/O.
+func New(d Deps) *Engine {
+	if d.Log == nil {
+		d.Log = slog.New(slog.DiscardHandler)
+	}
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	limits := d.Limits
+	defaults := workersapi.DefaultLimits()
+	if reflect.ValueOf(limits).IsZero() {
+		limits = defaults
+	}
+	if limits.MaxCallDepth <= 0 {
+		limits.MaxCallDepth = defaults.MaxCallDepth
+	}
+	if limits.QueueTimeout <= 0 {
+		limits.QueueTimeout = defaults.QueueTimeout
+	}
+	if limits.Timeout <= 0 {
+		limits.Timeout = defaults.Timeout
+	}
+	if limits.HistoryMaxEntrySize <= 0 {
+		limits.HistoryMaxEntrySize = defaults.HistoryMaxEntrySize
+	}
+	return &Engine{d: d, limits: limits}
+}
+
+// Wants returns the enabled workers of action whose filter selects the
+// artifact at itemPath in repository repoKey of class: the trigger's cheap
+// pre-check, which reads no program and starts no helper ("a worker that
+// does not match costs nothing", decision 0026). A worker saved under an
+// alias answers for the action the alias names.
+func (e *Engine) Wants(
+	ctx context.Context, action model.WorkerAction, repoKey string, class repo.Class, itemPath string,
+) ([]model.Worker, error) {
+	want := canonical(action)
+	all, err := e.d.Store.Workers().List(ctx, port.WorkerFilter{EnabledOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("list workers of %s: %w", want, err)
+	}
+	var out []model.Worker
+	target := Target{RepoKey: repoKey, Class: class, Path: itemPath}
+	for _, w := range all {
+		if canonical(w.Action) == want && selects(w, &target) {
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+
+// canonical is the action an alias names, the action itself otherwise.
+func canonical(a model.WorkerAction) string {
+	if name, ok := catalogue.Canonical(string(a)); ok {
+		return name
+	}
+	return string(a)
+}
+
+// selects reports whether w's artifact filter admits t. An action without
+// a repository filter, or a worker that sent none, admits every artifact.
+func selects(w model.Worker, t *Target) bool {
+	if t == nil || !w.Filter.Present {
+		return true
+	}
+	if a, ok := catalogue.Lookup(string(w.Action)); ok && a.FilterType != catalogue.FilterRepo {
+		return true
+	}
+	return w.Filter.Matches(t.RepoKey, t.Class, t.Path)
+}
+
+// execution is one admitted run.
+type execution struct {
+	w       model.Worker
+	action  catalogue.Action
+	trigger model.WorkerTrigger
+	payload json.RawMessage
+	opts    RunOptions
+	chain   workersapi.Chain
+	trace   string
+	started time.Time
+}
+
+// Run runs w for trigger t with payload (decision 0026). In order:
+//  1. A worker already on ctx's call chain, or one past
+//     workers.max_call_depth, is not run: Proceed, no record, no failure.
+//     A disabled worker is ErrNotRunnable and a blocked one ErrBlocked,
+//     both unless opts.TestRun. A worker whose filter does not select
+//     opts.Target is not run: Proceed.
+//  2. One execution per worker runs at a time; the wait counts against
+//     workers.queue_timeout together with the sandbox's.
+//  3. The program is compiled through the Compiler, whose cache holds
+//     saved workers' programs by hash.
+//  4. The sandbox runs it with the worker's state, properties and context
+//     services; no transaction is held.
+//  5. The answer is normalised (normalise); on success the state the
+//     script left replaces the saved state, unless it breaks the limits or
+//     this is a test run.
+//  6. The execution is recorded when the history is enabled: a failure
+//     always, a success when the worker is debug or opts.ForceRecord; a
+//     test run only with opts.ForceRecord.
+//  7. A failure counts towards the back-off, except WORKER_QUEUE_TIMEOUT,
+//     a pool closing and test runs.
+//
+// A failed execution is an Outcome with ErrorCode set and Decision
+// Proceed: a failing before-action never refuses its operation. The error
+// is nil then, unless the failure may be retried (ErrRetry) or ctx ended.
+func (e *Engine) Run(
+	ctx context.Context, w model.Worker, t model.WorkerTrigger, payload json.RawMessage, opts RunOptions,
+) (model.Outcome, error) {
+	proceed := model.Outcome{Decision: model.Proceed}
+	chain := workersapi.ChainFrom(ctx)
+	if w.Key != "" && chain.Contains(w.Key) {
+		// The nested request comes from this worker's own execution, which
+		// holds its slot: waiting for it would only end in a queue timeout.
+		e.d.Log.DebugContext(ctx, "worker already on the call chain is not run",
+			"worker", w.Key, "chain", strings.Join(chain, ">"))
+		return proceed, nil
+	}
+	if len(chain) >= e.limits.MaxCallDepth {
+		e.d.Log.WarnContext(ctx, "worker call depth reached; worker not run",
+			"worker", w.Key, "chain", strings.Join(chain, ">"), "max_call_depth", e.limits.MaxCallDepth)
+		return proceed, nil
+	}
+	if !opts.TestRun {
+		if !w.Enabled {
+			return proceed, fmt.Errorf("worker %s: %w", w.Key, ErrNotRunnable)
+		}
+		if w.Blocked(e.d.Now()) {
+			return proceed, fmt.Errorf("worker %s until %s: %w", w.Key, w.BlockedUntil.UTC().Format(time.RFC3339), ErrBlocked)
+		}
+	}
+	if !selects(w, opts.Target) {
+		return proceed, nil
+	}
+	action, _ := catalogue.Lookup(string(w.Action))
+	if action.Name == "" {
+		action.Name = string(w.Action)
+	}
+	x := &execution{
+		w: w, action: action, trigger: t, payload: payload, opts: opts, chain: chain,
+		trace: newTraceID(), started: e.d.Now(),
+	}
+	return e.run(ctx, x)
+}
+
+// run admits x and runs it.
+func (e *Engine) run(ctx context.Context, x *execution) (model.Outcome, error) {
+	deadline := time.Now().Add(e.limits.QueueTimeout)
+	if x.w.Key != "" {
+		release, err := e.flight.acquire(ctx, x.w.Key, deadline)
+		if errors.Is(err, errSlotTimeout) {
+			return e.finish(ctx, x, failure(model.CodeQueueTimeout), nil)
+		}
+		if err != nil {
+			return model.Outcome{Decision: model.Proceed}, err
+		}
+		defer release()
+	}
+	program, failed, err := e.compile(ctx, x)
+	if err != nil {
+		return model.Outcome{Decision: model.Proceed}, err
+	}
+	if failed != nil {
+		return e.finish(ctx, x, *failed, nil)
+	}
+	state, err := e.state(ctx, x)
+	if err != nil {
+		return model.Outcome{Decision: model.Proceed, TraceID: x.trace, Ran: true},
+			fmt.Errorf("%w: read worker %s state: %w", ErrRetry, x.w.Key, err)
+	}
+	svc := e.d.Services(runctx.Execution{
+		Worker: x.w, Caller: x.opts.TriggeredBy, Test: x.opts.TestRun,
+		Deadline: deadline.Add(e.limits.Timeout), Chain: x.chain, StagedSecrets: x.opts.StagedSecrets,
+	})
+	out, err := e.d.Sandbox.Run(ctx, program, model.RunInput{
+		ExecutionID: x.trace, Data: x.payload, BaseURL: e.d.BaseURL, Action: x.action.Name,
+		Debug: x.w.Debug, Properties: properties(x.w.Properties, x.opts.StagedProperties), State: state,
+		QueueDeadline: deadline,
+	}, svc)
+	if cerr := svc.Close(context.WithoutCancel(ctx)); cerr != nil {
+		e.d.Log.WarnContext(ctx, "worker context services did not close", "worker", x.w.Key, "error", cerr)
+	}
+	if err != nil {
+		return model.Outcome{Decision: model.Proceed}, fmt.Errorf("run worker %s: %w", x.w.Key, err)
+	}
+	return e.finish(ctx, x, out, &state)
+}
+
+// failure is an execution the engine fails itself, with code and the
+// message model.ErrorFor gives it, or msg for a code that has none.
+func failure(code string, msg ...string) model.RunOutput {
+	c, m := model.ErrorFor(code)
+	if m == "" && len(msg) > 0 {
+		m = msg[0]
+	}
+	return model.RunOutput{ErrorCode: c, ErrorMessage: m}
+}
+
+// compile returns the program x runs: the saved source, or opts.Code. A
+// source that does not compile, which only a test's can be, fails the run
+// with WORKER_SCRIPT_ERROR and the compiler's message.
+func (e *Engine) compile(ctx context.Context, x *execution) (model.Program, *model.RunOutput, error) {
+	source := x.w.SourceCode
+	if x.opts.Code != "" {
+		source = x.opts.Code
+	}
+	plain, err := definitions.PlainSource(source)
+	if err != nil {
+		out := failure(model.CodeScriptError, err.Error())
+		return model.Program{}, &out, nil
+	}
+	program, err := e.d.Compiler.Compile(ctx, plain)
+	if err != nil {
+		var list model.CompileErrors
+		if errors.As(err, &list) {
+			out := failure(model.CodeScriptError, list.Error())
+			return model.Program{}, &out, nil
+		}
+		return model.Program{}, nil, fmt.Errorf("compile worker %s: %w", x.w.Key, err)
+	}
+	return program, nil, nil
+}
+
+// state reads the saved state the script starts from; unsaved code has
+// none.
+func (e *Engine) state(ctx context.Context, x *execution) (map[string]string, error) {
+	if x.w.Key == "" {
+		return map[string]string{}, nil
+	}
+	st, err := e.d.Store.Workers().State(ctx, x.w.Key)
+	if errors.Is(err, kernel.ErrNotFound) && x.opts.TestRun {
+		// A keyed test of a key never saved has no state.
+		return map[string]string{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read state: %w", err)
+	}
+	return st, nil
+}
+
+// properties are the worker's saved properties with a test's staged ones
+// applied in order.
+func properties(saved map[string]string, staged []definitions.Entry) map[string]string {
+	out := maps.Clone(saved)
+	if out == nil {
+		out = map[string]string{}
+	}
+	for _, p := range staged {
+		switch {
+		case p.Remove:
+			delete(out, p.Key)
+		case p.Value != nil:
+			out[p.Key] = *p.Value
+		}
+	}
+	return out
+}
+
+// finish turns the sandbox's output into the outcome, saves the state,
+// records the execution and counts a failure. before is the state the run
+// started from; nil for a run that never reached the sandbox.
+func (e *Engine) finish(ctx context.Context, x *execution, out model.RunOutput, before *map[string]string) (model.Outcome, error) {
+	outcome := model.Outcome{Decision: model.Proceed, TraceID: x.trace, Ran: true}
+	var retry error
+	if out.ErrorCode == "" {
+		normal, err := normalise(x.action, out.Value)
+		if err == nil {
+			err = e.saveState(ctx, x, out.StagedState, before)
+		}
+		var script *scriptError
+		switch {
+		case errors.As(err, &script):
+			out.ErrorCode, out.ErrorMessage = model.CodeScriptError, script.msg
+		case err != nil:
+			retry = fmt.Errorf("%w: save worker %s state: %w", ErrRetry, x.w.Key, err)
+			fallthrough
+		default:
+			normal.TraceID, normal.Ran = x.trace, true
+			outcome = normal
+		}
+	}
+	if out.ErrorCode != "" {
+		outcome.ErrorCode, outcome.ErrorMessage = out.ErrorCode, out.ErrorMessage
+		switch {
+		case out.ErrorCode == model.CodeQueueTimeout:
+			retry = fmt.Errorf("%w: worker %s: %s", ErrRetry, x.w.Key, out.ErrorMessage)
+		case out.ErrorCode == model.CodeKilled && out.ErrorMessage == model.MsgPoolClosing:
+			retry = fmt.Errorf("%w: worker %s: %s", ErrRetry, x.w.Key, out.ErrorMessage)
+		}
+	}
+	e.observe(ctx, x, out, outcome)
+	return outcome, retry
+}
+
+// scriptError fails an execution whose script answered, but wrongly: an
+// invalid status, or a state over the limits.
+type scriptError struct {
+	msg string
+	err error
+}
+
+func (s *scriptError) Error() string { return s.msg }
+func (s *scriptError) Unwrap() error { return s.err }
+
+// saveState replaces the saved state with what a successful run left, in
+// one transaction. A test run and unsaved code save none; a state over the
+// limits fails the run and keeps the previous one.
+func (e *Engine) saveState(ctx context.Context, x *execution, staged map[string]string, before *map[string]string) error {
+	if x.opts.TestRun || x.w.Key == "" || before == nil {
+		return nil
+	}
+	if staged == nil {
+		staged = map[string]string{}
+	}
+	if err := model.ValidateWorkerState(staged); err != nil {
+		return &scriptError{msg: err.Error(), err: err}
+	}
+	if maps.Equal(staged, *before) {
+		return nil
+	}
+	ws := e.d.Store.Workers()
+	err := e.d.Store.Tx(ctx, func(ctx context.Context) error {
+		saved, err := ws.State(ctx, x.w.Key)
+		if err != nil {
+			return err //nolint:wrapcheck // wrapped by the caller
+		}
+		for k := range saved {
+			if _, keep := staged[k]; !keep {
+				if err := ws.DeleteState(ctx, x.w.Key, k); err != nil {
+					return err //nolint:wrapcheck // wrapped by the caller
+				}
+			}
+		}
+		for k, v := range staged {
+			if old, ok := saved[k]; !ok || old != v {
+				if err := ws.SetState(ctx, x.w.Key, k, v); err != nil {
+					return err //nolint:wrapcheck // wrapped by the caller
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("replace state: %w", err)
+	}
+	return nil
+}
+
+// observe does what follows an execution and never changes its outcome:
+// the debug worker's console lines, the record and the back-off.
+func (e *Engine) observe(ctx context.Context, x *execution, out model.RunOutput, outcome model.Outcome) {
+	failed := out.ErrorCode != ""
+	record := e.records(x, failed)
+	if !record && !x.w.Debug && !e.counts(x, out) {
+		return
+	}
+	r, ok := e.redactor(ctx, x)
+	if x.w.Debug && ok {
+		for _, l := range out.Logs {
+			e.d.Log.DebugContext(ctx, "worker console", "worker", x.w.Key, "trace_id", x.trace,
+				"level", l.Level, "message", r.text(l.Message))
+		}
+	}
+	if record {
+		e.record(ctx, x, out, outcome, r, ok)
+	}
+	if e.counts(x, out) {
+		e.countFailure(ctx, x)
+	}
+}
+
+// records reports whether x is recorded (baseline rule 13; the spec's
+// recording rule).
+func (e *Engine) records(x *execution, failed bool) bool {
+	if !e.limits.HistoryEnabled || x.w.Key == "" {
+		return false
+	}
+	if x.opts.TestRun {
+		return x.opts.ForceRecord
+	}
+	return failed || x.w.Debug || x.opts.ForceRecord
+}
+
+// counts reports whether out counts towards x's worker's back-off: every
+// failure but a queue timeout and a pool closing, which are not the
+// worker's doing, and never a test run's.
+func (e *Engine) counts(x *execution, out model.RunOutput) bool {
+	switch {
+	case out.ErrorCode == "", x.opts.TestRun, x.w.Key == "",
+		out.ErrorCode == model.CodeQueueTimeout,
+		out.ErrorCode == model.CodeKilled && out.ErrorMessage == model.MsgPoolClosing:
+		return false
+	}
+	return true
+}
+
+// redactor collects the secret values x may have seen: the saved ones and
+// a test's staged ones. When the saved ones cannot be read, ok is false and
+// nothing the script wrote is kept or logged.
+func (e *Engine) redactor(ctx context.Context, x *execution) (redactor, bool) {
+	var values []string
+	for _, s := range x.opts.StagedSecrets {
+		if s.Value != nil {
+			values = append(values, *s.Value)
+		}
+	}
+	if x.w.Key != "" {
+		saved, err := e.d.Store.Workers().Secrets(ctx, x.w.Key)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+		case err != nil:
+			e.d.Log.WarnContext(ctx, "worker secrets unreadable; the execution's output is not kept",
+				"worker", x.w.Key, "trace_id", x.trace, "error", err)
+			return newRedactor(values), false
+		default:
+			for _, v := range saved {
+				values = append(values, v)
+			}
+		}
+	}
+	return newRedactor(values), true
+}
+
+// record writes x's history entry in its own short transaction. A failure
+// to write it is logged and changes nothing else.
+func (e *Engine) record(ctx context.Context, x *execution, out model.RunOutput, outcome model.Outcome, r redactor, keep bool) {
+	ended := e.d.Now()
+	status := model.StatusSuccess
+	if outcome.Failed() {
+		status = model.StatusFailure
+	}
+	entry := model.WorkerExecution{
+		ID: x.trace, TraceID: x.trace, WorkerKey: x.w.Key, Action: x.w.Action, Trigger: x.trigger,
+		Status: status, Started: x.started, Ended: ended, Duration: ended.Sub(x.started),
+		Payload: x.payload, Error: r.text(outcome.ErrorMessage), ErrorCode: outcome.ErrorCode,
+		TriggeredBy: x.opts.TriggeredBy, TestRun: x.opts.TestRun, ProjectKey: x.w.ProjectKey,
+	}
+	if x.w.Version != nil {
+		entry.ExecutedVersion = x.w.Version.Number
+	}
+	var logs []model.LogEntry
+	if keep {
+		logs = r.logs(out.Logs)
+		entry.Logs = encodeLogs(logs)
+		entry.Result = r.json(out.Value)
+	}
+	truncate(&entry, logs, e.limits.HistoryMaxEntrySize)
+	if err := e.d.Store.Workers().AddExecution(context.WithoutCancel(ctx), entry); err != nil {
+		e.d.Log.WarnContext(ctx, "worker execution not recorded", "worker", x.w.Key, "trace_id", x.trace,
+			"error", err)
+	}
+}
+
+// countFailure counts a failure of x's worker and logs a block.
+func (e *Engine) countFailure(ctx context.Context, x *execution) {
+	before := x.w.BlockedUntil
+	w, err := e.d.Store.Workers().RecordFailure(context.WithoutCancel(ctx), x.w.Key, e.d.Now())
+	if err != nil {
+		e.d.Log.WarnContext(ctx, "worker failure not counted", "worker", x.w.Key, "error", err)
+		return
+	}
+	if w.BlockedUntil.After(before) && w.Blocked(e.d.Now()) {
+		e.d.Log.WarnContext(ctx, "worker blocked after repeated failures", "worker", w.Key,
+			"backoff_level", w.BackoffLevel, "blocked_until", w.BlockedUntil.UTC().Format(time.RFC3339))
+	}
+}
+
+// newTraceID returns a random 128-bit id in hex: the execution's id and
+// traceId, by which a rerun finds it [I].
+func newTraceID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}

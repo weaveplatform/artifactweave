@@ -188,7 +188,8 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			Timeout: 45 * time.Second, CallTimeout: 3 * time.Second, MemoryLimit: 128 << 20,
 			CPULimit: 2 * time.Second, MaxCallDepth: 3, PayloadLimit: 256 << 10, SourceLimit: 50000,
 			Hosts: 2, QueueTimeout: 10 * time.Second, HostRecycleAfter: 500,
-			HTTPAllowList: []string{"api.example.com", "hooks.example.com:8443"},
+			HTTPAllowList:  []string{"api.example.com", "hooks.example.com:8443"},
+			HistoryEnabled: true, HistoryMaxAge: 48 * time.Hour, HistoryMaxEntries: 20, HistoryMaxEntrySize: 64 << 10,
 		},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
@@ -280,11 +281,14 @@ var (
 		"workers.cpu_limit": "2s", "workers.max_call_depth": "3", "workers.payload_limit": "1KiB",
 		"workers.source_limit": "900", "workers.hosts": "2", "workers.queue_timeout": "9s",
 		"workers.host_recycle_after": "7", "workers.http_allow_list": " a.example , b.example:8443,",
+		"workers.history_enabled": "true", "workers.history_max_age": "48h", "workers.history_max_entries": "20",
+		"workers.history_max_entry_size": "8MiB",
 	}
 	workerEnvLimits = workersapi.Limits{
 		Timeout: 45 * time.Second, CallTimeout: 4 * time.Second, MemoryLimit: 8 << 20, CPULimit: 2 * time.Second,
 		MaxCallDepth: 3, PayloadLimit: 1 << 10, SourceLimit: 900, Hosts: 2, QueueTimeout: 9 * time.Second,
 		HostRecycleAfter: 7, HTTPAllowList: []string{"a.example", "b.example:8443"},
+		HistoryEnabled: true, HistoryMaxAge: 48 * time.Hour, HistoryMaxEntries: 20, HistoryMaxEntrySize: 8 << 20,
 	}
 )
 

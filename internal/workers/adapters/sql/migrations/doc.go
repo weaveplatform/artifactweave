@@ -49,7 +49,8 @@
 //
 // # Status
 //
-// Implemented P9d: the baseline (issue 994).
+// Implemented P9d: the baseline (issue 994). P17 added 0002 (API-03, #2249)
+// and 0003, the execution record and the back-off (EXE-01, #2253).
 //
 // # Testing
 //
