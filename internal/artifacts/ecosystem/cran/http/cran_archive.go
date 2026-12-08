@@ -40,7 +40,9 @@ func (s CranAPI) MoveCranArchives(
 		return nil, err
 	}
 	moved := 0
-	err = s.Tx(ctx, func(ctx context.Context) error {
+	// A layout migration moves the server's own files: no BEFORE_MOVE
+	// worker guards it [I], and it moves inside this transaction (HOOK-04).
+	err = s.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
 		if err := httpkit.AdminOnly(ctx); err != nil {
 			return err
 		}

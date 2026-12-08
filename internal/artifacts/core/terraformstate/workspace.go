@@ -225,7 +225,12 @@ func (s *Service) CreateWorkspace(
 // *LockedError; the caller's own does not, as Terraform locks the
 // workspace it deletes.
 func (s *Service) DeleteWorkspace(ctx context.Context, c repo.Config, name, by string) error {
-	err := s.store().Tx(ctx, func(ctx context.Context) error {
+	// BEFORE_DELETE runs for the workspace's files before the transaction
+	// that deletes them (baseline rule 13).
+	if err := s.Items.GateDelete(ctx, target(c, tfbe.Folder(name))); err != nil {
+		return err //nolint:wrapcheck // the item service's refusal, answered as it is
+	}
+	err := s.store().Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
 		if err := s.checkCurrent(ctx, c, tfbe.Folder(name), true, accessapi.ActionDelete); err != nil {
 			return err
 		}

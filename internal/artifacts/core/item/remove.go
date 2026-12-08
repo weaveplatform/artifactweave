@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -21,7 +22,9 @@ import (
 // An empty folder goes past the trash can: it holds nothing to restore,
 // and a restore recreates the folders of what it brings back.
 func (s *Service) removeFiles(ctx context.Context, c repo.Config, paths []string, by string) error {
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	// A format's own cleanup (Maven's and NuGet's unique snapshots) is the
+	// server's delete, which no BEFORE_DELETE worker guards (HOOK-04).
+	err := s.Store.Tx(artifactevents.WithServerWrite(ctx), func(ctx context.Context) error {
 		parents := map[string]bool{}
 		for _, p := range paths {
 			p = strings.Trim(p, "/")

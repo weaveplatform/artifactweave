@@ -94,6 +94,9 @@ func (s *Service) before(
 var refusedTexts = map[string]string{
 	artapi.ActionBeforeUpload: "Upload of '%s/%s' was refused by worker '%s'",
 	artapi.ActionBeforeCreate: "Creation of '%s/%s' was refused by worker '%s'",
+	artapi.ActionBeforeCopy:   "Copy of '%s/%s' was refused by worker '%s'",
+	artapi.ActionBeforeMove:   "Move of '%s/%s' was refused by worker '%s'",
+	artapi.ActionBeforeDelete: "Delete of '%s/%s' was refused by worker '%s'",
 }
 
 // gateRefusal is the 403 a refused decision answers with.

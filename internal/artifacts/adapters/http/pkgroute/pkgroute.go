@@ -866,12 +866,27 @@ func (k *Kit) Delete(r *http.Request, path string) error {
 // DeleteTree removes a protocol revision only after checking Delete on every
 // descendant. The item service performs the actual removal in one transaction.
 func (k *Kit) DeleteTree(r *http.Request, path string) error {
+	// BEFORE_DELETE runs before the transaction (baseline rule 13), and
+	// only for a caller who may make the delete, which the transaction
+	// checks again under its guard. Without a worker for the repository
+	// the tree is listed once, in the transaction.
+	if k.o.Items().GatesDelete(r.Context(), RequestFrom(r).Repo.Key) {
+		if err := k.treeDeletable(r, path); err != nil {
+			return err
+		}
+		var err error
+		if r, err = k.GateDeletes(r, path); err != nil {
+			return err
+		}
+	}
 	return k.Tx(r.Context(), func(ctx context.Context) error {
 		return k.deleteTree(r.WithContext(ctx), path)
 	})
 }
 
-func (k *Kit) deleteTree(r *http.Request, path string) error {
+// treeDeletable checks that the caller holds Delete on path and on every
+// item below it.
+func (k *Kit) treeDeletable(r *http.Request, path string) error {
 	ctx := r.Context()
 	c := RequestFrom(r).Repo
 	if c.Class != repo.Local && c.Class != repo.Federated {
@@ -891,9 +906,17 @@ func (k *Kit) deleteTree(r *http.Request, path string) error {
 			}
 		}
 		if next == "" {
-			break
+			return nil
 		}
 		page.After = next
+	}
+}
+
+func (k *Kit) deleteTree(r *http.Request, path string) error {
+	ctx := r.Context()
+	c := RequestFrom(r).Repo
+	if err := k.treeDeletable(r, path); err != nil {
+		return err
 	}
 	p, _ := kernel.FromContext(ctx)
 	// This operation permits a root reached through allowed descendants;

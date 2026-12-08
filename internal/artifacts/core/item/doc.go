@@ -123,7 +123,15 @@
 // metadata transaction. GateCreate and GateUpload serve callers that write
 // in their own transaction, which mark it WithCreatesGated; a gate asked
 // inside a transaction is ErrGateInTransaction. Server writes, bundle
-// writes, federated applies and cache fills ask nothing. P15 RB-04 adds PutBundle and
+// writes, federated applies and cache fills ask nothing. P17 HOOK-04
+// (#2259) adds the copy, move and delete gates (gate_transfer.go): Copy and
+// Move ask BEFORE_COPY or BEFORE_MOVE per planned item, matched on the
+// source, a STOP failing that item's plan and a dry run asking nothing;
+// Delete asks BEFORE_DELETE of its target and each file below before its
+// transaction, the first STOP refusing it all. GatesDelete and GateDelete
+// serve callers that delete in their own transaction, which mark it
+// WithGatesSettled. System deletions (trash, cleanup, cache maintenance, a
+// move's source removal) run as server writes and ask nothing. P15 RB-04 adds PutBundle and
 // DeleteBundle (bundle.go), the writes behind artifacts/api.BundleItems;
 // RB-06 (#2089) adds DeleteBundleFolder for a source version's folder;
 // DIST-03 (#2095) adds HoldBundle and ReleaseBundle.

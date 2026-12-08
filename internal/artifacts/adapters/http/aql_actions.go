@@ -56,13 +56,20 @@ func (s ArtifactoryAPI) aqlAction(
 	case q.DryRun:
 		return kept, nil
 	}
-	for _, h := range kept {
-		t := item.Target{
+	target := func(h aql.Hit) item.Target {
+		return item.Target{
 			Repo: configs[h.Item.RepoKey], Cached: h.Item.Cached, Path: h.Item.FullPath(),
 			CheckCurrent: func(ctx context.Context, path string, folder bool, want accessapi.Actions) error {
 				return s.PublicationCheck(configs[h.Item.RepoKey])(ctx, path, folder, want|accessapi.ActionRead)
 			},
 		}
+	}
+	ctx, err := gateAQLDeletes(ctx, items, kept, target)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range kept {
+		t := target(h)
 		// A folder earlier in the rows takes the items below it with it, so
 		// an item already gone when its turn comes was deleted by this run.
 		if _, err := items.Delete(

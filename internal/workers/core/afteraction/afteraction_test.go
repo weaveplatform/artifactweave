@@ -202,14 +202,15 @@ func (b *bus) Subscribe(topic, consumer string, h events.Handler) error {
 }
 
 // TestUnitAfterActionSubscribe: the consumer subscribes to artifact.cached
-// and artifact.deployed, and a refusal is returned.
+// artifact.copied, artifact.deleted, artifact.deployed and artifact.moved,
+// and a refusal is returned.
 func TestUnitAfterActionSubscribe(t *testing.T) {
 	f := newFixture(t)
 	b := &bus{}
 	if err := f.svc.Subscribe(b); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(b.topics, ","); got != "artifact.cached,artifact.deployed" {
+	if got := strings.Join(b.topics, ","); got != "artifact.cached,artifact.copied,artifact.deleted,artifact.deployed,artifact.moved" {
 		t.Fatalf("topics = %s", got)
 	}
 	if err := f.svc.Subscribe(&bus{err: errBroken}); !errors.Is(err, errBroken) {

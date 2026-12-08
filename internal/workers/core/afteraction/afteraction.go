@@ -48,6 +48,12 @@ type Repositories interface {
 	Get(ctx context.Context, key string) (repo.Config, error)
 }
 
+// Properties reads a stored item's properties (artifacts/api.PropertyReader):
+// kernel.ErrNotFound when it is gone.
+type Properties interface {
+	Properties(ctx context.Context, repoKey, path string) (map[string][]string, error)
+}
+
 // Engine is the execution engine (execute.Engine): the cheap pre-check of
 // which enabled workers want an artifact, and the run.
 type Engine interface {
@@ -82,7 +88,10 @@ type Service struct {
 	Store        port.Store
 	Queue        Queue
 	Repositories Repositories
-	Engine       Engine
+	// Properties reads a landed item's properties when an AFTER_COPY or
+	// AFTER_MOVE worker runs; nil sends none.
+	Properties Properties
+	Engine     Engine
 	// BaseURL is base_url, from which servletContextUrl is built.
 	BaseURL string
 	// Now stamps Dispatch's items; time.Now when nil.
@@ -141,7 +150,7 @@ func (s *Service) consume(ctx context.Context, d events.Delivery) error {
 		return nil
 	}
 	class, ok, err := s.class(ctx, subj.repoKey)
-	if err != nil || !ok {
+	if err != nil || !ok && !t.outlivesRepository {
 		return err
 	}
 	return s.enqueue(ctx, t.action, d.Key, subj.repoKey, class, subj.path, Item{
@@ -253,7 +262,11 @@ func (s *Service) Run(ctx context.Context, item work.WorkItem) error {
 		if !ok {
 			return fmt.Errorf("after-action item %s: unknown topic %q: %w", item.Key, it.Topic, work.ErrPermanent)
 		}
-		if data, err = t.request(it, s.BaseURL); err != nil {
+		data, err = t.request(ctx, s, it)
+		if errors.Is(err, errTransient) {
+			return fmt.Errorf("after-action item %s: %w", item.Key, err)
+		}
+		if err != nil {
 			return fmt.Errorf("after-action item %s: %w: %w", item.Key, err, work.ErrPermanent)
 		}
 	}

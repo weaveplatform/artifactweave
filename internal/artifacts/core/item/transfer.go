@@ -246,6 +246,7 @@ func (s *Service) planItems(
 	tr *translation,
 ) ([]step, error) {
 	hooks, env := s.format(t.To.Repo.PackageType), s.env()
+	gate := s.transferGate(ctx, t)
 	var steps []step
 	var skipped []string
 	for _, src := range sources {
@@ -274,6 +275,13 @@ func (s *Service) planItems(
 		if problem == "" && tr != nil {
 			problem = tr.claim(st.dst, full)
 		}
+		var warned string
+		if problem == "" && gate != nil {
+			var err error
+			if problem, warned, err = gate.check(ctx, st); err != nil {
+				return nil, err
+			}
+		}
 		if problem != "" {
 			res.Failed++
 			res.Messages = append(res.Messages, Message{LevelError, problem})
@@ -289,6 +297,9 @@ func (s *Service) planItems(
 		// another reason has its error instead.
 		if warning != "" {
 			res.Messages = append(res.Messages, Message{LevelWarning, warning})
+		}
+		if warned != "" {
+			res.Messages = append(res.Messages, Message{LevelWarning, warned})
 		}
 		steps = append(steps, st)
 	}
@@ -850,7 +861,10 @@ func (s *Service) moveFile(
 	case !errors.Is(err, kernel.ErrNotFound):
 		return "", fmt.Errorf("item: get %s: %w", to, err)
 	}
-	res, err := s.Transfer(ctx, Transfer{
+	// A format moves its own files (npm's work, a Terraform state's
+	// history): the server's move, which no BEFORE_MOVE worker guards, and
+	// often inside the format's transaction (HOOK-04).
+	res, err := s.Transfer(artifactevents.WithServerWrite(ctx), Transfer{
 		From: Target{Repo: c, Path: from}, To: Target{Repo: c, Path: to}, Move: true, By: by,
 	})
 	if err != nil {
