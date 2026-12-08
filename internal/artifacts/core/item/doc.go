@@ -131,7 +131,12 @@
 // transaction, the first STOP refusing it all. GatesDelete and GateDelete
 // serve callers that delete in their own transaction, which mark it
 // WithGatesSettled. System deletions (trash, cleanup, cache maintenance, a
-// move's source removal) run as server writes and ask nothing. P15 RB-04 adds PutBundle and
+// move's source removal) run as server writes and ask nothing. P17 HOOK-05
+// (#2260) adds the property gates (gate_property.go): GatesAnnotate and
+// GateAnnotate ask BEFORE_PROPERTY_CREATE per key set and
+// BEFORE_PROPERTY_DELETE per key removed that the item holds, for the
+// property APIs to call before their transaction; Annotate itself asks
+// nothing, so a property change inside another action is not gated. P15 RB-04 adds PutBundle and
 // DeleteBundle (bundle.go), the writes behind artifacts/api.BundleItems;
 // RB-06 (#2089) adds DeleteBundleFolder for a source version's folder;
 // DIST-03 (#2095) adds HoldBundle and ReleaseBundle.
@@ -158,7 +163,9 @@
 //   - gate_test.go: the write gates with a fake gate, each create method
 //     proceeding, refused and warned, modifiedRepoPath, the exemptions, no
 //     allocation for an unwanted write, the transaction guard and the
-//     payloads; archive_restore_test.go adds a refused restore unit.
+//     payloads; archive_restore_test.go adds a refused restore unit;
+//     gate_property_test.go the property gates, per key, refused, warned
+//     and exempt.
 //   - snapshot_parity_test.go (package item_test): the item service's
 //     non-unique snapshot rule matches the Maven slice's.
 package item

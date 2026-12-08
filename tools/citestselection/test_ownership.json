@@ -229,6 +229,7 @@
       "workers_copy_move_delete_test.go",
       "workers_engine_test.go",
       "workers_execution_test.go",
+      "workers_properties_test.go",
       "workers_schedule_test.go",
       "workers_test.go",
       "xz_test.go"
@@ -242,6 +243,7 @@
       "fixture_test.go",
       "idempotency_test.go",
       "items_test.go",
+      "property_gate_test.go",
       "publication_test.go",
       "repositories_test.go",
       "searches_upstream_routes_test.go",

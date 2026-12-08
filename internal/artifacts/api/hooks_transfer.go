@@ -80,9 +80,11 @@ func (p DeletePayload) GateClass() repo.Class { return p.Class }
 
 // PropertyReader reads an item's properties for another module, without a
 // caller's permission: the workers module reads a landed item's properties
-// when an AFTER_COPY or AFTER_MOVE worker runs (HOOK-04), as the workers it
-// runs were saved by an administrator. kernel.ErrNotFound when no item is
-// at path in repoKey.
+// when an AFTER_COPY or AFTER_MOVE worker runs (HOOK-04), and an item's
+// current values of a key when an AFTER_PROPERTY_CREATE worker runs
+// (HOOK-05), as the workers it runs were saved by an administrator. cached
+// reads a remote repository's cache. kernel.ErrNotFound when no item is at
+// path in repoKey.
 type PropertyReader interface {
-	Properties(ctx context.Context, repoKey, path string) (map[string][]string, error)
+	Properties(ctx context.Context, repoKey string, cached bool, path string) (map[string][]string, error)
 }

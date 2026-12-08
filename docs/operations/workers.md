@@ -317,6 +317,37 @@ once they have been
   repository's removal. They run after the operation has committed, from the work queue,
   and never for an operation that failed.
 
+## Property hooks
+
+Enabled `BEFORE_PROPERTY_CREATE` and `BEFORE_PROPERTY_DELETE` workers decide whether a
+property is set or removed, and `AFTER_PROPERTY_CREATE` and `AFTER_PROPERTY_DELETE`
+workers run once it has been
+([#2260](https://github.com/weaveplatform/artifactweave/issues/2260)). All four need a
+repository filter: a worker saved without `artifactFilterCriteria` is refused with 400.
+
+- **When they run.** `BEFORE_PROPERTY_CREATE` runs once per item for each key set, new or
+  replaced, and `BEFORE_PROPERTY_DELETE` once per item for each key removed that the item
+  has; removing a key an item does not have runs nothing. A recursive edit of a folder
+  asks about the folder and every item below it, before anything changes. This covers
+  `PUT` and `DELETE /api/storage/{repo}/{path}?properties=`, `jf rt sp` and `jf rt delp`,
+  `PATCH /api/metadata/{repo}/{path}` (a patch of `stats` alone runs nothing) and AQL
+  `properties.update`.
+- **Answers.** `BEFORE_PROPERTY_CREATE_STOP` or `BEFORE_PROPERTY_DELETE_STOP` (or `2`)
+  refuses the whole request with 403 and the worker's message, and no property changes,
+  on any item. `jf rt sp` and `jf rt delp` send one request per file they find, so a
+  refused file keeps its properties while the others change. `…_WARN` (or `3`) changes
+  the property with the `X-JFrog-Worker-Warning` header.
+- **Not hooked.** Properties that come with another operation: a deploy's matrix
+  parameters (`BEFORE_UPLOAD` sees them), the properties a copy or move carries,
+  restores, the annotations package clients make (npm dist-tags, Cargo yanks), build and
+  Docker promotions, remote metadata synchronisation, federation and server writes.
+- **Payloads.** `name` is the key; a create's `values` are the values being set.
+- **After-actions.** `AFTER_PROPERTY_CREATE` and `AFTER_PROPERTY_DELETE` run once per key
+  changed, whichever operation changed it, matrix parameters and copies included, after
+  the change has committed and never for one that failed. `AFTER_PROPERTY_CREATE`'s
+  `values` are the key's values when the worker runs, which is after the change: a key
+  removed since, or an item deleted since, runs with `values: []`.
+
 ## Authoring workers
 
 ### The worker function

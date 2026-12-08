@@ -23,7 +23,7 @@ type properties struct {
 	err    error
 }
 
-func (p properties) Properties(_ context.Context, repoKey, path string) (map[string][]string, error) {
+func (p properties) Properties(_ context.Context, repoKey string, _ bool, path string) (map[string][]string, error) {
 	if p.err != nil {
 		return nil, p.err
 	}

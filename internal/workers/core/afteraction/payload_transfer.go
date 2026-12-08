@@ -136,7 +136,7 @@ func afterTransferRequest(ctx context.Context, s *Service, it Item) (json.RawMes
 		UserContext:    UserContext{ID: principal(e.Actor), Realm: "internal"},
 	}
 	if s.Properties != nil {
-		props, err := s.Properties.Properties(ctx, e.Item.Repository.Key, e.Item.Path)
+		props, err := s.Properties.Properties(ctx, e.Item.Repository.Key, e.Item.Cached, e.Item.Path)
 		switch {
 		case errors.Is(err, kernel.ErrNotFound):
 		case err != nil:

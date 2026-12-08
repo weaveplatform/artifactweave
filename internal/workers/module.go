@@ -78,7 +78,8 @@ type Deps struct {
 	// worker's filter matches.
 	Repositories artifactsapi.Repositories
 	// Properties reads a landed item's properties for an AFTER_COPY or
-	// AFTER_MOVE worker's input; without it the input carries none.
+	// AFTER_MOVE worker's input, and an item's values of a key for an
+	// AFTER_PROPERTY_CREATE worker's; without it the inputs carry none.
 	Properties artifactsapi.PropertyReader
 	Log        *slog.Logger
 }
