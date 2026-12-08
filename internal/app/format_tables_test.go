@@ -51,6 +51,7 @@ var statusParts = []statusPart{
 	pfedStatusPart,
 	accessFedStatusPart,
 	workersStatusPart,
+	workersCodeSamplesStatusPart,
 	workersGateStatusPart,
 	tokenGateStatusPart,
 }
@@ -82,6 +83,7 @@ var matrixParts = []matrixPart{
 	pfedMatrixPart,
 	accessFedMatrixPart,
 	workersMatrixPart,
+	workersCodeSamplesMatrixPart,
 }
 
 // partRoutes is the routes each status part lists under pick.

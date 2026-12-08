@@ -1715,7 +1715,7 @@ type ClientInterface interface {
 
 	// ListWorkerCodeSamples List code samples
 	//
-	// Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.
+	// Lists the sample workers available for the caller's actions, with the state of the sample cache. No samples source is configured, so the answer is always the documented one for that case, dataStatus `unavailable` with an empty repoUrl and no samples. Platform administrators, or project administrators with projectKey.
 	//
 	// Corresponds with GET /api/v1/code-samples (the `ListWorkerCodeSamples` operationId).
 	ListWorkerCodeSamples(ctx context.Context, params *ListWorkerCodeSamplesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2147,7 +2147,7 @@ func (c *Client) RemoveChainMember(ctx context.Context, chainKey string, workerK
 
 // ListWorkerCodeSamples List code samples
 //
-// Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.
+// Lists the sample workers available for the caller's actions, with the state of the sample cache. No samples source is configured, so the answer is always the documented one for that case, dataStatus `unavailable` with an empty repoUrl and no samples. Platform administrators, or project administrators with projectKey.
 //
 // Corresponds with GET /api/v1/code-samples (the `ListWorkerCodeSamples` operationId).
 func (c *Client) ListWorkerCodeSamples(ctx context.Context, params *ListWorkerCodeSamplesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4311,7 +4311,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListWorkerCodeSamplesWithResponse List code samples
 	//
-	// Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.
+	// Lists the sample workers available for the caller's actions, with the state of the sample cache. No samples source is configured, so the answer is always the documented one for that case, dataStatus `unavailable` with an empty repoUrl and no samples. Platform administrators, or project administrators with projectKey.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7119,7 +7119,7 @@ func (c *ClientWithResponses) RemoveChainMemberWithResponse(ctx context.Context,
 
 // ListWorkerCodeSamplesWithResponse List code samples
 //
-// Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.
+// Lists the sample workers available for the caller's actions, with the state of the sample cache. No samples source is configured, so the answer is always the documented one for that case, dataStatus `unavailable` with an empty repoUrl and no samples. Platform administrators, or project administrators with projectKey.
 //
 // Returns a wrapper object for the known response body format(s).
 //
