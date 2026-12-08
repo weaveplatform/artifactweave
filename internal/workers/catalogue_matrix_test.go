@@ -118,8 +118,13 @@ func TestUnitEveryActionHasAProducer(t *testing.T) {
 			continue
 		}
 		text := string(feature)
-		if !strings.Contains(text, "Scenario: "+s.Scenario+"\n") &&
-			!strings.Contains(text, "Scenario Outline: "+s.Scenario+"\n") {
+		// Line by line, trimmed: a Windows checkout ends lines with \r\n.
+		found := false
+		for line := range strings.Lines(text) {
+			line = strings.TrimSpace(line)
+			found = found || line == "Scenario: "+s.Scenario || line == "Scenario Outline: "+s.Scenario
+		}
+		if !found {
 			t.Errorf("%s: %s has no scenario %q", s.Ticket, s.Feature, s.Scenario)
 		}
 		if !strings.Contains(text, "@workers") {
