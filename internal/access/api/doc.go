@@ -192,8 +192,10 @@
 // DeciderFrom. Added by #1432: FoldUsername and SameUsername, the user name
 // rule that access/core/model applies. Added by #1408: RepoSet,
 // RepoVisibility and Decider.VisibleRepos. P11 events.go publishes the typed
-// user.locked transition with public identity and sanitized actor facts. The
-// target layout's hooks.go token gate remains P17. P12 LDAP-01 adds
+// user.locked transition with public identity and sanitized actor facts.
+// P17 HOOK-08 (#2263) adds token_gate.go, the target layout's token gate:
+// TokenGate with its requests, decisions and TokenRefusal, and
+// WithoutTokenGate for the tokens the platform makes for itself. P12 LDAP-01 adds
 // LDAPSettings and its values; CFG-04 SecurityPolicies and its values.
 // P14 AFED-01 (#2003) adds identity_federation.go: IdentityFeed,
 // IdentityApplier, IdentityChange and the Federated* payload types the

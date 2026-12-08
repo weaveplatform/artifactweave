@@ -99,6 +99,7 @@ type Module struct {
 	engine     *execute.Engine
 	activation *execute.Activation
 	gate       *gate.Gate
+	tokenGate  *gate.TokenGate
 	schedules  *wschedule.Scheduler
 	after      *afteraction.Service
 }
@@ -143,6 +144,9 @@ func New(d Deps) (*Module, error) {
 		}
 		if d.Work != nil {
 			m.after.Queue = d.Work
+			m.tokenGate = m.gate.Tokens(d.Work)
+		} else {
+			m.tokenGate = m.gate.Tokens(nil)
 		}
 	}
 	return m, nil
@@ -160,6 +164,16 @@ func (m *Module) Gates() artifactsapi.Gate {
 		return nil
 	}
 	return m.gate
+}
+
+// TokenGate returns the token gate (HOOK-08) that internal/app registers
+// with the access module; nil without a Sandbox, which leaves every token
+// operation proceeding.
+func (m *Module) TokenGate() accessapi.TokenGate {
+	if m.tokenGate == nil {
+		return nil
+	}
+	return m.tokenGate
 }
 
 // Activate starts the sandbox's helpers when an enabled worker exists, and

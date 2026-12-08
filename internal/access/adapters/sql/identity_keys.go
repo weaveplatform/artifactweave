@@ -44,7 +44,7 @@ type tokens struct{ s *Store }
 
 const tokenCols = "id, subject, access_digest, refresh_digest, reference_digest, scope, audience, " +
 	"description, project_key, issued_at, expires_at, refreshable, revocable, last_used_at, " +
-	"purpose, secret, identity, project_incarnations, origin"
+	"purpose, secret, identity, project_incarnations, origin, expiry_notified_at"
 
 // tokenKey is the keyset of the token list; issued_at is never NULL (0 for
 // an unset time) so both engines sort and compare it the same way.
@@ -75,6 +75,7 @@ func (ts tokens) scan(row interface{ Scan(...any) error }) (model.Token, error) 
 		scope            string
 		issued           int64
 		expires, used    sql.NullInt64
+		notified         sql.NullInt64
 		access, ref, rfr []byte
 		secret           []byte
 		projects         sql.NullString
@@ -99,6 +100,7 @@ func (ts tokens) scan(row interface{ Scan(...any) error }) (model.Token, error) 
 		&t.Identity,
 		&projects,
 		&t.Origin,
+		&notified,
 	); err != nil {
 		return t, err //nolint:wrapcheck // wrapped by the caller
 	}
@@ -122,6 +124,7 @@ func (ts tokens) scan(row interface{ Scan(...any) error }) (model.Token, error) 
 		t.IssuedAt = time.UnixMicro(issued).UTC()
 	}
 	t.ExpiresAt, t.LastUsed = dialect.FromMicros(expires), dialect.FromMicros(used)
+	t.ExpiryNotified = dialect.FromMicros(notified)
 	if scope != "" {
 		sc, err := kernel.ParseScope(scope)
 		if err != nil {
@@ -179,6 +182,7 @@ func (ts tokens) create(ctx context.Context, t model.Token, projects any, secret
 		string(t.Identity),
 		projects,
 		t.Origin,
+		dialect.Micros(t.ExpiryNotified),
 	)
 	if err != nil || t.Purpose != "" {
 		// A purposed token is this instance's stand-in for a credential
@@ -310,6 +314,30 @@ func (ts tokens) DeleteExpired(ctx context.Context, before time.Time) (int64, er
 		return nil
 	})
 	return removed, err
+}
+
+func (ts tokens) ExpiringUnnotified(ctx context.Context, after, until time.Time, limit int) ([]model.Token, error) {
+	var out []model.Token
+	err := ts.s.Rows(ctx, "list tokens about to expire",
+		"SELECT "+tokenCols+" FROM tokens WHERE origin = '' AND expiry_notified_at IS NULL"+
+			" AND expires_at > ? AND expires_at <= ? ORDER BY expires_at, id LIMIT ?",
+		[]any{after.UnixMicro(), until.UnixMicro(), limit},
+		func(r *sql.Rows) error {
+			t, err := ts.scan(r)
+			out = append(out, t)
+			return err
+		})
+	return out, err
+}
+
+// MarkExpiryNotified is one conditional update: under PostgreSQL a second
+// sweep's update waits for the first's row lock and then finds the column
+// set, so it marks nothing and announces nothing.
+func (ts tokens) MarkExpiryNotified(ctx context.Context, id string, at time.Time) (bool, error) {
+	n, err := ts.s.Exec(ctx, fmt.Sprintf("mark token %q expiry notified", id),
+		"UPDATE tokens SET expiry_notified_at = ? WHERE id = ? AND expiry_notified_at IS NULL",
+		at.UnixMicro(), id)
+	return n == 1, err
 }
 
 // --- Keys ------------------------------------------------------------------

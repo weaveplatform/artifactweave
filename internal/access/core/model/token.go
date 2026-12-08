@@ -80,6 +80,10 @@ type Token struct {
 	// imported token key verifies resolves only to a record of that peer's
 	// origin, so a peer key never vouches for a token issued here.
 	Origin string `json:"-"`
+	// ExpiryNotified is when the expiry sweep announced the token's coming
+	// expiry to the BEFORE_TOKEN_EXPIRY workers (HOOK-08); zero until then.
+	// It is this instance's bookkeeping, so it never travels to a peer.
+	ExpiryNotified time.Time `json:"-"`
 }
 
 // Expired reports whether the token has expired at now.

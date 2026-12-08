@@ -304,17 +304,9 @@ func OpenRuntime(
 		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	scheduler := &schedule.Service{Store: st, Now: opts.ScheduleClock}
-	scheduleHandlers := mods.retention.ScheduleHandlers()
-	for _, owner := range []map[string]schedule.Handler{
-		mods.federation.ScheduleHandlers(), art.ScheduleHandlers(), mods.releases.ScheduleHandlers(),
-		mods.workers.ScheduleHandlers(),
-	} {
-		for kind, handler := range owner {
-			if _, exists := scheduleHandlers[kind]; exists {
-				return nil, errors.Join(fmt.Errorf("duplicate application schedule handler: %w", kernel.ErrStore), mods.closeSandbox(ctx), st.Close())
-			}
-			scheduleHandlers[kind] = handler
-		}
+	scheduleHandlers, err := applicationSchedules(ctx, st, &mods, opts.ScheduleClock)
+	if err != nil {
+		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
 	if err := scheduler.Register(queue, scheduleHandlers); err != nil {
 		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
@@ -504,4 +496,33 @@ func registerWork(queue *work.Queue, register ...func(*work.Queue) error) error 
 		}
 	}
 	return nil
+}
+
+// applicationSchedules ensures the system schedules the modules own and
+// collects every module's schedule handlers, refusing a kind two of them
+// claim. The token expiry sweep's hourly schedule (HOOK-08) exists from
+// the first start, on the scheduler's clock (now; nil is time.Now).
+func applicationSchedules(
+	ctx context.Context, st *appsql.Store, mods *modules, now func() time.Time,
+) (map[string]schedule.Handler, error) {
+	at := time.Now()
+	if now != nil {
+		at = now()
+	}
+	if err := mods.access.EnsureSchedules(ctx, st, at); err != nil {
+		return nil, err //nolint:wrapcheck // the module's own context
+	}
+	handlers := mods.retention.ScheduleHandlers()
+	for _, owner := range []map[string]schedule.Handler{
+		mods.federation.ScheduleHandlers(), mods.artifacts.ScheduleHandlers(), mods.releases.ScheduleHandlers(),
+		mods.workers.ScheduleHandlers(), mods.access.ScheduleHandlers(),
+	} {
+		for kind, handler := range owner {
+			if _, exists := handlers[kind]; exists {
+				return nil, fmt.Errorf("duplicate application schedule handler: %w", kernel.ErrStore)
+			}
+			handlers[kind] = handler
+		}
+	}
+	return handlers, nil
 }

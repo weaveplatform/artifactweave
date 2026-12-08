@@ -119,6 +119,9 @@
 // (/artifactory/api/security/keys/trusted: list, create with the key in
 // public_key or the provider's key, and delete by kid) through
 // access/core/trusted.
+// P17 HOOK-08 (#2263): token creation runs its transaction through
+// token.Service.GateCreates, and a token worker's refusal of a creation,
+// refresh, OIDC exchange or revocation answers 403 with its message.
 //
 // # Testing
 //

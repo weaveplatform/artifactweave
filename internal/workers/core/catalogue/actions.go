@@ -241,7 +241,8 @@ var statusFamilies = map[string]string{
 func (e entry) action() Action {
 	a := Action{
 		Name: e.name, Application: e.app, Description: e.description,
-		Async:           strings.HasPrefix(e.name, "AFTER_") || e.name == "SCHEDULED_EVENT",
+		Async: strings.HasPrefix(e.name, "AFTER_") || e.name == "SCHEDULED_EVENT" ||
+			e.name == "BEFORE_TOKEN_EXPIRY",
 		SupportProjects: e.app == Artifactory || e.app == Worker,
 		RequestType:     pascal(e.name) + "Request",
 		StatusFamily:    statusFamilies[e.name],
@@ -258,6 +259,11 @@ func (e entry) action() Action {
 		a.FilterType, a.MandatoryFilter = FilterRepo, mandatoryRepoFilter[e.name]
 	}
 	switch {
+	case e.name == "BEFORE_TOKEN_EXPIRY":
+		// A message only, the result research 17 records; the sample's
+		// CREATE_TOKEN_PROCEED is the documentation slip it notes, and the
+		// sweep that runs it has nothing a status could refuse (HOOK-08).
+		a.Result = ResultMessage
 	case strings.HasPrefix(e.name, "BEFORE_") || strings.HasPrefix(e.name, "ALT_"):
 		a.Result = ResultStatus
 	case e.name == "GENERIC_EVENT":
@@ -488,8 +494,9 @@ var table = []entry{
 		fields: fields(repoPath, field{name: "downloadCount", ts: "number", doc: "Downloads to replicate.", sample: 17}),
 	},
 	{
-		name: "BEFORE_TOKEN_EXPIRY", app: Access, description: "Runs before an access token expires.",
-		fields: fields(token),
+		name: "BEFORE_TOKEN_EXPIRY", app: Access,
+		description: "Runs once for each access token that expires within a day, in batches, and returns a message.",
+		fields:      fields(field{name: "tokens", ts: "Token[]", doc: "The tokens about to expire."}, userContext),
 	},
 	{
 		name: "BEFORE_UPLOAD", app: Artifactory,

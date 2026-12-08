@@ -32,6 +32,8 @@ implemented the first hook point, `BEFORE_DOWNLOAD` and `BEFORE_DOWNLOAD_REQUEST
 download gates that Hook points describe (`internal/workers/core/gate`).
 HOOK-03 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258)) implemented
 `BEFORE_UPLOAD`, its alias `BEFORE_UPLOAD_REQUEST` and `BEFORE_CREATE` as the write gates.
+HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263)) implemented
+`BEFORE_CREATE_TOKEN`, `BEFORE_REVOKE_TOKEN` and `BEFORE_TOKEN_EXPIRY` as the token gates.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -201,8 +203,9 @@ row in one transaction, so concurrent failures on several instances are all coun
 
 **Results.** A before-action's `status` is accepted as its number (1 proceed, 2 stop,
 3 warn, as JFrog's samples return them), as the action's family name
-(`DOWNLOAD_PROCEED`, `UPLOAD_STOP` and so on, `CREATE_TOKEN_*` too for
-`BEFORE_TOKEN_EXPIRY`) or as the bare `PROCEED`, `STOP` or `WARN` **[I]**. Anything else
+(`DOWNLOAD_PROCEED`, `UPLOAD_STOP`, `CREATE_TOKEN_WARN`, `REVOKE_TOKEN_STOP` and so on)
+or as the bare `PROCEED`, `STOP` or `WARN` **[I]**; `BEFORE_TOKEN_EXPIRY` is not a
+decision and returns only a message, as an after-action does **[I]**. Anything else
 is `WORKER_SCRIPT_ERROR` "invalid status for <action>". The extras an action defines
 (`modifiedRepoPath`, `requestHeaders`, `executionStatus`) are kept for that action
 alone. A successful run's staged `state` replaces the saved state in one transaction,
@@ -357,6 +360,38 @@ layout migration are not asked either **[I]**. A refusal without a message reads
 `targetRepoPath`, `properties` and `userContext` for a copy or move; `metadata` (a delete's,
 with `skipTrashcan` true when the repository keeps no trash), `userContext` and `itemInfo`
 for a delete.
+
+**Token gates.** Since HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263))
+the access module asks a token gate, the `TokenGate` contract in `internal/access/api`
+(`token_gate.go`), which the workers module implements (`internal/workers/core/gate`,
+`token.go`) over the same index and `internal/app` registers, so access never imports
+workers. With no enabled worker of the action, `Wants` is a map lookup and a token costs
+no store query. The combination, failure and warning rules are the download gate's; a
+refusal is 403 with the worker's message in the envelope of the API called, an empty one
+reading `Token creation was refused by worker '<key>'` or `Token revocation …` **[I]**.
+`BEFORE_CREATE_TOKEN` runs once the request is validated and authorised and before the
+token is signed or stored, for every token a user or client asks for: the Access and
+legacy token APIs, a refresh (a new token) **[I]**, an OIDC exchange, Distribution's
+token route, and the npm and Conan logins **[I]**. Its payload is the catalogue's
+`tokenSpec` and `userContext`, the latter naming the token's own user when the request is
+unauthenticated (a login) **[I]**. Whatever else the worker returns, the token issued is
+the one asked for **[I]**. The tokens the platform makes for itself ask nothing **[I]**: a
+worker's `platformToken`, the encrypted password, service and peer tokens, the registry's
+bearer tokens (nothing is stored) and a browser login's session token. Token issue runs
+inside transactions, so a caller that issues in its own wraps it in `GateCreates`: the
+first pass stops before any write and rolls back, the gate decides outside it, and the
+transaction runs again with that decision, asking again only if a later pass would issue a
+broader token (at most three passes) **[I]**; a gate asked inside a transaction is an
+error. `BEFORE_REVOKE_TOKEN` runs before a user's revocation by id, by value, through the
+legacy, Distribution and npm logout routes, with the token as a `generic` `token`
+**[I]**; a refresh's revocation of the token it replaces, expiry clean-up and a user's
+deletion ask nothing **[I]**. `BEFORE_TOKEN_EXPIRY` runs from the access module's
+`access:token-expiry` schedule, hourly (`0 0 * * * ?`) **[I]**: each sweep takes up to 100
+unannounced tokens that expire within the next day, issued here (not a peer's), marks them
+announced and, in the same transaction, stages one `workers.run-after` item per worker and
+batch with the system `userContext`; the runs happen after commit, so no worker runs inside
+the sweep's transaction and a rollback stages and marks nothing **[I]**. Each token is
+announced once **[I]**.
 
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`

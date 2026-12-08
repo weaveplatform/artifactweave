@@ -52,6 +52,7 @@ var statusParts = []statusPart{
 	accessFedStatusPart,
 	workersStatusPart,
 	workersGateStatusPart,
+	tokenGateStatusPart,
 }
 
 // matrixPart is a format's share of the route × principal matrix.

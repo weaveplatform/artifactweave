@@ -100,6 +100,8 @@
 // (port.IdentityChanged); deleting an entity drops its origin. P15 KEY-02
 // (#2085) adds the bundle_signing_keys table (migration 0009) and its
 // store (identity_bundle_keys.go), and drops signing_keys.is_default.
+// P17 HOOK-08 (#2263) adds tokens.expiry_notified_at (migration 0010),
+// with ExpiringUnnotified and MarkExpiryNotified.
 //
 // # Testing
 //

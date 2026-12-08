@@ -113,5 +113,6 @@
 // (RB-05), key propagation (KEY-04, #2096) and distribution with its
 // trackers (DIST-05, #2099), remote delete from the edges (DIST-06,
 // #2100), and export and import (RB-07, #2098) in export.go. The
-// lifecycle API is P24's.
+// lifecycle API is P24's. A token worker's refusal of the token routes
+// answers 403 with its message (HOOK-08, #2263).
 package releaseshttp
