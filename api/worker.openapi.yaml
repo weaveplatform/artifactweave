@@ -345,7 +345,7 @@ paths:
       x-cost: ordinary
   /api/v1/code-samples:
     get:
-      description: Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.
+      description: Lists the sample workers available for the caller's actions, with the state of the sample cache. No samples source is configured, so the answer is always the documented one for that case, dataStatus `unavailable` with an empty repoUrl and no samples. Platform administrators, or project administrators with projectKey.
       operationId: listWorkerCodeSamples
       parameters:
         - description: Optional query parameter. Project whose actions the samples are listed for. Required for project administrators.
@@ -372,7 +372,6 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/listworkercodesamples.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: complete
