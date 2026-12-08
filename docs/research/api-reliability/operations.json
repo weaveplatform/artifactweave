@@ -14143,20 +14143,28 @@
     "route": "GET /worker/api/v1/code-samples",
     "spec": "worker.openapi.yaml",
     "operation_id": "listWorkerCodeSamples",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Lists the sample workers available for the caller's actions, with the state of the sample cache. No samples source is configured, so the answer is always the documented one for that case, dataStatus `unavailable` with an empty repoUrl and no samples. Platform administrators, or project administrators with projectKey.",
+    "handler": "internal/workers/adapters/http/samples.go: WorkersAPI.ListWorkerCodeSamples",
+    "direct_calls": [
+      "s.served"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.data[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: always the empty list of a server with no samples source, built in memory; no store is read; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

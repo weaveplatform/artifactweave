@@ -36,6 +36,22 @@ name, and is bound to `AFTER_CREATE`, `BEFORE_UPLOAD`, `BEFORE_REMOTE_INFO`
 or `AFTER_WORKLOAD_STATE_CHANGE`. Nothing raises `AFTER_WORKLOAD_STATE_CHANGE`
 until P27 or `BEFORE_STATISTICS_REPLICATION` until P37.
 
+### Code samples
+
+`GET /worker/api/v1/code-samples` answers platform administrators, and with
+`projectKey` that project's administrators
+([#2318](https://github.com/weaveplatform/artifactweave/issues/2318)). There
+is no samples marketplace to fetch from, so the answer is always the one
+JFrog documents for a server without one:
+
+```json
+{"data":[],"dataStatus":"unavailable","repoUrl":""}
+```
+
+Anonymous callers get 401 and anyone else, a project administrator without
+`projectKey` included, 403. The per-action sample code is in
+`v2/actions` above.
+
 ## Saving, listing and deleting workers
 
 These operations answer now ([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)).
