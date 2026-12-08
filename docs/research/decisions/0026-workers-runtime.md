@@ -32,6 +32,12 @@ implemented the first hook point, `BEFORE_DOWNLOAD` and `BEFORE_DOWNLOAD_REQUEST
 download gates that Hook points describe (`internal/workers/core/gate`).
 HOOK-03 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258)) implemented
 `BEFORE_UPLOAD`, its alias `BEFORE_UPLOAD_REQUEST` and `BEFORE_CREATE` as the write gates.
+HOOK-05 ([#2260](https://github.com/weaveplatform/artifactweave/issues/2260)) implemented
+`BEFORE_PROPERTY_CREATE` and `BEFORE_PROPERTY_DELETE` as the property gates, and
+`AFTER_PROPERTY_CREATE` and `AFTER_PROPERTY_DELETE` from the committed property events.
+HOOK-06 ([#2261](https://github.com/weaveplatform/artifactweave/issues/2261)) implemented
+`BEFORE_REPO_CREATE`, `BEFORE_REPO_UPDATE` and `BEFORE_REPO_DELETE` as the repository
+gates, and the `AFTER_REPO_*` actions from the committed repository events.
 HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263)) implemented
 `BEFORE_CREATE_TOKEN`, `BEFORE_REVOKE_TOKEN` and `BEFORE_TOKEN_EXPIRY` as the token gates.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
@@ -361,6 +367,34 @@ layout migration are not asked either **[I]**. A refusal without a message reads
 with `skipTrashcan` true when the repository keeps no trash), `userContext` and `itemInfo`
 for a delete.
 
+**Property gates.** Since HOOK-05 ([#2260](https://github.com/weaveplatform/artifactweave/issues/2260))
+the property APIs ask the same gate, through the item service (`gate_property.go`), with
+the same combination, failure and warning rules. The unit is an item and a key **[I]**:
+`BEFORE_PROPERTY_CREATE` runs once for each key an edit sets, new or replaced, and
+`BEFORE_PROPERTY_DELETE` once for each key it removes that the item holds; removing a key
+the item lacks removes nothing and runs no worker, as it answers 204 **[I]**. Both run
+before the edit's transaction for the target and, for a recursive edit of a folder, each
+item below it, listed with the paging the transaction uses. An edit is one transaction,
+so it is all or nothing: the first `STOP` refuses the whole request with 403 and nothing
+changes **[I]**. An item added below the folder between that listing and the transaction
+is changed without being asked **[I]**; its creation was gated. The producers are
+`PUT` and `DELETE /api/storage/{repo}/{path}?properties=` (`jf rt sp` and `jf rt delp`,
+which send one request per file they find, so each file is refused or changed on its
+own), `PATCH /api/metadata/{repo}/{path}` (a key with values creates, `null` deletes, and
+a patch of `stats` alone asks nothing) and AQL `properties.update` (each row's changed
+keys, every row before any change; one refusal refuses the request **[I]**). Only these
+property APIs ask **[I]**: a property change that is part of another action is that
+action's to gate, so a deploy's matrix parameters (`BEFORE_UPLOAD` carries them), the
+properties a copy or move carries, restores, the annotations of a format's own protocol
+(npm dist-tags and deprecations, Cargo yanks, remote metadata synchronisation, build and
+registry promotions), federated applies and server writes ask nothing. The markers only
+exempt these changes from the gates: their events are unchanged, so they still run the
+after-actions. A refusal without a message reads `Setting a property of '<repo>/<path>'
+was refused by worker '<key>'` or `Removing a property of …` **[I]**. The payloads follow
+the catalogue: `metadata` (upload metadata), `userContext`, `itemInfo` and `name` (the
+key), with `values`, the values the edit sets, for a create; a delete's carries no values,
+as the catalogue's type declares none **[I]**.
+
 **Token gates.** Since HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263))
 the access module asks a token gate, the `TokenGate` contract in `internal/access/api`
 (`token_gate.go`), which the workers module implements (`internal/workers/core/gate`,
@@ -441,8 +475,10 @@ which still runs once per file a repository's removal deletes, matched by reposi
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
 subscribes to `artifact.deployed` and `artifact.cached`, since HOOK-04 to
-`artifact.copied`, `artifact.moved` and `artifact.deleted`, and the later after-action
-topics join the same consumer. Inside the event's transaction its handler only reads (the
+`artifact.copied`, `artifact.moved` and `artifact.deleted`, since HOOK-05 to
+`property.added` and `property.deleted`, since HOOK-06 to `repository.created`,
+`repository.updated` and `repository.deleted`, and the later after-action topics join the
+same consumer. Inside the event's transaction its handler only reads (the
 repository's class through `artifacts/api`, the enabled workers of the action, an alias
 such as `AFTER_SAVE` included) and queues one self-contained `workers.run-after` work item
 per matching worker, keyed `<worker>/<delivery key>`, so a redelivery merges and two
@@ -470,7 +506,18 @@ is gone), and a failure to read them is retried **[I]**. `AFTER_DELETE` runs onc
 deleted file, whoever deleted it: a client, a system deletion, a repository's removal
 (matched by repository key alone, since the repository is gone) or an archive move
 **[I]**; folders and raw cache representations do not fire it **[I]**. Its
-`skipTrashcan` is false, since the event does not say **[I]**.
+`skipTrashcan` is false, since the event does not say **[I]**. `AFTER_PROPERTY_CREATE` and
+`AFTER_PROPERTY_DELETE` run once per committed key transition (a key added or its values
+changed, and a key removed), whatever made it: a property API, a deploy's matrix
+parameters, a copy's properties, a format's annotations, a federated apply **[I]**, since
+the event is the committed fact; folders and a repository's root run them too. Their
+filter's repository is mandatory, as the platform provider's map requires
+([J] terraform-provider-platform 2.2.11 `resource_workers_service.go:70`). A property event
+carries the key but no values ([0011](0011-webhooks.md)), which keeps values out of the
+outbox that also feeds webhooks, so `AFTER_PROPERTY_CREATE`'s `values` are the key's values
+read when the worker runs: empty once the key or the item is gone, and the run is recorded
+as any other **[I]**. A failure to read them is retried. `itemInfo.created` is 0 and its
+`lastModified` the change's commit time, since the event keeps neither **[I]**.
 
 **Filters.** `filterCriteria.artifactFilterCriteria` (repository keys, include and exclude
 patterns, `anyLocal`, `anyRemote`, `anyFederated`) is evaluated before a runtime is
@@ -580,7 +627,12 @@ Alternatives considered (by the owner):
   `workers_hooks.feature`, on SQLite and PostgreSQL. The upload and create gates run
   since HOOK-03: `TestAccWorkersBeforeUploadOverStores`, the `jf rt u` scenario in
   `workers_upload_hooks.feature` on SQLite and PostgreSQL, and the crane push a
-  `BEFORE_CREATE` worker refuses in `docker.feature`.
+  `BEFORE_CREATE` worker refuses in `docker.feature`. The property gates and
+  after-actions run since HOOK-05: `TestAccWorkersPropertiesOverStores` and the
+  `jf rt sp`/`jf rt delp` scenario in `workers_properties.feature`, on SQLite and
+  PostgreSQL. The repository gates and after-actions run since HOOK-06:
+  `TestAccWorkersRepositoryOverStores` on SQLite and PostgreSQL, and the
+  `jf rt repo-create`/`repo-delete` scenario in `repositories.feature`.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
   block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own

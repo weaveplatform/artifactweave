@@ -48,10 +48,11 @@ type Repositories interface {
 	Get(ctx context.Context, key string) (repo.Config, error)
 }
 
-// Properties reads a stored item's properties (artifacts/api.PropertyReader):
+// Properties reads a stored item's properties, in a remote repository's
+// cache when cached is set (artifacts/api.PropertyReader):
 // kernel.ErrNotFound when it is gone.
 type Properties interface {
-	Properties(ctx context.Context, repoKey, path string) (map[string][]string, error)
+	Properties(ctx context.Context, repoKey string, cached bool, path string) (map[string][]string, error)
 }
 
 // Engine is the execution engine (execute.Engine): the cheap pre-check of
@@ -89,7 +90,8 @@ type Service struct {
 	Queue        Queue
 	Repositories Repositories
 	// Properties reads a landed item's properties when an AFTER_COPY or
-	// AFTER_MOVE worker runs; nil sends none.
+	// AFTER_MOVE worker runs, and an item's values of a key when an
+	// AFTER_PROPERTY_CREATE worker runs; nil sends none.
 	Properties Properties
 	Engine     Engine
 	// BaseURL is base_url, from which servletContextUrl is built.

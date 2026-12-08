@@ -97,6 +97,9 @@ var refusedTexts = map[string]string{
 	artapi.ActionBeforeCopy:   "Copy of '%s/%s' was refused by worker '%s'",
 	artapi.ActionBeforeMove:   "Move of '%s/%s' was refused by worker '%s'",
 	artapi.ActionBeforeDelete: "Delete of '%s/%s' was refused by worker '%s'",
+
+	artapi.ActionBeforePropertyCreate: "Setting a property of '%s/%s' was refused by worker '%s'",
+	artapi.ActionBeforePropertyDelete: "Removing a property of '%s/%s' was refused by worker '%s'",
 }
 
 // gateRefusal is the 403 a refused decision answers with.

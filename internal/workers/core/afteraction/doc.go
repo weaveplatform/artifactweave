@@ -14,12 +14,14 @@
 //
 //   - Committed artifact.deployed, artifact.cached, artifact.copied,
 //     artifact.moved and artifact.deleted events
-//     (artifacts/api.ArtifactEvent), delivered to the Consumer
-//     "workers.after-actions" inside the event's transaction.
+//     (artifacts/api.ArtifactEvent), and property.added and
+//     property.deleted events (artifacts/api.PropertyEvent), delivered to
+//     the Consumer "workers.after-actions" inside the event's transaction.
 //   - Dispatch calls with an action, the artifact and a prepared payload.
 //   - The workers store, the repositories' classes (artifacts/api), the
 //     work queue, the engine, and the artifacts' properties
-//     (artifacts/api.PropertyReader) for AFTER_COPY and AFTER_MOVE.
+//     (artifacts/api.PropertyReader) for AFTER_COPY, AFTER_MOVE and
+//     AFTER_PROPERTY_CREATE.
 //
 // # Outputs
 //
@@ -28,7 +30,8 @@
 //     Dispatch), carrying its own copy of the event.
 //   - One engine run per item with trigger "event", triggered by the
 //     event's actor, with the input AfterCreateRequest,
-//     AfterTransferRequest (AFTER_COPY, AFTER_MOVE) or AfterDeleteRequest.
+//     AfterTransferRequest (AFTER_COPY, AFTER_MOVE), AfterDeleteRequest,
+//     AfterPropertyCreateRequest or AfterPropertyDeleteRequest.
 //
 // # Invariants
 //
@@ -50,6 +53,10 @@
 //     included, filtered on the source [I]; AFTER_DELETE runs per deleted
 //     file, a repository's removal included, matched by key once the
 //     repository is gone [I].
+//   - AFTER_PROPERTY_CREATE and AFTER_PROPERTY_DELETE run per committed key
+//     transition, whatever made it [I]; the event carries no values, so
+//     AFTER_PROPERTY_CREATE's values are read when it runs, empty once the
+//     key or the item is gone [I], and a failed read is retried.
 //   - A worker that creates files from AFTER_CREATE triggers itself;
 //     nothing prevents it [I], and the back-off and single flight bound it.
 //
@@ -67,20 +74,23 @@
 // Implemented P17 (HOOK-02): artifact.deployed and artifact.cached for
 // AFTER_CREATE, and Dispatch. HOOK-04 (#2259): artifact.copied,
 // artifact.moved and artifact.deleted for AFTER_COPY, AFTER_MOVE and
-// AFTER_DELETE. HOOK-06 (#2261): repository.created, repository.updated
-// and repository.deleted for AFTER_REPO_CREATE, AFTER_REPO_UPDATE and
-// AFTER_REPO_DELETE, matched by the class the event records and without
-// path patterns (payload_repository.go). HOOK-05 to HOOK-07 add their
-// topics to the same consumer;
+// AFTER_DELETE. HOOK-05 (#2260): property.added and property.deleted for
+// AFTER_PROPERTY_CREATE and AFTER_PROPERTY_DELETE. HOOK-06 (#2261):
+// repository.created, repository.updated and repository.deleted for
+// AFTER_REPO_CREATE, AFTER_REPO_UPDATE and AFTER_REPO_DELETE, matched by
+// the class the event records and without path patterns
+// (payload_repository.go). HOOK-07 adds its topics to the same consumer;
 // HOOK-09 and HOOK-10 call Dispatch.
 //
 // # Testing
 //
 // afteraction_test.go drives the consumer over the in-memory store with a
 // fake queue, and Run with a fake engine; transfer_test.go does the same
-// for the copy, move and delete topics, and repository_test.go for the
-// repository topics. TestAccWorkersAfterCreateOverStores,
-// TestAccWorkersRepositoryOverStores
-// and TestAccWorkersCopyMoveDeleteOverStores run both in the application
-// over SQLite and PostgreSQL.
+// for the copy, move and delete topics, property_test.go for the property
+// topics and repository_test.go for the repository topics.
+// TestAccWorkersAfterCreateOverStores,
+// TestAccWorkersCopyMoveDeleteOverStores,
+// TestAccWorkersPropertiesOverStores and
+// TestAccWorkersRepositoryOverStores run them in the application over
+// SQLite and PostgreSQL.
 package afteraction

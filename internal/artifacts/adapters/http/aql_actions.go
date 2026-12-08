@@ -97,7 +97,8 @@ func actsOn(c repo.Config, it model.Item, a aql.Action) bool {
 
 // updateProperties replaces the values of each of q's keys that a hit has
 // with q's new value, in one transaction with the formats' Annotated hooks
-// unless q is a dry run. Keys a hit lacks are not added. Each hit's
+// unless q is a dry run, once BEFORE_PROPERTY_CREATE has allowed every
+// change (gateAQLUpdates). Keys a hit lacks are not added. Each hit's
 // properties become the keys it changes, with their new values, which is
 // what its row shows either way.
 func (s ArtifactoryAPI) updateProperties(
@@ -118,6 +119,9 @@ func (s ArtifactoryAPI) updateProperties(
 	}
 	if q.DryRun {
 		return nil
+	}
+	if err := gateAQLUpdates(ctx, items, configs, hits); err != nil {
+		return err
 	}
 	err := s.Tx(ctx, func(ctx context.Context) error {
 		p, _ := kernel.FromContext(ctx)

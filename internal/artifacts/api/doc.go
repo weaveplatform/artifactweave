@@ -159,7 +159,11 @@
 // GateHeaders also drops X-Api-Key and X-NuGet-ApiKey. The copy, move and
 // delete gates, implemented P17 (HOOK-04, #2259): BEFORE_COPY, BEFORE_MOVE
 // and BEFORE_DELETE and their payloads (hooks_transfer.go), and
-// PropertyReader, which the AFTER_COPY and AFTER_MOVE inputs read.
+// PropertyReader, which the AFTER_COPY and AFTER_MOVE inputs read. The
+// property gates, implemented P17 (HOOK-05, #2260): BEFORE_PROPERTY_CREATE
+// and BEFORE_PROPERTY_DELETE and their payloads (hooks_property.go);
+// PropertyReader reads a remote cache's items too, for the
+// AFTER_PROPERTY_CREATE input's values.
 // The repository gates, implemented P17 (HOOK-06, #2261): BEFORE_REPO_CREATE,
 // BEFORE_REPO_UPDATE and BEFORE_REPO_DELETE and RepositoryPayload
 // (hooks_repository.go), and the repository.created, .updated and .deleted
