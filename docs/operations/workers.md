@@ -88,7 +88,15 @@ the field, and nothing is stored:
   - when the filter is mandatory and the worker is enabled, the member must
     be sent. A repository filter must then name a repository in `repoKeys`
     or set `anyLocal`, `anyRemote` or `anyFederated` to true. A disabled
-    worker may be saved without one;
+    worker may be saved without one. The repository filter is mandatory
+    for `AFTER_CREATE`, `AFTER_DOWNLOAD`, `AFTER_MOVE`,
+    `AFTER_PROPERTY_CREATE`, `AFTER_PROPERTY_DELETE`, `BEFORE_CREATE`,
+    `BEFORE_DELETE`, `BEFORE_DOWNLOAD`, `BEFORE_MOVE`,
+    `BEFORE_PROPERTY_CREATE`, `BEFORE_PROPERTY_DELETE`,
+    `BEFORE_REMOTE_INFO`, `BEFORE_REPO_CREATE` and `BEFORE_UPLOAD` (and
+    their aliases), and the schedule for `SCHEDULED_EVENT`. A missing one
+    answers 400, for example
+    `filterCriteria.artifactFilterCriteria is required for BEFORE_REPO_CREATE`;
   - `includePatterns` and `excludePatterns` must not hold an empty pattern;
   - `schedule.cron` has five fields (minute, hour, day of month, month, day
     of week), each `*`, `?`, a value, a range `a-b` or a step `/n`, with
@@ -391,7 +399,14 @@ whether a repository is created, changed or deleted, and `AFTER_REPO_CREATE`,
   batch delete (`/api/v2/repositories/batch`) write nothing. The P2 remote repositories a
   P2 virtual repository plans are asked about as creates.
 - **Filters.** `repoKeys` and the `any*` switches select the repository being changed.
-  Include and exclude patterns address paths and do not apply.
+  Include and exclude patterns address paths and do not apply. As in 7.x, an enabled
+  `BEFORE_REPO_CREATE` worker must have a repository filter: a create or update without
+  one answers 400 and saves nothing
+  ([#2301](https://github.com/weaveplatform/artifactweave/issues/2301)). The other five
+  repository actions take an optional filter, and without one they run for every
+  repository. An enabled `BEFORE_REPO_CREATE` worker stored without a filter before this
+  rule does not run. The server starts anyway and logs one warning naming the worker.
+  Save it with a filter to bring it back.
 - **Payloads.** As JFrog's samples give them: `context`, `metadata` (the repository's key,
   type, package type, project and environments) and `userContext`. A create also has
   `config`, the configuration as a read answers it. An update has `changeAttributes`,

@@ -64,7 +64,9 @@
 // # Status
 //
 // Implemented P17 (API-03). EXE-01 (#2253) exported PlainSource, so the
-// engine decodes a test's base64 code as a save does.
+// engine decodes a test's base64 code as a save does. #2301 needs no code
+// here: the catalogue made BEFORE_REPO_CREATE's repository filter
+// mandatory, so the filter rule above refuses an enabled one without it.
 //
 // # Testing
 //

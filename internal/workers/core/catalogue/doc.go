@@ -31,7 +31,8 @@
 //     AFTER_WORKLOAD_STATE_CHANGE [I] and are never listed.
 //   - FILTER_REPO is mandatory for research 17's set plus
 //     AFTER_PROPERTY_CREATE and AFTER_PROPERTY_DELETE (the platform
-//     provider's map); SCHEDULE is mandatory for SCHEDULED_EVENT; every other
+//     provider's map) and BEFORE_REPO_CREATE (JFrog's 7.x workers code
+//     samples); SCHEDULE is mandatory for SCHEDULED_EVENT; every other
 //     artifactory action but AFTER_BUILD_INFO_SAVE takes an optional
 //     FILTER_REPO [I]; AFTER_BUILD_INFO_SAVE and the access, runtime and
 //     worker actions other than SCHEDULED_EVENT take none.
@@ -68,7 +69,8 @@
 // RepositoryInfo, and added RepositoryScoped. HOOK-07 (#2262) gave the two
 // build-info actions JFrog's 7.x payload, {build} as a DetailedBuildRun with
 // no userContext, replacing the inferred BuildInfo, and added BuildScoped:
-// a BEFORE_BUILD_INFO_SAVE filter is accepted and ignored.
+// a BEFORE_BUILD_INFO_SAVE filter is accepted and ignored. #2301 made
+// BEFORE_REPO_CREATE's repository filter mandatory, as 7.x does.
 //
 // # Testing
 //
