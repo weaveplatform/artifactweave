@@ -10,8 +10,10 @@
 // # Inputs
 //
 // Gate calls from artifacts before downloads: core/gate (HOOK-01, #2256).
-// Planned: gate calls before uploads and token creation, and artifacts and
-// access events for the AFTER_* actions (target layout, lines 680-681).
+// Artifacts events for the AFTER_* actions: artifact.deployed and
+// artifact.cached so far (core/afteraction, HOOK-02, #2257). Planned: gate
+// calls before uploads and token creation, and the other events (target
+// layout, lines 680-681).
 //
 // # Outputs
 //
@@ -27,8 +29,9 @@
 //   - binding.go: which workers run for which repositories and filters.
 //   - BEFORE_DOWNLOAD and BEFORE_DOWNLOAD_REQUEST run synchronously:
 //     implemented as core/gate, artifacts/api.Gate (HOOK-01, #2256). Planned:
-//     the other BEFORE_* gates, and subscribe.go running AFTER_* workers
-//     from events.
+//     the other BEFORE_* gates.
+//   - AFTER_* workers from committed events and from Dispatch:
+//     implemented as core/afteraction (HOOK-02, #2257).
 //   - One execution with its payload, limits and result mapping, the
 //     execution record and its retention: implemented as core/execute and
 //     core/history (EXE-01, #2253). Execute, rerun, the test runs and the
@@ -53,5 +56,5 @@
 //
 // # Status
 //
-// Placeholder: implemented by P17.
+// Placeholder: implemented by P17. Its subpackages hold what is done.
 package core

@@ -56,8 +56,8 @@ func declares(types, name string) bool {
 }
 
 // TestUnitCatalogueAliases: the four reference-only names resolve to the
-// actions they stand for, are not listed, and an unknown or lower-case name
-// is refused.
+// actions they stand for, are not listed, are each a spelling of their
+// action, and an unknown or lower-case name is refused.
 func TestUnitCatalogueAliases(t *testing.T) {
 	for alias, want := range map[string]string{
 		"AFTER_SAVE":                          "AFTER_CREATE",
@@ -73,6 +73,12 @@ func TestUnitCatalogueAliases(t *testing.T) {
 		if slices.Contains(catalogue.Names(), alias) {
 			t.Errorf("alias %s is listed", alias)
 		}
+		if got := catalogue.Spellings(want); !slices.Equal(got, []string{want, alias}) {
+			t.Errorf("Spellings(%s) = %v, want it and %s", want, got, alias)
+		}
+	}
+	if got := catalogue.Spellings("BEFORE_DOWNLOAD"); !slices.Equal(got, []string{"BEFORE_DOWNLOAD"}) {
+		t.Errorf("Spellings(BEFORE_DOWNLOAD) = %v", got)
 	}
 	if got, ok := catalogue.Canonical("BEFORE_DOWNLOAD"); !ok || got != "BEFORE_DOWNLOAD" {
 		t.Errorf("Canonical(BEFORE_DOWNLOAD) = %q %t", got, ok)

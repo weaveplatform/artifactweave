@@ -7,8 +7,9 @@ import (
 )
 
 // registerWaits adds the steps that wait for background work, such as
-// Maven's maxUniqueSnapshots cleanup, which runs on a timer, and the
-// metadata the work queue writes after a deploy commits.
+// Maven's maxUniqueSnapshots cleanup, which runs on a timer, the
+// metadata the work queue writes after a deploy commits, and the effects
+// of the workers that run after it.
 func (w *world) registerWaits(sc *godog.ScenarioContext) {
 	sc.Step(`^within (\d+) seconds GET "([^"]*)" as admin answers (\d+)$`, w.eventuallyStatus)
 	sc.Step(
@@ -23,6 +24,27 @@ func (w *world) registerWaits(sc *godog.ScenarioContext) {
 		`^within (\d+) seconds the body of GET "([^"]*)" as admin does not contain "([^"]*)"$`,
 		w.eventuallyLacks,
 	)
+	sc.Step(`^within (\d+) seconds jf "([^"]*)" succeeds with output containing "([^"]*)"$`, w.eventuallyJF)
+}
+
+// eventuallyJF reruns a jf command until it succeeds with output
+// containing want, or seconds have gone, for an effect the server applies
+// after it answered, such as a property an AFTER_CREATE worker sets.
+func (w *world) eventuallyJF(seconds int, args, want string) error {
+	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	for {
+		err := w.runJF(args)
+		if err == nil {
+			err = w.commandSucceeds()
+		}
+		if err == nil {
+			err = w.outputContains(want)
+		}
+		if err == nil || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 // eventually retries check, each time after a fresh GET of path as admin,

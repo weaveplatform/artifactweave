@@ -11,10 +11,12 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	workershttp "github.com/weaveplatform/artifactweave/internal/workers/adapters/http"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/afteraction"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/execute"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/gate"
@@ -68,7 +70,14 @@ type Deps struct {
 	// the missed-occurrence rule. internal/app passes the platform
 	// scheduler's, so a test moves both; time.Now when nil.
 	Now func() time.Time
-	Log *slog.Logger
+	// Work is the work queue after-actions run through: the event
+	// consumer and Dispatch queue into it. Nil leaves Subscribe and
+	// Dispatch refusing.
+	Work *work.Queue
+	// Repositories gives an event's repository its class, which a
+	// worker's filter matches.
+	Repositories artifactsapi.Repositories
+	Log          *slog.Logger
 }
 
 var (
@@ -88,6 +97,7 @@ type Module struct {
 	activation *execute.Activation
 	gate       *gate.Gate
 	schedules  *wschedule.Scheduler
+	after      *afteraction.Service
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -124,6 +134,12 @@ func New(d Deps) (*Module, error) {
 		defs.Observe(m.gate.Observe)
 		m.schedules = &wschedule.Scheduler{Store: d.Store, Engine: m.engine, Now: d.Now, Log: d.Log}
 		defs.Observe(m.schedules.Observe)
+		m.after = &afteraction.Service{
+			Store: d.Store, Repositories: d.Repositories, Engine: m.engine, BaseURL: d.BaseURL, Log: d.Log,
+		}
+		if d.Work != nil {
+			m.after.Queue = d.Work
+		}
 	}
 	return m, nil
 }
@@ -182,12 +198,34 @@ func (m *Module) ReconcileSchedules(ctx context.Context) error {
 	return nil
 }
 
+// Subscribe subscribes the after-actions consumer (afteraction.Consumer)
+// to the event topics that trigger AFTER_* workers. internal/app calls it
+// before the bus freezes its subscriptions; nothing without a Sandbox.
+func (m *Module) Subscribe(bus *events.Bus) error {
+	if m.after == nil {
+		return nil
+	}
+	if m.after.Queue == nil || m.after.Repositories == nil {
+		return fmt.Errorf("workers: after-actions need a work queue and the repositories: %w", errNoQueue)
+	}
+	if err := m.after.Subscribe(bus); err != nil {
+		return fmt.Errorf("workers: %w", err)
+	}
+	return nil
+}
+
 // RegisterWork registers the periodic history prune (history.PruneKind,
-// every history.PruneInterval) and queues its item, before the application
-// starts the queue. Each run queues the next, so the prune repeats.
+// every history.PruneInterval) and queues its item, and the after-action
+// runs (afteraction.Kind), before the application starts the queue. Each
+// prune queues the next, so the prune repeats.
 func (m *Module) RegisterWork(ctx context.Context, queue *work.Queue) error {
 	if queue == nil {
 		return fmt.Errorf("workers: the history prune needs a work queue: %w", errNoQueue)
+	}
+	if m.after != nil {
+		if err := queue.Handle(afteraction.Kind, m.after.Run); err != nil {
+			return fmt.Errorf("workers: register the after-action runs: %w", err)
+		}
 	}
 	l := m.deps.Limits
 	pruner := &history.Pruner{Store: m.deps.Store, MaxAge: l.HistoryMaxAge, MaxEntries: l.HistoryMaxEntries}
@@ -229,8 +267,14 @@ func (m *Module) Close() {
 	m.contexts.Close()
 }
 
-// API returns the module's published contracts.
-func (m *Module) API() workersapi.API { return workersapi.API{} }
+// API returns the module's published contracts. Workers is bound only
+// with a Sandbox and a work queue.
+func (m *Module) API() workersapi.API {
+	if m.after == nil || m.after.Queue == nil {
+		return workersapi.API{}
+	}
+	return workersapi.API{Workers: m.after}
+}
 
 // Limits returns the limits the module runs workers with.
 func (m *Module) Limits() workersapi.Limits { return m.deps.Limits }

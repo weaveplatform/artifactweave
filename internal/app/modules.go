@@ -255,9 +255,17 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
 		Projects: accessAPI.Projects, Limits: limits, Sandbox: pool, Log: workersLog,
 		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL, Now: d.scheduleClock,
+		Work: d.work, Repositories: artifactsAPI.Repositories,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
+	}
+	// Before OpenRuntime's events.RegisterWork, which freezes the
+	// subscriptions: a later Subscribe is refused.
+	if d.events != nil {
+		if err := wrk.Subscribe(d.events); err != nil {
+			return modules{}, err //nolint:wrapcheck // names the workers module
+		}
 	}
 	// The gate is artifacts' contract and workers' implementation, so it is
 	// registered here, where both modules exist (decision 0044).

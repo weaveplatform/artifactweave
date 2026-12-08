@@ -108,6 +108,21 @@ func testWorkersEngineOverStores(t *testing.T, backend string) {
 		return got
 	}
 
+	// A helper's cold start counts against the 500 ms queue timeout, and on
+	// a loaded runner it can take longer (the first run then times out in
+	// the queue). Warm the one helper with an unsaved, unrecorded run until
+	// one gets through, so the timed runs below meet a started helper.
+	warm := wmodel.Worker{Action: "GENERIC_EVENT", SourceCode: "export default async () => 1;"}
+	for deadline := time.Now().Add(2 * time.Minute); ; {
+		out, err := engine.Run(ctx, warm, wmodel.TriggerTest, json.RawMessage(`{}`), execute.RunOptions{TestRun: true})
+		if err == nil && !out.Failed() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the helper never started: %+v %v", out, err)
+		}
+	}
+
 	// A debug worker's success, with its console line and state.
 	ok := save("ok", `export default async (context, data) => {
 		console.log("hello " + data.name);

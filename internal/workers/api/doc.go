@@ -15,7 +15,8 @@
 //
 // # Outputs
 //
-//   - API, which declares no contract yet.
+//   - API with Workers, whose Dispatch queues the matching after-action
+//     workers for producers that are not events (HOOK-02, #2257).
 //   - Limits, DefaultLimits and the Default* constants: the workers.*
 //     settings and JFrog's documented defaults (decision 0026), max call
 //     depth 5 among them.
@@ -45,6 +46,6 @@
 // # Status
 //
 // P17: Limits and its defaults (API-02, #2247); Chain, WithChain and
-// ChainFrom (RT-04, #2251). The other contracts arrive with the P17 tickets
-// that need them.
+// ChainFrom (RT-04, #2251); Workers.Dispatch (HOOK-02, #2257). The other
+// contracts arrive with the P17 tickets that need them.
 package api
