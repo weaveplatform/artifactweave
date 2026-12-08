@@ -60,10 +60,12 @@
 //     fail with WORKER_EXECUTION_TIMEOUT.
 //   - A watchdog samples process CPU time (getrusage on Unix,
 //     GetProcessTimes on Windows) and heap every 10 ms: CPU over the limit
-//     fails with WORKER_CPU_LIMIT; heap over the cap triggers collections,
-//     and only live growth over it in two in a row fails with
-//     WORKER_MEMORY_LIMIT, so garbage a script drops is not counted. A final
-//     check at the end of the run catches what the samples missed.
+//     fails with WORKER_CPU_LIMIT; heap over the cap triggers a collection,
+//     and only live growth over it, less what was allocated while the
+//     collection ran, fails with WORKER_MEMORY_LIMIT, so garbage a script
+//     drops is not counted. A final check at the end of the run catches
+//     what the samples missed. Stopped timers drop their functions, so
+//     nothing of an execution outlives it into the next one's baseline.
 //   - The JavaScript stack is bounded at maxStackFrames (1,000) frames; past
 //     it a script fails with WORKER_SCRIPT_ERROR and V8's "Maximum call
 //     stack size exceeded" [I]. Uncaught exceptions and rejections are

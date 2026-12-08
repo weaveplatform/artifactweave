@@ -22,6 +22,8 @@ const (
 	metricObjects = "/memory/classes/heap/objects:bytes"
 	// metricLive is the heap the last collection marked live.
 	metricLive = "/gc/heap/live:bytes"
+	// metricAllocs is every byte allocated so far, garbage included.
+	metricAllocs = "/gc/heap/allocs:bytes"
 	// metricTotal and metricReleased give the memory the runtime holds in
 	// the units debug.SetMemoryLimit counts: all of it, less what it
 	// returned to the operating system.
@@ -45,7 +47,7 @@ type watchdog struct {
 	baseHeap  int64
 	baseCPU   time.Duration
 	prevLimit int64
-	// peak is the largest growth a collection confirmed; only the
+	// peak is the largest retained growth a collection measured; only the
 	// watchdog's goroutine writes it until stop.
 	peak int64
 	done chan struct{}
@@ -89,10 +91,10 @@ func (w *watchdog) loop() {
 }
 
 // sample checks CPU, then memory. Heap over the cap may be garbage, so it
-// collects and rereads live heap before it interrupts: a script that drops
-// what it allocates is not counted. Live heap at twice the cap means the
-// interrupt did not stop the script, perhaps inside one native call, and the
-// helper exits.
+// collects and measures retained growth before it interrupts: a script that
+// drops what it allocates is not counted. Retained growth at twice the cap
+// means the interrupt did not stop the script, perhaps inside one native
+// call, and the helper exits.
 func (w *watchdog) sample() {
 	if lim := w.limits.CPULimit; lim > 0 && processCPU()-w.baseCPU > lim {
 		w.x.breach(sandbox.BreachCPU)
@@ -101,30 +103,37 @@ func (w *watchdog) sample() {
 	if limit <= 0 || read(metricObjects)-w.baseHeap <= limit {
 		return
 	}
-	growth := w.collect()
-	if growth > limit {
-		// The collector marks what the script allocates while it marks
-		// as live, so a script churning garbage fast enough can push one
-		// reading over the cap (ubuntu-latest under the race detector
-		// reported 69 MiB for 1 MiB chunks the script dropped at once).
-		// Retained memory is over the cap in a second collection too;
-		// churn has to be caught mid-mark twice.
-		growth = min(growth, w.collect())
+	growth, allocated := w.collect()
+	// The collector marks what the script allocates while it marks as
+	// live, garbage or not, so a script churning garbage reads as live
+	// growth of as much as it allocated during the mark: ubuntu-latest
+	// under the race detector read 69 MiB for 1 MiB chunks dropped at once,
+	// and a loaded runner read over 64 MiB in two collections in a row
+	// (#2290). Less every byte allocated while the collection ran, the
+	// reading is at most what the script held when it began: never garbage,
+	// and memory retained since then at the next sample.
+	retained := growth - allocated
+	w.peak = max(w.peak, retained)
+	if retained >= 2*limit {
+		w.hardExit(retained)
 	}
-	w.peak = max(w.peak, growth)
-	if growth >= 2*limit {
-		w.hardExit(growth)
-	}
-	if growth > limit {
+	if retained > limit {
 		w.x.breach(sandbox.BreachMemory)
 	}
 }
 
 // collect runs a collection and returns live heap's growth over the
-// baseline.
-func (w *watchdog) collect() int64 {
+// baseline, and the bytes allocated while the collection ran.
+func (w *watchdog) collect() (growth, allocated int64) {
+	before := read(metricAllocs)
 	runtime.GC()
-	return read(metricLive) - w.baseHeap
+	// Live heap before the allocation count: a later collection that ends
+	// in between has marked only allocations the count then holds. Small
+	// objects are counted when their span leaves a processor's cache, at
+	// the latest when a collection ends, so the difference may include a
+	// few allocated just before this one but never misses one during it.
+	growth = read(metricLive) - w.baseHeap
+	return growth, read(metricAllocs) - before
 }
 
 // hardExit ends the helper with sandbox.ExitMemory and no Result; RT-03
@@ -146,8 +155,8 @@ func (w *watchdog) stop() usage {
 	w.wg.Wait()
 	cpu := processCPU() - w.baseCPU
 	// The script has stopped, so nothing is allocated while this collection
-	// marks: one reading is exact.
-	growth := w.collect()
+	// marks: live growth is exact.
+	growth, _ := w.collect()
 	w.peak = max(w.peak, growth)
 	if lim := w.limits.CPULimit; lim > 0 && cpu > lim {
 		w.x.limit(sandbox.BreachCPU)

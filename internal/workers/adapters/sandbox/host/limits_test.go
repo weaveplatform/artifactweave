@@ -14,15 +14,24 @@ import (
 // parallel; their wall-clock upper bounds leave room for a loaded runner,
 // and each checks the next execution on the same helper.
 
+// cpuOnly are the default limits with the call timeout and deadline at 60 s,
+// for the CPU test: a runner busy with other packages can give the helper
+// less than 1 s of CPU in the 5 s call timeout, which would then stop the
+// script first. The 1 s CPU cap the ticket fixes is kept.
+func cpuOnly() sandbox.Limits {
+	l := defaults()
+	l.CallTimeout = time.Minute
+	l.Deadline = time.Now().Add(time.Minute)
+	return l
+}
+
 // memoryOnly are the default limits with every time and CPU limit at 60 s,
 // for the memory tests: they assert memory accounting, not timing, and a slow
 // Windows runner under the race detector needed over 6 s to allocate the
 // 1 GiB of TestUnitHostGarbageIsNotCounted, past the 5 s call timeout. The
 // 64 MiB cap the ticket fixes is kept.
 func memoryOnly() sandbox.Limits {
-	l := defaults()
-	l.CallTimeout = time.Minute
-	l.Deadline = time.Now().Add(time.Minute)
+	l := cpuOnly()
 	l.CPULimit = time.Minute
 	return l
 }
@@ -39,17 +48,13 @@ func TestUnitHostCPULimit(t *testing.T) {
 	t.Parallel()
 	c := startChild(t)
 	busy := compile(t, "export default () => { while (true) {} }")
-	out := c.execute(busy, "", defaults(), false)
+	out := c.execute(busy, "", cpuOnly(), false)
 	limitFailed(t, out, sandbox.CodeCPULimit)
 	breached(t, out, sandbox.BreachCPU)
 	// The ticket's "within 1.2 s" is measured in the helper's own CPU time,
-	// which a loaded runner cannot stretch the way it stretches wall time;
-	// wall time only has to stay short of the 5 s call timeout.
+	// which a loaded runner cannot stretch the way it stretches wall time.
 	if out.res.CPU < time.Second || out.res.CPU > 1200*time.Millisecond {
 		t.Fatalf("CPU used %s, want 1000-1200ms", ms(out.res.CPU))
-	}
-	if out.elapsed >= 5*time.Second {
-		t.Fatalf("CPU limit took %s of wall time, want under the 5s call timeout", ms(out.elapsed))
 	}
 	healthy(t, c)
 }
