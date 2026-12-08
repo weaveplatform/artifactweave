@@ -257,6 +257,76 @@ func TestUnitDefinitionsProjects(t *testing.T) {
 	}
 }
 
+// TestUnitDefinitionsRepositoryCreateFilter: an enabled BEFORE_REPO_CREATE
+// worker without a repository filter, which 7.x says it must have (#2301),
+// answers 400 on every save operation, and nothing is stored or changed.
+func TestUnitDefinitionsRepositoryCreateFilter(t *testing.T) {
+	const message = "filterCriteria.artifactFilterCriteria is required for BEFORE_REPO_CREATE"
+	s := withDefinitions()
+	ctx := admin(t.Context())
+	saved := decode[workergen.WorkerCreateRequest](t, `{"key": "kept", "action": "BEFORE_REPO_CREATE",
+		"enabled": true, "sourceCode": "export default 1",
+		"filterCriteria": {"artifactFilterCriteria": {"anyLocal": true}}}`)
+	if _, err := s.CreateWorker(ctx, workergen.CreateWorkerRequestObject{Body: saved}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		call func() error
+	}{
+		{"POST v1", func() error {
+			_, err := s.CreateWorker(ctx, workergen.CreateWorkerRequestObject{
+				Body: decode[workergen.WorkerCreateRequest](t, `{"key": "w", "action": "BEFORE_REPO_CREATE",
+					"enabled": true, "sourceCode": "export default 1"}`),
+			})
+			return err
+		}},
+		{"POST v2", func() error {
+			_, err := s.CreateWorkerV2(ctx, workergen.CreateWorkerV2RequestObject{
+				Body: decode[workergen.WorkerCreateRequestV2](t, `{"key": "w",
+					"action": {"application": "artifactory", "name": "BEFORE_REPO_CREATE"},
+					"enabled": true, "sourceCode": "export default 1", "filterCriteria": {}}`),
+			})
+			return err
+		}},
+		{"PUT v1", func() error {
+			_, err := s.UpdateWorker(ctx, workergen.UpdateWorkerRequestObject{
+				Body: decode[workergen.WorkerUpdateRequest](t, `{"key": "kept", "action": "BEFORE_REPO_CREATE",
+					"description": "changed", "filterCriteria": {}}`),
+			})
+			return err
+		}},
+		{"PUT v2", func() error {
+			_, err := s.UpdateWorkerV2(ctx, workergen.UpdateWorkerV2RequestObject{
+				Body: decode[workergen.WorkerUpdateRequestV2](t, `{"key": "kept",
+					"action": {"application": "artifactory", "name": "BEFORE_REPO_CREATE"},
+					"description": "changed", "filterCriteria": {}}`),
+			})
+			return err
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			err := c.call()
+			wantStatus(t, err, http.StatusBadRequest)
+			if err.Error() != message {
+				t.Errorf("400 says %q, want %q", err, message)
+			}
+			if _, err := s.GetWorker(ctx, workergen.GetWorkerRequestObject{WorkerKey: "w"}); err == nil {
+				t.Error("a refused worker was stored")
+			}
+			got, err := s.GetWorker(ctx, workergen.GetWorkerRequestObject{WorkerKey: "kept"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := workergen.Worker(got.(workergen.GetWorker200JSONResponse))
+			if w.Description != nil && *w.Description != "" ||
+				asJSON(t, w.FilterCriteria) != `{"artifactFilterCriteria":{"anyLocal":true}}` {
+				t.Errorf("a refused update changed the worker: %s", asJSON(t, w))
+			}
+		})
+	}
+}
+
 // TestUnitDefinitionError: each service error reaches the wire with its
 // status, and a fault the client cannot act on is a bare 500.
 func TestUnitDefinitionError(t *testing.T) {

@@ -477,7 +477,18 @@ JSON, not JFrog's internal model **[I]**), and an update `changeAttributes`, eac
 member of that JSON flattened with `»`, its old and new values as text or null, a password
 or sensitive header's reading `***` **[I]**. No payload carries a credential. The filter's
 `repoKeys` and `any*` switches select the changed repository, and its include and exclude
-patterns do not apply **[I]**. The repositories the server creates for itself (a
+patterns do not apply **[I]**. Since [#2301](https://github.com/weaveplatform/artifactweave/issues/2301)
+`BEFORE_REPO_CREATE`'s repository filter is mandatory (`mandatoryFilter` true in the
+catalogue), as the 7.x code samples say a worker for it "must be configured with a
+repository filter". A create or update of an enabled one without a filter, or with one
+naming no repository, answers 400 with the messages every mandatory filter gives
+(`filterCriteria.artifactFilterCriteria is required for BEFORE_REPO_CREATE`, or `… must
+name a repository key or set anyLocal, anyRemote or anyFederated`) and saves nothing. The
+status is the Workers API's 400 for invalid input; the text is ours **[I]**. The docs say it of no other repository action, so the other five keep an optional
+filter **[I]**. Startup does not refuse an enabled `BEFORE_REPO_CREATE` worker stored
+without a filter before that: the gate leaves it out of its index with one WARN line, so
+it runs for no repository, rather than for every one, until it is saved with a filter
+**[I]**. The repositories the server creates for itself (a
 project's build-info repository, Distribution's auto-created repositories, federated
 member sync and configuration federation applies) and the YAML configuration ask nothing
 **[I]**, as JFrog excludes system-managed repositories. `AFTER_REPO_CREATE`,
