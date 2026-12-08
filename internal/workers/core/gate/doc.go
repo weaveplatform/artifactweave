@@ -63,6 +63,8 @@
 // selects a BEFORE_REPO_* worker by the changed repository alone, without
 // its path patterns. HOOK-07 (#2262) runs every enabled
 // BEFORE_BUILD_INFO_SAVE worker for every publish, its filter ignored.
+// HOOK-09 (#2264) added Has, which the after-download hook
+// (core/afteraction) asks before a download's repository is known.
 //
 // # Testing
 //

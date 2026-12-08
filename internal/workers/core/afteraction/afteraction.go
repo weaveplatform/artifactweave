@@ -32,6 +32,11 @@ const Consumer = "workers.after-actions"
 // consumer and Dispatch.
 const Kind = "workers.run-after"
 
+// MaxDispatchPayload is the largest payload Dispatch queues: half the work
+// queue's limit, since the item wraps the payload and the queue refuses
+// the whole item over work.MaxWorkPayload.
+const MaxDispatchPayload = work.MaxWorkPayload / 2
+
 // Subscriber is the event bus (events.Bus).
 type Subscriber interface {
 	Subscribe(topic, consumer string, handler events.Handler) error
@@ -222,9 +227,7 @@ func (s *Service) Dispatch(ctx context.Context, action, repoKey, class, itemPath
 	if !ok {
 		return fmt.Errorf("dispatch: unknown action %q: %w", action, kernel.ErrInvalid)
 	}
-	if len(payload) > work.MaxWorkPayload/2 {
-		// Half: the item wraps the payload, and the queue refuses the
-		// whole item over MaxWorkPayload.
+	if len(payload) > MaxDispatchPayload {
 		return fmt.Errorf("dispatch %s: payload of %d bytes: %w", name, len(payload), kernel.ErrInvalid)
 	}
 	it := Item{Data: payload, TriggeredBy: principal(outbox.ActorFrom(ctx, "")), At: s.now()}

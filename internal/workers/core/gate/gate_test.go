@@ -312,3 +312,22 @@ func BenchmarkUnitWantsWithoutWorkers(b *testing.B) {
 		}
 	})
 }
+
+// TestUnitGateHas: Has answers whether any enabled worker of an action is
+// indexed, whatever its filter (HOOK-09's download tracking asks it
+// before the repository is known).
+func TestUnitGateHas(t *testing.T) {
+	st := newStore()
+	save(t, st, "elsewhere", model.WorkerFilter{Present: true, RepoKeys: []string{"elsewhere"}})
+	save(t, st, "off", model.WorkerFilter{}, func(w *model.Worker) { w.Action, w.Enabled = "AFTER_DOWNLOAD_ERROR", false })
+	g := New(Deps{Store: st, Runner: &fakeRunner{}})
+	if g.Has(artapi.ActionBeforeDownload) {
+		t.Fatal("an empty index has a worker")
+	}
+	if err := g.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !g.Has(artapi.ActionBeforeDownload) || g.Has(artapi.ActionAfterDownloadError) || g.Has(artapi.ActionAfterDownload) {
+		t.Fatal("Has does not follow the enabled workers")
+	}
+}

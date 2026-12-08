@@ -71,6 +71,11 @@ func (s *Kit) getRemoteItem(w http.ResponseWriter, r *http.Request, c repo.Confi
 	if !ok {
 		return false
 	}
+	if read.err != nil && !errors.Is(read.cause, source.ErrDenied) {
+		// A miss or an upstream failure of a file the caller may read
+		// (AFTER_DOWNLOAD_ERROR, HOOK-09).
+		s.noteReadable(r, acc, DownloadTarget{Repo: c, Path: req.Path}, req)
+	}
 	s.serveRemoteRead(w, r, c, c, req, p, read)
 	return true
 }
@@ -95,6 +100,11 @@ func (s *Kit) serveRemoteRead(
 	}
 	ctx := r.Context()
 	result, resource, sidecar := read.result, read.resource, read.sidecar
+	if sidecar != "" {
+		// A checksum request, which readRemoteItem authorised on the file:
+		// a download to AFTER_DOWNLOAD, with checksum true [I].
+		s.noteDownload(r, DownloadTarget{Repo: c, Path: req.Path}, true)
+	}
 	// What the source returns now is the upstream's answer to a URL that
 	// carried the matrix parameters, or the copy matched above, so it is
 	// served without another match: 7.x's downloadAndSave hands back the

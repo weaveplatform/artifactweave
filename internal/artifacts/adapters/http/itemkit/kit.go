@@ -77,6 +77,10 @@ type Deps struct {
 	// (RegisterGate): every download of an item's content asks it first
 	// (beforeDownload). Nil lets every download proceed.
 	Gate artifactsapi.Gate
+	// After is the after-action hook the artifacts module holds
+	// (RegisterAfterHook): TrackDownloads hands it every download's
+	// outcome (HOOK-09). Nil stages nothing and tracks nothing.
+	After artifactsapi.AfterHook
 	// EnforceIdenticalChecksumDeploy makes a checksum deploy over a file
 	// with the same content need the delete permission (MayBeIdentical).
 	EnforceIdenticalChecksumDeploy bool

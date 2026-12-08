@@ -172,6 +172,11 @@
 // BEFORE_BUILD_INFO_SAVE, BuildInfoPayload and JFrog's DetailedBuildRun
 // derived from a document (hooks_build.go), and BuildDocuments, which the
 // AFTER_BUILD_INFO_SAVE input reads.
+// The download after-actions, implemented P17 (HOOK-09, #2264): AfterHook,
+// AfterRequest and AfterDownloadPayload (hooks.go), the contract the
+// download routes hand AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR to, since a
+// download has no event; the workers module implements it
+// (workers/core/afteraction) and internal/app registers it.
 //
 // # Testing
 //
