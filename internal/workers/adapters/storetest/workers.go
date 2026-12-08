@@ -23,6 +23,7 @@ func runWorkers(t *testing.T, newStore Factory) {
 	t.Run("WorkerLock", func(t *testing.T) { testWorkerLock(t, newStore(t)) })
 	t.Run("WorkerProperties", func(t *testing.T) { testWorkerProperties(t, newStore(t)) })
 	t.Run("WorkerDefinitionRoundTrip", func(t *testing.T) { testWorkerDefinitionRoundTrip(t, newStore(t)) })
+	t.Run("WorkerChains", func(t *testing.T) { testWorkerChains(t, newStore(t)) })
 }
 
 func ptr[T any](v T) *T { return &v }

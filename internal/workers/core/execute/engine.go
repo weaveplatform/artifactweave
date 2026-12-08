@@ -86,6 +86,10 @@ type RunOptions struct {
 	// order over the saved ones.
 	StagedSecrets    []definitions.Entry
 	StagedProperties []definitions.Entry
+	// ChainKey is a test's chainKey, which runs.Service has checked: the
+	// Chain whose shared keys the run gets. Empty runs a saved worker with
+	// the keys of the Chain it belongs to, if any.
+	ChainKey string
 	// Code, when set, runs instead of the saved source: a test's. It is
 	// compiled for this run.
 	Code string
@@ -298,13 +302,26 @@ func (e *Engine) run(ctx context.Context, x *execution) (model.Outcome, error) {
 		return model.Outcome{Decision: model.Proceed, TraceID: x.trace, Ran: true},
 			fmt.Errorf("%w: read worker %s state: %w", ErrRetry, x.w.Key, err)
 	}
+	shared, err := e.sharedChain(ctx, x)
+	if err != nil {
+		return model.Outcome{Decision: model.Proceed, TraceID: x.trace, Ran: true},
+			fmt.Errorf("%w: read worker %s chain: %w", ErrRetry, x.w.Key, err)
+	}
+	props := properties(x.w.Properties, x.opts.StagedProperties)
+	for k, v := range shared.Properties {
+		// The worker's own key wins over the Chain's.
+		if _, own := props[k]; !own {
+			props[k] = v
+		}
+	}
 	svc := e.d.Services(runctx.Execution{
 		Worker: x.w, Caller: x.opts.TriggeredBy, Test: x.opts.TestRun,
 		Deadline: deadline.Add(e.limits.Timeout), Chain: x.chain, StagedSecrets: x.opts.StagedSecrets,
+		SharedChain: shared.Key,
 	})
 	out, err := e.d.Sandbox.Run(ctx, program, model.RunInput{
 		ExecutionID: x.trace, Data: x.payload, BaseURL: e.d.BaseURL, Action: x.action.Name,
-		Debug: x.w.Debug, Properties: properties(x.w.Properties, x.opts.StagedProperties), State: state,
+		Debug: x.w.Debug, Properties: props, State: state,
 		QueueDeadline: deadline,
 	}, svc)
 	if cerr := svc.Close(context.WithoutCancel(ctx)); cerr != nil {
@@ -366,6 +383,31 @@ func (e *Engine) state(ctx context.Context, x *execution) (map[string]string, er
 		return nil, fmt.Errorf("read state: %w", err)
 	}
 	return st, nil
+}
+
+// sharedChain reads the Chain whose shared keys x runs with: a test's
+// chainKey, or else the Chain a saved worker belongs to now. Membership is
+// read for each execution rather than taken from x.w, which a trigger may
+// hold in an index built before the worker joined or left. The zero Chain
+// means none, a Chain deleted since included.
+func (e *Engine) sharedChain(ctx context.Context, x *execution) (model.Chain, error) {
+	ws := e.d.Store.Workers()
+	var (
+		c   model.Chain
+		err error
+	)
+	switch {
+	case x.opts.ChainKey != "":
+		c, err = ws.Chain(ctx, x.opts.ChainKey)
+	case x.w.Key != "":
+		c, err = ws.MemberChain(ctx, x.w.Key)
+	default:
+		return model.Chain{}, nil
+	}
+	if errors.Is(err, kernel.ErrNotFound) {
+		return model.Chain{}, nil
+	}
+	return c, err //nolint:wrapcheck // run names it
 }
 
 // properties are the worker's saved properties with a test's staged ones

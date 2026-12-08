@@ -32,6 +32,13 @@ var workerCols = []string{
 	"failure_window_start", "backoff_level", "backoff_reset_at",
 }
 
+// workerSelect reads workerCols and, last, the Chain the worker belongs to
+// (empty for none), which scanWorker reads as ChainKey. A member row's key is
+// the worker, so the subquery finds at most one row.
+var workerSelect = "SELECT " + strings.Join(workerCols, ", ") +
+	", COALESCE((SELECT m.chain_key FROM worker_chain_members m WHERE m.worker_key = workers.key), '')" +
+	" FROM workers"
+
 // filterDoc is filter_doc: filterCriteria as it was sent. The lists carry
 // no omitempty, so a list sent empty is stored as [] and one not sent as
 // null, and the switches are pointers, so false stays false; the Terraform
@@ -143,6 +150,7 @@ func scanWorker(r dialect.EntRow) (model.Worker, error) {
 		&window,
 		&w.BackoffLevel,
 		&resetAt,
+		&w.ChainKey,
 	); err != nil {
 		return w, err //nolint:wrapcheck // wrapped by the caller
 	}
@@ -198,7 +206,7 @@ func (w workerStore) Get(ctx context.Context, key string) (model.Worker, error) 
 	err := w.s.Tx(ctx, func(ctx context.Context) error {
 		var err error
 		out, err = scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
-			"SELECT "+strings.Join(workerCols, ", ")+" FROM workers WHERE key = ?"), key))
+			workerSelect+" WHERE key = ?"), key))
 		if err != nil {
 			return w.s.Wrap("get worker "+key, err)
 		}
@@ -252,7 +260,7 @@ func (w workerStore) List(ctx context.Context, f port.WorkerFilter) ([]model.Wor
 		cond += " AND enabled = ?"
 		args = append(args, true)
 	}
-	q := "SELECT " + strings.Join(workerCols, ", ") + " FROM workers WHERE " + cond + " ORDER BY key"
+	q := workerSelect + " WHERE " + cond + " ORDER BY key"
 	if f.Limit > 0 {
 		q += " LIMIT ?"
 		args = append(args, f.Limit)
@@ -309,7 +317,7 @@ func backoffArgs(v model.Worker) []any {
 // holds the database's write lock.
 func (w workerStore) lockRow(ctx context.Context, key string) (model.Worker, error) {
 	out, err := scanWorker(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
-		"SELECT "+strings.Join(workerCols, ", ")+" FROM workers WHERE key = ?"+w.s.LockClause(ctx)), key))
+		workerSelect+" WHERE key = ?"+w.s.LockClause(ctx)), key))
 	if err != nil {
 		return model.Worker{}, w.s.Wrap("lock worker "+key, err)
 	}

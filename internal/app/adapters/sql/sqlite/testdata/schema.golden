@@ -225,6 +225,10 @@ index sqlite_autoindex_virtual_copies_1 virtual_copies
 index sqlite_autoindex_webhook_secrets_1 webhook_secrets
 index sqlite_autoindex_webhooks_1 webhooks
 index sqlite_autoindex_work_items_1 work_items
+index sqlite_autoindex_worker_chain_members_1 worker_chain_members
+index sqlite_autoindex_worker_chain_properties_1 worker_chain_properties
+index sqlite_autoindex_worker_chain_secrets_1 worker_chain_secrets
+index sqlite_autoindex_worker_chains_1 worker_chains
 index sqlite_autoindex_worker_executions_1 worker_executions
 index sqlite_autoindex_worker_properties_1 worker_properties
 index sqlite_autoindex_worker_secrets_1 worker_secrets
@@ -247,6 +251,8 @@ index webhook_deliveries_webhook webhook_deliveries CREATE INDEX webhook_deliver
 index webhooks_domain webhooks CREATE INDEX webhooks_domain ON webhooks(domain,key)
 index work_items_leased work_items CREATE INDEX work_items_leased ON work_items(state,lease_until)
 index work_items_pending work_items CREATE INDEX work_items_pending ON work_items(state,not_before)
+index worker_chain_members_chain worker_chain_members CREATE INDEX worker_chain_members_chain ON worker_chain_members(chain_key,worker_key)
+index worker_chains_project worker_chains CREATE INDEX worker_chains_project ON worker_chains(project_key,key)
 index worker_executions_filter worker_executions CREATE INDEX worker_executions_filter ON worker_executions(worker_key,test_run,started_at,id)
 index worker_executions_started worker_executions CREATE INDEX worker_executions_started ON worker_executions(started_at,id)
 index worker_executions_trace worker_executions CREATE UNIQUE INDEX worker_executions_trace ON worker_executions(trace_id)WHERE trace_id <> ''
@@ -383,6 +389,10 @@ table webhook_deliveries webhook_deliveries CREATE TABLE webhook_deliveries(id I
 table webhook_secrets webhook_secrets CREATE TABLE webhook_secrets(webhook_key TEXT NOT NULL REFERENCES webhooks(key)ON DELETE CASCADE,handler_index INTEGER NOT NULL,name TEXT NOT NULL,value BLOB,PRIMARY KEY(webhook_key,handler_index,name))
 table webhooks webhooks CREATE TABLE webhooks(key TEXT PRIMARY KEY,project_key TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',enabled BOOLEAN NOT NULL DEFAULT FALSE,debug BOOLEAN NOT NULL DEFAULT FALSE,domain TEXT NOT NULL DEFAULT '',created_at BIGINT,updated_at BIGINT,doc TEXT)
 table work_items work_items CREATE TABLE work_items(kind TEXT NOT NULL,key TEXT NOT NULL,payload TEXT,state TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,generation BIGINT NOT NULL DEFAULT 0,not_before BIGINT NOT NULL,leased_by TEXT NOT NULL DEFAULT '',lease_until BIGINT,dirty_since BIGINT,last_error TEXT NOT NULL DEFAULT '',enqueued_at BIGINT NOT NULL,updated_at BIGINT NOT NULL,PRIMARY KEY(kind,key))
+table worker_chain_members worker_chain_members CREATE TABLE worker_chain_members(worker_key TEXT PRIMARY KEY REFERENCES workers(key),chain_key TEXT NOT NULL REFERENCES worker_chains(key)ON DELETE CASCADE)
+table worker_chain_properties worker_chain_properties CREATE TABLE worker_chain_properties(chain_key TEXT NOT NULL REFERENCES worker_chains(key)ON DELETE CASCADE,key TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(chain_key,key))
+table worker_chain_secrets worker_chain_secrets CREATE TABLE worker_chain_secrets(chain_key TEXT NOT NULL REFERENCES worker_chains(key)ON DELETE CASCADE,name TEXT NOT NULL,value BLOB,PRIMARY KEY(chain_key,name))
+table worker_chains worker_chains CREATE TABLE worker_chains(key TEXT PRIMARY KEY,project_key TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',revision BIGINT NOT NULL DEFAULT 0)
 table worker_executions worker_executions CREATE TABLE worker_executions(id TEXT PRIMARY KEY,worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,action TEXT NOT NULL DEFAULT '',trigger_kind TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT '',started_at BIGINT NOT NULL,duration_ms BIGINT NOT NULL DEFAULT 0,payload BLOB,result BLOB,logs BLOB,error TEXT NOT NULL DEFAULT '',trace_id TEXT NOT NULL DEFAULT '',triggered_by TEXT NOT NULL DEFAULT '',test_run BOOLEAN NOT NULL DEFAULT FALSE,executed_version TEXT NOT NULL DEFAULT '',project_key TEXT NOT NULL DEFAULT '',ended_at BIGINT,error_code TEXT NOT NULL DEFAULT '',truncated BOOLEAN NOT NULL DEFAULT FALSE)
 table worker_properties worker_properties CREATE TABLE worker_properties(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,key TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(worker_key,key))
 table worker_secrets worker_secrets CREATE TABLE worker_secrets(worker_key TEXT NOT NULL REFERENCES workers(key)ON DELETE CASCADE,name TEXT NOT NULL,value BLOB,PRIMARY KEY(worker_key,name))

@@ -747,10 +747,10 @@ type ChainSharedEntry struct {
 	// Key Required within this object. Property or secret name, unique within the chain.
 	Key string `json:"key"`
 
-	// MarkedForRecovery Optional within this object. Secrets only. On update, true restores a secret marked for removal. Defaults to false.
+	// MarkedForRecovery Optional within this object. Secrets only; refused on a property. On update, true keeps, with its stored value, a secret of the chain that an earlier entry of the same body marked for removal; a key the chain did not hold is refused. Ignored on create. Defaults to false.
 	MarkedForRecovery *bool `json:"markedForRecovery,omitempty"`
 
-	// MarkedForRemoval Optional within this object. On update, true deletes the key. Defaults to false.
+	// MarkedForRemoval Optional within this object. On update, true deletes the key; a key the chain does not hold changes nothing. On create, an entry marked for removal is skipped. Defaults to false.
 	MarkedForRemoval *bool `json:"markedForRemoval,omitempty"`
 
 	// Value Optional within this object. The value; required unless markedForRemoval is true. A property value must not be empty, a secret value may be. Secret values are write-only.
@@ -1126,7 +1126,7 @@ type WorkerTestRequest struct {
 	// Action Required within this object. The action whose input and result types apply, such as BEFORE_DOWNLOAD or GENERIC_EVENT.
 	Action string `json:"action"`
 
-	// ChainKey Optional within this object. The Chain whose shared properties and secrets would be merged under the worker's own. Chains are not served yet, so no Chain exists and any chainKey is rejected with 400, as a Chain that does not exist is; an empty one is rejected with 400 too.
+	// ChainKey Optional within this object. The Chain whose shared properties and secrets are merged under the worker's own, a key the worker defines itself winning. A worker that belongs to a Chain accepts only its own Chain. For a worker in no Chain, an unsaved one included, the Chain must belong to the worker's project; a worker with no project may use any Chain. Rejected with 400 when the Chain does not exist, is not the worker's Chain or belongs to another project, and when empty. Without it, a member still runs with the keys of its Chain.
 	ChainKey *string `json:"chainKey,omitempty"`
 
 	// Code Required within this object. The script to run, TypeScript or JavaScript, plain or base64:<encoded>. Import statements are not allowed.
@@ -1633,14 +1633,14 @@ type ClientInterface interface {
 
 	// ListChains List chains
 	//
-	// Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
+	// Lists the chains ordered by key, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
 	//
 	// Corresponds with GET /api/v1/chains (the `ListChains` operationId).
 	ListChains(ctx context.Context, params *ListChainsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateChainWithBody Create a chain
 	//
-	// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1649,7 +1649,7 @@ type ClientInterface interface {
 
 	// CreateChain Create a chain
 	//
-	// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1658,21 +1658,21 @@ type ClientInterface interface {
 
 	// DeleteChain Delete a chain
 	//
-	// Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.
+	// Deletes a chain; its workers are kept and belong to no chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Corresponds with DELETE /api/v1/chains/{chainKey} (the `DeleteChain` operationId).
 	DeleteChain(ctx context.Context, chainKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetChain Get a chain
 	//
-	// Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.
+	// Returns one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Corresponds with GET /api/v1/chains/{chainKey} (the `GetChain` operationId).
 	GetChain(ctx context.Context, chainKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateChainWithBody Update a chain
 	//
-	// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1681,7 +1681,7 @@ type ClientInterface interface {
 
 	// UpdateChain Update a chain
 	//
-	// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1690,7 +1690,7 @@ type ClientInterface interface {
 
 	// AddChainMemberWithBody Add a worker to a chain
 	//
-	// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+	// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1699,7 +1699,7 @@ type ClientInterface interface {
 
 	// AddChainMember Add a worker to a chain
 	//
-	// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+	// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1708,7 +1708,7 @@ type ClientInterface interface {
 
 	// RemoveChainMember Remove a worker from a chain
 	//
-	// Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.
+	// Removes a worker from a chain, and deletes the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Corresponds with DELETE /api/v1/chains/{chainKey}/members/{workerKey} (the `RemoveChainMember` operationId).
 	RemoveChainMember(ctx context.Context, chainKey string, workerKey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1965,7 +1965,7 @@ func (c *Client) GetWorkerActions(ctx context.Context, reqEditors ...RequestEdit
 
 // ListChains List chains
 //
-// Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
+// Lists the chains ordered by key, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
 //
 // Corresponds with GET /api/v1/chains (the `ListChains` operationId).
 func (c *Client) ListChains(ctx context.Context, params *ListChainsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1982,7 +1982,7 @@ func (c *Client) ListChains(ctx context.Context, params *ListChainsParams, reqEd
 
 // CreateChainWithBody Create a chain
 //
-// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2001,7 +2001,7 @@ func (c *Client) CreateChainWithBody(ctx context.Context, contentType string, bo
 
 // CreateChain Create a chain
 //
-// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2020,7 +2020,7 @@ func (c *Client) CreateChain(ctx context.Context, body CreateChainJSONRequestBod
 
 // DeleteChain Delete a chain
 //
-// Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.
+// Deletes a chain; its workers are kept and belong to no chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Corresponds with DELETE /api/v1/chains/{chainKey} (the `DeleteChain` operationId).
 func (c *Client) DeleteChain(ctx context.Context, chainKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2037,7 +2037,7 @@ func (c *Client) DeleteChain(ctx context.Context, chainKey string, reqEditors ..
 
 // GetChain Get a chain
 //
-// Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.
+// Returns one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Corresponds with GET /api/v1/chains/{chainKey} (the `GetChain` operationId).
 func (c *Client) GetChain(ctx context.Context, chainKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2054,7 +2054,7 @@ func (c *Client) GetChain(ctx context.Context, chainKey string, reqEditors ...Re
 
 // UpdateChainWithBody Update a chain
 //
-// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2073,7 +2073,7 @@ func (c *Client) UpdateChainWithBody(ctx context.Context, chainKey string, conte
 
 // UpdateChain Update a chain
 //
-// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2092,7 +2092,7 @@ func (c *Client) UpdateChain(ctx context.Context, chainKey string, body UpdateCh
 
 // AddChainMemberWithBody Add a worker to a chain
 //
-// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2111,7 +2111,7 @@ func (c *Client) AddChainMemberWithBody(ctx context.Context, chainKey string, co
 
 // AddChainMember Add a worker to a chain
 //
-// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2130,7 +2130,7 @@ func (c *Client) AddChainMember(ctx context.Context, chainKey string, body AddCh
 
 // RemoveChainMember Remove a worker from a chain
 //
-// Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.
+// Removes a worker from a chain, and deletes the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Corresponds with DELETE /api/v1/chains/{chainKey}/members/{workerKey} (the `RemoveChainMember` operationId).
 func (c *Client) RemoveChainMember(ctx context.Context, chainKey string, workerKey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4221,7 +4221,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListChainsWithResponse List chains
 	//
-	// Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
+	// Lists the chains ordered by key, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4230,7 +4230,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateChainWithBodyWithResponse Create a chain
 	//
-	// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4239,7 +4239,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateChainWithResponse Create a chain
 	//
-	// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4248,7 +4248,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteChainWithResponse Delete a chain
 	//
-	// Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.
+	// Deletes a chain; its workers are kept and belong to no chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4257,7 +4257,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetChainWithResponse Get a chain
 	//
-	// Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.
+	// Returns one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4266,7 +4266,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateChainWithBodyWithResponse Update a chain
 	//
-	// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4275,7 +4275,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateChainWithResponse Update a chain
 	//
-	// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+	// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4284,7 +4284,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddChainMemberWithBodyWithResponse Add a worker to a chain
 	//
-	// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+	// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4293,7 +4293,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddChainMemberWithResponse Add a worker to a chain
 	//
-	// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+	// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -4302,7 +4302,7 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveChainMemberWithResponse Remove a worker from a chain
 	//
-	// Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.
+	// Removes a worker from a chain, and deletes the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -6425,6 +6425,8 @@ type DeleteWorkerResponse struct {
 	JSON403 *WorkerForbidden
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *WorkerNotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
 	// JSON503 the response for an HTTP 503 `application/json` response
@@ -6448,6 +6450,11 @@ func (r DeleteWorkerResponse) GetJSON403() *WorkerForbidden {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r DeleteWorkerResponse) GetJSON404() *WorkerNotFound {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteWorkerResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
 }
 
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
@@ -6969,7 +6976,7 @@ func (c *ClientWithResponses) GetWorkerActionsWithResponse(ctx context.Context, 
 
 // ListChainsWithResponse List chains
 //
-// Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
+// Lists the chains ordered by key, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -6984,7 +6991,7 @@ func (c *ClientWithResponses) ListChainsWithResponse(ctx context.Context, params
 
 // CreateChainWithBodyWithResponse Create a chain
 //
-// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -6999,7 +7006,7 @@ func (c *ClientWithResponses) CreateChainWithBodyWithResponse(ctx context.Contex
 
 // CreateChainWithResponse Create a chain
 //
-// Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7014,7 +7021,7 @@ func (c *ClientWithResponses) CreateChainWithResponse(ctx context.Context, body 
 
 // DeleteChainWithResponse Delete a chain
 //
-// Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.
+// Deletes a chain; its workers are kept and belong to no chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -7029,7 +7036,7 @@ func (c *ClientWithResponses) DeleteChainWithResponse(ctx context.Context, chain
 
 // GetChainWithResponse Get a chain
 //
-// Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.
+// Returns one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -7044,7 +7051,7 @@ func (c *ClientWithResponses) GetChainWithResponse(ctx context.Context, chainKey
 
 // UpdateChainWithBodyWithResponse Update a chain
 //
-// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7059,7 +7066,7 @@ func (c *ClientWithResponses) UpdateChainWithBodyWithResponse(ctx context.Contex
 
 // UpdateChainWithResponse Update a chain
 //
-// Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+// Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7074,7 +7081,7 @@ func (c *ClientWithResponses) UpdateChainWithResponse(ctx context.Context, chain
 
 // AddChainMemberWithBodyWithResponse Add a worker to a chain
 //
-// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7089,7 +7096,7 @@ func (c *ClientWithResponses) AddChainMemberWithBodyWithResponse(ctx context.Con
 
 // AddChainMemberWithResponse Add a worker to a chain
 //
-// Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+// Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -7104,7 +7111,7 @@ func (c *ClientWithResponses) AddChainMemberWithResponse(ctx context.Context, ch
 
 // RemoveChainMemberWithResponse Remove a worker from a chain
 //
-// Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.
+// Removes a worker from a chain, and deletes the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -9739,8 +9746,12 @@ func ParseDeleteWorkerResponse(rsp *http.Response) (*DeleteWorkerResponse, error
 		}
 		response.JSON404 = &dest
 
-	case rsp.StatusCode == 409:
-		break // No content-type
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

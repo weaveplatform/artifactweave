@@ -686,9 +686,12 @@ components:
             or GENERIC_EVENT.
           type: string
         chainKey:
-          description: Optional within this object. The Chain whose shared properties and secrets would be merged
-            under the worker's own. Chains are not served yet, so no Chain exists and any chainKey is rejected with
-            400, as a Chain that does not exist is; an empty one is rejected with 400 too.
+          description: Optional within this object. The Chain whose shared properties and secrets are merged under
+            the worker's own, a key the worker defines itself winning. A worker that belongs to a Chain accepts only
+            its own Chain. For a worker in no Chain, an unsaved one included, the Chain must belong to the worker's
+            project; a worker with no project may use any Chain. Rejected with 400 when the Chain does not exist,
+            is not the worker's Chain or belongs to another project, and when empty. Without it, a member still runs
+            with the keys of its Chain.
           minLength: 1
           type: string
         code:
@@ -1514,7 +1517,11 @@ paths:
         '404':
           $ref: '#/components/responses/WorkerNotFound'
         '409':
-          description: The worker belongs to a chain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The worker belongs to a chain; remove it from the chain first.
       summary: Delete a worker
       tags:
       - workers

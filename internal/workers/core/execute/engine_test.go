@@ -721,6 +721,78 @@ func TestUnitEngineRetry(t *testing.T) {
 	}
 }
 
+// TestUnitEngineChainKeys: a member runs with its Chain's shared
+// properties under its own, its own winning, and its services read the
+// Chain's secrets; membership is read for the run, not taken from the
+// worker passed in; a test's chainKey names the Chain of unsaved code; a
+// worker in no Chain gets none; and a membership that cannot be read is
+// retried without running.
+func TestUnitEngineChainKeys(t *testing.T) {
+	f := newFixture(t, nil)
+	ctx := t.Context()
+	w := f.save(t, model.Worker{
+		Key: "w", Action: "GENERIC_EVENT", Enabled: true, Properties: map[string]string{"own": "worker", "a": "1"},
+	})
+	if err := f.store.Workers().CreateChain(ctx, model.Chain{
+		Key: "c", ProjectKey: "p1", Members: []string{"w"},
+		Properties: map[string]string{"own": "chain", "shared": "chain"},
+	}, map[string]string{"token": "s"}); err != nil {
+		t.Fatal(err)
+	}
+	stale := w // read before it joined: no ChainKey
+	if _, err := f.engine.Run(ctx, stale, model.TriggerHTTP, nil, RunOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	in, e := f.sandbox.inputs[0], f.execs[0]
+	if in.Properties["own"] != "worker" || in.Properties["a"] != "1" || in.Properties["shared"] != "chain" ||
+		e.SharedChain != "c" {
+		t.Fatalf("member ran with %v, chain %q", in.Properties, e.SharedChain)
+	}
+	// A test's staged removal of the worker's own key lets the Chain's in.
+	opts := RunOptions{TestRun: true, StagedProperties: []definitions.Entry{{Key: "own", Remove: true}}}
+	if _, err := f.engine.Run(ctx, w, model.TriggerTest, nil, opts); err != nil {
+		t.Fatal(err)
+	}
+	if in = f.sandbox.inputs[1]; in.Properties["own"] != "chain" {
+		t.Fatalf("a staged removal ran with %v", in.Properties)
+	}
+	// Unsaved code with a test's chainKey.
+	opts = RunOptions{TestRun: true, ChainKey: "c", Code: "export default 1"}
+	if _, err := f.engine.Run(ctx, model.Worker{Action: "GENERIC_EVENT"}, model.TriggerTest, nil, opts); err != nil {
+		t.Fatal(err)
+	}
+	if in, e = f.sandbox.inputs[2], f.execs[2]; in.Properties["shared"] != "chain" || e.SharedChain != "c" {
+		t.Fatalf("unsaved code ran with %v, chain %q", in.Properties, e.SharedChain)
+	}
+	// After leaving the Chain, none.
+	if err := f.store.Workers().RemoveChainMember(ctx, "c", "w"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.engine.Run(ctx, w, model.TriggerHTTP, nil, RunOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if in, e = f.sandbox.inputs[3], f.execs[3]; in.Properties["shared"] != "" || e.SharedChain != "" {
+		t.Fatalf("a former member ran with %v, chain %q", in.Properties, e.SharedChain)
+	}
+	f.engine.d.Store = noChainStore{f.store}
+	calls := f.sandbox.count()
+	if _, err := f.engine.Run(ctx, w, model.TriggerHTTP, nil, RunOptions{}); !errors.Is(err, ErrRetry) ||
+		f.sandbox.count() != calls {
+		t.Fatalf("membership unreadable: %v", err)
+	}
+}
+
+// noChainStore fails every read of a worker's Chain.
+type noChainStore struct{ port.Store }
+
+func (s noChainStore) Workers() port.WorkerStore { return noChainWorkers{s.Store.Workers()} }
+
+type noChainWorkers struct{ port.WorkerStore }
+
+func (noChainWorkers) MemberChain(context.Context, string) (model.Chain, error) {
+	return model.Chain{}, errBroken
+}
+
 // TestUnitEngineSandboxAndCompiler: a test's code runs instead of the saved
 // source, base64 included; code that does not compile, or is not valid
 // base64, is WORKER_SCRIPT_ERROR; the sandbox's own error is returned; the

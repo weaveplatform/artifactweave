@@ -548,6 +548,9 @@ func (s *Service) Update(ctx context.Context, in Save) error {
 		if err := s.validate(tctx, w, in); err != nil {
 			return err
 		}
+		if err := s.keepsChainProject(tctx, before, w); err != nil {
+			return err
+		}
 		stored, err := ws.Secrets(tctx, in.Key)
 		if err != nil {
 			return fmt.Errorf("worker secrets: %w", err)
@@ -658,8 +661,10 @@ func (s *Service) List(ctx context.Context, action, project string) ([]Definitio
 }
 
 // Delete removes a worker with its state, secrets, properties and
-// executions. project is the projectKey query, as for Get. Workers belong
-// to no chain, so a delete never conflicts [I].
+// executions. project is the projectKey query, as for Get. A worker that
+// belongs to a Chain is refused with ErrInChain, 409 (deleteworker.md); it
+// is read under its row lock, so a concurrent Add Worker to Chain waits for
+// the delete, or the delete for it.
 func (s *Service) Delete(ctx context.Context, key, project string) error {
 	if _, _, err := admit(ctx, project); err != nil {
 		return err
@@ -669,6 +674,13 @@ func (s *Service) Delete(ctx context.Context, key, project string) error {
 		before, err := find(tctx, ws, key, project)
 		if err != nil {
 			return err
+		}
+		locked, err := ws.Lock(tctx, key)
+		if err != nil {
+			return fmt.Errorf("lock worker %q: %w", key, err)
+		}
+		if locked.ChainKey != "" {
+			return ErrInChain
 		}
 		if err := ws.Delete(tctx, key); err != nil {
 			return fmt.Errorf("delete worker %q: %w", key, err)

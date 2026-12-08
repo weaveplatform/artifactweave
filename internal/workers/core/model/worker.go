@@ -111,6 +111,11 @@ type Worker struct {
 	// Properties are the worker's properties, in clear text. The store
 	// reads them back as nil when there are none.
 	Properties map[string]string
+	// ChainKey is the Chain the worker belonged to when it was read, empty
+	// for none. The store fills it on every read and ignores it on writes:
+	// membership changes only through the Chain operations. An execution
+	// reads membership afresh rather than trusting a copy held in an index.
+	ChainKey string
 	// CreatedBy is the subject of the principal that created the worker:
 	// the user whose permissions its platformToken will carry.
 	CreatedBy string

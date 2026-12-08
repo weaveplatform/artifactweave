@@ -16,7 +16,7 @@ func New(db *dialect.Store) *Store { return &Store{Store: db} }
 
 // Module registers the workers module with the SQL layer: its migration
 // stream, under the name that keys the stream's rows in schema_migrations,
-// and the sealed column its worker store writes. The column keeps the
+// and the sealed columns its worker store writes. Each column keeps the
 // purpose and the row id the store seals with, because both are
 // authenticated with every value (decision 0017): a change to either makes
 // the stored secrets unreadable.
@@ -28,6 +28,10 @@ var Module = dialect.Module{
 			Table: "worker_secrets", Column: "value", Purpose: purposeWorkerSecret,
 			Keys:  []string{"worker_key", "name"},
 			RowID: func(k []string) string { return k[0] + "/" + k[1] },
+		},
+		{
+			Table: "worker_chain_secrets", Column: "value", Purpose: purposeChainSecret,
+			Keys: []string{"chain_key", "name"}, RowID: func(k []string) string { return k[0] + "/" + k[1] },
 		},
 	},
 }
