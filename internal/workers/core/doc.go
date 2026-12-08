@@ -10,9 +10,11 @@
 // # Inputs
 //
 // Gate calls from artifacts before downloads: core/gate (HOOK-01, #2256).
+// Token gate calls from access before token creation and revocation, and
+// the token expiry sweep's batches: core/gate (HOOK-08, #2263).
 // Artifacts events for the AFTER_* actions: artifact.deployed and
 // artifact.cached so far (core/afteraction, HOOK-02, #2257). Planned: gate
-// calls before uploads and token creation, and the other events (target
+// calls before uploads, and the other events (target
 // layout, lines 680-681).
 //
 // # Outputs
@@ -29,7 +31,9 @@
 //   - binding.go: which workers run for which repositories and filters.
 //   - BEFORE_DOWNLOAD and BEFORE_DOWNLOAD_REQUEST run synchronously:
 //     implemented as core/gate, artifacts/api.Gate (HOOK-01, #2256). Planned:
-//     the other BEFORE_* gates.
+//     the other BEFORE_* gates. BEFORE_CREATE_TOKEN, BEFORE_REVOKE_TOKEN
+//     and BEFORE_TOKEN_EXPIRY: core/gate, access/api.TokenGate (HOOK-08,
+//     #2263).
 //   - AFTER_* workers from committed events and from Dispatch:
 //     implemented as core/afteraction (HOOK-02, #2257).
 //   - One execution with its payload, limits and result mapping, the

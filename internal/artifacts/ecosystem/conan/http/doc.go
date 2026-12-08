@@ -119,7 +119,8 @@
 // P10 (#1554): virtual walks use the shared engine, including nesting, cycles,
 // duplicates, member permissions and pass-over warnings. Revision and search
 // mergers use the shared visibility-aware cache; uploads check the default
-// deployment target.
+// deployment target. A BEFORE_CREATE_TOKEN worker's refusal of a login
+// answers 403 with its message (HOOK-08, #2263).
 //
 // # Testing
 //

@@ -348,6 +348,29 @@ repository filter: a worker saved without `artifactFilterCriteria` is refused wi
   `values` are the key's values when the worker runs, which is after the change: a key
   removed since, or an item deleted since, runs with `values: []`.
 
+## Token hooks
+
+Enabled `BEFORE_CREATE_TOKEN`, `BEFORE_REVOKE_TOKEN` and `BEFORE_TOKEN_EXPIRY` workers see
+access tokens ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263)):
+
+- **Answers.** `CREATE_TOKEN_STOP` or `REVOKE_TOKEN_STOP` (or `2`) refuses with 403 and the
+  worker's message, and no token is created or revoked. `*_WARN` (or `3`) goes ahead with
+  the `X-JFrog-Worker-Warning` header. The token created is always the one requested:
+  other fields a worker returns are ignored. Several workers and failures behave as for
+  downloads.
+- **When they run.** `BEFORE_CREATE_TOKEN` runs for tokens that users and clients ask
+  for: the Access and legacy token APIs, refreshes, OIDC exchanges, Distribution's token
+  route, and npm and Conan logins. `BEFORE_REVOKE_TOKEN` runs for revocations by id or
+  value, from the legacy and Distribution routes and from `npm logout`.
+- **Not hooked.** Tokens the platform makes for itself: a worker's `platformToken`, the
+  encrypted password, service and peer tokens, registry bearer tokens and browser
+  logins. Expired-token clean-up, user deletion and the revocation of a refreshed token
+  run no revoke worker.
+- **Expiry.** Every hour the server collects tokens that expire within the next day and
+  have not yet been announced. It runs each `BEFORE_TOKEN_EXPIRY` worker after the fact
+  with up to 100 of them in `tokens` and the `system` user context. Each token is
+  announced once. Its result is a message only.
+
 ## Authoring workers
 
 ### The worker function

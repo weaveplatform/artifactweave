@@ -49,11 +49,13 @@ func TestUnitEngineStatusTable(t *testing.T) {
 	if forms < 100 {
 		t.Fatalf("only %d forms checked", forms)
 	}
-	// BEFORE_TOKEN_EXPIRY also takes the CREATE_TOKEN names JFrog's sample
-	// returns.
+	// BEFORE_TOKEN_EXPIRY returns a message only (HOOK-08): the
+	// CREATE_TOKEN_PROCEED of JFrog's sample is read past, never as a
+	// decision.
 	expiry, _ := catalogue.Lookup("BEFORE_TOKEN_EXPIRY")
-	if out, err := normalise(expiry, json.RawMessage(`{"status":"CREATE_TOKEN_STOP"}`)); err != nil || out.Decision != model.Stop {
-		t.Errorf("BEFORE_TOKEN_EXPIRY CREATE_TOKEN_STOP: %+v %v", out, err)
+	if out, err := normalise(expiry, json.RawMessage(`{"status":"CREATE_TOKEN_STOP","message":"due"}`)); err != nil ||
+		out.Decision != model.Proceed || out.Message != "due" {
+		t.Errorf("BEFORE_TOKEN_EXPIRY: %+v %v", out, err)
 	}
 	// An alias normalises as the action it names.
 	upload, _ := catalogue.Lookup("BEFORE_UPLOAD_REQUEST")

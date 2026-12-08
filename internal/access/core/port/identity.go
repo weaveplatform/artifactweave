@@ -158,6 +158,16 @@ type TokenStore interface {
 	// DeleteExpired removes tokens that expired before t and returns how
 	// many; tokens that never expire are kept.
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
+	// ExpiringUnnotified returns at most limit tokens issued here (no
+	// Origin) that expire after after and no later than until and whose
+	// expiry has not been announced (ExpiryNotified is zero), ordered by
+	// expiry and id. The expiry sweep reads its batches with it (HOOK-08).
+	ExpiringUnnotified(ctx context.Context, after, until time.Time, limit int) ([]model.Token, error)
+	// MarkExpiryNotified sets ExpiryNotified on the token with id to at,
+	// unless it is set already; false when the token is gone or was
+	// marked, so of two sweeps that read the same token only one
+	// announces it.
+	MarkExpiryNotified(ctx context.Context, id string, at time.Time) (bool, error)
 }
 
 // KeypairField is one field of a key pair that SetKeypairField writes on

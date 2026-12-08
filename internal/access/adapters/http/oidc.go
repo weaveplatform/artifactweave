@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/idtoken"
 	"github.com/weaveplatform/artifactweave/internal/access/core/oidc"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -44,6 +45,8 @@ func (s AccessService) oidc() (oidc.Service, error) {
 // a token that does not verify, and is logged so an operator sees why.
 func (s AccessService) oidcError(ctx context.Context, op string, err error) error {
 	switch {
+	case errors.Is(err, accessapi.ErrTokenRefused):
+		return tokenRefused(err)
 	case errors.Is(err, kernel.ErrAPIRestricted):
 		return kernel.ErrAPIRestricted
 	case errors.Is(err, oidc.ErrNotFound):

@@ -24,11 +24,6 @@ const (
 	extraExecutionStatus  = "executionStatus"
 )
 
-// tokenExpiryFamily is the family JFrog's BEFORE_TOKEN_EXPIRY sample
-// returns, CREATE_TOKEN_PROCEED, although the action's own names are the
-// bare ones; both are accepted for it.
-const tokenExpiryFamily = "CREATE_TOKEN"
-
 // normalise turns what the script returned for action a into the outcome its
 // trigger applies (baseline rule 8):
 //   - a before-action's status is the number 1, 2 or 3, or the name
@@ -95,8 +90,7 @@ func invalidStatus(a catalogue.Action) error {
 }
 
 // decision reads one status value: the number 1, 2 or 3, or a name of the
-// action's statuses (Statuses), the bare names, and for BEFORE_TOKEN_EXPIRY
-// the CREATE_TOKEN names its sample returns.
+// action's statuses (Statuses), or the bare names.
 func decision(a catalogue.Action, raw json.RawMessage) (model.Decision, bool) {
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || isNull(raw) {
@@ -121,11 +115,7 @@ func decision(a catalogue.Action, raw json.RawMessage) (model.Decision, bool) {
 	if json.Unmarshal(raw, &name) != nil {
 		return 0, false
 	}
-	families := []string{a.StatusFamily, ""}
-	if a.Name == "BEFORE_TOKEN_EXPIRY" {
-		families = append(families, tokenExpiryFamily)
-	}
-	for _, family := range families {
+	for _, family := range []string{a.StatusFamily, ""} {
 		verdict, ok := name, family == ""
 		if family != "" {
 			verdict, ok = strings.CutPrefix(name, family+"_")

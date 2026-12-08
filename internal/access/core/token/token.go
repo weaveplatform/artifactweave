@@ -12,6 +12,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -113,6 +114,9 @@ type Service struct {
 	// callback that verifies or issues a token cannot deadlock a rotation.
 	hooksMu sync.Mutex
 	rotated []func(context.Context)
+
+	// gate is the token gate SetGate registered (HOOK-08); nil proceeds.
+	gate atomic.Pointer[gateBox]
 }
 
 // New returns a Service. The instance identity must exist: the issuer is
@@ -288,6 +292,12 @@ func (s *Service) Issue(ctx context.Context, r Request) (Issued, error) {
 	}
 	if expiresIn > 0 {
 		rec.ExpiresAt = now.Add(expiresIn)
+	}
+	// After every check that could refuse the request and before anything
+	// is signed or written, so a worker sees the token as it would be
+	// stored and a refusal leaves nothing behind.
+	if err := s.gateCreate(ctx, r, rec, expiresIn); err != nil {
+		return Issued{}, err
 	}
 	out := Issued{Record: rec, ExpiresIn: int64(expiresIn / time.Second)}
 	keys := s.current()
@@ -648,62 +658,75 @@ func (s *Service) RefreshAs(
 	c RefreshCheck,
 ) (Issued, error) {
 	var out Issued
-	err := s.st.Tx(ctx, func(ctx context.Context) error {
-		if err := s.st.Projects().Guard(ctx); err != nil {
-			return fmt.Errorf("token: guard refresh: %w", err)
-		}
-		old, err := s.byDigest(ctx, port.DigestRefresh, refreshToken)
-		if err != nil {
+	// A refresh creates a token, so BEFORE_CREATE_TOKEN gates it [I],
+	// outside the transaction that swaps the old token for the new.
+	err := s.GateCreates(ctx, func(ctx context.Context) error {
+		return s.st.Tx(ctx, func(ctx context.Context) error {
+			var err error
+			out, err = s.refreshTx(ctx, refreshToken, c)
 			return err
-		}
-		if err := s.currentProjects(ctx, old); err != nil {
-			return err
-		}
-		if !old.ExpiresAt.IsZero() &&
-			!s.now().Before(old.ExpiresAt.Add(accessapi.DefaultRefreshGrace)) {
-			return fmt.Errorf("%w: refresh token expired", authn.ErrInvalidToken)
-		}
-		sub, err := model.ParseSubject(old.Subject)
-		if err != nil {
-			return fmt.Errorf("%w: %w", authn.ErrInvalidToken, err)
-		}
-		if c.Username != "" && !model.SameUsername(sub.Name, c.Username) {
-			return ErrRefreshOtherUser
-		}
-		if c.TokenID != "" && old.ID != c.TokenID {
-			return fmt.Errorf("%w: refresh token of another token", authn.ErrInvalidToken)
-		}
-		if err := authn.CheckAPIRestriction(
-			ctx,
-			s.st.APIRestrictions(),
-			sub.Name,
-			s.now(),
-		); err != nil {
-			return fmt.Errorf("token: restricted refresh: %w", err)
-		}
-		var lifetime time.Duration
-		if !old.ExpiresAt.IsZero() {
-			lifetime = old.ExpiresAt.Sub(old.IssuedAt)
-		}
-		if err := s.st.Tokens().Delete(ctx, old.ID); err != nil {
-			return fmt.Errorf("token: revoke: %w", err)
-		}
-		out, err = s.Issue(ctx, Request{
-			Username: sub.Name, Scope: old.Scope, ExpiresIn: &lifetime, Refreshable: true,
-			ForceRevocable: old.Revocable, Audience: old.Audience, Description: old.Description,
-			ProjectKey: old.ProjectKey, IncludeReference: len(old.ReferenceDigest) > 0,
-			// The lifetime was allowed when the token was first issued.
-			ByAdmin: true,
-			// A transient user's token stays one: as a stored user's, the
-			// refreshed token would answer 401 for want of a user record.
-			Identity: old.Identity,
 		})
-		return err
 	})
 	if err != nil {
 		return Issued{}, fmt.Errorf("token: refresh: %w", err)
 	}
 	return out, nil
+}
+
+// refreshTx is RefreshAs's transaction: it checks the refresh token,
+// revokes the token it belongs to and issues the new one. The old token's
+// revocation is the refresh's own, so BEFORE_REVOKE_TOKEN does not gate
+// it.
+func (s *Service) refreshTx(ctx context.Context, refreshToken string, c RefreshCheck) (Issued, error) {
+	if err := s.st.Projects().Guard(ctx); err != nil {
+		return Issued{}, fmt.Errorf("token: guard refresh: %w", err)
+	}
+	old, err := s.byDigest(ctx, port.DigestRefresh, refreshToken)
+	if err != nil {
+		return Issued{}, err
+	}
+	if err := s.currentProjects(ctx, old); err != nil {
+		return Issued{}, err
+	}
+	if !old.ExpiresAt.IsZero() &&
+		!s.now().Before(old.ExpiresAt.Add(accessapi.DefaultRefreshGrace)) {
+		return Issued{}, fmt.Errorf("%w: refresh token expired", authn.ErrInvalidToken)
+	}
+	sub, err := model.ParseSubject(old.Subject)
+	if err != nil {
+		return Issued{}, fmt.Errorf("%w: %w", authn.ErrInvalidToken, err)
+	}
+	if c.Username != "" && !model.SameUsername(sub.Name, c.Username) {
+		return Issued{}, ErrRefreshOtherUser
+	}
+	if c.TokenID != "" && old.ID != c.TokenID {
+		return Issued{}, fmt.Errorf("%w: refresh token of another token", authn.ErrInvalidToken)
+	}
+	if err := authn.CheckAPIRestriction(
+		ctx,
+		s.st.APIRestrictions(),
+		sub.Name,
+		s.now(),
+	); err != nil {
+		return Issued{}, fmt.Errorf("token: restricted refresh: %w", err)
+	}
+	var lifetime time.Duration
+	if !old.ExpiresAt.IsZero() {
+		lifetime = old.ExpiresAt.Sub(old.IssuedAt)
+	}
+	if err := s.st.Tokens().Delete(ctx, old.ID); err != nil {
+		return Issued{}, fmt.Errorf("token: revoke: %w", err)
+	}
+	return s.Issue(ctx, Request{
+		Username: sub.Name, Scope: old.Scope, ExpiresIn: &lifetime, Refreshable: true,
+		ForceRevocable: old.Revocable, Audience: old.Audience, Description: old.Description,
+		ProjectKey: old.ProjectKey, IncludeReference: len(old.ReferenceDigest) > 0,
+		// The lifetime was allowed when the token was first issued.
+		ByAdmin: true,
+		// A transient user's token stays one: as a stored user's, the
+		// refreshed token would answer 401 for want of a user record.
+		Identity: old.Identity,
+	})
 }
 
 // EncryptedPassword returns the user's encrypted password: the reference
@@ -716,7 +739,9 @@ func (s *Service) EncryptedPassword(ctx context.Context, username string) (strin
 		return secret, err
 	}
 	never := time.Duration(0)
-	issued, err := s.Issue(ctx, Request{
+	// The encrypted password stands in for the user's password, which no
+	// worker gates either [I].
+	issued, err := s.Issue(accessapi.WithoutTokenGate(ctx), Request{
 		Username: username, ExpiresIn: &never, ForceRevocable: true,
 		Description: "encrypted password", Purpose: model.TokenPurposeEncryptedPassword,
 		// Never expiring is otherwise admin only; this token stands in for
@@ -788,6 +813,11 @@ func (s *Service) RevokeRefresh(ctx context.Context, raw string) error {
 func (s *Service) revoke(ctx context.Context, rec model.Token) error {
 	if !rec.Revocable {
 		return accessapi.ErrNotRevocable
+	}
+	// After the revocable check, so a token that cannot be revoked never
+	// runs a worker, and before the delete, so a refusal keeps it valid.
+	if err := s.gateRevoke(ctx, rec); err != nil {
+		return err
 	}
 	if err := s.st.Tokens().Delete(ctx, rec.ID); err != nil {
 		return fmt.Errorf("token: revoke: %w", err)

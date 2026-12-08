@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -21,11 +22,16 @@ import (
 // access log sees.
 func apiError(ctx context.Context, err error) error {
 	var typed *apierror.Error
+	var refusal *accessapi.TokenRefusal
 	switch {
 	case err == nil:
 		return nil
 	case errors.As(err, &typed):
 		return err
+	case errors.As(err, &refusal):
+		// A token worker's refusal (HOOK-08), its message in the
+		// Distribution envelope.
+		return apierror.New(http.StatusForbidden, refusal.Message)
 	case errors.Is(err, retention.ErrDisabled):
 		// JFrog answers retention's keep, report, delete and audit with 405
 		// while the service is disabled.

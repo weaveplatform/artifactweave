@@ -353,8 +353,12 @@ func (s *Service) redeem(ctx context.Context, match func(*approval) bool, code b
 		if !s.d.Now().Before(selected.expires) {
 			return accessapi.ErrNativeLogin
 		}
+		// Not gated by BEFORE_CREATE_TOKEN [I]: the token redeems an approval
+		// the user already gave in the browser, inside this transaction,
+		// where no worker may run (baseline rule 13), and neither npm's web
+		// login nor terraform login shows a server's refusal text.
 		out, err = s.d.Tokens.Issue(
-			ctx,
+			accessapi.WithoutTokenGate(ctx),
 			accessapi.TokenRequest{Username: p.Name, ExpiresIn: &s.d.TokenExpiry, ForceRevocable: true, Description: "native " + selected.request.Kind + " login"},
 		)
 		if err != nil {

@@ -83,7 +83,9 @@ func (s *Services) Close(ctx context.Context) error {
 	if issued == nil {
 		return nil
 	}
-	if err := s.r.deps.Tokens.RevokeID(ctx, issued.TokenID); err != nil && !errors.Is(err, kernel.ErrNotFound) {
+	// The platform's own revocation: a BEFORE_REVOKE_TOKEN worker must not
+	// keep an execution's token alive, nor run for it [I].
+	if err := s.r.deps.Tokens.RevokeID(accessapi.WithoutTokenGate(ctx), issued.TokenID); err != nil && !errors.Is(err, kernel.ErrNotFound) {
 		return fmt.Errorf("revoke the platform token: %w", err)
 	}
 	return nil
@@ -120,7 +122,10 @@ func (s *Services) token(ctx context.Context) (string, error) {
 	}
 	notAfter := deadline.Add(tokenGrace)
 	life := time.Until(notAfter)
-	issued, err := d.Tokens.Issue(ctx, accessapi.TokenRequest{
+	// The platform's own token: BEFORE_CREATE_TOKEN does not gate it [I],
+	// so a token worker that calls platformHttp never runs for its own
+	// execution's token, recursively.
+	issued, err := d.Tokens.Issue(accessapi.WithoutTokenGate(ctx), accessapi.TokenRequest{
 		Username:       user,
 		Scope:          kernel.UserScope(),
 		ExpiresIn:      &life,

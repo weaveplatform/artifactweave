@@ -270,6 +270,9 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	// The gate is artifacts' contract and workers' implementation, so it is
 	// registered here, where both modules exist (decision 0044).
 	art.RegisterGate(wrk.Gates())
+	// Likewise the token gate (HOOK-08): access's contract, workers'
+	// implementation.
+	acc.RegisterTokenGate(wrk.TokenGate())
 	return modules{
 		access: acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
 		events: d.events, notifications: notify, workers: wrk, sandbox: pool,

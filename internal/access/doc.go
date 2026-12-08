@@ -125,12 +125,18 @@
 // permissions as the destination sections of the stored permissions and
 // answers Covers; the Tokens binding's Refresh, List, RevokeID and
 // RevokeRefresh, with Refresh's refusals as the contract's sentinels.
+// P17 HOOK-08 (#2263): RegisterTokenGate, and the token expiry sweep's
+// schedule (EnsureSchedules, ScheduleHandlers: access:token-expiry,
+// hourly), which internal/app runs on the platform scheduler.
 //
 // # Testing
 //
 //   - TestUnitNew: a store is required and New calls none of its methods;
 //     without the services their fields are nil interfaces and every other
 //     contract is bound, and Settings is published.
+//   - TestUnitTokenExpirySchedule (schedule_test.go): the sweep's schedule
+//     created once, its handler announcing through the registered token
+//     gate with the trigger's fence, and nothing without a token service.
 //   - TestUnitAuthenticatorBinding, TestUnitAuthorizerBinding,
 //     TestUnitTokensBinding: each method over the in-memory store and access
 //     core's services, the rechecks reading the module's token records, and

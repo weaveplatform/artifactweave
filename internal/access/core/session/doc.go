@@ -36,6 +36,7 @@
 //
 // # Status
 //
-// Implemented for #262. External identity providers, MFA challenges and
+// Implemented for #262. A browser login's token asks no
+// BEFORE_CREATE_TOKEN worker (HOOK-08, #2263). External identity providers, MFA challenges and
 // shared HA sessions retain their separate P21/P35 owners.
 package session

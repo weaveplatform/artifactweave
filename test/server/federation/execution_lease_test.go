@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/access"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
@@ -47,13 +48,20 @@ func TestAccSingleReplicationQuartzManualAndExpiredSQLLease(t *testing.T) {
 					t.Fatal(err)
 				}
 				// The runtime also holds the garbage collector's schedule, due
-				// every four hours. This test counts and leases fires of one
-				// schedule on a clock that may cross a collection fire, so
-				// move collection beyond the window; otherwise its fire is
-				// the "second" occurrence, depending on the time of day.
+				// every four hours, and the token expiry sweep's, due every
+				// hour. This test counts and leases fires of one schedule on a
+				// clock that may cross their fires, so move both beyond the
+				// window; otherwise their fire is the "second" occurrence,
+				// depending on the time of day.
 				farGC := "0 0 0 1 1 ? 2099" // Quartz's last year
 				if _, err := support.StoragePolicies(w.runtime.Store).Apply(t.Context(),
 					artifactsapi.StoragePolicyChange{GCCron: &farGC}, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+				if err := w.runtime.Store.Tx(t.Context(), func(ctx context.Context) error {
+					_, err := (&schedule.Service{Store: w.runtime.Store}).Configure(ctx, access.ExpirySchedule, farGC, "", true)
+					return err
+				}); err != nil {
 					t.Fatal(err)
 				}
 				var clock atomic.Int64
