@@ -1,6 +1,8 @@
 package gate
 
 import (
+	"bytes"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -52,5 +54,51 @@ func TestUnitGateRepositoryActions(t *testing.T) {
 		if got := strings.Join(runner.ran, ","); got != tc.ran {
 			t.Errorf("%s (%s) ran %q, want %q", tc.key, tc.class, got, tc.ran)
 		}
+	}
+}
+
+// TestUnitGateSkipsUnfilteredRepositoryCreate: an enabled BEFORE_REPO_CREATE
+// worker stored without the repository filter its action requires (#2301),
+// which a save now refuses, is left out of the index with one WARN line
+// however often the index refreshes, so it runs for no repository. A
+// BEFORE_REPO_UPDATE worker without a filter, which 7.x does not require,
+// still runs for every repository. Storing a filter brings the create
+// worker back.
+func TestUnitGateSkipsUnfilteredRepositoryCreate(t *testing.T) {
+	st := newStore()
+	save(t, st, "legacy", model.WorkerFilter{}, func(w *model.Worker) { w.Action = artapi.ActionBeforeRepoCreate })
+	save(t, st, "updates", model.WorkerFilter{}, func(w *model.Worker) { w.Action = artapi.ActionBeforeRepoUpdate })
+	var logs bytes.Buffer
+	g := New(Deps{Store: st, Runner: &fakeRunner{}, Log: slog.New(slog.NewTextHandler(&logs, nil))})
+	for range 3 {
+		if err := g.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if g.Has(artapi.ActionBeforeRepoCreate) || g.Wants(artapi.ActionBeforeRepoCreate, "any", "") {
+		t.Fatal("an unfiltered BEFORE_REPO_CREATE worker was indexed")
+	}
+	if !g.Wants(artapi.ActionBeforeRepoUpdate, "any", "") {
+		t.Fatal("an unfiltered BEFORE_REPO_UPDATE worker was left out")
+	}
+	out := logs.String()
+	if n := strings.Count(out, "worker=legacy"); n != 1 ||
+		!strings.Contains(out, "requires a repository filter") || strings.Contains(out, "updates") {
+		t.Fatalf("logged %d lines for legacy:\n%s", n, out)
+	}
+
+	w, err := st.Workers().Get(t.Context(), "legacy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Filter = model.WorkerFilter{Present: true, AnyLocal: on(true)}
+	if err := st.Workers().Update(t.Context(), w); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !g.Wants(artapi.ActionBeforeRepoCreate, "any", "") {
+		t.Fatal("a filtered BEFORE_REPO_CREATE worker was left out")
 	}
 }
