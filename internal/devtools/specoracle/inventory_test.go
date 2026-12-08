@@ -405,3 +405,49 @@ func keysOf(m map[string]any) []string {
 	}
 	return out
 }
+
+// TestUnitBuildInventoryOrdersSharedKeysBySource covers a key that several
+// pages of one family document, as a verified full definition and the pages
+// embedding the same operation do. Family and key tie there, and an unstable
+// sort reordered their sources on every run (#2312). Thirty pages push the
+// sort past its insertion-sort cut-off, and the manifest lists them in
+// reverse source order.
+func TestUnitBuildInventoryOrdersSharedKeysBySource(t *testing.T) {
+	dir := t.TempDir()
+	const family = "administration-jfrog-platform-artifactory-system-api"
+	if err := os.MkdirAll(filepath.Join(dir, family), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	page := `{"openapi": "3.0.0", "paths": {"/api/system/ping": {"get": {"responses": {"200": {"description": "x"}}}}}}`
+	var manifest Manifest
+	const pages = 30
+	for i := range pages {
+		file := fmt.Sprintf("%s/p%02d.json", family, i)
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(file)), []byte(page), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		manifest.Entries = append(manifest.Entries, ManifestEntry{
+			File: file,
+			URL:  fmt.Sprintf("https://docs.example/page-%02d.md", pages-1-i),
+		})
+	}
+	data, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ManifestFile), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	inv, err := BuildInventory(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(inv.Operations) != pages {
+		t.Fatalf("got %d operations, want %d", len(inv.Operations), pages)
+	}
+	for i, op := range inv.Operations {
+		if want := fmt.Sprintf("https://docs.example/page-%02d.md", i); op.Source != want {
+			t.Fatalf("operation %d source %s, want %s", i, op.Source, want)
+		}
+	}
+}

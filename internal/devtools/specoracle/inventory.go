@@ -189,11 +189,19 @@ func BuildInventory(cacheDir string) (Inventory, error) {
 			inv.Operations = append(inv.Operations, op)
 		}
 	}
-	sort.Slice(inv.Operations, func(i, j int) bool {
-		if inv.Operations[i].Family != inv.Operations[j].Family {
-			return inv.Operations[i].Family < inv.Operations[j].Family
+	// One key can come from several blocks of the owning family: a verified
+	// full definition and the pages that also embed the operation (System,
+	// AWS IAM, Access Federation). Family and key alone left those ties to an
+	// unstable sort, so each run reordered their sources (#2312).
+	sort.SliceStable(inv.Operations, func(i, j int) bool {
+		a, b := inv.Operations[i], inv.Operations[j]
+		if a.Family != b.Family {
+			return a.Family < b.Family
 		}
-		return inv.Operations[i].Key < inv.Operations[j].Key
+		if a.Key != b.Key {
+			return a.Key < b.Key
+		}
+		return a.Source < b.Source
 	})
 	return inv, nil
 }

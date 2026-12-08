@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-07T00:29:56.6187Z",
-  "pages": 657,
+  "generated_at": "2026-12-08T13:47:32.645909Z",
+  "pages": 668,
   "schemas": [
     {
       "family": "administration-jfrog-artifactory-import-export-api",
@@ -4781,6 +4781,61 @@
     },
     {
       "family": "administration-jfrog-platform-rest-apis",
+      "name": "TenantAllowlistGetResponse",
+      "type": "object",
+      "fields": [
+        {
+          "name": "status",
+          "type": "string"
+        },
+        {
+          "name": "tenantFullDomainNames",
+          "type": "array",
+          "items": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
+      "name": "TenantAllowlistModifyRequest",
+      "type": "object",
+      "fields": [
+        {
+          "name": "tenantFullDomainNames",
+          "type": "array",
+          "items": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
+      "name": "TenantAllowlistModifyResponse",
+      "type": "object",
+      "fields": [
+        {
+          "name": "message",
+          "type": "string"
+        },
+        {
+          "name": "status",
+          "type": "string"
+        },
+        {
+          "name": "tenantFullDomainNames",
+          "type": "array",
+          "items": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
       "name": "TokenCreateRequest",
       "type": "object",
       "fields": [
@@ -5633,6 +5688,22 @@
     },
     {
       "family": "administration-jfrog-platform-rest-apis",
+      "name": "WorkerTestRunPayload",
+      "type": "allOf",
+      "composed": [
+        "allOf:WorkerExecutionPayload"
+      ],
+      "fields": [
+        {
+          "name": "chainKey",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "administration-jfrog-platform-rest-apis",
       "name": "WorkerUpdateRequest",
       "type": "object",
       "fields": [
@@ -5667,6 +5738,229 @@
         {
           "name": "sourceCode",
           "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-workers-api",
+      "name": "Chain",
+      "type": "object",
+      "fields": [
+        {
+          "name": "description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "projectKey",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "properties",
+          "type": "array",
+          "items": "object",
+          "required": true
+        },
+        {
+          "name": "secrets",
+          "type": "array",
+          "items": "object",
+          "required": true
+        },
+        {
+          "name": "workers",
+          "type": "array",
+          "items": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 4
+    },
+    {
+      "family": "administration-jfrog-platform-workers-api",
+      "name": "ChainCreateRequest",
+      "type": "object",
+      "fields": [
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "key",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "projectKey",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "properties",
+          "type": "array",
+          "items": "ChainSharedEntry",
+          "nullable": true
+        },
+        {
+          "name": "secrets",
+          "type": "array",
+          "items": "ChainSharedEntry",
+          "nullable": true
+        },
+        {
+          "name": "workers",
+          "type": "array",
+          "items": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-workers-api",
+      "name": "ChainMemberAddRequest",
+      "type": "object",
+      "fields": [
+        {
+          "name": "workerKey",
+          "type": "string",
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-workers-api",
+      "name": "ChainSharedEntry",
+      "type": "object",
+      "fields": [
+        {
+          "name": "key",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "markedForRecovery",
+          "type": "boolean"
+        },
+        {
+          "name": "markedForRemoval",
+          "type": "boolean"
+        },
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "variants": 1,
+      "used_by": 2
+    },
+    {
+      "family": "administration-jfrog-platform-workers-api",
+      "name": "ChainUpdateRequest",
+      "type": "object",
+      "fields": [
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "properties",
+          "type": "array",
+          "items": "ChainSharedEntry",
+          "nullable": true
+        },
+        {
+          "name": "secrets",
+          "type": "array",
+          "items": "ChainSharedEntry",
+          "nullable": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-workers-api",
+      "name": "CodeSampleSummary",
+      "type": "object",
+      "fields": [
+        {
+          "name": "action",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "readmeUrl",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "service",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "triggerType",
+          "type": "string",
+          "enum": [
+            "EVENT",
+            "HTTP",
+            "SCHEDULED"
+          ],
+          "required": true
+        }
+      ],
+      "variants": 1,
+      "used_by": 1
+    },
+    {
+      "family": "administration-jfrog-platform-workers-api",
+      "name": "CodeSamplesList",
+      "type": "object",
+      "fields": [
+        {
+          "name": "data",
+          "type": "array",
+          "items": "CodeSampleSummary",
+          "required": true
+        },
+        {
+          "name": "dataStatus",
+          "type": "string",
+          "enum": [
+            "error",
+            "fresh",
+            "outdated",
+            "unavailable"
+          ],
+          "required": true
+        },
+        {
+          "name": "repoUrl",
+          "type": "string",
+          "required": true
         }
       ],
       "variants": 1,
@@ -15499,7 +15793,7 @@
       "id": "deleteAccessFederation",
       "method": "DELETE",
       "path": "/access/api/v1/system/federation/{serverName}",
-      "source": "https://docs.jfrog.com/administration/reference/deleteaccessfederation.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
       "params": [
         {
           "name": "serverName",
@@ -15522,7 +15816,7 @@
       "id": "deleteAccessFederation",
       "method": "DELETE",
       "path": "/access/api/v1/system/federation/{serverName}",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "source": "https://docs.jfrog.com/administration/reference/deleteaccessfederation.md",
       "params": [
         {
           "name": "serverName",
@@ -15719,7 +16013,7 @@
       "id": "registerAccessFederation",
       "method": "POST",
       "path": "/access/api/v1/system/federation",
-      "source": "https://docs.jfrog.com/administration/reference/registeraccessfederation.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
       "request": [
         {
           "media": "application/json",
@@ -15746,7 +16040,7 @@
       "id": "registerAccessFederation",
       "method": "POST",
       "path": "/access/api/v1/system/federation",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "source": "https://docs.jfrog.com/administration/reference/registeraccessfederation.md",
       "request": [
         {
           "media": "application/json",
@@ -15815,7 +16109,7 @@
       "id": "fullBroadcastAccessFederation",
       "method": "PUT",
       "path": "/access/api/v1/system/federation/{serverName}/full_broadcast",
-      "source": "https://docs.jfrog.com/administration/reference/fullbroadcastaccessfederation.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
       "params": [
         {
           "name": "serverName",
@@ -15841,7 +16135,7 @@
       "id": "fullBroadcastAccessFederation",
       "method": "PUT",
       "path": "/access/api/v1/system/federation/{serverName}/full_broadcast",
-      "source": "https://dash.readme.com/api/v1/api-registry/4adnhwimtsmm97l",
+      "source": "https://docs.jfrog.com/administration/reference/fullbroadcastaccessfederation.md",
       "params": [
         {
           "name": "serverName",
@@ -15867,7 +16161,7 @@
       "id": "deleteHALicense",
       "method": "DELETE",
       "path": "/artifactory/api/system/licenses",
-      "source": "https://docs.jfrog.com/administration/reference/deletehalicense.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "licenseHash",
@@ -15895,7 +16189,7 @@
       "id": "deleteHALicense",
       "method": "DELETE",
       "path": "/artifactory/api/system/licenses",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/deletehalicense.md",
       "params": [
         {
           "name": "licenseHash",
@@ -16121,7 +16415,7 @@
       "id": "getReverseProxyConfiguration",
       "method": "GET",
       "path": "/artifactory/api/system/configuration/webServer",
-      "source": "https://docs.jfrog.com/administration/reference/getreverseproxyconfiguration.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "responses": {
         "200": [
           {
@@ -16140,7 +16434,7 @@
       "id": "getReverseProxyConfiguration",
       "method": "GET",
       "path": "/artifactory/api/system/configuration/webServer",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getreverseproxyconfiguration.md",
       "responses": {
         "200": [
           {
@@ -16259,7 +16553,7 @@
       "id": "getClusterLocks",
       "method": "GET",
       "path": "/artifactory/api/system/locks",
-      "source": "https://docs.jfrog.com/administration/reference/getclusterlocks.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "category",
@@ -16286,7 +16580,7 @@
       "id": "getClusterLocks",
       "method": "GET",
       "path": "/artifactory/api/system/locks",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getclusterlocks.md",
       "params": [
         {
           "name": "category",
@@ -16403,7 +16697,7 @@
       "id": "getSupportBundleMetadata",
       "method": "GET",
       "path": "/artifactory/api/system/support/bundle/{bundleId}",
-      "source": "https://docs.jfrog.com/administration/reference/getsupportbundlemetadata.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "bundleId",
@@ -16431,7 +16725,7 @@
       "id": "getSupportBundleMetadata",
       "method": "GET",
       "path": "/artifactory/api/system/support/bundle/{bundleId}",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getsupportbundlemetadata.md",
       "params": [
         {
           "name": "bundleId",
@@ -16555,7 +16849,7 @@
       "id": "getArtifactoryVersion",
       "method": "GET",
       "path": "/artifactory/api/system/version",
-      "source": "https://docs.jfrog.com/administration/reference/getartifactoryversion.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "responses": {
         "200": [
           {
@@ -16577,7 +16871,7 @@
       "id": "getArtifactoryVersion",
       "method": "GET",
       "path": "/artifactory/api/system/version",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/getartifactoryversion.md",
       "responses": {
         "200": [
           {
@@ -16723,7 +17017,7 @@
       "id": "reindexMetadataServer",
       "method": "POST",
       "path": "/artifactory/api/metadata_server/reindex",
-      "source": "https://docs.jfrog.com/administration/reference/reindexmetadataserver.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "async",
@@ -16764,7 +17058,7 @@
       "id": "reindexMetadataServer",
       "method": "POST",
       "path": "/artifactory/api/metadata_server/reindex",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/reindexmetadataserver.md",
       "params": [
         {
           "name": "async",
@@ -16889,7 +17183,7 @@
       "id": "installLicense",
       "method": "POST",
       "path": "/artifactory/api/system/license",
-      "source": "https://docs.jfrog.com/administration/reference/installlicense.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -16915,7 +17209,7 @@
       "id": "installLicense",
       "method": "POST",
       "path": "/artifactory/api/system/license",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/installlicense.md",
       "request": [
         {
           "media": "application/json",
@@ -16993,7 +17287,7 @@
       "id": "startSha256Migration",
       "method": "POST",
       "path": "/artifactory/api/system/migration/sha2/start",
-      "source": "https://docs.jfrog.com/administration/reference/startsha256migration.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -17024,7 +17318,7 @@
       "id": "startSha256Migration",
       "method": "POST",
       "path": "/artifactory/api/system/migration/sha2/start",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/startsha256migration.md",
       "request": [
         {
           "media": "application/json",
@@ -17055,7 +17349,7 @@
       "id": "stopSha256Migration",
       "method": "POST",
       "path": "/artifactory/api/system/migration/sha2/stop",
-      "source": "https://docs.jfrog.com/administration/reference/stopsha256migration.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "params": [
         {
           "name": "sleepIntervalMillis",
@@ -17082,7 +17376,7 @@
       "id": "stopSha256Migration",
       "method": "POST",
       "path": "/artifactory/api/system/migration/sha2/stop",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/stopsha256migration.md",
       "params": [
         {
           "name": "sleepIntervalMillis",
@@ -17171,7 +17465,7 @@
       "id": "verifyConnection",
       "method": "POST",
       "path": "/artifactory/api/system/verifyconnection",
-      "source": "https://docs.jfrog.com/administration/reference/verifyconnection.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -17202,7 +17496,7 @@
       "id": "verifyConnection",
       "method": "POST",
       "path": "/artifactory/api/system/verifyconnection",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/verifyconnection.md",
       "request": [
         {
           "media": "application/json",
@@ -17233,7 +17527,7 @@
       "id": "updateCurationInterfaceSettings",
       "method": "PUT",
       "path": "/artifactory/api/curation/interfaceSettings",
-      "source": "https://docs.jfrog.com/administration/reference/updatecurationinterfacesettings.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
       "request": [
         {
           "media": "application/json",
@@ -17254,7 +17548,7 @@
       "id": "updateCurationInterfaceSettings",
       "method": "PUT",
       "path": "/artifactory/api/curation/interfaceSettings",
-      "source": "https://dash.readme.com/api/v1/api-registry/3q9sms4kxklk",
+      "source": "https://docs.jfrog.com/administration/reference/updatecurationinterfacesettings.md",
       "request": [
         {
           "media": "application/json",
@@ -17327,7 +17621,7 @@
       "id": "deleteAwsIamRole",
       "method": "DELETE",
       "path": "/access/api/v1/aws/iam_role/{username}",
-      "source": "https://docs.jfrog.com/administration/reference/deleteawsiamrole.md",
+      "source": "https://dash.readme.com/api/v1/api-registry/50lm8ormtsmm967",
       "params": [
         {
           "name": "username",
@@ -17350,7 +17644,7 @@
       "id": "deleteAwsIamRole",
       "method": "DELETE",
       "path": "/access/api/v1/aws/iam_role/{username}",
-      "source": "https://dash.readme.com/api/v1/api-registry/50lm8ormtsmm967",
+      "source": "https://docs.jfrog.com/administration/reference/deleteawsiamrole.md",
       "params": [
         {
           "name": "username",
@@ -17961,6 +18255,41 @@
         "401": null,
         "403": null,
         "429": null,
+        "500": null
+      }
+    },
+    {
+      "key": "DELETE /api/jmis/v1/allowlist/{}/tenant",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Tenant Allowlist",
+      "id": "deleteTenantFromAllowlist",
+      "method": "DELETE",
+      "path": "/api/jmis/v1/allowlist/{serverName}/tenant",
+      "source": "https://docs.jfrog.com/administration/reference/deletetenantfromallowlist.md",
+      "params": [
+        {
+          "name": "serverName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "TenantAllowlistModifyRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "TenantAllowlistModifyResponse"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
         "500": null
       }
     },
@@ -19566,6 +19895,34 @@
           {
             "media": "application/json",
             "schema": "AllowlistGetResponse"
+          }
+        ],
+        "401": null,
+        "403": null,
+        "500": null
+      }
+    },
+    {
+      "key": "GET /api/jmis/v1/allowlist/{}/tenant",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Tenant Allowlist",
+      "id": "getTenantAllowlist",
+      "method": "GET",
+      "path": "/api/jmis/v1/allowlist/{serverName}/tenant",
+      "source": "https://docs.jfrog.com/administration/reference/gettenantallowlist.md",
+      "params": [
+        {
+          "name": "serverName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "TenantAllowlistGetResponse"
           }
         ],
         "401": null,
@@ -22498,6 +22855,41 @@
       }
     },
     {
+      "key": "POST /api/jmis/v1/allowlist/{}/tenant",
+      "family": "administration-jfrog-platform-rest-apis",
+      "tag": "Tenant Allowlist",
+      "id": "addTenantToAllowlist",
+      "method": "POST",
+      "path": "/api/jmis/v1/allowlist/{serverName}/tenant",
+      "source": "https://docs.jfrog.com/administration/reference/%20addtenanttoallowlist.md",
+      "params": [
+        {
+          "name": "serverName",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "TenantAllowlistModifyRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "TenantAllowlistModifyResponse"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "500": null
+      }
+    },
+    {
       "key": "POST /api/jmis/v1/private-link/add",
       "family": "administration-jfrog-platform-rest-apis",
       "tag": "Private Link",
@@ -23396,7 +23788,7 @@
       "request": [
         {
           "media": "application/json",
-          "schema": "WorkerExecutionPayload"
+          "schema": "WorkerTestRunPayload"
         }
       ],
       "responses": {
@@ -23430,7 +23822,7 @@
       "request": [
         {
           "media": "application/json",
-          "schema": "WorkerExecutionPayload"
+          "schema": "WorkerTestRunPayload"
         }
       ],
       "responses": {
@@ -24305,6 +24697,232 @@
         "401": null,
         "403": null,
         "404": null
+      }
+    },
+    {
+      "key": "DELETE /worker/api/v1/chains/{}",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Chains",
+      "id": "deleteChain",
+      "method": "DELETE",
+      "path": "/worker/api/v1/chains/{chainKey}",
+      "source": "https://docs.jfrog.com/administration/reference/deletechain.md",
+      "params": [
+        {
+          "name": "chainKey",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "DELETE /worker/api/v1/chains/{}/members/{}",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Chains",
+      "id": "removeChainMember",
+      "method": "DELETE",
+      "path": "/worker/api/v1/chains/{chainKey}/members/{workerKey}",
+      "source": "https://docs.jfrog.com/administration/reference/removechainmember.md",
+      "params": [
+        {
+          "name": "chainKey",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "workerKey",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "GET /worker/api/v1/chains",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Chains",
+      "id": "listChains",
+      "method": "GET",
+      "path": "/worker/api/v1/chains",
+      "source": "https://docs.jfrog.com/administration/reference/listchains.md",
+      "params": [
+        {
+          "name": "projectKey",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "[]Chain"
+          }
+        ],
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "GET /worker/api/v1/chains/{}",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Chains",
+      "id": "getChain",
+      "method": "GET",
+      "path": "/worker/api/v1/chains/{chainKey}",
+      "source": "https://docs.jfrog.com/administration/reference/getchain.md",
+      "params": [
+        {
+          "name": "chainKey",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "Chain"
+          }
+        ],
+        "401": null,
+        "403": null,
+        "404": null
+      }
+    },
+    {
+      "key": "GET /worker/api/v1/code-samples",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Workers",
+      "id": "listWorkerCodeSamples",
+      "method": "GET",
+      "path": "/worker/api/v1/code-samples",
+      "source": "https://docs.jfrog.com/administration/reference/listworkercodesamples.md",
+      "params": [
+        {
+          "name": "projectKey",
+          "in": "query",
+          "type": "string"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "CodeSamplesList"
+          }
+        ],
+        "401": null,
+        "403": null
+      }
+    },
+    {
+      "key": "POST /worker/api/v1/chains",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Chains",
+      "id": "createChain",
+      "method": "POST",
+      "path": "/worker/api/v1/chains",
+      "source": "https://docs.jfrog.com/administration/reference/createchain.md",
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "ChainCreateRequest"
+        }
+      ],
+      "responses": {
+        "201": [
+          {
+            "media": "application/json",
+            "schema": "Chain"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "409": null
+      }
+    },
+    {
+      "key": "POST /worker/api/v1/chains/{}/members",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Chains",
+      "id": "addChainMember",
+      "method": "POST",
+      "path": "/worker/api/v1/chains/{chainKey}/members",
+      "source": "https://docs.jfrog.com/administration/reference/addchainmember.md",
+      "params": [
+        {
+          "name": "chainKey",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "ChainMemberAddRequest"
+        }
+      ],
+      "responses": {
+        "204": null,
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null,
+        "409": null
+      }
+    },
+    {
+      "key": "PUT /worker/api/v1/chains/{}",
+      "family": "administration-jfrog-platform-workers-api",
+      "tag": "Chains",
+      "id": "updateChain",
+      "method": "PUT",
+      "path": "/worker/api/v1/chains/{chainKey}",
+      "source": "https://docs.jfrog.com/administration/reference/updatechain.md",
+      "params": [
+        {
+          "name": "chainKey",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/json",
+          "schema": "ChainUpdateRequest"
+        }
+      ],
+      "responses": {
+        "200": [
+          {
+            "media": "application/json",
+            "schema": "Chain"
+          }
+        ],
+        "400": null,
+        "401": null,
+        "403": null,
+        "404": null,
+        "409": null
       }
     },
     {
@@ -28600,83 +29218,6 @@
       "key": "PUT /artifactory/{}/{}",
       "family": "artifactory-artifacts-storage-api",
       "tag": "Deploy Artifact APIs",
-      "id": "deployArtifactsFromArchive",
-      "method": "PUT",
-      "path": "/artifactory/{repoKey}/{archivePath}",
-      "source": "https://docs.jfrog.com/artifactory/reference/deployartifactsfromarchive.md",
-      "params": [
-        {
-          "name": "X-Explode-Archive",
-          "in": "header",
-          "required": true,
-          "type": "boolean",
-          "enum": [
-            "true"
-          ]
-        },
-        {
-          "name": "X-Explode-Archive-Atomic",
-          "in": "header",
-          "type": "boolean"
-        },
-        {
-          "name": "archivePath",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        },
-        {
-          "name": "repoKey",
-          "in": "path",
-          "required": true,
-          "type": "string"
-        }
-      ],
-      "request": [
-        {
-          "media": "application/gzip",
-          "schema": "string"
-        },
-        {
-          "media": "application/x-tar",
-          "schema": "string"
-        },
-        {
-          "media": "application/zip",
-          "schema": "string"
-        }
-      ],
-      "responses": {
-        "201": [
-          {
-            "media": "text/plain",
-            "schema": "string"
-          }
-        ],
-        "400": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ],
-        "401": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ],
-        "403": [
-          {
-            "media": "application/json",
-            "schema": "ErrorResponse"
-          }
-        ]
-      }
-    },
-    {
-      "key": "PUT /artifactory/{}/{}",
-      "family": "artifactory-artifacts-storage-api",
-      "tag": "Deploy Artifact APIs",
       "id": "deployArtifact",
       "method": "PUT",
       "path": "/artifactory/{repoKey}/{filePath}",
@@ -28753,6 +29294,83 @@
           }
         ],
         "409": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ]
+      }
+    },
+    {
+      "key": "PUT /artifactory/{}/{}",
+      "family": "artifactory-artifacts-storage-api",
+      "tag": "Deploy Artifact APIs",
+      "id": "deployArtifactsFromArchive",
+      "method": "PUT",
+      "path": "/artifactory/{repoKey}/{archivePath}",
+      "source": "https://docs.jfrog.com/artifactory/reference/deployartifactsfromarchive.md",
+      "params": [
+        {
+          "name": "X-Explode-Archive",
+          "in": "header",
+          "required": true,
+          "type": "boolean",
+          "enum": [
+            "true"
+          ]
+        },
+        {
+          "name": "X-Explode-Archive-Atomic",
+          "in": "header",
+          "type": "boolean"
+        },
+        {
+          "name": "archivePath",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "repoKey",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "request": [
+        {
+          "media": "application/gzip",
+          "schema": "string"
+        },
+        {
+          "media": "application/x-tar",
+          "schema": "string"
+        },
+        {
+          "media": "application/zip",
+          "schema": "string"
+        }
+      ],
+      "responses": {
+        "201": [
+          {
+            "media": "text/plain",
+            "schema": "string"
+          }
+        ],
+        "400": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "401": [
+          {
+            "media": "application/json",
+            "schema": "ErrorResponse"
+          }
+        ],
+        "403": [
           {
             "media": "application/json",
             "schema": "ErrorResponse"

@@ -167,11 +167,13 @@ func TestUnitExtractBlock(t *testing.T) {
 }
 
 func TestUnitParseIndexAndSlugs(t *testing.T) {
-	body := "# Title\n\n## API Reference: Repositories API\n- [Create Repository](https://docs.example/artifactory/reference/createrepository.md): desc\n* [Other](https://docs.example/x/y): more\nnot a link\n"
+	body := "# Title\n\n## API Reference: Repositories API\n- [Create Repository](https://docs.example/artifactory/reference/createrepository.md): desc\n* [Other](https://docs.example/x/y): more\nnot a link\n" +
+		"  - [Add Tenant](https://docs.example/a/reference/ addtenant.md): typo kept by the docs site\n"
 	got := ParseIndex(body)
 	want := [][2]string{
 		{"Create Repository", "https://docs.example/artifactory/reference/createrepository.md"},
 		{"Other", "https://docs.example/x/y"},
+		{"Add Tenant", "https://docs.example/a/reference/%20addtenant.md"},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatal(diff)
@@ -188,7 +190,8 @@ func TestUnitParseIndexAndSlugs(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://docs.example/a/b/createrepository.md": "createrepository",
 		"https://docs.example/a/b/page/":               "page",
-		"":                                             "page",
+		"https://docs.example/a/b/%20addtenant.md":     "addtenant",
+		"": "page",
 	} {
 		if got := PageSlug(in); got != want {
 			t.Errorf("PageSlug(%q)=%q want %q", in, got, want)

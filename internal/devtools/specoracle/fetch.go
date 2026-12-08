@@ -182,14 +182,20 @@ func newFetcher(opts FetchOptions) *fetcher {
 }
 
 // linkLine matches the index entries: "- [Title](https://.../page.md): text".
-var linkLine = regexp.MustCompile(`^\s*[-*]\s+\[([^\]]*)\]\((https?://[^)\s]+)\)`)
+// The URL may hold a space: JFrog's REST APIs index links Add Tenant to Tenant
+// Allowlist as ".../reference/ addtenanttoallowlist.md", and the page is served
+// at that slug, space included. A pattern without spaces skipped the line with
+// no error, and the operation dropped out of the comparison (#2312).
+var linkLine = regexp.MustCompile(`^\s*[-*]\s+\[([^\]]*)\]\((https?://[^)]+)\)`)
 
-// ParseIndex extracts (title, url) pairs from an llms.txt body.
+// ParseIndex extracts (title, url) pairs from an llms.txt body. A space
+// inside a URL is percent-encoded, as a browser following the link does.
 func ParseIndex(body string) [][2]string {
 	var out [][2]string
 	for _, line := range strings.Split(body, "\n") {
 		if m := linkLine.FindStringSubmatch(line); m != nil {
-			out = append(out, [2]string{m[1], m[2]})
+			u := strings.ReplaceAll(strings.TrimSpace(m[2]), " ", "%20")
+			out = append(out, [2]string{m[1], u})
 		}
 	}
 	return out
@@ -381,12 +387,20 @@ func FamilySlug(index string) string {
 	return strings.Join(parts, "-")
 }
 
-// PageSlug is the last path segment of a page URL without its .md suffix.
+// PageSlug is the last path segment of a page URL without its .md suffix. An
+// encoded space at either end (see linkLine) is dropped, so the cache file is
+// named after the page rather than after the index's typo.
 func PageSlug(pageURL string) string {
 	s := strings.TrimSuffix(pageURL, ".md")
 	s = strings.TrimRight(s, "/")
 	if i := strings.LastIndex(s, "/"); i >= 0 {
 		s = s[i+1:]
+	}
+	for strings.HasPrefix(s, "%20") {
+		s = s[len("%20"):]
+	}
+	for strings.HasSuffix(s, "%20") {
+		s = s[:len(s)-len("%20")]
 	}
 	if s == "" {
 		return "page"
