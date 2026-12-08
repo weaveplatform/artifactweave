@@ -197,6 +197,21 @@ func (m *Module) AfterHook() artifactsapi.AfterHook {
 	return m.downloads
 }
 
+// RemoteHooks returns the remote hooks (HOOK-10) that internal/app
+// registers with the artifacts module: the before-remote actions over the
+// gate, and AFTER_REMOTE_DOWNLOAD through the after-download hook, which
+// stages nothing without a work queue. Nil without a Sandbox, which
+// leaves every remote exchange as it was.
+func (m *Module) RemoteHooks() artifactsapi.RemoteHooks {
+	if m.gate == nil {
+		return nil
+	}
+	if m.downloads == nil {
+		return m.gate.Remote(nil)
+	}
+	return m.gate.Remote(m.downloads)
+}
+
 // Activate starts the sandbox's helpers when an enabled worker exists, and
 // leaves them stopped otherwise; later saves and deletes keep that true.
 // It also reads the gate's index and starts its refresh, which Close

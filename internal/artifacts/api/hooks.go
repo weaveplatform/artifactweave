@@ -83,9 +83,10 @@ type GateDecision struct {
 	// ModifiedRepoPath is "repo/path" from the first worker, in key order,
 	// that returned one (BEFORE_DOWNLOAD_REQUEST); empty for none.
 	ModifiedRepoPath string
-	// RequestHeaders are headers to send upstream (BEFORE_REMOTE_INFO,
-	// HOOK-10); nil for none.
-	RequestHeaders map[string]string
+	// RequestHeaders are the headers to add to an upstream request
+	// (BEFORE_REMOTE_INFO and BEFORE_REMOTE_DOWNLOAD, HOOK-10), the first
+	// worker in key order to name one winning [I]; nil for none.
+	RequestHeaders http.Header
 }
 
 // Refusal returns the error a refused decision answers with: a

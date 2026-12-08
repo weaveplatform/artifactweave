@@ -164,6 +164,11 @@ type RouterConfig struct {
 	// (artifacts.Module.AfterHook): the workers module's, which the
 	// download routes hand their outcomes to (HOOK-09). Nil stages nothing.
 	AfterHook artifactsapi.AfterHook
+	// RemoteHooks are the remote Workers the artifacts module holds
+	// (artifacts.Module.RemoteHooks), which its remote policies run
+	// (HOOK-10); the router hands them each read's request. Nil hands
+	// nothing.
+	RemoteHooks artifactsapi.RemoteHooks
 	// NativeLoginEnabled and NativeLoginOrigin configure optional browser approval.
 	NativeLoginEnabled bool
 	NativeLoginOrigin  string
@@ -668,6 +673,7 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		EdgeRole:                       cfg.EdgeRole,
 		Gate:                           cfg.Gate,
 		After:                          cfg.AfterHook,
+		Remote:                         cfg.RemoteHooks,
 		Logger:                         cfg.Logger,
 		Overlays:                       overlays,
 		Private:                        artifactshttp.PrivateItem,
@@ -946,6 +952,10 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	// (HOOK-09); nothing without the hook, and a map lookup without an
 	// enabled worker of the two actions.
 	r.Use(kit.TrackDownloads)
+	// Hands a remote read's request to the remote Workers (HOOK-10) and
+	// answers their warnings; a map lookup per action without an enabled
+	// worker of a remote action.
+	r.Use(kit.TrackRemoteReads)
 	r.NotFound(notFound)
 	r.MethodNotAllowed(methodNotAllowed)
 

@@ -274,6 +274,9 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	// And the after-download hook (HOOK-09): artifacts' contract, workers'
 	// implementation.
 	art.RegisterAfterHook(wrk.AfterHook())
+	// And the remote hooks (HOOK-10), before OpenRemoteSources builds the
+	// remote policies that run them.
+	art.RegisterRemoteHooks(wrk.RemoteHooks())
 	// Likewise the token gate (HOOK-08): access's contract, workers'
 	// implementation.
 	acc.RegisterTokenGate(wrk.TokenGate())

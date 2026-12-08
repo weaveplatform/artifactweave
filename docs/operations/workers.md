@@ -436,6 +436,42 @@ Enabled `AFTER_DOWNLOAD` and `AFTER_DOWNLOAD_ERROR` workers run after a download
 - **Cost.** With no enabled worker of either action, a download pays two map lookups and
   writes nothing.
 
+## Remote download hooks
+
+Enabled `BEFORE_REMOTE_INFO` (also saved as `BEFORE_REMOTE_INFO_REQUEST`),
+`BEFORE_REMOTE_DOWNLOAD` and `AFTER_REMOTE_DOWNLOAD` workers run around a remote
+repository's own requests to its upstream
+([#2265](https://github.com/weaveplatform/artifactweave/issues/2265)):
+
+- **When.** Only when a read goes upstream. `BEFORE_REMOTE_INFO` runs right before the
+  remote asks about the file (its `HEAD`), and `BEFORE_REMOTE_DOWNLOAD` right before it
+  fetches the content (its `GET`). A remote with `bypassHeadRequests` sends no `HEAD`, so
+  only the download worker runs. A read the cache answers, an offline remote, a remote
+  in its retry cooldown, a Smart Remote peer read and a remote search run none of them.
+  Docker remotes run only `BEFORE_REMOTE_DOWNLOAD`.
+- **Answers.** `STOP` (or `2`) refuses the read with 403 and the worker's message. The
+  remote sends no further request, caches nothing, records no upstream failure and
+  serves no stale copy. A `STOP` from the download worker comes after the `HEAD`.
+  `WARN` (or `3`) goes ahead with the `X-JFrog-Worker-Warning` header. Artifactory
+  enforces these `STOP`s only with an Advanced Security or Curation entitlement;
+  artifactweave always does (DV-215). Several workers and failures behave as for
+  downloads.
+- **Headers.** A worker may return `headers` as `{"X-Name": {"value": ["v"]}}`. They are
+  added to that one upstream request, after the remote's own credentials and custom
+  headers, which they never replace. They follow a redirect on the same host only.
+  When several workers set one header, the first in key order wins. `Authorization`,
+  `Proxy-Authorization`, `Cookie`, `Host`, `Content-Length`, hop-by-hop headers, the
+  conditional headers and `Range` are dropped and logged at WARN.
+- **Payloads.** As JFrog's samples give them: `metadata` (with `repoType` 2), the
+  caller's `headers` without credentials, and `userContext`. `AFTER_REMOTE_DOWNLOAD`
+  has `responseHeaders`, the upstream's answer without `Set-Cookie`, and no status.
+- **After the download.** `AFTER_REMOTE_DOWNLOAD` runs once the fetched file is cached,
+  once per fill, from the work queue, so it never changes the answer.
+- **Concurrency.** Reads a worker selects do not share one upstream fetch, since each
+  caller's workers decide its own. Two such reads of one path may both fetch it.
+- **Cost.** With no enabled worker of these actions, a remote read pays a few map
+  lookups and allocates nothing.
+
 ## Build-info hooks
 
 Enabled `BEFORE_BUILD_INFO_SAVE` workers decide whether a build-info document is published

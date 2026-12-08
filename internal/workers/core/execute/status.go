@@ -20,6 +20,7 @@ var errInvalidStatus = errors.New("invalid status for")
 // catalogue lists which ones each action defines.
 const (
 	extraModifiedRepoPath = "modifiedRepoPath"
+	extraHeaders          = "headers"
 	extraRequestHeaders   = "requestHeaders"
 	extraExecutionStatus  = "executionStatus"
 )
@@ -74,8 +75,14 @@ func normaliseStatus(a catalogue.Action, value json.RawMessage) (model.Outcome, 
 		switch extra {
 		case extraModifiedRepoPath:
 			out.ModifiedRepoPath = raw
-		case extraRequestHeaders:
+		case extraHeaders:
 			out.RequestHeaders = raw
+		case extraRequestHeaders:
+			// The research's spelling, read when the documented headers is
+			// absent: the catalogue declares headers first [I].
+			if out.RequestHeaders == nil {
+				out.RequestHeaders = raw
+			}
 		case extraExecutionStatus:
 			if out.ExecutionStatus, ok = decision(a, raw); !ok {
 				return model.Outcome{Decision: model.Proceed}, invalidStatus(a)

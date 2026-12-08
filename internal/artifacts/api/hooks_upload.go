@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"net"
 	"net/http"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -94,24 +95,37 @@ func (p CreatePayload) GateClass() repo.Class { return p.Class }
 // gateClientKey is the context key of the client request a write serves.
 type gateClientKey struct{}
 
-// GateClient is what a write's gates read of the client request it serves:
-// its headers, declared length and the Artifactory base URL it was served
-// under. The core services that gate writes see no request, so the HTTP
-// layer hands them this through the context.
+// GateClient is what a write's gates, and a remote read's hooks (HOOK-10),
+// read of the client request they serve: its headers, declared length,
+// method, path and peer, and the Artifactory base URL it was served under.
+// The core services that gate writes and the remote policy see no request,
+// so the HTTP layer hands them this through the context.
 type GateClient struct {
 	Header        http.Header
 	ContentLength int64
 	// ServletContextURL is the request's base URL with /artifactory.
 	ServletContextURL string
+	// Method, URI (the escaped request path) and ClientAddress (the
+	// peer's host) describe the request in a download payload's metadata.
+	Method, URI, ClientAddress string
 }
 
-// WithGateClient returns ctx carrying r's headers and length, and
-// servletContextURL, for the write gates. The headers are filtered
-// (GateHeaders) only when a worker is run.
+// WithGateClient returns ctx carrying r's headers, length, method, path
+// and peer, and servletContextURL, for the write gates and the remote
+// hooks. The headers are filtered (GateHeaders) only when a worker is run.
 func WithGateClient(ctx context.Context, r *http.Request, servletContextURL string) context.Context {
 	return context.WithValue(ctx, gateClientKey{}, GateClient{
 		Header: r.Header, ContentLength: r.ContentLength, ServletContextURL: servletContextURL,
+		Method: r.Method, URI: r.URL.EscapedPath(), ClientAddress: clientHost(r.RemoteAddr),
 	})
+}
+
+// clientHost is the host of a request's peer address.
+func clientHost(addr string) string {
+	if host, _, err := net.SplitHostPort(addr); err == nil {
+		return host
+	}
+	return addr
 }
 
 // GateClientFrom returns the client request ctx carries; the zero value,

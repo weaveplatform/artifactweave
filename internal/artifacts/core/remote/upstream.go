@@ -72,6 +72,19 @@ type Request struct {
 	Management bool
 	// Body is admitted only for closed format-owned metadata POST contracts.
 	Body []byte
+	// Hooks are the remote Workers of the read (HOOK-10), nil for none:
+	// the transport calls BeforeInfo before each info request it sends
+	// and BeforeDownload before the content GET, adds the headers they
+	// return after the credential preparation, and on a redirect only
+	// while it stays on the first request's origin, as Outbound.Header.
+	// An error they return ends the exchange unsent and comes back as it
+	// is.
+	Hooks *ExchangeHooks
+	// Info marks an exchange that asks the upstream for information alone
+	// even when it is sent as a GET, as the info request of a remote that
+	// bypasses HEAD requests is: Hooks.BeforeInfo runs for it, never
+	// BeforeDownload.
+	Info bool
 }
 
 // Upstream opens pooled connections to remote origins. It is the port through
@@ -95,7 +108,8 @@ type Connection interface {
 	// Fetch reads r, probing with HEAD first unless the repository bypasses
 	// HEAD requests or r must be sent once as it is. A probe answered with 304
 	// or a definitive error status is the result; otherwise the GET is, and
-	// nothing of the probe's response is reused.
+	// nothing of the probe's response is reused. The probe is an info
+	// request for r.Hooks, the GET a download.
 	Fetch(ctx context.Context, r Request) (*http.Response, error)
 	// Do sends r once as it is. Both Fetch and Do keep the transport's
 	// destination, redirect and credential rules and apply the hooks that

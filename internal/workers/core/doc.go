@@ -16,6 +16,8 @@
 // artifact.cached so far (core/afteraction, HOOK-02, #2257). Download
 // outcomes from artifacts for AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR:
 // core/afteraction's Downloads, artifacts/api.AfterHook (HOOK-09, #2264).
+// Remote retrieval calls from artifacts around upstream requests:
+// core/gate's Remote, artifacts/api.RemoteHooks (HOOK-10, #2265).
 // Planned: gate calls before uploads, and the other events (target
 // layout, lines 680-681).
 //
