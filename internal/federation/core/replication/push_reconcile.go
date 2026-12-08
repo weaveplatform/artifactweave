@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -85,7 +86,8 @@ func samePushTarget(a, b model.PushTargetSnapshot) bool {
 
 func (p Push) delete(ctx context.Context, run model.PushRun, item model.PushItem, fence PushFence) error {
 	gate := p.absenceGate(run, item.Path)
-	connection, err := p.connection(ctx, run, gate, fence)
+	var targetURL string
+	connection, err := p.targetConnection(ctx, run, gate, fence, &targetURL)
 	if err != nil {
 		if errors.Is(err, kernel.ErrConflict) {
 			return p.outcome(ctx, run, item, fence, model.PushSkipped, "source_present")
@@ -101,6 +103,10 @@ func (p Push) delete(ctx context.Context, run model.PushRun, item model.PushItem
 	}
 	if observed.Path != item.Path || !samePushTarget(observed.Snapshot, *item.Target) || observed.Snapshot.Folder {
 		return p.outcome(ctx, run, item, fence, model.PushSkipped, "target_changed")
+	}
+	// A refusal leaves the target's file in place.
+	if refused, err := p.askWorkers(ctx, run, item, artifactsapi.ActionBeforeDeleteReplication, targetURL); err != nil || refused {
+		return p.refusedItem(ctx, run, item, fence, refused, err)
 	}
 	// A preceding remote read may have blocked: refresh every local condition
 	// once more before asking the target to recheck and delete this exact file.

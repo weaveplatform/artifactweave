@@ -75,12 +75,23 @@
 // share endpoint exclusion with stored runs. Remaining runtime qualification is open. Multi-push,
 // event-triggered and binary-existence optimization remain P37. P15 DIST-02
 // (#2094) refuses, on an edge, every save and run (edge.go, ErrEdge); the
-// worker leaves a queued run as it is.
+// worker leaves a queued run as it is. P17 HOOK-12 (#2267) asks Push.Gate,
+// the workers' artifacts/api Gate, before each item changes the target
+// (push_workers.go): BEFORE_DIRECTORY_REPLICATION or
+// BEFORE_FILE_REPLICATION before an upload, BEFORE_PROPERTY_REPLICATION
+// before a property replacement and BEFORE_DELETE_REPLICATION before a
+// delete, outside every metadata transaction. A STOP settles the item as
+// skipped with ReasonWorkerRefused and the run goes on; a gate that cannot
+// decide lets the item through. Pull asks no worker, and
+// BEFORE_STATISTICS_REPLICATION's call site is P37's, with statistics.
 //
 // # Testing
 //
 // Core race tests cover intent/checkpoint rollback, checksum/property settlement,
 // scoped reconciliation and current source/configuration/ownership fences.
+// push_workers_test.go covers the four gate call sites with a fake gate:
+// STOP, WARN and PROCEED, skip recording and continuation, the payload,
+// fail-open and a crash between the gate and the mutation.
 // test/server/federation exercises real source runtimes and separate target
 // processes on SQLite/PostgreSQL, including native Maven effects, response loss,
 // restart, current authority and target failures.

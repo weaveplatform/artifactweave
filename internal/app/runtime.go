@@ -340,7 +340,12 @@ func OpenRuntime(
 		stop()
 		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
 	}
-	if err := mods.federation.OpenPush(ctx, art.API().TransferSource, federation.PushOptions{AllowedPrivateOrigins: cfg.Remote.AllowedPrivateOrigins}); err != nil {
+	// The replication before-actions (HOOK-12) ask the gate the workers
+	// module registered with artifacts, so one index serves every gate.
+	if err := mods.federation.OpenPush(ctx, art.API().TransferSource, federation.PushOptions{
+		AllowedPrivateOrigins: cfg.Remote.AllowedPrivateOrigins,
+		Gate:                  art.Gate(), Log: logs.Logger("artifactweave.federation"),
+	}); err != nil {
 		stop()
 		art.Close()
 		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())

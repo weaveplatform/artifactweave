@@ -68,7 +68,10 @@
 // RepositoryInfo, and added RepositoryScoped. HOOK-07 (#2262) gave the two
 // build-info actions JFrog's 7.x payload, {build} as a DetailedBuildRun with
 // no userContext, replacing the inferred BuildInfo, and added BuildScoped:
-// a BEFORE_BUILD_INFO_SAVE filter is accepted and ignored.
+// a BEFORE_BUILD_INFO_SAVE filter is accepted and ignored. HOOK-12 (#2267)
+// gave the five replication actions JFrog's one 7.x payload, metadata
+// (ReplicationMetadata), userContext and targetInfo (TargetInfo),
+// replacing API-02's inferred repoPath, properties and downloadCount.
 //
 // # Testing
 //

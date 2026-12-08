@@ -76,6 +76,17 @@ func (e PushEndpoint) route(base, path string) (*url.URL, error) {
 // Repository is the configured destination repository key.
 func (e PushEndpoint) Repository() string { return e.repository }
 
+// InstanceURL is the deployment the repository belongs to: the configured
+// URL without its repository segment. User information is dropped even
+// though validation refuses it, because a worker payload carries this URL
+// and must never carry a credential.
+func (e PushEndpoint) InstanceURL() string {
+	u := e.base
+	u.User, u.RawQuery, u.Fragment, u.RawFragment = nil, "", "", ""
+	u.Path, u.RawPath = e.prefix, ""
+	return u.String()
+}
+
 // AQLURL addresses the deployment's authenticated search API.
 func (e PushEndpoint) AQLURL() (*url.URL, error) {
 	return e.route(e.prefix+"/api/search", "aql")

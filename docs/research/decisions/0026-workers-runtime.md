@@ -35,6 +35,10 @@ HOOK-03 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258)) im
 HOOK-05 ([#2260](https://github.com/weaveplatform/artifactweave/issues/2260)) implemented
 `BEFORE_PROPERTY_CREATE` and `BEFORE_PROPERTY_DELETE` as the property gates, and
 `AFTER_PROPERTY_CREATE` and `AFTER_PROPERTY_DELETE` from the committed property events.
+HOOK-12 ([#2267](https://github.com/weaveplatform/artifactweave/issues/2267)) implemented
+`BEFORE_DIRECTORY_REPLICATION`, `BEFORE_FILE_REPLICATION`, `BEFORE_PROPERTY_REPLICATION`
+and `BEFORE_DELETE_REPLICATION` as the replication gates of push replication;
+`BEFORE_STATISTICS_REPLICATION`'s call site is P37's, with statistics synchronisation.
 HOOK-06 ([#2261](https://github.com/weaveplatform/artifactweave/issues/2261)) implemented
 `BEFORE_REPO_CREATE`, `BEFORE_REPO_UPDATE` and `BEFORE_REPO_DELETE` as the repository
 gates, and the `AFTER_REPO_*` actions from the committed repository events.
@@ -259,8 +263,8 @@ localhost, "unicast IPs" or JFrog's domain names, and any other host is allowed
 The allow-list is the stricter of the two (DV-006).
 
 **Hook points.** Before-actions run synchronously in the request path of the item, upload,
-download, copy, move, delete, property, repository, build-info, token and replication
-services; their result (`{status, message}`) decides whether the request proceeds, is
+download, copy, move, delete, property, repository, build-info, token and push replication
+services (a background push asks them per item; see Replication gates); their result (`{status, message}`) decides whether the request proceeds, is
 refused (403 with the message) or proceeds with a warning header. After-actions are
 dispatched from the event bus that also feeds webhooks
 ([0011](0011-webhooks.md)), with retries, except the download after-actions: a
@@ -518,6 +522,41 @@ when it runs, rather than carrying it in the outbox, so a run deleted or renamed
 then sends no `build` and is recorded as any other **[I]**; a failure to read it is
 retried.
 
+**Replication gates.** Since HOOK-12 ([#2267](https://github.com/weaveplatform/artifactweave/issues/2267))
+single push replication (`internal/federation/core/replication`, `push_workers.go`) asks
+the same `Gate`, which `internal/app` hands the federation module when it opens push
+(`PushOptions.Gate`), with the same combination and failure rules, once per item of a
+run, between the item's inspection and the target mutation: `BEFORE_DIRECTORY_REPLICATION`
+for a folder and `BEFORE_FILE_REPLICATION` for a file the target lacks (a target that
+already holds the content is only verified, and asks nothing), `BEFORE_PROPERTY_REPLICATION`
+before an item's differing properties are replaced, and `BEFORE_DELETE_REPLICATION` before
+`syncDeletes` deletes a target file. A push runs in the background, outside every metadata
+transaction, where it already makes its network calls; the gate runs there too, under the
+run's target reservation, which is renewed while the step runs and whose loss cancels it,
+and the mutation checks the ownership fence again after the gate. `Wants` answers from the
+index, so a push with no enabled replication worker reads nothing more per item. A `STOP`
+skips that item alone: it is settled as skipped with the reason `worker_refused` **[I]**,
+as a source or target change is, and the run goes on with the next item, never retrying
+it; the worker's message, free text from a script, stays in its execution history and
+never reaches the replication status, which reads `warn` for a run with a skipped item. A
+refused folder leaves its files, which are items of their own, to their own gate **[I]**;
+a refused delete keeps the target's file; a refused property sync leaves the content
+verified and the properties as they were. A `WARN` proceeds with a WARN line naming the
+workers (`GateDecision.Warned`); a worker that fails proceeds, as for every gate. Nothing
+records that the gate was asked, so an attempt that ends between the gate and the
+mutation asks again on the next. The payload is 7.x's, the same for all five actions
+([workers code samples](https://docs.jfrog.com/administration/docs/workers-code-samples.md)):
+`metadata` (the source item's `repoPath` and `repoType` 1), `userContext` (the run's
+restored, verified author: the configuration's schedule author or whoever started the run
+**[I]**) and `targetInfo` (`instanceUrl`, the configured URL without its repository
+segment or any credential **[I]**, and `repoKey`); a property replication carries no
+properties. The filter matches the source repository. Pull replication and federated
+mirroring run no replication worker **[I]**. 7.x enforces a directory or file `STOP` only
+with a JAS or Curation entitlement; artifactweave always enforces it (DV-215).
+`BEFORE_STATISTICS_REPLICATION` is accepted and runs through the gate, but statistics
+replication is refused at admission (`ErrPushStatistics`), so P37, which owns statistics
+synchronisation, owns its call site.
+
 **Download after-actions.** Since HOOK-09 ([#2264](https://github.com/weaveplatform/artifactweave/issues/2264))
 the artifacts module hands each download's outcome to an after-action hook, the
 `AfterHook` contract in `internal/artifacts/api` (`hooks.go`), which the workers module
@@ -715,6 +754,10 @@ Alternatives considered (by the owner):
   PostgreSQL. The repository gates and after-actions run since HOOK-06:
   `TestAccWorkersRepositoryOverStores` on SQLite and PostgreSQL, and the
   `jf rt repo-create`/`repo-delete` scenario in `repositories.feature`.
+- A `BEFORE_FILE_REPLICATION` worker `jf worker deploy` saves keeps a file off a push
+  replication's target, and the replication gates run as Replication gates describe, since
+  HOOK-12: `TestAccSinglePushWorkers*` and `workers_replication_hooks.feature`, on SQLite
+  and PostgreSQL.
 - An `AFTER_DOWNLOAD` worker tags a file `jf rt dl` downloads, and the download after-actions
   run as Download after-actions describe, since HOOK-09: `TestAccWorkersAfterDownloadOverStores`
   and `workers_download_hooks.feature`, on SQLite and PostgreSQL.

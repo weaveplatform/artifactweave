@@ -305,3 +305,38 @@ func TestUnitSamplesAreOurOwn(t *testing.T) {
 		}
 	}
 }
+
+// TestUnitCatalogueReplicationPayloads: the five replication actions share
+// JFrog's one payload (workers code samples, 7.x, the Before * Replication
+// samples): metadata {repoPath, repoType}, userContext and targetInfo
+// {instanceUrl, repoKey}, with no properties or counts (HOOK-12).
+func TestUnitCatalogueReplicationPayloads(t *testing.T) {
+	keys := func(m map[string]any) []string {
+		out := make([]string, 0, len(m))
+		for k := range m {
+			out = append(out, k)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, name := range []string{
+		"BEFORE_DELETE_REPLICATION", "BEFORE_DIRECTORY_REPLICATION", "BEFORE_FILE_REPLICATION",
+		"BEFORE_PROPERTY_REPLICATION", "BEFORE_STATISTICS_REPLICATION",
+	} {
+		a, _ := catalogue.Lookup(name)
+		var sample map[string]any
+		if err := json.Unmarshal([]byte(a.SamplePayload), &sample); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		metadata, _ := sample["metadata"].(map[string]any)
+		target, _ := sample["targetInfo"].(map[string]any)
+		if got := strings.Join(keys(sample), ","); got != "metadata,targetInfo,userContext" ||
+			strings.Join(keys(metadata), ",") != "repoPath,repoType" ||
+			strings.Join(keys(target), ",") != "instanceUrl,repoKey" {
+			t.Errorf("%s: sample %s", name, a.SamplePayload)
+		}
+		if !strings.Contains(a.TypesDefinitions, "targetInfo: TargetInfo") {
+			t.Errorf("%s: types\n%s", name, a.TypesDefinitions)
+		}
+	}
+}
