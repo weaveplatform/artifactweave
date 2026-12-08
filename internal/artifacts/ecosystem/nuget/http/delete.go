@@ -74,7 +74,12 @@ func (h handler) remove(w http.ResponseWriter, r *http.Request) {
 		}
 		paths = append(paths, it.FullPath())
 	}
-	err = h.k.Tx(ctx, func(ctx context.Context) error {
+	// BEFORE_DELETE runs before the transaction that deletes the files.
+	if r, err = h.k.GateDeletes(r, paths...); err != nil {
+		h.k.Error(w, r, err)
+		return
+	}
+	err = h.k.Tx(r.Context(), func(ctx context.Context) error {
 		for _, p := range paths {
 			if err := h.k.Delete(r.WithContext(ctx), p); err != nil {
 				return err //nolint:wrapcheck // the kit's answer, given as it is

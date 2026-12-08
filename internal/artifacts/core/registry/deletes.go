@@ -40,7 +40,9 @@ func (s *Service) DeleteManifest(ctx context.Context, o Owner, hex string) error
 
 func (s *Service) deleteFolders(ctx context.Context, o Owner, folders []string, digest string) error {
 	items := s.items()
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	// A registry's delete is its own operation (docker.deleted), whose
+	// items no delete worker guards [I] (HOOK-04).
+	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
 		if err := o.checkCurrent(ctx, o.Name+"/", accessapi.ActionDelete); err != nil {
 			return err
 		}

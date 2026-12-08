@@ -330,6 +330,37 @@ The payloads follow the catalogue's samples (`metadata`, `headers`, `userContext
 `artifactProperties` for an upload; `metadata`, `itemInfo`, `userContext` for a create),
 with `Authorization`, `Cookie`, `Proxy-Authorization` and the API key headers removed.
 
+**Copy, move and delete gates.** Since HOOK-04 ([#2259](https://github.com/weaveplatform/artifactweave/issues/2259))
+the item service (`gate_transfer.go`) asks the same gate, with the same combination,
+failure and warning rules, before a copy, a move or a delete. `BEFORE_COPY` and
+`BEFORE_MOVE` run while the transfer is planned, once per item of the plan (each file and
+folder), and their filter matches the source's repository and path **[I]**. A `STOP`
+becomes that item's planning error, `<repo>:<path>: <message>`, so the item and the
+subtree below it are skipped and the rest lands, or, with `failFast`, the transfer ends
+there; the answer stays the transfer's usual 200 report **[I]**. A `WARN` adds a
+`WARNING` message to the report and the warning header. A dry run asks no worker, and a
+move asks `BEFORE_MOVE` only, not `BEFORE_DELETE` of its source **[I]**. `BEFORE_DELETE`
+runs before the delete's transaction for the target and each file below it (folders
+below are not asked), and the first `STOP` refuses the whole delete with 403, deleting
+nothing **[I]**. A file added between that listing and the transaction is deleted
+without being asked **[I]**. It covers a REST delete (`DELETE /{repo}/{path}`, a remote
+repository's cache included), an AQL `items.delete()` (one refused row refuses every row
+**[I]**), the protocol deletes that go through the kit (`DeleteTree`, npm unpublish,
+NuGet delete) and a Terraform workspace delete; a caller that deletes in its own
+transaction asks first and marks it, as the write gates do. System deletions ask nothing
+**[I]** ([0010](0010-retention-trash-and-gc.md)): trash emptying, garbage collection,
+retention and cleanup policies, cache maintenance, a move's removal of its sources,
+generated package metadata and archive moves. As for the write gates, the markers only
+exempt them from these gates: their events are unchanged, so they still run
+`AFTER_DELETE` (and a move's `AFTER_MOVE`) as After-actions describe. Registry deletes and promotions, build
+promotions and deletes, federated applies, release bundle writes and the CRAN archive
+layout migration are not asked either **[I]**. A refusal without a message reads
+`Copy of '<repo>/<path>' was refused by worker '<key>'`, `Move of …` or `Delete of …`
+**[I]**. The payloads follow the catalogue: `metadata` (the source's upload metadata),
+`targetRepoPath`, `properties` and `userContext` for a copy or move; `metadata` (a delete's,
+with `skipTrashcan` true when the repository keeps no trash), `userContext` and `itemInfo`
+for a delete.
+
 **Token gates.** Since HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263))
 the access module asks a token gate, the `TokenGate` contract in `internal/access/api`
 (`token_gate.go`), which the workers module implements (`internal/workers/core/gate`,
@@ -364,8 +395,9 @@ announced once **[I]**.
 
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
-subscribes to `artifact.deployed` and `artifact.cached`, and the later after-action topics
-join the same consumer. Inside the event's transaction its handler only reads (the
+subscribes to `artifact.deployed` and `artifact.cached`, since HOOK-04 to
+`artifact.copied`, `artifact.moved` and `artifact.deleted`, and the later after-action
+topics join the same consumer. Inside the event's transaction its handler only reads (the
 repository's class through `artifacts/api`, the enabled workers of the action, an alias
 such as `AFTER_SAVE` included) and queues one self-contained `workers.run-after` work item
 per matching worker, keyed `<worker>/<delivery key>`, so a redelivery merges and two
@@ -386,7 +418,14 @@ back-off and parks after its attempts. Runs are not ordered across items or work
 **[I]**; one worker never runs twice at once. A worker that creates files from
 `AFTER_CREATE` triggers itself, and nothing prevents it **[I]**; the back-off and the
 single flight bound the damage. Setting a property emits `property.added`, so a worker
-that tags the created file does not.
+that tags the created file does not. `AFTER_COPY` and `AFTER_MOVE` run once per copied or
+moved item, folders included, and their filter matches the source **[I]**; the payload's
+`artifactProperties` are the target's, read when the worker runs (absent once the target
+is gone), and a failure to read them is retried **[I]**. `AFTER_DELETE` runs once per
+deleted file, whoever deleted it: a client, a system deletion, a repository's removal
+(matched by repository key alone, since the repository is gone) or an archive move
+**[I]**; folders and raw cache representations do not fire it **[I]**. Its
+`skipTrashcan` is false, since the event does not say **[I]**.
 
 **Filters.** `filterCriteria.artifactFilterCriteria` (repository keys, include and exclude
 patterns, `anyLocal`, `anyRemote`, `anyFederated`) is evaluated before a runtime is

@@ -12,12 +12,14 @@
 //
 // # Inputs
 //
-//   - Committed artifact.deployed and artifact.cached events
+//   - Committed artifact.deployed, artifact.cached, artifact.copied,
+//     artifact.moved and artifact.deleted events
 //     (artifacts/api.ArtifactEvent), delivered to the Consumer
 //     "workers.after-actions" inside the event's transaction.
 //   - Dispatch calls with an action, the artifact and a prepared payload.
 //   - The workers store, the repositories' classes (artifacts/api), the
-//     work queue and the engine.
+//     work queue, the engine, and the artifacts' properties
+//     (artifacts/api.PropertyReader) for AFTER_COPY and AFTER_MOVE.
 //
 // # Outputs
 //
@@ -25,7 +27,8 @@
 //     event, keyed <worker>/<delivery key> (or a random suffix for
 //     Dispatch), carrying its own copy of the event.
 //   - One engine run per item with trigger "event", triggered by the
-//     event's actor, with the AFTER_CREATE input AfterCreateRequest.
+//     event's actor, with the input AfterCreateRequest,
+//     AfterTransferRequest (AFTER_COPY, AFTER_MOVE) or AfterDeleteRequest.
 //
 // # Invariants
 //
@@ -43,6 +46,10 @@
 //     the queue, which parks them after its attempts.
 //   - Runs are not ordered across items or workers [I]; the engine's
 //     single flight runs one execution of a worker at a time.
+//   - AFTER_COPY and AFTER_MOVE run per copied or moved item, folders
+//     included, filtered on the source [I]; AFTER_DELETE runs per deleted
+//     file, a repository's removal included, matched by key once the
+//     repository is gone [I].
 //   - A worker that creates files from AFTER_CREATE triggers itself;
 //     nothing prevents it [I], and the back-off and single flight bound it.
 //
@@ -58,12 +65,16 @@
 // # Status
 //
 // Implemented P17 (HOOK-02): artifact.deployed and artifact.cached for
-// AFTER_CREATE, and Dispatch. HOOK-04 to HOOK-07 add their topics to the
-// same consumer; HOOK-09 and HOOK-10 call Dispatch.
+// AFTER_CREATE, and Dispatch. HOOK-04 (#2259): artifact.copied,
+// artifact.moved and artifact.deleted for AFTER_COPY, AFTER_MOVE and
+// AFTER_DELETE. HOOK-05 to HOOK-07 add their topics to the same consumer;
+// HOOK-09 and HOOK-10 call Dispatch.
 //
 // # Testing
 //
 // afteraction_test.go drives the consumer over the in-memory store with a
-// fake queue, and Run with a fake engine; TestAccWorkersAfterCreateOverStores
-// runs both in the application over SQLite and PostgreSQL.
+// fake queue, and Run with a fake engine; transfer_test.go does the same
+// for the copy, move and delete topics. TestAccWorkersAfterCreateOverStores
+// and TestAccWorkersCopyMoveDeleteOverStores run both in the application
+// over SQLite and PostgreSQL.
 package afteraction

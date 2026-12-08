@@ -227,6 +227,7 @@
       "workers_before_download_test.go",
       "workers_before_upload_test.go",
       "workers_context_test.go",
+      "workers_copy_move_delete_test.go",
       "workers_engine_test.go",
       "workers_execution_test.go",
       "workers_schedule_test.go",
@@ -235,6 +236,7 @@
       "xz_test.go"
     ],
     "internal/artifacts/adapters/http": [
+      "aql_delete_gate_test.go",
       "aql_related_test.go",
       "aql_releases_test.go",
       "aql_transitive_peer_test.go",
@@ -280,6 +282,7 @@
     ],
     "internal/artifacts/adapters/http/pkgroute": [
       "conditional_test.go",
+      "delete_gate_test.go",
       "document_test.go",
       "download_test.go",
       "etag_test.go",

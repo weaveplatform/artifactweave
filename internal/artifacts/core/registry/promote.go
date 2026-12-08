@@ -101,7 +101,9 @@ func (s *Service) Promote(ctx context.Context, p Promotion) error {
 		}
 	}
 	items := s.items()
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	// A promotion is its own operation (docker.promoted), whose item
+	// copies, moves and deletes no worker guards [I] (HOOK-04).
+	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
 		want := accessapi.ActionRead
 		if !p.Copy {
 			want |= accessapi.ActionDelete

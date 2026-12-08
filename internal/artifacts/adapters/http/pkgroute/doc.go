@@ -266,12 +266,17 @@
 // stores in its own transaction, and StoreOnce asks it before its
 // transaction; Upload asks BEFORE_UPLOAD only when the path is known
 // (https://github.com/weaveplatform/artifactweave/issues/2258).
+// HOOK-04 added Kit.GateDeletes, the BEFORE_DELETE gate of files a protocol
+// deletes in its own transaction (npm unpublish, NuGet delete), and
+// DeleteTree asks it, after its permission checks, before its transaction
+// (https://github.com/weaveplatform/artifactweave/issues/2259).
 //
 // # Testing
 //
 // The package's own tests mount a test protocol over the in-memory store,
 // authorised by the access test kit: pkgroute_test.go, resolve_test.go,
 // folder_test.go, form_test.go, lifecycle_test.go, storeonce_test.go,
+// delete_gate_test.go,
 // source_test.go, source_storage_test.go, source_delivery_test.go,
 // path_test.go,
 // download_test.go, which covers the download policy at each helper, and

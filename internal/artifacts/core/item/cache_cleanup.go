@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -263,7 +264,9 @@ func (s *Service) cleanupCachedItem(
 	if candidate.Folder {
 		return nil
 	}
-	return s.cacheMaintenanceTx(ctx, func(ctx context.Context) error {
+	// Cache cleanup is the server's delete, which no BEFORE_DELETE worker
+	// guards (HOOK-04).
+	return s.cacheMaintenanceTx(artifactevents.WithServerWrite(ctx), func(ctx context.Context) error {
 		c, err := s.currentCleanupRepo(ctx, cursor)
 		if err != nil || c.Key == "" {
 			return cacheMaintenanceError(err)

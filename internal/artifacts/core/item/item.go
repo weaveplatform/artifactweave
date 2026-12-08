@@ -1142,6 +1142,9 @@ func (s *Service) Delete(ctx context.Context, t Target, by string) (port.DeleteR
 		}
 		trash = on
 	}
+	if err := s.beforeDelete(ctx, t, trash); err != nil {
+		return port.DeleteResult{}, err
+	}
 	return s.remove(ctx, t, by, trash)
 }
 

@@ -77,7 +77,10 @@ type Deps struct {
 	// Repositories gives an event's repository its class, which a
 	// worker's filter matches.
 	Repositories artifactsapi.Repositories
-	Log          *slog.Logger
+	// Properties reads a landed item's properties for an AFTER_COPY or
+	// AFTER_MOVE worker's input; without it the input carries none.
+	Properties artifactsapi.PropertyReader
+	Log        *slog.Logger
 }
 
 var (
@@ -136,7 +139,8 @@ func New(d Deps) (*Module, error) {
 		m.schedules = &wschedule.Scheduler{Store: d.Store, Engine: m.engine, Now: d.Now, Log: d.Log}
 		defs.Observe(m.schedules.Observe)
 		m.after = &afteraction.Service{
-			Store: d.Store, Repositories: d.Repositories, Engine: m.engine, BaseURL: d.BaseURL, Log: d.Log,
+			Store: d.Store, Repositories: d.Repositories, Properties: d.Properties, Engine: m.engine,
+			BaseURL: d.BaseURL, Log: d.Log,
 		}
 		if d.Work != nil {
 			m.after.Queue = d.Work

@@ -1,6 +1,7 @@
 package afteraction
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -28,16 +29,31 @@ type topic struct {
 	// subject decodes the event; ok is false for an event that triggers
 	// nothing, such as a folder's creation.
 	subject func(payload []byte) (s subject, ok bool, err error)
-	// request builds the worker's input from the queued item, at run time.
-	request func(it Item, baseURL string) (json.RawMessage, error)
+	// outlivesRepository is set for an event that still triggers once its
+	// repository is gone, as a repository's removal deletes its files in
+	// the same transaction: its workers are then matched by repository key
+	// alone, with no class for an any* switch to match [I].
+	outlivesRepository bool
+	// request builds the worker's input from the queued item, at run time,
+	// outside any transaction.
+	request func(ctx context.Context, s *Service, it Item) (json.RawMessage, error)
 }
 
 // topics are the event topics the after-actions consumer subscribes to.
 // A remote cache fill triggers AFTER_CREATE as a deploy does [I]: the
 // action's filter offers anyRemote, which only cache writes could match.
+//
+// A copy or move triggers AFTER_COPY or AFTER_MOVE for each landed item,
+// file or folder, and a delete AFTER_DELETE for each removed file (the
+// events HOOK-04 consumes).
 var topics = map[string]topic{
 	artapi.ArtifactDeployed: {action: afterCreate, subject: createdFile, request: afterCreateRequest},
 	artapi.ArtifactCached:   {action: afterCreate, subject: createdFile, request: afterCreateRequest},
+	artapi.ArtifactCopied:   {action: afterCopy, subject: transferredItem, request: afterTransferRequest},
+	artapi.ArtifactMoved:    {action: afterMove, subject: transferredItem, request: afterTransferRequest},
+	artapi.ArtifactDeleted: {
+		action: afterDelete, subject: deletedFile, request: afterDeleteRequest, outlivesRepository: true,
+	},
 }
 
 // createdFile decodes an ArtifactEvent. A folder triggers no AFTER_CREATE
@@ -143,7 +159,7 @@ func servletContextURL(baseURL string) string {
 // artifact.deployed or artifact.cached item. userContext.isToken is false
 // and realm "internal" [I]: the committed event keeps neither how the
 // actor authenticated nor where it is defined.
-func afterCreateRequest(it Item, baseURL string) (json.RawMessage, error) {
+func afterCreateRequest(_ context.Context, s *Service, it Item) (json.RawMessage, error) {
 	var e artapi.ArtifactEvent
 	if err := json.Unmarshal(it.Event, &e); err != nil {
 		return nil, fmt.Errorf("decode queued artifact event: %w", err)
@@ -156,7 +172,7 @@ func afterCreateRequest(it Item, baseURL string) (json.RawMessage, error) {
 			},
 			ContentLength:     e.Size,
 			LastModified:      millis(it.At),
-			ServletContextURL: servletContextURL(baseURL),
+			ServletContextURL: servletContextURL(s.BaseURL),
 			RepoType:          repoType(it.Class),
 		},
 		Headers:     map[string]Header{},

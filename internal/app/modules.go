@@ -255,7 +255,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
 		Projects: accessAPI.Projects, Limits: limits, Sandbox: pool, Log: workersLog,
 		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL, Now: d.scheduleClock,
-		Work: d.work, Repositories: artifactsAPI.Repositories,
+		Work: d.work, Repositories: artifactsAPI.Repositories, Properties: artifactsAPI.PropertyReader,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)
