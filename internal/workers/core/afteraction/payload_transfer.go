@@ -68,9 +68,11 @@ type AfterTransferRequest struct {
 	Metadata       UploadMetadata `json:"metadata"`
 	TargetRepoPath RepoPath       `json:"targetRepoPath"`
 	// ArtifactProperties are the landed item's properties as they are when
-	// the worker runs [I]; absent when it is gone by then.
-	ArtifactProperties map[string]PropertyValue `json:"artifactProperties,omitempty"`
-	UserContext        UserContext              `json:"userContext"`
+	// the worker runs [I]: empty when it has none, absent when it is gone
+	// by then.
+	// A pointer, since omitempty would drop an empty map too.
+	ArtifactProperties *map[string]PropertyValue `json:"artifactProperties,omitempty"`
+	UserContext        UserContext               `json:"userContext"`
 }
 
 // PropertyValue is the catalogue's PropertyValue.
@@ -141,11 +143,15 @@ func afterTransferRequest(ctx context.Context, s *Service, it Item) (json.RawMes
 		case errors.Is(err, kernel.ErrNotFound):
 		case err != nil:
 			return nil, fmt.Errorf("%w: properties of %s/%s: %w", errTransient, e.Item.Repository.Key, e.Item.Path, err)
-		case len(props) > 0:
-			req.ArtifactProperties = make(map[string]PropertyValue, len(props))
+		default:
+			// An item without properties sends {}, as the catalogue's
+			// sample has the member: only a landed item that is gone has
+			// none to read.
+			landed := make(map[string]PropertyValue, len(props))
 			for k, v := range props {
-				req.ArtifactProperties[k] = PropertyValue{Value: v}
+				landed[k] = PropertyValue{Value: v}
 			}
+			req.ArtifactProperties = &landed
 		}
 	}
 	raw, err := json.Marshal(req)

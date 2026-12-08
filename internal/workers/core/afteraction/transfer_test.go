@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,6 +183,15 @@ func TestUnitAfterActionTransferRun(t *testing.T) {
 	}
 	if _, ok := gone["artifactProperties"]; ok {
 		t.Fatalf("a landed item that is gone has properties: %s", f.engine.runs[1].payload)
+	}
+	// A landed item without properties sends the member empty, as the
+	// catalogue's sample has it (QUA-04).
+	f.svc.Properties = properties{byPath: map[string]map[string][]string{"copy/org/a.jar": {}}}
+	if err := f.svc.Run(ctx, copied); err != nil {
+		t.Fatal(err)
+	}
+	if p := f.engine.runs[2].payload; !strings.Contains(p, `"artifactProperties":{}`) {
+		t.Fatalf("a landed item without properties: %s", p)
 	}
 	f.svc.Properties = properties{err: errBroken}
 	if err := f.svc.Run(ctx, copied); !errors.Is(err, errBroken) || errors.Is(err, work.ErrPermanent) {
