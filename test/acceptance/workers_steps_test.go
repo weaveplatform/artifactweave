@@ -52,8 +52,12 @@ func (w *world) emptyDirectory(name string) error {
 }
 
 // startOn starts the registry on backend: SQLite in its data directory, or
-// a scratch database of the PostgreSQL container sqltest runs.
+// a scratch database of the PostgreSQL container sqltest runs. It stops a
+// registry a feature's Background started first, so a scenario of a
+// feature that starts one for every scenario can run on both databases
+// without leaving the first process running.
 func (w *world) startOn(backend string) error {
+	w.stop()
 	w.env = append(w.env, "ARTIFACTWEAVE_DATABASE_DRIVER="+backend, "ARTIFACTWEAVE_DATABASE_DSN=")
 	if backend == "postgres" {
 		dsn := sqltest.ScratchDSN(w.t, sqltest.PostgresDSN(w.t))

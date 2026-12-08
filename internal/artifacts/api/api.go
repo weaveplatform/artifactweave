@@ -25,4 +25,7 @@ type API struct {
 	// BundleQueries resolves release bundle queries through AQL as the
 	// caller, which the releases module freezes into a bundle.
 	BundleQueries BundleQueries
+	// PropertyReader reads a stored item's properties, for the workers
+	// module's after-actions.
+	PropertyReader PropertyReader
 }

@@ -287,6 +287,36 @@ workers decide whether an item is stored
 - **Payloads.** The worker sees the request's headers without `Authorization`, cookies or
   API keys, and the matrix parameters as `artifactProperties`.
 
+## Copy, move and delete hooks
+
+Enabled `BEFORE_COPY`, `BEFORE_MOVE` and `BEFORE_DELETE` workers decide whether items are
+copied, moved or deleted, and `AFTER_COPY`, `AFTER_MOVE` and `AFTER_DELETE` workers run
+once they have been
+([#2259](https://github.com/weaveplatform/artifactweave/issues/2259)):
+
+- **Copy and move.** The worker runs once for each file and folder the copy or move would
+  write, and its filter is matched against the source. `STOP` (or `2`) skips that item
+  and everything below it, reported as an error in the copy or move answer
+  (`<repo>:<path>: <message>`); the rest is copied or moved, unless `failFast` is set,
+  which ends the operation there. `WARN` (or `3`) goes ahead with a `WARNING` message and
+  the `X-JFrog-Worker-Warning` header. A dry run runs no worker, and a move runs no
+  `BEFORE_DELETE` worker for its source.
+- **Delete.** The worker runs for the item named and for each file below a folder, before
+  anything is deleted. `BEFORE_DELETE_STOP` (or `2`) refuses the whole delete with 403
+  and the worker's message, and nothing is deleted. `BEFORE_DELETE_WARN` deletes with
+  the warning header. This covers `DELETE /{repo}/{path}` and `jf rt del`, AQL
+  `items.delete()` (one refused row refuses them all), npm unpublish, NuGet delete,
+  package clients' version deletes and Terraform workspace deletes.
+- **Not hooked.** Deletions the server makes itself: emptying the trash, garbage
+  collection, retention and cleanup policies, cache maintenance, a move's removal of its
+  sources and archive moves. Docker deletes and promotions, build promotions and deletes,
+  federation and release bundle writes are not hooked either.
+- **After-actions.** `AFTER_COPY` and `AFTER_MOVE` run once per copied or moved file or
+  folder, filtered on the source, and see the target's properties as they are when the
+  worker runs. `AFTER_DELETE` runs once per deleted file, whoever deleted it, including a
+  repository's removal. They run after the operation has committed, from the work queue,
+  and never for an operation that failed.
+
 ## Authoring workers
 
 ### The worker function

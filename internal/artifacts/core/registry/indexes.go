@@ -13,6 +13,7 @@ import (
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -141,7 +142,9 @@ func (s *Service) unreferenced(
 func (s *Service) DeleteMultiArch(ctx context.Context, o Owner, tag string) ([]string, error) {
 	ctx = artifactevents.WithActor(ctx, o.By)
 	var removed []string
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	// A registry's delete is its own operation (docker.deleted), whose
+	// items no delete worker guards [I] (HOOK-04).
+	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
 		if err := o.checkCurrent(ctx, o.Name+"/", accessapi.ActionDelete); err != nil {
 			return err
 		}

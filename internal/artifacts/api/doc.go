@@ -156,7 +156,10 @@
 // it. The write gates, implemented P17 (HOOK-03, #2258): BEFORE_UPLOAD and
 // BEFORE_CREATE, their payloads (hooks_upload.go) and GateClient, the write
 // request's headers and base URL the item services read below the handler.
-// GateHeaders also drops X-Api-Key and X-NuGet-ApiKey.
+// GateHeaders also drops X-Api-Key and X-NuGet-ApiKey. The copy, move and
+// delete gates, implemented P17 (HOOK-04, #2259): BEFORE_COPY, BEFORE_MOVE
+// and BEFORE_DELETE and their payloads (hooks_transfer.go), and
+// PropertyReader, which the AFTER_COPY and AFTER_MOVE inputs read.
 //
 // # Testing
 //

@@ -43,7 +43,10 @@ type Removal struct {
 func (s *Service) RemoveTag(ctx context.Context, o Owner, tag string, r Removal) error {
 	ctx = artifactevents.WithActor(ctx, o.By)
 	items := s.items()
-	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+	// A tag's removal is a registry operation (docker.deleted), and so
+	// is Tag Retention's move of a tag it keeps: no item worker guards
+	// them [I] (HOOK-04).
+	err := s.Store.Tx(item.WithGatesSettled(ctx), func(ctx context.Context) error {
 		if err := o.checkCurrent(ctx, o.Name+"/", accessapi.ActionDelete); err != nil {
 			return err
 		}
