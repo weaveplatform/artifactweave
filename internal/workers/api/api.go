@@ -1,14 +1,32 @@
 package api
 
 import (
+	"context"
+	"encoding/json"
 	"runtime"
 	"time"
 )
 
 // API is the workers module's published contracts, which the module binds in
-// its constructor. It declares none yet: worker administration, the gates and
-// the execution engine arrive with the P17 tickets that need them.
-type API struct{}
+// its constructor. Worker administration and the gates arrive with the P17
+// tickets that need them.
+type API struct {
+	// Workers queues after-actions; nil when the module runs no workers.
+	Workers Workers
+}
+
+// Workers is what other modules ask of workers.
+type Workers interface {
+	// Dispatch queues the enabled workers of action (an alias included)
+	// whose filter selects the artifact at path in repository repoKey of
+	// class (an artifacts/api/repo.Class value, "local", "remote" or
+	// "federated"), each to run later with payload as its input. It joins
+	// the caller's transaction, so the runs are queued only if the
+	// caller's change commits; without one it commits at once. It is for
+	// after-actions whose producer is not an event (HOOK-09, HOOK-10);
+	// kernel.ErrInvalid for an unknown action or an oversized payload.
+	Dispatch(ctx context.Context, action, repoKey, class, path string, payload json.RawMessage) error
+}
 
 // Limits are the workers.* settings of the application configuration
 // (decision 0026, baseline rule 9), JFrog's defaults unless an operator

@@ -16,13 +16,17 @@
 // axios allow-list), the Sandbox that runs programs (app passes the
 // adapters/sandbox worker-host pool built from the limits), base_url and a
 // logger. New refuses a nil store or compiler, a base URL or allow-list
-// entry it cannot use, and does no I/O. SetPlatformHandler takes the router
-// once app has built it. Planned: the artifacts/api Items and the event bus (target
-// layout, line 672).
+// entry it cannot use, and does no I/O. Deps.Work and Deps.Repositories
+// (artifacts/api) serve the after-actions; Subscribe takes the event bus
+// before it freezes. SetPlatformHandler takes the router once app has
+// built it. Planned: the artifacts/api Items (target layout, line 672).
 //
 // # Outputs
 //
-//   - API: the module's workersapi.API, which declares nothing yet.
+//   - API: the module's workersapi.API, whose Workers.Dispatch queues
+//     after-actions for producers that are not events.
+//   - Subscribe and RegisterWork: the workers.after-actions event consumer
+//     and the workers.run-after work handler (core/afteraction).
 //   - HTTP: the partial strict server app composes into its router
 //     (workershttp.WorkersAPI): the probes, the action catalogue, the
 //     scaffold tsconfig, the options document and the seven worker
@@ -40,7 +44,7 @@
 // Planned: the module's gates, which app registers on artifacts and access
 // (target layout, lines 713-714 and 801-802). The module's layers are its
 // subpackages: api, core/catalogue, core/definitions, core/model, core/port,
-// core/runctx, core/schedule,
+// core/runctx, core/schedule, core/afteraction,
 // adapters/http, adapters/sandbox and the store adapters.
 //
 // # References
@@ -72,5 +76,7 @@
 // history prune on the work queue (RegisterWork). EXE-02 (#2254) serves
 // execute, rerun, the test runs and the history through core/runs. EXE-03
 // (#2255) runs SCHEDULED_EVENT workers on their cron (ScheduleHandlers,
-// ReconcileSchedules). The hooks arrive with the later P17 tickets.
+// ReconcileSchedules). HOOK-02 (#2257) runs AFTER_CREATE workers from
+// committed events (Subscribe, RegisterWork) and binds Workers.Dispatch.
+// The other hooks arrive with the later P17 tickets.
 package workers

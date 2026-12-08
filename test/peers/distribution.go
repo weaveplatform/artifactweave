@@ -67,6 +67,27 @@ func (in *Instance) DistributionPeers(t testing.TB) fedapi.DistributionPeers {
 // past it, so the scenario's events stay readable however often it reads.
 const bundleEventsConsumer = "peers-release-events"
 
+// holdBundleEvents registers bundleEventsConsumer as soon as the instance
+// is ready, before the scenario writes anything. The bus prunes what every
+// registered consumer has acknowledged, and the workers module's
+// after-actions consumer acknowledges each event within a poll: a
+// consumer registered only when BundleEvents first reads would start
+// after the scenario's events were pruned, and read none.
+func (in *Instance) holdBundleEvents(t testing.TB) {
+	t.Helper()
+	st := in.openStore(t)
+	// Closed again at once: a scenario that never reads its events should
+	// not hold a second handle on the instance's database.
+	defer in.closeStore()
+	origin, err := instance.EnsureID(t.Context(), st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Events().RegisterConsumer(t.Context(), origin, bundleEventsConsumer); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // BundleEvents is the test hook into the instance's module event stream
 // (DIST-08): the topics of the releases module's events that name
 // name/version, in the order they committed. The instance must be running,
