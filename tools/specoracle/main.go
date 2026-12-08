@@ -60,6 +60,11 @@ var Indexes = []string{
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-artifactory-system-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-aws-iam-api/llms.txt",
 	"https://docs.jfrog.com/administration/reference/jfrog-platform-access-federation-api/llms.txt",
+	// JFrog gave Workers a family of its own on 2026-12-08 with Chains and
+	// List Code Samples, and left every other Workers page in the REST APIs
+	// index above. On 2026-12-08 the two indexes shared no page, so each
+	// operation had one family (#2312).
+	"https://docs.jfrog.com/administration/reference/jfrog-platform-workers-api/llms.txt",
 	"https://docs.jfrog.com/projects/reference/jfrog-platform-projects-api/llms.txt",
 	"https://docs.jfrog.com/integrations/reference/jfrog-platform-webhooks-api/llms.txt",
 	"https://docs.jfrog.com/integrations/reference/jfrog-artifactory-live-logs-api/llms.txt",
