@@ -4264,7 +4264,7 @@ type ColdStorageRestoreExecutionStatus struct {
 	// FailureByteSize Optional within this object. Bytes that could not be handled.
 	FailureByteSize *int64 `json:"failureByteSize,omitempty"`
 
-	// Failures Optional within this object. Why each failed unit failed, in plan order, one entry per artifact or package version; absent while none has failed. An optional addition to JFrog's restore status, which reports only failure counts.
+	// Failures Optional within this object. Why each failed unit failed, in plan order, one entry per artifact or package version; absent while none has failed. An optional extension; the 7.x restore status reports only failure counts.
 	Failures *[]ColdStorageRestoreFailure `json:"failures,omitempty"`
 
 	// FinishTime Optional within this object. When the execution ended, in epoch milliseconds; absent while running.

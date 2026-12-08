@@ -909,8 +909,8 @@ components:
         properties:
           failures:
             description: Optional within this object. Why each failed unit failed, in plan order, one entry per
-              artifact or package version; absent while none has failed. An optional addition to JFrog's restore
-              status, which reports only failure counts.
+              artifact or package version; absent while none has failed. An optional extension; the 7.x
+              restore status reports only failure counts.
             items:
               $ref: '#/components/schemas/ColdStorageRestoreFailure'
             type: array
