@@ -169,7 +169,11 @@ limit answer 400. With `?debug=true` the result also holds `logs`
 (`level`, `message`, `time`) with secret values replaced by `***`, and the
 run of a saved worker is recorded as a test run. A keyed test of a key not
 saved yet runs as an unsaved test, so `jf worker test-run` works before the
-first `jf worker deploy`; it sends `debug` from `manifest.json`.
+first `jf worker deploy`; it sends `debug` from `manifest.json`. The v1
+tests also take `chainKey`, the JFrog Chain whose shared properties and
+secrets a run would take. Chains are not served yet, so no Chain exists and
+a test that names one answers 400, as JFrog answers for a Chain that does
+not exist.
 
 **History** lists a worker's recorded executions (`workerKey`), newest
 first. Test runs are listed only with `showTestRun=true`

@@ -958,6 +958,9 @@ type WorkerTestRequest struct {
 	// Action Required within this object. The action whose input and result types apply, such as BEFORE_DOWNLOAD or GENERIC_EVENT.
 	Action string `json:"action"`
 
+	// ChainKey Optional within this object. The Chain whose shared properties and secrets would be merged under the worker's own. Chains are not served yet, so no Chain exists and any chainKey is rejected with 400, as a Chain that does not exist is; an empty one is rejected with 400 too.
+	ChainKey *string `json:"chainKey,omitempty"`
+
 	// Code Required within this object. The script to run, TypeScript or JavaScript, plain or base64:<encoded>. Import statements are not allowed.
 	Code string `json:"code"`
 
