@@ -44,6 +44,10 @@
 //   - The filter is checked before a worker runs, against the class of
 //     the repository that holds the item; no runtime is touched for a
 //     worker that does not match.
+//   - An enabled worker stored without the repository filter its action
+//     requires is not indexed, and is logged once at WARN [I]; a save
+//     refuses such a worker, so only one stored before the requirement
+//     can be.
 //
 // # References
 //
@@ -72,7 +76,10 @@
 // headers, the first in key order winning (RequestHeaders). HOOK-11
 // (#2266) added its four ALT_ actions, with 7.x's payloads; Before names
 // the worker whose modifiedRepoPath wins (GateDecision.ModifiedBy), so the
-// remote policy can log it when it ignores the path.
+// remote policy can log it when it ignores the path. #2301 leaves out of
+// the index an enabled worker without its action's mandatory repository
+// filter, such as a BEFORE_REPO_CREATE worker saved before 7.x's
+// requirement was enforced.
 //
 // # Testing
 //
@@ -84,7 +91,8 @@
 //     and failures, project selection, and the expiry items' shape and
 //     size; BenchmarkUnitTokenWantsWithoutWorkers.
 //   - repository_test.go: a repository action's filter by key and class,
-//     its path patterns ignored.
+//     its path patterns ignored, and an unfiltered BEFORE_REPO_CREATE
+//     worker left out of the index with one log line.
 //   - build_test.go: a build-info worker's filter ignored.
 //   - remote_test.go: the remote hooks' actions, payload, headers and
 //     refusal, and the request headers' forms; remote_alt_test.go: the

@@ -285,13 +285,16 @@ type entry struct {
 // mandatoryRepoFilter are the actions whose filterCriteria must name
 // repositories: research 17's FILTER_REPO set, which matches the client's 16
 // captures, with AFTER_PROPERTY_CREATE and AFTER_PROPERTY_DELETE added as the
-// platform provider's map requires.
+// platform provider's map requires, and BEFORE_REPO_CREATE, which JFrog's 7.x
+// workers code samples say "must be configured with a repository filter"
+// (#2301). They say it of no other repository action, so the other five keep
+// an optional filter [I].
 var mandatoryRepoFilter = map[string]bool{
 	"AFTER_CREATE": true, "AFTER_DOWNLOAD": true, "AFTER_MOVE": true,
 	"AFTER_PROPERTY_CREATE": true, "AFTER_PROPERTY_DELETE": true,
 	"BEFORE_CREATE": true, "BEFORE_DELETE": true, "BEFORE_DOWNLOAD": true, "BEFORE_MOVE": true,
 	"BEFORE_PROPERTY_CREATE": true, "BEFORE_PROPERTY_DELETE": true, "BEFORE_REMOTE_INFO": true,
-	"BEFORE_UPLOAD": true,
+	"BEFORE_REPO_CREATE": true, "BEFORE_UPLOAD": true,
 }
 
 // statusFamilies are the before-actions whose statuses carry a prefix

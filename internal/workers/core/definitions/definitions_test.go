@@ -177,6 +177,18 @@ func TestUnitCreateValidation(t *testing.T) {
 		{"no repository", func(s *definitions.Save) {
 			s.Filter.Artifact = model.WorkerFilter{Present: true, RepoKeys: []string{}, AnyLocal: ptr(false)}
 		}, "must name a repository key"},
+		// 7.x: a BEFORE_REPO_CREATE worker "must be configured with a
+		// repository filter" (#2301).
+		{"enabled BEFORE_REPO_CREATE without filter", func(s *definitions.Save) {
+			s.Action, s.Filter = ptr("BEFORE_REPO_CREATE"), nil
+		}, "filterCriteria.artifactFilterCriteria is required for BEFORE_REPO_CREATE"},
+		{"enabled BEFORE_REPO_CREATE with an empty filter", func(s *definitions.Save) {
+			s.Action, s.Filter = ptr("BEFORE_REPO_CREATE"), &definitions.Filter{}
+		}, "filterCriteria.artifactFilterCriteria is required for BEFORE_REPO_CREATE"},
+		{"BEFORE_REPO_CREATE naming no repository", func(s *definitions.Save) {
+			s.Action = ptr("BEFORE_REPO_CREATE")
+			s.Filter.Artifact = model.WorkerFilter{Present: true, AnyRemote: ptr(false)}
+		}, "must name a repository key"},
 		{
 			"empty include pattern", func(s *definitions.Save) { s.Filter.Artifact.IncludePatterns = []string{""} },
 			"includePatterns must not hold an empty pattern",
@@ -261,6 +273,24 @@ func TestUnitCreateAccepts(t *testing.T) {
 		check func(*testing.T, definitions.Definition)
 	}{
 		{"disabled without filter", func(s *definitions.Save) { s.Enabled, s.Filter = ptr(false), nil }, nil},
+		{"disabled BEFORE_REPO_CREATE without filter", func(s *definitions.Save) {
+			s.Action, s.Enabled, s.Filter = ptr("BEFORE_REPO_CREATE"), ptr(false), nil
+		}, nil},
+		{"BEFORE_REPO_CREATE by class", func(s *definitions.Save) {
+			s.Action = ptr("BEFORE_REPO_CREATE")
+			s.Filter.Artifact = model.WorkerFilter{Present: true, AnyLocal: ptr(true)}
+		}, nil},
+		// 7.x documents the filter as mandatory for BEFORE_REPO_CREATE alone
+		// among the repository actions [I].
+		{"enabled BEFORE_REPO_UPDATE without filter", func(s *definitions.Save) {
+			s.Action, s.Filter = ptr("BEFORE_REPO_UPDATE"), nil
+		}, nil},
+		{"enabled BEFORE_REPO_DELETE without filter", func(s *definitions.Save) {
+			s.Action, s.Filter = ptr("BEFORE_REPO_DELETE"), nil
+		}, nil},
+		{"enabled AFTER_REPO_CREATE without filter", func(s *definitions.Save) {
+			s.Action, s.Filter = ptr("AFTER_REPO_CREATE"), nil
+		}, nil},
 		{"any switch alone", func(s *definitions.Save) {
 			s.Filter.Artifact = model.WorkerFilter{Present: true, AnyFederated: ptr(true)}
 		}, nil},

@@ -61,6 +61,10 @@ type Gate struct {
 	// mu orders refreshes, so a slow read that started before a commit
 	// never replaces the index a later one built.
 	mu sync.Mutex
+	// unfiltered are the keys Refresh last left out for want of the
+	// repository filter their action requires, so each is logged once
+	// rather than every RefreshInterval. Guarded by mu.
+	unfiltered map[string]bool
 	// stop ends the refresh loop Start began; nil before it.
 	stop chan struct{}
 	done chan struct{}
@@ -104,6 +108,14 @@ type entry struct {
 }
 
 // Refresh rebuilds the index from the store.
+//
+// An enabled worker without the repository filter its action requires is
+// left out, with one WARN line: a save refuses such a worker, but one stored
+// before its action's filter became mandatory (BEFORE_REPO_CREATE, #2301)
+// may remain, and indexing it would run it for every repository, which the
+// filter rule exists to prevent [I]. Saving it with a filter, or disabled,
+// brings it back. Startup is not refused, so the server still serves the
+// definitions API that fixes it.
 func (g *Gate) Refresh(ctx context.Context) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -112,9 +124,18 @@ func (g *Gate) Refresh(ctx context.Context) error {
 		return fmt.Errorf("index the enabled workers: %w", err)
 	}
 	ix := &index{byAction: map[string][]entry{}}
+	unfiltered := map[string]bool{}
 	for _, w := range all {
 		action := canonical(w.Action)
 		a, _ := catalogue.Lookup(action)
+		if a.MandatoryFilter && a.FilterType == catalogue.FilterRepo && !w.Filter.Present {
+			unfiltered[w.Key] = true
+			if !g.unfiltered[w.Key] {
+				g.d.Log.WarnContext(ctx, "worker not run: its action requires a repository filter",
+					"worker", w.Key, "action", action)
+			}
+			continue
+		}
 		e := entry{
 			w: w, filtered: a.FilterType == catalogue.FilterRepo && w.Filter.Present && !catalogue.BuildScoped(action),
 			repository: catalogue.RepositoryScoped(action),
@@ -131,6 +152,7 @@ func (g *Gate) Refresh(ctx context.Context) error {
 		slices.SortFunc(list, func(a, b entry) int { return strings.Compare(a.w.Key, b.w.Key) })
 	}
 	g.ix.Store(ix)
+	g.unfiltered = unfiltered
 	return nil
 }
 

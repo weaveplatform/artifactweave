@@ -100,7 +100,7 @@ func TestUnitCatalogueFilterFacts(t *testing.T) {
 	mandatoryRepo := []string{
 		"AFTER_CREATE", "AFTER_DOWNLOAD", "AFTER_MOVE", "AFTER_PROPERTY_CREATE", "AFTER_PROPERTY_DELETE",
 		"BEFORE_CREATE", "BEFORE_DELETE", "BEFORE_DOWNLOAD", "BEFORE_MOVE", "BEFORE_PROPERTY_CREATE",
-		"BEFORE_PROPERTY_DELETE", "BEFORE_REMOTE_INFO", "BEFORE_UPLOAD",
+		"BEFORE_PROPERTY_DELETE", "BEFORE_REMOTE_INFO", "BEFORE_REPO_CREATE", "BEFORE_UPLOAD",
 	}
 	noFilter := []string{
 		"AFTER_BUILD_INFO_SAVE", "AFTER_WORKLOAD_STATE_CHANGE", "BEFORE_CREATE_TOKEN", "BEFORE_REVOKE_TOKEN",
@@ -136,9 +136,9 @@ func TestUnitCatalogueFilterFacts(t *testing.T) {
 			t.Errorf("%s: async %t", a.Name, a.Async)
 		}
 	}
-	// 43 = 13 mandatory FILTER_REPO + 1 SCHEDULE + 6 without a filter + 23.
-	if optionalRepo != 23 {
-		t.Errorf("%d actions take an optional FILTER_REPO, want 23", optionalRepo)
+	// 43 = 14 mandatory FILTER_REPO + 1 SCHEDULE + 6 without a filter + 22.
+	if optionalRepo != 22 {
+		t.Errorf("%d actions take an optional FILTER_REPO, want 22", optionalRepo)
 	}
 }
 
