@@ -44,7 +44,7 @@ paths:
       x-pagination-next: none
   /api/v1/chains:
     get:
-      description: Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
+      description: Lists the chains ordered by key, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
       operationId: listChains
       parameters:
         - description: Optional query parameter. Project whose chains are listed. Required for project administrators; omitted lists every chain.
@@ -73,13 +73,12 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/listchains.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+      description: Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.
       operationId: createChain
       requestBody:
         content:
@@ -100,7 +99,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Invalid body: no projectKey, an unknown project or worker, a worker of another project, or more than 50 shared properties and secrets.'
+          description: 'Invalid body: no projectKey, a key that is not 1 to 255 characters without /, an unknown project or worker, a worker of another project, or more than 50 shared properties and secrets.'
         '401':
           $ref: '#/components/responses/WorkerUnauthorized'
         '403':
@@ -119,14 +118,13 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/createchain.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - body:/key
       x-cost: ordinary
   /api/v1/chains/{chainKey}:
     delete:
-      description: Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.
+      description: Deletes a chain; its workers are kept and belong to no chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
       operationId: deleteChain
       parameters:
         - description: Required path parameter. Key of the chain.
@@ -152,13 +150,12 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/deletechain.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:chainKey
       x-cost: ordinary
     get:
-      description: Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.
+      description: Returns one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
       operationId: getChain
       parameters:
         - description: Required path parameter. Key of the chain.
@@ -188,11 +185,10 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/getchain.md
-      x-tier: stub
       x-idempotency: safe
       x-cost: ordinary
     put:
-      description: Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+      description: Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
       operationId: updateChain
       parameters:
         - description: Required path parameter. Key of the chain.
@@ -241,14 +237,13 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/updatechain.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:chainKey
       x-cost: ordinary
   /api/v1/chains/{chainKey}/members:
     post:
-      description: Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+      description: Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.
       operationId: addChainMember
       parameters:
         - description: Required path parameter. Key of the chain.
@@ -272,7 +267,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Invalid body, an unknown worker, a worker of another project, or a chain already holding the most members.
+          description: Invalid body, an unknown worker, or a worker of another project.
         '401':
           $ref: '#/components/responses/WorkerUnauthorized'
         '403':
@@ -293,7 +288,6 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/addchainmember.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:chainKey
@@ -301,7 +295,7 @@ paths:
       x-cost: ordinary
   /api/v1/chains/{chainKey}/members/{workerKey}:
     delete:
-      description: Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.
+      description: Removes a worker from a chain, and deletes the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.
       operationId: removeChainMember
       parameters:
         - description: Required path parameter. Key of the chain.
@@ -337,7 +331,6 @@ paths:
       tags:
         - workers
       x-oracle-source: https://docs.jfrog.com/administration/reference/removechainmember.md
-      x-tier: stub
       x-idempotency: natural
       x-idempotency-natural:
         - path:chainKey
@@ -889,7 +882,11 @@ paths:
         '404':
           $ref: '#/components/responses/WorkerNotFound'
         '409':
-          description: The worker belongs to a chain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The worker belongs to a chain; remove it from the chain first.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -1367,10 +1364,10 @@ components:
           description: Required within this object. Property or secret name, unique within the chain.
           type: string
         markedForRecovery:
-          description: Optional within this object. Secrets only. On update, true restores a secret marked for removal. Defaults to false.
+          description: Optional within this object. Secrets only; refused on a property. On update, true keeps, with its stored value, a secret of the chain that an earlier entry of the same body marked for removal; a key the chain did not hold is refused. Ignored on create. Defaults to false.
           type: boolean
         markedForRemoval:
-          description: Optional within this object. On update, true deletes the key. Defaults to false.
+          description: Optional within this object. On update, true deletes the key; a key the chain does not hold changes nothing. On create, an entry marked for removal is skipped. Defaults to false.
           type: boolean
         value:
           description: Optional within this object. The value; required unless markedForRemoval is true. A property value must not be empty, a secret value may be. Secret values are write-only.
@@ -1988,7 +1985,7 @@ components:
           description: Required within this object. The action whose input and result types apply, such as BEFORE_DOWNLOAD or GENERIC_EVENT.
           type: string
         chainKey:
-          description: Optional within this object. The Chain whose shared properties and secrets would be merged under the worker's own. Chains are not served yet, so no Chain exists and any chainKey is rejected with 400, as a Chain that does not exist is; an empty one is rejected with 400 too.
+          description: Optional within this object. The Chain whose shared properties and secrets are merged under the worker's own, a key the worker defines itself winning. A worker that belongs to a Chain accepts only its own Chain. For a worker in no Chain, an unsaved one included, the Chain must belong to the worker's project; a worker with no project may use any Chain. Rejected with 400 when the Chain does not exist, is not the worker's Chain or belongs to another project, and when empty. Without it, a member still runs with the keys of its Chain.
           minLength: 1
           type: string
         code:

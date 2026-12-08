@@ -731,6 +731,10 @@ timestamps are UTC; identifiers are the wire identities above.
 | `worker_state` | `worker_key, key, value`; PK `(worker_key, key)` | | |
 | `worker_secrets` | `worker_key, name, value (sealed)`; PK `(worker_key, name)` | | |
 | `worker_executions` | `id PK, worker_key, action, trigger, status, started_at, duration_ms` | payload, result, logs, error | pruned by age |
+| `worker_chains` | `key PK, project_key, description, revision` | | a JFrog Chain (#2311); `revision` makes a concurrent update 409 |
+| `worker_chain_members` | `worker_key PK, chain_key` | | a worker is in one chain at most; Delete Worker of a member is 409 |
+| `worker_chain_properties` | `chain_key, key, value`; PK `(chain_key, key)` | | shared with every member, under its own |
+| `worker_chain_secrets` | `chain_key, name, value (sealed)`; PK `(chain_key, name)` | | as `worker_secrets` |
 | `descriptor_*` | `proxies (key PK, host, port, username, password sealed, …)`, `property_sets (name PK, document)`, `layouts (name PK, patterns)`, `backups (key PK, document)`, `mail_server (singleton)` | | the YAML descriptor sections that are not repositories or security |
 
 Notes:

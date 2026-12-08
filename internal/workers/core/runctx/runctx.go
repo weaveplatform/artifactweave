@@ -221,6 +221,10 @@ type Execution struct {
 	// StagedSecrets are a test request's secrets, applied in order over
 	// the saved ones.
 	StagedSecrets []definitions.Entry
+	// SharedChain is the JFrog Chain whose shared secrets the execution
+	// reads under the worker's own; empty for none. It is not Chain, the
+	// call chain.
+	SharedChain string
 }
 
 // Services returns the context services of one execution. The engine calls

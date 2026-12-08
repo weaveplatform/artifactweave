@@ -52,18 +52,22 @@ func (w workerStore) exists(key string) error {
 }
 
 // stored is v as the table keeps it: without its properties, which have a
-// table of their own as they have in SQL. The table copies what it keeps
-// and returns, so the caller's slices and pointers are never shared.
+// table of their own as they have in SQL, and without its chain, which the
+// memberships hold. The table copies what it keeps and returns, so the
+// caller's slices and pointers are never shared.
 func stored(v model.Worker) model.Worker {
 	v.Properties = nil
+	v.ChainKey = ""
 	return v
 }
 
-// read is the stored worker with its properties, as the store returns it.
+// read is the stored worker with its properties and chain, as the store
+// returns it.
 func (w workerStore) read(v model.Worker) model.Worker {
 	if props := w.entries(w.properties(), v.Key); len(props) > 0 {
 		v.Properties = props
 	}
+	v.ChainKey, _ = w.members().Get(v.Key)
 	return v
 }
 
@@ -121,6 +125,10 @@ func (w workerStore) Update(ctx context.Context, v model.Worker) error {
 
 func (w workerStore) Delete(ctx context.Context, key string) error {
 	return w.s.Do(ctx, func() error {
+		if w.members().Has(key) {
+			// As the SQL membership's reference to the worker refuses it.
+			return memtx.Conflict("chain member", key)
+		}
 		if !w.workers().Del(key) {
 			return memtx.NotFound("worker", key)
 		}

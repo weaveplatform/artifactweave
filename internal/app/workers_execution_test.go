@@ -241,8 +241,8 @@ func testWorkersExecutionOverStores(t *testing.T, backend string) {
 	if list = history("&showTestRun=true"); len(list) != 3 {
 		t.Fatalf("an unsaved test was recorded: %+v", list)
 	}
-	// A chainKey names a Chain, and none exists until Chains are served:
-	// both v1 tests answer 400 with the envelope, and nothing runs.
+	// A chainKey that names no Chain: both v1 tests answer 400 with the
+	// envelope, and nothing runs (workers_chains_test.go has the rest).
 	for _, path := range []string{"/worker/api/v1/test", "/worker/api/v1/test/hook"} {
 		status, out = send(http.MethodPost, path, strings.Replace(test, `{"action"`, `{"chainKey":"shared","action"`, 1))
 		if status != 400 || !strings.Contains(out, "chain shared does not exist") {

@@ -33,9 +33,51 @@ type ExecutionQuery struct {
 	Page     kernel.Page
 }
 
+// ChainStore persists worker Chains with their members, properties and
+// sealed secrets. Its reads never return a secret's value, except
+// ChainSecrets, which an execution calls.
+type ChainStore interface {
+	// CreateChain stores c with its Members and Properties, and secrets,
+	// sealed; c.SecretKeys and c.Revision are ignored. kernel.ErrConflict
+	// when the key exists or a member belongs to a chain.
+	CreateChain(ctx context.Context, c model.Chain, secrets map[string]string) error
+	// Chain returns a chain with its members, properties and secret keys.
+	Chain(ctx context.Context, key string) (model.Chain, error)
+	// Chains returns the chains ordered by key, only those of project when
+	// it is not empty.
+	Chains(ctx context.Context, project string) ([]model.Chain, error)
+	// MemberChain returns the chain worker belongs to; kernel.ErrNotFound
+	// when it belongs to none.
+	MemberChain(ctx context.Context, worker string) (model.Chain, error)
+	// UpdateChain replaces the description and properties of c.Key, seals
+	// and stores the secrets in put and removes those in remove, and moves
+	// the revision on, provided the stored revision is still c.Revision:
+	// kernel.ErrConflict when it moved, kernel.ErrNotFound when the chain
+	// does not exist.
+	UpdateChain(ctx context.Context, c model.Chain, put map[string]string, remove []string) error
+	// DeleteChain removes a chain with its memberships, properties and
+	// secrets; its workers stay.
+	DeleteChain(ctx context.Context, key string) error
+	// AddChainMember makes worker a member of chain, holding the chain's
+	// row lock until the caller's transaction ends, so that a concurrent
+	// removal of the last member cannot delete the chain under it.
+	// kernel.ErrNotFound when the chain does not exist, kernel.ErrConflict
+	// when the worker belongs to a chain.
+	AddChainMember(ctx context.Context, chain, worker string) error
+	// RemoveChainMember ends worker's membership of chain under the
+	// chain's row lock; kernel.ErrNotFound when it is not a member.
+	RemoveChainMember(ctx context.Context, chain, worker string) error
+	// ChainSecrets returns a chain's secrets by name, unsealed;
+	// kernel.ErrNotFound when the chain does not exist.
+	ChainSecrets(ctx context.Context, key string) (map[string]string, error)
+}
+
 // WorkerStore persists Workers (decision 0026) with their key-value state,
-// properties, sealed secrets and execution history.
+// properties, sealed secrets and execution history, and the Chains that
+// group them.
 type WorkerStore interface {
+	ChainStore
+
 	// Create stores w with its properties; kernel.ErrConflict when the key
 	// exists.
 	Create(ctx context.Context, w model.Worker) error

@@ -302,7 +302,8 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 			w, saved = got, true
 		}
 	}
-	if err := chainServed(in.Chain); err != nil {
+	chain, err := s.testChain(ctx, w, in.Chain)
+	if err != nil {
 		return TestResult{}, err
 	}
 	// The request's action is the one whose types the test exercises.
@@ -310,6 +311,7 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 	out, err := s.d.Engine.Run(ctx, w, model.TriggerTest, in.Data, execute.RunOptions{
 		TriggeredBy: c.p.Name, TestRun: true, ForceRecord: saved && in.Debug, KeepLogs: in.Debug,
 		StagedSecrets: in.StagedSecrets, StagedProperties: in.StagedProperties, Code: in.Code,
+		ChainKey: chain,
 	})
 	switch {
 	case err != nil && (!errors.Is(err, execute.ErrRetry) || !out.Failed()):
@@ -323,21 +325,35 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 	return TestResult{Action: action, Outcome: out}, nil
 }
 
-// chainServed refuses a test's chainKey. A Chain groups workers to share
-// properties and secrets, and JFrog rejects with 400 a chainKey whose Chain
-// does not exist. No Chain can exist here until the Chains operations are
-// served, so every key is that case [I]. The check follows the worker
-// lookup so that a worker outside the project still answers 404, and an
-// empty key is refused as the spec's minLength refuses it.
-func chainServed(chain *string) error {
+// testChain checks a test's chainKey and returns the Chain the run takes
+// its shared keys from; empty when none was sent, so that a member runs
+// with its own Chain's keys. As the test definitions document
+// (executeworkertest.md, WorkerTestRunPayload): a worker that belongs to a
+// Chain accepts only its own; for a worker in no Chain, an unsaved one
+// included, the Chain must be of the worker's project, and a worker with no
+// project may use any. Each refusal is 400, as is a Chain that does not
+// exist. The check follows the worker lookup so that a worker outside the
+// project still answers 404, and an empty key is refused as the spec's
+// minLength refuses it.
+func (s *Service) testChain(ctx context.Context, w model.Worker, chain *string) (string, error) {
 	switch {
 	case chain == nil:
-		return nil
+		return "", nil
 	case *chain == "":
-		return invalid("chainKey must not be empty")
-	default:
-		return invalid("chain %s does not exist", *chain)
+		return "", invalid("chainKey must not be empty")
 	}
+	c, err := s.d.Store.Workers().Chain(ctx, *chain)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return "", invalid("chain %s does not exist", *chain)
+	case err != nil:
+		return "", fmt.Errorf("get chain %s: %w", *chain, err)
+	case w.ChainKey != "" && w.ChainKey != c.Key:
+		return "", invalid("worker %s belongs to chain %s, not to chain %s", w.Key, w.ChainKey, c.Key)
+	case w.ChainKey == "" && w.ProjectKey != "" && c.ProjectKey != w.ProjectKey:
+		return "", invalid("chain %s belongs to another project than the worker", c.Key)
+	}
+	return c.Key, nil
 }
 
 // scriptFault reports a failure of the script itself, which a test reports

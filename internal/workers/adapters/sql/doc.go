@@ -8,8 +8,8 @@
 // workers module, adapter layer (SQL). Store implements the module's
 // port.Store (port.WorkerStore over the shared unit of work) over a shared
 // dialect.Store, on SQLite and PostgreSQL alike. Module registers the
-// workers stream (adapters/sql/migrations) and the sealed column
-// worker_secrets.value, last in the canonical module order. The composite
+// workers stream (adapters/sql/migrations) and the sealed columns
+// worker_secrets.value and worker_chain_secrets.value, last in the canonical module order. The composite
 // SQL store in app/adapters/sql builds one Store over its own dialect
 // store, delegates Workers to it and names Module in its module list. The
 // package imports the standard library, the kernel, the platform, the
@@ -28,7 +28,7 @@
 //   - Store, from New, with Workers, and the dialect store's Tx,
 //     AfterCommit and Close.
 //   - Module: the name workers, the stream migrations.FS and the sealed
-//     column worker_secrets.value.
+//     columns worker_secrets.value and worker_chain_secrets.value.
 //
 // # Invariants
 //
@@ -37,8 +37,10 @@
 //     module's store began it (decision 0044, "Persistence").
 //   - Every column the store seals is in Module: worker_secrets.value, with
 //     the purpose "worker_secrets.value" and the row id "<worker>/<name>",
-//     so key rotation re-seals it (decision 0017). Neither ever changes:
-//     both are authenticated with every value.
+//     and worker_chain_secrets.value, with the purpose
+//     "worker_chain_secrets.value" and the row id "<chain>/<name>", so key
+//     rotation re-seals them (decision 0017). None ever changes: each is
+//     authenticated with every value.
 //   - The per-worker limits on state are the caller's to apply
 //     (model.ValidateWorkerState); the store keeps what it is given.
 //   - The SQL text, the table names and the error texts are those the
@@ -71,7 +73,9 @@
 // Module. P17 API-03 (#2249) added migration 0002 with the properties, the
 // creator and the version, and is its first caller. EXE-01 (#2253) added
 // migration 0003 with the execution record's columns and the back-off,
-// whose failures are counted under a row lock in one transaction.
+// whose failures are counted under a row lock in one transaction. #2311
+// added migration 0004 with the Chains, whose members join and leave under
+// the chain's row lock and whose updates check a revision.
 //
 // # Testing
 //
