@@ -2877,34 +2877,52 @@
     "route": "DELETE /worker/api/v1/chains/{chainKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "deleteChain",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Deletes a chain; its workers are kept and belong to no chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.",
+    "handler": "internal/workers/adapters/http/chains.go: WorkersAPI.DeleteChain",
+    "direct_calls": [
+      "s.Definitions.DeleteChain",
+      "s.definitionsServed"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:chainKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "DELETE /worker/api/v1/chains/{chainKey}/members/{workerKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "removeChainMember",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Removes a worker from a chain, and deletes the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.",
+    "handler": "internal/workers/adapters/http/chains.go: WorkersAPI.RemoveChainMember",
+    "direct_calls": [
+      "s.Definitions.RemoveChainMember",
+      "s.definitionsServed"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey, path:workerKey",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:chainKey, path:workerKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -14101,42 +14119,62 @@
     "route": "GET /worker/api/v1/chains",
     "spec": "worker.openapi.yaml",
     "operation_id": "listChains",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Lists the chains ordered by key, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.",
+    "handler": "internal/workers/adapters/http/chains.go: WorkersAPI.ListChains",
+    "direct_calls": [
+      "httpkit.Deref",
+      "s.Definitions.ListChains",
+      "s.definitionsServed"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete: the whole collection in one answer, collected before it is written: one scope's chains with their members, properties and secret keys, read in one transaction so a concurrent update neither tears a chain nor shows its keys out of step; chains are administrator configuration, which the spec lists whole as a bare array without paging; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "GET /worker/api/v1/chains/{chainKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "getChain",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Returns one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.",
+    "handler": "internal/workers/adapters/http/chains.go: WorkersAPI.GetChain",
+    "direct_calls": [
+      "s.Definitions.GetChain",
+      "s.definitionsServed",
+      "workergen.GetChain200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.properties[]",
       "200 application/json.secrets[]",
       "200 application/json.workers[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -24175,39 +24213,58 @@
     "route": "POST /worker/api/v1/chains",
     "spec": "worker.openapi.yaml",
     "operation_id": "createChain",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Creates a chain in a project from existing workers of that project or with no project, and answers with the chain. Platform administrators, or project administrators of the chain's project; only platform administrators may add a worker with no project.",
+    "handler": "internal/workers/adapters/http/chains.go: WorkersAPI.CreateChain",
+    "direct_calls": [
+      "s.Definitions.CreateChain",
+      "s.definitionsServed",
+      "workergen.CreateChain201JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/key",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on body:/key: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "201 application/json.properties[]",
       "201 application/json.secrets[]",
       "201 application/json.workers[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
     "route": "POST /worker/api/v1/chains/{chainKey}/members",
     "spec": "worker.openapi.yaml",
     "operation_id": "addChainMember",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Adds an existing worker of the chain's project, or with no project, to a chain; adding a member again changes nothing. A chain has no limit on its members. Platform administrators, or project administrators of the chain's project, who may not add a worker with no project; anyone else gets 403 whether or not the chain exists.",
+    "handler": "internal/workers/adapters/http/chains.go: WorkersAPI.AddChainMember",
+    "direct_calls": [
+      "s.Definitions.AddChainMember",
+      "s.definitionsServed"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey, body:/workerKey",
+    "effects": "resource mutation/action; see served contract and handler calls",
+    "retry": "natural on path:chainKey, body:/workerKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {
@@ -27750,22 +27807,33 @@
     "route": "PUT /worker/api/v1/chains/{chainKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "updateChain",
-    "state": "stub: 501",
-    "contract": "Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.",
-    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "state": "implemented",
+    "contract": "Changes a chain's description and merges its shared properties and secrets by key, and answers with the chain. Platform administrators, or project administrators of the chain's project; anyone else gets 403 whether or not the chain exists.",
+    "handler": "internal/workers/adapters/http/chains.go: WorkersAPI.UpdateChain",
+    "direct_calls": [
+      "httpkit.PtrTo",
+      "s.Definitions.UpdateChain",
+      "s.definitionsServed",
+      "workergen.UpdateChain200JSONResponse"
+    ],
     "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey",
+    "effects": "resource-addressed write/delete; additional index, retention, audit or lifecycle effects are possible",
+    "retry": "natural on path:chainKey: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
       "200 application/json.properties[]",
       "200 application/json.secrets[]",
       "200 application/json.workers[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/worker/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go"
     ]
   },
   {

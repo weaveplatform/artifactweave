@@ -1615,6 +1615,36 @@ constraint work_items.work_items_pkey PRIMARY KEY (kind, key)
 index work_items.work_items_leased CREATE INDEX work_items_leased ON work_items USING btree (state, lease_until)
 index work_items.work_items_pending CREATE INDEX work_items_pending ON work_items USING btree (state, not_before)
 index work_items.work_items_pkey CREATE UNIQUE INDEX work_items_pkey ON work_items USING btree (kind, key)
+table worker_chain_members
+column worker_chain_members.worker_key text COLLATE "C" NOT NULL
+column worker_chain_members.chain_key text COLLATE "C" NOT NULL
+constraint worker_chain_members.worker_chain_members_chain_key_fkey FOREIGN KEY (chain_key) REFERENCES worker_chains(key) ON DELETE CASCADE
+constraint worker_chain_members.worker_chain_members_pkey PRIMARY KEY (worker_key)
+constraint worker_chain_members.worker_chain_members_worker_key_fkey FOREIGN KEY (worker_key) REFERENCES workers(key)
+index worker_chain_members.worker_chain_members_chain CREATE INDEX worker_chain_members_chain ON worker_chain_members USING btree (chain_key, worker_key)
+index worker_chain_members.worker_chain_members_pkey CREATE UNIQUE INDEX worker_chain_members_pkey ON worker_chain_members USING btree (worker_key)
+table worker_chain_properties
+column worker_chain_properties.chain_key text COLLATE "C" NOT NULL
+column worker_chain_properties.key text COLLATE "C" NOT NULL
+column worker_chain_properties.value text NOT NULL
+constraint worker_chain_properties.worker_chain_properties_chain_key_fkey FOREIGN KEY (chain_key) REFERENCES worker_chains(key) ON DELETE CASCADE
+constraint worker_chain_properties.worker_chain_properties_pkey PRIMARY KEY (chain_key, key)
+index worker_chain_properties.worker_chain_properties_pkey CREATE UNIQUE INDEX worker_chain_properties_pkey ON worker_chain_properties USING btree (chain_key, key)
+table worker_chain_secrets
+column worker_chain_secrets.chain_key text COLLATE "C" NOT NULL
+column worker_chain_secrets.name text COLLATE "C" NOT NULL
+column worker_chain_secrets.value bytea
+constraint worker_chain_secrets.worker_chain_secrets_chain_key_fkey FOREIGN KEY (chain_key) REFERENCES worker_chains(key) ON DELETE CASCADE
+constraint worker_chain_secrets.worker_chain_secrets_pkey PRIMARY KEY (chain_key, name)
+index worker_chain_secrets.worker_chain_secrets_pkey CREATE UNIQUE INDEX worker_chain_secrets_pkey ON worker_chain_secrets USING btree (chain_key, name)
+table worker_chains
+column worker_chains.key text COLLATE "C" NOT NULL
+column worker_chains.project_key text COLLATE "C" NOT NULL
+column worker_chains.description text NOT NULL DEFAULT ''::text
+column worker_chains.revision bigint NOT NULL DEFAULT 0
+constraint worker_chains.worker_chains_pkey PRIMARY KEY (key)
+index worker_chains.worker_chains_pkey CREATE UNIQUE INDEX worker_chains_pkey ON worker_chains USING btree (key)
+index worker_chains.worker_chains_project CREATE INDEX worker_chains_project ON worker_chains USING btree (project_key, key)
 table worker_executions
 column worker_executions.id text COLLATE "C" NOT NULL
 column worker_executions.worker_key text COLLATE "C" NOT NULL

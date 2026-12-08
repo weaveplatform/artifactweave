@@ -151,52 +151,94 @@ func (s *Services) description() string {
 // execution of worker key on action.
 func TokenDescription(key, action string) string { return "worker:" + key + ":" + action }
 
-// secret answers secrets.get(key): a test's staged entry when one names the
-// key, else the saved value, else null, which the script reads as
-// undefined [I]. Only the value asked for leaves the server, and nothing
-// here logs it.
+// secret answers secrets.get(key): the worker's own value, which is a
+// test's staged entry when one names the key and the saved value
+// otherwise, else its Chain's shared value, else null, which the script
+// reads as undefined [I]. The worker's own key wins over the Chain's, as
+// 7.x documents; a staged removal leaves the worker without the key, so
+// the Chain's value shows through [I]. Only the value asked for leaves the
+// server, and nothing here logs it.
 func (s *Services) secret(ctx context.Context, args []json.RawMessage) (json.RawMessage, error) {
 	var key string
 	if len(args) > 0 {
 		_ = json.Unmarshal(args[0], &key)
 	}
+	v, own, err := s.ownSecret(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if !own {
+		if v, _, err = s.sharedSecret(ctx, key); err != nil {
+			return nil, err
+		}
+	}
+	if v == nil {
+		return nil, nil
+	}
+	return marshal(*v)
+}
+
+// ownSecret is the worker's own value of key and whether it has one. A
+// test's staged entry for the key decides it, the saved value aside: a
+// value is the worker's, and a removal leaves the worker without the key.
+func (s *Services) ownSecret(ctx context.Context, key string) (v *string, own bool, err error) {
+	decided := false
 	if s.exec.Test {
-		var staged *string
-		decided := false
 		for _, e := range s.exec.StagedSecrets {
 			if e.Key != key {
 				continue
 			}
 			switch {
 			case e.Remove:
-				staged, decided = nil, true
+				v, decided = nil, true
 			case e.Value != nil:
-				staged, decided = e.Value, true
+				v, decided = e.Value, true
 			}
 		}
+		if v != nil {
+			return v, true, nil
+		}
 		if decided {
-			if staged == nil {
-				return nil, nil
-			}
-			return marshal(*staged)
+			return nil, false, nil
 		}
 	}
 	if s.exec.Worker.Key == "" || s.r.deps.Store == nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	saved, err := s.r.deps.Store.Workers().Secrets(ctx, s.exec.Worker.Key)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
-		return nil, nil
+		return nil, false, nil
 	case err != nil:
 		s.r.deps.Log.WarnContext(ctx, "worker secrets unreadable", "worker", s.exec.Worker.Key, "error", err)
-		return nil, ErrSecretsUnavailable
+		return nil, false, ErrSecretsUnavailable
 	}
-	v, ok := saved[key]
-	if !ok {
-		return nil, nil
+	if got, ok := saved[key]; ok {
+		return &got, true, nil
 	}
-	return marshal(v)
+	return nil, false, nil
+}
+
+// sharedSecret is the execution's Chain's value of key and whether it has
+// one; none without a Chain, a Chain deleted since included, or without
+// the key.
+func (s *Services) sharedSecret(ctx context.Context, key string) (v *string, found bool, err error) {
+	if s.exec.SharedChain == "" || s.r.deps.Store == nil {
+		return nil, false, nil
+	}
+	shared, err := s.r.deps.Store.Workers().ChainSecrets(ctx, s.exec.SharedChain)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return nil, false, nil
+	case err != nil:
+		s.r.deps.Log.WarnContext(ctx, "chain secrets unreadable", "worker", s.exec.Worker.Key,
+			"chain", s.exec.SharedChain, "error", err)
+		return nil, false, ErrSecretsUnavailable
+	}
+	if got, ok := shared[key]; ok {
+		return &got, true, nil
+	}
+	return nil, false, nil
 }
 
 // marshal encodes a call's result.

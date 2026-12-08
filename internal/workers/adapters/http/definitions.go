@@ -44,6 +44,8 @@ func definitionError(ctx context.Context, key string, err error) error {
 	switch {
 	case errors.As(err, &typed):
 		return err
+	case errors.Is(err, definitions.ErrInChain):
+		return apierror.New(http.StatusConflict, definitions.ErrInChain.Msg)
 	case errors.Is(err, model.ErrInvalidWorker):
 		// The client is told what is wrong, not the sentinel or any context
 		// a layer wrapped around it.
@@ -97,8 +99,8 @@ func (s WorkersAPI) GetWorker(
 	return workergen.GetWorker200JSONResponse(workerOut(d)), nil
 }
 
-// DeleteWorker removes a worker. It never answers 409: workers belong to
-// no chain [I].
+// DeleteWorker removes a worker; one that belongs to a Chain is 409,
+// "Worker belongs to a Chain" (deleteworker.md).
 func (s WorkersAPI) DeleteWorker(
 	ctx context.Context,
 	req workergen.DeleteWorkerRequestObject,
@@ -302,9 +304,14 @@ func versionIn(v *workergen.WorkerVersion) *model.WorkerVersion {
 }
 
 // workerOut is a stored worker on the wire: every field the clients read
-// back, the secrets as keys alone, and no version, which v1 does not
-// return [I].
+// back, the secrets as keys alone, chainKey only for a Chain's member, as
+// "if any" reads (getworker.md), and no version, which v1 does not return
+// [I].
 func workerOut(d definitions.Definition) workergen.Worker {
+	var chain *string
+	if d.ChainKey != "" {
+		chain = httpkit.PtrTo(d.ChainKey)
+	}
 	secrets := make([]workergen.WorkerSecret, 0, len(d.SecretKeys))
 	for _, k := range d.SecretKeys {
 		secrets = append(secrets, workergen.WorkerSecret{Key: k})
@@ -318,5 +325,6 @@ func workerOut(d definitions.Definition) workergen.Worker {
 		Debug: httpkit.PtrTo(d.Debug), SourceCode: httpkit.PtrTo(d.SourceCode),
 		Action: httpkit.PtrTo(string(d.Action)), FilterCriteria: filterOut(d.Worker), Secrets: &secrets,
 		Properties: &props, ProjectKey: httpkit.PtrTo(d.ProjectKey), Shared: httpkit.PtrTo(d.Shared),
+		ChainKey: chain,
 	}
 }

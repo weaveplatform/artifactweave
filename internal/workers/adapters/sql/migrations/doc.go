@@ -28,8 +28,10 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 4 tables, which no other stream creates or references:
-//     workers, worker_secrets, worker_executions and worker_state.
+//   - The stream owns 8 tables, which no other stream creates or references:
+//     workers, worker_secrets, worker_executions, worker_state,
+//     worker_chains, worker_chain_members, worker_chain_properties and
+//     worker_chain_secrets.
 //
 // # References
 //
@@ -50,7 +52,8 @@
 // # Status
 //
 // Implemented P9d: the baseline (issue 994). P17 added 0002 (API-03, #2249)
-// and 0003, the execution record and the back-off (EXE-01, #2253).
+// and 0003, the execution record and the back-off (EXE-01, #2253), and
+// 0004 the Chains (#2311).
 //
 // # Testing
 //

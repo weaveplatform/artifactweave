@@ -385,7 +385,7 @@ func TestUnitTestRuns(t *testing.T) {
 }
 
 // TestUnitTestRefusals: a missing field, an unknown action, code that
-// does not compile and a chainKey (no Chain exists) are 400 before anything
+// does not compile and a chainKey naming no Chain are 400 before anything
 // runs; a script error is the result's, a limit 400, and an engine fault
 // 500.
 func TestUnitTestRefusals(t *testing.T) {
@@ -443,6 +443,88 @@ func TestUnitTestRefusals(t *testing.T) {
 	_, err = f.svc.Test(ctx, base)
 	want(t, err, 400, "worker  was not run: it is already running in this call chain, "+
 		"or the chain is at its depth limit")
+}
+
+// TestUnitTestChainKey: a test's chainKey follows the test definitions'
+// rules (executeworkertest.md). A member accepts only its own Chain, and
+// without a chainKey the engine is left to find its Chain; a worker in no
+// Chain, an unsaved one included, takes a Chain of its project, and a
+// worker with no project any Chain. Each refusal is 400 before anything
+// runs.
+func TestUnitTestChainKey(t *testing.T) {
+	f := newFixture(t, true)
+	ws := f.store.Workers()
+	ctx := t.Context()
+	for _, w := range []model.Worker{
+		{Key: "member", Action: "GENERIC_EVENT", Enabled: true, ProjectKey: "p1"},
+		{Key: "p2-hook", Action: "GENERIC_EVENT", Enabled: true, ProjectKey: "p2"},
+	} {
+		if err := ws.Create(ctx, w); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []model.Chain{
+		{Key: "c1", ProjectKey: "p1", Members: []string{"member"}},
+		{Key: "c1b", ProjectKey: "p1", Members: []string{"p1-hook"}},
+		{Key: "c2", ProjectKey: "p2", Members: []string{"p2-hook"}},
+	} {
+		if err := ws.CreateChain(ctx, c, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// p1-hook leaves c1b, so that it is in no chain but c1b stays.
+	if err := ws.AddChainMember(ctx, "c1b", "shared"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ws.RemoveChainMember(ctx, "c1b", "p1-hook"); err != nil {
+		t.Fatal(err)
+	}
+	test := func(key, project string, chain *string) (string, error) {
+		t.Helper()
+		before := len(f.engine.runs)
+		_, err := f.svc.Test(admin(ctx), runs.TestRequest{
+			Key: key, Project: project, Action: "GENERIC_EVENT", Code: "export default 1", Data: json.RawMessage(`{}`),
+			Chain: chain,
+		})
+		if err != nil {
+			if len(f.engine.runs) != before {
+				t.Fatalf("%s with %v: refused but ran", key, chain)
+			}
+			return "", err
+		}
+		return f.engine.last(t).opts.ChainKey, nil
+	}
+	for _, c := range []struct {
+		name, key, project string
+		chain              *string
+		want               string
+	}{
+		{"a member with its own chain", "member", "p1", str("c1"), "c1"},
+		{"a member without a chainKey", "member", "p1", nil, ""},
+		{"a worker in no chain, its project's chain", "p1-hook", "p1", str("c1"), "c1"},
+		{"a worker with no project, any chain", "hook", "", str("c2"), "c2"},
+		{"unsaved, its project's chain", "never-deployed", "p1", str("c1b"), "c1b"},
+		{"unsaved with no project", "", "", str("c2"), "c2"},
+	} {
+		got, err := test(c.key, c.project, c.chain)
+		if err != nil || got != c.want {
+			t.Fatalf("%s: chain %q, %v; want %q", c.name, got, err, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name, key, project string
+		chain              *string
+		msg                string
+	}{
+		{"a member with another chain", "member", "p1", str("c1b"), "worker member belongs to chain c1, not to chain c1b"},
+		{"a member of another project's chain", "shared", "", str("c2"), "worker shared belongs to chain c1b, not to chain c2"},
+		{"another project's chain", "p1-hook", "p1", str("c2"), "chain c2 belongs to another project than the worker"},
+		{"unsaved, another project's chain", "never-deployed", "p1", str("c2"), "chain c2 belongs to another project than the worker"},
+		{"no such chain", "member", "p1", str("nope"), "chain nope does not exist"},
+	} {
+		_, err := test(c.key, c.project, c.chain)
+		want(t, err, 400, c.msg)
+	}
 }
 
 // TestUnitHistory: platform administrators see every worker's entries and

@@ -152,6 +152,56 @@ in clear.
 Deleting a worker deletes its state, secrets, properties and execution
 records. Workers belong to no chain, so a delete never answers 409.
 
+## Chains
+
+A Chain groups workers that share properties and secrets
+([#2311](https://github.com/weaveplatform/artifactweave/issues/2311)). These
+operations answer now, in the Access error envelope:
+
+| Operation | Answer |
+|---|---|
+| `POST /worker/api/v1/chains` | 201 with the chain |
+| `GET /worker/api/v1/chains` (`?projectKey=`) | A bare array of chains, ordered by key |
+| `GET /worker/api/v1/chains/{chainKey}` | The chain |
+| `PUT /worker/api/v1/chains/{chainKey}` | 200 with the chain |
+| `DELETE /worker/api/v1/chains/{chainKey}` | 204; its workers are kept |
+| `POST /worker/api/v1/chains/{chainKey}/members` (`{"workerKey": ...}`) | 204 |
+| `DELETE /worker/api/v1/chains/{chainKey}/members/{workerKey}` | 204 |
+
+Platform administrators may call all of them. A project administrator may
+create a chain in their project and call the others for a chain of their
+project; for any other chain they get 403, whether or not it exists. A
+platform administrator gets 404 for a chain that does not exist. Every
+chain belongs to one existing project.
+
+A chain is created from existing workers (`workers`, at least one). Each
+must be in the chain's project or in no project, and only a platform
+administrator may add a worker with no project. A worker is in one chain
+at most: adding one that is in another chain answers 409, and adding a
+member again changes nothing. Removing the last member deletes the chain.
+While a worker is a member, `PUT /worker/api/v1/workers` cannot move it to
+another project (400), and `DELETE /worker/api/v1/workers/{key}` answers
+409 "Worker belongs to a Chain"; remove it from the chain first. A worker's
+reads name its chain in `chainKey`.
+
+`properties` and `secrets` are lists of `{"key", "value"}` entries, at most
+50 keys between them (400 beyond). A property's value must not be empty.
+On update the lists merge with the stored keys, as a worker's do: an entry
+with a value sets the key, `"markedForRemoval": true` deletes it (a key the
+chain does not hold changes nothing), and for a secret a later
+`"markedForRecovery": true` entry keeps a key an earlier entry of the same
+body removed. A concurrent update of the same chain answers 409; send it
+again. Reads return each secret's key and never its value; values are
+sealed with the master key as a worker's are.
+
+When a member runs, every property and secret of its chain reaches it
+through `context.properties.get` and `context.secrets.get`, and a key the
+worker holds itself wins. The chain is read for each run, so a change
+reaches the next run of every member. A v1 test's `chainKey` must name the
+worker's own chain when it is a member, and otherwise a chain of the
+worker's project, or any chain for a worker with no project; anything else
+answers 400. A member's test without `chainKey` still takes its chain.
+
 ## Running workers
 
 These operations answer now ([#2254](https://github.com/weaveplatform/artifactweave/issues/2254)).

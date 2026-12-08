@@ -77,9 +77,23 @@ type fakeStore struct {
 	port.WorkerStore
 	secrets map[string]map[string]string
 	err     error
+	// chains holds the Chains' shared secrets by chain.
+	chains   map[string]map[string]string
+	chainErr error
 }
 
 func (f fakeStore) Workers() port.WorkerStore { return f }
+
+func (f fakeStore) ChainSecrets(_ context.Context, chain string) (map[string]string, error) {
+	if f.chainErr != nil {
+		return nil, f.chainErr
+	}
+	s, ok := f.chains[chain]
+	if !ok {
+		return nil, kernel.ErrNotFound
+	}
+	return s, nil
+}
 
 func (f fakeStore) Secrets(_ context.Context, worker string) (map[string]string, error) {
 	if f.err != nil {
@@ -740,5 +754,51 @@ func TestUnitSecretsStagedAndNeverLogged(t *testing.T) {
 	}
 	if !strings.Contains(g.logs.String(), "worker secrets unreadable") {
 		t.Fatalf("the store failure was not logged:\n%s", g.logs.String())
+	}
+}
+
+// TestUnitSecretsFromChain: a Chain's shared secret reaches the worker
+// when the worker has no secret of that name, its own winning otherwise; a
+// test's staged removal leaves the worker without its own, so the Chain's
+// shows through; unsaved code reads its test's Chain; a Chain deleted
+// since reads nothing; and a failure to read the Chain is refused without
+// the value.
+func TestUnitSecretsFromChain(t *testing.T) {
+	const marker = "MARKER"
+	f := newFixture(t, func(d *Deps) {
+		d.Store = fakeStore{
+			secrets: map[string]map[string]string{"w": {"k": "own", "other": "x"}},
+			chains:  map[string]map[string]string{"c": {"k": "shared-k", "only": "shared-" + marker}},
+		}
+	})
+	get := func(e Execution, key string) string {
+		t.Helper()
+		return string(mustCall(t, f.r.Services(e), ServiceSecrets, "get", key))
+	}
+	member := Execution{Worker: worker(), SharedChain: "c"}
+	for key, want := range map[string]string{"k": `"own"`, "other": `"x"`, "only": `"shared-MARKER"`, "none": ""} {
+		if got := get(member, key); got != want {
+			t.Fatalf("member's %s = %s, want %s", key, got, want)
+		}
+	}
+	removed := Execution{Worker: worker(), SharedChain: "c", Test: true, StagedSecrets: []definitions.Entry{
+		{Key: "k", Remove: true},
+	}}
+	if got := get(removed, "k"); got != `"shared-k"` {
+		t.Fatalf("a staged removal over a Chain = %s", got)
+	}
+	if got := get(Execution{Test: true, SharedChain: "c"}, "only"); got != `"shared-MARKER"` {
+		t.Fatalf("unsaved code with a chainKey = %s", got)
+	}
+	if got := get(Execution{Worker: worker(), SharedChain: "gone"}, "only"); got != "" {
+		t.Fatalf("a deleted Chain = %s", got)
+	}
+	g := newFixture(t, func(d *Deps) {
+		d.Store = fakeStore{secrets: map[string]map[string]string{"w": {}}, chainErr: errors.New("unseal failed")}
+	})
+	_, err := call(t, g.r.Services(Execution{Worker: worker(), SharedChain: "c"}), ServiceSecrets, "get", "only")
+	refusedWith(t, err, MsgSecretsUnavailable)
+	if !strings.Contains(g.logs.String(), "chain secrets unreadable") || strings.Contains(g.logs.String(), marker) {
+		t.Fatalf("the Chain's failure log:\n%s", g.logs.String())
 	}
 }
