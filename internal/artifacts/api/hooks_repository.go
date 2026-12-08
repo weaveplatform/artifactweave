@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -126,3 +128,19 @@ type RepositoryPayload struct {
 
 // GateClass returns the repository's class.
 func (p RepositoryPayload) GateClass() repo.Class { return p.Class }
+
+type seedingKey struct{}
+
+// Seeding marks ctx as the first-start seed's: repositories created under it
+// stage no repository.created event. Nothing can subscribe before the seed
+// commits, and the event would resolve an instance identity of its own
+// before the composition root or a fixture stores the one it means to use.
+func Seeding(ctx context.Context) context.Context {
+	return context.WithValue(ctx, seedingKey{}, true)
+}
+
+// IsSeeding reports whether ctx was marked by Seeding.
+func IsSeeding(ctx context.Context) bool {
+	seeding, _ := ctx.Value(seedingKey{}).(bool)
+	return seeding
+}

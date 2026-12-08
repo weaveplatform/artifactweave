@@ -62,7 +62,7 @@ func repositoryEvents(t *testing.T, st repos.Store) ([]string, []artifactsapi.Re
 // repository's identity and, for an update, its changes with the password
 // masked; a lifecycle consumer's failure and a failure of the enclosing
 // transaction after staging stage none; removing a missing key stages
-// none.
+// none, and neither does the first-start seed's create.
 func TestAccRepositoryEvents(t *testing.T) {
 	for _, b := range apptest.FormatBackends() {
 		t.Run(b.Name, func(t *testing.T) {
@@ -101,6 +101,11 @@ func TestAccRepositoryEvents(t *testing.T) {
 			})
 			if !errors.Is(err, errForced) {
 				t.Fatalf("the rolled-back create: %v", err)
+			}
+			if err := rs.Create(artifactsapi.Seeding(ctx), *repo.Defaults(&repo.Config{
+				Key: "seeded-local", Class: repo.Local, PackageType: repo.Generic,
+			})); err != nil {
+				t.Fatal(err)
 			}
 			if _, found, err := rs.Remove(ctx, "missing", "admin"); err != nil || found {
 				t.Fatalf("removing a missing key: %v %v", found, err)

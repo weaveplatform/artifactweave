@@ -163,9 +163,12 @@ func (r repositories) Remove(ctx context.Context, key, by string) (int64, bool, 
 
 // emit stages topic's RepositoryEvent for c in the change's transaction,
 // for every caller, the server's own creators included: the event is the
-// committed fact, whoever asked for it (HOOK-06). A failure rolls the
-// change back.
+// committed fact, whoever asked for it (HOOK-06). The first-start seed is
+// the one exception (artifactsapi.Seeding). A failure rolls the change back.
 func (r repositories) emit(ctx context.Context, topic string, c repo.Config, changes []artifactsapi.RepoChangeAttribute) error {
+	if artifactsapi.IsSeeding(ctx) {
+		return nil
+	}
 	facts := artifactsapi.RepositoryEvent{
 		EventMetadata: artifactevents.Metadata(ctx, ""),
 		Repository:    artifactsapi.EventRepository{Key: c.Key, ProjectKey: c.ProjectKey, PackageType: c.PackageType},

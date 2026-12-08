@@ -430,8 +430,8 @@ member sync and configuration federation applies) and the YAML configuration ask
 `AFTER_REPO_UPDATE` and `AFTER_REPO_DELETE` join the `workers.after-actions` consumer from
 the `repository.created`, `repository.updated` and `repository.deleted` events
 ([0011](0011-webhooks.md)), which `repositories.Create`, `Update` and `Remove` stage in
-the change's transaction for every caller, the server's own included, so they run once
-per committed change and never for one that rolled back. They are matched by the class
+the change's transaction for every caller, the server's own included (but not the
+first-start seed, which nothing can subscribe to yet), so they run once per committed change and never for one that rolled back. They are matched by the class
 the event records, since a deleted repository is gone. `AFTER_REPO_CREATE`'s `config` is
 read when the worker runs, and is absent once the repository is gone **[I]**;
 `AFTER_REPO_UPDATE`'s `changeAttributes` are the event's; `AFTER_REPO_DELETE` carries

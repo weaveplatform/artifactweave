@@ -45,7 +45,7 @@ of the state change, never by HTTP handlers, so replication and future event con
 share the same source. The repositories service stages `repository.created`,
 `repository.updated` and `repository.deleted` (HOOK-06,
 [#2261](https://github.com/weaveplatform/artifactweave/issues/2261)) in the change's
-transaction for every caller. They map to no webhook domain, since JFrog has none for
+transaction for every caller except the first-start seed. They map to no webhook domain, since JFrog has none for
 repositories; the workers' `AFTER_REPO_*` actions consume them
 ([0026](0026-workers-runtime.md)). An event carries no configuration body, with one
 exception: `repository.updated` lists the changed fields with their old and new values, a
