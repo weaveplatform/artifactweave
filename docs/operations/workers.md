@@ -275,7 +275,9 @@ workers decide whether an item is stored
   folder about to be created, after its content is received: deploys, checksum deploys,
   new folders, each entry of an explode, each item restored from the trash or from cold
   storage, and Docker blobs and manifests. A refusal of one entry, or of one restored
-  item, stores none of them.
+  item, stores none of them. A refused cold-storage restore unit is not retried; the
+  worker's message is its reason in the restore history's `failures`
+  ([Cold storage](cold-storage.md)).
 - **Not hooked.** Cache fills of remote repositories, build-info documents, generated
   package metadata, virtual registry imports, release bundle and federation writes, and
   copies and moves (which have their own actions).

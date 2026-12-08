@@ -8,10 +8,13 @@ type ArchiveRestorePath struct {
 }
 
 // ArchiveRestoreFile identifies an immutable archived file in a restore job.
+// Path is its archived <repository>/<path>, the itemsToRestore form without
+// the namespace; it only names the file in a failed unit's reason (#2297).
 type ArchiveRestoreFile struct {
 	ID   int64  `json:"id"`
 	Size int64  `json:"size"`
 	SHA  string `json:"sha256"`
+	Path string `json:"path,omitempty"`
 }
 
 // ArchiveRestoreDestination pins the repository lifetime admitted for a unit.

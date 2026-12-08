@@ -64,8 +64,8 @@ func TestAccArchiveRestorePlanChecksSelectionAndExpansion(t *testing.T) {
 		storekit.Same(t, "one package restore unit", 1, len(units))
 		storekit.Same(t, "whole version selected", true, units[0].WholeVersion)
 		storekit.Same(t, "both archived files selected in order", []artapi.ArchiveRestoreFile{
-			{ID: records[0].ID, Size: records[0].Item.Size, SHA: records[0].ColdBlobSHA256},
-			{ID: records[1].ID, Size: records[1].Item.Size, SHA: records[1].ColdBlobSHA256},
+			{ID: records[0].ID, Size: records[0].Item.Size, SHA: records[0].ColdBlobSHA256, Path: "libs/example/1.0/file.bin"},
+			{ID: records[1].ID, Size: records[1].Item.Size, SHA: records[1].ColdBlobSHA256, Path: "libs/example/1.0/manifest.json"},
 		}, units[0].Files)
 		tooSmall := principal
 		tooSmall.Selection.MaxFiles = 1

@@ -42,7 +42,10 @@ func (m archiveRestorer) PlanArchiveRestore(ctx context.Context, request artapi.
 			Files: make([]artapi.ArchiveRestoreFile, 0, len(records)),
 		}
 		for _, record := range records {
-			unit.Files = append(unit.Files, artapi.ArchiveRestoreFile{ID: record.ID, Size: record.Item.Size, SHA: record.ColdBlobSHA256})
+			unit.Files = append(unit.Files, artapi.ArchiveRestoreFile{
+				ID: record.ID, Size: record.Item.Size, SHA: record.ColdBlobSHA256,
+				Path: record.Item.RepoKey + "/" + record.Item.FullPath(),
+			})
 		}
 		units = append(units, unit)
 	}

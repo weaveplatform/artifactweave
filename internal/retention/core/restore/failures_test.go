@@ -381,6 +381,52 @@ func TestUnitRestoreFailedUnitsRecordTheirReason(t *testing.T) {
 	storekit.Same(t, "failed count matches the reasons", int64(8), finished.Failed)
 }
 
+// TestUnitRestoreFailuresNameEachUnitsItems: the history's failures name a
+// failed unit's archived files from the plan, and a reason beyond the plan
+// is a store fault rather than an empty entry.
+func TestUnitRestoreFailuresNameEachUnitsItems(t *testing.T) {
+	ctx := t.Context()
+	f := newRestoreBoundaries()
+	version, single := restoreTestUnit("libs", 1, 2), restoreTestUnit("libs", 3)
+	version.Files[0].Path, version.Files[1].Path, single.Files[0].Path = "libs/v/1.0/a.jar", "libs/v/1.0/a.pom", "libs/b.bin"
+	run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, version, single))
+	none := storekit.Get[[]restore.FailedUnit](t)(f.service.Failures(ctx, run.ID))
+	storekit.Same(t, "no failures yet", 0, len(none))
+	f.service.Restorer = restoreStub(func(context.Context, artapi.ArchiveRestoreUnit, artapi.ArchiveRestoreChecks) error {
+		return &artapi.GateRefusal{Action: artapi.ActionBeforeCreate, Worker: "w", Message: "no"}
+	})
+	storekit.Must(t, f.service.Execute(ctx, f.lease(t, "worker")))
+	storekit.Same(t, "each failed unit's items and reason", []restore.FailedUnit{
+		{Items: []string{"libs/v/1.0/a.jar", "libs/v/1.0/a.pom"}, Reason: "no"},
+		{Items: []string{"libs/b.bin"}, Reason: "no"},
+	}, storekit.Get[[]restore.FailedUnit](t)(f.service.Failures(ctx, run.ID)))
+
+	short := restoreJobOverride{Store: f.db, jobs: restoreShortPlan{f.db.ArchiveRestore()}}
+	f.service.Store = short
+	_, err := f.service.Failures(ctx, run.ID)
+	storekit.WantErr(t, err, kernel.ErrStore)
+	f.service.Store = restoreJobOverride{Store: f.db, jobs: restorePlanReadFault{ArchiveRestoreStore: f.db.ArchiveRestore(), missing: true}}
+	_, err = f.service.Failures(ctx, run.ID)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+	f.service.Store = restoreJobOverride{Store: f.db, jobs: restoreFailuresFault{f.db.ArchiveRestore()}}
+	_, err = f.service.Failures(ctx, run.ID)
+	storekit.WantErr(t, err, errRestoreStatusWrite)
+}
+
+type restoreShortPlan struct{ port.ArchiveRestoreStore }
+
+func (s restoreShortPlan) Job(ctx context.Context, id int64) (model.ArchiveRestoreJob, error) {
+	job, err := s.ArchiveRestoreStore.Job(ctx, id)
+	job.Units = job.Units[:1]
+	return job, err
+}
+
+type restoreFailuresFault struct{ port.ArchiveRestoreStore }
+
+func (restoreFailuresFault) Failures(context.Context, int64) ([]model.ArchiveRestoreFailure, error) {
+	return nil, errRestoreStatusWrite
+}
+
 // TestUnitRestoreRetriedUnitKeepsNoReason: a failure the queue will retry
 // settles nothing, so it records no reason until its final attempt.
 func TestUnitRestoreRetriedUnitKeepsNoReason(t *testing.T) {

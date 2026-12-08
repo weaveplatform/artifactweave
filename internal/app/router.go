@@ -799,6 +799,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		legacyArchiveRuns.Runs = new(cfg.Retention.ArchiveRuns())
 		smartArchiveRuns.Runs, smartArchiveRuns.Policies = legacyArchiveRuns.Runs, &archive
 		restoreOps.Legacy, restoreOps.History = cfg.Retention.LegacyRestore, cfg.Retention.RestoreHistory
+		restoreOps.Failures = cfg.Retention.RestoreFailures
 		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
 	}
 	replicationOps := federationhttp.ReplicationAPI{}

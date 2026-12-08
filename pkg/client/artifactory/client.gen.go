@@ -4264,6 +4264,9 @@ type ColdStorageRestoreExecutionStatus struct {
 	// FailureByteSize Optional within this object. Bytes that could not be handled.
 	FailureByteSize *int64 `json:"failureByteSize,omitempty"`
 
+	// Failures Optional within this object. Why each failed unit failed, in plan order, one entry per artifact or package version; absent while none has failed. An optional addition to JFrog's restore status, which reports only failure counts.
+	Failures *[]ColdStorageRestoreFailure `json:"failures,omitempty"`
+
 	// FinishTime Optional within this object. When the execution ended, in epoch milliseconds; absent while running.
 	FinishTime *int64 `json:"finishTime,omitempty"`
 
@@ -4294,6 +4297,15 @@ type ColdStorageRestoreExecutionStatus struct {
 
 // ColdStorageRestoreExecutionStatusState Optional within this object. Where the execution stands.
 type ColdStorageRestoreExecutionStatusState string
+
+// ColdStorageRestoreFailure One failed restore unit and why it failed.
+type ColdStorageRestoreFailure struct {
+	// Items Required within this object. The unit's archived files, each <repository>/<path> as itemsToRestore names them without the namespace.
+	Items []string `json:"items"`
+
+	// Reason Required within this object. The refusing worker's message, at most 256 bytes on one line, or a code: worker_refused, access_denied, destination_changed, blob_unavailable, cold_storage_unavailable or restore_failed.
+	Reason string `json:"reason"`
+}
 
 // ColdStorageRestoreRequest Which archived items to bring back and where.
 type ColdStorageRestoreRequest struct {

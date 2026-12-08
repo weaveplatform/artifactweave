@@ -23,6 +23,7 @@ import (
 type ArchiveRestoreAPI struct {
 	Legacy        func(context.Context, model.RestoreRequest) (model.ArchiveExecution, error)
 	History       func(context.Context, time.Time, time.Time) (*kernel.Pages[model.ArchiveExecution], error)
+	Failures      func(context.Context, int64) ([]restore.FailedUnit, error)
 	GuardReplay   func(context.Context) error
 	ConfirmReplay func(context.Context, int64) error
 }
@@ -81,7 +82,22 @@ func (s ArchiveRestoreAPI) GetRestoreProcessStatus(
 		return nil, restoreError(ctx, err)
 	}
 	list, err := httpkit.StreamList(ctx, pages, func(row model.ArchiveExecution) (artgen.ColdStorageRestoreExecutionStatus, bool, error) {
-		return restoreExecutionStatus(row), true, nil
+		out := restoreExecutionStatus(row)
+		if row.Failed == 0 || s.Failures == nil {
+			return out, true, nil
+		}
+		failed, err := s.Failures(ctx, row.ID)
+		if err != nil {
+			return out, false, err
+		}
+		if len(failed) != 0 {
+			failures := make([]artgen.ColdStorageRestoreFailure, 0, len(failed))
+			for _, f := range failed {
+				failures = append(failures, artgen.ColdStorageRestoreFailure{Items: f.Items, Reason: f.Reason})
+			}
+			out.Failures = &failures
+		}
+		return out, true, nil
 	}, httpkit.ListOptions{})
 	if err != nil {
 		return nil, restoreError(ctx, err)

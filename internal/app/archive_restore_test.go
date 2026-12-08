@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -77,6 +78,9 @@ func TestAccLegacyArchiveRestoreRoutes(t *testing.T) {
 			testLegacyArchiveRestoreFallback(t, backend)
 			t.Run("keyed", func(t *testing.T) {
 				testLegacyArchiveRestoreReplay(t, backend)
+			})
+			t.Run("failure reasons", func(t *testing.T) {
+				testLegacyArchiveRestoreFailureReasons(t, backend)
 			})
 		})
 	}
@@ -197,6 +201,47 @@ func testLegacyArchiveRestoreFallback(t *testing.T, backend string) {
 			t.Fatalf("restored file %s is missing from the complete version", item.FullPath())
 		}
 	}
+}
+
+// testLegacyArchiveRestoreFailureReasons reads a restore whose first unit
+// failed through the history route on a SQL store: the optional failures
+// extension names the unit's archived items and its reason (#2297).
+func testLegacyArchiveRestoreFailureReasons(t *testing.T, backend string) {
+	t.Helper()
+	rt, call := legacyRestoreRuntime(t, backend)
+	ctx := t.Context()
+	run := storekit.Get[model.ArchiveExecution](t)(rt.Store.Archive().CreateExecution(ctx, model.ArchiveExecution{
+		Kind: model.ExecutionRestore, PolicyFamily: model.ArchiveRetentionV1, State: model.ExecutionCompleteWithErrors,
+		Started: time.Now().UTC(), Total: 3, Failed: 2, Completed: 1,
+	}))
+	file := func(id int64, p string) artapi.ArchiveRestoreFile {
+		return artapi.ArchiveRestoreFile{ID: id, Size: 1, SHA: strings.Repeat("c", 64), Path: p}
+	}
+	target := []artapi.ArchiveRestoreDestination{{Repository: "warm", Incarnation: "initial"}}
+	job := model.ArchiveRestoreJob{
+		ExecutionID: run.ID, Credential: kernel.CredentialReference{Name: "admin", Password: true},
+		Units: []artapi.ArchiveRestoreUnit{
+			{WholeVersion: true, Destinations: target, Files: []artapi.ArchiveRestoreFile{file(1, "origin/v/a.jar"), file(2, "origin/v/a.pom")}},
+			{Destinations: target, Files: []artapi.ArchiveRestoreFile{file(3, "origin/b.bin")}},
+		},
+	}
+	restores := rt.Store.ArchiveRestore()
+	storekit.Must(t, rt.Store.Tx(ctx, func(ctx context.Context) error {
+		if err := restores.Create(ctx, job); err != nil {
+			return err
+		}
+		if err := restores.Advance(ctx, run.ID, 0); err != nil {
+			return err
+		}
+		return restores.Fail(ctx, run.ID, model.ArchiveRestoreFailure{Unit: 0, Reason: "origin/v stays archived"})
+	}))
+	history := call(http.MethodGet, archiveRestoreStatus, "", http.StatusOK)
+	var rows []artgen.ColdStorageRestoreExecutionStatus
+	storekit.Must(t, json.Unmarshal(history.Body.Bytes(), &rows))
+	storekit.Same(t, "one restore", 1, len(rows))
+	storekit.Same(t, "failure names its unit's items", &[]artgen.ColdStorageRestoreFailure{{
+		Items: []string{"origin/v/a.jar", "origin/v/a.pom"}, Reason: "origin/v stays archived",
+	}}, rows[0].Failures)
 }
 
 func verifyLegacyRestoreDestination(t *testing.T, rt *Runtime, call legacyRestoreCall, id int64, rule, destination string, files []artmodel.ArchivedItem) {

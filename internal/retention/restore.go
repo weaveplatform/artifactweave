@@ -151,6 +151,23 @@ func (m *Module) RestoreHistory(ctx context.Context, from, to time.Time) (*kerne
 	return rows, nil
 }
 
+// RestoreFailures returns why each failed unit of a restore failed, for the
+// restore history (#2297).
+func (m *Module) RestoreFailures(ctx context.Context, id int64) ([]restore.FailedUnit, error) {
+	if _, err := kernel.RequireAdmin(ctx); err != nil {
+		return nil, fmt.Errorf("legacy archive restore failures: %w", err)
+	}
+	service, err := m.restoreService()
+	if err != nil {
+		return nil, err
+	}
+	failures, err := service.Failures(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read legacy archive restore failures: %w", err)
+	}
+	return failures, nil
+}
+
 // GuardLegacyRestoreReplay refreshes the platform administrator within the
 // receipt transaction, before the replay claim or any restore locks.
 func (m *Module) GuardLegacyRestoreReplay(ctx context.Context) error {
