@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -93,13 +94,18 @@ type Policy struct {
 	// EdgeRole refuses, on an edge, a read that would ask the upstream of a
 	// remote repository that is not a Smart Remote (edgeRefusal).
 	EdgeRole bool
-	// Hooks runs the remote Workers (HOOK-10): BEFORE_REMOTE_INFO and
-	// BEFORE_REMOTE_DOWNLOAD just before the upstream exchanges they
-	// concern, AFTER_REMOTE_DOWNLOAD once a fill has committed. The
+	// Hooks runs the remote Workers (HOOK-10, HOOK-11): ALT_REMOTE_PATH
+	// before a read's first upstream exchange, BEFORE_REMOTE_INFO and
+	// BEFORE_REMOTE_DOWNLOAD just before the exchanges they concern,
+	// ALT_ALL_RESPONSES, ALT_RESPONSE and ALT_REMOTE_CONTENT on the
+	// response, AFTER_REMOTE_DOWNLOAD once a fill has committed. The
 	// workers module implements it and internal/app installs it through
 	// the artifacts module. Nil runs none, and a read no worker wants
 	// pays map lookups.
 	Hooks artapi.RemoteHooks
+	// Log receives the WARN line of an ALT_REMOTE_PATH worker's path the
+	// policy ignores (HOOK-11); nil is slog.Default().
+	Log *slog.Logger
 	// Key is a stable keyring-derived HMAC key, never a logged cache identifier.
 	Key           []byte
 	Now           func() time.Time

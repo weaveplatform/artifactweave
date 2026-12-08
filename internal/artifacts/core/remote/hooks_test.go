@@ -27,6 +27,8 @@ type fakeRemoteHooks struct {
 	calls  []string
 	after  []http.Header
 	reqs   []artapi.RemoteRequest
+	// responses are the response headers ALT_ALL_RESPONSES saw.
+	responses []http.Header
 }
 
 func (f *fakeRemoteHooks) Wants(action, _, _ string) bool {
@@ -61,6 +63,27 @@ func (f *fakeRemoteHooks) AfterRemoteDownload(_ context.Context, req artapi.Remo
 	f.calls = append(f.calls, artapi.ActionAfterRemoteDownload)
 	f.reqs = append(f.reqs, req)
 	f.after = append(f.after, h.Clone())
+}
+
+func (f *fakeRemoteHooks) AltRemotePath(_ context.Context, req artapi.RemoteRequest) (artapi.RemoteDecision, error) {
+	return f.before(artapi.ActionAltRemotePath, req), nil
+}
+
+func (f *fakeRemoteHooks) AltAllResponses(
+	_ context.Context, req artapi.RemoteRequest, h http.Header,
+) (artapi.RemoteDecision, error) {
+	f.mu.Lock()
+	f.responses = append(f.responses, h.Clone())
+	f.mu.Unlock()
+	return f.before(artapi.ActionAltAllResponses, req), nil
+}
+
+func (f *fakeRemoteHooks) AltResponse(_ context.Context, req artapi.RemoteRequest, _ http.Header) (artapi.RemoteDecision, error) {
+	return f.before(artapi.ActionAltResponse, req), nil
+}
+
+func (f *fakeRemoteHooks) AltRemoteContent(_ context.Context, req artapi.RemoteRequest) (artapi.RemoteDecision, error) {
+	return f.before(artapi.ActionAltRemoteContent, req), nil
 }
 
 func (f *fakeRemoteHooks) take() []string {

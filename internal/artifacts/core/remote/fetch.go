@@ -119,6 +119,11 @@ func (p *Policy) fetch(
 			return out, err
 		}
 	}
+	// The alternative response workers see the response as the upstream
+	// sent it, before a refusal could record any of it (HOOK-11).
+	if err = responded(ctx, res); err != nil {
+		return out, err
+	}
 	normalizeMissing(q, res)
 	if res.StatusCode != http.StatusOK {
 		if err = p.RecordResponse(ctx, q, permit, opts.Revision, res); err != nil {
@@ -132,6 +137,10 @@ func (p *Policy) fetch(
 		out.entry, err = p.revalidate(ctx, q, permit, opts.Revision, token, e, res)
 		return out, err
 	case http.StatusOK:
+		// Before upload reads a byte of the body (HOOK-11).
+		if err = admitContent(ctx, q); err != nil {
+			return out, err
+		}
 		if mustNotPersist(res.Header) {
 			// Complete the probe before recording recovery. Headers alone cannot
 			// establish that a body will survive validation or truncation.
@@ -312,6 +321,9 @@ func (p *Policy) directOnce(
 			return source.Result{}, err
 		}
 	}
+	if err = responded(ctx, res); err != nil {
+		return source.Result{}, err
+	}
 	normalizeMissing(q, res)
 	if res.StatusCode != http.StatusOK || q.Resource.Method == http.MethodHead {
 		if err = p.RecordResponse(ctx, q, permit, opts.Revision, res); err != nil {
@@ -376,6 +388,9 @@ func (p *Policy) directOnce(
 				},
 			},
 		}, nil
+	}
+	if err = admitContent(ctx, q); err != nil {
+		return source.Result{}, err
 	}
 	u := p.upload(q, permit, opts.Revision, token, res, true)
 	transient, err := p.cache(ctx, q, permit, opts, u)

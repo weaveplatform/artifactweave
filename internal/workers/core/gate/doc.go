@@ -69,7 +69,10 @@
 // over the same index, which runs BEFORE_REMOTE_INFO and
 // BEFORE_REMOTE_DOWNLOAD through Before and stages AFTER_REMOTE_DOWNLOAD
 // through the after-download hook; Before combines the workers' request
-// headers, the first in key order winning (RequestHeaders).
+// headers, the first in key order winning (RequestHeaders). HOOK-11
+// (#2266) added its four ALT_ actions, with 7.x's payloads; Before names
+// the worker whose modifiedRepoPath wins (GateDecision.ModifiedBy), so the
+// remote policy can log it when it ignores the path.
 //
 // # Testing
 //
@@ -84,7 +87,9 @@
 //     its path patterns ignored.
 //   - build_test.go: a build-info worker's filter ignored.
 //   - remote_test.go: the remote hooks' actions, payload, headers and
-//     refusal, and the request headers' forms.
+//     refusal, and the request headers' forms; remote_alt_test.go: the
+//     ALT_ actions' payloads, modifiedRepoPath and its worker, and the
+//     deprecated ALT_RESPONSE.
 //   - internal/app TestAccWorkersRemoteDownloadOverStores runs the three
 //     remote actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersBuildInfoOverStores runs the two

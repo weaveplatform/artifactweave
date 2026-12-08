@@ -325,6 +325,9 @@ func (g *Gate) Before(ctx context.Context, req artapi.GateRequest) (artapi.GateD
 					"worker", e.w.Key, "action", req.Action, "trace_id", out.TraceID, "error", err)
 			}
 			decision.ModifiedRepoPath = p
+			if p != "" {
+				decision.ModifiedBy = e.w.Key
+			}
 		}
 		if len(out.RequestHeaders) > 0 {
 			g.addRequestHeaders(ctx, &decision, e.w.Key, req.Action, out)

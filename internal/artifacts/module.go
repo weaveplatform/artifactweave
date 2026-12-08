@@ -702,12 +702,13 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 		ProjectResponse: nuget.ProjectEmptyFeed,
 		EdgeRole:        m.edgeRole,
 		Hooks:           m.remoteHooks,
+		Log:             m.log,
 	}
 	registryPolicy := &remote.Policy{
 		Store: m.store, Blobs: m.blobs, Items: m.items,
 		Options: resolver.Options, CheckCurrent: checkCurrent(true), Key: key,
 		GitFetch: cocoapods.FetchCocoaPodsGit, ProjectResponse: nuget.ProjectEmptyFeed,
-		EdgeRole: m.edgeRole, Hooks: m.remoteHooks,
+		EdgeRole: m.edgeRole, Hooks: m.remoteHooks, Log: m.log,
 	}
 	policy.GuardAuthority = m.guardAuthority
 	registryPolicy.GuardAuthority = m.guardAuthority

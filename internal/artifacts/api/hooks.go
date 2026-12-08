@@ -81,8 +81,12 @@ type GateDecision struct {
 	// Worker is the key of the worker that refused; empty otherwise.
 	Worker string
 	// ModifiedRepoPath is "repo/path" from the first worker, in key order,
-	// that returned one (BEFORE_DOWNLOAD_REQUEST); empty for none.
+	// that returned one (BEFORE_DOWNLOAD_REQUEST, ALT_REMOTE_PATH); empty
+	// for none.
 	ModifiedRepoPath string
+	// ModifiedBy is the key of the worker whose ModifiedRepoPath it is, so
+	// that a caller who ignores the path can name the worker in its log.
+	ModifiedBy string
 	// RequestHeaders are the headers to add to an upstream request
 	// (BEFORE_REMOTE_INFO and BEFORE_REMOTE_DOWNLOAD, HOOK-10), the first
 	// worker in key order to name one winning [I]; nil for none.

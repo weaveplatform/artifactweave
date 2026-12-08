@@ -114,7 +114,14 @@
 // BEFORE_REMOTE_DOWNLOAD through Request.Hooks just before each upstream
 // exchange, refuses a STOP as a WorkerRefusal that leaves no cache or
 // failure state, keeps a hooked read out of the flight, and hands each
-// committed fill to AFTER_REMOTE_DOWNLOAD.
+// committed fill to AFTER_REMOTE_DOWNLOAD. P17 HOOK-11 (#2266) adds the
+// alternative actions at the same seam: ALT_REMOTE_PATH in fetchResponse,
+// once per read, whose checked path becomes every exchange's
+// Request.Path while the cache key stays the requested path;
+// ALT_ALL_RESPONSES and ALT_RESPONSE on each response fetch, directOnce
+// and info receive (responded); and ALT_REMOTE_CONTENT before fetch or
+// directOnce admits a 200's body (admitContent). Their STOPs record
+// nothing either. They support no replacement response or content.
 //
 // # Testing
 //
@@ -135,7 +142,10 @@
 //     unexported parts to them. hooks_test.go runs the remote Workers'
 //     hooks around the exchanges, their refusals, headers and warnings,
 //     the flight separation, the after-download hand-off and no
-//     allocation without workers.
+//     allocation without workers; hooks_alt_test.go runs the alternative
+//     actions: the order of all seven, the alternative path and the paths
+//     it refuses, each STOP without a trace, ALT_RESPONSE's statuses and
+//     ALT_REMOTE_CONTENT's.
 //   - flight_test.go, rules_test.go, rules_nostore_test.go,
 //     listing_parse_test.go, protocol_test.go and smart_peer_test.go are
 //     in-package unit tests of the flight group and the admission, the

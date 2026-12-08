@@ -82,7 +82,7 @@ type Deps struct {
 	// outcome (HOOK-09). Nil stages nothing and tracks nothing.
 	After artifactsapi.AfterHook
 	// Remote is the remote Workers the artifacts module holds
-	// (RegisterRemoteHooks), which its remote policies run (HOOK-10):
+	// (RegisterRemoteHooks), which its remote policies run (HOOK-10, HOOK-11):
 	// TrackRemoteReads hands them each read's downstream request. Nil
 	// hands nothing.
 	Remote artifactsapi.RemoteHooks

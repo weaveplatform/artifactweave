@@ -27,6 +27,52 @@ func (wantedRemote) BeforeRemoteDownload(context.Context, artapi.RemoteRequest) 
 
 func (wantedRemote) AfterRemoteDownload(context.Context, artapi.RemoteRequest, http.Header) {}
 
+func (wantedRemote) AltRemotePath(context.Context, artapi.RemoteRequest) (artapi.RemoteDecision, error) {
+	return artapi.RemoteDecision{}, nil
+}
+
+func (wantedRemote) AltAllResponses(context.Context, artapi.RemoteRequest, http.Header) (artapi.RemoteDecision, error) {
+	return artapi.RemoteDecision{}, nil
+}
+
+func (wantedRemote) AltResponse(context.Context, artapi.RemoteRequest, http.Header) (artapi.RemoteDecision, error) {
+	return artapi.RemoteDecision{}, nil
+}
+
+func (wantedRemote) AltRemoteContent(context.Context, artapi.RemoteRequest) (artapi.RemoteDecision, error) {
+	return artapi.RemoteDecision{}, nil
+}
+
+// oneAction is remote hooks with a worker of one action only.
+type oneAction struct {
+	wantedRemote
+
+	action string
+}
+
+func (r oneAction) Wants(action, _, _ string) bool { return action == r.action }
+
+// TestUnitTrackRemoteReadsSeesEveryRemoteAction (HOOK-11): a worker of any
+// one of the seven remote actions makes the middleware hand the request
+// on, so the alternative actions' payloads describe it too.
+func TestUnitTrackRemoteReadsSeesEveryRemoteAction(t *testing.T) {
+	for _, action := range []string{
+		artapi.ActionAltRemotePath, artapi.ActionBeforeRemoteInfo, artapi.ActionBeforeRemoteDownload,
+		artapi.ActionAltAllResponses, artapi.ActionAltResponse, artapi.ActionAltRemoteContent,
+		artapi.ActionAfterRemoteDownload,
+	} {
+		var client artapi.GateClient
+		next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			client = artapi.GateClientFrom(r.Context())
+		})
+		h := (&itemkit.Kit{Deps: itemkit.Deps{Remote: oneAction{action: action}}}).TrackRemoteReads(next)
+		h.ServeHTTP(httptest.NewRecorder(), kittest.Request(t, http.MethodGet, "/artifactory/remote-repo/a.txt"))
+		if client.Method != http.MethodGet {
+			t.Errorf("%s: the request was not handed on (%+v)", action, client)
+		}
+	}
+}
+
 // TestUnitTrackRemoteReadsWithoutWorkers (HOOK-10): with no enabled worker
 // of a remote action, TrackRemoteReads hands the request on as it came,
 // allocating nothing; without hooks it is not a middleware at all.

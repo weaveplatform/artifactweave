@@ -271,9 +271,13 @@ dispatched from the event bus that also feeds webhooks
 download commits nothing and has no event, so the download routes hand their outcome
 to the workers module directly, which queues the same durable work items (Download
 after-actions). `BEFORE_REMOTE_INFO`, `BEFORE_REMOTE_DOWNLOAD` and `AFTER_REMOTE_DOWNLOAD`
-run in the remote fetcher itself, around its upstream requests (Remote gates);
-`ALT_REMOTE_PATH`, `ALT_REMOTE_CONTENT` and `ALT_ALL_RESPONSES` will hook the same
-fetcher ([0007](0007-remote-repositories.md)).
+run in the remote fetcher itself, around its upstream requests (Remote gates), and so
+do `ALT_REMOTE_PATH`, `ALT_ALL_RESPONSES`, the deprecated `ALT_RESPONSE` and
+`ALT_REMOTE_CONTENT` ([0007](0007-remote-repositories.md)). These answer proceed,
+refuse or warn, and `ALT_REMOTE_PATH` may also name another path. 7.x's workflow page
+says the response actions can replace the response or its content, but their
+documented results carry only `status` and `message`, so artifactweave supports no
+replacement content, status or headers **[I]**.
 The workload-state actions require a runtime-workload event source that P17 does not
 yet supply. P27 owns that integration contract and producer; accepting their names is
 not complete support. P20 maps every advertised action to an owning producer and test.
@@ -597,9 +601,52 @@ through Download after-actions' `Dispatch`, with `{metadata, userContext,
 responseHeaders}` (the upstream's answer, without `Set-Cookie`) and the leader's
 request **[I]**; 7.x's sample has no status code, so none is sent. No remote worker runs
 inside a transaction. A router middleware, `TrackRemoteReads`, hands the request's facts
-to the policy only while an enabled remote worker exists; otherwise a read pays three
-map lookups in the middleware and two in the policy per remote read, and allocates
-nothing (`TestUnitTrackRemoteReadsWithoutWorkers`, `TestUnitRemoteHooksUnwantedAllocateNothing`).
+to the policy only while an enabled remote worker exists; otherwise a read pays seven
+map lookups in the middleware and six in the policy per remote read, and allocates
+nothing (`TestUnitTrackRemoteReadsWithoutWorkers`, `TestUnitRemoteHooksUnwantedAllocateNothing`,
+`TestUnitRemoteAltChecksWithoutWorkersAllocateNothing`).
+
+Since HOOK-11 ([#2266](https://github.com/weaveplatform/artifactweave/issues/2266)) the
+same contract runs the four alternative actions at the same seam. A read runs, in order:
+`ALT_REMOTE_PATH`, then `BEFORE_REMOTE_INFO`, then `BEFORE_REMOTE_DOWNLOAD`, then
+`ALT_ALL_RESPONSES` and `ALT_RESPONSE`, then `ALT_REMOTE_CONTENT`, then the cache commit,
+then `AFTER_REMOTE_DOWNLOAD` (`TestAccRemoteHooksRunInWorkflowOrder`).
+- `ALT_REMOTE_PATH` runs once per read, just before its first upstream request. Its
+  payload is 7.x's `{repoPath, repoType, userContext}`. The first `modifiedRepoPath`
+  in key order (`{key, path}` or `"repo/path"`) becomes the path of every request of
+  the read: the `HEAD`, the `GET` and a revalidation. The cache key, the item path and
+  the answer keep the requested path, and the copy is cached under it **[I]**, as the
+  user-plugin `altRemotePath` the action replaced did. The path is used only when it
+  names the same repository and is a clean relative file path (no empty or dot
+  segments, backslash, NUL or line break). It then resolves under the remote's
+  configured URL, on its host, so a worker cannot reach another host or another
+  repository's upstream. `workers.http_allow_list` governs a worker's own requests,
+  not this one. A path that fails these checks, and one for a read whose format maps
+  the path itself (Docker, Go, a Maven layout mapping, an absolute URL), is ignored
+  with a WARN line naming the worker, and the requested path is fetched **[I]**. Later
+  payloads name the alternative path as `metadata.repoPath` and the requested one as
+  `originalRepoPath` **[I]**.
+- `ALT_ALL_RESPONSES` runs on every upstream response the policy receives, whatever its
+  status, and `ALT_RESPONSE` on a 200 or 206 only **[I]**. Both run before the policy acts
+  on the response: before a 410 is read as a miss, before any response or failure is
+  recorded. Their payload is 7.x's `{metadata, userContext, headers}`, and the headers
+  are the upstream response's without `Set-Cookie` **[I]**. The `HEAD` preflight runs
+  inside the transport, so a preflight followed by a `GET` is seen as the `GET`'s
+  response; a `HEAD` sent as it is, or one answered with 304 or 4xx, is seen as itself
+  **[I]**.
+- `ALT_REMOTE_CONTENT` runs on a 200 to a content `GET`, before any of the body is read,
+  with `{repoPath, repoType, userContext}`. It does not run for a `HEAD`, a 304 or a
+  404. 7.x's event page says it triggers "before downloading the remote content", and
+  its workflow page lists it after `AFTER_REMOTE_DOWNLOAD`. Placing it before admission
+  is the only position where a refusal can still leave nothing cached **[I]**.
+- A `STOP` from any of them answers 403 with the worker's message. The body is closed
+  unread, and nothing is cached or recorded: no item, no negative entry, no response or
+  failure state, no stale copy **[I]**. `WARN` adds `X-JFrog-Worker-Warning`, and a worker
+  error proceeds. 7.x enforces these `STOP`s only with a JAS or Curation entitlement
+  (DV-215). A `modifiedRepoPath` in any other action's result is ignored, because only
+  `ALT_REMOTE_PATH`'s catalogue entry declares it.
+- A read any of the four selects takes its own exchange, as a read a before-remote
+  worker selects does.
 
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
@@ -770,6 +817,11 @@ Alternatives considered (by the owner):
   for after the `HEAD`, sending no `GET`, and the remote gates run as Remote gates
   describe, since HOOK-10: `TestAccWorkersRemoteDownloadOverStores` and
   `workers_remote_hooks.feature`, on SQLite and PostgreSQL.
+- An `ALT_REMOTE_PATH` worker sends a remote fetch that `jf rt direct-download` asks for
+  to another path, and the copy is served, cached, at the requested path; an
+  `ALT_REMOTE_CONTENT` worker's `STOP` answers 403 and caches nothing. Both run since
+  HOOK-11: `workers_remote_alt_path.feature` on SQLite and PostgreSQL, and the
+  `core/remote` tests in `hooks_alt_test.go`.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
   block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own

@@ -33,9 +33,19 @@ func (s *Kit) TrackRemoteReads(next http.Handler) http.Handler {
 }
 
 // wantsRemote reports whether any enabled worker of a remote action
-// exists: three map lookups.
+// exists: at most seven map lookups, one per action (HOOK-10, HOOK-11).
 func (s *Kit) wantsRemote() bool {
-	return s.Remote.Wants(artapi.ActionBeforeRemoteInfo, "", "") ||
-		s.Remote.Wants(artapi.ActionBeforeRemoteDownload, "", "") ||
-		s.Remote.Wants(artapi.ActionAfterRemoteDownload, "", "")
+	for _, action := range remoteActions {
+		if s.Remote.Wants(action, "", "") {
+			return true
+		}
+	}
+	return false
+}
+
+// remoteActions are the actions a remote read can run.
+var remoteActions = [...]string{
+	artapi.ActionAltRemotePath, artapi.ActionBeforeRemoteInfo, artapi.ActionBeforeRemoteDownload,
+	artapi.ActionAltAllResponses, artapi.ActionAltResponse, artapi.ActionAltRemoteContent,
+	artapi.ActionAfterRemoteDownload,
 }
