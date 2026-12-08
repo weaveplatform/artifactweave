@@ -40,9 +40,17 @@ and the HMAC-SHA256 of the body when it is on; the exact format is captured from
 delivery in P19 before it is fixed in P19a. These signing details remain **[I]**
 until that observation; the implementation follows the captured contract.
 
-Events are emitted by the item, docker, build and user services at the point of the state
-change, never by HTTP handlers, so replication and future event consumers share the same
-source.
+Events are emitted by the item, docker, build, user and repository services at the point
+of the state change, never by HTTP handlers, so replication and future event consumers
+share the same source. The repositories service stages `repository.created`,
+`repository.updated` and `repository.deleted` (HOOK-06,
+[#2261](https://github.com/weaveplatform/artifactweave/issues/2261)) in the change's
+transaction for every caller except the first-start seed. They map to no webhook domain, since JFrog has none for
+repositories; the workers' `AFTER_REPO_*` actions consume them
+([0026](0026-workers-runtime.md)). An event carries no configuration body, with one
+exception: `repository.updated` lists the changed fields with their old and new values, a
+credential's masked as `***`, because `AFTER_REPO_UPDATE`'s `changeAttributes` cannot be
+rebuilt once the previous configuration is gone.
 
 ## Rationale
 

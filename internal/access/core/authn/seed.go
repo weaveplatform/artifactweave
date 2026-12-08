@@ -205,7 +205,7 @@ func seed(
 			Description: "Release Bundles repository", RepoLayoutRef: repo.LayoutSimple,
 		},
 	} {
-		if err := repos.Create(ctx, *repo.Defaults(&c)); err != nil {
+		if err := repos.Create(artifactsapi.Seeding(ctx), *repo.Defaults(&c)); err != nil {
 			return fmt.Errorf("repository %s: %w", c.Key, err)
 		}
 	}

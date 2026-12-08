@@ -164,6 +164,10 @@
 // and BEFORE_PROPERTY_DELETE and their payloads (hooks_property.go);
 // PropertyReader reads a remote cache's items too, for the
 // AFTER_PROPERTY_CREATE input's values.
+// The repository gates, implemented P17 (HOOK-06, #2261): BEFORE_REPO_CREATE,
+// BEFORE_REPO_UPDATE and BEFORE_REPO_DELETE and RepositoryPayload
+// (hooks_repository.go), and the repository.created, .updated and .deleted
+// topics with RepositoryEvent (events.go).
 //
 // # Testing
 //

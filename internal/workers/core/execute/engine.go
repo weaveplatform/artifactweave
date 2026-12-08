@@ -188,8 +188,12 @@ func selects(w model.Worker, t *Target) bool {
 	if t == nil || !w.Filter.Present {
 		return true
 	}
-	if a, ok := catalogue.Lookup(string(w.Action)); ok && a.FilterType != catalogue.FilterRepo {
+	a, ok := catalogue.Lookup(string(w.Action))
+	if ok && a.FilterType != catalogue.FilterRepo {
 		return true
+	}
+	if ok && catalogue.RepositoryScoped(a.Name) {
+		return w.Filter.MatchesRepository(t.RepoKey, t.Class)
 	}
 	return w.Filter.Matches(t.RepoKey, t.Class, t.Path)
 }

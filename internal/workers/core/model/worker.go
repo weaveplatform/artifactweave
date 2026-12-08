@@ -59,14 +59,20 @@ type WorkerFilter struct {
 // specification states and repository patterns read them (baseline rule
 // 6): "**" crosses folders, so "**/*.jar" matches a.jar and org/acme/a.jar.
 func (f WorkerFilter) Matches(repoKey string, c repo.Class, itemPath string) bool {
-	repoOK := slices.Contains(f.RepoKeys, repoKey) ||
-		(isSet(f.AnyLocal) && c == repo.Local) ||
-		(isSet(f.AnyRemote) && c == repo.Remote) ||
-		(isSet(f.AnyFederated) && c == repo.Federated)
-	if !repoOK {
+	if !f.MatchesRepository(repoKey, c) {
 		return false
 	}
 	return matchPatterns(f.IncludePatterns, f.ExcludePatterns, itemPath)
+}
+
+// MatchesRepository reports whether a change to repository repoKey of
+// class c selects the worker: Matches without the path patterns, which a
+// repository action has no path for [I] (HOOK-06).
+func (f WorkerFilter) MatchesRepository(repoKey string, c repo.Class) bool {
+	return slices.Contains(f.RepoKeys, repoKey) ||
+		(isSet(f.AnyLocal) && c == repo.Local) ||
+		(isSet(f.AnyRemote) && c == repo.Remote) ||
+		(isSet(f.AnyFederated) && c == repo.Federated)
 }
 
 // AnyRepository reports whether one of the any* switches is true.

@@ -296,3 +296,47 @@ Feature: Repositories API
     And the server answered no request with 500 since the last command
     When I GET "/artifactory/api/repositories/jf-oci" as admin
     Then the JSON field "repositories.0" equals "jf-helmoci"
+
+  # Repository workers (#2261): a BEFORE_REPO_CREATE worker refuses what jf
+  # rt repo-create asks for unless its key starts with team-, and a
+  # BEFORE_REPO_DELETE worker keeps a repository jf rt repo-delete asks to
+  # remove; each refusal is 403 and nothing changes.
+  @jf @workers
+  Scenario: jf rt repo-create and repo-delete refused by repository workers
+    Given the JFrog CLI is available
+    When I POST "/worker/api/v1/workers" as admin with body:
+      """
+      {"key":"reponames","action":"BEFORE_REPO_CREATE","enabled":true,"debug":false,
+       "filterCriteria":{"artifactFilterCriteria":{"anyLocal":true}},
+       "sourceCode":"export default async (context, data) => data.metadata.repositoryKey.startsWith('team-') ? { status: 'BEFORE_REPO_CREATE_PROCEED', message: '' } : { status: 'BEFORE_REPO_CREATE_STOP', message: 'keys start with team-' };"}
+      """
+    Then the response status is 201
+    When I POST "/worker/api/v1/workers" as admin with body:
+      """
+      {"key":"repokeep","action":"BEFORE_REPO_DELETE","enabled":true,"debug":false,
+       "filterCriteria":{"artifactFilterCriteria":{"repoKeys":["team-jf-kept"]}},
+       "sourceCode":"export default async () => ({ status: 'BEFORE_REPO_DELETE_STOP', message: 'team-jf-kept is kept' });"}
+      """
+    Then the response status is 201
+    Given a file "plain.json" with content:
+      """
+      {"key": "jf-plain", "rclass": "local", "packageType": "generic"}
+      """
+    And a file "team.json" with content:
+      """
+      {"key": "team-jf-kept", "rclass": "local", "packageType": "generic"}
+      """
+    When I run jf "rt repo-create {dir}/plain.json --url {url} --user admin --password {password}"
+    Then the command fails
+    And the server answered 403 to PUT "/artifactory/api/repositories/jf-plain" since the last command
+    And the output contains "keys start with team-"
+    When I GET "/artifactory/api/repositories/jf-plain" as admin
+    Then the response status is 404
+    When I run jf "rt repo-create {dir}/team.json --url {url} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    When I run jf "rt repo-delete team-jf-kept --quiet --url {url} --user admin --password {password}"
+    Then the command fails
+    And the server answered 403 to DELETE "/artifactory/api/repositories/team-jf-kept" since the last command
+    When I GET "/artifactory/api/repositories/team-jf-kept" as admin
+    Then the response status is 200

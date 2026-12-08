@@ -59,7 +59,9 @@
 // before-actions arrive with HOOK-03 to HOOK-12. HOOK-08 (#2263) added
 // token.go: Tokens, the access/api.TokenGate over the same index, which
 // runs BEFORE_CREATE_TOKEN and BEFORE_REVOKE_TOKEN and stages
-// BEFORE_TOKEN_EXPIRY runs as workers.run-after items.
+// BEFORE_TOKEN_EXPIRY runs as workers.run-after items. HOOK-06 (#2261)
+// selects a BEFORE_REPO_* worker by the changed repository alone, without
+// its path patterns.
 //
 // # Testing
 //
@@ -70,6 +72,10 @@
 //   - token_test.go: Wants, the status families' combination, warnings
 //     and failures, project selection, and the expiry items' shape and
 //     size; BenchmarkUnitTokenWantsWithoutWorkers.
+//   - repository_test.go: a repository action's filter by key and class,
+//     its path patterns ignored.
+//   - internal/app TestAccWorkersRepositoryOverStores runs the six
+//     repository actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersTokenGateOverStores runs the three token
 //     actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersBeforeDownloadOverStores runs a

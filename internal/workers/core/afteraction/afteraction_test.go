@@ -203,7 +203,8 @@ func (b *bus) Subscribe(topic, consumer string, h events.Handler) error {
 
 // TestUnitAfterActionSubscribe: the consumer subscribes to artifact.cached
 // artifact.copied, artifact.deleted, artifact.deployed, artifact.moved,
-// property.added and property.deleted, and a refusal is returned.
+// property.added, property.deleted and the three repository topics, and a
+// refusal is returned.
 func TestUnitAfterActionSubscribe(t *testing.T) {
 	f := newFixture(t)
 	b := &bus{}
@@ -211,7 +212,7 @@ func TestUnitAfterActionSubscribe(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := strings.Join(b.topics, ","); got != "artifact.cached,artifact.copied,artifact.deleted,artifact.deployed,artifact.moved,"+
-		"property.added,property.deleted" {
+		"property.added,property.deleted,repository.created,repository.deleted,repository.updated" {
 		t.Fatalf("topics = %s", got)
 	}
 	if err := f.svc.Subscribe(&bus{err: errBroken}); !errors.Is(err, errBroken) {

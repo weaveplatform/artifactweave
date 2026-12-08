@@ -90,8 +90,11 @@ type index struct {
 type entry struct {
 	w        model.Worker
 	filtered bool
-	include  []antpath.Pattern
-	exclude  []antpath.Pattern
+	// repository is set for a repository action, whose filter selects
+	// the changed repository and ignores the path patterns [I] (HOOK-06).
+	repository bool
+	include    []antpath.Pattern
+	exclude    []antpath.Pattern
 }
 
 // Refresh rebuilds the index from the store.
@@ -106,7 +109,10 @@ func (g *Gate) Refresh(ctx context.Context) error {
 	for _, w := range all {
 		action := canonical(w.Action)
 		a, _ := catalogue.Lookup(action)
-		e := entry{w: w, filtered: a.FilterType == catalogue.FilterRepo && w.Filter.Present}
+		e := entry{
+			w: w, filtered: a.FilterType == catalogue.FilterRepo && w.Filter.Present,
+			repository: catalogue.RepositoryScoped(action),
+		}
 		for _, p := range w.Filter.IncludePatterns {
 			e.include = append(e.include, antpath.CompilePattern(p))
 		}
@@ -233,7 +239,7 @@ func (e *entry) selects(repoKey string, class repo.Class, itemPath string) bool 
 		(f.AnyLocal != nil && *f.AnyLocal && class == repo.Local) ||
 		(f.AnyRemote != nil && *f.AnyRemote && class == repo.Remote) ||
 		(f.AnyFederated != nil && *f.AnyFederated && class == repo.Federated)
-	return repoOK && e.paths(itemPath)
+	return repoOK && (e.repository || e.paths(itemPath))
 }
 
 // Before runs every worker of req.Action whose filter selects req's item,

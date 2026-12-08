@@ -62,7 +62,10 @@
 // its samples and type definitions. EXE-01 (#2253) added Action.Extras, the
 // result fields an action keeps beside its status. HOOK-08 (#2263) made
 // BEFORE_TOKEN_EXPIRY an asynchronous, message-only action over a batch of
-// tokens.
+// tokens. HOOK-06 (#2261) gave the six repository actions the payloads of
+// JFrog's 7.x samples (context, metadata, userContext, and config,
+// changeAttributes or statusCode and partial), replacing API-02's inferred
+// RepositoryInfo, and added RepositoryScoped.
 //
 // # Testing
 //

@@ -75,16 +75,22 @@
 // AFTER_CREATE, and Dispatch. HOOK-04 (#2259): artifact.copied,
 // artifact.moved and artifact.deleted for AFTER_COPY, AFTER_MOVE and
 // AFTER_DELETE. HOOK-05 (#2260): property.added and property.deleted for
-// AFTER_PROPERTY_CREATE and AFTER_PROPERTY_DELETE. HOOK-06 and HOOK-07 add
-// their topics to the same consumer; HOOK-09 and HOOK-10 call Dispatch.
+// AFTER_PROPERTY_CREATE and AFTER_PROPERTY_DELETE. HOOK-06 (#2261):
+// repository.created, repository.updated and repository.deleted for
+// AFTER_REPO_CREATE, AFTER_REPO_UPDATE and AFTER_REPO_DELETE, matched by
+// the class the event records and without path patterns
+// (payload_repository.go). HOOK-07 adds its topics to the same consumer;
+// HOOK-09 and HOOK-10 call Dispatch.
 //
 // # Testing
 //
 // afteraction_test.go drives the consumer over the in-memory store with a
 // fake queue, and Run with a fake engine; transfer_test.go does the same
 // for the copy, move and delete topics, property_test.go for the property
-// topics. TestAccWorkersAfterCreateOverStores,
-// TestAccWorkersCopyMoveDeleteOverStores and
-// TestAccWorkersPropertiesOverStores run them in the application over
+// topics and repository_test.go for the repository topics.
+// TestAccWorkersAfterCreateOverStores,
+// TestAccWorkersCopyMoveDeleteOverStores,
+// TestAccWorkersPropertiesOverStores and
+// TestAccWorkersRepositoryOverStores run them in the application over
 // SQLite and PostgreSQL.
 package afteraction

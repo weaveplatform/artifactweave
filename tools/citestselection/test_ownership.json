@@ -231,6 +231,7 @@
       "workers_engine_test.go",
       "workers_execution_test.go",
       "workers_properties_test.go",
+      "workers_repository_test.go",
       "workers_schedule_test.go",
       "workers_test.go",
       "workers_token_gate_test.go",

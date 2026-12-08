@@ -35,6 +35,9 @@ HOOK-03 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258)) im
 HOOK-05 ([#2260](https://github.com/weaveplatform/artifactweave/issues/2260)) implemented
 `BEFORE_PROPERTY_CREATE` and `BEFORE_PROPERTY_DELETE` as the property gates, and
 `AFTER_PROPERTY_CREATE` and `AFTER_PROPERTY_DELETE` from the committed property events.
+HOOK-06 ([#2261](https://github.com/weaveplatform/artifactweave/issues/2261)) implemented
+`BEFORE_REPO_CREATE`, `BEFORE_REPO_UPDATE` and `BEFORE_REPO_DELETE` as the repository
+gates, and the `AFTER_REPO_*` actions from the committed repository events.
 HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263)) implemented
 `BEFORE_CREATE_TOKEN`, `BEFORE_REVOKE_TOKEN` and `BEFORE_TOKEN_EXPIRY` as the token gates.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
@@ -424,12 +427,58 @@ batch with the system `userContext`; the runs happen after commit, so no worker 
 the sweep's transaction and a rollback stages and marks nothing **[I]**. Each token is
 announced once **[I]**.
 
+**Repository gates.** Since HOOK-06 ([#2261](https://github.com/weaveplatform/artifactweave/issues/2261))
+the repositories API (`internal/artifacts/adapters/http`, through `repos.GateChanges` in
+`internal/artifacts/core/repos`) asks the same gate, with the same combination, failure
+and warning rules, before it creates, updates or deletes a repository:
+`BEFORE_REPO_CREATE` for each repository a create or batch create stores, the P2 remotes a
+P2 virtual repository plans included **[I]**, and for those an update plans;
+`BEFORE_REPO_UPDATE` for each repository an update or batch update changes; and
+`BEFORE_REPO_DELETE` for each existing repository a delete or batch delete names. Each is
+asked once the change is validated and authorised (`PrepareCreate`, `Merge`,
+`CheckMembers`), so the worker sees the stored form of the configuration ([0003](0003-repository-model.md)).
+The handlers validate inside their authority transaction, so they run as HOOK-08's
+`GateCreates` does: a first pass that finds a change a worker wants rolls back before any
+write, the gate decides outside it, and the transaction runs again with that decision,
+asking again only for a change that came out differently (at most three passes); a gate
+asked outside that wrapper is an error. Following JFrog's 7.x documentation
+([workers code samples](https://docs.jfrog.com/administration/docs/workers-code-samples.md),
+[worker event types](https://docs.jfrog.com/administration/docs/worker-event-types.md)),
+one `STOP` refuses the whole request, 403 with the worker's message in the envelope of the
+API called (the Artifactory errors list, or the removal report of a delete): a batch create,
+update or delete writes nothing, which supersedes the ticket's per-key batch-delete rule.
+An empty message reads `Creation of repository '<key>' was refused by worker '<worker>'`,
+`Update of …` or `Deletion of …` **[I]**. The payloads are JFrog's samples: `context.actor`,
+`metadata` (`repositoryKey`, `repositoryType` in lower case, `packageType`, `isFederated`,
+`project` or null, `hasSharedProjects` and `hasReplication` always false **[I]**, and
+`environments`) and `userContext` with `triggerSource` `REST_API` **[I]**; a create adds
+`config`, the configuration as an administrator's read answers it (the repositories API's
+JSON, not JFrog's internal model **[I]**), and an update `changeAttributes`, each changed
+member of that JSON flattened with `»`, its old and new values as text or null, a password
+or sensitive header's reading `***` **[I]**. No payload carries a credential. The filter's
+`repoKeys` and `any*` switches select the changed repository, and its include and exclude
+patterns do not apply **[I]**. The repositories the server creates for itself (a
+project's build-info repository, Distribution's auto-created repositories, federated
+member sync and configuration federation applies) and the YAML configuration ask nothing
+**[I]**, as JFrog excludes system-managed repositories. `AFTER_REPO_CREATE`,
+`AFTER_REPO_UPDATE` and `AFTER_REPO_DELETE` join the `workers.after-actions` consumer from
+the `repository.created`, `repository.updated` and `repository.deleted` events
+([0011](0011-webhooks.md)), which `repositories.Create`, `Update` and `Remove` stage in
+the change's transaction for every caller, the server's own included (but not the
+first-start seed, which nothing can subscribe to yet), so they run once per committed change and never for one that rolled back. They are matched by the class
+the event records, since a deleted repository is gone. `AFTER_REPO_CREATE`'s `config` is
+read when the worker runs, and is absent once the repository is gone **[I]**;
+`AFTER_REPO_UPDATE`'s `changeAttributes` are the event's; `AFTER_REPO_DELETE` carries
+`statusCode` 200 and `partial` false **[I]**. These are distinct from `AFTER_DELETE`,
+which still runs once per file a repository's removal deletes, matched by repository key.
+
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
 subscribes to `artifact.deployed` and `artifact.cached`, since HOOK-04 to
 `artifact.copied`, `artifact.moved` and `artifact.deleted`, since HOOK-05 to
-`property.added` and `property.deleted`, and the later after-action topics join the same
-consumer. Inside the event's transaction its handler only reads (the
+`property.added` and `property.deleted`, since HOOK-06 to `repository.created`,
+`repository.updated` and `repository.deleted`, and the later after-action topics join the
+same consumer. Inside the event's transaction its handler only reads (the
 repository's class through `artifacts/api`, the enabled workers of the action, an alias
 such as `AFTER_SAVE` included) and queues one self-contained `workers.run-after` work item
 per matching worker, keyed `<worker>/<delivery key>`, so a redelivery merges and two
@@ -581,7 +630,9 @@ Alternatives considered (by the owner):
   `BEFORE_CREATE` worker refuses in `docker.feature`. The property gates and
   after-actions run since HOOK-05: `TestAccWorkersPropertiesOverStores` and the
   `jf rt sp`/`jf rt delp` scenario in `workers_properties.feature`, on SQLite and
-  PostgreSQL.
+  PostgreSQL. The repository gates and after-actions run since HOOK-06:
+  `TestAccWorkersRepositoryOverStores` on SQLite and PostgreSQL, and the
+  `jf rt repo-create`/`repo-delete` scenario in `repositories.feature`.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
   block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own
