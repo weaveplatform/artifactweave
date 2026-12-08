@@ -472,6 +472,36 @@ repository's own requests to its upstream
 - **Cost.** With no enabled worker of these actions, a remote read pays a few map
   lookups and allocates nothing.
 
+## Alternative remote hooks
+
+Enabled `ALT_REMOTE_PATH`, `ALT_ALL_RESPONSES`, `ALT_RESPONSE` and `ALT_REMOTE_CONTENT`
+workers run at the same points of a remote read
+([#2266](https://github.com/weaveplatform/artifactweave/issues/2266)), in this order:
+`ALT_REMOTE_PATH`, the before-remote workers, `ALT_ALL_RESPONSES` and `ALT_RESPONSE`,
+`ALT_REMOTE_CONTENT`, the cache commit, then `AFTER_REMOTE_DOWNLOAD`.
+
+- **Another path.** `ALT_REMOTE_PATH` runs once, before the remote's first request to its
+  upstream. A `modifiedRepoPath` such as `{"key": "libs-remote", "path": "new/a.jar"}`
+  makes every request of that read (`HEAD`, `GET`, revalidation) ask for `new/a.jar`.
+  The copy is cached and served under the path the client asked for. The key must be
+  the same remote repository, and the path a plain file path (no `..`, `.`, empty
+  segment, backslash or line break). Otherwise the path is ignored, a WARN line names the
+  worker, and the requested path is fetched. The path always resolves under the
+  remote's URL, so a worker cannot send the remote to another host. It is also ignored
+  for formats that compute their own upstream address, such as Docker and Go.
+- **Responses.** `ALT_ALL_RESPONSES` sees every upstream response, with the upstream's
+  response headers (without `Set-Cookie`) as `headers`. `ALT_RESPONSE`, deprecated in
+  Artifactory 7.119.0 and still accepted, sees only a 200 or 206. A `HEAD` preflight
+  followed by a `GET` is seen as the `GET`'s response.
+- **Content.** `ALT_REMOTE_CONTENT` runs on a 200 to a download `GET` before any of the
+  body is read. It does not run for a `HEAD`, a 304 or a 404.
+- **Answers.** `STOP` refuses with 403 and the worker's message. The response is
+  discarded unread, and nothing is cached or recorded: no file, no remembered miss, no
+  upstream failure. `WARN` adds `X-JFrog-Worker-Warning`. Artifactory enforces these
+  `STOP`s only with an Advanced Security or Curation entitlement; artifactweave always
+  does (DV-215). Workers cannot replace the response or its content, because JFrog's
+  documented results carry only `status` and `message`.
+
 ## Build-info hooks
 
 Enabled `BEFORE_BUILD_INFO_SAVE` workers decide whether a build-info document is published

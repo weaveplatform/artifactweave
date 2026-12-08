@@ -537,15 +537,21 @@ The following are artifactweave limits and decisions, not claimed vendor default
   searches never contact upstream (RC-8).
   [Search bounds and visibility](../operations/upstream-search.md) retain the live comparison obligations.
 
-### Worker hooks (#2265)
+### Worker hooks (#2265, #2266)
 
 Remote Workers run in 7.x's workflow order around a read's upstream requests
 ([worker event types](https://docs.jfrog.com/administration/docs/worker-event-types.md)):
-`BEFORE_REMOTE_INFO` right before the information request (the `HEAD` preflight, a
-caller's `HEAD`, or a request the policy marks `Info`), then `BEFORE_REMOTE_DOWNLOAD`
-right before the content `GET`, then `AFTER_REMOTE_DOWNLOAD` once the fill's cached copy
-is committed. `ALT_REMOTE_PATH`, `ALT_ALL_RESPONSES` and `ALT_REMOTE_CONTENT`, which 7.x
-places before, between and after these, are not implemented yet.
+- `ALT_REMOTE_PATH` once, just before the read's first upstream request;
+- `BEFORE_REMOTE_INFO` right before the information request (the `HEAD` preflight, a
+  caller's `HEAD`, or a request the policy marks `Info`);
+- `BEFORE_REMOTE_DOWNLOAD` right before the content `GET`;
+- `ALT_ALL_RESPONSES` (every status) and the deprecated `ALT_RESPONSE` (200 and 206
+  only **[I]**) on the response the policy receives, before it acts on it;
+- `ALT_REMOTE_CONTENT` on a 200 to a content `GET`, before any of the body is admitted;
+- `AFTER_REMOTE_DOWNLOAD` once the fill's cached copy is committed.
+
+The response actions answer proceed, refuse or warn only. 7.x's documented results carry
+no replacement response, headers or content, so none is supported **[I]**.
 
 - The policy runs the hooks only for a read that goes upstream; a cache hit, offline,
   assumed-offline, cooldown, Smart Remote peer read and remote search run none **[I]**.
@@ -563,6 +569,17 @@ places before, between and after these, are not implemented yet.
 - A `STOP` is a `remote.WorkerRefusal` (403), checked before every failure path: no
   failure is recorded, no negative or positive entry is cached, and no stale copy is
   served **[I]**. A worker error proceeds.
+- A `STOP` from a response action is answered the same way. The response's body is
+  closed unread, and neither its status nor a failure is recorded, because a refusal is
+  not the upstream's state **[I]**.
+- `ALT_REMOTE_PATH`'s `modifiedRepoPath` becomes `Request.Path` for every exchange of
+  the read: `HEAD`, `GET` and revalidation. The cache key, the item path and the
+  downstream answer stay the requested path **[I]**. The path is used only when it names
+  the same repository and is a clean relative file path that the transport would send
+  as it is. It then resolves under the remote's configured URL, so it cannot reach
+  another host. Otherwise, and for a read whose format maps its own upstream path
+  (`Resource.UpstreamPath`, `ExternalURL`), it is ignored with a WARN line naming the
+  worker **[I]**.
 
 ## Field ownership and required evidence
 

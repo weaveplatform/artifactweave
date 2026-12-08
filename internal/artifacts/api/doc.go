@@ -182,7 +182,9 @@
 // (hooks_remote.go), which the remote retrieval policy runs around its
 // upstream requests; the workers module implements it (workers/core/gate,
 // remote.go) and internal/app registers it. GateClient carries the
-// downstream request's method, URI and client address for them.
+// downstream request's method, URI and client address for them. HOOK-11
+// (#2266) added the four ALT_ actions, RemoteDecision.ModifiedRepoPath,
+// GateDecision.ModifiedBy and RemotePathPayload.
 //
 // # Testing
 //

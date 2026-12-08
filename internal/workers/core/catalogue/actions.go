@@ -228,7 +228,7 @@ var (
 	propertyName   = field{name: "name", ts: "string", doc: "The property's name.", sample: "build.status"}
 	propertyValues = field{name: "values", ts: "string[]", doc: "The property's values.", sample: []any{"release"}}
 	token          = field{name: "token", ts: "Token", doc: "The token."}
-	remoteStatus   = field{name: "statusCode", ts: "number", doc: "The status the remote answered.", sample: 200}
+	repoType       = field{name: "repoType", ts: "RepoType", doc: "The repository's class: 2, remote.", sample: 2}
 
 	modifiedRepoPath = field{
 		name: "modifiedRepoPath", ts: "RepoPath", optional: true,
@@ -256,6 +256,14 @@ var (
 	// answer (workers code samples, After Remote Download [D]).
 	responseHeaders = field{
 		name: "responseHeaders", ts: "{ [name: string]: Header }", doc: "The remote's response headers, read-only.",
+		sample: map[string]any{"Content-Type": map[string]any{"value": []any{"application/java-archive"}}},
+	}
+	// altResponseHeaders is the headers member of ALT_ALL_RESPONSES's and
+	// ALT_RESPONSE's payloads. JFrog's sample does not say whose headers
+	// they are; artifactweave sends the upstream response's, the payload's
+	// only view of that response [I].
+	altResponseHeaders = field{
+		name: "headers", ts: "{ [name: string]: Header }", doc: "The remote's response headers, read-only.",
 		sample: map[string]any{"Content-Type": map[string]any{"value": []any{"application/java-archive"}}},
 	}
 )
@@ -442,25 +450,32 @@ var table = []entry{
 		fields: fields(field{name: "workload", ts: "WorkloadInfo", doc: "The workload."}),
 	},
 	{
+		// JFrog's AltAllResponsesRequest: metadata, userContext and
+		// headers, with no status (workers code samples, 7.x).
 		name: "ALT_ALL_RESPONSES", app: Artifactory,
-		description: "Runs on every answer a remote repository's upstream gives, before it is used.",
-		fields:      fields(downloadMetadata, headers, userContext, remoteStatus),
+		description: "Runs on every answer a remote repository's upstream gives, before it is used, and may refuse it.",
+		fields:      fields(downloadMetadata, userContext, altResponseHeaders),
 	},
 	{
+		// JFrog's AltRemoteContentRequest (workers code samples, 7.x).
 		name: "ALT_REMOTE_CONTENT", app: Artifactory,
-		description: "Runs on content a remote repository fetched, before it is stored and served.",
-		fields:      fields(downloadMetadata, headers, userContext),
+		description: "Runs on content a remote repository fetched, before any of it is stored or served, and may refuse it.",
+		fields:      fields(repoPath, repoType, userContext),
 	},
 	{
+		// JFrog's AltRemotePathRequest (workers code samples, 7.x).
 		name: "ALT_REMOTE_PATH", app: Artifactory,
-		description: "Runs before a remote repository fetches, and may change the path it fetches.",
-		fields:      fields(downloadMetadata, headers, userContext, repoPath),
+		description: "Runs before a remote repository fetches, and may change the path it fetches or refuse it.",
+		fields:      fields(repoPath, repoType, userContext),
 		extras:      func(Action) []field { return fields(modifiedRepoPath) },
 	},
 	{
+		// Deprecated in 7.x from 7.119.0 and still accepted. JFrog
+		// publishes no sample, so it takes ALT_ALL_RESPONSES's [I].
 		name: "ALT_RESPONSE", app: Artifactory,
-		description: "Runs on a remote repository's upstream answer to a single request, before it is used.",
-		fields:      fields(downloadMetadata, headers, userContext, remoteStatus),
+		description: "Deprecated from Artifactory 7.119.0 in favour of ALT_ALL_RESPONSES. Runs on a remote " +
+			"repository's successful upstream answer, before it is used, and may refuse it.",
+		fields: fields(downloadMetadata, userContext, altResponseHeaders),
 	},
 	{
 		name: "BEFORE_BUILD_INFO_SAVE", app: Artifactory,

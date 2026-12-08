@@ -40,22 +40,62 @@ func (r *Remote) Wants(action, repoKey, path string) bool {
 // its alias BEFORE_REMOTE_INFO_REQUEST included (the index holds them
 // under the canonical name).
 func (r *Remote) BeforeRemoteInfo(ctx context.Context, req artapi.RemoteRequest) (artapi.RemoteDecision, error) {
-	return r.before(ctx, artapi.ActionBeforeRemoteInfo, req)
+	return r.before(ctx, artapi.ActionBeforeRemoteInfo, req, artapi.NewRemoteBeforePayload(req))
 }
 
 // BeforeRemoteDownload runs the BEFORE_REMOTE_DOWNLOAD workers.
 func (r *Remote) BeforeRemoteDownload(ctx context.Context, req artapi.RemoteRequest) (artapi.RemoteDecision, error) {
-	return r.before(ctx, artapi.ActionBeforeRemoteDownload, req)
+	return r.before(ctx, artapi.ActionBeforeRemoteDownload, req, artapi.NewRemoteBeforePayload(req))
 }
 
-func (r *Remote) before(ctx context.Context, action string, req artapi.RemoteRequest) (artapi.RemoteDecision, error) {
+// AltRemotePath runs the ALT_REMOTE_PATH workers (HOOK-11) with 7.x's
+// {repoPath, repoType, userContext}. The first modifiedRepoPath in key
+// order, {key, path} or "repo/path", is returned with its worker; the
+// remote policy decides whether it can be used.
+func (r *Remote) AltRemotePath(ctx context.Context, req artapi.RemoteRequest) (artapi.RemoteDecision, error) {
+	return r.before(ctx, artapi.ActionAltRemotePath, req, artapi.NewRemotePathPayload(req))
+}
+
+// AltAllResponses runs the ALT_ALL_RESPONSES workers with 7.x's
+// {metadata, userContext, headers}, the headers being the response's.
+func (r *Remote) AltAllResponses(
+	ctx context.Context, req artapi.RemoteRequest, responseHeaders http.Header,
+) (artapi.RemoteDecision, error) {
+	return r.before(ctx, artapi.ActionAltAllResponses, req, artapi.NewRemoteResponsePayload(req, responseHeaders))
+}
+
+// AltResponse runs the ALT_RESPONSE workers, which 7.x deprecates from
+// 7.119.0 and still accepts, with ALT_ALL_RESPONSES's payload [I]: JFrog
+// publishes no sample of its own.
+func (r *Remote) AltResponse(
+	ctx context.Context, req artapi.RemoteRequest, responseHeaders http.Header,
+) (artapi.RemoteDecision, error) {
+	return r.before(ctx, artapi.ActionAltResponse, req, artapi.NewRemoteResponsePayload(req, responseHeaders))
+}
+
+// AltRemoteContent runs the ALT_REMOTE_CONTENT workers with 7.x's
+// {repoPath, repoType, userContext}.
+func (r *Remote) AltRemoteContent(ctx context.Context, req artapi.RemoteRequest) (artapi.RemoteDecision, error) {
+	return r.before(ctx, artapi.ActionAltRemoteContent, req, artapi.NewRemotePathPayload(req))
+}
+
+// before runs action's workers through Before. Only the actions whose
+// catalogue entry declares a result member return it (the engine reads
+// the extras each action defines): headers for the before-remote actions,
+// modifiedRepoPath for ALT_REMOTE_PATH.
+func (r *Remote) before(
+	ctx context.Context, action string, req artapi.RemoteRequest, payload any,
+) (artapi.RemoteDecision, error) {
 	d, err := r.g.Before(ctx, artapi.GateRequest{
-		Action: action, RepoKey: req.RepoKey, Path: req.Path, Principal: req.Principal,
-		Payload: artapi.NewRemoteBeforePayload(req),
+		Action: action, RepoKey: req.RepoKey, Path: req.Path, Principal: req.Principal, Payload: payload,
 	})
-	return artapi.RemoteDecision{
+	out := artapi.RemoteDecision{
 		Outcome: d.Outcome, Message: d.Message, Worker: d.Worker, Headers: d.RequestHeaders,
-	}, err
+	}
+	if action == artapi.ActionAltRemotePath && d.Outcome != artapi.GateRefuse && d.ModifiedRepoPath != "" {
+		out.ModifiedRepoPath, out.Worker = d.ModifiedRepoPath, d.ModifiedBy
+	}
+	return out, err
 }
 
 // AfterRemoteDownload stages one AFTER_REMOTE_DOWNLOAD run per matching

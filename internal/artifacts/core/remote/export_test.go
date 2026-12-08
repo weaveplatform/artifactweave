@@ -1,9 +1,18 @@
 package remote
 
 import (
+	"context"
+	"net/http"
+
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 )
+
+// Responded runs the alternative response workers ctx carries on res.
+func Responded(ctx context.Context, res *http.Response) error { return responded(ctx, res) }
+
+// AdmitContent runs the ALT_REMOTE_CONTENT workers ctx carries for q.
+func AdmitContent(ctx context.Context, q source.Request) error { return admitContent(ctx, q) }
 
 // These names open the policy's unexported parts to the external tests
 // (package remote_test). A test that needs the format registry or a format

@@ -335,7 +335,8 @@
 // checksum request. HOOK-10 (#2265) added TrackRemoteReads
 // (remote_hooks.go), the router middleware that hands a GET or HEAD's
 // request facts and warning carrier to the remote retrieval policy while a
-// remote Worker is enabled.
+// remote Worker is enabled; HOOK-11 (#2266) extended it to the four
+// ALT_ actions.
 //
 // # Testing
 //

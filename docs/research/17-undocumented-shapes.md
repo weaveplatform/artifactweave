@@ -370,7 +370,7 @@ Payload and return types are JFrog's TypeScript names; statuses exclude the `*_U
 | `AFTER_WORKLOAD_STATE_CHANGE` | runtime | `AfterWorkloadStateChangeRequest` | `AfterWorkloadStateChangeResponse` | - | none (no status; message only) | - | yes | live catalogue (CLI testdata) + doc sample |
 | `ALT_ALL_RESPONSES` | artifactory | `AltAllResponsesRequest` | `AltAllResponsesResponse` | `message` | PROCEED, STOP, WARN | - | no | doc sample |
 | `ALT_REMOTE_CONTENT` | artifactory | `AltRemoteContentRequest` | `AltRemoteContentResponse` | `message` | PROCEED, STOP, WARN | - | no | doc sample |
-| `ALT_RESPONSE` | artifactory | `AltResponseRequest` (unverified) | `AltResponseResponse` (unverified) | `message` likely | PROCEED, STOP, WARN likely (shared ActionStatus, as the other ALT_ actions) | - | no | event-types page only; no code sample or capture |
+| `ALT_RESPONSE` | artifactory | `AltResponseRequest` (unverified) | `AltResponseResponse` (unverified) | `message` likely | PROCEED, STOP, WARN likely (shared ActionStatus, as the other ALT_ actions) | - | no | event-types page only, "Deprecated from version 7.119.0"; no code sample or capture; artifactweave gives it `ALT_ALL_RESPONSES`'s payload (#2266) |
 | `ALT_REMOTE_PATH` | artifactory | `AltRemotePathRequest` | `AltRemotePathResponse` | `message`, `modifiedRepoPath` | PROCEED, STOP, WARN | - | no | doc sample |
 | `BEFORE_BUILD_INFO_SAVE` | artifactory | `BeforeBuildInfoSaveRequest` | `BeforeBuildInfoSaveResponse` | `message` | PROCEED, STOP, WARN | - | no | doc sample |
 | `BEFORE_COPY` | artifactory | `BeforeCopyRequest` | `BeforeCopyResponse` | `message`, `executionStatus`, `status` | PROCEED, STOP, WARN | - | no | live catalogue (CLI testdata) + doc sample |

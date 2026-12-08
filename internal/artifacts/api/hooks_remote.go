@@ -8,11 +8,19 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// The actions of a remote repository's upstream exchanges (HOOK-10), in
-// the order 7.x's download workflow runs them around ALT_REMOTE_PATH,
-// ALT_ALL_RESPONSES and ALT_REMOTE_CONTENT, which HOOK-11 adds
-// (workers download workflow [D]).
+// The actions of a remote repository's upstream exchanges (HOOK-10 and
+// HOOK-11). A read runs them in this order: ALT_REMOTE_PATH before its
+// first upstream request, BEFORE_REMOTE_INFO and BEFORE_REMOTE_DOWNLOAD
+// just before their requests, ALT_ALL_RESPONSES and ALT_RESPONSE on the
+// response the policy receives, ALT_REMOTE_CONTENT before that response's
+// body is admitted, and AFTER_REMOTE_DOWNLOAD once the copy is committed
+// (workers download workflow and worker event types [D]; the positions of
+// the response actions are [I]).
 const (
+	// ActionAltRemotePath runs once before a read's first upstream
+	// request, and may send every request of the read to another path of
+	// the same remote repository (modifiedRepoPath).
+	ActionAltRemotePath = "ALT_REMOTE_PATH"
 	// ActionBeforeRemoteInfo runs before the upstream is asked whether a
 	// file exists or has changed: the HEAD preflight of a download, a
 	// HEAD of its own, a revalidation, or the info request of a caller
@@ -26,6 +34,15 @@ const (
 	// ActionAfterRemoteDownload runs once a fill has committed the
 	// downloaded content to the cache.
 	ActionAfterRemoteDownload = "AFTER_REMOTE_DOWNLOAD"
+	// ActionAltAllResponses runs on every upstream response the policy
+	// receives, whatever its status, before it acts on it.
+	ActionAltAllResponses = "ALT_ALL_RESPONSES"
+	// ActionAltResponse runs as ALT_ALL_RESPONSES does, for a 200 or a 206
+	// only [I]. 7.x deprecates it from 7.119.0 and still accepts it.
+	ActionAltResponse = "ALT_RESPONSE"
+	// ActionAltRemoteContent runs on a 200 to a content GET, before any of
+	// its body is read.
+	ActionAltRemoteContent = "ALT_REMOTE_CONTENT"
 )
 
 // RemoteHooks runs a remote repository's Workers around its upstream
@@ -54,6 +71,19 @@ type RemoteHooks interface {
 	// matching worker and returns at once, as AfterHook.After does;
 	// responseHeaders are the upstream response's headers.
 	AfterRemoteDownload(ctx context.Context, req RemoteRequest, responseHeaders http.Header)
+	// AltRemotePath runs the ALT_REMOTE_PATH workers as BeforeRemoteInfo
+	// does. The decision's ModifiedRepoPath is the first worker's
+	// modifiedRepoPath, which the remote policy checks before it uses it.
+	AltRemotePath(ctx context.Context, req RemoteRequest) (RemoteDecision, error)
+	// AltAllResponses runs the ALT_ALL_RESPONSES workers on an upstream
+	// response with responseHeaders.
+	AltAllResponses(ctx context.Context, req RemoteRequest, responseHeaders http.Header) (RemoteDecision, error)
+	// AltResponse runs the deprecated ALT_RESPONSE workers, as
+	// AltAllResponses does.
+	AltResponse(ctx context.Context, req RemoteRequest, responseHeaders http.Header) (RemoteDecision, error)
+	// AltRemoteContent runs the ALT_REMOTE_CONTENT workers before a
+	// downloaded body is admitted.
+	AltRemoteContent(ctx context.Context, req RemoteRequest) (RemoteDecision, error)
 }
 
 // RemoteRequest is one upstream exchange the remote hooks run for.
@@ -78,8 +108,12 @@ type RemoteDecision struct {
 	Outcome GateOutcome
 	// Message is a refusal's text, or the warnings joined by "; ".
 	Message string
-	// Worker is the key of the worker that refused; empty otherwise.
+	// Worker is the key of the worker that refused or, for
+	// ALT_REMOTE_PATH, of the worker whose ModifiedRepoPath this is; empty
+	// otherwise.
 	Worker string
+	// ModifiedRepoPath is ALT_REMOTE_PATH's "repo/path", empty for none.
+	ModifiedRepoPath string
 	// Headers are the headers the workers add to the upstream request,
 	// the first worker in key order to name one winning [I]; nil for
 	// none. The remote policy drops those a worker may not set.
@@ -147,4 +181,39 @@ func NewAfterRemoteDownloadPayload(req RemoteRequest, responseHeaders http.Heade
 	return AfterRemoteDownloadPayload{
 		Metadata: req.Metadata, UserContext: NewGateUserContext(req.Principal), ResponseHeaders: h,
 	}
+}
+
+// RemotePathPayload is the input of ALT_REMOTE_PATH and ALT_REMOTE_CONTENT
+// (JFrog's AltRemotePathRequest and AltRemoteContentRequest, workers code
+// samples [D]): the file, the repository type and the user context.
+//
+//nolint:tagliatelle // the names of JFrog's worker payloads (the catalogue's samples)
+type RemotePathPayload struct {
+	RepoPath    GateRepoPath    `json:"repoPath"`
+	RepoType    int             `json:"repoType"`
+	UserContext GateUserContext `json:"userContext"`
+}
+
+// GateClass returns the remote class.
+func (RemotePathPayload) GateClass() repo.Class { return repo.Remote }
+
+// NewRemotePathPayload is req's ALT_REMOTE_PATH or ALT_REMOTE_CONTENT
+// payload. repoPath is the path the caller asked for, also once an
+// alternative path is in use [I].
+func NewRemotePathPayload(req RemoteRequest) RemotePathPayload {
+	return RemotePathPayload{
+		RepoPath: req.Metadata.OriginalRepoPath, RepoType: GateRepoTypeRemote,
+		UserContext: NewGateUserContext(req.Principal),
+	}
+}
+
+// NewRemoteResponsePayload is req's ALT_ALL_RESPONSES or ALT_RESPONSE
+// payload, 7.x's {metadata, userContext, headers} (JFrog's
+// AltAllResponsesRequest [D]). The headers are the upstream response's,
+// without Set-Cookie [I]: the payload has no status or other member that
+// describes the response, and JFrog's sample does not say whose they are.
+func NewRemoteResponsePayload(req RemoteRequest, responseHeaders http.Header) RemoteBeforePayload {
+	h := GateHeaders(responseHeaders)
+	delete(h, "Set-Cookie")
+	return RemoteBeforePayload{Metadata: req.Metadata, UserContext: NewGateUserContext(req.Principal), Headers: h}
 }

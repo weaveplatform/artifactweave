@@ -159,6 +159,9 @@ func (p *Policy) info(
 			return out, err
 		}
 	}
+	if err = responded(ctx, res); err != nil {
+		return out, err
+	}
 	normalizeMissing(head, res)
 	if err = p.RecordResponse(ctx, head, permit, opts.Revision, res); err != nil {
 		return out, err
