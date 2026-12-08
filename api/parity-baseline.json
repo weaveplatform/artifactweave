@@ -1,6 +1,7 @@
 {
   "missing": [
     "DELETE /api/jmis/v1/allowlist/{}",
+    "DELETE /api/jmis/v1/allowlist/{}/tenant",
     "DELETE /api/jmis/v1/private-link/delete",
     "DELETE /api/jmis/v1/ssl/delete/{}",
     "DELETE /bridge-client/api/v1/bridges/{}",
@@ -8,6 +9,7 @@
     "DELETE /mc/api/v1/buckets/{}",
     "DELETE /mc/api/v1/jpds/{}",
     "GET /api/jmis/v1/allowlist/{}",
+    "GET /api/jmis/v1/allowlist/{}/tenant",
     "GET /api/jmis/v1/ip-ranges",
     "GET /api/jmis/v1/private-link/servers/{}",
     "GET /api/jmis/v1/private-link/{}",
@@ -38,6 +40,7 @@
     "GET /mc/api/v1/system/ping",
     "PATCH /bridge-client/api/v1/bridges/{}",
     "POST /api/jmis/v1/allowlist/{}",
+    "POST /api/jmis/v1/allowlist/{}/tenant",
     "POST /api/jmis/v1/private-link/add",
     "POST /api/jmis/v1/private-link/fix",
     "POST /api/jmis/v1/ssl/manage_domains",

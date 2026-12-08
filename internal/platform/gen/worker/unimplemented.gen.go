@@ -18,6 +18,38 @@ func (UnimplementedStrict) GetWorkerActions(context.Context, GetWorkerActionsReq
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) ListChains(context.Context, ListChainsRequestObject) (ListChainsResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) CreateChain(context.Context, CreateChainRequestObject) (CreateChainResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) DeleteChain(context.Context, DeleteChainRequestObject) (DeleteChainResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) GetChain(context.Context, GetChainRequestObject) (GetChainResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) UpdateChain(context.Context, UpdateChainRequestObject) (UpdateChainResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) AddChainMember(context.Context, AddChainMemberRequestObject) (AddChainMemberResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) RemoveChainMember(context.Context, RemoveChainMemberRequestObject) (RemoveChainMemberResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) ListWorkerCodeSamples(context.Context, ListWorkerCodeSamplesRequestObject) (ListWorkerCodeSamplesResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) ExecuteHttpTriggeredWorker(context.Context, ExecuteHttpTriggeredWorkerRequestObject) (ExecuteHttpTriggeredWorkerResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

@@ -2874,6 +2874,40 @@
     ]
   },
   {
+    "route": "DELETE /worker/api/v1/chains/{chainKey}",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "deleteChain",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "DELETE /worker/api/v1/chains/{chainKey}/members/{workerKey}",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "removeChainMember",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey, path:workerKey",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
     "route": "DELETE /worker/api/v1/workers/{workerKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "deleteWorker",
@@ -14064,6 +14098,68 @@
     ]
   },
   {
+    "route": "GET /worker/api/v1/chains",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "listChains",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /worker/api/v1/chains/{chainKey}",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "getChain",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.properties[]",
+      "200 application/json.secrets[]",
+      "200 application/json.workers[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "GET /worker/api/v1/code-samples",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "listWorkerCodeSamples",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended safe",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.data[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
     "route": "GET /worker/api/v1/execution_history",
     "spec": "worker.openapi.yaml",
     "operation_id": "getWorkerExecutionHistory",
@@ -24068,6 +24164,45 @@
     ]
   },
   {
+    "route": "POST /worker/api/v1/chains",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "createChain",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on body:/key",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "201 application/json.properties[]",
+      "201 application/json.secrets[]",
+      "201 application/json.workers[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
+    "route": "POST /worker/api/v1/chains/{chainKey}/members",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "addChainMember",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey, body:/workerKey",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+    ]
+  },
+  {
     "route": "POST /worker/api/v1/execute/{workerKey}",
     "spec": "worker.openapi.yaml",
     "operation_id": "executeHttpTriggeredWorker",
@@ -27601,6 +27736,28 @@
       "internal/artifacts/adapters/sql/content_items.go",
       "docs/research/decisions/0043-api-reliability.md",
       "internal/app/limits.go"
+    ]
+  },
+  {
+    "route": "PUT /worker/api/v1/chains/{chainKey}",
+    "spec": "worker.openapi.yaml",
+    "operation_id": "updateChain",
+    "state": "stub: 501",
+    "contract": "Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.",
+    "handler": "internal/platform/gen/worker/unimplemented.gen.go",
+    "review_family": "content-and-configuration",
+    "effects": "no operation effect; middleware still authenticates/admit-limits",
+    "retry": "501 is not transient; do not retry until support changes; intended natural on path:chainKey",
+    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json.properties[]",
+      "200 application/json.secrets[]",
+      "200 application/json.workers[]"
+    ],
+    "pagination_execution": "schema-only; no collection query executes",
+    "evidence": [
+      "internal/platform/gen/worker/unimplemented.gen.go",
+      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
     ]
   },
   {
