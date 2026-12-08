@@ -111,5 +111,8 @@
 // and EdgeReport at start, P15 (DIST-02, #2094); the distribution stream
 // kind (core/distfed) with its DistributionTransport, registered by
 // OpenStreams over the releases module's applier, with the dispatch
-// priority composed per stream kind, P15 (DIST-04, #2097).
+// priority composed per stream kind, P15 (DIST-04, #2097). The replication
+// before-actions, P17 (HOOK-12, #2267): OpenPush takes the workers' gate and
+// a logger in PushOptions, since the workers module is built after this one,
+// and hands them to Push.
 package federation

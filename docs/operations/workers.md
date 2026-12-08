@@ -549,6 +549,37 @@ Enabled `BEFORE_BUILD_INFO_SAVE` workers decide whether a build-info document is
   one that rolled back, with the run as it is stored when the worker runs. A run deleted
   or renamed before then sends no `build`.
 
+## Replication hooks
+
+Enabled `BEFORE_DIRECTORY_REPLICATION`, `BEFORE_FILE_REPLICATION`,
+`BEFORE_PROPERTY_REPLICATION` and `BEFORE_DELETE_REPLICATION` workers decide whether push
+replication changes its target, item by item
+([#2267](https://github.com/weaveplatform/artifactweave/issues/2267)):
+
+- **When.** In the background run, after the push has looked at the target and before it
+  sends anything: a folder or a file the target lacks (a file the target already holds is
+  only verified, and asks nothing), properties that differ, and a target file that
+  `syncDeletes` would delete. Pull replication runs no replication worker.
+- **Answers.** `STOP` (or `2`) skips that item: it is recorded as skipped with the reason
+  `worker_refused`, the run goes on with the next item, and the replication status reads
+  `warn`. The worker's message is kept in its execution history, not in the status. A
+  refused folder skips the folder alone; its files ask their own workers. A refused
+  delete keeps the target's file, and refused properties leave the target's properties as
+  they were. `WARN` (or `3`) replicates the item and writes a WARN log line naming the
+  worker. A worker that fails, times out or is blocked lets the item through, as for
+  downloads. Artifactory enforces a directory or file `STOP` only with an Advanced Security
+  or Curation entitlement; artifactweave always does (DV-215).
+- **Filters.** `repoKeys` and `anyLocal` select the source repository; the patterns match
+  the item's path in it.
+- **Payloads.** JFrog's, the same for all four: `metadata` (`repoPath` of the source item
+  and `repoType` 1), `userContext` (the user the run acts as: the schedule's author, or
+  whoever started it) and `targetInfo` (`instanceUrl`, the target's URL without the
+  repository key or any credential, and `repoKey`).
+- **Cost.** With no enabled replication worker, a push makes no worker call and reads
+  nothing more per item.
+- **Statistics.** `BEFORE_STATISTICS_REPLICATION` workers can be saved, but statistics
+  replication is refused when a run starts, so nothing runs them until P37.
+
 ## Authoring workers
 
 ### The worker function

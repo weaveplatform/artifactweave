@@ -78,6 +78,9 @@ type GateDecision struct {
 	Outcome GateOutcome
 	// Message is a refusal's text, or the warnings joined by "; ".
 	Message string
+	// Warned are the keys of the workers that warned, in key order, for a
+	// caller with no client to tell that logs them (HOOK-12); nil for none.
+	Warned []string
 	// Worker is the key of the worker that refused; empty otherwise.
 	Worker string
 	// ModifiedRepoPath is "repo/path" from the first worker, in key order,
