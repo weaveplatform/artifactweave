@@ -29,6 +29,10 @@ Feature: Every produced worker action in one integrated session
 
   Background:
     Given the JFrog CLI is available
+    # On a CI runner jf also sets vcs.provider, vcs.org and vcs.branch on
+    # what it uploads, each an AFTER_PROPERTY_CREATE the session did not ask
+    # for; on a developer's host it sets none, so both runs disable it.
+    And the JFrog CLI runs with "JFROG_CLI_CI_VCS_PROPS_DISABLED" set to "true"
 
   Scenario Outline: one jf session fires every produced action's worker once on <backend>
     Given a worker recorder is running
