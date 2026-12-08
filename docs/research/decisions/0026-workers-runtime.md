@@ -30,6 +30,8 @@ its retention (`internal/workers/core/history`) and the back-off, as amended bel
 HOOK-01 ([#2256](https://github.com/weaveplatform/artifactweave/issues/2256))
 implemented the first hook point, `BEFORE_DOWNLOAD` and `BEFORE_DOWNLOAD_REQUEST`, as the
 download gates that Hook points describe (`internal/workers/core/gate`).
+HOOK-03 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258)) implemented
+`BEFORE_UPLOAD`, its alias `BEFORE_UPLOAD_REQUEST` and `BEFORE_CREATE` as the write gates.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -289,6 +291,42 @@ routes it runs before `BEFORE_DOWNLOAD`, and a `modifiedRepoPath` that differs i
 with a WARN log **[I]**. The payloads follow the catalogue's samples; the user context's
 `realm` reads `internal` **[I]** and the request payload carries no metadata **[I]**.
 
+**Write gates.** Since HOOK-03 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258))
+the item service (`internal/artifacts/core/item`, `gate.go`) asks the same gate before it
+creates an item, with the same combination, failure, refusal and warning rules; a refusal
+without a message reads `Upload of '<repo>/<path>' was refused by worker '<key>'` or
+`Creation of …` **[I]**. `BEFORE_UPLOAD` (and its alias `BEFORE_UPLOAD_REQUEST`, which a
+worker saved under behaves exactly as it **[I]**) runs once per client deploy before any of
+its body is streamed: a REST or native deploy, a checksum deploy, an explode's archive and
+a registry manifest. A package upload whose path comes from its content asks no
+`BEFORE_UPLOAD`, only `BEFORE_CREATE` once the path is known **[I]**. On a REST deploy its
+`modifiedRepoPath` moves the deploy to a local or federated repository that exists, passes
+the edge rule and on whose path the caller holds deploy (and delete to replace a file);
+anything else is 403 and nothing is stored **[I]**. It is not asked again at the new path,
+and a write that cannot move (a protocol's two-step upload, an explode, a manifest) is
+refused when a worker moves it **[I]**. `BEFORE_CREATE` runs per item about to be
+created, after its content is committed and before the metadata transaction: a deploy,
+a checksum deploy, each folder `MakeFolder` creates (parents first; an existing folder
+is not created), each entry of an explode in its validation pass (one refusal writes no
+entry), each item of a trash restore before its first batch (one refusal restores
+nothing), each file of an archive restore unit (a refusal fails the unit at once, without
+retries) and a registry blob's commit or a manifest's file in each folder it is pushed to
+**[I]**. A chunked registry blob learns its path only at commit, so it asks
+`BEFORE_CREATE` alone **[I]**; a file deploy's implied parent folders are not asked about
+**[I]**. No write gate runs inside a metadata transaction (baseline rule 13): a caller
+that writes in its own (a package publish, a Terraform state, a Hugging Face or ML
+commit, a manifest push, a trash restore) asks first and marks the transaction, and a gate
+asked inside one is an error. Server writes (`artifactevents.WithServerWrite`: a
+build-info document, a virtual registry's import, generated package metadata), release
+bundle writes, federated applies and remote cache fills ask nothing **[I]**. The markers
+only exempt a write from these gates: its events are unchanged, so a server write or a
+cache fill still runs `AFTER_CREATE` as After-actions describe; a
+push-replication target receives ordinary deploys, which are asked **[I]**; copies and
+moves are `BEFORE_COPY` and `BEFORE_MOVE`'s ([#2259](https://github.com/weaveplatform/artifactweave/issues/2259)).
+The payloads follow the catalogue's samples (`metadata`, `headers`, `userContext`,
+`artifactProperties` for an upload; `metadata`, `itemInfo`, `userContext` for a create),
+with `Authorization`, `Cookie`, `Proxy-Authorization` and the API key headers removed.
+
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
 subscribes to `artifact.deployed` and `artifact.cached`, and the later after-action topics
@@ -420,7 +458,10 @@ Alternatives considered (by the owner):
 - A TypeScript `BEFORE_DOWNLOAD` worker refuses a download and an `AFTER_CREATE` worker
   sets a property, in the acceptance suite. The download half runs since HOOK-01:
   `TestAccWorkersBeforeDownloadOverStores` and the `jf rt dl` scenario in
-  `workers_hooks.feature`, on SQLite and PostgreSQL.
+  `workers_hooks.feature`, on SQLite and PostgreSQL. The upload and create gates run
+  since HOOK-03: `TestAccWorkersBeforeUploadOverStores`, the `jf rt u` scenario in
+  `workers_upload_hooks.feature` on SQLite and PostgreSQL, and the crane push a
+  `BEFORE_CREATE` worker refuses in `docker.feature`.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
   block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own

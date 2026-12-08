@@ -730,8 +730,10 @@ func (s *Service) writeDocument(
 ) (model.Item, error) {
 	_, path := b.DocumentItem()
 	// The server writes the document from the run it stored, so its
-	// computed checksums are the originals.
-	it, err := s.items().Deploy(ctx, item.Deploy{
+	// computed checksums are the originals. It is the server's write, inside
+	// the publish's transaction: BEFORE_BUILD_INFO_SAVE covers it, never the
+	// item gates (HOOK-03).
+	it, err := s.items().Deploy(artifactevents.WithServerWrite(ctx), item.Deploy{
 		Target: item.Target{Repo: c, Path: path}, Body: bytes.NewReader(b.Document), By: by,
 		Trusted: true,
 	})

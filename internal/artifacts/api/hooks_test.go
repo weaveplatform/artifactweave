@@ -67,6 +67,7 @@ func TestUnitGatePayloadParts(t *testing.T) {
 	}
 	h := artapi.GateHeaders(http.Header{
 		"Authorization": {"Basic x"}, "Cookie": {"c"}, "Proxy-Authorization": {"p"}, "Accept": {"*/*"},
+		"X-Jfrog-Art-Api": {"k"}, "X-Api-Key": {"k"}, "X-Nuget-Apikey": {"k"},
 	})
 	if len(h) != 1 || !slices.Equal(h["Accept"].Value, []string{"*/*"}) {
 		t.Fatalf("headers %v", h)

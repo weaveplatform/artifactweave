@@ -238,6 +238,16 @@ func (s *Service) Restore(
 		}
 	}
 	restored := 0
+	// BEFORE_CREATE asks about every item at its destination before any
+	// batch's transaction, where no worker may run (HOOK-03), so a refusal
+	// restores nothing, as permit's does.
+	for _, r := range selected {
+		rec := r.entry.Record.Item
+		d := item.Deploy{Target: item.Target{Repo: dst.Repo, Path: r.path}, By: by}
+		if err := s.Items.GateCreate(ctx, d, rec.Size, rec.Folder); err != nil {
+			return 0, err //nolint:wrapcheck // the item service's refusal is the answer
+		}
+	}
 	for chunk := range slices.Chunk(selected, s.batch()) {
 		err := s.Store.Tx(ctx, func(ctx context.Context) error {
 			if s.AuthorizeBatch != nil {

@@ -146,12 +146,17 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 	if !m.IsIndex() {
 		cfg = s.config(ctx, m)
 	}
+	items := s.items()
+	if err := s.gateManifest(ctx, items, p); err != nil {
+		return err
+	}
 	info, err := s.commitBody(ctx, p.Body, m.Digest)
 	if err != nil {
 		return err
 	}
-	items := s.items()
-	err = s.Store.Tx(ctx, func(ctx context.Context) error {
+	// Every file the transaction writes was gated above, or is the
+	// registry's own (tags, platforms, the blobs a folder links).
+	err = s.Store.Tx(item.WithCreatesGated(ctx), func(ctx context.Context) error {
 		if err := p.checkCurrent(ctx, p.Name+"/", accessapi.ActionWrite); err != nil {
 			return err
 		}
@@ -184,6 +189,32 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // the transaction returns ours
+	}
+	return nil
+}
+
+// gateManifest runs a manifest push's gates before any of it is stored
+// (HOOK-03): BEFORE_UPLOAD once, for the manifest file of the first folder
+// the client named, and BEFORE_CREATE for the manifest file of each
+// folder. A refusal is a 403 the registry answers DENIED; a
+// modifiedRepoPath cannot move a manifest and refuses it too [I].
+func (s *Service) gateManifest(ctx context.Context, items *item.Service, p Push) error {
+	if s.Gate == nil || len(p.Folders) == 0 {
+		return nil
+	}
+	file := func(folder string) item.Deploy {
+		return item.Deploy{
+			Target: item.Target{Repo: p.Repo, Path: p.Name + "/" + folder + "/" + p.Manifest.File()},
+			By:     p.By, Trusted: true,
+		}
+	}
+	if err := items.GateUpload(ctx, file(p.Folders[0])); err != nil {
+		return err //nolint:wrapcheck // the worker's refusal is the answer
+	}
+	for _, folder := range p.Folders {
+		if err := items.GateCreate(ctx, file(folder), int64(len(p.Body)), false); err != nil {
+			return err //nolint:wrapcheck // the worker's refusal is the answer
+		}
 	}
 	return nil
 }

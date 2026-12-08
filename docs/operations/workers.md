@@ -258,6 +258,35 @@ download goes ahead ([#2256](https://github.com/weaveplatform/artifactweave/issu
   it is checked. Package clients' routes ignore a rewrite and log it at WARN.
 - **Changes.** A save takes effect at once on its instance and within 10 s on the others.
 
+## Upload hooks
+
+Enabled `BEFORE_UPLOAD` (or its alias `BEFORE_UPLOAD_REQUEST`) and `BEFORE_CREATE`
+workers decide whether an item is stored
+([#2258](https://github.com/weaveplatform/artifactweave/issues/2258)):
+
+- **Answers.** `UPLOAD_STOP` (or `2`) from an upload worker, or `STOP` from a create
+  worker, refuses with 403 and the worker's message in the error format of the API
+  called (`DENIED` for Docker), and nothing is stored. `UPLOAD_WARN` or `WARN` stores the
+  item with the `X-JFrog-Worker-Warning` header. Several workers, failures and changes
+  behave as for downloads.
+- **When they run.** `BEFORE_UPLOAD` runs once per deploy, before the body is read: a
+  `PUT` deploy from the REST API, `jf rt u` or a package client, a checksum deploy, an
+  archive explode and a Docker manifest push. `BEFORE_CREATE` runs for each file or
+  folder about to be created, after its content is received: deploys, checksum deploys,
+  new folders, each entry of an explode, each item restored from the trash or from cold
+  storage, and Docker blobs and manifests. A refusal of one entry, or of one restored
+  item, stores none of them.
+- **Not hooked.** Cache fills of remote repositories, build-info documents, generated
+  package metadata, virtual registry imports, release bundle and federation writes, and
+  copies and moves (which have their own actions).
+- **Moving an upload.** A `BEFORE_UPLOAD` worker on the REST deploy route may return
+  `modifiedRepoPath` to store the file elsewhere. The new place must be a local or
+  federated repository on which the caller may deploy; otherwise the deploy is refused
+  with 403. Uploads that cannot move (package clients' two-step uploads, explodes and
+  Docker pushes) are refused when a worker moves them.
+- **Payloads.** The worker sees the request's headers without `Authorization`, cookies or
+  API keys, and the matrix parameters as `artifactProperties`.
+
 ## Authoring workers
 
 ### The worker function

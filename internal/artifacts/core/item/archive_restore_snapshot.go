@@ -19,6 +19,9 @@ type restoreSnapshot struct {
 	config  repo.Config
 	actor   string
 	records []model.ArchivedItem
+	// caller is the authorised restoring user, whom the unit's
+	// BEFORE_CREATE workers see (HOOK-03).
+	caller func(context.Context) context.Context
 }
 
 func (m archiveRestorer) snapshotRestore(
@@ -35,6 +38,9 @@ func (m archiveRestorer) snapshotRestore(
 			return fmt.Errorf("archive restore caller: %w", err)
 		}
 		snap.actor = principal.Name
+		if d, ok := accessapi.DeciderFrom(current); ok {
+			snap.caller = func(ctx context.Context) context.Context { return accessapi.WithCaller(ctx, principal, d) }
+		}
 		snap.records, err = m.restoreSourceFiles(current, unit)
 		if err != nil {
 			return err

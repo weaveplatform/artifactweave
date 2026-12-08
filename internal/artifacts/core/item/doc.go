@@ -115,7 +115,15 @@
 // # Status
 //
 // Implemented P3 to P9c. Moved here in P9d. P11 adds typed durable producers
-// (events.go); gate.go remains P17. P15 RB-04 adds PutBundle and
+// (events.go). P17 HOOK-03 (#2258) adds the write gates (gate.go): with
+// Service.Gate set, Deploy, Upload, DeployByChecksum and Explode ask
+// BEFORE_UPLOAD before any content is streamed, and DeployCommitted,
+// DeployByChecksum, MakeFolder (each folder it creates, parents first) and
+// Explode (each entry, in its validation pass) ask BEFORE_CREATE before the
+// metadata transaction. GateCreate and GateUpload serve callers that write
+// in their own transaction, which mark it WithCreatesGated; a gate asked
+// inside a transaction is ErrGateInTransaction. Server writes, bundle
+// writes, federated applies and cache fills ask nothing. P15 RB-04 adds PutBundle and
 // DeleteBundle (bundle.go), the writes behind artifacts/api.BundleItems;
 // RB-06 (#2089) adds DeleteBundleFolder for a source version's folder;
 // DIST-03 (#2095) adds HoldBundle and ReleaseBundle.
@@ -139,6 +147,10 @@
 //   - work_test.go: derived work and reindexes; fault_test.go,
 //     guard_test.go and the *_absent_test.go files: store failures, write
 //     guards and races.
+//   - gate_test.go: the write gates with a fake gate, each create method
+//     proceeding, refused and warned, modifiedRepoPath, the exemptions, no
+//     allocation for an unwanted write, the transaction guard and the
+//     payloads; archive_restore_test.go adds a refused restore unit.
 //   - snapshot_parity_test.go (package item_test): the item service's
 //     non-unique snapshot rule matches the Maven slice's.
 package item

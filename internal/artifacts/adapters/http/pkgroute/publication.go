@@ -3,6 +3,7 @@ package pkgroute
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -55,4 +56,19 @@ func (k *Kit) writeTarget(c repo.Config, path string) item.Target {
 		}
 	}
 	return target
+}
+
+// GateCreate runs BEFORE_CREATE (HOOK-03) for a file of size bytes about
+// to be stored at path in the request's repository, for a protocol that
+// stores it inside a transaction of its own, where no worker may run. It
+// must run before that transaction, whose context the protocol then
+// marks with item.WithCreatesGated. A refusal is answered as any item
+// error: 403 with the worker's message in the protocol's envelope.
+func (k *Kit) GateCreate(r *http.Request, path string, size int64) error {
+	c := RequestFrom(r).Repo
+	d := item.Deploy{Target: k.writeTarget(c, path)}
+	if err := k.o.Items().GateCreate(r.Context(), d, size, false); err != nil {
+		return k.o.ItemError(r.Context(), "deploy", err)
+	}
+	return nil
 }

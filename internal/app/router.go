@@ -384,6 +384,8 @@ func newRegistry(cfg RouterConfig, kit *itemkit.Kit) *dockerhttp.Registry {
 		GateDownload: func(w http.ResponseWriter, r *http.Request, c repo.Config, p string) (*http.Request, error) {
 			return kit.GateDownload(w, r, itemkit.DownloadTarget{Repo: c, Path: p})
 		},
+		// A push asks the item gates (HOOK-03); their refusal is DENIED.
+		Gate:     cfg.Gate,
 		Tokens:   cfg.Access.Tokens,
 		Identity: cfg.Access.Identity,
 		CurrentAccess: func(ctx context.Context) (kernel.Principal, accessapi.Decider, error) {
@@ -931,6 +933,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	r.Use(artAPI.HelmPartialReindex)
 	r.Use(head.Route)
+	// Hands the write gates (HOOK-03) each write request's headers and
+	// answers their warnings; nothing without a gate.
+	r.Use(kit.GateWrites)
 	r.NotFound(notFound)
 	r.MethodNotAllowed(methodNotAllowed)
 

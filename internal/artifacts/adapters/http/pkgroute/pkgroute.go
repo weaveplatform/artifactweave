@@ -1160,8 +1160,13 @@ func (k *Kit) StoreOnce(
 	if err != nil {
 		return model.Item{}, k.o.ItemError(ctx, "deploy", err)
 	}
+	// The item is stored inside the transaction below, where no worker may
+	// run, so BEFORE_CREATE asks here, once the content is committed.
+	if err := svc.GateCreate(ctx, d, info.Size, false); err != nil {
+		return model.Item{}, k.o.ItemError(ctx, "deploy", err)
+	}
 	var published model.Item
-	err = k.Tx(ctx, func(ctx context.Context) error {
+	err = k.Tx(item.WithCreatesGated(ctx), func(ctx context.Context) error {
 		r := r.WithContext(ctx)
 		if !can(r, c, path, accessapi.ActionWrite) {
 			return refusal(r)

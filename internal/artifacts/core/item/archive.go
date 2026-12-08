@@ -14,6 +14,7 @@ import (
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -143,6 +144,12 @@ func (s *Service) Explode(ctx context.Context, d Explode) (model.Item, error) {
 	if err := s.EdgeGate(ctx, d.Repo, d.Cached); err != nil {
 		return model.Item{}, err
 	}
+	// BEFORE_UPLOAD asks once, for the archive's own path, before it is
+	// spooled. Its entries land beside that path, so a modifiedRepoPath
+	// cannot move them one by one and refuses the explode [I].
+	if err := s.beforeUpload(ctx, &d.Deploy, false); err != nil {
+		return model.Item{}, err
+	}
 	declared, err := ParseChecksums(d.Declared)
 	if err != nil {
 		return model.Item{}, err
@@ -229,7 +236,8 @@ func (s *Service) Explode(ctx context.Context, d Explode) (model.Item, error) {
 			}
 			target := d.Target
 			target.Path = p
-			if _, err = s.MakeFolder(ctx, target, nil, d.By); err != nil {
+			// The validation pass asked BEFORE_CREATE about every folder.
+			if _, err = s.makeFolder(ctx, target, nil, d.By, false); err != nil {
 				break
 			}
 		}
@@ -255,7 +263,9 @@ func (s *Service) Explode(ctx context.Context, d Explode) (model.Item, error) {
 
 // validateEntries checks every entry before anything is stored, and returns
 // the folders the archive lists (with no file inside, they would otherwise
-// not appear).
+// not appear). BEFORE_CREATE asks about each file entry, and each listed
+// folder not there yet, here, so a refusal of any entry refuses the whole
+// explode with nothing written [I].
 func (s *Service) validateEntries(
 	ctx context.Context,
 	f *os.File,
@@ -277,9 +287,17 @@ func (s *Service) validateEntries(
 			return err //nolint:wrapcheck // archive's own ErrUnusable
 		}
 		target := join(dir, rel)
+		entry := d.Deploy
+		entry.Path = target
 		if e.Dir {
 			folders = append(folders, target)
-			return nil
+			if !s.wants(ctx, artapi.ActionBeforeCreate, d.Repo, d.Cached, target) {
+				return nil
+			}
+			if _, err := s.Store.Items().Get(ctx, d.Repo.Key, false, target); !errors.Is(err, kernel.ErrNotFound) {
+				return err //nolint:wrapcheck // nil, or the store names itself
+			}
+			return s.beforeCreate(ctx, entry, 0, true)
 		}
 		if !e.Regular {
 			return nil
@@ -297,7 +315,9 @@ func (s *Service) validateEntries(
 		case err != nil && !errors.Is(err, kernel.ErrNotFound):
 			return fmt.Errorf("item: get %s: %w", target, err)
 		}
-		return nil
+		// The header's size is the uploader's claim; the worker sees it as
+		// a deploy's Content-Length.
+		return s.beforeCreate(ctx, entry, e.Size, false)
 	})
 	return folders, err //nolint:wrapcheck // archive's ErrUnusable or failed read, or ours from the walk
 }

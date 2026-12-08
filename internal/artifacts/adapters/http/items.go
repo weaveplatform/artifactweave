@@ -164,6 +164,7 @@ func (s ArtifactoryAPI) deployEscapedItem(
 		})
 	case byChecksum:
 		d := s.fileDeploy(r, t, req, p, acc)
+		d.Retarget = retarget(st, acc, s.PublicationCheck)
 		d.Reusable = s.reusable(st, r.Header.Get("X-Checksum-Deploy-Token"))
 		d.OverwriteIdentical = s.MayBeIdentical(true)
 		it, err = svc.DeployByChecksum(ctx, d)
@@ -176,6 +177,7 @@ func (s ArtifactoryAPI) deployEscapedItem(
 			return
 		}
 		d := s.fileDeploy(r, t, req, p, acc)
+		d.Retarget = retarget(st, acc, s.PublicationCheck)
 		d.OverwriteIdentical = s.MayBeIdentical(false)
 		it, err = svc.Deploy(ctx, d)
 	}
@@ -246,6 +248,31 @@ func (s ArtifactoryAPI) fileDeploy(
 	d := s.deployRequest(r, t, req, p)
 	d.CanOverwritePath = func(full string) bool { return acc.File(t.Repo, full, api.ActionDelete) }
 	return d
+}
+
+// retarget is a deploy's item.Deploy.Retarget: a BEFORE_UPLOAD worker's
+// modifiedRepoPath (HOOK-03) moves the deploy only to a local or
+// federated repository that exists and on whose path the caller holds
+// Write, as at the path it sent, so a worker never widens what the caller
+// may write (baseline rule 12) [I]. Replacing a file there needs Delete,
+// which the publication check of the new repository asks inside the
+// write's transaction. A virtual repository's default deployment
+// repository is not followed: the worker names where the file goes.
+func retarget(
+	st Store, acc itemkit.Access, check func(repo.Config) func(context.Context, string, bool, api.Actions) error,
+) func(context.Context, item.Deploy, string, string) (item.Deploy, error) {
+	return func(ctx context.Context, d item.Deploy, key, p string) (item.Deploy, error) {
+		c, err := st.Repos().Get(ctx, key)
+		if err != nil {
+			return d, fmt.Errorf("modifiedRepoPath repository %s: %w", key, err)
+		}
+		if c.Class != repo.Local && c.Class != repo.Federated || !acc.Item(c, p, false, api.ActionWrite) {
+			return d, fmt.Errorf("modifiedRepoPath %s/%s: %w", key, p, kernel.ErrForbidden)
+		}
+		d.Target = item.Target{Repo: c, Path: p, CheckCurrent: check(c)}
+		d.CanOverwritePath = func(full string) bool { return acc.File(c, full, api.ActionDelete) }
+		return d, nil
+	}
 }
 
 // reusable decides whether a checksum deploy may store content the server

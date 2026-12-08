@@ -236,7 +236,13 @@ func (s *Service) WriteState(
 		return State{}, fmt.Errorf("terraformstate: store the state of %s: %w", name, err)
 	}
 	ms := w.Ms
-	err = s.store().Tx(ctx, func(ctx context.Context) error {
+	// The state is recorded inside the transaction below, where no worker
+	// may run, so BEFORE_CREATE asks here (HOOK-03). Retiring the previous
+	// state is the server's move, which no item gate covers.
+	if err := s.Items.GateCreate(ctx, item.Deploy{Target: target(c, tfbe.LatestPath(name)), By: w.By}, info.Size, false); err != nil {
+		return State{}, err //nolint:wrapcheck // the worker's refusal is the answer
+	}
+	err = s.store().Tx(item.WithCreatesGated(ctx), func(ctx context.Context) error {
 		if w.CheckCurrent != nil {
 			if err := w.CheckCurrent(ctx); err != nil {
 				return err

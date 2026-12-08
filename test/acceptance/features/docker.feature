@@ -210,6 +210,39 @@ Feature: Docker and OCI registry
     When I GET "/v2/" with the kept token "crane"
     Then the response status is 200
 
+  # A BEFORE_CREATE worker bound to the repository refuses the manifest of
+  # a push before it is stored (#2258): crane reports the registry's 403
+  # DENIED with the worker's message, and the tag does not exist. A push it
+  # lets through is stored.
+  @workers
+  Scenario: A BEFORE_CREATE worker refuses a crane push
+    Given crane is available
+    And a layer "pushed.tar.gz" holding "hello.txt" with content "pushed image"
+    When I PUT "/artifactory/api/repositories/docker-local" as admin with body:
+      """
+      {"rclass":"local","packageType":"docker"}
+      """
+    Then the response status is 200
+    When I POST "/worker/api/v1/workers" as admin with body:
+      """
+      {"key": "noprod", "action": "BEFORE_CREATE", "enabled": true,
+       "filterCriteria": {"artifactFilterCriteria": {"repoKeys": ["docker-local"]}},
+       "sourceCode": "export default async (context, data) => data.itemInfo.repoPath.path.includes('/prod/') ? { status: 'STOP', message: 'no prod pushes' } : { status: 'PROCEED' };"}
+      """
+    Then the response status is 201
+    When I run crane "auth login {host} -u admin -p {password}"
+    Then the command succeeds
+    When I run crane "append -f pushed.tar.gz -t {host}/docker-local/team/app:prod"
+    Then the command fails
+    And the output contains "no prod pushes"
+    And the server answered 403 to PUT "/v2/docker-local/team/app/manifests/prod" since the last command
+    When I GET "/v2/docker-local/team/app/manifests/prod" as admin
+    Then the response status is 404
+    When I run crane "append -f pushed.tar.gz -t {host}/docker-local/team/app:test"
+    Then the command succeeds
+    When I GET "/artifactory/api/storage/docker-local/team/app/test/manifest.json" as admin
+    Then the response status is 200
+
   Scenario: A multi-architecture image and its signature
     When I PUT "/artifactory/api/repositories/docker-local" as admin with body:
       """

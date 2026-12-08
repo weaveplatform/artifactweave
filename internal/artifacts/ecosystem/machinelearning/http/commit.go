@@ -17,6 +17,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	ml "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/machinelearning"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -119,7 +120,20 @@ func (h handler) commit(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	err = h.k.Tx(r.Context(), func(ctx context.Context) error {
+	// The version's files and manifest are stored in one transaction, where
+	// no worker may run, so BEFORE_CREATE asks about each here (HOOK-03).
+	// A file's size is the staged copy's, which only the transaction reads.
+	for _, file := range m.Files() {
+		if err := h.k.GateCreate(r, id.Prefix()+"/"+file.Path, -1); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+	}
+	if err := h.k.GateCreate(r, id.Manifest(), info.Size); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	err = h.k.Tx(item.WithCreatesGated(r.Context()), func(ctx context.Context) error {
 		return h.publish(r.WithContext(ml.Publication(ctx)), id, tx, m, props, info)
 	})
 	if err != nil {

@@ -224,6 +224,7 @@
       "webserver_test.go",
       "workers_after_create_test.go",
       "workers_before_download_test.go",
+      "workers_before_upload_test.go",
       "workers_context_test.go",
       "workers_engine_test.go",
       "workers_execution_test.go",
@@ -272,7 +273,8 @@
       "virtual_listing_fence_test.go",
       "virtual_listing_test.go",
       "virtual_read_test.go",
-      "virtual_selection_test.go"
+      "virtual_selection_test.go",
+      "write_gate_test.go"
     ],
     "internal/artifacts/adapters/http/pkgroute": [
       "conditional_test.go",
@@ -301,7 +303,8 @@
       "source_test.go",
       "storeonce_test.go",
       "upstream_matrix_test.go",
-      "virtual_test.go"
+      "virtual_test.go",
+      "write_gate_test.go"
     ],
     "internal/configuration/adapters/http": [
       "descriptor_test.go",

@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+	artifactevents "github.com/weaveplatform/artifactweave/internal/artifacts/core/events"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	format "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/huggingface"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/huggingface/xet"
@@ -257,7 +258,10 @@ func (h handler) xetUploadShard(w http.ResponseWriter, r *http.Request) {
 	// Publish all file mappings together only after every reconstruction has
 	// passed its Xet root, per-segment verification and SHA256 checks.
 	err = h.k.DB().
-		Tx(target.Context(), func(ctx context.Context) error { //nolint:contextcheck // target inherits r.Context and restored authority.
+		// The mappings and reconstructed files are the server's, derived from
+		// xorbs the client stored (each gated as it arrived), so no item gate
+		// covers them (HOOK-03); they are written inside this transaction.
+		Tx(artifactevents.WithServerWrite(target.Context()), func(ctx context.Context) error { //nolint:contextcheck // target inherits r.Context and restored authority.
 			target := target.WithContext(format.XetWrite(ctx))
 			for i, record := range records {
 				raw, _ := json.Marshal(record)

@@ -18813,6 +18813,7 @@
       "acc.File",
       "accessapi.WithCaller",
       "apierror.New",
+      "artifactevents.WithServerWrite",
       "bytes.NewReader",
       "checks.validate",
       "debian.WithSnapshotWrite",

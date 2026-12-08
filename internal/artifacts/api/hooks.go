@@ -211,12 +211,15 @@ type GateHeader struct {
 }
 
 // GateHeaders returns h for a worker payload, without the credentials a
-// worker must never see: Authorization, Cookie and Proxy-Authorization.
+// worker must never see: Authorization, Cookie, Proxy-Authorization and the
+// API key headers authentication reads (X-JFrog-Art-Api, X-Api-Key and
+// NuGet's X-NuGet-ApiKey), each of which carries a token as it is.
 func GateHeaders(h http.Header) map[string]GateHeader {
 	out := make(map[string]GateHeader, len(h))
 	for name, values := range h {
 		switch http.CanonicalHeaderKey(name) {
-		case "Authorization", "Cookie", "Proxy-Authorization":
+		case "Authorization", "Cookie", "Proxy-Authorization",
+			"X-Jfrog-Art-Api", "X-Api-Key", "X-Nuget-Apikey":
 			continue
 		}
 		out[name] = GateHeader{Value: slices.Clone(values)}

@@ -84,7 +84,7 @@
   "test/acceptance/features/conda.feature": "0da6f06dedb8c3a72905f6ba059d5cdd32abeee397fe7bc0d5197f218cab93ef",
   "test/acceptance/features/cran.feature": "b039a5408406fc336108ffbfc7d59c269adc16e220dea0fdf2ce004d7d6dbf49",
   "test/acceptance/features/debian.feature": "7457151bb6f9036cb670e148ee49a983ec0b466927aac42bf7048b17a0d95742",
-  "test/acceptance/features/docker.feature": "841a88f096b370198c0379c60fd5ca77c03279b08872accb81c936708f44f7b2",
+  "test/acceptance/features/docker.feature": "0fda1055d557079e728b254cf29e87723bf3996b4a623a057370c7d10e5f096f",
   "test/acceptance/features/gems.feature": "157a8b676e211236b6ff747c0fec060063154eedcc5d5798f8a46ee3fdfb60f0",
   "test/acceptance/features/gitlfs.feature": "6d5c6e5d81e4dde530c4b1b98316c3b4dad2b3865ffed8ed6d6bc381b9707770",
   "test/acceptance/features/go.feature": "2280f9287c42b83458c837bda59181c67cf9f9cc33f90a7d39e0559373c50912",
