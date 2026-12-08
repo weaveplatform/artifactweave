@@ -168,6 +168,10 @@
 // BEFORE_REPO_UPDATE and BEFORE_REPO_DELETE and RepositoryPayload
 // (hooks_repository.go), and the repository.created, .updated and .deleted
 // topics with RepositoryEvent (events.go).
+// The build-info gate, implemented P17 (HOOK-07, #2262):
+// BEFORE_BUILD_INFO_SAVE, BuildInfoPayload and JFrog's DetailedBuildRun
+// derived from a document (hooks_build.go), and BuildDocuments, which the
+// AFTER_BUILD_INFO_SAVE input reads.
 // The download after-actions, implemented P17 (HOOK-09, #2264): AfterHook,
 // AfterRequest and AfterDownloadPayload (hooks.go), the contract the
 // download routes hand AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR to, since a
@@ -185,4 +189,6 @@
 //   - TestUnitGateWarningCarrier, TestUnitGateRefusalIsForbidden and
 //     TestUnitGatePayloadParts: the warning header, a refusal as
 //     kernel.ErrForbidden, and the payload parts the gate sends.
+//   - TestUnitDetailedBuildRun and TestUnitBuildTextHelpers: a document's
+//     DetailedBuildRun, every member and loose JSON types.
 package api

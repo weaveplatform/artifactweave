@@ -158,7 +158,10 @@ func (s ArtifactoryAPI) GetAllBuilds(
 // 204, and reads the header for --detailed-summary (jfrog-client-go
 // PublishBuildInfo). The handler reads the raw body the router's request
 // details kept rather than the decoded one, which would drop the fields the
-// spec does not list.
+// spec does not list. BEFORE_BUILD_INFO_SAVE workers run before anything is
+// stored (HOOK-07): a STOP answers 403 with the worker's message, and a WARN
+// publishes with X-JFrog-Worker-Warning, which the router's GateWrites
+// writes.
 func (s ArtifactoryAPI) UploadBuild(
 	ctx context.Context,
 	req artgen.UploadBuildRequestObject,
@@ -173,6 +176,12 @@ func (s ArtifactoryAPI) UploadBuild(
 	}
 	pub, err := svc.Publish(ctx, project, httpkit.RawBody(ctx), p.Name, a)
 	if err != nil {
+		// A BEFORE_BUILD_INFO_SAVE refusal is 403 with the worker's
+		// message, not the denial buildError answers a missing permission
+		// with (HOOK-07).
+		if _, refused := gateRefusal(err); refused {
+			return nil, itemkit.GateRefusalError(err) //nolint:wrapcheck // the answer
+		}
 		return nil, s.buildError(ctx, p, project, "", err)
 	}
 	if pub.Retention != nil {

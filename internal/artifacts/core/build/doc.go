@@ -27,6 +27,8 @@
 //   - Build-info documents as the JFrog CLI and the build tools send them
 //     (Parse), and the access check the caller passes for what a run may
 //     reach (Access).
+//   - The registered before-action gate (Gate, artifacts/api.Gate), which
+//     Publish asks BEFORE_BUILD_INFO_SAVE (gate.go).
 //
 // # Outputs
 //
@@ -86,6 +88,14 @@
 // moved the receipt work to the replay keyed operations share
 // (platform/idempotency), leaving the append's effect and reload here.
 // IDEM-02 (#1410) added the keyed delete and promotion, with their reports.
+// HOOK-07 (#2262) added BEFORE_BUILD_INFO_SAVE: Publish asks the gate once
+// the document is parsed and the caller authorised, before its transaction,
+// with JFrog's DetailedBuildRun of the document (artifacts/api
+// BuildInfoPayload). A STOP stores nothing, a WARN publishes with the
+// warning header. Only a publish is a save: Append, rename, promotion,
+// deletion and retention ask nothing [I]. The document item's write stays a
+// server write (WithServerWrite), so it asks no BEFORE_UPLOAD or
+// BEFORE_CREATE.
 //
 // # Testing
 //
@@ -100,4 +110,8 @@
 //   - format_test.go and sidecar_test.go: the document item through the
 //     format hooks, and its checksum sidecars.
 //   - fault_test.go: every store failure surfaces and changes nothing.
+//   - gate_test.go: BEFORE_BUILD_INFO_SAVE with a fake gate: after
+//     authorization and validation, a STOP stores nothing for a new or a
+//     replaced run, WARN, no payload when no worker wants it, the payload,
+//     the server-write marker, and no gate inside a transaction.
 package build

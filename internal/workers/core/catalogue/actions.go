@@ -86,34 +86,53 @@ var sharedTypes = map[string]declaration{
 		{name: "created", ts: "number", doc: "Creation time, in epoch milliseconds.", sample: sampleMillis},
 		{name: "lastModified", ts: "number", doc: "Last modification, in epoch milliseconds.", sample: sampleMillis},
 	}},
-	"BuildInfo": {name: "BuildInfo", doc: "The build-info document.", fields: []field{
+	// The build-info types follow the members of JFrog's DetailedBuildRun
+	// (its 7.x samples and the captured AFTER_BUILD_INFO_SAVE types): every
+	// member a string but durationMillis, derived from the published
+	// document as artifacts/api.NewDetailedBuildRun says (HOOK-07).
+	"DetailedBuildRun": {name: "DetailedBuildRun", doc: "The published build run.", fields: []field{
 		{name: "name", ts: "string", doc: "Build name.", sample: "app-build"},
 		{name: "number", ts: "string", doc: "Build number.", sample: "42"},
 		{name: "started", ts: "string", doc: "Start time, as the build-info records it.", sample: "2026-01-01T00:00:00.000+0000"},
-		{name: "agent", ts: "string", doc: "The client that published it.", sample: "jfrog-cli-go"},
+		{name: "buildAgent", ts: "string", doc: "The build tool, as name/version.", sample: "Gradle/8.10"},
+		{name: "agent", ts: "string", doc: "The client that published it, as name/version.", sample: "jfrog-cli-go/2.131.0"},
 		{name: "durationMillis", ts: "number", doc: "How long the build ran.", sample: 61000},
 		{name: "principal", ts: "string", doc: "Who ran the build.", sample: "ci"},
-		{name: "url", ts: "string", doc: "The CI job's URL.", sample: "https://ci.example.com/job/app/42"},
-		{name: "buildRepo", ts: "string", doc: "The build-info repository.", sample: "artifactory-build-info"},
-		{name: "modules", ts: "BuildModule[]", doc: "What the build produced and used."},
+		{name: "artifactoryPrincipal", ts: "string", doc: "The user that published it.", sample: "deployer"},
+		{name: "url", ts: "string", doc: "The CI job's URL, empty when the document has none.", sample: "https://ci.example.com/job/app/42"},
+		{name: "parentName", ts: "string", doc: "The build that triggered this one, if any.", sample: ""},
+		{name: "parentNumber", ts: "string", doc: "That build's number, if any.", sample: ""},
+		{name: "buildRepo", ts: "string", doc: "The build-info repository that stores the run.", sample: "artifactory-build-info"},
+		{name: "modules", ts: "Module[]", doc: "What the build produced and used."},
+		{name: "releaseStatus", ts: "string", doc: "The latest promotion's status, empty before any.", sample: ""},
+		{name: "promotionStatuses", ts: "PromotionStatus[]", doc: "The promotions the document records.", sample: []any{}},
 	}},
-	"BuildModule": {name: "BuildModule", doc: "One module of a build.", fields: []field{
+	"Module": {name: "Module", doc: "One module of a build.", fields: []field{
 		{name: "id", ts: "string", doc: "Module id.", sample: "org.example:app:1.0"},
-		{name: "artifacts", ts: "BuildArtifact[]", doc: "Files the module produced."},
-		{name: "dependencies", ts: "BuildDependency[]", doc: "Files the module used."},
+		{name: "artifacts", ts: "Artifact[]", doc: "Files the module produced."},
+		{name: "dependencies", ts: "Dependency[]", doc: "Files the module used."},
 	}},
-	"BuildArtifact": {name: "BuildArtifact", doc: "A file a module produced.", fields: []field{
+	"Artifact": {name: "Artifact", doc: "A file a module produced.", fields: []field{
 		{name: "name", ts: "string", doc: "File name.", sample: "app-1.0.jar"},
 		{name: "type", ts: "string", doc: "File type.", sample: "jar"},
 		{name: "sha1", ts: "string", doc: "SHA-1, lower-case hex.", sample: "0beec7b5ea3f0fdbc95d0dd47f3c5bc275da8a33"},
 		{name: "sha256", ts: "string", doc: "SHA-256, lower-case hex.", sample: "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"},
 		{name: "md5", ts: "string", doc: "MD5, lower-case hex.", sample: "acbd18db4cc2f85cedef654fccc4a4d8"},
-		{name: "remotePath", ts: "string", doc: "Where it was deployed.", sample: samplePath},
+		{name: "remotePath", ts: "string", doc: "Where it was deployed: repository/path.", sample: sampleRepo + "/" + samplePath},
+		{name: "properties", ts: "string", doc: "Its properties as JSON text, empty for none.", sample: ""},
 	}},
-	"BuildDependency": {name: "BuildDependency", doc: "A file a module used.", fields: []field{
+	"Dependency": {name: "Dependency", doc: "A file a module used.", fields: []field{
 		{name: "id", ts: "string", doc: "Dependency id.", sample: "org.example:lib:2.3"},
-		{name: "scopes", ts: "string[]", doc: "Where the dependency is used.", sample: []any{"compile"}},
-		{name: "requestedBy", ts: "string[][]", doc: "The chains of dependencies that pulled it in.", sample: []any{[]any{"org.example:app:1.0"}}},
+		{name: "scopes", ts: "string", doc: "Where the dependency is used, joined by commas.", sample: "compile"},
+		{name: "requestedBy", ts: "string", doc: "The chains that pulled it in, as JSON text.", sample: "[[\"org.example:app:1.0\"]]"},
+	}},
+	"PromotionStatus": {name: "PromotionStatus", doc: "One promotion of the run.", fields: []field{
+		{name: "status", ts: "string", doc: "The status it set.", sample: "staged"},
+		{name: "comment", ts: "string", doc: "The promoter's comment.", sample: ""},
+		{name: "repository", ts: "string", doc: "Where it promoted to.", sample: sampleRepo},
+		{name: "timestamp", ts: "string", doc: "When, as the build-info records it.", sample: "2026-01-02T00:00:00.000+0000"},
+		{name: "user", ts: "string", doc: "Who promoted.", sample: "releaser"},
+		{name: "ciUser", ts: "string", doc: "The CI user, if any.", sample: ""},
 	}},
 	"RepoEventContext": {name: "RepoEventContext", doc: "Who changes the repository.", fields: []field{
 		{name: "actor", ts: "string", doc: "Who acts: the user name.", sample: "repo-admin"},
@@ -195,7 +214,7 @@ var (
 	uploadMetadata   = field{name: "metadata", ts: "UploadMetadata", doc: "The item being written."}
 	downloadMetadata = field{name: "metadata", ts: "DownloadMetadata", doc: "The item being read."}
 	deleteMetadata   = field{name: "metadata", ts: "DeleteMetadata", doc: "The item being deleted."}
-	build            = field{name: "build", ts: "BuildInfo", doc: "The build-info document."}
+	build            = field{name: "build", ts: "DetailedBuildRun", doc: "The published build run."}
 	repoContext      = field{name: "context", ts: "RepoEventContext", doc: "Who changes the repository."}
 	repoMetadata     = field{name: "metadata", ts: "RepoMetadata", doc: "The repository being changed."}
 	repoUserContext  = field{name: "userContext", ts: "RepoUserContext", doc: "Who made the request."}
@@ -432,7 +451,7 @@ var table = []entry{
 	{
 		name: "BEFORE_BUILD_INFO_SAVE", app: Artifactory,
 		description: "Runs before a build-info document is saved, and may refuse it.",
-		fields:      fields(build, userContext),
+		fields:      fields(build),
 	},
 	{
 		name: "BEFORE_COPY", app: Artifactory, description: "Runs before an item is copied, and may refuse the copy.",

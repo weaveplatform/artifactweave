@@ -256,6 +256,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		Projects: accessAPI.Projects, Limits: limits, Sandbox: pool, Log: workersLog,
 		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL, Now: d.scheduleClock,
 		Work: d.work, Repositories: artifactsAPI.Repositories, Properties: artifactsAPI.PropertyReader,
+		Builds: artifactsAPI.BuildDocuments,
 	})
 	if err != nil {
 		return modules{}, fmt.Errorf("workers: %w", err)

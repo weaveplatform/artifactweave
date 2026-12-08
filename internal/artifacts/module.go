@@ -61,6 +61,8 @@ type Store interface {
 	InTx(context.Context) bool
 	ArchivedItems() port.ArchivedItemStore
 	ColdBlobs() port.BlobIndex
+	// Builds holds the build runs BuildDocuments reads (HOOK-07).
+	Builds() port.BuildStore
 	// Schedules holds the garbage collector's Quartz schedule (gc.Policies).
 	Schedules() schedule.Store
 }
@@ -248,6 +250,7 @@ func New(d Deps) (*Module, error) {
 	m.api.BundleItems = bundleItems{store: d.Store, items: m.items}
 	m.api.BundleQueries = newBundleQueries(d.Store, d.Access.Authorizer, d.Settings)
 	m.api.PropertyReader = propertyReader{store: d.Store}
+	m.api.BuildDocuments = buildDocuments{store: d.Store}
 	m.api.PullSource = pull.Public{Source: pull.Source{
 		Content: m.items, InTx: m.store.InTx, Open: m.currentPullSource, Peer: m.openPullPeer, Read: m.readPullContent,
 	}}

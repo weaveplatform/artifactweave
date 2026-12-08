@@ -37,6 +37,9 @@ type topic struct {
 	// the same transaction: its workers are then matched by repository key
 	// alone, with no class for an any* switch to match [I].
 	outlivesRepository bool
+	// unscoped is set for an event that concerns no item, a build run's:
+	// its action takes no filter, so no repository class is read.
+	unscoped bool
 	// request builds the worker's input from the queued item, at run time,
 	// outside any transaction.
 	request func(ctx context.Context, s *Service, it Item) (json.RawMessage, error)
@@ -53,7 +56,10 @@ type topic struct {
 // AFTER_PROPERTY_DELETE (HOOK-05). A repository's create, update or delete
 // triggers AFTER_REPO_CREATE, AFTER_REPO_UPDATE or AFTER_REPO_DELETE once
 // (HOOK-06); a removed repository's files still trigger AFTER_DELETE each.
+// A committed build publish triggers AFTER_BUILD_INFO_SAVE once (HOOK-07);
+// its document item's artifact.deployed still triggers AFTER_CREATE.
 var topics = map[string]topic{
+	artapi.BuildUploaded:    {action: afterBuildInfoSave, subject: savedBuild, request: afterBuildRequest, unscoped: true},
 	artapi.ArtifactDeployed: {action: afterCreate, subject: createdFile, request: afterCreateRequest},
 	artapi.ArtifactCached:   {action: afterCreate, subject: createdFile, request: afterCreateRequest},
 	artapi.ArtifactCopied:   {action: afterCopy, subject: transferredItem, request: afterTransferRequest},

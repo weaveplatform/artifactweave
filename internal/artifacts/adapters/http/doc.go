@@ -146,6 +146,10 @@
 // create, update or delete, single or batched, and answers a refusal 403
 // with the worker's message (repository_gate.go); internal/app's
 // TestAccWorkersRepositoryOverStores runs them through the router.
+// P17 HOOK-07 (#2262) gives the build service the gate, so a publish asks
+// BEFORE_BUILD_INFO_SAVE, and UploadBuild answers a refusal 403 with the
+// worker's message (builds.go); internal/app's
+// TestAccWorkersBuildInfoOverStores runs it through the router.
 //
 // # Testing
 //

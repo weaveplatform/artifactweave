@@ -478,6 +478,46 @@ read when the worker runs, and is absent once the repository is gone **[I]**;
 `statusCode` 200 and `partial` false **[I]**. These are distinct from `AFTER_DELETE`,
 which still runs once per file a repository's removal deletes, matched by repository key.
 
+**Build-info gates.** Since HOOK-07 ([#2262](https://github.com/weaveplatform/artifactweave/issues/2262))
+the build service (`internal/artifacts/core/build`, `gate.go`) asks the same gate, with the
+same combination, failure and warning rules, before a build-info document is published
+(`PUT /api/build`, `jf rt bp`). `BEFORE_BUILD_INFO_SAVE` runs once the document is parsed,
+its duplicate entries and `buildRetention` checked and the caller authorised, so an invalid
+or unauthorised publish keeps its 400 or 403 and reaches no worker, and before the
+publish's transaction. A `STOP` (or `2`) refuses with 403 and the worker's message in the
+Artifactory errors list, and no run, document item or retention is stored, so a run with
+the same identity that was published before stays as it was; an empty message reads
+`Saving build '<name>' number '<number>' was refused by worker '<key>'` **[I]**. A `WARN`
+publishes and sets the warning header. JFrog enforces this `STOP` only with an Advanced
+Security or Curation entitlement and otherwise logs it; artifactweave always enforces it
+(DV-215). Only a publish is a save **[I]**: an append (a server-side rewrite of the
+document), a rename, a promotion, a deletion and a retention discard run neither
+build-info action. The document item's write is a server write, so it asks no
+`BEFORE_UPLOAD` or `BEFORE_CREATE`, and it still runs `AFTER_CREATE` as After-actions
+describe. Following JFrog's 7.x samples
+([workers code samples](https://docs.jfrog.com/administration/docs/workers-code-samples.md))
+and its catalogue's `AfterBuildInfoSaveRequest`, both actions' payload is `{build}`, a
+`DetailedBuildRun`, and carries no `userContext`. It is derived from the document
+(`artifacts/api.NewDetailedBuildRun`), not the document itself, so members JFrog's type
+lacks (`vcs`, `issues`, environment properties) are not sent: `buildAgent` and `agent`
+read `name/version`, an artifact's `remotePath` is its `originalDeploymentRepo` and `path`
+joined by `/`, an artifact's `properties` and a dependency's `requestedBy` are JSON text,
+`scopes` are joined by `,`, `promotionStatuses` are the document's `statuses` with
+`releaseStatus` the last one's status, and `buildRepo` is the build-info repository; every
+member is sent, empty when the document lacks it **[I]**. A payload over
+`workers.payload_limit` fails its execution with `WORKER_PAYLOAD_TOO_LARGE`, recorded as
+any failure, and the publish proceeds as for any failed worker **[I]**: a large build is
+published without being checked. Both actions run for every published build:
+`AFTER_BUILD_INFO_SAVE` refuses a filter at save, and `BEFORE_BUILD_INFO_SAVE` accepts the
+optional repository filter every artifactory action offers and ignores it **[I]**.
+`AFTER_BUILD_INFO_SAVE` joins the `workers.after-actions` consumer from `build.uploaded`,
+which only a publish stages, in its transaction, so it runs once per committed publish and
+never for one that rolled back. The run reads the stored document by the identity the
+event records (project, name, number and started) through `artifacts/api.BuildDocuments`
+when it runs, rather than carrying it in the outbox, so a run deleted or renamed before
+then sends no `build` and is recorded as any other **[I]**; a failure to read it is
+retried.
+
 **Download after-actions.** Since HOOK-09 ([#2264](https://github.com/weaveplatform/artifactweave/issues/2264))
 the artifacts module hands each download's outcome to an after-action hook, the
 `AfterHook` contract in `internal/artifacts/api` (`hooks.go`), which the workers module
@@ -518,7 +558,8 @@ The workers module is the event bus's first production consumer: `workers.after-
 subscribes to `artifact.deployed` and `artifact.cached`, since HOOK-04 to
 `artifact.copied`, `artifact.moved` and `artifact.deleted`, since HOOK-05 to
 `property.added` and `property.deleted`, since HOOK-06 to `repository.created`,
-`repository.updated` and `repository.deleted`, and the later after-action topics join the
+`repository.updated` and `repository.deleted`, since HOOK-07 to `build.uploaded`, and the
+later after-action topics join the
 same consumer. Inside the event's transaction its handler only reads (the
 repository's class through `artifacts/api`, the enabled workers of the action, an alias
 such as `AFTER_SAVE` included) and queues one self-contained `workers.run-after` work item

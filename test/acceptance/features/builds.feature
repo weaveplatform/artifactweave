@@ -297,3 +297,56 @@ Feature: Build-info
       {"count": 0}
       """
     Then the response status is 400
+
+  # Build-info workers (#2262): a BEFORE_BUILD_INFO_SAVE worker refuses what
+  # jf rt bp publishes without a CI url, 403 with its message and nothing
+  # stored, and accepts it with --build-url; an AFTER_BUILD_INFO_SAVE worker
+  # then tags the build's artifact through platformHttp, from the remotePath
+  # of the stored run it is given.
+  @jf @workers
+  Scenario Outline: jf rt bp refused, then accepted, by build-info workers on <backend>
+    Given the registry is running on "<backend>"
+    And the JFrog CLI is available
+    When I PUT "/artifactory/api/repositories/generic-local" as admin with body:
+      """
+      {"rclass": "local", "packageType": "generic"}
+      """
+    Then the response status is 200
+    When I POST "/worker/api/v1/workers" as admin with body:
+      """
+      {"key":"needsurl","action":"BEFORE_BUILD_INFO_SAVE","enabled":true,"debug":false,
+       "sourceCode":"export default async (context, data) => data.build.url ? { status: 'PROCEED', message: '' } : { status: 'STOP', message: 'build ' + data.build.name + ' needs its CI url' };"}
+      """
+    Then the response status is 201
+    When I POST "/worker/api/v1/workers" as admin with body:
+      """
+      {"key":"tagbuild","action":"AFTER_BUILD_INFO_SAVE","enabled":true,"debug":false,
+       "sourceCode":"export default async (context, data) => { const a = data.build.modules[0].artifacts[0]; await context.clients.platformHttp.put('/artifactory/api/storage/' + a.remotePath + '?properties=worker.build=' + data.build.name + '-' + data.build.number); return { message: 'tagged ' + a.remotePath }; };"}
+      """
+    Then the response status is 201
+    And a file "app.bin" with content:
+      """
+      published by a gated build
+      """
+    When I run jf "rt u {dir}/app.bin generic-local/gated/ --flat --build-name=gated-app --build-number=1 --url {url} --user admin --password {password}"
+    Then the command succeeds
+    When I run jf "rt bp gated-app 1 --url {url} --user admin --password {password}"
+    Then the command fails
+    And the server answered 403 to PUT "/artifactory/api/build" since the last command
+    And the output contains "build gated-app needs its CI url"
+    When I GET "/artifactory/api/build/gated-app/1" as admin
+    Then the response status is 404
+    When I GET "/artifactory/api/storage/artifactory-build-info/gated-app" as admin
+    Then the response status is 404
+    When I run jf "rt bp gated-app 1 --build-url=https://ci.example/gated/1 --url {url} --user admin --password {password}"
+    Then the command succeeds
+    And the server answered no request with 500 since the last command
+    When I GET "/artifactory/api/build/gated-app/1" as admin
+    Then the response status is 200
+    And the JSON field "buildInfo.url" equals "https://ci.example/gated/1"
+    And within 30 seconds jf "rt s generic-local/gated/ --props worker.build=gated-app-1 --url {url} --user admin --password {password}" succeeds with output containing "generic-local/gated/app.bin"
+
+    Examples:
+      | backend  |
+      | sqlite   |
+      | postgres |
