@@ -45,7 +45,9 @@ type topic struct {
 //
 // A copy or move triggers AFTER_COPY or AFTER_MOVE for each landed item,
 // file or folder, and a delete AFTER_DELETE for each removed file (the
-// events HOOK-04 consumes).
+// events HOOK-04 consumes). Each committed key transition triggers
+// AFTER_PROPERTY_CREATE (a key added or its values changed) or
+// AFTER_PROPERTY_DELETE (HOOK-05).
 var topics = map[string]topic{
 	artapi.ArtifactDeployed: {action: afterCreate, subject: createdFile, request: afterCreateRequest},
 	artapi.ArtifactCached:   {action: afterCreate, subject: createdFile, request: afterCreateRequest},
@@ -54,6 +56,8 @@ var topics = map[string]topic{
 	artapi.ArtifactDeleted: {
 		action: afterDelete, subject: deletedFile, request: afterDeleteRequest, outlivesRepository: true,
 	},
+	artapi.PropertyAdded:   {action: afterPropertyCreate, subject: changedProperty, request: afterPropertyRequest},
+	artapi.PropertyDeleted: {action: afterPropertyDelete, subject: changedProperty, request: afterPropertyRequest},
 }
 
 // createdFile decodes an ArtifactEvent. A folder triggers no AFTER_CREATE

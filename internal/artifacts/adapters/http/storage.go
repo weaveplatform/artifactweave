@@ -1558,7 +1558,8 @@ func (s ArtifactoryAPI) patchMetadata(w http.ResponseWriter, r *http.Request) {
 
 // editProperties applies a property edit to an item and, when recursive (the
 // default) and it is a folder, to everything below it, in one transaction
-// with the format's Annotated hook for each. Only local repositories and
+// with the format's Annotated hook for each. The property workers are asked
+// about every item first, outside that transaction (gateEdit). Only local repositories and
 // remote caches hold editable properties. The repository root is edited too:
 // its record is made by the first edit that sets a key, and an edit that only
 // removes keys from a root without one has nothing to remove.
@@ -1612,6 +1613,14 @@ func (s ArtifactoryAPI) editProperties(
 	}
 	cached := v.isCached || v.repo.Class == repo.Remote
 	items := s.Items(v.st)
+	// A stats-only PATCH /api/metadata changes no property and runs no
+	// property worker.
+	if !edit.shouldSkipProperties {
+		if err := gateEdit(ctx, items, v, cached, recursive, edit); err != nil {
+			httpkit.WriteErr(w, r, s.ItemError(ctx, "edit properties", err))
+			return
+		}
+	}
 	err = s.Tx(ctx, func(ctx context.Context) error {
 		p, acc, err := s.ItemCaller(ctx, v.st)
 		if err != nil {

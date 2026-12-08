@@ -135,7 +135,13 @@
 // (aql_releases.go), and binds an items query's criteria on them before
 // the find; #2142 binds a builds or build.promotions query's criteria on
 // the release rows its build paths' items reach the same way, before the
-// build search.
+// build search. P17 HOOK-05 (#2260) runs the property workers
+// (property_gate.go): the storage API's property edits and PATCH
+// /api/metadata ask BEFORE_PROPERTY_CREATE per key set and
+// BEFORE_PROPERTY_DELETE per key removed that an item holds, for the target
+// and, recursively, every item below it, and AQL properties.update asks
+// BEFORE_PROPERTY_CREATE per row's changed key, all before the edit's
+// transaction; one STOP refuses the request with 403 and changes nothing.
 //
 // # Testing
 //
@@ -152,6 +158,7 @@
 // transitive AQL peer rows and
 // bounds, the AQL timeouts and the AQL release domains behind a router of
 // the item routes alone, and
-// the upstream search disclosures. The route suites under
+// the upstream search disclosures, and the property gates of a property
+// edit and of AQL properties.update (property_gate_test.go). The route suites under
 // test/server/artifacts reach the rest through the router.
 package artifactshttp
