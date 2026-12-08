@@ -116,6 +116,9 @@ type world struct {
 	edge *cdntest.Edge
 	// smtp is the scenario's Mailpit server, nil unless a step starts it.
 	smtp *containertest.MailpitEndpoint
+	// outbound is the scenario's allow-listed host for workers' axios, nil
+	// unless a step starts it; its origin is {outbound}.
+	outbound *outboundServer
 	// closers release what steps started (containers, the edge), after
 	// the server has stopped.
 	closers []func()
@@ -182,7 +185,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 		for i := len(w.closers) - 1; i >= 0; i-- {
 			w.closers[i]()
 		}
-		w.closers, w.edge, w.env, w.smtp = nil, nil, nil, nil
+		w.closers, w.edge, w.env, w.smtp, w.outbound = nil, nil, nil, nil, nil
 		if aqlCapture != "" {
 			err = errors.Join(err, w.captureAQL(s.Name))
 		}

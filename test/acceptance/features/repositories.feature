@@ -301,9 +301,10 @@ Feature: Repositories API
   # rt repo-create asks for unless its key starts with team-, and a
   # BEFORE_REPO_DELETE worker keeps a repository jf rt repo-delete asks to
   # remove; each refusal is 403 and nothing changes.
-  @jf @workers
-  Scenario: jf rt repo-create and repo-delete refused by repository workers
+  @jf @workers @storage
+  Scenario Outline: jf rt repo-create and repo-delete refused by repository workers on <backend>
     Given the JFrog CLI is available
+    And the registry is running on "<backend>"
     When I POST "/worker/api/v1/workers" as admin with body:
       """
       {"key":"reponames","action":"BEFORE_REPO_CREATE","enabled":true,"debug":false,
@@ -340,3 +341,8 @@ Feature: Repositories API
     And the server answered 403 to DELETE "/artifactory/api/repositories/team-jf-kept" since the last command
     When I GET "/artifactory/api/repositories/team-jf-kept" as admin
     Then the response status is 200
+
+    Examples:
+      | backend  |
+      | sqlite   |
+      | postgres |
