@@ -327,7 +327,12 @@
 // for the protocols and the registry. HOOK-03 (#2258) added GateWrites
 // (write_gate.go), the router middleware that hands the item services' write
 // gates each write request's headers and answers their warnings, and the
-// item services Kit.Items builds carry the gate.
+// item services Kit.Items builds carry the gate. HOOK-09 (#2264) added the
+// download-outcome seam (download_outcome.go): TrackDownloads, the router
+// middleware that watches a download's answer while an AFTER_DOWNLOAD or
+// AFTER_DOWNLOAD_ERROR worker is enabled, GateDownload recording the file
+// it gates, and the item route recording a readable file's miss and a
+// checksum request.
 //
 // # Testing
 //
@@ -364,5 +369,10 @@
 // and the count, HEAD, the warning, a virtual repository's member, the
 // request gate's rewrite and the archive entry and remote stream sites;
 // download_sites_test.go keeps the inventory of handler sites that serve
-// content, each gated or generated (TestUnitDownloadSitesAreGated).
+// content, each gated or generated (TestUnitDownloadSitesAreGated), and
+// that the after-download seam is the gate's entry
+// (TestUnitAfterDownloadSeamIsTheGate). download_outcome_test.go tests the
+// seam over a router with a fake hook: each status's classification, an
+// interrupted stream, a redirect, a virtual repository, the refusals that
+// stage nothing, and no allocation without workers.
 package itemkit

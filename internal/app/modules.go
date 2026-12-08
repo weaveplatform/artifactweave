@@ -270,6 +270,9 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	// The gate is artifacts' contract and workers' implementation, so it is
 	// registered here, where both modules exist (decision 0044).
 	art.RegisterGate(wrk.Gates())
+	// And the after-download hook (HOOK-09): artifacts' contract, workers'
+	// implementation.
+	art.RegisterAfterHook(wrk.AfterHook())
 	// Likewise the token gate (HOOK-08): access's contract, workers'
 	// implementation.
 	acc.RegisterTokenGate(wrk.TokenGate())

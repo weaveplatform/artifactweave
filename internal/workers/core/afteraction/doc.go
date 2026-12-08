@@ -17,7 +17,9 @@
 //     (artifacts/api.ArtifactEvent), and property.added and
 //     property.deleted events (artifacts/api.PropertyEvent), delivered to
 //     the Consumer "workers.after-actions" inside the event's transaction.
-//   - Dispatch calls with an action, the artifact and a prepared payload.
+//   - Dispatch calls with an action, the artifact and a prepared payload,
+//     and Downloads.After calls from the download routes
+//     (artifacts/api.AfterHook).
 //   - The workers store, the repositories' classes (artifacts/api), the
 //     work queue, the engine, and the artifacts' properties
 //     (artifacts/api.PropertyReader) for AFTER_COPY, AFTER_MOVE and
@@ -80,17 +82,22 @@
 // AFTER_REPO_CREATE, AFTER_REPO_UPDATE and AFTER_REPO_DELETE, matched by
 // the class the event records and without path patterns
 // (payload_repository.go). HOOK-07 adds its topics to the same consumer;
-// HOOK-09 and HOOK-10 call Dispatch.
+// HOOK-10 calls Dispatch. HOOK-09 (#2264): Downloads (after_download.go),
+// the artifacts/api.AfterHook that queues AFTER_DOWNLOAD and
+// AFTER_DOWNLOAD_ERROR through Dispatch off the request, dropping a
+// payload's largest headers to fit the limit.
 //
 // # Testing
 //
 // afteraction_test.go drives the consumer over the in-memory store with a
 // fake queue, and Run with a fake engine; transfer_test.go does the same
 // for the copy, move and delete topics, property_test.go for the property
-// topics and repository_test.go for the repository topics.
+// topics and repository_test.go for the repository topics;
+// after_download_test.go drives Downloads over the in-memory store.
 // TestAccWorkersAfterCreateOverStores,
 // TestAccWorkersCopyMoveDeleteOverStores,
 // TestAccWorkersPropertiesOverStores and
-// TestAccWorkersRepositoryOverStores run them in the application over
+// TestAccWorkersRepositoryOverStores and
+// TestAccWorkersAfterDownloadOverStores run them in the application over
 // SQLite and PostgreSQL.
 package afteraction

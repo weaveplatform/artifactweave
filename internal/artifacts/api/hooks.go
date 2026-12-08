@@ -294,3 +294,67 @@ type DownloadPayload struct {
 
 // GateClass returns the class of the repository that holds the item.
 func (p DownloadPayload) GateClass() repo.Class { return p.Class }
+
+// The after-actions the artifacts module hands to an AfterHook (HOOK-09).
+// A download commits nothing, so no event carries them: the download
+// routes stage them directly (decision 0026, Hook points).
+const (
+	// ActionAfterDownload runs once a download has been initiated: its
+	// status line went out as 200, a 206 from the first byte, or a
+	// redirect to the content. 7.x "triggers when an artifact download
+	// process is initiated without waiting for it to complete" [D].
+	ActionAfterDownload = "AFTER_DOWNLOAD"
+	// ActionAfterDownloadError runs once an authorised download has failed:
+	// a 404 or a 5xx, or a stream that did not complete [I].
+	ActionAfterDownloadError = "AFTER_DOWNLOAD_ERROR"
+)
+
+// AfterHook stages the after-actions that have no event (decision 0026,
+// Hook points): the workers module implements it, and internal/app
+// registers it with the artifacts module (RegisterAfterHook), so artifacts
+// never imports workers (decision 0044). Without a registered hook nothing
+// is staged.
+type AfterHook interface {
+	// Wants is the cheap pre-check: false means no enabled worker could
+	// run for action on repoKey/path. An empty repoKey asks whether any
+	// enabled worker of action exists at all, which a download asks before
+	// it tracks its answer. It reads no store and allocates nothing.
+	Wants(action, repoKey, path string) bool
+	// After stages one durable run per matching worker of req.Action and
+	// returns at once: the staging, and every run, happen after the
+	// caller has moved on, so nothing a worker does reaches the operation.
+	// It is best effort, as a download's statistics are: a failure to
+	// stage is logged and never reaches the caller.
+	After(ctx context.Context, req AfterRequest)
+}
+
+// AfterRequest is one after-action an AfterHook stages.
+type AfterRequest struct {
+	// Action is the worker action, such as ActionAfterDownload.
+	Action string
+	// RepoKey and Path locate the item, for a filter to match, in the
+	// repository that holds it; Class is that repository's class.
+	RepoKey, Path string
+	Class         repo.Class
+	// Principal is the caller whose operation ran the action.
+	Principal kernel.Principal
+	// Payload is the worker's input, encoded as JSON for it, such as an
+	// AfterDownloadPayload.
+	Payload any
+}
+
+// AfterDownloadPayload is the input of AFTER_DOWNLOAD and of
+// AFTER_DOWNLOAD_ERROR (JFrog's AfterDownloadRequest and
+// AfterDownloadErrorRequest, workers code samples [D]): BEFORE_DOWNLOAD's
+// metadata, the request's headers and the user context. The two actions
+// name the headers differently, so exactly one of Headers (AFTER_DOWNLOAD)
+// and RequestHeaders (AFTER_DOWNLOAD_ERROR) is set; omitzero keeps an
+// empty set, which the samples' types require.
+//
+//nolint:tagliatelle // the names of JFrog's worker payloads (the catalogue's samples)
+type AfterDownloadPayload struct {
+	Metadata       *DownloadMetadata     `json:"metadata"`
+	Headers        map[string]GateHeader `json:"headers,omitzero"`
+	RequestHeaders map[string]GateHeader `json:"requestHeaders,omitzero"`
+	UserContext    GateUserContext       `json:"userContext"`
+}

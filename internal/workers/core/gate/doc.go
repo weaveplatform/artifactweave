@@ -61,7 +61,8 @@
 // runs BEFORE_CREATE_TOKEN and BEFORE_REVOKE_TOKEN and stages
 // BEFORE_TOKEN_EXPIRY runs as workers.run-after items. HOOK-06 (#2261)
 // selects a BEFORE_REPO_* worker by the changed repository alone, without
-// its path patterns.
+// its path patterns. HOOK-09 (#2264) added Has, which the after-download
+// hook (core/afteraction) asks before a download's repository is known.
 //
 // # Testing
 //

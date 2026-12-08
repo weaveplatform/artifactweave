@@ -177,6 +177,11 @@ var (
 		name: "headers", ts: "{ [name: string]: Header }", doc: "The request's headers, read-only.",
 		sample: map[string]any{"Accept": map[string]any{"value": []any{"*/*"}}},
 	}
+	// downloadRequestHeaders is AFTER_DOWNLOAD_ERROR's name for headers.
+	downloadRequestHeaders = field{
+		name: "requestHeaders", ts: "{ [name: string]: Header }", doc: "The request's headers, read-only.",
+		sample: map[string]any{"Accept": map[string]any{"value": []any{"*/*"}}},
+	}
 	userContext = field{name: "userContext", ts: "UserContext", doc: "Who made the request."}
 	properties  = func(name, doc string) field {
 		return field{
@@ -360,9 +365,10 @@ var table = []entry{
 	},
 	{
 		name: "AFTER_DOWNLOAD_ERROR", app: Artifactory, description: "Runs after a download fails.",
-		fields: fields(downloadMetadata, headers, userContext,
-			field{name: "statusCode", ts: "number", doc: "The status the client was answered.", sample: 404},
-			field{name: "reason", ts: "string", doc: "Why the download failed.", sample: "Not Found"}),
+		// JFrog's AfterDownloadErrorRequest names the headers
+		// requestHeaders and carries no status or reason (workers code
+		// samples, 7.x).
+		fields: fields(downloadMetadata, downloadRequestHeaders, userContext),
 	},
 	{
 		name: "AFTER_MOVE", app: Artifactory, description: "Runs after an item is moved.",

@@ -68,6 +68,10 @@ var downloadSites = map[string]site{
 		generated,
 		"answers a conditional request from validators with an empty body; no content",
 	},
+	"adapters/http/itemkit/download_outcome.go:downloadWriter.ReadFrom": {
+		generated,
+		"the after-download seam's pass-through writer (HOOK-09), under a response already decided",
+	},
 	// The router kit's shared stream server and writers.
 	"adapters/http/pkgroute/source.go:ServeNamedStream": {
 		gated,
@@ -316,4 +320,79 @@ func funcName(fn *ast.FuncDecl) string {
 		return id.Name + "." + fn.Name.Name
 	}
 	return fn.Name.Name
+}
+
+// TestUnitAfterDownloadSeamIsTheGate: the after-download actions (HOOK-09)
+// cover exactly the sites BEFORE_DOWNLOAD does because the seam is the
+// gate's entry. GateDownload records the file before it asks the gate,
+// and BEFORE_DOWNLOAD is asked nowhere but behind it, so a new download
+// site cannot run the before-action without the after-actions.
+func TestUnitAfterDownloadSeamIsTheGate(t *testing.T) {
+	root := filepath.Join(repopath.Root(t), "internal", "artifacts")
+	gateFile := filepath.Join(root, "adapters", "http", "itemkit", "download_gate.go")
+	src, err := os.ReadFile(gateFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), gateFile, src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first ast.Stmt
+	for _, decl := range f.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && funcName(fn) == "Kit.GateDownload" && len(fn.Body.List) > 0 {
+			first = fn.Body.List[0]
+		}
+	}
+	call, ok := first.(*ast.ExprStmt)
+	if !ok || !callsMethod(call.X, "noteDownload") {
+		t.Fatal("Kit.GateDownload must record the download (noteDownload) before anything else")
+	}
+	// BEFORE_DOWNLOAD's name appears in the gate's own function alone.
+	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") ||
+			strings.HasSuffix(p, filepath.Join("api", "hooks.go")) {
+			return err
+		}
+		src, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), p, src, 0)
+		if err != nil {
+			return err
+		}
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil || p == gateFile && funcName(fn) == "Kit.gateDownload" {
+				continue
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "ActionBeforeDownload" {
+					t.Errorf("%s:%s asks BEFORE_DOWNLOAD outside GateDownload, bypassing the after-download seam",
+						p, funcName(fn))
+				}
+				return true
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// callsMethod reports whether e calls a method or function named name.
+func callsMethod(e ast.Expr, name string) bool {
+	call, ok := e.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	switch fn := call.Fun.(type) {
+	case *ast.SelectorExpr:
+		return fn.Sel.Name == name
+	case *ast.Ident:
+		return fn.Name == name
+	}
+	return false
 }

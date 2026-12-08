@@ -78,5 +78,7 @@
 // (#2255) runs SCHEDULED_EVENT workers on their cron (ScheduleHandlers,
 // ReconcileSchedules). HOOK-02 (#2257) runs AFTER_CREATE workers from
 // committed events (Subscribe, RegisterWork) and binds Workers.Dispatch.
+// HOOK-09 (#2264) adds AfterHook, which internal/app registers with the
+// artifacts module, and Close waits for its queue writes.
 // The other hooks arrive with the later P17 tickets.
 package workers

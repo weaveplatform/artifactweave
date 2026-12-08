@@ -168,6 +168,11 @@
 // BEFORE_REPO_UPDATE and BEFORE_REPO_DELETE and RepositoryPayload
 // (hooks_repository.go), and the repository.created, .updated and .deleted
 // topics with RepositoryEvent (events.go).
+// The download after-actions, implemented P17 (HOOK-09, #2264): AfterHook,
+// AfterRequest and AfterDownloadPayload (hooks.go), the contract the
+// download routes hand AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR to, since a
+// download has no event; the workers module implements it
+// (workers/core/afteraction) and internal/app registers it.
 //
 // # Testing
 //

@@ -845,10 +845,11 @@ func (s *Kit) getItem(w http.ResponseWriter, r *http.Request) {
 		httpkit.WriteErr(w, r, s.ItemError(ctx, "resolve repository", err))
 		return
 	}
-	if c.Class == repo.Virtual && s.Gate != nil {
-		// A member serves the file; BEFORE_DOWNLOAD reports the virtual
-		// repository as originalRepoPath. Any other repository is its own
-		// origin, which costs a download without workers nothing.
+	if c.Class == repo.Virtual && (s.Gate != nil || downloadTracked(r)) {
+		// A member serves the file; BEFORE_DOWNLOAD and the after-download
+		// actions report the virtual repository as originalRepoPath. Any
+		// other repository is its own origin, which costs a download
+		// without workers nothing.
 		r = WithDownloadOrigin(r, req.Key, req.Path)
 		ctx = r.Context()
 	}
@@ -965,6 +966,9 @@ func (s *Kit) getUnfoundItem(
 		httpkit.WriteErr(w, r, refused(c, req, p))
 		return
 	}
+	// A miss or a fault from here on is a failed download of a file the
+	// caller may read (AFTER_DOWNLOAD_ERROR, HOOK-09).
+	s.noteReadable(r, acc, DownloadTarget{Repo: c, Path: req.Path}, req)
 	if s.getColdRemoteItem(w, r, st, c, cached, req, p, acc, dl) {
 		return
 	}
@@ -1088,6 +1092,13 @@ func (s *Kit) getSidecar(
 			"Checksum not found for "+f.Item.FullPath()))
 		return
 	}
+	// Not gated, as a checksum is computed (TestUnitDownloadSitesAreGated),
+	// but a checksum request is a download to AFTER_DOWNLOAD, with
+	// checksum true [I]; the path is the checksum's, in the file's
+	// repository.
+	s.noteDownload(r, DownloadTarget{
+		Repo: f.Repo, Path: f.Item.FullPath() + strings.TrimPrefix(p, artifact), Modified: f.Item.Modified,
+	}, true)
 	serveChecksum(w, r, f.Repo, c, p, value, f.Item.Actual, f.Item.Modified)
 }
 

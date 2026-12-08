@@ -160,6 +160,10 @@ type RouterConfig struct {
 	// (artifacts.Module.Gate): the workers module's, which the download
 	// routes consult (HOOK-01). Nil lets every download proceed.
 	Gate artifactsapi.Gate
+	// AfterHook is the after-action hook the artifacts module holds
+	// (artifacts.Module.AfterHook): the workers module's, which the
+	// download routes hand their outcomes to (HOOK-09). Nil stages nothing.
+	AfterHook artifactsapi.AfterHook
 	// NativeLoginEnabled and NativeLoginOrigin configure optional browser approval.
 	NativeLoginEnabled bool
 	NativeLoginOrigin  string
@@ -663,6 +667,7 @@ func kitDeps(cfg RouterConfig) itemkit.Deps {
 		EnforceIdenticalChecksumDeploy: cfg.EnforceIdenticalChecksumDeploy,
 		EdgeRole:                       cfg.EdgeRole,
 		Gate:                           cfg.Gate,
+		After:                          cfg.AfterHook,
 		Logger:                         cfg.Logger,
 		Overlays:                       overlays,
 		Private:                        artifactshttp.PrivateItem,
@@ -936,6 +941,10 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	// Hands the write gates (HOOK-03) each write request's headers and
 	// answers their warnings; nothing without a gate.
 	r.Use(kit.GateWrites)
+	// Hands each download's outcome to the after-download workers
+	// (HOOK-09); nothing without the hook, and a map lookup without an
+	// enabled worker of the two actions.
+	r.Use(kit.TrackDownloads)
 	r.NotFound(notFound)
 	r.MethodNotAllowed(methodNotAllowed)
 

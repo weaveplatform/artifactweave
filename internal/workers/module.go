@@ -103,6 +103,9 @@ type Module struct {
 	tokenGate  *gate.TokenGate
 	schedules  *wschedule.Scheduler
 	after      *afteraction.Service
+	// downloads is the after-download hook (HOOK-09); nil without a
+	// Sandbox and a work queue.
+	downloads *afteraction.Downloads
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -146,6 +149,9 @@ func New(d Deps) (*Module, error) {
 		if d.Work != nil {
 			m.after.Queue = d.Work
 			m.tokenGate = m.gate.Tokens(d.Work)
+			m.downloads = &afteraction.Downloads{
+				Index: m.gate, Dispatch: m.after, Limit: d.Limits.PayloadLimit, Log: d.Log,
+			}
 		} else {
 			m.tokenGate = m.gate.Tokens(nil)
 		}
@@ -175,6 +181,16 @@ func (m *Module) TokenGate() accessapi.TokenGate {
 		return nil
 	}
 	return m.tokenGate
+}
+
+// AfterHook returns the after-download hook (HOOK-09) that internal/app
+// registers with the artifacts module; nil without a Sandbox and a work
+// queue, which leaves downloads staging nothing.
+func (m *Module) AfterHook() artifactsapi.AfterHook {
+	if m.downloads == nil {
+		return nil
+	}
+	return m.downloads
 }
 
 // Activate starts the sandbox's helpers when an enabled worker exists, and
@@ -277,11 +293,15 @@ func (m *Module) SetPlatformHandler(h http.Handler) { m.contexts.SetPlatformHand
 // services (runctx.Runtime.Services), for the execution engine (EXE-01).
 func (m *Module) Contexts() *runctx.Runtime { return m.contexts }
 
-// Close stops the gate's index refresh and the workers' fire-and-forget
-// requests, and closes their outbound clients.
+// Close stops the gate's index refresh, waits for the after-download
+// queue writes, and stops the workers' fire-and-forget requests and
+// closes their outbound clients.
 func (m *Module) Close() {
 	if m.gate != nil {
 		m.gate.Stop()
+	}
+	if m.downloads != nil {
+		m.downloads.Close()
 	}
 	m.contexts.Close()
 }
