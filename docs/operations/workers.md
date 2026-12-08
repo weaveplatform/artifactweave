@@ -150,7 +150,9 @@ answer, log line or error contains one. Properties are stored and returned
 in clear.
 
 Deleting a worker deletes its state, secrets, properties and execution
-records. Workers belong to no chain, so a delete never answers 409.
+records. A worker that belongs to a chain cannot be deleted: the delete
+answers 409 "Worker belongs to a Chain" until it leaves the chain (see
+Chains).
 
 ## Chains
 
@@ -245,9 +247,8 @@ run of a saved worker is recorded as a test run. A keyed test of a key not
 saved yet runs as an unsaved test, so `jf worker test-run` works before the
 first `jf worker deploy`; it sends `debug` from `manifest.json`. The v1
 tests also take `chainKey`, the JFrog Chain whose shared properties and
-secrets a run would take. Chains are not served yet, so no Chain exists and
-a test that names one answers 400, as JFrog answers for a Chain that does
-not exist.
+secrets the run takes; which chains a test may name is set out under Chains,
+and a chain that does not exist answers 400.
 
 **History** lists a worker's recorded executions (`workerKey`), newest
 first. Test runs are listed only with `showTestRun=true`
