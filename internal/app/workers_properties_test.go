@@ -220,8 +220,19 @@ func testWorkersPropertiesOverStores(t *testing.T, backend string) {
 	path := func(p string) string { return `"path":"` + p + `"` }
 	key := func(k string) string { return `"name":"` + k + `"` }
 	// gates counts key's runs but those for marked, the key afterset sets
-	// while the test goes on.
-	gates := func(k string) int { return len(runs(k)) - ran(k, key("marked")) }
+	// while the test goes on. It counts from one read of the history:
+	// subtracting a second read's marked runs from the first's total lost
+	// a gate whenever afterset's queued run landed between the two (#2304).
+	gates := func(k string) int {
+		t.Helper()
+		n := 0
+		for _, e := range runs(k) {
+			if !strings.Contains(string(e.Payload), key("marked")) {
+				n++
+			}
+		}
+		return n
+	}
 
 	for _, k := range []string{"wpp-libs", "wpp-other"} {
 		must(200, http.MethodPut, "/artifactory/api/repositories/"+k, `{"rclass":"local","packageType":"generic"}`)
