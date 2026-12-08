@@ -384,9 +384,10 @@ func TestUnitTestRuns(t *testing.T) {
 	}
 }
 
-// TestUnitTestRefusals: a missing field, an unknown action and code that
-// does not compile are 400 before anything runs; a script error is the
-// result's, a limit 400, and an engine fault 500.
+// TestUnitTestRefusals: a missing field, an unknown action, code that
+// does not compile and a chainKey (no Chain exists) are 400 before anything
+// runs; a script error is the result's, a limit 400, and an engine fault
+// 500.
 func TestUnitTestRefusals(t *testing.T) {
 	f := newFixture(t, true)
 	ctx := admin(t.Context())
@@ -403,6 +404,8 @@ func TestUnitTestRefusals(t *testing.T) {
 		{"compile error", func(r *runs.TestRequest) { r.Code = "SYNTAX" }, `1:7: Expected ";" but found "SYNTAX"`},
 		{"import", func(r *runs.TestRequest) { r.Code = `import x from "y"` }, "imports are not allowed in worker code"},
 		{"bad base64", func(r *runs.TestRequest) { r.Code = "base64:%%%" }, `code is not valid base64 after "base64:"`},
+		{"empty chain", func(r *runs.TestRequest) { r.Chain = new(string) }, "chainKey must not be empty"},
+		{"chain", func(r *runs.TestRequest) { k := "shared"; r.Chain = &k }, "chain shared does not exist"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			in := base

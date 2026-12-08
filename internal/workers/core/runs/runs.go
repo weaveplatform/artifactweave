@@ -243,7 +243,10 @@ type TestRequest struct {
 	// Code is the script, plain or base64:<encoded>.
 	Code string
 	// Data is the input; nil when the body sent none.
-	Data             json.RawMessage
+	Data json.RawMessage
+	// Chain is the chainKey JFrog added to the v1 test bodies in 2026-W50;
+	// nil when the body sent none.
+	Chain            *string
 	StagedSecrets    []definitions.Entry
 	StagedProperties []definitions.Entry
 	// Debug is the debug query: the answer carries the run's console
@@ -299,6 +302,9 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 			w, saved = got, true
 		}
 	}
+	if err := chainServed(in.Chain); err != nil {
+		return TestResult{}, err
+	}
 	// The request's action is the one whose types the test exercises.
 	w.Action = model.WorkerAction(action.Name)
 	out, err := s.d.Engine.Run(ctx, w, model.TriggerTest, in.Data, execute.RunOptions{
@@ -315,6 +321,23 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 		return TestResult{}, failed(out)
 	}
 	return TestResult{Action: action, Outcome: out}, nil
+}
+
+// chainServed refuses a test's chainKey. A Chain groups workers to share
+// properties and secrets, and JFrog rejects with 400 a chainKey whose Chain
+// does not exist. No Chain can exist here until the Chains operations are
+// served, so every key is that case [I]. The check follows the worker
+// lookup so that a worker outside the project still answers 404, and an
+// empty key is refused as the spec's minLength refuses it.
+func chainServed(chain *string) error {
+	switch {
+	case chain == nil:
+		return nil
+	case *chain == "":
+		return invalid("chainKey must not be empty")
+	default:
+		return invalid("chain %s does not exist", *chain)
+	}
 }
 
 // scriptFault reports a failure of the script itself, which a test reports

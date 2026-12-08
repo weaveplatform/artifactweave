@@ -94,7 +94,7 @@ func testIn(b *workergen.WorkerTestRequest, key, project, application string, de
 	if b == nil {
 		return in, nil
 	}
-	in.Action, in.Code = b.Action, b.Code
+	in.Action, in.Code, in.Chain = b.Action, b.Code, b.ChainKey
 	in.StagedSecrets, in.StagedProperties = secretsIn(b.StagedSecrets), propertiesIn(b.StagedProperties)
 	if b.Data != nil {
 		data, err := json.Marshal(b.Data)
