@@ -332,7 +332,11 @@
 // middleware that watches a download's answer while an AFTER_DOWNLOAD or
 // AFTER_DOWNLOAD_ERROR worker is enabled, GateDownload recording the file
 // it gates, and the item route recording a readable file's miss and a
-// checksum request.
+// checksum request. HOOK-10 (#2265) added TrackRemoteReads
+// (remote_hooks.go), the router middleware that hands a GET or HEAD's
+// request facts and warning carrier to the remote retrieval policy while a
+// remote Worker is enabled; HOOK-11 (#2266) extended it to the four
+// ALT_ actions.
 //
 // # Testing
 //
@@ -374,5 +378,7 @@
 // (TestUnitAfterDownloadSeamIsTheGate). download_outcome_test.go tests the
 // seam over a router with a fake hook: each status's classification, an
 // interrupted stream, a redirect, a virtual repository, the refusals that
-// stage nothing, and no allocation without workers.
+// stage nothing, and no allocation without workers. remote_hooks_test.go
+// tests TrackRemoteReads: nothing wrapped or allocated without workers,
+// the request facts and warnings with them.
 package itemkit

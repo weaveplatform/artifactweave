@@ -95,7 +95,10 @@
 // Implemented P9 and P12 NTLMv2 proxy authentication. Moved here in P9d,
 // which narrowed the resolver's store to
 // ResolverStore (https://github.com/weaveplatform/artifactweave/issues/1091).
-// P12 adds scoped redirected Basic proxy credentials (#1836).
+// P12 adds scoped redirected Basic proxy credentials (#1836). P17 HOOK-10
+// (#2265) runs a request's remote.ExchangeHooks in Client.Do just before
+// the info or download exchange, adding the workers' headers after the
+// credential preparation and on same-origin redirects only.
 //
 // # Testing
 //
@@ -114,6 +117,9 @@
 //     SQLite/PostgreSQL publication races; the required native acceptance
 //     proxy_redirects.feature exercises actual JFrog CLI downloads.
 //   - outbound_test.go: the outbound hooks on requests and redirects.
+//   - worker_headers_test.go: the remote Workers' hooks on the HEAD and
+//     the GET, their headers after the credentials, a refusal before the
+//     GET and redirects on and off the origin.
 //   - p2_child_auth_test.go: P2 child repositories and credentials.
 //   - store_fault_test.go: a statement the store fails to run as the
 //     resolver reads a repository, its proxy or its client certificate

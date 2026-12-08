@@ -9,12 +9,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
@@ -92,6 +94,18 @@ type Policy struct {
 	// EdgeRole refuses, on an edge, a read that would ask the upstream of a
 	// remote repository that is not a Smart Remote (edgeRefusal).
 	EdgeRole bool
+	// Hooks runs the remote Workers (HOOK-10, HOOK-11): ALT_REMOTE_PATH
+	// before a read's first upstream exchange, BEFORE_REMOTE_INFO and
+	// BEFORE_REMOTE_DOWNLOAD just before the exchanges they concern,
+	// ALT_ALL_RESPONSES, ALT_RESPONSE and ALT_REMOTE_CONTENT on the
+	// response, AFTER_REMOTE_DOWNLOAD once a fill has committed. The
+	// workers module implements it and internal/app installs it through
+	// the artifacts module. Nil runs none, and a read no worker wants
+	// pays map lookups.
+	Hooks artapi.RemoteHooks
+	// Log receives the WARN line of an ALT_REMOTE_PATH worker's path the
+	// policy ignores (HOOK-11); nil is slog.Default().
+	Log *slog.Logger
 	// Key is a stable keyring-derived HMAC key, never a logged cache identifier.
 	Key           []byte
 	Now           func() time.Time
@@ -232,6 +246,13 @@ func (p *Policy) Read(
 		return source.Result{}, err
 	}
 	defer release()
+	// The remote Workers (HOOK-10) run inside the exchanges they concern,
+	// just before each is sent, so a read the cache, an offline state or a
+	// cooldown answers runs none. A read one of them could select never
+	// shares a flight: the headers and the refusal its workers decide are
+	// for its own exchange [I].
+	hooks := p.hooksFor(q)
+	ctx = withHooks(ctx, hooks)
 	// Checked before the read joins a flight: 7.x checks the deploy path
 	// before it waits on another request's download of the same path
 	// (RemoteRepoBase.downloadAndSave), so a caller who may not fill the
@@ -257,20 +278,10 @@ func (p *Policy) Read(
 	if returningOrigin(ctx) && p.flights.Active(p.selectedFlightKey(q, key, permit.Identity)) {
 		return p.direct(ctx, q, permit, opts, key, true)
 	}
-	// 7.161.26's DownloadServiceImpl.respond answers a HEAD from the
-	// upstream's info alone only where the remote stores nothing,
-	// "otherwise download the artifact normally and return the full info
-	// for the head request". Filled as a GET, a HEAD joins a GET's flight
-	// for the same path, and its answer is the kept copy's, as a warm
-	// HEAD's is.
-	fillQ := q
-	if q.Resource.Method == http.MethodHead {
-		fillQ.Resource.Method = http.MethodGet
+	filled, served, err := p.fillShared(ctx, responseCtx, q, permit, opts, key, hooks != nil)
+	if served != nil {
+		return *served, nil
 	}
-	flightKey := p.selectedFlightKey(q, key, permit.Identity)
-	filled, err := p.flights.Do(ctx, flightKey, func(shared context.Context) (fillResult, error) {
-		return p.fill(shared, fillQ, permit, opts, key)
-	})
 	if err != nil {
 		return source.Result{}, err
 	}
@@ -292,6 +303,41 @@ func (p *Policy) Read(
 	result, err := p.resultFor(responseCtx, q, filled.entry)
 	result.Refused = filled.refused
 	return result, err
+}
+
+// fillShared fills the cache for q through the flight its path shares,
+// or, for a read remote Workers select (hooked), alone. served is the
+// cache's answer where a hooked fill was superseded by another's.
+func (p *Policy) fillShared(
+	ctx, responseCtx context.Context, q source.Request, permit source.Permit, opts Options,
+	key model.RemoteCacheKey, hooked bool,
+) (filled fillResult, served *source.Result, err error) {
+	// 7.161.26's DownloadServiceImpl.respond answers a HEAD from the
+	// upstream's info alone only where the remote stores nothing,
+	// "otherwise download the artifact normally and return the full info
+	// for the head request". Filled as a GET, a HEAD joins a GET's flight
+	// for the same path, and its answer is the kept copy's, as a warm
+	// HEAD's is.
+	fillQ := q
+	if q.Resource.Method == http.MethodHead {
+		fillQ.Resource.Method = http.MethodGet
+	}
+	if !hooked {
+		filled, err = p.flights.Do(ctx, p.selectedFlightKey(q, key, permit.Identity),
+			func(shared context.Context) (fillResult, error) { return p.fill(shared, fillQ, permit, opts, key) })
+		return filled, nil, err
+	}
+	filled, err = p.fill(ctx, fillQ, permit, opts, key)
+	// Two such reads of one path fill side by side, and the one whose
+	// cache token the other's publication moved on is superseded. It
+	// serves the copy the other published, as a flight's joiner would
+	// have [I]; a source that really changed has no such copy.
+	if errors.Is(err, source.ErrSuperseded) {
+		if result, done, readErr := p.cachedAnswer(responseCtx, q, permit, key); done && readErr == nil {
+			return filled, &result, nil
+		}
+	}
+	return filled, nil, err
 }
 
 // cachedAnswer answers q from the entry the cache keeps at key where that

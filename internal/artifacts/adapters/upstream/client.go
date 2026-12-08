@@ -297,6 +297,12 @@ func (c *Client) Do(ctx context.Context, r remote.Request) (*http.Response, erro
 	for name, values := range r.GitLFSActionHeaders {
 		req.Header[name] = append([]string(nil), values...)
 	}
+	added, err := workerHeaders(ctx, r)
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	remote.AddWorkerHeaders(req.Header, added)
 	out := remote.OutboundFrom(ctx)
 	if out.Header != nil {
 		out.Header(req)
@@ -306,7 +312,7 @@ func (c *Client) Do(ctx context.Context, r remote.Request) (*http.Response, erro
 		return nil, remote.ErrSecurity
 	}
 	remote.SetOriginHeaders(req)
-	client := c.requestClient(ctx, r)
+	client := c.requestClient(ctx, r, added)
 
 	res, err := client.Do(req)
 	if err != nil {
@@ -439,7 +445,12 @@ func (b *cancelBody) Close() error {
 // Request restrictions share pooled connections but never another request's
 // authorization callback or outbound hooks. Every redirect intersects both
 // guards with the existing transport destination and credential policy.
-func (c *Client) requestClient(ctx context.Context, r remote.Request) *http.Client {
+//
+// added are the remote Workers' headers (workerHeaders), which the
+// credential preparation of a redirect drops: they are set again on a
+// redirect that stays on the first request's origin, and never sent across
+// origins, as Outbound.Header is not.
+func (c *Client) requestClient(ctx context.Context, r remote.Request, added http.Header) *http.Client {
 	client := *c.http
 	if r.NoCrossOriginAuth {
 		client.Jar = nil
@@ -465,13 +476,39 @@ func (c *Client) requestClient(ctx context.Context, r remote.Request) *http.Clie
 		if err := redirect(next, via); err != nil {
 			return err
 		}
-		if out.Header != nil && remote.Origin(next.URL) == remote.Origin(via[0].URL) {
-			out.Header(next)
+		if remote.Origin(next.URL) == remote.Origin(via[0].URL) {
+			remote.AddWorkerHeaders(next.Header, added)
+			if out.Header != nil {
+				out.Header(next)
+			}
 		}
 		remote.SetOriginHeaders(next)
 		return nil
 	}
 	return &client
+}
+
+// workerHeaders runs the remote Workers of r's read (HOOK-10) for the
+// request about to be sent: BEFORE_REMOTE_INFO for an info request (a HEAD,
+// such as Fetch's preflight, or an exchange r.Info marks), and
+// BEFORE_REMOTE_DOWNLOAD for a GET. It returns the headers they add, or
+// their refusal as it is, which ends the exchange before anything is sent.
+// Without hooks, or for any other method, nothing runs.
+func workerHeaders(ctx context.Context, r remote.Request) (http.Header, error) {
+	if r.Hooks == nil {
+		return nil, nil //nolint:nilnil // a read without remote Workers adds no header
+	}
+	hook := r.Hooks.BeforeDownload
+	switch {
+	case r.Info && (r.Method == http.MethodGet || r.Method == http.MethodHead), r.Method == http.MethodHead:
+		hook = r.Hooks.BeforeInfo
+	case r.Method != http.MethodGet:
+		hook = nil
+	}
+	if hook == nil {
+		return nil, nil //nolint:nilnil // no hook for this method adds no header
+	}
+	return hook(ctx) //nolint:wrapcheck // a worker's refusal, which the remote policy answers as it is
 }
 
 // Guarded reports whether c was built with remote.Options.CheckURL, the

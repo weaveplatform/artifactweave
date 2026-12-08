@@ -81,6 +81,11 @@ type Deps struct {
 	// (RegisterAfterHook): TrackDownloads hands it every download's
 	// outcome (HOOK-09). Nil stages nothing and tracks nothing.
 	After artifactsapi.AfterHook
+	// Remote is the remote Workers the artifacts module holds
+	// (RegisterRemoteHooks), which its remote policies run (HOOK-10, HOOK-11):
+	// TrackRemoteReads hands them each read's downstream request. Nil
+	// hands nothing.
+	Remote artifactsapi.RemoteHooks
 	// EnforceIdenticalChecksumDeploy makes a checksum deploy over a file
 	// with the same content need the delete permission (MayBeIdentical).
 	EnforceIdenticalChecksumDeploy bool

@@ -436,6 +436,72 @@ Enabled `AFTER_DOWNLOAD` and `AFTER_DOWNLOAD_ERROR` workers run after a download
 - **Cost.** With no enabled worker of either action, a download pays two map lookups and
   writes nothing.
 
+## Remote download hooks
+
+Enabled `BEFORE_REMOTE_INFO` (also saved as `BEFORE_REMOTE_INFO_REQUEST`),
+`BEFORE_REMOTE_DOWNLOAD` and `AFTER_REMOTE_DOWNLOAD` workers run around a remote
+repository's own requests to its upstream
+([#2265](https://github.com/weaveplatform/artifactweave/issues/2265)):
+
+- **When.** Only when a read goes upstream. `BEFORE_REMOTE_INFO` runs right before the
+  remote asks about the file (its `HEAD`), and `BEFORE_REMOTE_DOWNLOAD` right before it
+  fetches the content (its `GET`). A remote with `bypassHeadRequests` sends no `HEAD`, so
+  only the download worker runs. A read the cache answers, an offline remote, a remote
+  in its retry cooldown, a Smart Remote peer read and a remote search run none of them.
+  Docker remotes run only `BEFORE_REMOTE_DOWNLOAD`.
+- **Answers.** `STOP` (or `2`) refuses the read with 403 and the worker's message. The
+  remote sends no further request, caches nothing, records no upstream failure and
+  serves no stale copy. A `STOP` from the download worker comes after the `HEAD`.
+  `WARN` (or `3`) goes ahead with the `X-JFrog-Worker-Warning` header. Artifactory
+  enforces these `STOP`s only with an Advanced Security or Curation entitlement;
+  artifactweave always does (DV-215). Several workers and failures behave as for
+  downloads.
+- **Headers.** A worker may return `headers` as `{"X-Name": {"value": ["v"]}}`. They are
+  added to that one upstream request, after the remote's own credentials and custom
+  headers, which they never replace. They follow a redirect on the same host only.
+  When several workers set one header, the first in key order wins. `Authorization`,
+  `Proxy-Authorization`, `Cookie`, `Host`, `Content-Length`, hop-by-hop headers, the
+  conditional headers and `Range` are dropped and logged at WARN.
+- **Payloads.** As JFrog's samples give them: `metadata` (with `repoType` 2), the
+  caller's `headers` without credentials, and `userContext`. `AFTER_REMOTE_DOWNLOAD`
+  has `responseHeaders`, the upstream's answer without `Set-Cookie`, and no status.
+- **After the download.** `AFTER_REMOTE_DOWNLOAD` runs once the fetched file is cached,
+  once per fill, from the work queue, so it never changes the answer.
+- **Concurrency.** Reads a worker selects do not share one upstream fetch, since each
+  caller's workers decide its own. Two such reads of one path may both fetch it.
+- **Cost.** With no enabled worker of these actions, a remote read pays a few map
+  lookups and allocates nothing.
+
+## Alternative remote hooks
+
+Enabled `ALT_REMOTE_PATH`, `ALT_ALL_RESPONSES`, `ALT_RESPONSE` and `ALT_REMOTE_CONTENT`
+workers run at the same points of a remote read
+([#2266](https://github.com/weaveplatform/artifactweave/issues/2266)), in this order:
+`ALT_REMOTE_PATH`, the before-remote workers, `ALT_ALL_RESPONSES` and `ALT_RESPONSE`,
+`ALT_REMOTE_CONTENT`, the cache commit, then `AFTER_REMOTE_DOWNLOAD`.
+
+- **Another path.** `ALT_REMOTE_PATH` runs once, before the remote's first request to its
+  upstream. A `modifiedRepoPath` such as `{"key": "libs-remote", "path": "new/a.jar"}`
+  makes every request of that read (`HEAD`, `GET`, revalidation) ask for `new/a.jar`.
+  The copy is cached and served under the path the client asked for. The key must be
+  the same remote repository, and the path a plain file path (no `..`, `.`, empty
+  segment, backslash or line break). Otherwise the path is ignored, a WARN line names the
+  worker, and the requested path is fetched. The path always resolves under the
+  remote's URL, so a worker cannot send the remote to another host. It is also ignored
+  for formats that compute their own upstream address, such as Docker and Go.
+- **Responses.** `ALT_ALL_RESPONSES` sees every upstream response, with the upstream's
+  response headers (without `Set-Cookie`) as `headers`. `ALT_RESPONSE`, deprecated in
+  Artifactory 7.119.0 and still accepted, sees only a 200 or 206. A `HEAD` preflight
+  followed by a `GET` is seen as the `GET`'s response.
+- **Content.** `ALT_REMOTE_CONTENT` runs on a 200 to a download `GET` before any of the
+  body is read. It does not run for a `HEAD`, a 304 or a 404.
+- **Answers.** `STOP` refuses with 403 and the worker's message. The response is
+  discarded unread, and nothing is cached or recorded: no file, no remembered miss, no
+  upstream failure. `WARN` adds `X-JFrog-Worker-Warning`. Artifactory enforces these
+  `STOP`s only with an Advanced Security or Curation entitlement; artifactweave always
+  does (DV-215). Workers cannot replace the response or its content, because JFrog's
+  documented results carry only `status` and `message`.
+
 ## Build-info hooks
 
 Enabled `BEFORE_BUILD_INFO_SAVE` workers decide whether a build-info document is published

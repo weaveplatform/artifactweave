@@ -145,6 +145,9 @@ type Module struct {
 	// after is the after-action hook RegisterAfterHook stores; nil stages
 	// nothing.
 	after artifactsapi.AfterHook
+	// remoteHooks are the remote Workers RegisterRemoteHooks stores; nil
+	// runs none.
+	remoteHooks artifactsapi.RemoteHooks
 	// restores is the item service of archive restores, the one module
 	// service that asks the gate (HOOK-03).
 	restores *item.Service
@@ -435,6 +438,17 @@ func (m *Module) RegisterAfterHook(h artifactsapi.AfterHook) { m.after = h }
 // passes it to the item kit (itemkit.Deps.After).
 func (m *Module) AfterHook() artifactsapi.AfterHook { return m.after }
 
+// RegisterRemoteHooks stores the remote Workers (HOOK-10) that the remote
+// policies run around their upstream exchanges; internal/app registers
+// the workers module's once both modules exist, before OpenRemoteSources
+// builds the policies. Nil, or no call, runs none.
+func (m *Module) RegisterRemoteHooks(h artifactsapi.RemoteHooks) { m.remoteHooks = h }
+
+// RemoteHooks returns the registered remote hooks, nil without them. app
+// passes them to the item kit (itemkit.Deps.Remote), which hands the
+// policies the downstream request they describe.
+func (m *Module) RemoteHooks() artifactsapi.RemoteHooks { return m.remoteHooks }
+
 // FormatSettings returns the formats' options that New built, which the
 // server writes with and the Debian snapshot work takes.
 func (m *Module) FormatSettings() ecosystem.Settings { return m.formats }
@@ -687,12 +701,14 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 		},
 		ProjectResponse: nuget.ProjectEmptyFeed,
 		EdgeRole:        m.edgeRole,
+		Hooks:           m.remoteHooks,
+		Log:             m.log,
 	}
 	registryPolicy := &remote.Policy{
 		Store: m.store, Blobs: m.blobs, Items: m.items,
 		Options: resolver.Options, CheckCurrent: checkCurrent(true), Key: key,
 		GitFetch: cocoapods.FetchCocoaPodsGit, ProjectResponse: nuget.ProjectEmptyFeed,
-		EdgeRole: m.edgeRole,
+		EdgeRole: m.edgeRole, Hooks: m.remoteHooks, Log: m.log,
 	}
 	policy.GuardAuthority = m.guardAuthority
 	registryPolicy.GuardAuthority = m.guardAuthority

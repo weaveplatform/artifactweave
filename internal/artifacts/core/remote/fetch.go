@@ -44,7 +44,10 @@ func (p *Policy) fill(
 	if failure := p.Cooldown(state); failure != nil {
 		return p.fallback(q, key, e, failure)
 	}
-	if !state.OfflineUntil.IsZero() {
+	// A read with remote Workers (HOOK-10) probes alone, with its own
+	// exchange: a shared probe would carry one reader's worker headers, or
+	// answer its refusal, to the others.
+	if !state.OfflineUntil.IsZero() && hooksFrom(ctx) == nil {
 		// Recovery is source-wide. Different paths share one probe; after a
 		// successful probe each path still resolves its own representation.
 		probeKey := p.probeKey(q, key, permit, state)
@@ -97,6 +100,9 @@ func (p *Policy) fetch(
 		return out, source.ErrSuperseded
 	}
 	res, err := p.fetchResponse(ctx, q, permit, opts, TransportRequest(q, e))
+	if refused := workerRefusal(err); refused != nil {
+		return out, refused
+	}
 	if err != nil {
 		failure := PolicyError(err)
 		if stateErr := p.RecordFailure(ctx, q, permit, opts.Revision, failure); stateErr != nil {
@@ -113,6 +119,11 @@ func (p *Policy) fetch(
 			return out, err
 		}
 	}
+	// The alternative response workers see the response as the upstream
+	// sent it, before a refusal could record any of it (HOOK-11).
+	if err = responded(ctx, res); err != nil {
+		return out, err
+	}
 	normalizeMissing(q, res)
 	if res.StatusCode != http.StatusOK {
 		if err = p.RecordResponse(ctx, q, permit, opts.Revision, res); err != nil {
@@ -126,6 +137,10 @@ func (p *Policy) fetch(
 		out.entry, err = p.revalidate(ctx, q, permit, opts.Revision, token, e, res)
 		return out, err
 	case http.StatusOK:
+		// Before upload reads a byte of the body (HOOK-11).
+		if err = admitContent(ctx, q); err != nil {
+			return out, err
+		}
 		if mustNotPersist(res.Header) {
 			// Complete the probe before recording recovery. Headers alone cannot
 			// establish that a body will survive validation or truncation.
@@ -187,6 +202,7 @@ func (p *Policy) fetch(
 	if err = p.RecordResponse(ctx, q, permit, opts.Revision, res); err != nil {
 		return out, err
 	}
+	p.afterDownload(ctx, q, res)
 	return out, nil
 }
 
@@ -226,7 +242,7 @@ func (p *Policy) direct(
 	if failure := p.Cooldown(state); failure != nil {
 		return fallback(failure)
 	}
-	if !state.OfflineUntil.IsZero() {
+	if !state.OfflineUntil.IsZero() && hooksFrom(ctx) == nil {
 		probe, probeErr := p.probes.Do(
 			ctx,
 			p.probeKey(q, key, permit, state),
@@ -286,6 +302,9 @@ func (p *Policy) directOnce(
 		}
 	}
 	res, err := p.fetchResponse(ctx, q, permit, opts, TransportRequest(q, old))
+	if refused := workerRefusal(err); refused != nil {
+		return source.Result{}, refused
+	}
 	if err != nil {
 		failure := PolicyError(err)
 		if stateErr := p.RecordFailure(ctx, q, permit, opts.Revision, failure); stateErr != nil {
@@ -301,6 +320,9 @@ func (p *Policy) directOnce(
 		if err = p.ProjectResponse(q, res); err != nil {
 			return source.Result{}, err
 		}
+	}
+	if err = responded(ctx, res); err != nil {
+		return source.Result{}, err
 	}
 	normalizeMissing(q, res)
 	if res.StatusCode != http.StatusOK || q.Resource.Method == http.MethodHead {
@@ -366,6 +388,9 @@ func (p *Policy) directOnce(
 				},
 			},
 		}, nil
+	}
+	if err = admitContent(ctx, q); err != nil {
+		return source.Result{}, err
 	}
 	u := p.upload(q, permit, opts.Revision, token, res, true)
 	transient, err := p.cache(ctx, q, permit, opts, u)

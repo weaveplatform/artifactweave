@@ -6,11 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"golang.org/x/net/http/httpguts"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -322,12 +326,94 @@ func (g *Gate) Before(ctx context.Context, req artapi.GateRequest) (artapi.GateD
 					"worker", e.w.Key, "action", req.Action, "trace_id", out.TraceID, "error", err)
 			}
 			decision.ModifiedRepoPath = p
+			if p != "" {
+				decision.ModifiedBy = e.w.Key
+			}
+		}
+		if len(out.RequestHeaders) > 0 {
+			g.addRequestHeaders(ctx, &decision, e.w.Key, req.Action, out)
 		}
 	}
 	if len(warnings) > 0 {
 		decision.Outcome, decision.Message = artapi.GateWarn, strings.Join(warnings, "; ")
 	}
 	return decision, nil
+}
+
+// addRequestHeaders adds the headers worker returned for an upstream
+// request (HOOK-10) to d: the first worker in key order to name a header
+// keeps it [I], as the first modifiedRepoPath wins. A header a worker may
+// not set (artapi.RemoteHeaderAllowed) and a value that is not a header
+// map are dropped with a WARN line.
+func (g *Gate) addRequestHeaders(
+	ctx context.Context, d *artapi.GateDecision, worker, action string, out model.Outcome,
+) {
+	h, err := RequestHeaders(out.RequestHeaders)
+	if err != nil {
+		g.d.Log.WarnContext(ctx, "before-action worker returned unusable headers; ignored",
+			"worker", worker, "action", action, "trace_id", out.TraceID, "error", err)
+		return
+	}
+	for _, name := range slices.Sorted(maps.Keys(h)) {
+		canonical := http.CanonicalHeaderKey(name)
+		switch {
+		case !artapi.RemoteHeaderAllowed(canonical):
+			g.d.Log.WarnContext(ctx, "before-action worker set a header it may not set; dropped",
+				"worker", worker, "action", action, "trace_id", out.TraceID, "header", canonical)
+			continue
+		case d.RequestHeaders.Values(canonical) != nil:
+			continue
+		}
+		if d.RequestHeaders == nil {
+			d.RequestHeaders = http.Header{}
+		}
+		d.RequestHeaders[canonical] = h[name]
+	}
+}
+
+// errRequestHeaders is a worker's headers that are not a header map.
+var errRequestHeaders = errors.New("headers are not a map of header names to values")
+
+// RequestHeaders reads a worker's headers (or requestHeaders) for an
+// upstream request: JFrog's samples type them as { [name]: Header }, each
+// {value: string[]} [D]; a bare string or array of strings per name is
+// accepted too [I]. A value that is no header map is an error; a header
+// that is not a valid name or holds an invalid value is too, so that the
+// request is never sent with it.
+func RequestHeaders(raw json.RawMessage) (http.Header, error) {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, errRequestHeaders
+	}
+	out := make(http.Header, len(obj))
+	for name, v := range obj {
+		var values []string
+		var header struct {
+			Value []string `json:"value"`
+		}
+		var one string
+		switch {
+		case json.Unmarshal(v, &header) == nil && header.Value != nil:
+			values = header.Value
+		case json.Unmarshal(v, &one) == nil:
+			values = []string{one}
+		case json.Unmarshal(v, &values) == nil:
+		default:
+			return nil, fmt.Errorf("%w: %s", errRequestHeaders, name)
+		}
+		if !httpguts.ValidHeaderFieldName(name) {
+			return nil, fmt.Errorf("%w: invalid name %q", errRequestHeaders, name)
+		}
+		for _, value := range values {
+			if !httpguts.ValidHeaderFieldValue(value) {
+				return nil, fmt.Errorf("%w: invalid value of %s", errRequestHeaders, name)
+			}
+		}
+		if len(values) > 0 {
+			out[name] = values
+		}
+	}
+	return out, nil
 }
 
 // errModifiedRepoPath is a modifiedRepoPath that names no repository path.

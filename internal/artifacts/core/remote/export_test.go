@@ -1,14 +1,26 @@
 package remote
 
 import (
+	"context"
+	"net/http"
+
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 )
+
+// Responded runs the alternative response workers ctx carries on res.
+func Responded(ctx context.Context, res *http.Response) error { return responded(ctx, res) }
+
+// AdmitContent runs the ALT_REMOTE_CONTENT workers ctx carries for q.
+func AdmitContent(ctx context.Context, q source.Request) error { return admitContent(ctx, q) }
 
 // These names open the policy's unexported parts to the external tests
 // (package remote_test). A test that needs the format registry or a format
 // slice belongs there: the slices import this package, so an in-package
 // test that imports them is an import cycle.
+
+// HooksFor reports whether the policy runs remote Workers for q.
+func HooksFor(p *Policy, q source.Request) bool { return p.hooksFor(q) != nil }
 
 // Kind is the retrieval class the policy gives q.
 func (p *Policy) Kind(q source.Request) model.RemoteKind { return p.kind(q) }

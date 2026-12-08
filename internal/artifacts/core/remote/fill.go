@@ -133,7 +133,14 @@ func (p *Policy) info(
 	if enabled(q.Repo.BypassHeadRequests) {
 		head.Resource.Method = http.MethodGet
 	}
-	res, err := p.fetchResponse(ctx, head, permit, opts, TransportRequest(head, e))
+	request := TransportRequest(head, e)
+	// Even sent as a GET, this exchange only asks about the file: it runs
+	// BEFORE_REMOTE_INFO, never BEFORE_REMOTE_DOWNLOAD (HOOK-10).
+	request.Info = true
+	res, err := p.fetchResponse(ctx, head, permit, opts, request)
+	if refused := workerRefusal(err); refused != nil {
+		return out, refused
+	}
 	if err != nil {
 		failure := PolicyError(err)
 		if stateErr := p.RecordFailure(ctx, head, permit, opts.Revision, failure); stateErr != nil {
@@ -151,6 +158,9 @@ func (p *Policy) info(
 		if err = p.ProjectResponse(head, res); err != nil {
 			return out, err
 		}
+	}
+	if err = responded(ctx, res); err != nil {
+		return out, err
 	}
 	normalizeMissing(head, res)
 	if err = p.RecordResponse(ctx, head, permit, opts.Revision, res); err != nil {

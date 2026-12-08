@@ -182,6 +182,14 @@
 // download routes hand AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR to, since a
 // download has no event; the workers module implements it
 // (workers/core/afteraction) and internal/app registers it.
+// The remote gates, implemented P17 (HOOK-10, #2265): RemoteHooks,
+// RemoteRequest, RemoteDecision and the remote payloads
+// (hooks_remote.go), which the remote retrieval policy runs around its
+// upstream requests; the workers module implements it (workers/core/gate,
+// remote.go) and internal/app registers it. GateClient carries the
+// downstream request's method, URI and client address for them. HOOK-11
+// (#2266) added the four ALT_ actions, RemoteDecision.ModifiedRepoPath,
+// GateDecision.ModifiedBy and RemotePathPayload.
 //
 // # Testing
 //

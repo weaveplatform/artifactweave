@@ -20,6 +20,14 @@ func (p *Policy) fetchResponse(
 		}
 		return p.GitFetch(ctx, p, q, permit, opts)
 	}
+	if h := hooksFrom(ctx); h != nil {
+		request.Hooks = h.exchange
+		// ALT_REMOTE_PATH runs here, before the transport sends anything and
+		// so before BEFORE_REMOTE_INFO, which the transport runs (HOOK-11).
+		if err := h.alternativePath(ctx, &request); err != nil {
+			return nil, err
+		}
+	}
 	if p.Fetch != nil {
 		return p.Fetch(ctx, q, permit, opts, request)
 	}
