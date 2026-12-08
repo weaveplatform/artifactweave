@@ -84,7 +84,8 @@ func (p Push) item(ctx context.Context, run model.PushRun, item model.PushItem, 
 	if item.Action == model.PushDelete {
 		return p.delete(ctx, run, item, fence)
 	}
-	connection, err := p.connection(ctx, run, p.sourceGate(*item.Source), fence)
+	var targetURL string
+	connection, err := p.targetConnection(ctx, run, p.sourceGate(*item.Source), fence, &targetURL)
 	if err != nil {
 		if errors.Is(err, kernel.ErrConflict) || errors.Is(err, kernel.ErrNotFound) {
 			return p.outcome(ctx, run, item, fence, model.PushSkipped, "source_changed")
@@ -97,6 +98,11 @@ func (p Push) item(ctx context.Context, run model.PushRun, item model.PushItem, 
 	}
 	if item.Phase == model.PushIntent {
 		if errors.Is(err, kernel.ErrNotFound) || !samePushContent(*item.Source, observed) {
+			// Only content the target lacks asks: a target that already
+			// holds it needs verification alone, which sends nothing.
+			if refused, err := p.askWorkers(ctx, run, item, replicationAction(item), targetURL); err != nil || refused {
+				return p.refusedItem(ctx, run, item, fence, refused, err)
+			}
 			if err := p.upload(ctx, run, item, fence); err != nil {
 				return p.targetError(ctx, run, item, fence, err)
 			}
@@ -124,32 +130,43 @@ func (p Push) item(ctx context.Context, run model.PushRun, item model.PushItem, 
 		return p.outcome(ctx, run, item, fence, model.PushSkipped, "target_changed")
 	}
 	if item.Phase == model.PushContentVerified && run.Binding.SyncProperties {
-		if !samePushProperties(item.Source.Properties, observed.Properties) {
-			if err := connection.Properties(ctx, item.Path, item.Source.Properties, p.mutationFence(run, p.sourceGate(*item.Source), fence)); err != nil {
-				return p.targetError(ctx, run, item, fence, err)
-			}
-			connection, err = p.connection(ctx, run, p.sourceGate(*item.Source), fence)
-			if err != nil {
-				return p.changedSource(ctx, run, item, fence, err)
-			}
-			observed, err = connection.Inspect(ctx, item.Path)
-			if err != nil {
-				return p.targetError(ctx, run, item, fence, err)
-			}
-			if !samePushContent(*item.Source, observed) || !samePushProperties(item.Source.Properties, observed.Properties) {
-				return p.targetError(ctx, run, item, fence, port.PushTargetMetadata)
-			}
-		}
-		err = p.recordItem(ctx, run, item, p.sourceGate(*item.Source), fence, func(next *model.PushItem) {
-			next.Phase, next.VerifiedTarget = model.PushMetadataVerified, &observed.Snapshot
-		})
-		return p.changedSource(ctx, run, item, fence, err)
+		return p.properties(ctx, run, item, fence, connection, observed, targetURL)
 	}
 	if run.Binding.SyncProperties && !samePushProperties(item.Source.Properties, observed.Properties) {
 		return p.outcome(ctx, run, item, fence, model.PushSkipped, "target_changed")
 	}
 	err = p.recordItem(ctx, run, item, p.sourceGate(*item.Source), fence, func(next *model.PushItem) {
 		next.Phase, next.Outcome, next.VerifiedTarget = model.PushItemComplete, model.PushSucceeded, &observed.Snapshot
+	})
+	return p.changedSource(ctx, run, item, fence, err)
+}
+
+// properties replaces the target's properties of an item whose content is
+// verified, when they differ, and records the item metadata-verified.
+func (p Push) properties(ctx context.Context, run model.PushRun, item model.PushItem, fence PushFence,
+	connection port.PushConnection, observed port.PushTargetItem, targetURL string,
+) error {
+	if !samePushProperties(item.Source.Properties, observed.Properties) {
+		if refused, err := p.askWorkers(ctx, run, item, artifactsapi.ActionBeforePropertyReplication, targetURL); err != nil || refused {
+			return p.refusedItem(ctx, run, item, fence, refused, err)
+		}
+		if err := connection.Properties(ctx, item.Path, item.Source.Properties, p.mutationFence(run, p.sourceGate(*item.Source), fence)); err != nil {
+			return p.targetError(ctx, run, item, fence, err)
+		}
+		connection, err := p.connection(ctx, run, p.sourceGate(*item.Source), fence)
+		if err != nil {
+			return p.changedSource(ctx, run, item, fence, err)
+		}
+		observed, err = connection.Inspect(ctx, item.Path)
+		if err != nil {
+			return p.targetError(ctx, run, item, fence, err)
+		}
+		if !samePushContent(*item.Source, observed) || !samePushProperties(item.Source.Properties, observed.Properties) {
+			return p.targetError(ctx, run, item, fence, port.PushTargetMetadata)
+		}
+	}
+	err := p.recordItem(ctx, run, item, p.sourceGate(*item.Source), fence, func(next *model.PushItem) {
+		next.Phase, next.VerifiedTarget = model.PushMetadataVerified, &observed.Snapshot
 	})
 	return p.changedSource(ctx, run, item, fence, err)
 }

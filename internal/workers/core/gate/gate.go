@@ -339,6 +339,7 @@ func (g *Gate) Before(ctx context.Context, req artapi.GateRequest) (artapi.GateD
 				msg = fmt.Sprintf("Worker '%s' returned a warning", e.w.Key)
 			}
 			warnings = append(warnings, msg)
+			decision.Warned = append(decision.Warned, e.w.Key)
 		}
 		if decision.ModifiedRepoPath == "" && len(out.ModifiedRepoPath) > 0 {
 			p, err := ModifiedRepoPath(out.ModifiedRepoPath)

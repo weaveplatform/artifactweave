@@ -60,7 +60,11 @@
 // Implemented in HOOK-01: Wants, Before and the index's refresh. The item
 // routes, the native download routes, the Docker registry, VCS and P2 gate
 // BEFORE_DOWNLOAD and BEFORE_DOWNLOAD_REQUEST through it; the other
-// before-actions arrive with HOOK-03 to HOOK-12. HOOK-08 (#2263) added
+// before-actions arrive with HOOK-03 to HOOK-12. HOOK-12 (#2267) runs the
+// replication actions for single push replication
+// (federation/core/replication), selected by the source repository, and
+// Before lists the workers that warned (GateDecision.Warned) for a caller
+// with no client to send a warning header to. HOOK-08 (#2263) added
 // token.go: Tokens, the access/api.TokenGate over the same index, which
 // runs BEFORE_CREATE_TOKEN and BEFORE_REVOKE_TOKEN and stages
 // BEFORE_TOKEN_EXPIRY runs as workers.run-after items. HOOK-06 (#2261)
@@ -87,6 +91,11 @@
 //     the index refresh on a commit and on the interval, modifiedRepoPath
 //     parsing, and a worker already on the call chain skipped through the
 //     real engine; BenchmarkUnitWantsWithoutWorkers keeps Wants cheap.
+//   - replication_test.go: each replication action's point (P37 for
+//     statistics), its bare statuses, its filter by the source repository,
+//     its refusal and the warners' keys.
+//   - test/server/federation TestAccSinglePushWorkers* runs the gate with
+//     a fake engine under push replication on SQLite and PostgreSQL.
 //   - token_test.go: Wants, the status families' combination, warnings
 //     and failures, project selection, and the expiry items' shape and
 //     size; BenchmarkUnitTokenWantsWithoutWorkers.

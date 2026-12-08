@@ -172,6 +172,11 @@
 // BEFORE_BUILD_INFO_SAVE, BuildInfoPayload and JFrog's DetailedBuildRun
 // derived from a document (hooks_build.go), and BuildDocuments, which the
 // AFTER_BUILD_INFO_SAVE input reads.
+// The replication gates, implemented P17 (HOOK-12, #2267): the five
+// BEFORE_*_REPLICATION actions and ReplicationPayload
+// (hooks_replication.go), which federation's push replication asks through
+// the same Gate, and GateDecision.Warned, the keys of the workers that
+// warned, which it logs having no client to tell.
 // The download after-actions, implemented P17 (HOOK-09, #2264): AfterHook,
 // AfterRequest and AfterDownloadPayload (hooks.go), the contract the
 // download routes hand AFTER_DOWNLOAD and AFTER_DOWNLOAD_ERROR to, since a

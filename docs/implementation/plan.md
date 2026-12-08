@@ -67,7 +67,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P34 Database portability | Not started | MySQL, dialect/migration equivalence and supported-engine inventory |
 | P35 High availability | Not started | Shared sessions, distributed work, failover and rolling upgrades |
 | P36 Migration, backup and recovery | Not started | Artifactory/Access import/export, XML POST and coordinated recovery |
-| P37 Advanced replication and interoperability | Not started | Multi-push, event/checksum replication and cross-vendor contracts |
+| P37 Advanced replication and interoperability | Not started | Multi-push, event/checksum replication, statistics synchronisation with its `BEFORE_STATISTICS_REPLICATION` call site, and cross-vendor contracts |
 | P38 Operations and external integrations | Not started | IAM, Vault, logs, metrics, support, key administration and queued-work controls |
 | P39 Web console | Not started | Repository, identity, governance and operations workflows |
 | P40 Estate and hosted-service integrations | Not started | Mission Control, MyJFrog, JFConnect, bridges and Pipelines replacement/integration |
@@ -2355,6 +2355,9 @@ the relevant P23 to P33 producer contracts and permission models are implemented
 **Tasks**
 1. Implement multi-push, event-triggered and checksum replication, schedules, per-target
    status, retry/catch-up, conflict/delete/property behavior and new format/evidence support.
+   Statistics synchronisation (`syncStatistics`, refused at admission since P11) belongs
+   here, and with it the `BEFORE_STATISTICS_REPLICATION` worker call site: the P17 gate
+   already runs the action (HOOK-12, #2267), so P37 only asks it before each statistics item.
 2. Research and implement the documented cross-vendor replication/federation integration
    contracts. Preserve the existing artifactweave peer protocol; external interoperability
    requires its own adapter and observed evidence, not an assertion of wire compatibility.
