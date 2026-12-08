@@ -214,6 +214,62 @@ func TestUnitGateIndexRefreshes(t *testing.T) {
 	g.Stop()
 }
 
+// staleStore's first List reads the workers, then holds its answer until
+// release closes: a loop refresh whose read began before a save commits.
+type staleStore struct {
+	port.Store
+	read, release chan struct{}
+	once          sync.Once
+}
+
+func (s *staleStore) Workers() port.WorkerStore { return staleWorkers{s.Store.Workers(), s} }
+
+type staleWorkers struct {
+	port.WorkerStore
+	s *staleStore
+}
+
+func (w staleWorkers) List(ctx context.Context, f port.WorkerFilter) ([]model.Worker, error) {
+	list, err := w.WorkerStore.List(ctx, f)
+	first := false
+	w.s.once.Do(func() { first = true })
+	if first {
+		close(w.s.read)
+		<-w.s.release
+	}
+	return list, err
+}
+
+// TestUnitGateObserveWinsOverAStaleRefresh: a refresh that read the store
+// before a save and stores its index after the save's Observe began must
+// not replace the index Observe builds, or a worker saved before a request
+// would not be asked for up to RefreshInterval (#2304). The stale refresh is
+// released when Observe returns, or after a moment if Observe waits for it:
+// without the refresh mutex Observe returns first and the stale index lands
+// last.
+func TestUnitGateObserveWinsOverAStaleRefresh(t *testing.T) {
+	st := &staleStore{Store: newStore(), read: make(chan struct{}), release: make(chan struct{})}
+	g := New(Deps{Store: st, Runner: &fakeRunner{}})
+	stale := make(chan error, 1)
+	go func() { stale <- g.Refresh(t.Context()) }()
+	<-st.read
+	save(t, st, "saved", model.WorkerFilter{Present: true, RepoKeys: []string{"generic-local"}})
+	observed := make(chan struct{})
+	go func() { g.Observe(t.Context(), nil, nil); close(observed) }()
+	select {
+	case <-observed:
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(st.release)
+	if err := <-stale; err != nil {
+		t.Fatal(err)
+	}
+	<-observed
+	if !g.Wants(artapi.ActionBeforeDownload, "generic-local", "") {
+		t.Fatal("a refresh that read before the save replaced the index Observe built")
+	}
+}
+
 // TestUnitModifiedRepoPath reads the object and the string forms and
 // refuses what names no path.
 func TestUnitModifiedRepoPath(t *testing.T) {
