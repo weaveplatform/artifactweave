@@ -27,6 +27,15 @@ func (r restoreStore) positions() *memtx.Table[int64, restorePosition] {
 	return memtx.TableOf[int64, restorePosition](r.s.Store, "archive_restore_progress")
 }
 
+type restoreFailureKey struct {
+	Execution int64
+	Unit      int
+}
+
+func (r restoreStore) failures() *memtx.Table[restoreFailureKey, model.ArchiveRestoreFailure] {
+	return memtx.TableOf[restoreFailureKey, model.ArchiveRestoreFailure](r.s.Store, "archive_restore_failures")
+}
+
 func (r restoreStore) Create(ctx context.Context, job model.ArchiveRestoreJob) error {
 	if !r.s.InTx(ctx) || job.NextUnit != 0 {
 		return fmt.Errorf("archive restore plan requires transactional admission at its first unit: %w", kernel.ErrInvalid)
@@ -75,4 +84,36 @@ func (r restoreStore) Advance(ctx context.Context, id int64, expected int) error
 		r.positions().Put(id, position)
 		return nil
 	})
+}
+
+func (r restoreStore) Fail(ctx context.Context, id int64, failure model.ArchiveRestoreFailure) error {
+	if !r.s.InTx(ctx) {
+		return fmt.Errorf("archive restore failure requires a transaction: %w", kernel.ErrInvalid)
+	}
+	if err := failure.Validate(); err != nil {
+		return err //nolint:wrapcheck // the model names the invalid failure
+	}
+	return r.s.Do(ctx, func() error {
+		key := restoreFailureKey{Execution: id, Unit: failure.Unit}
+		position, ok := r.positions().Get(id)
+		if !ok || position.Next <= failure.Unit || r.failures().Has(key) {
+			return memtx.Conflict("archive restore failure", id)
+		}
+		r.failures().Put(key, failure)
+		return nil
+	})
+}
+
+func (r restoreStore) Failures(ctx context.Context, id int64) ([]model.ArchiveRestoreFailure, error) {
+	var out []model.ArchiveRestoreFailure
+	err := r.s.Do(ctx, func() error {
+		out = r.failures().All(func(k restoreFailureKey, _ model.ArchiveRestoreFailure) bool {
+			return k.Execution == id
+		}, func(a, b model.ArchiveRestoreFailure) int { return a.Unit - b.Unit })
+		if len(out) == 0 {
+			out = nil
+		}
+		return nil
+	})
+	return out, err
 }

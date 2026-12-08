@@ -3,11 +3,14 @@ package restore_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 	"testing"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
@@ -326,4 +329,70 @@ func TestUnitRestoreWorkerRefusalFailsTheUnitAtOnce(t *testing.T) {
 	finished := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
 	storekit.Same(t, "refused unit counted as failed", int64(1), finished.Failed)
 	storekit.Same(t, "nothing completed", int64(0), finished.Completed)
+	storekit.Same(t, "the worker's message is the reason", []model.ArchiveRestoreFailure{{Unit: 0, Reason: "stays archived"}},
+		storekit.Get[[]model.ArchiveRestoreFailure](t)(f.db.ArchiveRestore().Failures(ctx, run.ID)))
+}
+
+// TestUnitRestoreFailedUnitsRecordTheirReason: a BEFORE_CREATE refusal keeps
+// the worker's message, bounded to one line, and any other failure on its
+// final attempt keeps a code, never the error's text.
+func TestUnitRestoreFailedUnitsRecordTheirReason(t *testing.T) {
+	ctx := t.Context()
+	f := newRestoreBoundaries()
+	prefix := "line one line two "
+	long := "line one\nline\ttwo " + strings.Repeat("é", model.MaxRestoreFailureReason)
+	causes := []error{
+		&artapi.GateRefusal{Action: artapi.ActionBeforeCreate, Worker: "w", Message: "libs/a.jar stays archived"},
+		nil,
+		fmt.Errorf("parent occupied for postgres://admin:s3cret@db: %w", kernel.ErrConflict),
+		errors.New("s3 endpoint https://key:s3cret@bucket refused"),
+		&artapi.GateRefusal{Action: artapi.ActionBeforeCreate, Worker: "w", Message: " \n "},
+		&artapi.GateRefusal{Action: artapi.ActionBeforeCreate, Worker: "w", Message: long},
+		fmt.Errorf("cold read: %w", blob.ErrNotFound),
+		artapi.ErrColdTierUnavailable,
+		fmt.Errorf("destination: %w", kernel.ErrForbidden),
+	}
+	units := make([]artapi.ArchiveRestoreUnit, 0, len(causes))
+	for i := range causes {
+		units = append(units, restoreTestUnit("libs", int64(i+1)))
+	}
+	run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, units...))
+	f.service.Restorer = restoreStub(func(ctx context.Context, unit artapi.ArchiveRestoreUnit, checks artapi.ArchiveRestoreChecks) error {
+		if err := causes[unit.Files[0].ID-1]; err != nil {
+			return err
+		}
+		return f.db.Tx(ctx, func(ctx context.Context) error { return checks.Record(ctx, unit.Destinations[0]) })
+	})
+	lease := f.lease(t, "final-worker")
+	lease.FinalAttempt = true
+	storekit.Must(t, f.service.Execute(ctx, lease))
+	bounded := prefix + strings.Repeat("é", (model.MaxRestoreFailureReason-len(prefix))/2)
+	storekit.Same(t, "each failed unit's reason", []model.ArchiveRestoreFailure{
+		{Unit: 0, Reason: "libs/a.jar stays archived"},
+		{Unit: 2, Reason: "destination_changed"},
+		{Unit: 3, Reason: "restore_failed"},
+		{Unit: 4, Reason: "worker_refused"},
+		{Unit: 5, Reason: bounded},
+		{Unit: 6, Reason: "blob_unavailable"},
+		{Unit: 7, Reason: "cold_storage_unavailable"},
+		{Unit: 8, Reason: "access_denied"},
+	}, storekit.Get[[]model.ArchiveRestoreFailure](t)(f.db.ArchiveRestore().Failures(ctx, run.ID)))
+	finished := storekit.Get[model.ArchiveExecution](t)(f.db.Archive().Execution(ctx, run.ID))
+	storekit.Same(t, "failed count matches the reasons", int64(8), finished.Failed)
+}
+
+// TestUnitRestoreRetriedUnitKeepsNoReason: a failure the queue will retry
+// settles nothing, so it records no reason until its final attempt.
+func TestUnitRestoreRetriedUnitKeepsNoReason(t *testing.T) {
+	ctx := t.Context()
+	f := newRestoreBoundaries()
+	run := storekit.Get[model.ArchiveExecution](t)(admitRestoreUnits(f.service, ctx, restoreTestUnit("libs", 1)))
+	f.service.Restorer = restoreStub(func(context.Context, artapi.ArchiveRestoreUnit, artapi.ArchiveRestoreChecks) error {
+		return errRestoreInterrupted
+	})
+	if err := f.service.Execute(ctx, f.lease(t, "worker")); !errors.Is(err, errRestoreInterrupted) {
+		t.Fatalf("retryable failure: %v", err)
+	}
+	failures := storekit.Get[[]model.ArchiveRestoreFailure](t)(f.db.ArchiveRestore().Failures(ctx, run.ID))
+	storekit.Same(t, "no reason before the final attempt", 0, len(failures))
 }

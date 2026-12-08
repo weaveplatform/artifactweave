@@ -13,10 +13,18 @@ import (
 
 func (s Service) recordUnit(
 	ctx context.Context, id int64, next int, unit artapi.ArchiveRestoreUnit,
-	target *artapi.ArchiveRestoreDestination, fence leaseFence,
+	target *artapi.ArchiveRestoreDestination, fence leaseFence, reason string,
 ) error {
 	if err := s.Store.ArchiveRestore().Advance(ctx, id, next); err != nil {
 		return fmt.Errorf("advance archive restore progress: %w", err)
+	}
+	if target == nil {
+		// The reason commits with the failed count, so the history never
+		// shows a failure without one.
+		failure := model.ArchiveRestoreFailure{Unit: next, Reason: reason}
+		if err := s.Store.ArchiveRestore().Fail(ctx, id, failure); err != nil {
+			return fmt.Errorf("record archive restore failure reason: %w", err)
+		}
 	}
 	execution, err := s.execution(ctx, id)
 	if err != nil {

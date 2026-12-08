@@ -8,6 +8,7 @@ import (
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
@@ -71,7 +72,7 @@ func (s Service) restoreUnit(
 			return s.Refresh(ctx, job.Credential, execution)
 		},
 		Record: func(ctx context.Context, destination artapi.ArchiveRestoreDestination) error {
-			if err := s.recordUnit(ctx, execution.ID, next, unit, &destination, fence); err != nil {
+			if err := s.recordUnit(ctx, execution.ID, next, unit, &destination, fence, ""); err != nil {
 				return fmt.Errorf("record restored archive unit: %w", errors.Join(work.ErrUnsettled, err))
 			}
 			return nil
@@ -91,7 +92,7 @@ func (s Service) restoreUnit(
 		// The queue retry budget is spent. Settle this unit and let the rest
 		// of the plan restore, keeping earlier successful units committed.
 		if recordErr := s.Store.Tx(ctx, func(ctx context.Context) error {
-			return s.recordUnit(ctx, execution.ID, next, unit, nil, fence)
+			return s.recordUnit(ctx, execution.ID, next, unit, nil, fence, failureReason(err))
 		}); recordErr != nil {
 			return fmt.Errorf("settle failed restore unit: %w", errors.Join(work.ErrUnsettled, err, recordErr))
 		}
@@ -105,6 +106,42 @@ func (s Service) restoreUnit(
 func workerRefused(err error) bool {
 	var refusal *artapi.GateRefusal
 	return errors.As(err, &refusal)
+}
+
+// Failure reasons other than a worker's message. They are codes rather than
+// the error's text because that text can carry store and blob-store detail,
+// such as an endpoint or a driver message, which an admin's history must not
+// show; the archive run's unit reasons are codes for the same reason.
+const (
+	reasonRefused         = "worker_refused"
+	reasonAccessDenied    = "access_denied"
+	reasonDestination     = "destination_changed"
+	reasonBlobUnavailable = "blob_unavailable"
+	reasonColdUnavailable = "cold_storage_unavailable"
+	reasonRestoreFailed   = "restore_failed"
+)
+
+// failureReason is what a failed unit records: a refusing worker's own
+// message, bounded, or a code for any other failure.
+func failureReason(err error) string {
+	var refusal *artapi.GateRefusal
+	switch {
+	case errors.As(err, &refusal):
+		if reason := model.BoundRestoreFailureReason(refusal.Message); reason != "" {
+			return reason
+		}
+		return reasonRefused
+	case errors.Is(err, artapi.ErrColdTierUnavailable):
+		return reasonColdUnavailable
+	case errors.Is(err, blob.ErrNotFound):
+		return reasonBlobUnavailable
+	case errors.Is(err, kernel.ErrForbidden), errors.Is(err, kernel.ErrBadCredentials), errors.Is(err, kernel.ErrUnauthenticated):
+		return reasonAccessDenied
+	case errors.Is(err, kernel.ErrConflict), errors.Is(err, kernel.ErrNotFound):
+		return reasonDestination
+	default:
+		return reasonRestoreFailed
+	}
 }
 
 func (s Service) begin(ctx context.Context, id int64, fence leaseFence) (model.ArchiveExecution, error) {
