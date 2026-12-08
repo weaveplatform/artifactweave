@@ -160,6 +160,10 @@
 // delete gates, implemented P17 (HOOK-04, #2259): BEFORE_COPY, BEFORE_MOVE
 // and BEFORE_DELETE and their payloads (hooks_transfer.go), and
 // PropertyReader, which the AFTER_COPY and AFTER_MOVE inputs read.
+// The repository gates, implemented P17 (HOOK-06, #2261): BEFORE_REPO_CREATE,
+// BEFORE_REPO_UPDATE and BEFORE_REPO_DELETE and RepositoryPayload
+// (hooks_repository.go), and the repository.created, .updated and .deleted
+// topics with RepositoryEvent (events.go).
 //
 // # Testing
 //

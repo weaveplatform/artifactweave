@@ -177,6 +177,15 @@ func Spellings(name string) []string {
 	return out
 }
 
+// RepositoryScoped reports whether the canonical action name concerns a
+// whole repository rather than an item in one: the six BEFORE_REPO_* and
+// AFTER_REPO_* actions (HOOK-06). Their filter's repoKeys and any*
+// switches select the changed repository, and its include and exclude
+// patterns, which address paths, do not apply [I].
+func RepositoryScoped(name string) bool {
+	return strings.HasPrefix(name, "BEFORE_REPO_") || strings.HasPrefix(name, "AFTER_REPO_")
+}
+
 // Lookup returns the action name names, through its alias when it is one.
 func Lookup(name string) (Action, bool) {
 	canonical, ok := Canonical(name)

@@ -149,9 +149,13 @@ func (s *Service) consume(ctx context.Context, d events.Delivery) error {
 	if !ok {
 		return nil
 	}
-	class, ok, err := s.class(ctx, subj.repoKey)
-	if err != nil || !ok && !t.outlivesRepository {
-		return err
+	class := subj.class
+	if class == "" {
+		var ok bool
+		class, ok, err = s.class(ctx, subj.repoKey)
+		if err != nil || !ok && !t.outlivesRepository {
+			return err
+		}
 	}
 	return s.enqueue(ctx, t.action, d.Key, subj.repoKey, class, subj.path, Item{
 		Topic: d.Event.Topic, Event: d.Event.Payload, TriggeredBy: principal(subj.actor), At: d.Event.At,

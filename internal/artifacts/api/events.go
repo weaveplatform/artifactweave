@@ -22,6 +22,13 @@ const (
 	BuildUploaded    = "build.uploaded"
 	BuildDeleted     = "build.deleted"
 	BuildPromoted    = "build.promoted"
+	// The repository topics (HOOK-06) record a committed create, update or
+	// delete of a repository's configuration, whoever made it. They map to
+	// no webhook domain, as JFrog has none for repositories; the workers'
+	// AFTER_REPO_* actions consume them.
+	RepositoryCreated = "repository.created"
+	RepositoryUpdated = "repository.updated"
+	RepositoryDeleted = "repository.deleted"
 )
 
 // EventMetadata is a committed outcome and sanitized actor. It intentionally
@@ -66,6 +73,20 @@ type PropertyEvent struct {
 	EventMetadata
 	Item     EventArtifact `json:"item"`
 	Property string        `json:"property"`
+}
+
+// RepositoryEvent records one committed repository change: a descriptive
+// snapshot with no configuration body, URL or credential. Changes, on an
+// update only, names each changed field with its values, a credential's
+// masked (MaskedValue): the one part of a configuration an event carries,
+// because AFTER_REPO_UPDATE's changeAttributes cannot be rebuilt once the
+// previous configuration is gone (decision 0011).
+type RepositoryEvent struct {
+	EventMetadata
+	Repository   EventRepository       `json:"repository"`
+	Class        repo.Class            `json:"class"`
+	Environments []string              `json:"environments,omitempty"`
+	Changes      []RepoChangeAttribute `json:"changes,omitempty"`
 }
 
 // EventImage is the logical image/tag affected by a registry operation.

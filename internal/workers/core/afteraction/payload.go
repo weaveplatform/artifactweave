@@ -20,6 +20,9 @@ const afterCreate = "AFTER_CREATE"
 type subject struct {
 	repoKey, path string
 	actor         outbox.Actor
+	// class is the repository's class when the event records it (a
+	// repository event); empty to read it from the repository.
+	class repo.Class
 }
 
 // topic is how one event topic triggers after-actions. HOOK-04 to HOOK-07
@@ -45,7 +48,9 @@ type topic struct {
 //
 // A copy or move triggers AFTER_COPY or AFTER_MOVE for each landed item,
 // file or folder, and a delete AFTER_DELETE for each removed file (the
-// events HOOK-04 consumes).
+// events HOOK-04 consumes). A repository's create, update or delete
+// triggers AFTER_REPO_CREATE, AFTER_REPO_UPDATE or AFTER_REPO_DELETE once
+// (HOOK-06); a removed repository's files still trigger AFTER_DELETE each.
 var topics = map[string]topic{
 	artapi.ArtifactDeployed: {action: afterCreate, subject: createdFile, request: afterCreateRequest},
 	artapi.ArtifactCached:   {action: afterCreate, subject: createdFile, request: afterCreateRequest},
@@ -54,6 +59,9 @@ var topics = map[string]topic{
 	artapi.ArtifactDeleted: {
 		action: afterDelete, subject: deletedFile, request: afterDeleteRequest, outlivesRepository: true,
 	},
+	artapi.RepositoryCreated: {action: afterRepoCreate, subject: changedRepository, request: afterRepoRequest},
+	artapi.RepositoryUpdated: {action: afterRepoUpdate, subject: changedRepository, request: afterRepoRequest},
+	artapi.RepositoryDeleted: {action: afterRepoDelete, subject: changedRepository, request: afterRepoRequest},
 }
 
 // createdFile decodes an ArtifactEvent. A folder triggers no AFTER_CREATE

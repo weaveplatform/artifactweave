@@ -135,7 +135,11 @@
 // (aql_releases.go), and binds an items query's criteria on them before
 // the find; #2142 binds a builds or build.promotions query's criteria on
 // the release rows its build paths' items reach the same way, before the
-// build search.
+// build search. P17 HOOK-06 (#2261) asks the BEFORE_REPO_* workers before
+// a repository create, update or delete, single or batched, and answers a
+// refusal 403 with the worker's message (repository_gate.go);
+// internal/app's TestAccWorkersRepositoryOverStores runs them through the
+// router.
 //
 // # Testing
 //

@@ -115,11 +115,29 @@ var sharedTypes = map[string]declaration{
 		{name: "scopes", ts: "string[]", doc: "Where the dependency is used.", sample: []any{"compile"}},
 		{name: "requestedBy", ts: "string[][]", doc: "The chains of dependencies that pulled it in.", sample: []any{[]any{"org.example:app:1.0"}}},
 	}},
-	"RepositoryInfo": {name: "RepositoryInfo", doc: "A repository's identity.", fields: []field{
-		{name: "key", ts: "string", doc: "Repository key.", sample: sampleRepo},
-		{name: "type", ts: "string", doc: "local, remote, virtual or federated.", sample: "local"},
+	"RepoEventContext": {name: "RepoEventContext", doc: "Who changes the repository.", fields: []field{
+		{name: "actor", ts: "string", doc: "Who acts: the user name.", sample: "repo-admin"},
+	}},
+	"RepoMetadata": {name: "RepoMetadata", doc: "The repository being changed.", fields: []field{
+		{name: "repositoryKey", ts: "string", doc: "Repository key.", sample: sampleRepo},
+		{name: "repositoryType", ts: "string", doc: "local, remote, virtual or federated.", sample: "local"},
 		{name: "packageType", ts: "string", doc: "The package type, such as maven or npm.", sample: "maven"},
-		{name: "projectKey", ts: "string", doc: "The owning project, empty for none.", sample: ""},
+		{name: "isFederated", ts: "boolean", doc: "True for a federated repository.", sample: false},
+		{name: "project", ts: "string | null", doc: "The owning project's key, null for none.", sample: "payments"},
+		{name: "hasSharedProjects", ts: "boolean", doc: "True when other projects share the repository.", sample: false},
+		{name: "hasReplication", ts: "boolean", doc: "True when the repository replicates.", sample: false},
+		{name: "environments", ts: "string[]", doc: "The environments the repository is in.", sample: []any{"PROD"}},
+	}},
+	"RepoUserContext": {name: "RepoUserContext", doc: "Who made the request, and through what.", fields: []field{
+		{name: "id", ts: "string", doc: "User name, or a token's subject.", sample: "repo-admin"},
+		{name: "isToken", ts: "boolean", doc: "True when a token authenticated the request.", sample: false},
+		{name: "realm", ts: "string", doc: "Where the user is defined.", sample: "internal"},
+		{name: "triggerSource", ts: "string", doc: "Where the change was asked for.", sample: "REST_API"},
+	}},
+	"RepoChangeAttribute": {name: "RepoChangeAttribute", doc: "One changed member of the configuration.", fields: []field{
+		{name: "attributeName", ts: "string", doc: "The member's name; a nested member's joined to its object's by ».", sample: "description"},
+		{name: "oldValue", ts: "string | null", doc: "The value before, as text; a credential's reads ***.", sample: "Release builds"},
+		{name: "newValue", ts: "string | null", doc: "The value after, as text; a credential's reads ***.", sample: "Release builds of the payments team"},
 	}},
 	"TokenSpec": {name: "TokenSpec", doc: "The token asked for.", fields: []field{
 		{name: "subject", ts: "string", doc: "Who the token acts as.", sample: "ci-bot"},
@@ -173,11 +191,20 @@ var (
 	downloadMetadata = field{name: "metadata", ts: "DownloadMetadata", doc: "The item being read."}
 	deleteMetadata   = field{name: "metadata", ts: "DeleteMetadata", doc: "The item being deleted."}
 	build            = field{name: "build", ts: "BuildInfo", doc: "The build-info document."}
-	repository       = field{name: "repository", ts: "RepositoryInfo", doc: "The repository."}
-	propertyName     = field{name: "name", ts: "string", doc: "The property's name.", sample: "build.status"}
-	propertyValues   = field{name: "values", ts: "string[]", doc: "The property's values.", sample: []any{"release"}}
-	token            = field{name: "token", ts: "Token", doc: "The token."}
-	remoteStatus     = field{name: "statusCode", ts: "number", doc: "The status the remote answered.", sample: 200}
+	repoContext      = field{name: "context", ts: "RepoEventContext", doc: "Who changes the repository."}
+	repoMetadata     = field{name: "metadata", ts: "RepoMetadata", doc: "The repository being changed."}
+	repoUserContext  = field{name: "userContext", ts: "RepoUserContext", doc: "Who made the request."}
+	repoChanges      = field{name: "changeAttributes", ts: "RepoChangeAttribute[]", doc: "What the update changes."}
+	repoConfig       = func(optional bool, doc string) field {
+		return field{
+			name: "config", ts: "{ [name: string]: unknown }", optional: optional, doc: doc,
+			sample: map[string]any{"key": sampleRepo, "rclass": "local", "packageType": "maven", "description": ""},
+		}
+	}
+	propertyName   = field{name: "name", ts: "string", doc: "The property's name.", sample: "build.status"}
+	propertyValues = field{name: "values", ts: "string[]", doc: "The property's values.", sample: []any{"release"}}
+	token          = field{name: "token", ts: "Token", doc: "The token."}
+	remoteStatus   = field{name: "statusCode", ts: "number", doc: "The status the remote answered.", sample: 200}
 
 	modifiedRepoPath = field{
 		name: "modifiedRepoPath", ts: "RepoPath", optional: true,
@@ -356,15 +383,18 @@ var table = []entry{
 	},
 	{
 		name: "AFTER_REPO_CREATE", app: Artifactory, description: "Runs after a repository is created.",
-		fields: fields(repository, userContext),
+		fields: fields(repoContext, repoMetadata, repoUserContext,
+			repoConfig(true, "The configuration as a read answers it, without credentials; absent once the repository is gone.")),
 	},
 	{
 		name: "AFTER_REPO_DELETE", app: Artifactory, description: "Runs after a repository is deleted.",
-		fields: fields(repository, userContext),
+		fields: fields(repoContext, repoMetadata, repoUserContext,
+			field{name: "statusCode", ts: "number", doc: "The deletion's status.", sample: 200},
+			field{name: "partial", ts: "boolean", doc: "True when only part of the content was deleted.", sample: false}),
 	},
 	{
 		name: "AFTER_REPO_UPDATE", app: Artifactory, description: "Runs after a repository's configuration changes.",
-		fields: fields(repository, userContext),
+		fields: fields(repoContext, repoMetadata, repoUserContext, repoChanges),
 	},
 	{
 		name: "AFTER_WORKLOAD_STATE_CHANGE", app: Runtime,
@@ -472,16 +502,17 @@ var table = []entry{
 	},
 	{
 		name: "BEFORE_REPO_CREATE", app: Artifactory, description: "Runs before a repository is created, and may refuse it.",
-		fields: fields(repository, userContext),
+		fields: fields(repoContext, repoMetadata, repoUserContext,
+			repoConfig(false, "The configuration to be stored, as a read would answer it, without credentials.")),
 	},
 	{
 		name: "BEFORE_REPO_DELETE", app: Artifactory, description: "Runs before a repository is deleted, and may refuse it.",
-		fields: fields(repository, userContext),
+		fields: fields(repoContext, repoMetadata, repoUserContext),
 	},
 	{
 		name: "BEFORE_REPO_UPDATE", app: Artifactory,
 		description: "Runs before a repository's configuration changes, and may refuse the change.",
-		fields:      fields(repository, userContext),
+		fields:      fields(repoContext, repoMetadata, repoUserContext, repoChanges),
 	},
 	{
 		name: "BEFORE_REVOKE_TOKEN", app: Access, description: "Runs before an access token is revoked, and may refuse it.",

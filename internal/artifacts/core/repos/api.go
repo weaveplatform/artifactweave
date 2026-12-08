@@ -103,7 +103,7 @@ func (r repositories) Create(ctx context.Context, c repo.Config) error {
 				}
 			}
 		}
-		return nil
+		return r.emit(ctx, artifactsapi.RepositoryCreated, c, nil)
 	})
 }
 
@@ -111,6 +111,10 @@ func (r repositories) Update(ctx context.Context, c repo.Config) error {
 	return r.tx(ctx, func(ctx context.Context) error {
 		if err := r.admit(ctx, &c); err != nil {
 			return err
+		}
+		stored, err := r.st.Repos().Get(ctx, c.Key)
+		if err != nil {
+			return err //nolint:wrapcheck // preserves upstream error identity
 		}
 		if err := r.st.Repos().Update(ctx, c); err != nil {
 			return err //nolint:wrapcheck // preserves upstream error identity
@@ -127,7 +131,7 @@ func (r repositories) Update(ctx context.Context, c repo.Config) error {
 				}
 			}
 		}
-		return nil
+		return r.emit(ctx, artifactsapi.RepositoryUpdated, c, ChangeAttributes(stored, c))
 	})
 }
 
@@ -138,14 +142,41 @@ func (r repositories) Remove(ctx context.Context, key, by string) (int64, bool, 
 		if err := r.prepareRemoval(ctx, key); err != nil {
 			return err
 		}
-		var err error
+		c, err := r.st.Repos().Get(ctx, key)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			// Nothing to remove: Remove reports it, and no event is staged.
+		case err != nil:
+			return fmt.Errorf("get repository: %w", err)
+		}
 		removed, trashed, err = Remove(ctx, r.st, key, by)
 		if err == nil && r.projects != nil {
 			err = r.projects.RemoveRepository(ctx, key)
 		}
+		if err == nil && c.Key != "" {
+			err = r.emit(artifactevents.WithActor(ctx, by), artifactsapi.RepositoryDeleted, c, nil)
+		}
 		return err //nolint:wrapcheck // preserves removal/binding error identity for the caller
 	})
 	return removed, trashed, err
+}
+
+// emit stages topic's RepositoryEvent for c in the change's transaction,
+// for every caller, the server's own creators included: the event is the
+// committed fact, whoever asked for it (HOOK-06). A failure rolls the
+// change back.
+func (r repositories) emit(ctx context.Context, topic string, c repo.Config, changes []artifactsapi.RepoChangeAttribute) error {
+	facts := artifactsapi.RepositoryEvent{
+		EventMetadata: artifactevents.Metadata(ctx, ""),
+		Repository:    artifactsapi.EventRepository{Key: c.Key, ProjectKey: c.ProjectKey, PackageType: c.PackageType},
+		Class:         c.Class,
+		Environments:  c.Environments,
+		Changes:       changes,
+	}
+	if err := artifactevents.Emit(ctx, r.st, topic, artifactevents.Key("repository", c.Key), time.Now().UTC(), facts); err != nil {
+		return fmt.Errorf("stage %s: %w", topic, err)
+	}
+	return nil
 }
 
 // admit lets each lifecycle that takes part in writes check c and rewrite it

@@ -67,14 +67,20 @@
 // Implemented P17 (HOOK-02): artifact.deployed and artifact.cached for
 // AFTER_CREATE, and Dispatch. HOOK-04 (#2259): artifact.copied,
 // artifact.moved and artifact.deleted for AFTER_COPY, AFTER_MOVE and
-// AFTER_DELETE. HOOK-05 to HOOK-07 add their topics to the same consumer;
+// AFTER_DELETE. HOOK-06 (#2261): repository.created, repository.updated
+// and repository.deleted for AFTER_REPO_CREATE, AFTER_REPO_UPDATE and
+// AFTER_REPO_DELETE, matched by the class the event records and without
+// path patterns (payload_repository.go). HOOK-05 to HOOK-07 add their
+// topics to the same consumer;
 // HOOK-09 and HOOK-10 call Dispatch.
 //
 // # Testing
 //
 // afteraction_test.go drives the consumer over the in-memory store with a
 // fake queue, and Run with a fake engine; transfer_test.go does the same
-// for the copy, move and delete topics. TestAccWorkersAfterCreateOverStores
+// for the copy, move and delete topics, and repository_test.go for the
+// repository topics. TestAccWorkersAfterCreateOverStores,
+// TestAccWorkersRepositoryOverStores
 // and TestAccWorkersCopyMoveDeleteOverStores run both in the application
 // over SQLite and PostgreSQL.
 package afteraction

@@ -230,6 +230,7 @@
       "workers_copy_move_delete_test.go",
       "workers_engine_test.go",
       "workers_execution_test.go",
+      "workers_repository_test.go",
       "workers_schedule_test.go",
       "workers_test.go",
       "workers_token_gate_test.go",

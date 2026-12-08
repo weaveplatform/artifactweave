@@ -94,7 +94,12 @@
 // Implemented P3 to P9c. Moved here in P9d. P15 RB-04 protects the release
 // bundles system repository (#2083). DIST-02 (#2094) adds the edge's
 // refusals of remotes that are not smart and of federated repositories,
-// and its start's artifactory-edge-uploads (edge.go).
+// and its start's artifactory-edge-uploads (edge.go). P17 HOOK-06 (#2261)
+// adds the repository gates: GateWrites and GateChanges, which ask the
+// BEFORE_REPO_* workers outside the change's transaction, ChangePayload
+// and ChangeAttributes (gate.go, changes.go); and Create, Update and
+// Remove stage repository.created, .updated and .deleted in their
+// transaction for every caller.
 //
 // # Testing
 //
@@ -110,4 +115,10 @@
 //     repository and report.
 //   - p2_test.go: the members and remote repositories PlanP2Virtual plans,
 //     its keys, and the p2Urls entries it refuses.
+//   - gate_test.go: GateChanges under GateWrites with a fake gate, single
+//     and batched, STOP, WARN, PROCEED and undecided, the payloads without
+//     credentials, ChangeAttributes, and no gate asked when no worker wants
+//     a change or outside GateWrites.
+//   - events_test.go: the repository events Create, Update and Remove
+//     stage, and none for a rolled-back change, on every store.
 package repos

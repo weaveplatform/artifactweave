@@ -340,6 +340,34 @@ access tokens ([#2263](https://github.com/weaveplatform/artifactweave/issues/226
   with up to 100 of them in `tokens` and the `system` user context. Each token is
   announced once. Its result is a message only.
 
+## Repository hooks
+
+Enabled `BEFORE_REPO_CREATE`, `BEFORE_REPO_UPDATE` and `BEFORE_REPO_DELETE` workers decide
+whether a repository is created, changed or deleted, and `AFTER_REPO_CREATE`,
+`AFTER_REPO_UPDATE` and `AFTER_REPO_DELETE` workers run once it has been
+([#2261](https://github.com/weaveplatform/artifactweave/issues/2261)):
+
+- **Answers.** `BEFORE_REPO_*_STOP` (or `2`) refuses with 403 and the worker's message,
+  and nothing is written. `BEFORE_REPO_*_WARN` (or `3`) goes ahead with the
+  `X-JFrog-Worker-Warning` header. Several workers and failures behave as for downloads.
+- **Batches.** One `STOP` refuses the whole request: a batch create, a batch update and a
+  batch delete (`/api/v2/repositories/batch`) write nothing. The P2 remote repositories a
+  P2 virtual repository plans are asked about as creates.
+- **Filters.** `repoKeys` and the `any*` switches select the repository being changed.
+  Include and exclude patterns address paths and do not apply.
+- **Payloads.** As JFrog's samples give them: `context`, `metadata` (the repository's key,
+  type, package type, project and environments) and `userContext`. A create also has
+  `config`, the configuration as a read answers it. An update has `changeAttributes`,
+  each changed field with its old and new value, where a password or sensitive header
+  reads `***`. No payload holds a credential.
+- **Not hooked.** Repositories the server creates for itself (a project's build-info
+  repository, Distribution's auto-created repositories, federated member sync) and the
+  YAML configuration. They still run the after-actions.
+- **After-actions.** They run once per committed change, from the work queue, and never
+  for a change that rolled back. `AFTER_REPO_CREATE`'s `config` is read when the worker
+  runs. `AFTER_REPO_DELETE` has `statusCode` 200. A deleted repository's files still run
+  `AFTER_DELETE` each, as before.
+
 ## Authoring workers
 
 ### The worker function

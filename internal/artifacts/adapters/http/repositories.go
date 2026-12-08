@@ -772,7 +772,7 @@ func requestConfigs(bodies ...*[]repo.Config) []repo.Config {
 // gets the members its p2Urls need, and the P2 remote repositories it
 // needs are created with it (repos.PlanP2Virtual).
 func (s ArtifactoryAPI) CreateRepository(ctx context.Context, req artgen.CreateRepositoryRequestObject) (artgen.CreateRepositoryResponseObject, error) {
-	return repositoryMutation(ctx, s, func(ctx context.Context) (artgen.CreateRepositoryResponseObject, error) {
+	return gatedRepositoryMutation(ctx, s, func(ctx context.Context) (artgen.CreateRepositoryResponseObject, error) {
 		return s.createRepository(ctx, req)
 	})
 }
@@ -829,6 +829,9 @@ func (s ArtifactoryAPI) createRepository(
 	if err := createdRepositoryPermissions(ctx, created); err != nil {
 		return nil, err
 	}
+	if err := repos.GateChanges(ctx, s.repositoryGate(), creates(created...)); err != nil {
+		return nil, fmt.Errorf("repositories: %w", err)
+	}
 	err = createAll(ctx, st, created, s.cfg.Access.Projects, s.cfg.RepositoryLifecycle)
 	if e, ok := refusal(err); ok {
 		return nil, e
@@ -854,7 +857,7 @@ func (s ArtifactoryAPI) CreateMultipleRepositories(
 	ctx context.Context,
 	req artgen.CreateMultipleRepositoriesRequestObject,
 ) (artgen.CreateMultipleRepositoriesResponseObject, error) {
-	return repositoryMutation(ctx, s, func(ctx context.Context) (artgen.CreateMultipleRepositoriesResponseObject, error) {
+	return gatedRepositoryMutation(ctx, s, func(ctx context.Context) (artgen.CreateMultipleRepositoriesResponseObject, error) {
 		return s.createMultipleRepositories(ctx, req)
 	})
 }
@@ -932,10 +935,15 @@ func (s ArtifactoryAPI) createMultipleRepositories(
 			return nil, fmt.Errorf("repositories: %w", err)
 		}
 	}
-	if err := createdRepositoryPermissions(ctx, append(created, prepared...)); err != nil {
+	all := slices.Concat(created, prepared)
+	if err := createdRepositoryPermissions(ctx, all); err != nil {
 		return nil, err
 	}
-	err = createAll(ctx, st, append(created, prepared...), s.cfg.Access.Projects, s.cfg.RepositoryLifecycle)
+	// One refusal refuses the whole batch, which is created all or none.
+	if err := repos.GateChanges(ctx, s.repositoryGate(), creates(all...)); err != nil {
+		return nil, fmt.Errorf("repositories: %w", err)
+	}
+	err = createAll(ctx, st, all, s.cfg.Access.Projects, s.cfg.RepositoryLifecycle)
 	if e, ok := refusal(err); ok {
 		return nil, e
 	}
@@ -1008,7 +1016,7 @@ func (s ArtifactoryAPI) UpdateRepositoryConfiguration(
 	ctx context.Context,
 	req artgen.UpdateRepositoryConfigurationRequestObject,
 ) (artgen.UpdateRepositoryConfigurationResponseObject, error) {
-	return repositoryMutation(ctx, s, func(ctx context.Context) (artgen.UpdateRepositoryConfigurationResponseObject, error) {
+	return gatedRepositoryMutation(ctx, s, func(ctx context.Context) (artgen.UpdateRepositoryConfigurationResponseObject, error) {
 		return s.updateRepositoryConfiguration(ctx, req)
 	})
 }
@@ -1063,6 +1071,10 @@ func (s ArtifactoryAPI) updateRepositoryConfiguration(
 	}
 	if err := createdRepositoryPermissions(ctx, created); err != nil {
 		return nil, err
+	}
+	changes := append(creates(created...), updates([]repo.Config{stored}, []repo.Config{updated})...)
+	if err := repos.GateChanges(ctx, s.repositoryGate(), changes); err != nil {
+		return nil, fmt.Errorf("repositories: %w", err)
 	}
 	err = s.writeUpdates(ctx, st, created, []repo.Config{stored}, []repo.Config{updated})
 	if e, ok := refusal(err); ok {
@@ -1180,7 +1192,7 @@ func (s ArtifactoryAPI) UpdateMultipleRepositories(
 	ctx context.Context,
 	req artgen.UpdateMultipleRepositoriesRequestObject,
 ) (artgen.UpdateMultipleRepositoriesResponseObject, error) {
-	return repositoryMutation(ctx, s, func(ctx context.Context) (artgen.UpdateMultipleRepositoriesResponseObject, error) {
+	return gatedRepositoryMutation(ctx, s, func(ctx context.Context) (artgen.UpdateMultipleRepositoriesResponseObject, error) {
 		return s.updateMultipleRepositories(ctx, req)
 	})
 }
@@ -1252,6 +1264,10 @@ func (s ArtifactoryAPI) updateMultipleRepositories(
 	}
 	if err := createdRepositoryPermissions(ctx, created); err != nil {
 		return nil, err
+	}
+	// One refusal refuses the whole batch, which is written all or none.
+	if err := repos.GateChanges(ctx, s.repositoryGate(), append(creates(created...), updates(before, updated)...)); err != nil {
+		return nil, fmt.Errorf("repositories: %w", err)
 	}
 	err = s.writeUpdates(ctx, st, created, before, updated)
 	if e, ok := refusal(err); ok {
@@ -1347,9 +1363,14 @@ func (s ArtifactoryAPI) DeleteRepository(
 	req artgen.DeleteRepositoryRequestObject,
 ) (artgen.DeleteRepositoryResponseObject, error) {
 	key := string(req.RepoKey)
-	out, err := repositoryMutation(ctx, s, func(ctx context.Context) (artgen.DeleteRepositoryResponseObject, error) {
-		return s.deleteRepository(ctx, req)
+	out, err := repos.GateWrites(ctx, s.repositoryGate(), func(ctx context.Context) (artgen.DeleteRepositoryResponseObject, error) {
+		return repositoryMutation(ctx, s, func(ctx context.Context) (artgen.DeleteRepositoryResponseObject, error) {
+			return s.deleteRepository(ctx, req)
+		})
 	})
+	if refused, ok := gateRefusal(err); ok {
+		return artgen.DeleteRepository403JSONResponse(failed(key, refused.Message)), nil
+	}
 	if errors.Is(err, kernel.ErrForbidden) {
 		p, _ := kernel.FromContext(ctx)
 		return artgen.DeleteRepository403JSONResponse(failed(key, fmt.Sprintf(msgNoRight, key, p.Name, key))), nil
@@ -1358,7 +1379,7 @@ func (s ArtifactoryAPI) DeleteRepository(
 		_ = s.InternalError(ctx, "delete repository", err)
 		return artgen.DeleteRepository500JSONResponse(failed(key, fmt.Sprintf("Cannot delete repository: '%s'. See the server log.", key))), nil
 	}
-	return out, err
+	return out, err //nolint:wrapcheck // repositoryMutation's error, which GateWrites returns as it is
 }
 
 var errRemoveRepository = errors.New("repository removal failed")
@@ -1380,6 +1401,9 @@ func (s ArtifactoryAPI) deleteRepository(
 		}
 		return artgen.DeleteRepository400JSONResponse(failed(key, msg)), nil
 	}
+	if err := s.gateDeletes(ctx, st, []string{key}); err != nil {
+		return nil, err
+	}
 	p, _ := kernel.FromContext(ctx)
 	files, found, err := repos.NewRepositories(st, s.cfg.Access.Keys, s.cfg.Access.Projects, s.cfg.RepositoryLifecycle).Remove(ctx, key, p.Name)
 	switch {
@@ -1399,7 +1423,9 @@ func (s ArtifactoryAPI) deleteRepository(
 // DeleteRepositories deletes a list of repositories with current administrative
 // privileges, and answers with a report per key: 200 when every key was removed
 // (a missing key counts as removed), 207 when some failed and 500 when all
-// did. A refused key refuses the whole list before anything is deleted.
+// did. A refused key refuses the whole list before anything is deleted, and
+// so does a BEFORE_REPO_DELETE worker's STOP for any key (HOOK-06), 403
+// with the worker's message.
 func (s ArtifactoryAPI) DeleteRepositories(
 	ctx context.Context,
 	req artgen.DeleteRepositoriesRequestObject,
@@ -1446,6 +1472,17 @@ func (s ArtifactoryAPI) DeleteRepositories(
 				return failFast403(msg), nil
 			}
 			return artgen.DeleteRepositories400JSONResponse{StatusMessage: msg}, nil
+		}
+	}
+	// BEFORE_REPO_DELETE is asked about every key before the first delete:
+	// one STOP refuses the whole list, as JFrog's bulk delete aborts on one
+	// (workers-code-samples.md), and nothing is deleted. Without a worker
+	// that could want a key, no configuration is read.
+	if repos.Wanted(s.repositoryGate(), artifactsapi.ActionBeforeRepoDelete, keys...) {
+		if refused, err := s.gateBatchDelete(ctx, keys); refused != "" {
+			return failFast403(refused), nil
+		} else if err != nil {
+			return nil, err
 		}
 	}
 	report := artgen.RepoBulkRemovalReport{Reports: []artgen.RepoBulkRemovalReport_Reports_Item{}}
