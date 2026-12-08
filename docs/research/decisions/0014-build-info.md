@@ -176,6 +176,17 @@ of that run would: its document goes, and its artifacts too with `deleteBuildArt
 
 **No Terraform resources.** Neither JFrog provider manages build-info (research 22 §3.5).
 
+**Workers.** A publish runs `BEFORE_BUILD_INFO_SAVE` workers between its validation and
+authorization and its transaction, and `AFTER_BUILD_INFO_SAVE` workers once it commits
+([0026](0026-workers-runtime.md), Build-info gates;
+[#2262](https://github.com/weaveplatform/artifactweave/issues/2262)). A `STOP` answers 403
+with the worker's message and stores nothing, so a run it would have replaced stays; a
+`WARN` publishes with `X-JFrog-Worker-Warning`. Only `PUT /api/build` is a save: append,
+rename, promotion, deletion and retention run neither action **[I]**. The workers see the
+run as JFrog's `DetailedBuildRun`, derived from the document, and a payload over 100 KiB
+fails the worker with `WORKER_PAYLOAD_TOO_LARGE` and publishes **[I]**. The document
+item's write asks no item-level worker.
+
 ## Rationale
 
 Without build-info the CLI's CI workflow stops at upload, and the `builds` AQL domain and

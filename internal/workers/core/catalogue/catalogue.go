@@ -186,6 +186,17 @@ func RepositoryScoped(name string) bool {
 	return strings.HasPrefix(name, "BEFORE_REPO_") || strings.HasPrefix(name, "AFTER_REPO_")
 }
 
+// BuildScoped reports whether the canonical action name concerns a
+// build-info run rather than an item: BEFORE_BUILD_INFO_SAVE and
+// AFTER_BUILD_INFO_SAVE (HOOK-07). Both run for every published build.
+// AFTER_BUILD_INFO_SAVE refuses a filter at save; BEFORE_BUILD_INFO_SAVE
+// accepts the optional FILTER_REPO every artifactory action offers, and it
+// is ignored [I]: a run is in no repository a filter could name but its
+// project's build-info repository.
+func BuildScoped(name string) bool {
+	return name == "BEFORE_BUILD_INFO_SAVE" || name == "AFTER_BUILD_INFO_SAVE"
+}
+
 // Lookup returns the action name names, through its alias when it is one.
 func Lookup(name string) (Action, bool) {
 	canonical, ok := Canonical(name)

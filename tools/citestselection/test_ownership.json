@@ -226,6 +226,7 @@
       "workers_after_create_test.go",
       "workers_before_download_test.go",
       "workers_before_upload_test.go",
+      "workers_build_test.go",
       "workers_context_test.go",
       "workers_copy_move_delete_test.go",
       "workers_engine_test.go",

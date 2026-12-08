@@ -81,7 +81,11 @@ type Deps struct {
 	// AFTER_MOVE worker's input, and an item's values of a key for an
 	// AFTER_PROPERTY_CREATE worker's; without it the inputs carry none.
 	Properties artifactsapi.PropertyReader
-	Log        *slog.Logger
+	// Builds reads a published run's document for an
+	// AFTER_BUILD_INFO_SAVE worker's input; without it the input carries
+	// no build.
+	Builds artifactsapi.BuildDocuments
+	Log    *slog.Logger
 }
 
 var (
@@ -140,7 +144,7 @@ func New(d Deps) (*Module, error) {
 		m.schedules = &wschedule.Scheduler{Store: d.Store, Engine: m.engine, Now: d.Now, Log: d.Log}
 		defs.Observe(m.schedules.Observe)
 		m.after = &afteraction.Service{
-			Store: d.Store, Repositories: d.Repositories, Properties: d.Properties, Engine: m.engine,
+			Store: d.Store, Repositories: d.Repositories, Properties: d.Properties, Builds: d.Builds, Engine: m.engine,
 			BaseURL: d.BaseURL, Log: d.Log,
 		}
 		if d.Work != nil {

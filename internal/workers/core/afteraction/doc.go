@@ -79,18 +79,20 @@
 // repository.created, repository.updated and repository.deleted for
 // AFTER_REPO_CREATE, AFTER_REPO_UPDATE and AFTER_REPO_DELETE, matched by
 // the class the event records and without path patterns
-// (payload_repository.go). HOOK-07 adds its topics to the same consumer;
-// HOOK-09 and HOOK-10 call Dispatch.
+// (payload_repository.go). HOOK-07 (#2262): build.uploaded for
+// AFTER_BUILD_INFO_SAVE, unfiltered, with the run's document read by its
+// identity when the worker runs (payload_build.go). HOOK-09 and HOOK-10 call
+// Dispatch.
 //
 // # Testing
 //
 // afteraction_test.go drives the consumer over the in-memory store with a
 // fake queue, and Run with a fake engine; transfer_test.go does the same
 // for the copy, move and delete topics, property_test.go for the property
-// topics and repository_test.go for the repository topics.
-// TestAccWorkersAfterCreateOverStores,
+// topics, repository_test.go for the repository topics and build_test.go
+// for build.uploaded. TestAccWorkersAfterCreateOverStores,
 // TestAccWorkersCopyMoveDeleteOverStores,
-// TestAccWorkersPropertiesOverStores and
-// TestAccWorkersRepositoryOverStores run them in the application over
+// TestAccWorkersPropertiesOverStores, TestAccWorkersRepositoryOverStores
+// and TestAccWorkersBuildInfoOverStores run them in the application over
 // SQLite and PostgreSQL.
 package afteraction

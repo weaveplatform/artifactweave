@@ -88,7 +88,9 @@ type index struct {
 
 // entry is one indexed worker with its filter compiled.
 type entry struct {
-	w        model.Worker
+	w model.Worker
+	// filtered is false for a build-info action's worker, whose filter is
+	// ignored (catalogue.BuildScoped, HOOK-07).
 	filtered bool
 	// repository is set for a repository action, whose filter selects
 	// the changed repository and ignores the path patterns [I] (HOOK-06).
@@ -110,7 +112,7 @@ func (g *Gate) Refresh(ctx context.Context) error {
 		action := canonical(w.Action)
 		a, _ := catalogue.Lookup(action)
 		e := entry{
-			w: w, filtered: a.FilterType == catalogue.FilterRepo && w.Filter.Present,
+			w: w, filtered: a.FilterType == catalogue.FilterRepo && w.Filter.Present && !catalogue.BuildScoped(action),
 			repository: catalogue.RepositoryScoped(action),
 		}
 		for _, p := range w.Filter.IncludePatterns {

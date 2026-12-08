@@ -189,7 +189,7 @@ func selects(w model.Worker, t *Target) bool {
 		return true
 	}
 	a, ok := catalogue.Lookup(string(w.Action))
-	if ok && a.FilterType != catalogue.FilterRepo {
+	if ok && (a.FilterType != catalogue.FilterRepo || catalogue.BuildScoped(a.Name)) {
 		return true
 	}
 	if ok && catalogue.RepositoryScoped(a.Name) {
