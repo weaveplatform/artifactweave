@@ -928,11 +928,14 @@ capacity planning; there is no automatic evidence deletion.
   credential rechecks, existing signed capabilities and self-recovery while normal
   rate/concurrency capacity is exhausted. Gherkin scenarios exercise the real
   binary, its configuration, rate metadata and restriction/recovery lifecycle.
-- `TestAccAPIRestrictionLookupBesideTheWriter` holds SQLite's writer, queues eight
-  writers behind it and makes 320 restriction lookups from sixteen callers, each
-  inside the middleware's 500 ms deadline and none on a connection the pool had
-  closed; `TestAccOpenDBKeepsABurstsConnections` holds the driver to keeping a
-  burst's connections (#2066).
+- `TestAccAPIRestrictionLookupBesideTheWriter` holds SQLite's writer, waits until
+  eight writers queue behind it and makes 320 restriction lookups from sixteen
+  callers. Every lookup returns while the writer still holds its transaction and
+  before any queued writer commits, none waits for a pool connection and none
+  uses a connection the pool had closed. The proof rests on that order rather
+  than on the middleware's 500 ms deadline, which a loaded host under `-race`
+  missed (#2294). `TestAccOpenDBKeepsABurstsConnections` holds the driver to
+  keeping a burst's connections (#2066).
 
 These checks hold the rules for every operation:
 
