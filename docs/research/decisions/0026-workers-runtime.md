@@ -302,7 +302,9 @@ lets the download through, logged at WARN with its trace ID and recorded as any 
 execution **[I]**. A refusal is 403 with the worker's message in the envelope of the API
 called (the Artifactory errors list, a protocol's own error, the registry's `DENIED`); an
 empty message reads `Download of '<repo>/<path>' was refused by worker '<key>'` **[I]**. A
-warning proceeds and sets `X-JFrog-Worker-Warning` **[I]**.
+warning proceeds and sets `X-JFrog-Worker-Warning` **[I]**. 7.x enforces a
+`BEFORE_DOWNLOAD` or `BEFORE_DOWNLOAD_REQUEST` `STOP` only with a JAS or Curation
+entitlement; artifactweave always enforces it (DV-215).
 
 `BEFORE_DOWNLOAD` runs where an item's content is served: the item route's file serving
 before the 304, the redirect, the blob open and the download count; a remote file's
@@ -324,8 +326,10 @@ with a WARN log **[I]**. The payloads follow the catalogue's samples; the user c
 the item service (`internal/artifacts/core/item`, `gate.go`) asks the same gate before it
 creates an item, with the same combination, failure, refusal and warning rules; a refusal
 without a message reads `Upload of '<repo>/<path>' was refused by worker '<key>'` or
-`Creation of …` **[I]**. `BEFORE_UPLOAD` (and its alias `BEFORE_UPLOAD_REQUEST`, which a
-worker saved under behaves exactly as it **[I]**) runs once per client deploy before any of
+`Creation of …` **[I]**. 7.x enforces a `BEFORE_UPLOAD` or `BEFORE_CREATE` `STOP` only with
+a JAS or Curation entitlement; artifactweave always enforces it (DV-215).
+`BEFORE_UPLOAD` (and its alias `BEFORE_UPLOAD_REQUEST`, which a worker saved under
+behaves exactly as it **[I]**) runs once per client deploy before any of
 its body is streamed: a REST or native deploy, a checksum deploy, an explode's archive and
 a registry manifest. A package upload whose path comes from its content asks no
 `BEFORE_UPLOAD`, only `BEFORE_CREATE` once the path is known **[I]**. On a REST deploy its
@@ -692,8 +696,10 @@ then `AFTER_REMOTE_DOWNLOAD` (`TestAccRemoteHooksRunInWorkflowOrder`).
 - A `STOP` from any of them answers 403 with the worker's message. The body is closed
   unread, and nothing is cached or recorded: no item, no negative entry, no response or
   failure state, no stale copy **[I]**. `WARN` adds `X-JFrog-Worker-Warning`, and a worker
-  error proceeds. 7.x enforces these `STOP`s only with a JAS or Curation entitlement
-  (DV-215). A `modifiedRepoPath` in any other action's result is ignored, because only
+  error proceeds. 7.x enforces an `ALT_REMOTE_PATH`, `ALT_ALL_RESPONSES` or
+  `ALT_REMOTE_CONTENT` `STOP` only with a JAS or Curation entitlement; artifactweave
+  always enforces it (DV-215). 7.x documents no such rule for the deprecated
+  `ALT_RESPONSE`. A `modifiedRepoPath` in any other action's result is ignored, because only
   `ALT_REMOTE_PATH`'s catalogue entry declares it.
 - A read any of the four selects takes its own exchange, as a read a before-remote
   worker selects does.
