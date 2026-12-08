@@ -59,8 +59,9 @@
 //     TestAccRepositoryHeaderSecrets and TestAccRepositoryHeaderMigration
 //     run its composite suites.
 //   - restriction_test.go: TestAccAPIRestrictionLookupBesideTheWriter looks
-//     API restrictions up within the middleware's 500 ms deadline while the
-//     writer is held and more writers queue (issue 2066).
+//     API restrictions up while the writer is held and more writers queue,
+//     and proves by order rather than by a clock that no lookup waited for
+//     the writer or a pool connection (issues 2066 and 2294).
 //   - schema_test.go: TestAccSchemaGolden compares the migrated schema with
 //     testdata/schema.golden.
 //   - replay_test.go: TestAccReplayProcessCrash kills a child process,
