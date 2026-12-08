@@ -61,7 +61,8 @@
 // runs BEFORE_CREATE_TOKEN and BEFORE_REVOKE_TOKEN and stages
 // BEFORE_TOKEN_EXPIRY runs as workers.run-after items. HOOK-06 (#2261)
 // selects a BEFORE_REPO_* worker by the changed repository alone, without
-// its path patterns.
+// its path patterns. HOOK-07 (#2262) runs every enabled
+// BEFORE_BUILD_INFO_SAVE worker for every publish, its filter ignored.
 //
 // # Testing
 //
@@ -74,6 +75,9 @@
 //     size; BenchmarkUnitTokenWantsWithoutWorkers.
 //   - repository_test.go: a repository action's filter by key and class,
 //     its path patterns ignored.
+//   - build_test.go: a build-info worker's filter ignored.
+//   - internal/app TestAccWorkersBuildInfoOverStores runs the two
+//     build-info actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersRepositoryOverStores runs the six
 //     repository actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersTokenGateOverStores runs the three token

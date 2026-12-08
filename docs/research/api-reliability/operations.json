@@ -25314,6 +25314,7 @@
       "httpkit.Deref",
       "httpkit.RawBody",
       "httpkit.RequestIDFrom",
+      "itemkit.GateRefusalError",
       "s.Log",
       "s.Log().WarnContext",
       "s.buildCaller",

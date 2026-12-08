@@ -65,7 +65,10 @@
 // tokens. HOOK-06 (#2261) gave the six repository actions the payloads of
 // JFrog's 7.x samples (context, metadata, userContext, and config,
 // changeAttributes or statusCode and partial), replacing API-02's inferred
-// RepositoryInfo, and added RepositoryScoped.
+// RepositoryInfo, and added RepositoryScoped. HOOK-07 (#2262) gave the two
+// build-info actions JFrog's 7.x payload, {build} as a DetailedBuildRun with
+// no userContext, replacing the inferred BuildInfo, and added BuildScoped:
+// a BEFORE_BUILD_INFO_SAVE filter is accepted and ignored.
 //
 // # Testing
 //

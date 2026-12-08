@@ -399,6 +399,38 @@ whether a repository is created, changed or deleted, and `AFTER_REPO_CREATE`,
   runs. `AFTER_REPO_DELETE` has `statusCode` 200. A deleted repository's files still run
   `AFTER_DELETE` each, as before.
 
+## Build-info hooks
+
+Enabled `BEFORE_BUILD_INFO_SAVE` workers decide whether a build-info document is published
+(`PUT /api/build`, `jf rt bp`), and `AFTER_BUILD_INFO_SAVE` workers run once it has been
+([#2262](https://github.com/weaveplatform/artifactweave/issues/2262)):
+
+- **Answers.** `STOP` (or `2`) refuses with 403 and the worker's message, and no run or
+  document is stored; a run published earlier with the same identity stays as it was.
+  `WARN` (or `3`) publishes with the `X-JFrog-Worker-Warning` header. Several workers and
+  failures behave as for downloads. Artifactory enforces this `STOP` only with an Advanced
+  Security or Curation entitlement; artifactweave always does (DV-215).
+- **Order.** An invalid document (400) or a caller without deploy (403) is refused first
+  and runs no worker.
+- **What is a save.** Only a publish. Appending modules, renaming, promoting, deleting and
+  retention discards run neither action.
+- **Filters.** Neither action is narrowed: both run for every published build.
+  `AFTER_BUILD_INFO_SAVE` refuses a filter when it is saved, and a filter on
+  `BEFORE_BUILD_INFO_SAVE` is accepted and ignored.
+- **Payloads.** `{build}`, JFrog's `DetailedBuildRun`: the run's name, number, started,
+  agents, principal, URL, parent, build-info repository, modules with their artifacts and
+  dependencies, and promotions. It is derived from the document, so the document's `vcs`,
+  issues and environment properties are not in it. An artifact's `remotePath` is
+  `<repository>/<path>`, ready for `platformHttp`. There is no `userContext`.
+- **Large builds.** A payload over `workers.payload_limit` (100 KiB) fails the worker with
+  `WORKER_PAYLOAD_TOO_LARGE`, and the build is published unchecked, as for any failed
+  worker. The same limit applies to the after-action.
+- **Item hooks.** The document file the publish writes to the build-info repository asks no
+  `BEFORE_UPLOAD` or `BEFORE_CREATE` worker; it still runs `AFTER_CREATE`.
+- **After-actions.** They run once per committed publish, from the work queue, never for
+  one that rolled back, with the run as it is stored when the worker runs. A run deleted
+  or renamed before then sends no `build`.
+
 ## Authoring workers
 
 ### The worker function

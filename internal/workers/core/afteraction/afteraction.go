@@ -55,6 +55,13 @@ type Properties interface {
 	Properties(ctx context.Context, repoKey string, cached bool, path string) (map[string][]string, error)
 }
 
+// Builds reads a published run's build-info document and the repository
+// that stores it (artifacts/api.BuildDocuments): kernel.ErrNotFound when
+// the run is gone.
+type Builds interface {
+	Document(ctx context.Context, projectKey, name, number string, started time.Time) ([]byte, string, error)
+}
+
 // Engine is the execution engine (execute.Engine): the cheap pre-check of
 // which enabled workers want an artifact, and the run.
 type Engine interface {
@@ -93,7 +100,11 @@ type Service struct {
 	// AFTER_MOVE worker runs, and an item's values of a key when an
 	// AFTER_PROPERTY_CREATE worker runs; nil sends none.
 	Properties Properties
-	Engine     Engine
+	// Builds reads a published run's document when an
+	// AFTER_BUILD_INFO_SAVE worker runs (artifacts/api.BuildDocuments);
+	// nil sends no build.
+	Builds Builds
+	Engine Engine
 	// BaseURL is base_url, from which servletContextUrl is built.
 	BaseURL string
 	// Now stamps Dispatch's items; time.Now when nil.
@@ -152,7 +163,7 @@ func (s *Service) consume(ctx context.Context, d events.Delivery) error {
 		return nil
 	}
 	class := subj.class
-	if class == "" {
+	if class == "" && !t.unscoped {
 		var ok bool
 		class, ok, err = s.class(ctx, subj.repoKey)
 		if err != nil || !ok && !t.outlivesRepository {

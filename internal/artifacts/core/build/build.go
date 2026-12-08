@@ -76,6 +76,10 @@ type Service struct {
 	// twice, which the zero value refuses as Artifactory 7.x does by default
 	// (build.block_duplicate_entries).
 	AllowDuplicateEntries bool
+	// Gate is the registered before-action gate (HOOK-07): Publish asks it
+	// BEFORE_BUILD_INFO_SAVE. Nil proceeds. Only a publish is a save:
+	// Append, rename, promotion, deletion and retention ask nothing [I].
+	Gate artapi.Gate
 }
 
 // checkDuplicates refuses modules that list one file twice, unless the
@@ -173,6 +177,12 @@ func (s *Service) Publish(
 	_, path := b.DocumentItem()
 	if !a.Build(c.Key, path, false, api.ActionWrite) {
 		return Published{}, ErrForbidden
+	}
+	// After authorization and validation, so an unauthorised or invalid
+	// publish keeps its answer and reaches no worker; before the
+	// transaction, which no worker may run inside (baseline rule 13).
+	if err := s.gateSave(ctx, c.Key, doc); err != nil {
+		return Published{}, err
 	}
 	now := s.now()
 	b.Created, b.CreatedBy, b.Modified, b.ModifiedBy = now, by, now, by

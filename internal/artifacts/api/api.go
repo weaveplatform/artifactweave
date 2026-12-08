@@ -28,4 +28,7 @@ type API struct {
 	// PropertyReader reads a stored item's properties, for the workers
 	// module's after-actions.
 	PropertyReader PropertyReader
+	// BuildDocuments reads a stored run's build-info document, for the
+	// workers module's AFTER_BUILD_INFO_SAVE input.
+	BuildDocuments BuildDocuments
 }
