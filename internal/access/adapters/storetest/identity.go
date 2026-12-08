@@ -26,6 +26,7 @@ func runIdentity(t *testing.T, newStore Factory) {
 	t.Run("Memberships", func(t *testing.T) { testMemberships(t, newStore(t)) })
 	t.Run("Permissions", func(t *testing.T) { testPermissions(t, newStore(t)) })
 	t.Run("Tokens", func(t *testing.T) { testTokens(t, newStore(t)) })
+	t.Run("TokenExpiryNotices", func(t *testing.T) { testTokenExpiryNotices(t, newStore(t)) })
 	t.Run("Keypairs", func(t *testing.T) { testKeypairs(t, newStore(t)) })
 	t.Run("Certificates", func(t *testing.T) { testCertificates(t, newStore(t)) })
 	t.Run("TrustedKeys", func(t *testing.T) { testTrustedKeys(t, newStore(t)) })
@@ -637,6 +638,68 @@ func testTokens(t *testing.T, s port.Store) {
 	storekit.WantErr(t, err, kernel.ErrNotFound)
 }
 
+// testTokenExpiryNotices holds the expiry sweep's two calls (HOOK-08):
+// the window is (after, until]; a token that never expires, one from a
+// peer and one already marked are never listed; the order is by expiry
+// then id; a mark is set once; and a mark made in a transaction that rolls
+// back is undone with it.
+func testTokenExpiryNotices(t *testing.T, s port.Store) {
+	ctx := context.Background()
+	ts := s.Tokens()
+	sub := "jfac@01abc/users/alice"
+	// eN is issued at minute N and so expires at minute 60+N.
+	for _, n := range []int{5, 1, 3, 2, 4, 6} {
+		id := fmt.Sprintf("e%d", n)
+		tok := token(t, id, sub, storekit.At(n))
+		tok.AccessDigest, tok.RefreshDigest, tok.ReferenceDigest = []byte("a-"+id), nil, nil
+		storekit.Must(t, ts.Create(ctx, tok))
+	}
+	never := token(t, "never", sub, storekit.At(2))
+	never.ExpiresAt, never.AccessDigest, never.RefreshDigest, never.ReferenceDigest = time.Time{}, nil, nil, nil
+	storekit.Must(t, ts.Create(ctx, never))
+	peer := token(t, "peer", sub, storekit.At(3))
+	peer.Origin, peer.AccessDigest, peer.RefreshDigest, peer.ReferenceDigest = "jfrt@peer", nil, nil, nil
+	storekit.Must(t, ts.Create(ctx, peer))
+
+	after, until := storekit.At(61), storekit.At(65)
+	due, err := ts.ExpiringUnnotified(ctx, after, until, 10)
+	storekit.Must(t, err)
+	// e1 expires at after itself, outside the half-open window; e6 after
+	// until.
+	storekit.Same(t, "due", []string{"e2", "e3", "e4", "e5"}, tokenIDs(due))
+	first, err := ts.ExpiringUnnotified(ctx, after, until, 2)
+	storekit.Must(t, err)
+	storekit.Same(t, "due, limited", []string{"e2", "e3"}, tokenIDs(first))
+
+	ok, err := ts.MarkExpiryNotified(ctx, "e2", storekit.At(30))
+	storekit.Must(t, err)
+	if !ok {
+		t.Fatal("MarkExpiryNotified e2: not marked")
+	}
+	if ok, err = ts.MarkExpiryNotified(ctx, "e2", storekit.At(31)); err != nil || ok {
+		t.Fatalf("MarkExpiryNotified e2 again: %t %v, want false", ok, err)
+	}
+	if ok, err = ts.MarkExpiryNotified(ctx, "gone", storekit.At(31)); err != nil || ok {
+		t.Fatalf("MarkExpiryNotified gone: %t %v, want false", ok, err)
+	}
+	got := storekit.Get[model.Token](t)(ts.Get(ctx, "e2"))
+	// Stores keep microseconds, as every token time.
+	if want := storekit.At(30).Truncate(time.Microsecond); !got.ExpiryNotified.Equal(want) {
+		t.Fatalf("e2 ExpiryNotified = %v, want %v", got.ExpiryNotified, want)
+	}
+
+	err = s.Tx(ctx, func(ctx context.Context) error {
+		if ok, err := ts.MarkExpiryNotified(ctx, "e3", storekit.At(32)); err != nil || !ok {
+			t.Errorf("MarkExpiryNotified e3 in a transaction: %t %v", ok, err)
+		}
+		return errExpiryRollback
+	})
+	storekit.WantErr(t, err, errExpiryRollback)
+	due, err = ts.ExpiringUnnotified(ctx, after, until, 10)
+	storekit.Must(t, err)
+	storekit.Same(t, "due after a mark and a rolled-back mark", []string{"e3", "e4", "e5"}, tokenIDs(due))
+}
+
 func keypair(name string) api.Keypair {
 	return api.Keypair{
 		Name:       name,
@@ -931,3 +994,6 @@ func testUserLockout(t *testing.T, s port.Store) {
 		t.Fatalf("a login did not reset ben's failures: %d", ben.FailedLogins)
 	}
 }
+
+// errExpiryRollback rolls back the expiry notice test's transaction.
+var errExpiryRollback = errors.New("roll back")

@@ -1,6 +1,7 @@
 package conanhttp
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -58,6 +59,12 @@ func (h handler) authenticate(w http.ResponseWriter, r *http.Request) {
 			ExpiresIn: &expiry, NotAfter: p.TokenExpires,
 			Description: "Conan client login", ForceRevocable: true,
 		})
+		var refusal *accessapi.TokenRefusal
+		if errors.As(err, &refusal) {
+			// A BEFORE_CREATE_TOKEN worker refused the login's token
+			// (HOOK-08).
+			err = apierror.New(http.StatusForbidden, refusal.Message)
+		}
 		if err != nil {
 			h.error(w, r, err)
 			return

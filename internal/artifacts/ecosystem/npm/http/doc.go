@@ -133,6 +133,8 @@
 // retain their own authorization. Packument models and remote search pages use
 // the virtual period; response overlays and key union remain request-specific.
 // See docs/operations/virtual-repositories.md for family evidence and limits.
+// A token worker's refusal of npm login or logout answers 403 with its
+// message (HOOK-08, #2263).
 //
 // # Testing
 //

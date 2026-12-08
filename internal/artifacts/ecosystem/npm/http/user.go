@@ -116,7 +116,7 @@ func (h handler) login(w http.ResponseWriter, r *http.Request) {
 		ForceRevocable: true,
 	})
 	if err != nil {
-		h.k.Error(w, r, fmt.Errorf("npm: login token for %s: %w", p.Name, err))
+		h.k.Error(w, r, fmt.Errorf("npm: login token for %s: %w", p.Name, tokenRefused(err)))
 		return
 	}
 	writeJSON(w, http.StatusCreated, jsonType,
@@ -187,9 +187,19 @@ func (h handler) logout(w http.ResponseWriter, r *http.Request) {
 			errors.Is(err, kernel.ErrNotFound),
 			errors.Is(err, accessapi.ErrNotRevocable):
 		default:
-			h.k.Error(w, r, fmt.Errorf("npm: logout: %w", err))
+			h.k.Error(w, r, fmt.Errorf("npm: logout: %w", tokenRefused(err)))
 			return
 		}
 	}
 	writeJSON(w, http.StatusOK, jsonType, map[string]bool{"ok": true})
+}
+
+// tokenRefused is err with a token worker's refusal (HOOK-08) as the 403
+// it answers, its message in npm's error form; any other err as it is.
+func tokenRefused(err error) error {
+	var refusal *accessapi.TokenRefusal
+	if errors.As(err, &refusal) {
+		return apierror.New(http.StatusForbidden, refusal.Message)
+	}
+	return err
 }

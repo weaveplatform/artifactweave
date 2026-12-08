@@ -81,6 +81,8 @@
 //
 // Implemented P17 (EXE-01). EXE-02 (#2254) calls it for execute, rerun
 // and the test runs; EXE-03, HOOK-01 and HOOK-02 add the other triggers.
+// HOOK-08 (#2263) dropped BEFORE_TOKEN_EXPIRY's status family: it returns
+// a message only.
 //
 // # Testing
 //

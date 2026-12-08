@@ -110,7 +110,7 @@ func TestUnitCatalogueFilterFacts(t *testing.T) {
 		"AFTER_BUILD_INFO_SAVE", "AFTER_COPY", "AFTER_CREATE", "AFTER_DELETE", "AFTER_DOWNLOAD",
 		"AFTER_DOWNLOAD_ERROR", "AFTER_MOVE", "AFTER_PROPERTY_CREATE", "AFTER_PROPERTY_DELETE",
 		"AFTER_REMOTE_DOWNLOAD", "AFTER_REPO_CREATE", "AFTER_REPO_DELETE", "AFTER_REPO_UPDATE",
-		"AFTER_WORKLOAD_STATE_CHANGE", "SCHEDULED_EVENT",
+		"AFTER_WORKLOAD_STATE_CHANGE", "BEFORE_TOKEN_EXPIRY", "SCHEDULED_EVENT",
 	}
 	optionalRepo := 0
 	for _, a := range catalogue.All() {
@@ -166,7 +166,8 @@ func TestUnitCatalogueProjectSupport(t *testing.T) {
 
 // TestUnitCatalogueStatuses: the before-actions name their statuses with the
 // family baseline rule 8 gives them, numbered PROCEED = 1, STOP = 2, WARN =
-// 3 in their enum; the others have none.
+// 3 in their enum; the others have none. BEFORE_TOKEN_EXPIRY, though named
+// as a before-action, returns a message only (HOOK-08).
 func TestUnitCatalogueStatuses(t *testing.T) {
 	families := map[string]string{
 		"BEFORE_DOWNLOAD": "DOWNLOAD", "BEFORE_UPLOAD": "UPLOAD", "BEFORE_DELETE": "BEFORE_DELETE",
@@ -176,7 +177,8 @@ func TestUnitCatalogueStatuses(t *testing.T) {
 		"BEFORE_REVOKE_TOKEN": "REVOKE_TOKEN",
 	}
 	for _, a := range catalogue.All() {
-		before := strings.HasPrefix(a.Name, "BEFORE_") || strings.HasPrefix(a.Name, "ALT_")
+		before := (strings.HasPrefix(a.Name, "BEFORE_") || strings.HasPrefix(a.Name, "ALT_")) &&
+			a.Name != "BEFORE_TOKEN_EXPIRY"
 		if !before {
 			if a.Statuses() != nil || a.Result == catalogue.ResultStatus {
 				t.Errorf("%s: statuses %v", a.Name, a.Statuses())

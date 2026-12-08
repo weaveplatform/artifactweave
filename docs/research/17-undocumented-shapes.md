@@ -397,7 +397,7 @@ Payload and return types are JFrog's TypeScript names; statuses exclude the `*_U
 | `GENERIC_EVENT` | worker | `GenericEventRequest` | `(free-form return value)` | - | none | - | no | live catalogue (CLI testdata) + doc sample |
 | `SCHEDULED_EVENT` | worker | `ScheduledEventRequest` | `ScheduledEventResponse` | `message` | none (no status; message only) | SCHEDULE | yes | live catalogue (CLI testdata) + doc sample |
 
-Notes: `BEFORE_UPLOAD`, `BEFORE_DOWNLOAD_REQUEST` and `ALT_REMOTE_PATH` may return `modifiedRepoPath`; `BEFORE_REMOTE_INFO` returns `requestHeaders` and an optional `executionStatus`; JFrog's `BEFORE_TOKEN_EXPIRY` sample returns `CREATE_TOKEN_PROCEED`, which looks like a documentation slip (its own enum is unpublished). Filter requirements beyond the captured 16 come from the platform provider's map: `AFTER_PROPERTY_CREATE` and `AFTER_PROPERTY_DELETE` need FILTER_REPO, `AFTER_BUILD_INFO_SAVE` rejects a filter.
+Notes: `BEFORE_UPLOAD`, `BEFORE_DOWNLOAD_REQUEST` and `ALT_REMOTE_PATH` may return `modifiedRepoPath`; `BEFORE_REMOTE_INFO` returns `requestHeaders` and an optional `executionStatus`; JFrog's `BEFORE_TOKEN_EXPIRY` sample returns `CREATE_TOKEN_PROCEED`, which looks like a documentation slip (its own enum is unpublished); artifactweave reads only its `message` (#2263). Filter requirements beyond the captured 16 come from the platform provider's map: `AFTER_PROPERTY_CREATE` and `AFTER_PROPERTY_DELETE` need FILTER_REPO, `AFTER_BUILD_INFO_SAVE` rejects a filter.
 
 ### Contradictions with our previous spec
 

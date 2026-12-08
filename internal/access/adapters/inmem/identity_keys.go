@@ -196,6 +196,44 @@ func (ts tokens) DeleteExpired(ctx context.Context, before time.Time) (int64, er
 	return n, err
 }
 
+func (ts tokens) ExpiringUnnotified(ctx context.Context, after, until time.Time, limit int) ([]model.Token, error) {
+	var out []model.Token
+	err := ts.s.Do(ctx, func() error {
+		for _, t := range ts.t().Rows {
+			if t.Origin == "" && t.ExpiryNotified.IsZero() && !t.ExpiresAt.IsZero() &&
+				t.ExpiresAt.After(after) && !t.ExpiresAt.After(until) {
+				out = append(out, t)
+			}
+		}
+		return nil
+	})
+	slices.SortFunc(out, func(a, b model.Token) int {
+		if c := a.ExpiresAt.Compare(b.ExpiresAt); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, err
+}
+
+func (ts tokens) MarkExpiryNotified(ctx context.Context, id string, at time.Time) (bool, error) {
+	marked := false
+	err := ts.s.Do(ctx, func() error {
+		t, ok := ts.t().Get(id)
+		if !ok || !t.ExpiryNotified.IsZero() {
+			return nil
+		}
+		t.ExpiryNotified = at
+		ts.t().Put(id, t)
+		marked = true
+		return nil
+	})
+	return marked, err
+}
+
 // --- Keys ------------------------------------------------------------------
 
 type keys struct{ s *Store }

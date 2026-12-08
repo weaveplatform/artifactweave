@@ -16,6 +16,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
@@ -72,6 +73,10 @@ type Deps struct {
 // retain only their dependencies.
 type Module struct {
 	api accessapi.API
+	// tokens is Deps.Tokens, which the token gate and the expiry sweep
+	// work through; nil without a token service.
+	tokens *token.Service
+	log    *slog.Logger
 }
 
 // New binds every access/api contract over d's store and services. It does
@@ -83,7 +88,11 @@ func New(d Deps) (*Module, error) {
 	if d.Store == nil {
 		return nil, errNoStore
 	}
+	if d.Log == nil {
+		d.Log = slog.Default()
+	}
 	m := &Module{
+		tokens: d.Tokens, log: d.Log,
 		api: accessapi.API{
 			Authorizer:             authorizer{st: d.Store, repositories: d.ProjectRepositories, authenticator: d.Authenticator},
 			Tokens:                 TokensOf(d.Store, d.Tokens),
@@ -144,6 +153,73 @@ func New(d Deps) (*Module, error) {
 // contract, with Authenticator and Tokens nil when New had no such service,
 // and the Settings from Deps.
 func (m *Module) API() accessapi.API { return m.api }
+
+// RegisterTokenGate sets the token gate (HOOK-08) on the token service:
+// token creation, revocation and the expiry sweep consult it. internal/app
+// registers the workers module's once both modules exist, so access never
+// imports workers (decision 0044). Nil, or no call, or a module without a
+// token service, leaves every token operation as it is without workers.
+func (m *Module) RegisterTokenGate(g accessapi.TokenGate) {
+	if m.tokens != nil {
+		m.tokens.SetGate(g, m.log)
+	}
+}
+
+// The expiry sweep's schedule (HOOK-08): an hourly system schedule [I] on
+// the platform's shared scheduler, which no descriptor configures.
+const (
+	// ExpiryScheduleKind names the sweep's schedule; ScheduleHandlers binds
+	// it.
+	ExpiryScheduleKind = "access:token-expiry"
+	// ExpiryCron is the sweep's Quartz expression: at the top of every
+	// hour.
+	ExpiryCron = "0 0 * * * ?"
+)
+
+// ExpirySchedule is the one sweep schedule every node shares.
+var ExpirySchedule = schedule.Reference{Kind: ExpiryScheduleKind, Key: "tokenExpiry"}
+
+// EnsureSchedules creates the expiry sweep's schedule when it does not
+// exist; an existing one keeps its position and revision, so a restart
+// neither adds a schedule nor re-times one. app calls it once at
+// start-up, before the platform scheduler dispatches.
+func (m *Module) EnsureSchedules(ctx context.Context, b schedule.Backend, now time.Time) error {
+	if m.tokens == nil {
+		return nil
+	}
+	err := b.Tx(ctx, func(ctx context.Context) error {
+		_, err := b.Schedules().Get(ctx, ExpirySchedule)
+		if !errors.Is(err, kernel.ErrNotFound) {
+			return err //nolint:wrapcheck // wrapped below
+		}
+		svc := &schedule.Service{Store: b, Now: func() time.Time { return now }}
+		_, err = svc.Configure(ctx, ExpirySchedule, ExpiryCron, "", true)
+		return err //nolint:wrapcheck // wrapped below
+	})
+	if err != nil {
+		return fmt.Errorf("access: ensure the token expiry schedule: %w", err)
+	}
+	return nil
+}
+
+// ScheduleHandlers binds the token expiry sweep (token.Service.SweepExpiry)
+// to its schedule; none without a token service. A sweep with no
+// BEFORE_TOKEN_EXPIRY worker reads nothing.
+func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
+	if m.tokens == nil {
+		return map[string]schedule.Handler{}
+	}
+	return map[string]schedule.Handler{ExpiryScheduleKind: func(ctx context.Context, t schedule.Trigger) error {
+		n, err := m.tokens.SweepExpiry(ctx, t.Fence)
+		if n > 0 {
+			m.log.InfoContext(ctx, "token expiry announced to workers", "tokens", n)
+		}
+		if err != nil {
+			return fmt.Errorf("access: %w", err)
+		}
+		return nil
+	}}
+}
 
 // KeysOf returns the Keys binding over st alone, for code that holds a store
 // before any module exists, such as bootstrap and reseal. The errors are the

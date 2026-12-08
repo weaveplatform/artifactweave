@@ -97,7 +97,9 @@
 // API execution (pull request 905). Moved here in P9d, where New takes Store.
 // Peer token keys and record origins came with access-federation pairing
 // in P14 (#2004). RevokeRefresh came with the Distribution token
-// revocation in P15 (#2091).
+// revocation in P15 (#2091). P17 HOOK-08 (#2263) added the token gate
+// (gate.go: SetGate, GateCreates and the checks in Issue and revocation)
+// and the BEFORE_TOKEN_EXPIRY sweep (expiry.go: SweepExpiry).
 //
 // # Testing
 //
@@ -111,6 +113,11 @@
 //     first one's tokens), TestUnitNewNeedsIdentity and
 //     TestUnitReferenceForm; TestUnitCLIDecodesThePayload and
 //     TestUnitCLISafeProperty read a token as the JFrog CLI does.
+//   - gate_test.go: TestUnitCreateGate* (a refusal after validation, its
+//     default message, proceed and warn, the skips, never inside a
+//     transaction, a broader token asked about again), TestUnitRefreshGated,
+//     TestUnitRevokeGate, TestUnitSweepExpiry,
+//     TestUnitSweepExpiryRollsBack and TestUnitCovers.
 //   - registry_test.go: TestUnitIssueRegistry, TestUnitIssueRegistryRefuses,
 //     TestUnitRegistryRecordRefuses,
 //     TestUnitIssueRegistryKeepsScopeAndIdentity,

@@ -212,6 +212,7 @@
       "status_puppet_test.go",
       "status_reindex_test.go",
       "status_servicetrust_test.go",
+      "status_token_gate_test.go",
       "status_test.go",
       "status_workers_gate_test.go",
       "stub_test.go",
@@ -230,6 +231,7 @@
       "workers_execution_test.go",
       "workers_schedule_test.go",
       "workers_test.go",
+      "workers_token_gate_test.go",
       "xz_test.go"
     ],
     "internal/artifacts/adapters/http": [

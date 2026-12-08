@@ -56,7 +56,10 @@
 // Implemented in HOOK-01: Wants, Before and the index's refresh. The item
 // routes, the native download routes, the Docker registry, VCS and P2 gate
 // BEFORE_DOWNLOAD and BEFORE_DOWNLOAD_REQUEST through it; the other
-// before-actions arrive with HOOK-03 to HOOK-12.
+// before-actions arrive with HOOK-03 to HOOK-12. HOOK-08 (#2263) added
+// token.go: Tokens, the access/api.TokenGate over the same index, which
+// runs BEFORE_CREATE_TOKEN and BEFORE_REVOKE_TOKEN and stages
+// BEFORE_TOKEN_EXPIRY runs as workers.run-after items.
 //
 // # Testing
 //
@@ -64,6 +67,11 @@
 //     the index refresh on a commit and on the interval, modifiedRepoPath
 //     parsing, and a worker already on the call chain skipped through the
 //     real engine; BenchmarkUnitWantsWithoutWorkers keeps Wants cheap.
+//   - token_test.go: Wants, the status families' combination, warnings
+//     and failures, project selection, and the expiry items' shape and
+//     size; BenchmarkUnitTokenWantsWithoutWorkers.
+//   - internal/app TestAccWorkersTokenGateOverStores runs the three token
+//     actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersBeforeDownloadOverStores runs a
 //     TypeScript worker through the server on SQLite and PostgreSQL.
 package gate

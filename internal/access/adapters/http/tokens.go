@@ -94,33 +94,56 @@ func (t tokenAPI) mint(ctx context.Context, m mintRequest) (token.Issued, error)
 		return token.Issued{}, apierror.ErrNotImplemented
 	}
 	var issued token.Issued
-	err = t.deps.Store.Tx(ctx, func(ctx context.Context) error {
-		if err := t.deps.Store.Projects().Guard(ctx); err != nil {
-			return fmt.Errorf("guard token mint: %w", err)
-		}
-		current, err := t.deps.API.Authenticator.Current(ctx, p)
-		if errors.Is(err, kernel.ErrNotFound) {
-			return kernel.ErrBadCredentials
-		}
-		if err != nil {
-			return fmt.Errorf("current token mint credential: %w", err)
-		}
-		decider, err := t.deps.API.Authorizer.For(ctx, current)
-		if err != nil {
-			return fmt.Errorf("current token mint permissions: %w", err)
-		}
-		if decider == nil {
-			return kernel.ErrForbidden
-		}
-		current.Admin, current.Groups = decider.IsAdmin(), decider.Groups()
-		ctx = accessapi.WithCaller(ctx, current, decider)
-		issued, err = t.mintCurrent(ctx, svc, m, current, decider)
-		return err
+	// The mint checks the caller under the project guard and stores the
+	// token in one transaction; a BEFORE_CREATE_TOKEN worker decides
+	// between two passes of it, never inside it (baseline rule 13).
+	err = svc.GateCreates(ctx, func(ctx context.Context) error {
+		return t.deps.Store.Tx(ctx, func(ctx context.Context) error {
+			var err error
+			issued, err = t.mintTx(ctx, svc, m, p)
+			return err
+		})
 	})
 	if err != nil {
-		return token.Issued{}, err //nolint:wrapcheck // preserve token API's existing error envelope
+		return token.Issued{}, tokenRefused(err) //nolint:wrapcheck // preserve token API's existing error envelope
 	}
 	return issued, nil
+}
+
+// mintTx is mint's transaction: it refreshes the caller under the project
+// guard and issues the token.
+func (t tokenAPI) mintTx(ctx context.Context, svc *token.Service, m mintRequest, p kernel.Principal) (token.Issued, error) {
+	if err := t.deps.Store.Projects().Guard(ctx); err != nil {
+		return token.Issued{}, fmt.Errorf("guard token mint: %w", err)
+	}
+	current, err := t.deps.API.Authenticator.Current(ctx, p)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return token.Issued{}, kernel.ErrBadCredentials
+	}
+	if err != nil {
+		return token.Issued{}, fmt.Errorf("current token mint credential: %w", err)
+	}
+	decider, err := t.deps.API.Authorizer.For(ctx, current)
+	if err != nil {
+		return token.Issued{}, fmt.Errorf("current token mint permissions: %w", err)
+	}
+	if decider == nil {
+		return token.Issued{}, kernel.ErrForbidden
+	}
+	current.Admin, current.Groups = decider.IsAdmin(), decider.Groups()
+	ctx = accessapi.WithCaller(ctx, current, decider)
+	return t.mintCurrent(ctx, svc, m, current, decider)
+}
+
+// tokenRefused is err with a worker's refusal (HOOK-08) as the 403 it
+// answers, its message in the envelope of the API called (baseline rule
+// 8); any other err as it is.
+func tokenRefused(err error) error {
+	var refusal *accessapi.TokenRefusal
+	if errors.As(err, &refusal) {
+		return apierror.New(http.StatusForbidden, refusal.Message)
+	}
+	return err
 }
 
 // mintCurrent runs after the mint owner has refreshed the caller under the
@@ -214,18 +237,27 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 		}
 	}
 	issued, err := svc.Issue(ctx, req)
-	switch {
-	case errors.Is(err, kernel.ErrAPIRestricted):
-		return token.Issued{}, kernel.ErrAPIRestricted
-	case errors.Is(err, token.ErrNeverExpiresAdminOnly):
-		return token.Issued{}, errNeverExpires
-	case errors.Is(err, token.ErrInvalidRequest):
-		return token.Issued{}, httpkit.BadRequestf("%v", err)
-	}
 	if err != nil {
-		return token.Issued{}, t.internalError(ctx, "issue token", err)
+		return token.Issued{}, t.issueError(ctx, err)
 	}
 	return issued, nil
+}
+
+// issueError is the answer to Issue's error.
+func (t tokenAPI) issueError(ctx context.Context, err error) error {
+	switch {
+	case errors.Is(err, token.ErrGateDeferred), errors.Is(err, accessapi.ErrTokenRefused):
+		// GateCreates, around the transaction, asks the worker.
+		return err //nolint:wrapcheck // GateCreates reads it as it is
+	case errors.Is(err, kernel.ErrAPIRestricted):
+		return kernel.ErrAPIRestricted
+	case errors.Is(err, token.ErrNeverExpiresAdminOnly):
+		return errNeverExpires
+	case errors.Is(err, token.ErrInvalidRequest):
+		return httpkit.BadRequestf("%v", err)
+	default:
+		return t.internalError(ctx, "issue token", err)
+	}
 }
 
 func selectsProjectRoles(scope kernel.Scope) bool {
@@ -315,6 +347,8 @@ func (t tokenAPI) refresh(
 	}
 	issued, err := svc.RefreshAs(ctx, m.refreshToken, check)
 	switch {
+	case errors.Is(err, accessapi.ErrTokenRefused):
+		return token.Issued{}, tokenRefused(err)
 	case errors.Is(err, kernel.ErrAPIRestricted):
 		return token.Issued{}, kernel.ErrAPIRestricted
 	case errors.Is(err, token.ErrRefreshOtherUser):
@@ -659,6 +693,8 @@ func (s AccessService) RevokeTokenById(
 		return nil, err
 	}
 	switch err := svc.Revoke(ctx, rec.ID); {
+	case errors.Is(err, accessapi.ErrTokenRefused):
+		return nil, tokenRefused(err)
 	case errors.Is(err, accessapi.ErrNotRevocable):
 		return nil, httpkit.BadRequestf("Token is not revocable")
 	case errors.Is(err, kernel.ErrNotFound):
@@ -698,6 +734,8 @@ func (s AccessService) RevokeTokenByValue(
 		return nil, t.internalError(ctx, "verify token", err)
 	}
 	switch err := svc.Revoke(ctx, rec.ID); {
+	case errors.Is(err, accessapi.ErrTokenRefused):
+		return nil, tokenRefused(err)
 	case errors.Is(err, accessapi.ErrNotRevocable), errors.Is(err, kernel.ErrNotFound):
 		return nil, errNotRevocable
 	case err != nil:
@@ -904,6 +942,8 @@ func (s SecurityAPI) revokeLegacyToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch err := svc.Revoke(ctx, rec.ID); {
+	case errors.Is(err, accessapi.ErrTokenRefused):
+		httpkit.WriteErr(w, r, tokenRefused(err))
 	case errors.Is(err, accessapi.ErrNotRevocable):
 		httpkit.WriteErr(w, r, httpkit.BadRequestf("Token is not revocable"))
 	case errors.Is(err, kernel.ErrNotFound):
