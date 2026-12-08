@@ -232,6 +232,7 @@
       "workers_copy_move_delete_test.go",
       "workers_engine_test.go",
       "workers_execution_test.go",
+      "workers_latency_test.go",
       "workers_properties_test.go",
       "workers_remote_download_test.go",
       "workers_repository_test.go",

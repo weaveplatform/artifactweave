@@ -877,12 +877,38 @@ Alternatives considered (by the owner):
   HOOK-11: `workers_remote_alt_path.feature` on SQLite and PostgreSQL, and the
   `core/remote` tests in `hooks_alt_test.go`.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
-  block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
+  block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`). Through the
+  binary since QUA-02 ([#2268](https://github.com/weaveplatform/artifactweave/issues/2268)),
+  in `workers_exit.feature` on SQLite and PostgreSQL: a loop awaiting `context.wait` fails
+  with `WORKER_EXECUTION_TIMEOUT` within 25 s and the next execution succeeds; ten failures
+  block the worker, whose next execute answers 400 "is blocked until" and is not recorded,
+  while a test run neither counts nor is blocked; the worker runs again after the 2 s block;
+  and ten concurrent executions of one worker run one at a time, losing no state update.
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own
   heap is unaffected, and the next execution runs on a healthy helper; a script that
-  ignores the interrupt is killed and its helper replaced.
-- A worker that burns more than 1 s of CPU fails with the CPU-limit error.
-- Outbound requests to a host outside the allow-list and to loopback are refused.
+  ignores the interrupt is killed and its helper replaced (`TestUnitPoolServerHeapUnaffected`,
+  `TestUnitPoolKillsAfterBreach`, `TestUnitPoolReplacesExitedHelper`). Through the binary
+  since QUA-02: in `workers_exit.feature`, memory past the cap, one 256 MiB native
+  allocation, a timeout, a busy loop, an exception, a floating promise and a result over
+  100 KiB each fail one execution with their code on the same pool, the server answers its
+  ping after each, and the next execution succeeds.
+- A worker that burns more than 1 s of CPU fails with the CPU-limit error (also through the
+  binary in `workers_exit.feature`, before the 5 s call time).
+- Outbound requests to a host outside the allow-list and to loopback are refused; since
+  QUA-02, `workers_exit.feature` refuses a host off the list, `127.0.0.1` and this instance,
+  and reaches an allow-listed host by its exact origin.
+- An after-action is durable: a server killed after the creating transaction committed and
+  before its `AFTER_CREATE` worker ran runs it exactly once after the restart, on SQLite and
+  PostgreSQL (`workers_exit.feature`, QUA-02), and a download no worker selects is as fast,
+  within the measurement's noise, as with no enabled download worker
+  (`TestAccWorkersUnmatchedDownloadLatency`).
+- `jf worker` 2.131.0 runs its native workflow against the binary on SQLite and PostgreSQL:
+  `init`, `deploy` (create and update, with `--changes-*`), `add-secret`, `list`,
+  `test-run`, `execute`, `execution-history`, `list-event`, `edit-schedule` and `undeploy`
+  (`workers.feature`, `workers_execution.feature`).
+- Every action name the catalogue accepts has a producer test or a receiving phase:
+  `internal/workers/action_producers.json`, kept true by `TestUnitEveryActionHasAProducer`,
+  which P20 reads.
 - Terraform `platform_workers_service` applies, plans clean and destroys.
 - A scheduled worker's cron translates to Quartz expressions whose fires equal
   `robfig/cron/v3`'s (`TestUnitCronToQuartz`); it runs once a minute, skips a blocked

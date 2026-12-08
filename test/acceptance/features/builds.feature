@@ -303,7 +303,7 @@ Feature: Build-info
   # stored, and accepts it with --build-url; an AFTER_BUILD_INFO_SAVE worker
   # then tags the build's artifact through platformHttp, from the remotePath
   # of the stored run it is given.
-  @jf @workers
+  @jf @workers @storage
   Scenario Outline: jf rt bp refused, then accepted, by build-info workers on <backend>
     Given the registry is running on "<backend>"
     And the JFrog CLI is available

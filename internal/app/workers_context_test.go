@@ -95,7 +95,8 @@ func newHelperPool(t *testing.T) *sandbox.Pool {
 // TestAccWorkerContextPlatformHTTP: a worker's platformHttp reaches this
 // instance's real router in-process, as its creator, under real
 // permissions. An annotating creator's worker sets a property; a read-only
-// creator's is refused with 403 and the property is unchanged; a test run
+// creator's is refused with 403 and the property is unchanged, and so is
+// the annotating creator's once it loses annotate; a test run
 // may read but not write; the platformToken is issued only when used and
 // answers 401 once the execution ends. On SQLite and PostgreSQL.
 func TestAccWorkerContextPlatformHTTP(t *testing.T) {
@@ -229,6 +230,20 @@ func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
 	if out := properties(); strings.Contains(out, "bad") || !strings.Contains(out, `"stage":["done"]`) {
 		t.Fatalf("properties after the reader's worker: %s", out)
 	}
+	// The creator loses annotate: the next execution's token carries what
+	// the creator holds now, so its call is refused (EPIC-RT, #2268).
+	must(200, http.MethodPut, "/artifactory/api/v2/security/permissions/wctx", "admin",
+		`{"name":"wctx","repo":{"repositories":["wctx"],"actions":{"users":{"annotator":["read"],"reader":["read"]}}}}`)
+	res, s = execute(annotator, false, strings.ReplaceAll(setProperty, "stage=done", "stage=revoked"))
+	if res.ErrorCode != "" || !strings.Contains(string(res.Value), `"status":403`) {
+		t.Fatalf("annotator after losing annotate: %s %q %s", res.ErrorCode, res.ErrorMessage, res.Value)
+	}
+	closeServices(t, s)
+	if out := properties(); strings.Contains(out, "revoked") || !strings.Contains(out, `"stage":["done"]`) {
+		t.Fatalf("properties after the demoted annotator's worker: %s", out)
+	}
+	must(200, http.MethodPut, "/artifactory/api/v2/security/permissions/wctx", "admin",
+		`{"name":"wctx","repo":{"repositories":["wctx"],"actions":{"users":{"annotator":["read","annotate"],"reader":["read"]}}}}`)
 
 	// A test run reads, and its writes are refused before the handler.
 	res, s = execute(annotator, true, `export default async (context) => {
