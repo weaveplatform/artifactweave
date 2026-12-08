@@ -44,7 +44,10 @@ func (p *Policy) fill(
 	if failure := p.Cooldown(state); failure != nil {
 		return p.fallback(q, key, e, failure)
 	}
-	if !state.OfflineUntil.IsZero() {
+	// A read with remote Workers (HOOK-10) probes alone, with its own
+	// exchange: a shared probe would carry one reader's worker headers, or
+	// answer its refusal, to the others.
+	if !state.OfflineUntil.IsZero() && hooksFrom(ctx) == nil {
 		// Recovery is source-wide. Different paths share one probe; after a
 		// successful probe each path still resolves its own representation.
 		probeKey := p.probeKey(q, key, permit, state)
@@ -97,6 +100,9 @@ func (p *Policy) fetch(
 		return out, source.ErrSuperseded
 	}
 	res, err := p.fetchResponse(ctx, q, permit, opts, TransportRequest(q, e))
+	if refused := workerRefusal(err); refused != nil {
+		return out, refused
+	}
 	if err != nil {
 		failure := PolicyError(err)
 		if stateErr := p.RecordFailure(ctx, q, permit, opts.Revision, failure); stateErr != nil {
@@ -187,6 +193,7 @@ func (p *Policy) fetch(
 	if err = p.RecordResponse(ctx, q, permit, opts.Revision, res); err != nil {
 		return out, err
 	}
+	p.afterDownload(ctx, q, res)
 	return out, nil
 }
 
@@ -226,7 +233,7 @@ func (p *Policy) direct(
 	if failure := p.Cooldown(state); failure != nil {
 		return fallback(failure)
 	}
-	if !state.OfflineUntil.IsZero() {
+	if !state.OfflineUntil.IsZero() && hooksFrom(ctx) == nil {
 		probe, probeErr := p.probes.Do(
 			ctx,
 			p.probeKey(q, key, permit, state),
@@ -286,6 +293,9 @@ func (p *Policy) directOnce(
 		}
 	}
 	res, err := p.fetchResponse(ctx, q, permit, opts, TransportRequest(q, old))
+	if refused := workerRefusal(err); refused != nil {
+		return source.Result{}, refused
+	}
 	if err != nil {
 		failure := PolicyError(err)
 		if stateErr := p.RecordFailure(ctx, q, permit, opts.Revision, failure); stateErr != nil {

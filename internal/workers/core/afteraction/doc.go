@@ -83,8 +83,8 @@
 // the class the event records and without path patterns
 // (payload_repository.go). HOOK-07 (#2262): build.uploaded for
 // AFTER_BUILD_INFO_SAVE, unfiltered, with the run's document read by its
-// identity when the worker runs (payload_build.go). HOOK-10 calls
-// Dispatch. HOOK-09 (#2264): Downloads (after_download.go), the
+// identity when the worker runs (payload_build.go). HOOK-10 (#2265)
+// stages AFTER_REMOTE_DOWNLOAD through Downloads.After. HOOK-09 (#2264): Downloads (after_download.go), the
 // artifacts/api.AfterHook that queues AFTER_DOWNLOAD and
 // AFTER_DOWNLOAD_ERROR through Dispatch off the request, dropping a
 // payload's largest headers to fit the limit.

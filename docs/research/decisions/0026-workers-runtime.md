@@ -41,6 +41,10 @@ gates, and the `AFTER_REPO_*` actions from the committed repository events.
 HOOK-09 ([#2264](https://github.com/weaveplatform/artifactweave/issues/2264)) implemented
 `AFTER_DOWNLOAD` and `AFTER_DOWNLOAD_ERROR` as the download after-actions, a direct
 handoff rather than an event.
+HOOK-10 ([#2265](https://github.com/weaveplatform/artifactweave/issues/2265)) implemented
+`BEFORE_REMOTE_INFO` (and its alias `BEFORE_REMOTE_INFO_REQUEST`), `BEFORE_REMOTE_DOWNLOAD`
+and `AFTER_REMOTE_DOWNLOAD` as the remote gates, around a remote repository's own
+upstream requests.
 HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263)) implemented
 `BEFORE_CREATE_TOKEN`, `BEFORE_REVOKE_TOKEN` and `BEFORE_TOKEN_EXPIRY` as the token gates.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
@@ -266,8 +270,10 @@ dispatched from the event bus that also feeds webhooks
 ([0011](0011-webhooks.md)), with retries, except the download after-actions: a
 download commits nothing and has no event, so the download routes hand their outcome
 to the workers module directly, which queues the same durable work items (Download
-after-actions). `ALT_REMOTE_PATH`, `ALT_REMOTE_CONTENT` and
-`ALT_ALL_RESPONSES` hook the remote fetcher ([0007](0007-remote-repositories.md)).
+after-actions). `BEFORE_REMOTE_INFO`, `BEFORE_REMOTE_DOWNLOAD` and `AFTER_REMOTE_DOWNLOAD`
+run in the remote fetcher itself, around its upstream requests (Remote gates);
+`ALT_REMOTE_PATH`, `ALT_REMOTE_CONTENT` and `ALT_ALL_RESPONSES` will hook the same
+fetcher ([0007](0007-remote-repositories.md)).
 The workload-state actions require a runtime-workload event source that P17 does not
 yet supply. P27 owns that integration contract and producer; accepting their names is
 not complete support. P20 maps every advertised action to an owning producer and test.
@@ -553,6 +559,48 @@ line naming the action and repository. A payload over `workers.payload_limit` or
 32 KiB a queued run holds loses its headers, largest first **[I]**; one that still does
 not fit is a WARN line with `WORKER_PAYLOAD_TOO_LARGE` and runs nothing.
 
+**Remote gates.** Since HOOK-10 ([#2265](https://github.com/weaveplatform/artifactweave/issues/2265))
+a remote repository's retrieval policy (`internal/artifacts/core/remote`) asks the
+`RemoteHooks` contract in `internal/artifacts/api` (`hooks_remote.go`), which the workers
+module implements over the same gate index (`internal/workers/core/gate`, `remote.go`)
+and `internal/app` registers. A `BEFORE_REMOTE_INFO` worker runs right before the
+remote's information request (the `HEAD` preflight, or a `HEAD` the caller sent) and a
+`BEFORE_REMOTE_DOWNLOAD` worker right before the content `GET`, in 7.x's workflow order
+([worker event types](https://docs.jfrog.com/administration/docs/worker-event-types.md));
+the transport (`internal/artifacts/adapters/upstream`) calls each just before its
+exchange, so a download `STOP` follows the `HEAD` and sends no `GET`, and a
+`bypassHeadRequests` remote runs only the download worker **[I]**. Each runs at most once
+per read, also across a registry's auth retry; the docker registry path sends only
+`GET`s, so it runs only `BEFORE_REMOTE_DOWNLOAD` **[I]**. A read the cache answers, an
+offline or assumed-offline remote, a cooldown, a Smart Remote peer read and a remote
+search run no remote worker **[I]**. A read a worker wants takes its own exchange
+instead of joining a single flight, since another caller's workers must not decide or
+change it; two such reads of one path fill side by side and the superseded one serves
+the other's copy **[I]**. The payload is 7.x's `{metadata, userContext, headers}`
+(`metadata` is the download metadata with `repoType` 2 and `originalRepoPath` the
+remote's own path **[I]**; `headers` are the caller's, without credentials). The
+response's `headers`, `{name: {value: [...]}}`, are added to that one request after
+the remote's own credentials and custom headers are applied, and follow a redirect on
+the same origin only; the engine also reads `requestHeaders` (research 17's spelling),
+`headers` winning **[I]**. Workers combine in key order: the first `STOP` refuses, `WARN`
+messages are joined into the warning header, and the first worker to set a header name
+wins **[I]**; a worker may not set `Authorization`, `Proxy-Authorization`, `Cookie`,
+`Host`, `Content-Length`, hop-by-hop headers, the conditional headers or `Range`, which
+are dropped with a WARN line naming the worker **[I]**. A `STOP` refuses the read with 403
+and the worker's message (by default `Download of '<repo>/<path>' was refused by
+worker '<key>'`) in the API's own error envelope; it is not an upstream failure, so the
+remote records no failure, no negative cache entry and no cached item, and serves no
+stale copy **[I]**. In 7.x a `STOP` is enforced only with a JAS or Curation entitlement;
+artifactweave always enforces it (DV-215). A worker error proceeds, as every gate does.
+`AFTER_REMOTE_DOWNLOAD` is queued once per fill after the cached copy is committed,
+through Download after-actions' `Dispatch`, with `{metadata, userContext,
+responseHeaders}` (the upstream's answer, without `Set-Cookie`) and the leader's
+request **[I]**; 7.x's sample has no status code, so none is sent. No remote worker runs
+inside a transaction. A router middleware, `TrackRemoteReads`, hands the request's facts
+to the policy only while an enabled remote worker exists; otherwise a read pays three
+map lookups in the middleware and two in the policy per remote read, and allocates
+nothing (`TestUnitTrackRemoteReadsWithoutWorkers`, `TestUnitRemoteHooksUnwantedAllocateNothing`).
+
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
 subscribes to `artifact.deployed` and `artifact.cached`, since HOOK-04 to
@@ -718,6 +766,10 @@ Alternatives considered (by the owner):
 - An `AFTER_DOWNLOAD` worker tags a file `jf rt dl` downloads, and the download after-actions
   run as Download after-actions describe, since HOOK-09: `TestAccWorkersAfterDownloadOverStores`
   and `workers_download_hooks.feature`, on SQLite and PostgreSQL.
+- A `BEFORE_REMOTE_DOWNLOAD` worker refuses a remote fetch `jf rt direct-download` asks
+  for after the `HEAD`, sending no `GET`, and the remote gates run as Remote gates
+  describe, since HOOK-10: `TestAccWorkersRemoteDownloadOverStores` and
+  `workers_remote_hooks.feature`, on SQLite and PostgreSQL.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
   block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own

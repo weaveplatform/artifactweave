@@ -160,6 +160,7 @@ func serve(
 			EdgeRole:                       cfg.Distribution.EdgeRole,
 			Gate:                           art.Gate(),
 			AfterHook:                      art.AfterHook(),
+			RemoteHooks:                    art.RemoteHooks(),
 		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 		BaseContext:       func(net.Listener) context.Context { return reqCtx },

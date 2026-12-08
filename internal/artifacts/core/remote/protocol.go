@@ -20,6 +20,9 @@ func (p *Policy) fetchResponse(
 		}
 		return p.GitFetch(ctx, p, q, permit, opts)
 	}
+	if h := hooksFrom(ctx); h != nil {
+		request.Hooks = h.exchange
+	}
 	if p.Fetch != nil {
 		return p.Fetch(ctx, q, permit, opts, request)
 	}

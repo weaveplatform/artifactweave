@@ -93,7 +93,8 @@ func TestUnitEngineExtras(t *testing.T) {
 		"BEFORE_UPLOAD":           {extraModifiedRepoPath},
 		"BEFORE_DOWNLOAD_REQUEST": {extraModifiedRepoPath},
 		"ALT_REMOTE_PATH":         {extraModifiedRepoPath},
-		"BEFORE_REMOTE_INFO":      {extraRequestHeaders, extraExecutionStatus},
+		"BEFORE_REMOTE_INFO":      {extraHeaders, extraRequestHeaders, extraExecutionStatus},
+		"BEFORE_REMOTE_DOWNLOAD":  {extraHeaders, extraRequestHeaders},
 		"BEFORE_DOWNLOAD":         nil,
 	} {
 		a, _ := catalogue.Lookup(name)
@@ -102,6 +103,19 @@ func TestUnitEngineExtras(t *testing.T) {
 		}
 	}
 	remote, _ := catalogue.Lookup("BEFORE_REMOTE_INFO")
+	// Both spellings of the upstream headers are read (HOOK-10): JFrog's
+	// headers wins over research 17's requestHeaders, which is read alone.
+	for raw, want := range map[string]string{
+		`{"status":1,"headers":{"A":{"value":["h"]}}}`:                                        `{"A":{"value":["h"]}}`,
+		`{"status":1,"requestHeaders":{"A":{"value":["r"]}}}`:                                 `{"A":{"value":["r"]}}`,
+		`{"status":1,"headers":{"A":{"value":["h"]}},"requestHeaders":{"A":{"value":["r"]}}}`: `{"A":{"value":["h"]}}`,
+		`{"status":1,"headers":null,"requestHeaders":{"A":{"value":["r"]}}}`:                  `{"A":{"value":["r"]}}`,
+	} {
+		out, err := normalise(remote, json.RawMessage(raw))
+		if err != nil || string(out.RequestHeaders) != want {
+			t.Errorf("%s: %s %v", raw, out.RequestHeaders, err)
+		}
+	}
 	if _, err := normalise(remote, json.RawMessage(`{"status":1,"executionStatus":"DOWNLOAD_STOP"}`)); !errors.Is(err, errInvalidStatus) {
 		t.Errorf("an invalid executionStatus: %v", err)
 	}

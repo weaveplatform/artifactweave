@@ -242,7 +242,21 @@ var (
 	}
 	requestHeaders = field{
 		name: "requestHeaders", ts: "{ [name: string]: Header }", optional: true,
-		doc: "Headers to send with the request to the remote.",
+		doc: "Headers to send with the request to the remote; read when headers is absent.",
+	}
+	// remoteHeaders is the before-remote actions' result member that
+	// JFrog's samples name headers (workers code samples, Before Remote
+	// Info and Before Remote Download [D]); research 17's requestHeaders
+	// is accepted beside it [I].
+	remoteHeaders = field{
+		name: "headers", ts: "{ [name: string]: Header }", optional: true,
+		doc: "Headers to add to the request to the remote.",
+	}
+	// responseHeaders is AFTER_REMOTE_DOWNLOAD's view of the upstream's
+	// answer (workers code samples, After Remote Download [D]).
+	responseHeaders = field{
+		name: "responseHeaders", ts: "{ [name: string]: Header }", doc: "The remote's response headers, read-only.",
+		sample: map[string]any{"Content-Type": map[string]any{"value": []any{"application/java-archive"}}},
 	}
 )
 
@@ -403,8 +417,8 @@ var table = []entry{
 	},
 	{
 		name: "AFTER_REMOTE_DOWNLOAD", app: Artifactory,
-		description: "Runs after a remote repository has fetched an item from its upstream.",
-		fields:      fields(downloadMetadata, headers, userContext, remoteStatus),
+		description: "Runs after a remote repository has fetched an item from its upstream and cached it.",
+		fields:      fields(downloadMetadata, userContext, responseHeaders),
 	},
 	{
 		name: "AFTER_REPO_CREATE", app: Artifactory, description: "Runs after a repository is created.",
@@ -515,15 +529,17 @@ var table = []entry{
 	},
 	{
 		name: "BEFORE_REMOTE_DOWNLOAD", app: Artifactory,
-		description: "Runs before a remote repository fetches an item from its upstream, and may refuse the fetch.",
-		fields:      fields(downloadMetadata, headers, userContext),
+		description: "Runs before a remote repository downloads an item from its upstream, and may refuse " +
+			"the download or add headers to it.",
+		fields: fields(downloadMetadata, userContext, headers),
+		extras: func(Action) []field { return fields(remoteHeaders, requestHeaders) },
 	},
 	{
 		name: "BEFORE_REMOTE_INFO", app: Artifactory,
 		description: "Runs before a remote repository asks its upstream about an item, and may refuse " +
 			"the request or add headers to it.",
 		fields: fields(downloadMetadata, userContext, headers),
-		extras: func(a Action) []field { return fields(requestHeaders, executionStatus(a)) },
+		extras: func(a Action) []field { return fields(remoteHeaders, requestHeaders, executionStatus(a)) },
 	},
 	{
 		name: "BEFORE_REPO_CREATE", app: Artifactory, description: "Runs before a repository is created, and may refuse it.",

@@ -10,6 +10,9 @@ import (
 // slice belongs there: the slices import this package, so an in-package
 // test that imports them is an import cycle.
 
+// HooksFor reports whether the policy runs remote Workers for q.
+func HooksFor(p *Policy, q source.Request) bool { return p.hooksFor(q) != nil }
+
 // Kind is the retrieval class the policy gives q.
 func (p *Policy) Kind(q source.Request) model.RemoteKind { return p.kind(q) }
 

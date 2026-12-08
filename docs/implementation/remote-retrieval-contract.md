@@ -537,6 +537,33 @@ The following are artifactweave limits and decisions, not claimed vendor default
   searches never contact upstream (RC-8).
   [Search bounds and visibility](../operations/upstream-search.md) retain the live comparison obligations.
 
+### Worker hooks (#2265)
+
+Remote Workers run in 7.x's workflow order around a read's upstream requests
+([worker event types](https://docs.jfrog.com/administration/docs/worker-event-types.md)):
+`BEFORE_REMOTE_INFO` right before the information request (the `HEAD` preflight, a
+caller's `HEAD`, or a request the policy marks `Info`), then `BEFORE_REMOTE_DOWNLOAD`
+right before the content `GET`, then `AFTER_REMOTE_DOWNLOAD` once the fill's cached copy
+is committed. `ALT_REMOTE_PATH`, `ALT_ALL_RESPONSES` and `ALT_REMOTE_CONTENT`, which 7.x
+places before, between and after these, are not implemented yet.
+
+- The policy runs the hooks only for a read that goes upstream; a cache hit, offline,
+  assumed-offline, cooldown, Smart Remote peer read and remote search run none **[I]**.
+- `remote.Request.Hooks` carries the read's hooks to the transport, which calls each
+  just before its exchange; a `bypassHeadRequests` remote sends no `HEAD`, so only the
+  download hook runs **[I]**. Each hook runs at most once per read, so a registry auth
+  retry does not run it again; the docker registry path sends only `GET`s **[I]**.
+- `Request.Header` cannot carry a worker's headers, because credential preparation
+  rebuilds a request's headers from the remote's settings. The transport adds them after
+  preparation, never replacing the remote's own, and re-adds them only on a same-origin
+  redirect **[I]**.
+- A read a worker wants leaves the single flight (RC-4's fences still apply) and skips
+  the shared assumed-offline recovery probe; a superseded fill serves the copy the other
+  fill published **[I]**.
+- A `STOP` is a `remote.WorkerRefusal` (403), checked before every failure path: no
+  failure is recorded, no negative or positive entry is cached, and no stale copy is
+  served **[I]**. A worker error proceeds.
+
 ## Field ownership and required evidence
 
 This matrix covers every common/remote field in research 03 and `internal/artifacts/api/repo.Config`,

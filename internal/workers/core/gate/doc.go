@@ -65,6 +65,11 @@
 // BEFORE_BUILD_INFO_SAVE worker for every publish, its filter ignored.
 // HOOK-09 (#2264) added Has, which the after-download hook
 // (core/afteraction) asks before a download's repository is known.
+// HOOK-10 (#2265) added remote.go: Remote, the artifacts/api.RemoteHooks
+// over the same index, which runs BEFORE_REMOTE_INFO and
+// BEFORE_REMOTE_DOWNLOAD through Before and stages AFTER_REMOTE_DOWNLOAD
+// through the after-download hook; Before combines the workers' request
+// headers, the first in key order winning (RequestHeaders).
 //
 // # Testing
 //
@@ -78,6 +83,10 @@
 //   - repository_test.go: a repository action's filter by key and class,
 //     its path patterns ignored.
 //   - build_test.go: a build-info worker's filter ignored.
+//   - remote_test.go: the remote hooks' actions, payload, headers and
+//     refusal, and the request headers' forms.
+//   - internal/app TestAccWorkersRemoteDownloadOverStores runs the three
+//     remote actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersBuildInfoOverStores runs the two
 //     build-info actions through the server on SQLite and PostgreSQL.
 //   - internal/app TestAccWorkersRepositoryOverStores runs the six
