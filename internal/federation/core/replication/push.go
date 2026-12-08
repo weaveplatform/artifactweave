@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -37,6 +38,11 @@ type Push struct {
 	Connections    port.PushConnections
 	Restore        func(context.Context, kernel.CredentialReference) (context.Context, error)
 	Now            func() time.Time
+	// Gate runs the replication before-actions (HOOK-12) between an item's
+	// inspection and its target mutation; nil replicates without asking.
+	Gate artifactsapi.Gate
+	// Log receives a worker's warning about an item; nil discards it.
+	Log *slog.Logger
 }
 
 func (p Push) now() time.Time {
@@ -178,7 +184,23 @@ func (p Push) mutationFence(run model.PushRun, gate pushGate, fence PushFence) p
 }
 
 func (p Push) withRun(ctx context.Context, expected model.PushRun, gate pushGate, fence PushFence, effect func(context.Context, model.PushRun, port.PushConnection) error) error {
+	return p.withTarget(ctx, expected, gate, fence, nil, effect)
+}
+
+// withTarget is withRun that also copies the current target's URL, read in
+// the same transaction, into url, for a worker payload (HOOK-12).
+func (p Push) withTarget(
+	ctx context.Context,
+	expected model.PushRun,
+	gate pushGate,
+	fence PushFence,
+	url *string,
+	effect func(context.Context, model.PushRun, port.PushConnection) error,
+) error {
 	return p.Configurations.WithTarget(ctx, expected.Binding.TargetKey, expected.Binding.TargetRevision, func(ctx context.Context, target model.Replication) error {
+		if url != nil {
+			*url = target.URL
+		}
 		repository, err := p.Source.Repository(ctx, target.RepoKey)
 		if err != nil {
 			return fmt.Errorf("current push repository: %w", err)
@@ -231,8 +253,13 @@ func (p Push) absenceGate(run model.PushRun, path string) pushGate {
 }
 
 func (p Push) connection(ctx context.Context, run model.PushRun, gate pushGate, fence PushFence) (port.PushConnection, error) {
+	return p.targetConnection(ctx, run, gate, fence, nil)
+}
+
+// targetConnection is connection that also copies the target's URL into url.
+func (p Push) targetConnection(ctx context.Context, run model.PushRun, gate pushGate, fence PushFence, url *string) (port.PushConnection, error) {
 	var out port.PushConnection
-	err := p.withRun(ctx, run, gate, fence, func(_ context.Context, _ model.PushRun, connection port.PushConnection) error {
+	err := p.withTarget(ctx, run, gate, fence, url, func(_ context.Context, _ model.PushRun, connection port.PushConnection) error {
 		out = connection
 		return nil
 	})

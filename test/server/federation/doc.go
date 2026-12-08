@@ -47,6 +47,11 @@
 // test/peers: they register the test stream kind on each runtime's engine
 // and read its state in-process, which test/peers' instance processes do not
 // offer; the federated-repository kinds' scenarios go to test/peers.
+// P17 HOOK-12 (#2267): TestAccSinglePushWorkers* run the replication
+// before-actions through the workers gate over the source's store with a
+// fake engine: a refused file and delete skipped as worker_refused, a
+// failed property worker letting the properties through, and the payload's
+// target and author.
 //
 // # Testing
 //

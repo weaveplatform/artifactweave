@@ -80,6 +80,16 @@ var sharedTypes = map[string]declaration{
 		{name: "isTriggeredByGc", ts: "boolean", doc: "True when garbage collection deletes it.", sample: false},
 		{name: "triggeredByMove", ts: "boolean", doc: "True when a move deletes the source.", sample: false},
 	}},
+	// The replication types follow JFrog's 7.x samples, which give all five
+	// replication actions one payload (HOOK-12).
+	"ReplicationMetadata": {name: "ReplicationMetadata", doc: "The item being replicated.", fields: []field{
+		{name: "repoPath", ts: "RepoPath", doc: "The item's location in the source repository."},
+		{name: "repoType", ts: "RepoType", doc: "The source repository's class."},
+	}},
+	"TargetInfo": {name: "TargetInfo", doc: "Where the item is replicated to.", fields: []field{
+		{name: "instanceUrl", ts: "string", doc: "The target instance's URL, without credentials.", sample: "https://replica.example.com/artifactory"},
+		{name: "repoKey", ts: "string", doc: "The target repository's key.", sample: "libs-release-replica"},
+	}},
 	"ItemInfo": {name: "ItemInfo", doc: "The stored item.", fields: []field{
 		{name: "repoPath", ts: "RepoPath", doc: "The item's location."},
 		{name: "name", ts: "string", doc: "The item's file name.", sample: "app-1.0.jar"},
@@ -229,6 +239,12 @@ var (
 	propertyValues = field{name: "values", ts: "string[]", doc: "The property's values.", sample: []any{"release"}}
 	token          = field{name: "token", ts: "Token", doc: "The token."}
 	repoType       = field{name: "repoType", ts: "RepoType", doc: "The repository's class: 2, remote.", sample: 2}
+
+	replicationMetadata = field{name: "metadata", ts: "ReplicationMetadata", doc: "The item being replicated."}
+	targetInfo          = field{name: "targetInfo", ts: "TargetInfo", doc: "Where the item is replicated to."}
+	// replicationUser is the user context of a replication, which runs as
+	// the run's verified author rather than a request's caller.
+	replicationUser = field{name: "userContext", ts: "UserContext", doc: "Who the replication runs as."}
 
 	modifiedRepoPath = field{
 		name: "modifiedRepoPath", ts: "RepoPath", optional: true,
@@ -504,13 +520,13 @@ var table = []entry{
 	},
 	{
 		name: "BEFORE_DELETE_REPLICATION", app: Artifactory,
-		description: "Runs before replication deletes an item on a target, and may refuse it.",
-		fields:      fields(repoPath),
+		description: "Runs before push replication deletes a file on its target, and may refuse it.",
+		fields:      fields(replicationMetadata, replicationUser, targetInfo),
 	},
 	{
 		name: "BEFORE_DIRECTORY_REPLICATION", app: Artifactory,
-		description: "Runs before replication copies a folder to a target, and may refuse it.",
-		fields:      fields(repoPath),
+		description: "Runs before push replication creates a folder on its target, and may refuse it.",
+		fields:      fields(replicationMetadata, replicationUser, targetInfo),
 	},
 	{
 		name: "BEFORE_DOWNLOAD", app: Artifactory, description: "Runs before an item is served, and may refuse the download.",
@@ -524,8 +540,8 @@ var table = []entry{
 	},
 	{
 		name: "BEFORE_FILE_REPLICATION", app: Artifactory,
-		description: "Runs before replication copies a file to a target, and may refuse it.",
-		fields:      fields(repoPath),
+		description: "Runs before push replication sends a file to its target, and may refuse it.",
+		fields:      fields(replicationMetadata, replicationUser, targetInfo),
 	},
 	{
 		name: "BEFORE_MOVE", app: Artifactory, description: "Runs before an item is moved, and may refuse the move.",
@@ -542,8 +558,8 @@ var table = []entry{
 	},
 	{
 		name: "BEFORE_PROPERTY_REPLICATION", app: Artifactory,
-		description: "Runs before replication copies an item's properties to a target, and may refuse it.",
-		fields:      fields(repoPath, properties("properties", "The properties to copy.")),
+		description: "Runs before push replication replaces an item's properties on its target, and may refuse it.",
+		fields:      fields(replicationMetadata, replicationUser, targetInfo),
 	},
 	{
 		name: "BEFORE_REMOTE_DOWNLOAD", app: Artifactory,
@@ -581,7 +597,7 @@ var table = []entry{
 		name: "BEFORE_STATISTICS_REPLICATION", app: Artifactory,
 		description: "Runs before download statistics are replicated. Nothing raises it yet: statistics " +
 			"replication, and with it this action's producer, arrives with phase P37.",
-		fields: fields(repoPath, field{name: "downloadCount", ts: "number", doc: "Downloads to replicate.", sample: 17}),
+		fields: fields(replicationMetadata, replicationUser, targetInfo),
 	},
 	{
 		name: "BEFORE_TOKEN_EXPIRY", app: Access,

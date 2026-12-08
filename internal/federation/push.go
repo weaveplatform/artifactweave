@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"time"
 
@@ -25,6 +26,12 @@ type PushOptions struct {
 	RootCAsPEM            []byte
 	AllowedPrivateOrigins []string
 	LookupIP              func(context.Context, string) ([]net.IPAddr, error)
+	// Gate runs the replication before-actions (HOOK-12). The workers
+	// module implements it and is built after this one, so app hands it
+	// over here rather than in Deps; nil replicates without asking.
+	Gate artifactsapi.Gate
+	// Log receives the workers' warnings about replicated items.
+	Log *slog.Logger
 }
 
 type pushStore interface {
@@ -62,7 +69,10 @@ func (m *Module) OpenPush(ctx context.Context, source artifactsapi.TransferSourc
 		return fmt.Errorf("open replication target connections: %w", err)
 	}
 	m.pushConnections = connections
-	m.push = &replication.Push{Store: store, Configurations: m.Configurations(), Source: source, Connections: connections, Restore: m.restoreTransferCaller}
+	m.push = &replication.Push{
+		Store: store, Configurations: m.Configurations(), Source: source, Connections: connections, Restore: m.restoreTransferCaller,
+		Gate: options.Gate, Log: options.Log,
+	}
 	return nil
 }
 

@@ -97,3 +97,31 @@ func TestUnitPushEndpointSearchAndReadOnlyRootRoutes(t *testing.T) {
 		t.Fatal("unconfigured storage root admitted", err)
 	}
 }
+
+// TestUnitPushEndpointInstanceURL: a worker's targetInfo.instanceUrl is the
+// configured URL without its repository segment (HOOK-12), and never holds
+// user information, even when a URL bypassed validation.
+func TestUnitPushEndpointInstanceURL(t *testing.T) {
+	for raw, want := range map[string]string{
+		"https://target.invalid/repo":                     "https://target.invalid",
+		"https://target.invalid:8443/artifactory/libs/":   "https://target.invalid:8443/artifactory",
+		"http://target.invalid/custom/artifactory/a%20b":  "http://target.invalid/custom/artifactory",
+		"https://target.invalid/sp%20ace/artifactory/rep": "https://target.invalid/sp%20ace/artifactory",
+	} {
+		endpoint, err := NewPushEndpoint(raw)
+		if err != nil {
+			t.Fatal(raw, err)
+		}
+		if got := endpoint.InstanceURL(); got != want {
+			t.Errorf("%s: instance %q, want %q", raw, got, want)
+		}
+	}
+	endpoint := PushEndpoint{
+		base:       url.URL{Scheme: "https", Host: "target.invalid", User: url.UserPassword("u", "secret"), RawQuery: "k=v", Fragment: "f"},
+		prefix:     "/artifactory",
+		repository: "repo",
+	}
+	if got := endpoint.InstanceURL(); got != "https://target.invalid/artifactory" || strings.Contains(got, "secret") {
+		t.Fatalf("instance URL kept a credential, query or fragment: %q", got)
+	}
+}

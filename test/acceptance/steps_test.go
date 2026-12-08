@@ -197,6 +197,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerMavenRemote(sc)
 	w.registerMavenVirtual(sc)
 	w.registerSingleReplication(sc)
+	w.registerReplicationWorkers(sc)
 	w.registerDocker(sc)
 	w.registerClients(sc)
 	w.registerNativeLogin(sc)

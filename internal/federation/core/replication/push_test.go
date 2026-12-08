@@ -253,6 +253,14 @@ func (c pushConnection) Put(ctx context.Context, source artifactsapi.TransferIte
 	if c.w.putBeforeError != nil {
 		return c.w.putBeforeError
 	}
+	if source.Folder {
+		if err := before(ctx); err != nil {
+			return err
+		}
+		c.w.puts++
+		c.w.target[source.Path] = port.PushTargetItem{Path: source.Path, Snapshot: model.PushTargetSnapshot{Folder: true}}
+		return c.w.putError
+	}
 	content, err := io.ReadAll(body)
 	if err != nil {
 		return err
@@ -293,7 +301,10 @@ func (c pushConnection) Files(ctx context.Context, _ string, page kernel.Page) (
 	}
 	var rows []port.PushTargetItem
 	for _, row := range c.w.target {
-		rows = append(rows, kernel.Clone(row))
+		// Files lists files only, as the real target's listing does.
+		if !row.Snapshot.Folder {
+			rows = append(rows, kernel.Clone(row))
+		}
 	}
 	slices.SortFunc(rows, func(a, b port.PushTargetItem) int { return strings.Compare(a.Path, b.Path) })
 	return pushFixturePage(rows, page, func(row port.PushTargetItem) string { return row.Path })
