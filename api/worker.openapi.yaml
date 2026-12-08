@@ -42,6 +42,341 @@ paths:
       x-cost: ordinary
       x-pagination: complete
       x-pagination-next: none
+  /api/v1/chains:
+    get:
+      description: Not implemented; answers 501. It would list the chains, or with projectKey the chains of one project. Platform administrators, or project administrators with projectKey.
+      operationId: listChains
+      parameters:
+        - description: Optional query parameter. Project whose chains are listed. Required for project administrators; omitted lists every chain.
+          in: query
+          name: projectKey
+          schema:
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Chain'
+                type: array
+          description: The chains.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: List chains
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/listchains.md
+      x-tier: stub
+      x-idempotency: safe
+      x-cost: ordinary
+      x-pagination: complete
+      x-pagination-next: none
+    post:
+      description: Not implemented; answers 501. It would create a chain in a project from existing workers and answer with the chain. Platform administrators, or project administrators of the chain's project.
+      operationId: createChain
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChainCreateRequest'
+        description: The chain to create.
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chain'
+          description: The chain is created.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Invalid body: no projectKey, an unknown project or worker, a worker of another project, or more than 50 shared properties and secrets.'
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The chain key exists, or a worker already belongs to a chain.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Create a chain
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/createchain.md
+      x-tier: stub
+      x-idempotency: natural
+      x-idempotency-natural:
+        - body:/key
+      x-cost: ordinary
+  /api/v1/chains/{chainKey}:
+    delete:
+      description: Not implemented; answers 501. It would delete a chain; its workers are kept. Platform administrators, or project administrators of the chain's project.
+      operationId: deleteChain
+      parameters:
+        - description: Required path parameter. Key of the chain.
+          in: path
+          name: chainKey
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The chain is deleted.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '404':
+          $ref: '#/components/responses/ChainNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Delete a chain
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/deletechain.md
+      x-tier: stub
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:chainKey
+      x-cost: ordinary
+    get:
+      description: Not implemented; answers 501. It would return one chain, with the keys but not the values of its secrets. Platform administrators, or project administrators of the chain's project.
+      operationId: getChain
+      parameters:
+        - description: Required path parameter. Key of the chain.
+          in: path
+          name: chainKey
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chain'
+          description: The chain.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '404':
+          $ref: '#/components/responses/ChainNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Get a chain
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/getchain.md
+      x-tier: stub
+      x-idempotency: safe
+      x-cost: ordinary
+    put:
+      description: Not implemented; answers 501. It would change a chain's description and merge its shared properties and secrets by key, and answer with the chain. Platform administrators, or project administrators of the chain's project.
+      operationId: updateChain
+      parameters:
+        - description: Required path parameter. Key of the chain.
+          in: path
+          name: chainKey
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChainUpdateRequest'
+        description: The changes.
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Chain'
+          description: The chain is updated.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Invalid body, or more than 50 shared properties and secrets after the merge.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '404':
+          $ref: '#/components/responses/ChainNotFound'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The chain's shared keys changed concurrently; the request may be retried.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Update a chain
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/updatechain.md
+      x-tier: stub
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:chainKey
+      x-cost: ordinary
+  /api/v1/chains/{chainKey}/members:
+    post:
+      description: Not implemented; answers 501. It would add an existing worker to a chain; adding a member again changes nothing. Platform administrators, or project administrators of the chain's project.
+      operationId: addChainMember
+      parameters:
+        - description: Required path parameter. Key of the chain.
+          in: path
+          name: chainKey
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChainMemberAddRequest'
+        description: The worker to add.
+        required: true
+      responses:
+        '204':
+          description: The worker is a member of the chain.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Invalid body, an unknown worker, a worker of another project, or a chain already holding the most members.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '404':
+          $ref: '#/components/responses/ChainNotFound'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The worker belongs to another chain.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Add a worker to a chain
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/addchainmember.md
+      x-tier: stub
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:chainKey
+        - body:/workerKey
+      x-cost: ordinary
+  /api/v1/chains/{chainKey}/members/{workerKey}:
+    delete:
+      description: Not implemented; answers 501. It would remove a worker from a chain, and delete the chain with its last member. The worker is kept. Platform administrators, or project administrators of the chain's project.
+      operationId: removeChainMember
+      parameters:
+        - description: Required path parameter. Key of the chain.
+          in: path
+          name: chainKey
+          required: true
+          schema:
+            type: string
+        - description: Required path parameter. Key of the member worker.
+          in: path
+          name: workerKey
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The worker is no longer a member.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No chain has the key given, or the worker is not one of its members.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Remove a worker from a chain
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/removechainmember.md
+      x-tier: stub
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:chainKey
+        - path:workerKey
+      x-cost: ordinary
+  /api/v1/code-samples:
+    get:
+      description: Not implemented; answers 501. It would list the sample workers available for the caller's actions, with the state of the sample cache. Platform administrators, or project administrators with projectKey.
+      operationId: listWorkerCodeSamples
+      parameters:
+        - description: Optional query parameter. Project whose actions the samples are listed for. Required for project administrators.
+          in: query
+          name: projectKey
+          schema:
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeSamplesList'
+          description: The samples.
+        '401':
+          $ref: '#/components/responses/WorkerUnauthorized'
+        '403':
+          $ref: '#/components/responses/WorkerForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: List code samples
+      tags:
+        - workers
+      x-oracle-source: https://docs.jfrog.com/administration/reference/listworkercodesamples.md
+      x-tier: stub
+      x-idempotency: safe
+      x-cost: ordinary
+      x-pagination: complete
+      x-pagination-next: none
   /api/v1/execute/{workerKey}:
     post:
       description: 'Runs a GENERIC_EVENT worker synchronously with the given input and returns {data, executionStatus}. Platform administrators, project administrators for a worker of the project projectKey names, or any authenticated user when the worker is shared; anyone else gets 403 whether or not the worker exists. A worker for any other action, a disabled worker and a worker blocked after repeated failures are rejected with 400; a run whose script throws or that breaches a limit is terminated, recorded in the execution history with its errorCode, and answered with 400, the errorCode and its message in the error envelope. Each execution runs alone in a helper process under these limits: 64 MiB of memory (the run is interrupted on breach and the helper replaced at twice that), 1 s of CPU time, 5 s per platform or HTTP call, 20 s overall, at most 5 nested worker executions in one chain, 100 KiB of JSON input and of result, and source of at most 100,000 characters. Helpers form a pool of min(4, GOMAXPROCS); a run that waits longer than 30 s for a helper fails.'
@@ -811,6 +1146,12 @@ components:
         minLength: 3
         maxLength: 130
   responses:
+    ChainNotFound:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+      description: No chain has the key given. The body carries the error envelope.
     ServiceUnavailable:
       description: >-
         A dependency of the request is briefly unavailable: admission or restriction storage, or, for a retry with an `Idempotency-Key`, the first request still running when the retry's wait budget ran out. Wait for `Retry-After` before retrying. `RateLimit` and `RateLimit-Policy` are present when the answer follows admission, as a keyed retry's does.
@@ -919,6 +1260,201 @@ components:
         wikiUrl:
           description: Optional within this object. Link to documentation for the action.
           type: string
+      type: object
+    Chain:
+      description: A group of workers of one project that share properties and secrets. Every member runs with the chain's shared keys; a key the worker defines itself takes precedence.
+      properties:
+        description:
+          description: Required within this object. Free-text description of the chain; empty when none was given.
+          type: string
+        key:
+          description: Required within this object. Chain key, unique on the instance.
+          type: string
+        projectKey:
+          description: Required within this object. Project the chain belongs to. Its members belong to this project or to no project.
+          type: string
+        properties:
+          description: Required within this object. Properties shared with every member, in clear text.
+          items:
+            description: One shared property.
+            properties:
+              key:
+                description: Required within this object. Property name, unique within the chain.
+                type: string
+              value:
+                description: Required within this object. Property value.
+                type: string
+            required:
+              - key
+              - value
+            type: object
+          type: array
+        secrets:
+          description: Required within this object. Secrets shared with every member. Only their keys are returned; values are sealed at rest and never read back.
+          items:
+            description: One shared secret.
+            properties:
+              key:
+                description: Required within this object. Secret name, unique within the chain.
+                type: string
+            required:
+              - key
+            type: object
+          type: array
+        workers:
+          description: Required within this object. Keys of the member workers. A worker is a member of at most one chain.
+          items:
+            description: One worker key.
+            type: string
+          type: array
+      required:
+        - key
+        - description
+        - projectKey
+        - workers
+        - properties
+        - secrets
+      type: object
+    ChainCreateRequest:
+      description: A new chain and its first members.
+      properties:
+        description:
+          description: Optional within this object. Free-text description of the chain. Omitted stores an empty description.
+          type: string
+        key:
+          description: Required within this object. Chain key, unique on the instance. An existing key is rejected with 409.
+          type: string
+        projectKey:
+          description: Required within this object. Project the chain belongs to; it must exist. Project administrators may create chains only in their own project.
+          type: string
+        properties:
+          description: Optional within this object. Properties shared with every member. Together with secrets, at most 50 entries. Null or omitted stores none.
+          items:
+            $ref: '#/components/schemas/ChainSharedEntry'
+          nullable: true
+          type: array
+        secrets:
+          description: Optional within this object. Secrets shared with every member, sealed at rest. Together with properties, at most 50 entries. Null or omitted stores none.
+          items:
+            $ref: '#/components/schemas/ChainSharedEntry'
+          nullable: true
+          type: array
+        workers:
+          description: Required within this object. Keys of existing workers, at least one and without duplicates. Each belongs to projectKey's project or to no project, and to no other chain; only platform administrators may add a worker with no project.
+          items:
+            description: One worker key.
+            type: string
+          minItems: 1
+          type: array
+          uniqueItems: true
+      required:
+        - key
+        - projectKey
+        - workers
+      type: object
+    ChainMemberAddRequest:
+      description: The worker to add to a chain.
+      properties:
+        workerKey:
+          description: Required within this object. Key of an existing worker of the chain's project, or of a worker with no project, which only platform administrators may add.
+          type: string
+      required:
+        - workerKey
+      type: object
+    ChainSharedEntry:
+      description: One shared property or secret as written. On create, each entry adds its key; on update, entries are merged by key with the chain's stored entries.
+      properties:
+        key:
+          description: Required within this object. Property or secret name, unique within the chain.
+          type: string
+        markedForRecovery:
+          description: Optional within this object. Secrets only. On update, true restores a secret marked for removal. Defaults to false.
+          type: boolean
+        markedForRemoval:
+          description: Optional within this object. On update, true deletes the key. Defaults to false.
+          type: boolean
+        value:
+          description: Optional within this object. The value; required unless markedForRemoval is true. A property value must not be empty, a secret value may be. Secret values are write-only.
+          type: string
+      required:
+        - key
+      type: object
+    ChainUpdateRequest:
+      additionalProperties: false
+      description: Changes to a chain's description and shared keys. A field left out keeps its stored value.
+      properties:
+        description:
+          description: Optional within this object. New free-text description. Omitted keeps the stored one.
+          type: string
+        properties:
+          description: Optional within this object. Entries merged by key with the stored properties; keys not sent are kept. Null or omitted leaves the properties unchanged. After the merge, properties and secrets together hold at most 50 entries.
+          items:
+            $ref: '#/components/schemas/ChainSharedEntry'
+          nullable: true
+          type: array
+        secrets:
+          description: Optional within this object. Entries merged by key with the stored secrets; keys not sent are kept. A secret's value is replaced by sending the key once with markedForRemoval and once with the new value. Null or omitted leaves the secrets unchanged.
+          items:
+            $ref: '#/components/schemas/ChainSharedEntry'
+          nullable: true
+          type: array
+      type: object
+    CodeSampleSummary:
+      description: One sample worker for an action, without its code or payload example.
+      properties:
+        action:
+          description: Required within this object. Action the sample is written for, such as `BEFORE_DOWNLOAD`.
+          type: string
+        description:
+          description: Required within this object. What the sample does.
+          type: string
+        name:
+          description: Required within this object. Sample name.
+          type: string
+        readmeUrl:
+          description: Required within this object. Absolute URL of the sample's README in the samples repository.
+          type: string
+        service:
+          description: Required within this object. Service the action belongs to, such as `artifactory`.
+          type: string
+        triggerType:
+          description: Required within this object. How a worker built from the sample runs. `HTTP` for `GENERIC_EVENT`, `SCHEDULED` for `SCHEDULED_EVENT`, `EVENT` for every other action.
+          enum:
+            - EVENT
+            - HTTP
+            - SCHEDULED
+          type: string
+      required:
+        - name
+        - description
+        - readmeUrl
+        - service
+        - action
+        - triggerType
+      type: object
+    CodeSamplesList:
+      description: The sample workers available for the caller's actions, with the state of the sample cache.
+      properties:
+        data:
+          description: Required within this object. The samples. Empty when dataStatus is `unavailable` or `error`; the last samples fetched when it is `outdated`.
+          items:
+            $ref: '#/components/schemas/CodeSampleSummary'
+          type: array
+        dataStatus:
+          description: Required within this object. State of the sample cache. `fresh` is current; `unavailable` means no samples source is configured or none was ever fetched; `error` means no fetch ever succeeded; `outdated` means the latest refresh failed after an earlier success.
+          enum:
+            - fresh
+            - unavailable
+            - outdated
+            - error
+          type: string
+        repoUrl:
+          description: Required within this object. URL of the samples repository; empty when no samples source is configured.
+          type: string
+      required:
+        - dataStatus
+        - repoUrl
+        - data
       type: object
     ErrorResponse:
       type: object
