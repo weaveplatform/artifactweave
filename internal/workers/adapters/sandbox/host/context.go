@@ -50,19 +50,20 @@ func (x *execution) newContext() (*goja.Object, error) {
 	return c, nil
 }
 
-// wait returns a promise that resolves after the given milliseconds, or at
-// the deadline when that comes first; the deadline then fails the
-// execution. It is the only timer a worker has.
+// wait returns a promise that resolves after the given milliseconds; when
+// the deadline comes first, the deadline fails the execution instead. It is
+// the only timer a worker has.
 func (x *execution) wait(call goja.FunctionCall) goja.Value {
 	ms := min(max(call.Argument(0).ToInteger(), 0), math.MaxInt64/int64(time.Millisecond))
 	d := time.Duration(ms) * time.Millisecond
-	if !x.deadline.IsZero() {
-		d = min(d, max(time.Until(x.deadline), 0))
-	}
 	p, settle := x.promise(true)
-	x.timers = append(x.timers, time.AfterFunc(d, func() {
-		settle(func() (goja.Value, error) { return goja.Undefined(), nil })
-	}))
+	fire := func() { settle(func() (goja.Value, error) { return goja.Undefined(), nil }) }
+	if left := max(time.Until(x.deadline), 0); !x.deadline.IsZero() && left <= d {
+		// Settling at the deadline would race the deadline's own timer,
+		// and a script that won would return instead of failing (#2290).
+		d, fire = left, func() { x.breach(sandbox.BreachTime) }
+	}
+	x.timers = append(x.timers, afterFunc(d, fire))
 	return x.vm.ToValue(p)
 }
 

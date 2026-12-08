@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -443,5 +444,30 @@ func TestUnitHostProcessCPUAdvances(t *testing.T) {
 	}
 	if used := processCPU() - before; used < 20*time.Millisecond {
 		t.Fatalf("processCPU advanced %v over a busy loop", used)
+	}
+}
+
+// A stopped alarm keeps nothing its function held, even while something
+// still holds the alarm, as a stopped timer's slot in the runtime's timer
+// heap can until its processor next runs its timers (#2290).
+func TestUnitHostStoppedAlarmReleasesItsFunction(t *testing.T) {
+	released := make(chan struct{})
+	a := func() *alarm {
+		held := new([1 << 20]byte)
+		runtime.AddCleanup(held, func(c chan struct{}) { close(c) }, released)
+		return afterFunc(time.Hour, func() { held[0]++ })
+	}()
+	a.stop()
+	deadline := time.After(30 * time.Second)
+	for {
+		runtime.GC()
+		select {
+		case <-released:
+			runtime.KeepAlive(a)
+			return
+		case <-deadline:
+			t.Fatal("what a stopped alarm's function held is still reachable")
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
 }

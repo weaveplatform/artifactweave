@@ -78,7 +78,7 @@ type execution struct {
 	pending  int
 	calls    map[uint64]func(*sandbox.Reply)
 	nextCall uint64
-	timers   []*time.Timer
+	timers   []*alarm
 
 	// mu guards the fields below, which other goroutines set.
 	mu       sync.Mutex
@@ -120,16 +120,16 @@ func (x *execution) execute(ctx context.Context, p *program) (sandbox.Result, in
 		return res, 0, false
 	}
 	w := startWatchdog(x)
-	var deadline *time.Timer
+	var deadline *alarm
 	if !x.deadline.IsZero() {
-		deadline = time.AfterFunc(time.Until(x.deadline), func() { x.breach(sandbox.BreachTime) })
+		deadline = afterFunc(time.Until(x.deadline), func() { x.breach(sandbox.BreachTime) })
 	}
 	value, fail := x.settle(ctx, p.prog)
 	if deadline != nil {
-		deadline.Stop()
+		deadline.stop()
 	}
 	for _, t := range x.timers {
-		t.Stop()
+		t.stop()
 	}
 	// The final check runs while the runtime still holds what the script
 	// retained, so a script that allocates and returns between two samples
@@ -308,10 +308,49 @@ func (x *execution) toJSON(v goja.Value) (json.RawMessage, error) {
 // this reading of it [I].
 func (x *execution) enter(f func() error) error {
 	if d := x.run.Limits.CallTimeout; d > 0 {
-		t := time.AfterFunc(d, func() { x.breach(sandbox.BreachTime) })
-		defer t.Stop()
+		t := afterFunc(d, func() { x.breach(sandbox.BreachTime) })
+		defer t.stop()
 	}
 	return f()
+}
+
+// alarm is a time.AfterFunc whose function is dropped when it stops. A
+// stopped timer can stay in the runtime's timer heap of the processor that
+// started it, function and all, until that processor next runs its timers;
+// an idle one may not for seconds. Every timer of an execution holds the
+// execution, and through it the runtime and all the script retained, so a
+// stopped timer would carry that into the next execution's heap baseline,
+// which would then miss a script retaining as much again (#2290). Stopped,
+// an alarm holds only itself.
+type alarm struct {
+	t  *time.Timer
+	mu sync.Mutex
+	f  func()
+}
+
+// afterFunc calls f in its own goroutine after d, unless the alarm stops
+// first.
+func afterFunc(d time.Duration, f func()) *alarm {
+	a := &alarm{f: f}
+	a.t = time.AfterFunc(d, a.fire)
+	return a
+}
+
+func (a *alarm) fire() {
+	a.mu.Lock()
+	f := a.f
+	a.mu.Unlock()
+	if f != nil {
+		f()
+	}
+}
+
+// stop stops the timer and drops f; f may already be running.
+func (a *alarm) stop() {
+	a.t.Stop()
+	a.mu.Lock()
+	a.f = nil
+	a.mu.Unlock()
 }
 
 // failure classifies an error from the runtime. A breach or stop is read
