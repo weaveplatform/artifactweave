@@ -220,6 +220,11 @@ func (g *Gate) Wants(action, repoKey, itemPath string) bool {
 	return false
 }
 
+// Has reports whether any enabled worker of action is indexed, whatever
+// its filter and block: a map lookup, for a caller that decides whether
+// to watch an operation at all before it knows the repository (HOOK-09).
+func (g *Gate) Has(action string) bool { return len(g.ix.Load().byAction[action]) > 0 }
+
 // paths reports whether itemPath matches an include pattern, or there is
 // none, and no exclude pattern: model.WorkerFilter.Matches's rule, with the
 // patterns compiled once.

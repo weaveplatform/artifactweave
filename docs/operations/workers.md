@@ -399,6 +399,37 @@ whether a repository is created, changed or deleted, and `AFTER_REPO_CREATE`,
   runs. `AFTER_REPO_DELETE` has `statusCode` 200. A deleted repository's files still run
   `AFTER_DELETE` each, as before.
 
+## Download after-actions
+
+Enabled `AFTER_DOWNLOAD` and `AFTER_DOWNLOAD_ERROR` workers run after a download
+([#2264](https://github.com/weaveplatform/artifactweave/issues/2264)):
+
+- **When.** `AFTER_DOWNLOAD` runs once a download starts: a 200, a 206 from the first
+  byte, a redirect to a signed or CDN URL, a `HEAD` (with `metadata.headOnly` true) and a
+  checksum file (with `metadata.checksum` true). As in 7.x, it does not wait for the
+  download to finish. A 304, a 416, a later range of a split download and a folder
+  listing run nothing.
+- **Errors.** `AFTER_DOWNLOAD_ERROR` runs once when a download fails for a caller who may
+  read the file: a 404, a 5xx (a file missing from storage, or an upstream failure
+  through a remote repository), and a stream that started and did not finish. That last
+  one has already run `AFTER_DOWNLOAD`. A refusal (401 or 403) and a `BEFORE_DOWNLOAD`
+  stop run nothing, so a worker never learns about a path the caller may not read. A
+  404 through a virtual repository runs nothing either.
+- **What is hooked.** The same downloads as the download hooks, and checksum files.
+  Through a virtual repository, `metadata.repoPath` names the member and
+  `metadata.originalRepoPath` the virtual path.
+- **Payloads.** As JFrog's samples give them: `metadata`, `headers` (`requestHeaders`
+  for `AFTER_DOWNLOAD_ERROR`) and `userContext`. Credentials are removed from the
+  headers. If the payload is larger than `workers.payload_limit`, or than the 32 KiB a
+  queued run holds, headers are dropped, largest first, until it fits. A payload that
+  still does not fit is logged at WARN with `WORKER_PAYLOAD_TOO_LARGE` and not run.
+- **Effect on the download.** None. The runs are queued after the response has gone out
+  and run from the work queue, so the download's status, headers and bytes are the same
+  with or without workers. A worker's message is only logged. A failure to queue is
+  logged at WARN with the action and repository.
+- **Cost.** With no enabled worker of either action, a download pays two map lookups and
+  writes nothing.
+
 ## Build-info hooks
 
 Enabled `BEFORE_BUILD_INFO_SAVE` workers decide whether a build-info document is published

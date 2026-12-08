@@ -38,6 +38,9 @@ HOOK-05 ([#2260](https://github.com/weaveplatform/artifactweave/issues/2260)) im
 HOOK-06 ([#2261](https://github.com/weaveplatform/artifactweave/issues/2261)) implemented
 `BEFORE_REPO_CREATE`, `BEFORE_REPO_UPDATE` and `BEFORE_REPO_DELETE` as the repository
 gates, and the `AFTER_REPO_*` actions from the committed repository events.
+HOOK-09 ([#2264](https://github.com/weaveplatform/artifactweave/issues/2264)) implemented
+`AFTER_DOWNLOAD` and `AFTER_DOWNLOAD_ERROR` as the download after-actions, a direct
+handoff rather than an event.
 HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263)) implemented
 `BEFORE_CREATE_TOKEN`, `BEFORE_REVOKE_TOKEN` and `BEFORE_TOKEN_EXPIRY` as the token gates.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
@@ -260,7 +263,10 @@ download, copy, move, delete, property, repository, build-info, token and replic
 services; their result (`{status, message}`) decides whether the request proceeds, is
 refused (403 with the message) or proceeds with a warning header. After-actions are
 dispatched from the event bus that also feeds webhooks
-([0011](0011-webhooks.md)), with retries. `ALT_REMOTE_PATH`, `ALT_REMOTE_CONTENT` and
+([0011](0011-webhooks.md)), with retries, except the download after-actions: a
+download commits nothing and has no event, so the download routes hand their outcome
+to the workers module directly, which queues the same durable work items (Download
+after-actions). `ALT_REMOTE_PATH`, `ALT_REMOTE_CONTENT` and
 `ALT_ALL_RESPONSES` hook the remote fetcher ([0007](0007-remote-repositories.md)).
 The workload-state actions require a runtime-workload event source that P17 does not
 yet supply. P27 owns that integration contract and producer; accepting their names is
@@ -512,6 +518,41 @@ when it runs, rather than carrying it in the outbox, so a run deleted or renamed
 then sends no `build` and is recorded as any other **[I]**; a failure to read it is
 retried.
 
+**Download after-actions.** Since HOOK-09 ([#2264](https://github.com/weaveplatform/artifactweave/issues/2264))
+the artifacts module hands each download's outcome to an after-action hook, the
+`AfterHook` contract in `internal/artifacts/api` (`hooks.go`), which the workers module
+implements (`internal/workers/core/afteraction`, `after_download.go`) over the gate's
+index and `internal/app` registers, so artifacts never imports workers. The seam is the
+download gate's entry, `itemkit.Kit.GateDownload`, which records the file before it asks
+`BEFORE_DOWNLOAD`, so both actions cover exactly the download gates' sites
+(`TestUnitAfterDownloadSeamIsTheGate`), plus checksum files. A router middleware,
+`TrackDownloads`, watches a `GET` or `HEAD` only while an enabled worker of either
+action exists: otherwise a download pays two map lookups and allocates nothing.
+`AFTER_DOWNLOAD` is queued as the status line goes out, for a 200, a 206 from the
+first byte, a redirect to the content, a `HEAD` (`headOnly`) and a checksum file
+(`checksum`) **[I]**: 7.x "triggers when an artifact download process is initiated
+without waiting for it to complete" ([worker event types](https://docs.jfrog.com/administration/docs/worker-event-types.md)),
+which supersedes the ticket's "after the stream completes". A 304, a 416, a later range
+and a folder listing queue nothing **[I]**. `AFTER_DOWNLOAD_ERROR` ("after an error
+occurs while downloading an artifact") is queued for a 404 or a 5xx answered to a
+caller who may read the file (the gate ran, or the caller's read was checked on the
+item route: a file missing from storage, an upstream failure through a remote
+repository), and for a stream that started and did not complete, which has already
+queued `AFTER_DOWNLOAD` **[I]**. A 401 or 403, a refusal hidden as a 404, a
+`BEFORE_DOWNLOAD` or `BEFORE_DOWNLOAD_REQUEST` stop and a 404 through a virtual
+repository (which cannot be told from a member's hidden refusal) queue nothing **[I]**
+(baseline rule 12). The payloads follow JFrog's samples: `BEFORE_DOWNLOAD`'s
+`metadata`, `headers` (`requestHeaders` for the error) without credentials, and
+`userContext`; the error carries no status or reason, so the catalogue's sample no
+longer has them, and the workflow page's claim that an error worker can "customize the
+error communicated to the client" has no field in the response type, so the answer is
+never changed **[I]**. The queue write is its own, off the request (a goroutine the
+module's `Close` waits for), through `Dispatch`, which reads the enabled workers of
+the action and matches their filter before it queues anything; a failure is a WARN
+line naming the action and repository. A payload over `workers.payload_limit` or the
+32 KiB a queued run holds loses its headers, largest first **[I]**; one that still does
+not fit is a WARN line with `WORKER_PAYLOAD_TOO_LARGE` and runs nothing.
+
 **After-actions** ([#2257](https://github.com/weaveplatform/artifactweave/issues/2257)).
 The workers module is the event bus's first production consumer: `workers.after-actions`
 subscribes to `artifact.deployed` and `artifact.cached`, since HOOK-04 to
@@ -674,6 +715,9 @@ Alternatives considered (by the owner):
   PostgreSQL. The repository gates and after-actions run since HOOK-06:
   `TestAccWorkersRepositoryOverStores` on SQLite and PostgreSQL, and the
   `jf rt repo-create`/`repo-delete` scenario in `repositories.feature`.
+- An `AFTER_DOWNLOAD` worker tags a file `jf rt dl` downloads, and the download after-actions
+  run as Download after-actions describe, since HOOK-09: `TestAccWorkersAfterDownloadOverStores`
+  and `workers_download_hooks.feature`, on SQLite and PostgreSQL.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures
   block the worker (`TestUnitEngineBackoff`, `TestAccWorkersEngineOverStores`).
 - A worker that allocates past 64 MiB fails with the memory-limit error, the server's own

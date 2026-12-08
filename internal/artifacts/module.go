@@ -142,6 +142,9 @@ type Module struct {
 	api                   artifactsapi.API
 	// gate is the before-action gate RegisterGate stores; nil proceeds.
 	gate artifactsapi.Gate
+	// after is the after-action hook RegisterAfterHook stores; nil stages
+	// nothing.
+	after artifactsapi.AfterHook
 	// restores is the item service of archive restores, the one module
 	// service that asks the gate (HOOK-03).
 	restores *item.Service
@@ -422,6 +425,15 @@ func (m *Module) RegisterGate(g artifactsapi.Gate) {
 // Gate returns the registered gate, nil without one. app passes it to the
 // item kit (itemkit.Deps.Gate).
 func (m *Module) Gate() artifactsapi.Gate { return m.gate }
+
+// RegisterAfterHook stores the after-action hook (HOOK-09) the download
+// routes hand their outcomes to; internal/app registers the workers
+// module's once both modules exist. Nil, or no call, stages nothing.
+func (m *Module) RegisterAfterHook(h artifactsapi.AfterHook) { m.after = h }
+
+// AfterHook returns the registered after-action hook, nil without one. app
+// passes it to the item kit (itemkit.Deps.After).
+func (m *Module) AfterHook() artifactsapi.AfterHook { return m.after }
 
 // FormatSettings returns the formats' options that New built, which the
 // server writes with and the Debian snapshot work takes.

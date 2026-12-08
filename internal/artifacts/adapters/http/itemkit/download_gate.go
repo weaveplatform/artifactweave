@@ -104,7 +104,23 @@ func refusedMessage(d artapi.GateDecision, key, p string) string {
 // resolution chose: a modifiedRepoPath other than t's is ignored with a
 // WARN log [I]. Without a gate, or with no worker that wants t, it reads
 // nothing and returns r.
+//
+// It is also the after-download seam (HOOK-09): every site that asks the
+// gate records t here as the file it serves, so AFTER_DOWNLOAD and
+// AFTER_DOWNLOAD_ERROR cover exactly the sites BEFORE_DOWNLOAD does
+// (TestUnitDownloadSitesAreGated), and a refusal records that nothing may
+// be staged. Without a tracked download (TrackDownloads) that costs a
+// context lookup.
 func (s *Kit) GateDownload(w http.ResponseWriter, r *http.Request, t DownloadTarget) (*http.Request, error) {
+	s.noteDownload(r, t, false)
+	r, err := s.gateDownload(w, r, t)
+	if err != nil {
+		noteRefused(r)
+	}
+	return r, err
+}
+
+func (s *Kit) gateDownload(w http.ResponseWriter, r *http.Request, t DownloadTarget) (*http.Request, error) {
 	if s.Gate == nil {
 		return r, nil
 	}
@@ -263,6 +279,7 @@ func (s *Kit) beforeDownloadRequest(
 	})
 	switch d.Outcome {
 	case artapi.GateRefuse:
+		noteRefused(r)
 		httpkit.WriteErr(w, r, apierror.New(http.StatusForbidden, refusedMessage(d, req.Key, req.Path)))
 		return r, req, false
 	case artapi.GateWarn:
