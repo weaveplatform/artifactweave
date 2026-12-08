@@ -77,6 +77,12 @@ expiry. P16 caps a job at 30,000 files after package expansion, matching
 the documented JFrog default
 (`artifactory.retention.warm.restore.artifact.limit`, confirmed for 7.x by
 [cold storage](https://docs.jfrog.com/administration/docs/cold-storage.md)).
+A unit that fails (one artifact, or one package version) keeps a reason with its
+failed count. JFrog's restore status reports only counts (getRestoreProcessStatus),
+so the history's `failures` list is an optional extension ([I], #216, #2297): the
+unit's archived `<repository>/<path>` items and either a refusing worker's message,
+bounded to 256 bytes on one line, or a fixed code. Codes, not error text, so no
+store or blob-store detail reaches the history.
 
 **Expiry.** `expirationTimeInMonths` purges archived records and their cold blobs once
 they reach the age; purging is a run with its own status.

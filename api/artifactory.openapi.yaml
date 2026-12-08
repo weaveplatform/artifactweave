@@ -26184,9 +26184,32 @@ components:
         - $ref: '#/components/schemas/ArchiveExecutionStatus'
         - type: object
           properties:
+            failures:
+              description: Optional within this object. Why each failed unit failed, in plan order, one entry per artifact or package version; absent while none has failed. An optional extension; the 7.x restore status reports only failure counts.
+              items:
+                $ref: '#/components/schemas/ColdStorageRestoreFailure'
+              type: array
+              x-artifactweave-extension: true
             restore_operation_id:
               description: Optional within this object. String identifier returned by restore admission.
               type: string
+    ColdStorageRestoreFailure:
+      description: One failed restore unit and why it failed.
+      properties:
+        items:
+          description: Required within this object. The unit's archived files, each <repository>/<path> as itemsToRestore names them without the namespace.
+          items:
+            description: One entry.
+            type: string
+          type: array
+        reason:
+          description: 'Required within this object. The refusing worker''s message, at most 256 bytes on one line, or a code: worker_refused, access_denied, destination_changed, blob_unavailable, cold_storage_unavailable or restore_failed.'
+          type: string
+      required:
+        - items
+        - reason
+      type: object
+      x-artifactweave-extension: true
     ColdStorageRestoreRequest:
       description: Which archived items to bring back and where.
       properties:

@@ -65,3 +65,37 @@ func (r restoreStore) Advance(ctx context.Context, id int64, expected int) error
 	}
 	return err
 }
+
+func (r restoreStore) Fail(ctx context.Context, id int64, failure model.ArchiveRestoreFailure) error {
+	if !r.s.InTx(ctx) {
+		return fmt.Errorf("archive restore failure requires a transaction: %w", kernel.ErrInvalid)
+	}
+	if err := failure.Validate(); err != nil {
+		return err //nolint:wrapcheck // the model names the invalid failure
+	}
+	// The unit must already be behind the cursor, so a reason is only ever
+	// kept for a unit whose failed outcome commits with it.
+	err := r.s.ExecOne(ctx, "record archive restore failure",
+		`INSERT INTO archive_restore_failures (execution_id, unit, reason)
+		SELECT execution_id, ?, ? FROM archive_restore_progress WHERE execution_id = ? AND next_unit > ?`,
+		failure.Unit, failure.Reason, id, failure.Unit)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("archive restore unit %d is not settled: %w", failure.Unit, kernel.ErrConflict)
+	}
+	return err
+}
+
+func (r restoreStore) Failures(ctx context.Context, id int64) ([]model.ArchiveRestoreFailure, error) {
+	var out []model.ArchiveRestoreFailure
+	err := r.s.Rows(ctx, "list archive restore failures",
+		"SELECT unit, reason FROM archive_restore_failures WHERE execution_id = ? ORDER BY unit", []any{id},
+		func(row *sql.Rows) error {
+			var f model.ArchiveRestoreFailure
+			if err := row.Scan(&f.Unit, &f.Reason); err != nil {
+				return err //nolint:wrapcheck // wrapped by Rows
+			}
+			out = append(out, f)
+			return nil
+		})
+	return out, err
+}

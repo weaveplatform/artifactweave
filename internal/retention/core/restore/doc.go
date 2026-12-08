@@ -13,7 +13,10 @@
 // # Outputs
 //
 // Restored items, byte-identical to what was archived, with properties and
-// package membership. A durable execution records progress with publication.
+// package membership. A durable execution records progress with publication,
+// and each failed unit's reason with its failed count: a refusing worker's
+// message or a fixed code, never error text (#2297). Failures lists them for
+// the restore history with each unit's archived items.
 //
 // # References
 //

@@ -9138,6 +9138,7 @@
       "fmt.Errorf",
       "httpkit.StreamList",
       "kernel.RequireAdmin",
+      "s.Failures",
       "s.History"
     ],
     "review_family": "archive-restore",

@@ -110,6 +110,15 @@ column archive_policies.extensions text
 column archive_policies.generation text NOT NULL DEFAULT ''::text
 constraint archive_policies.archive_policies_pkey PRIMARY KEY (family, key)
 index archive_policies.archive_policies_pkey CREATE UNIQUE INDEX archive_policies_pkey ON archive_policies USING btree (family, key)
+table archive_restore_failures
+column archive_restore_failures.execution_id bigint NOT NULL
+column archive_restore_failures.unit integer NOT NULL
+column archive_restore_failures.reason text NOT NULL
+constraint archive_restore_failures.archive_restore_failures_execution_id_fkey FOREIGN KEY (execution_id) REFERENCES archive_restore_jobs(execution_id) ON DELETE CASCADE
+constraint archive_restore_failures.archive_restore_failures_pkey PRIMARY KEY (execution_id, unit)
+constraint archive_restore_failures.archive_restore_failures_reason_check CHECK ((reason <> ''::text))
+constraint archive_restore_failures.archive_restore_failures_unit_check CHECK ((unit >= 0))
+index archive_restore_failures.archive_restore_failures_pkey CREATE UNIQUE INDEX archive_restore_failures_pkey ON archive_restore_failures USING btree (execution_id, unit)
 table archive_restore_jobs
 column archive_restore_jobs.execution_id bigint NOT NULL
 column archive_restore_jobs.plan text NOT NULL

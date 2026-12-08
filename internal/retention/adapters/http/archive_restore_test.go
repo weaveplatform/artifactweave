@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/restore"
 )
 
 func TestUnitArchiveRestoreRefusesUnavailableAdmission(t *testing.T) {
@@ -87,6 +88,52 @@ func TestUnitArchiveRestoreHistoryDistinguishesUniformAndMixedDestinations(t *te
 	storekit.Same(t, "mixed destination configuration omitted", (*string)(nil), rows[0].DestinationConfiguration)
 	storekit.Same(t, "mixed destination path omitted", (*string)(nil), rows[0].Destination)
 	storekit.Same(t, "uniform destination path", new("warm/sub"), rows[1].Destination)
+}
+
+// TestUnitArchiveRestoreHistoryShowsFailureReasons: failures is an optional
+// extension, read only for an execution with failed artifacts, and a fault
+// reading it answers 500 without disclosing the store error.
+func TestUnitArchiveRestoreHistoryShowsFailureReasons(t *testing.T) {
+	ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "admin", Admin: true})
+	var asked []int64
+	fault := errors.New("private failure store error")
+	s := ArchiveRestoreAPI{
+		History: func(context.Context, time.Time, time.Time) (*kernel.Pages[model.ArchiveExecution], error) {
+			return kernel.NewPages(func(context.Context, kernel.Page) ([]model.ArchiveExecution, string, error) {
+				return []model.ArchiveExecution{{ID: 7}, {ID: 8, Failed: 2}, {ID: 9, Failed: 1}}, "", nil
+			}, 3), nil
+		},
+		Failures: func(_ context.Context, id int64) ([]restore.FailedUnit, error) {
+			asked = append(asked, id)
+			if id == 8 {
+				return []restore.FailedUnit{{Items: []string{"libs/v/a.jar", "libs/v/a.pom"}, Reason: "stays archived"}}, nil
+			}
+			return nil, nil
+		},
+	}
+	out := storekit.Get[artgen.GetRestoreProcessStatusResponseObject](t)(s.GetRestoreProcessStatus(ctx, artgen.GetRestoreProcessStatusRequestObject{}))
+	w := httptest.NewRecorder()
+	storekit.Must(t, out.VisitGetRestoreProcessStatusResponse(w))
+	var rows []map[string]any
+	storekit.Must(t, json.Unmarshal(w.Body.Bytes(), &rows))
+	storekit.Same(t, "failures read only where artifacts failed", []int64{8, 9}, asked)
+	storekit.Same(t, "no failures key without failures", false, has(rows[0], "failures"))
+	storekit.Same[any](t, "failure items and reason", []any{map[string]any{
+		"items": []any{"libs/v/a.jar", "libs/v/a.pom"}, "reason": "stays archived",
+	}}, rows[1]["failures"])
+	storekit.Same(t, "no failures key when none is recorded", false, has(rows[2], "failures"))
+
+	s.Failures = func(context.Context, int64) ([]restore.FailedUnit, error) { return nil, fault }
+	_, err := s.GetRestoreProcessStatus(ctx, artgen.GetRestoreProcessStatusRequestObject{})
+	status := requireRestoreHTTPError(t, err, http.StatusInternalServerError)
+	if strings.Contains(status.Error(), fault.Error()) {
+		t.Fatalf("history response disclosed its failure store error: %v", status)
+	}
+}
+
+func has(row map[string]any, key string) bool {
+	_, ok := row[key]
+	return ok
 }
 
 func TestUnitArchiveRestoreReplayBindingRefusesUnconfirmedExecution(t *testing.T) {

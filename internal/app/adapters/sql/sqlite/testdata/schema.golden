@@ -108,6 +108,7 @@ index sqlite_autoindex_api_replays_1 api_replays
 index sqlite_autoindex_api_restrictions_1 api_restrictions
 index sqlite_autoindex_applied_markers_1 applied_markers
 index sqlite_autoindex_archive_policies_1 archive_policies
+index sqlite_autoindex_archive_restore_failures_1 archive_restore_failures
 index sqlite_autoindex_archive_restore_jobs_1 archive_restore_jobs
 index sqlite_autoindex_archive_restore_progress_1 archive_restore_progress
 index sqlite_autoindex_archive_run_state_1 archive_run_state
@@ -260,6 +261,7 @@ table api_restrictions api_restrictions CREATE TABLE api_restrictions(user_name 
 table applied_markers applied_markers CREATE TABLE applied_markers(origin TEXT NOT NULL,stream TEXT NOT NULL,last_seq BIGINT NOT NULL DEFAULT 0,PRIMARY KEY(origin,stream))
 table archive_executions archive_executions CREATE TABLE archive_executions(id INTEGER PRIMARY KEY AUTOINCREMENT,policy_key TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL,state TEXT NOT NULL,started_at BIGINT,finished_at BIGINT,total BIGINT NOT NULL DEFAULT 0,completed BIGINT NOT NULL DEFAULT 0,failed BIGINT NOT NULL DEFAULT 0,total_bytes BIGINT NOT NULL DEFAULT 0,success_bytes BIGINT NOT NULL DEFAULT 0,failure_bytes BIGINT NOT NULL DEFAULT 0,triggered_by TEXT NOT NULL DEFAULT '',destination TEXT,policy_family TEXT NOT NULL DEFAULT '',project_key TEXT NOT NULL DEFAULT '',dry_run BOOLEAN NOT NULL DEFAULT FALSE,policy_generation TEXT NOT NULL DEFAULT '')
 table archive_policies archive_policies CREATE TABLE archive_policies(key TEXT NOT NULL,family TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',enabled BOOLEAN NOT NULL DEFAULT FALSE,cron_exp TEXT NOT NULL DEFAULT '',project_key TEXT NOT NULL DEFAULT '',duration_minutes INTEGER NOT NULL DEFAULT 0,expiration_months INTEGER NOT NULL DEFAULT 0,skip_trashcan BOOLEAN NOT NULL DEFAULT FALSE,created_at BIGINT,updated_at BIGINT,criteria TEXT,extensions TEXT,generation TEXT NOT NULL DEFAULT '',PRIMARY KEY(family,key))
+table archive_restore_failures archive_restore_failures CREATE TABLE archive_restore_failures(execution_id BIGINT NOT NULL REFERENCES archive_restore_jobs(execution_id)ON DELETE CASCADE,unit INTEGER NOT NULL CHECK(unit >= 0),reason TEXT NOT NULL CHECK(reason <> ''),PRIMARY KEY(execution_id,unit))
 table archive_restore_jobs archive_restore_jobs CREATE TABLE archive_restore_jobs(execution_id BIGINT PRIMARY KEY REFERENCES archive_executions(id)ON DELETE CASCADE,plan TEXT NOT NULL)
 table archive_restore_progress archive_restore_progress CREATE TABLE archive_restore_progress(execution_id BIGINT PRIMARY KEY REFERENCES archive_restore_jobs(execution_id)ON DELETE CASCADE,next_unit INTEGER NOT NULL DEFAULT 0 CHECK(next_unit >= 0),unit_count INTEGER NOT NULL CHECK(unit_count > 0 AND next_unit <= unit_count))
 table archive_run_state archive_run_state CREATE TABLE archive_run_state(run_id BIGINT PRIMARY KEY REFERENCES archive_executions(id)ON DELETE CASCADE,occurrence TEXT UNIQUE,snapshot TEXT NOT NULL,selected BOOLEAN NOT NULL,next_unit BIGINT NOT NULL,unit_count BIGINT NOT NULL,stop BOOLEAN NOT NULL,reason TEXT NOT NULL,CHECK(next_unit > 0))

@@ -23,6 +23,8 @@
 //     ArchiveExecution with ExecutionKind, ExecutionState and Progress, and
 //     RestoreRequest with RestoreType and Validate.
 //   - MaxRestoreItems and the sentinel ErrInvalidRestore.
+//   - ArchiveRestoreFailure, MaxRestoreFailureReason and
+//     BoundRestoreFailureReason: why one restore unit failed (#2297).
 //
 // # Invariants
 //

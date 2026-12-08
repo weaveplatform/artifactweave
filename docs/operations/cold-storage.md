@@ -146,7 +146,13 @@ Choose one destination mode.
 
 Record the returned `restore_operation_id` and find it in
 `GET /api/retention/restore/executions`. Check state, selected and completed
-counts, and destination. After completion, download the destination files
+counts, and destination. When files failed, the optional `failures` list
+(an artifactweave addition; JFrog reports only the counts) names each failed
+artifact or package version by its archived `<repository>/<path>` items and
+gives a `reason`: a refusing `BEFORE_CREATE` worker's own message, at most
+256 bytes, or one of the codes `worker_refused`, `access_denied`,
+`destination_changed`, `blob_unavailable`, `cold_storage_unavailable` and
+`restore_failed`. The codes never carry error text. After completion, download the destination files
 and compare their checksums with the originals. Restore leaves the cold
 copy and archive metadata available until expiry. Use the legacy restore
 route even for files archived by a Smart policy. Smart package search and
@@ -174,8 +180,9 @@ terminal progress, then start a new archive run for remaining eligible
 content. Verified cold writes and SQL publication precede the removal of
 hot content. If the same package version already has an archive record
 under that namespace and repository, the mover keeps that copy, skips the
-new move and logs the skip. For restore failures, inspect the reported progress and
-occupied destination paths before submitting a new request.
+new move and logs the skip. For restore failures, inspect the reported progress, each
+entry's `failures` reason and occupied destination paths before submitting a new
+request for the failed items.
 
 For an ambiguous HTTP result, reuse the same quoted `Idempotency-Key`
 with the same credential and request on the legacy trigger, Smart trigger,

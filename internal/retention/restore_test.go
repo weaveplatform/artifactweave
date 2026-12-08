@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/retention"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/restore"
 )
 
 type archiveRestorePlanner struct {
@@ -113,6 +114,8 @@ func TestUnitLegacyRestoreCompositionRejectsMissingPersistence(t *testing.T) {
 	storekit.WantErr(t, m.RegisterRestoreWork(nil), kernel.ErrStore)
 	_, err := m.RestoreHistory(ctx, time.Time{}, time.Time{})
 	storekit.WantErr(t, err, kernel.ErrStore)
+	_, err = m.RestoreFailures(ctx, 1)
+	storekit.WantErr(t, err, kernel.ErrStore)
 	_, err = m.LegacyRestore(ctx, model.RestoreRequest{Type: model.RestoreArtifact, Items: []string{"origin/file.bin"}, ToOriginal: true})
 	storekit.WantErr(t, err, kernel.ErrStore)
 }
@@ -138,6 +141,10 @@ func TestUnitLegacyRestoreReplayChecksAuthorityAndExecution(t *testing.T) {
 	now := time.Now()
 	_, err = m.RestoreHistory(admin, now, now.Add(-time.Second))
 	storekit.WantErr(t, err, model.ErrInvalidRestore)
+	_, err = m.RestoreFailures(ctx, 17)
+	storekit.WantErr(t, err, kernel.ErrUnauthenticated)
+	none := storekit.Get[[]restore.FailedUnit](t)(m.RestoreFailures(admin, 17))
+	storekit.Same(t, "no failures for an execution without any", 0, len(none))
 
 	storekit.WantErr(t, m.ConfirmLegacyRestoreReplay(ctx, 17), kernel.ErrNotFound)
 	for _, row := range []model.ArchiveExecution{
