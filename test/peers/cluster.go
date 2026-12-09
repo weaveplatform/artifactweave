@@ -91,6 +91,7 @@ type Options struct {
 	ColdStorage bool
 	// PeerProbeInterval is each instance's federation.peer_probe_interval,
 	// how often it reads its peers' status; zero keeps the default.
+	// SetPeerProbeInterval changes it for a restart.
 	PeerProbeInterval time.Duration
 	// Distribution gives instance i, from 0 in start order, its
 	// configuration's distribution section: the keys edge_role, site_name,
@@ -473,7 +474,8 @@ type Instance struct {
 	// when empty (Options.Distribution, SetDistribution).
 	distribution map[string]any
 	// origins are the private origins the configuration allows, kept so
-	// SetDistribution can write the same configuration again.
+	// SetDistribution and SetPeerProbeInterval can write the same
+	// configuration again.
 	origins []string
 	work    string
 	dsn     string
@@ -795,12 +797,28 @@ func distributionOf(opts Options, i int) map[string]any {
 // out. A running instance fails t, as it would not see the change.
 func (in *Instance) SetDistribution(t testing.TB, settings map[string]any) {
 	t.Helper()
+	in.reconfigure(t, func() { in.distribution = settings })
+}
+
+// SetPeerProbeInterval replaces the stopped instance's
+// federation.peer_probe_interval, which takes effect when Restart starts it
+// again; zero leaves the key out, so the default applies. A running
+// instance fails t, as it would not see the change.
+func (in *Instance) SetPeerProbeInterval(t testing.TB, interval time.Duration) {
+	t.Helper()
+	in.reconfigure(t, func() { in.probe = interval })
+}
+
+// reconfigure applies change to the stopped instance's settings and writes
+// its configuration again.
+func (in *Instance) reconfigure(t testing.TB, change func()) {
+	t.Helper()
 	select {
 	case <-in.done:
 	default:
 		t.Fatalf("peers: %s is still running; stop it before changing its configuration", in.Name)
 	}
-	in.distribution = settings
+	change()
 	if err := in.writeConfig(); err != nil {
 		t.Fatalf("peers: write %s's configuration: %v", in.Name, err)
 	}
