@@ -4,8 +4,11 @@ Checked against: Artifactory 7.161.32
 
 Status: Proposed
 
-Implementation status (2026-10-21): **planned P17**. The decision below describes
-intended behavior; generated API stubs and storage models do not implement it.
+Implementation status (2026-12-09): **implemented in P17** and qualified on merged main
+([P17 qualification record](../../implementation/p17-qualification.md)). The status stays
+Proposed until P18 reviews this decision with its threat model (definition of done, phase
+rule 4). Operators and authors use the [Workers guide](../../operations/workers.md). The
+tasks amended the decision below in place as they settled each fact, in this order.
 On 2026-12-06 RT-01 implemented the compiler that Compilation describes
 (`internal/workers/adapters/sandbox`); since API-03
 ([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)) the API compiles
@@ -51,6 +54,14 @@ and `AFTER_REMOTE_DOWNLOAD` as the remote gates, around a remote repository's ow
 upstream requests.
 HOOK-08 ([#2263](https://github.com/weaveplatform/artifactweave/issues/2263)) implemented
 `BEFORE_CREATE_TOKEN`, `BEFORE_REVOKE_TOKEN` and `BEFORE_TOKEN_EXPIRY` as the token gates.
+The other tasks are recorded where their facts are: API-01 and API-03 under API surface,
+RT-03 under Execution hosts, EXE-02 under API surface, EXE-03 under Scheduled workers,
+HOOK-02 and HOOK-04 under After-actions and Copy, move and delete gates, HOOK-07 under
+Build-info gates and HOOK-11 under Remote gates. JFrog's 2026-12-08 documentation added
+Chains and List Code Samples, which P17 also serves
+([#2311](https://github.com/weaveplatform/artifactweave/issues/2311),
+[#2318](https://github.com/weaveplatform/artifactweave/issues/2318)). QUA-01, QUA-02 and
+QUA-04 supplied the Verification evidence.
 P27 owns runtime-workload integration contracts and P40 additional estate/pipeline
 integration. No accepted action may remain permanently without a producer. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -791,6 +802,33 @@ failure, `WORKER_QUEUE_TIMEOUT`, a pool closing) goes back to the queue, so a wo
 instance dies mid-run may run again for that occurrence: scheduled runs are at least
 once **[I]**.
 
+**API surface.** artifactweave serves 27 Workers operations under `/worker/api`, every one
+`implemented` in the [API reliability ledger](../api-reliability/operations.json):
+
+- the 15 that JFrog's Platform REST API family publishes: the two probes, `v1/actions`,
+  `v2/actions`, `scaffold/tsconfig`, the v1 create, update, list, read and delete, execute,
+  rerun, the two v1 tests and `execution_history`;
+- four that only the pinned `jf worker` calls (API-01,
+  [#2245](https://github.com/weaveplatform/artifactweave/issues/2245)): `POST` and
+  `PUT /worker/api/v2/workers` (201 and 204, no body), `POST /worker/api/v2/test/{workerKey}`
+  and `GET /worker/api/v1/options`, whose `edition.maxCodeChars` is `workers.source_limit`.
+  These are **[J]**, from the client's source, and **[I]** in their answers;
+- the eight of JFrog's Workers API family: the seven Chains operations and List Code
+  Samples, which always answers `{"data":[],"dataStatus":"unavailable","repoUrl":""}`.
+
+`GET /worker/api/v1/workers` answers `{"workers": [...]}` as the pinned client reads it, and
+not the bare array JFrog's page shows (user decision 2026-12-06; the parity baseline keeps
+the difference as a divergence) **[I]**. It lists one scope, with `action` and `projectKey`
+filters. `version` is stored and not returned by a read **[I]**. Every Workers failure is
+answered in the Access envelope `{"errors":[{"code","message"}]}` **[I]**. Execute answers
+`{data, executionStatus}`, and a failed run 400 with `"<ERROR_CODE>: <message>"` **[I]**.
+A test answers its result keyed by the action in lower camel case. Rerun takes
+`{"historyEntryId": <traceId>}`, the trace ID of a history entry **[I]**. The history is a
+bare array, newest first, with `traceId`, `workerKey`, `workerType`, `workerProjectKey`,
+`executedVersion`, `triggeredBy`, `testRun`, `startTimeMillis`, `endTimeMillis`,
+`executionStatus` and, for a failure, `errorCode` and `errorMessage`. A before-action's
+warning is sent as the `X-JFrog-Worker-Warning` header **[I]** (Download gates).
+
 **Catalogue and tooling endpoints.** `/worker/api/v1/actions` and `/v2/actions` list the
 actions artifactweave supports with its own sample payloads, sample code and TypeScript
 type definitions; `scaffold/tsconfig` returns a configuration targeting ES2022, the level
@@ -846,8 +884,11 @@ Alternatives considered (by the owner):
 - goja implements ECMAScript with gaps; features esbuild cannot lower and goja does not
   support fail at save time with the compile error, and the supported subset is documented
   for authors.
-- Before-actions add latency to the hooked requests; the execution time of before-actions
-  is reported in metrics per worker.
+- Before-actions add latency to the hooked requests. A request no enabled worker selects
+  pays an index lookup and nothing else (`TestAccWorkersUnmatchedDownloadLatency`). Metrics
+  per worker, the execution time of before-actions among them, are P18's (decision
+  [0016](0016-observability-and-health.md)). P17 reports through logs and the execution
+  history.
 - The stop and warn result statuses per action are not documented beyond
   `DOWNLOAD_PROCEED`; artifactweave defines `<FAMILY>_PROCEED`, `<FAMILY>_STOP` and
   `<FAMILY>_WARN` per action, accepts the numbers and bare names beside them, and records
@@ -928,7 +969,11 @@ Alternatives considered (by the owner):
   refused in its documented form, nothing is written, the event stream does not move, no
   after-action is queued, and an after-action sentinel runs only for the item created
   after them.
-- Terraform `platform_workers_service` applies, plans clean and destroys.
+- Terraform `platform_workers_service` applies, plans clean and destroys, with
+  `jfrog/platform` 2.2.11: the [workers reference](../../../deploy/artifactweave/terraform/workers/README.md)
+  saves a repository-filtered worker with secrets, a scheduled worker and an unfiltered
+  one, and changes them in a second revision (QUA-01,
+  [#2252](https://github.com/weaveplatform/artifactweave/issues/2252)).
 - A scheduled worker's cron translates to Quartz expressions whose fires equal
   `robfig/cron/v3`'s (`TestUnitCronToQuartz`); it runs once a minute, skips a blocked
   worker, does not retry a script failure, runs once after downtime and once across two
