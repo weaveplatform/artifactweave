@@ -280,7 +280,7 @@ components:
               type: integer
             interval:
               default: 0
-              description: Optional within this object. Seconds between dumps.
+              description: Optional within this object. Milliseconds between dumps.
               type: integer
           type: object
       type: object
