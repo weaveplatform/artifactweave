@@ -84,13 +84,17 @@ type Item struct {
 	Action string `json:"action"`
 	// Topic and Event are the event an event trigger queued, the payload
 	// as committed; Data is Dispatch's prepared input instead.
-	Topic       string          `json:"topic,omitempty"`
-	Event       json.RawMessage `json:"event,omitempty"`
-	Data        json.RawMessage `json:"data,omitempty"`
-	RepoKey     string          `json:"repo_key"`
-	Class       repo.Class      `json:"class"`
-	Path        string          `json:"path"`
-	TriggeredBy string          `json:"triggered_by"`
+	Topic   string          `json:"topic,omitempty"`
+	Event   json.RawMessage `json:"event,omitempty"`
+	Data    json.RawMessage `json:"data,omitempty"`
+	RepoKey string          `json:"repo_key"`
+	Class   repo.Class      `json:"class"`
+	Path    string          `json:"path"`
+	// Owner is the repository's project as the event recorded it
+	// (execute.Target.Owner); empty for a platform repository and for
+	// Dispatch, whose repository exists when it runs.
+	Owner       string `json:"owner,omitempty"`
+	TriggeredBy string `json:"triggered_by"`
 	// At is when the event was committed, or Dispatch was called.
 	At time.Time `json:"at"`
 }
@@ -177,6 +181,7 @@ func (s *Service) consume(ctx context.Context, d events.Delivery) error {
 	}
 	return s.enqueue(ctx, t.action, d.Key, subj.repoKey, class, subj.path, Item{
 		Topic: d.Event.Topic, Event: d.Event.Payload, TriggeredBy: principal(subj.actor), At: d.Event.At,
+		Owner: subj.owner,
 	})
 }
 
@@ -292,7 +297,7 @@ func (s *Service) Run(ctx context.Context, item work.WorkItem) error {
 	}
 	_, err = s.Engine.Run(ctx, w, model.TriggerEvent, data, execute.RunOptions{
 		TriggeredBy: it.TriggeredBy,
-		Target:      &execute.Target{RepoKey: it.RepoKey, Class: it.Class, Path: it.Path},
+		Target:      &execute.Target{RepoKey: it.RepoKey, Class: it.Class, Path: it.Path, Owner: it.Owner},
 	})
 	switch {
 	case err == nil, errors.Is(err, execute.ErrNotRunnable):

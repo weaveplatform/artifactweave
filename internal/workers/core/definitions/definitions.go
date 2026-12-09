@@ -89,6 +89,9 @@ type Deps struct {
 	// Projects tells whether a project exists. Nil means none does, so a
 	// project worker is refused.
 	Projects accessapi.Projects
+	// Reach tells whether a project worker's repoKeys stay within its
+	// project (Reach); nil refuses a project worker that names any.
+	Reach Reacher
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 }
@@ -325,7 +328,7 @@ func (s *Service) validate(ctx context.Context, w model.Worker, in Save) error {
 		}
 		return fmt.Errorf("project %q: %w", w.ProjectKey, err)
 	}
-	return nil
+	return s.reachable(ctx, w.ProjectKey, w.Filter.RepoKeys)
 }
 
 // validFilter applies the filter rules of the action's filterType and

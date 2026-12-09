@@ -37,6 +37,10 @@ type Projects struct {
 	IncarnationFunc      func(context.Context, string) (string, error)
 	// Projects maps a project key to the project.
 	Projects map[string]Project
+	// Shares maps a repository key to the projects it is shared with;
+	// SharedWithAll, the repositories shared with every project.
+	Shares        map[string][]string
+	SharedWithAll []string
 	// Global is the global environments' names, in any order, which
 	// Environments returns for project "".
 	Global []string
@@ -107,6 +111,15 @@ func (p *Projects) Exists(_ context.Context, project string) error {
 		return nil
 	}
 	return fmt.Errorf("accessapitest: project %q: %w", project, kernel.ErrNotFound)
+}
+
+// Shared reports whether Shares or SharedWithAll shares repository key
+// with project, or returns Err.
+func (p *Projects) Shared(_ context.Context, key, project string) (bool, error) {
+	if p.Err != nil {
+		return false, p.Err
+	}
+	return slices.Contains(p.SharedWithAll, key) || slices.Contains(p.Shares[key], project), nil
 }
 
 // DisplayName returns only the stored descriptive label, or the read failure.

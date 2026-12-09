@@ -250,15 +250,19 @@ func assertShape(t *testing.T, action, payload string) {
 }
 
 // TestUnitAfterActionTransferClasses: the source's class is the one the
-// run is matched by, and a removed repository's file runs with none.
+// run is matched by, and a removed repository's file runs with none, but
+// with the project its event recorded, which a project worker's reach
+// falls back on (#2331).
 func TestUnitAfterActionTransferClasses(t *testing.T) {
 	f := transferFixture(t)
-	it := queuedFrom(t, f, "deleted", delivery(t, artapi.ArtifactDeleted, 1, file("gone", "a.jar"), outbox.Actor{}))
+	gone := file("gone", "a.jar")
+	gone.Repository.ProjectKey = "p1"
+	it := queuedFrom(t, f, "deleted", delivery(t, artapi.ArtifactDeleted, 1, gone, outbox.Actor{}))
 	var queuedItem Item
 	if err := json.Unmarshal(it.Payload, &queuedItem); err != nil {
 		t.Fatal(err)
 	}
-	if queuedItem.Class != "" || queuedItem.RepoKey != "gone" || queuedItem.TriggeredBy != "system" {
+	if queuedItem.Class != "" || queuedItem.RepoKey != "gone" || queuedItem.TriggeredBy != "system" || queuedItem.Owner != "p1" {
 		t.Fatalf("item = %+v", queuedItem)
 	}
 	it = queuedFrom(t, f, "cached", delivery(t, artapi.ArtifactDeleted, 2, file("cache", "x.tgz"), outbox.Actor{}))

@@ -133,6 +133,8 @@ the field, and nothing is stored:
   read.
 - **`projectKey`**: the project must exist, and the action must be one a
   project worker may use (`supportProjects` in `GET /worker/api/v2/actions`).
+  Each repository in `repoKeys` must belong to the project or be shared
+  with it; a key no repository has yet is accepted.
 
 An update changes only the fields it sends. Every other field keeps its
 value.
@@ -857,8 +859,13 @@ project administrator cannot find out about other projects' workers. A
 platform administrator may save a worker in any project, and without
 `projectKey` saves a platform-level worker.
 
-A project worker of a repository action runs for the repositories its
-`artifactFilterCriteria` select.
+A project worker of a repository action runs only for its project's
+repositories and the local and remote repositories shared with it, and of
+those only for the ones its `artifactFilterCriteria` select: `anyLocal`,
+`anyRemote` and `anyFederated` mean any of the project's. It never runs for
+a platform repository or another project's unshared one. A save whose
+`repoKeys` names such a repository answers 400. Build-info and token
+actions are not limited this way.
 
 A project's chains hold only that project's workers and workers with no
 project (see [Chains](#chains)). A shared worker

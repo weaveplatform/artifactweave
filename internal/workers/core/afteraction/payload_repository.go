@@ -31,7 +31,7 @@ func changedRepository(payload []byte) (subject, bool, error) {
 	if e.Repository.Key == "" {
 		return subject{}, false, nil
 	}
-	return subject{repoKey: e.Repository.Key, actor: e.Actor, class: e.Class}, true, nil
+	return subject{repoKey: e.Repository.Key, actor: e.Actor, class: e.Class, owner: e.Repository.ProjectKey}, true, nil
 }
 
 // afterRepoRequest builds AFTER_REPO_CREATE's, AFTER_REPO_UPDATE's or

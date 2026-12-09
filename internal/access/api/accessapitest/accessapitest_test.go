@@ -606,6 +606,12 @@ func TestUnitProjects(t *testing.T) {
 	if err := p.Exists(ctx, "missing"); !errors.Is(err, kernel.ErrNotFound) {
 		t.Errorf("Exists(missing) = %v, want ErrNotFound", err)
 	}
+	p.Shares, p.SharedWithAll = map[string][]string{"named": {"ml"}}, []string{"all"}
+	for key, want := range map[string]bool{"named": true, "all": true, "other": false} {
+		if got, err := p.Shared(ctx, key, "ml"); err != nil || got != want {
+			t.Errorf("Shared(%s, ml) = %v, %v; want %v", key, got, err, want)
+		}
+	}
 	if lifetime, err := p.Incarnation(ctx, "ml"); err != nil || lifetime != "initial-lifetime" {
 		t.Error("project fixture lost the explicit lifetime", err)
 	}
@@ -633,6 +639,9 @@ func TestUnitProjects(t *testing.T) {
 	}
 	if err := p.Exists(ctx, "ml"); err != errBoom { //nolint:errorlint // Err, as it is
 		t.Errorf("failing Exists = %v, want Err", err)
+	}
+	if _, err := p.Shared(ctx, "named", "ml"); err != errBoom { //nolint:errorlint // Err, as it is
+		t.Errorf("failing Shared = %v, want Err", err)
 	}
 }
 

@@ -126,7 +126,14 @@ func New(d Deps) (*Module, error) {
 	if reflect.ValueOf(d.Limits).IsZero() {
 		d.Limits = workersapi.DefaultLimits()
 	}
-	defs := definitions.New(definitions.Deps{Store: d.Store, Compiler: d.Compiler, Projects: d.Projects})
+	// A nil Repositories leaves Reach without its owner reader, which
+	// refuses project workers that name repositories and runs none for a
+	// repository's event, rather than letting one reach every repository.
+	var reach definitions.Reacher
+	if d.Repositories != nil && d.Projects != nil {
+		reach = definitions.Reach{Repositories: d.Repositories, Projects: d.Projects}
+	}
+	defs := definitions.New(definitions.Deps{Store: d.Store, Compiler: d.Compiler, Projects: d.Projects, Reach: reach})
 	contexts, err := runctx.New(runctx.Deps{
 		Tokens: d.Tokens, Identity: d.Identity, Store: d.Store, BaseURL: d.BaseURL,
 		AllowList: d.Limits.HTTPAllowList, Log: d.Log,
@@ -137,7 +144,7 @@ func New(d Deps) (*Module, error) {
 	m := &Module{deps: d, definitions: defs, contexts: contexts}
 	if d.Sandbox != nil {
 		m.engine = execute.New(execute.Deps{
-			Store: d.Store, Compiler: d.Compiler, Sandbox: d.Sandbox, BaseURL: d.BaseURL, Limits: d.Limits,
+			Store: d.Store, Compiler: d.Compiler, Sandbox: d.Sandbox, BaseURL: d.BaseURL, Limits: d.Limits, Reach: reach,
 			Log: d.Log, Services: func(e runctx.Execution) execute.Session { return contexts.Services(e) },
 		})
 		m.activation = &execute.Activation{Store: d.Store, Sandbox: d.Sandbox, Log: d.Log}

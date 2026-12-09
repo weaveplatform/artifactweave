@@ -131,7 +131,8 @@ func TestUnitAfterActionRepositoryRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := f.engine.runs[0]
-	if r.opts.TriggeredBy != "repo-admin" || r.opts.Target.RepoKey != "libs" || r.opts.Target.Path != "" {
+	if r.opts.TriggeredBy != "repo-admin" || r.opts.Target.RepoKey != "libs" || r.opts.Target.Path != "" ||
+		r.opts.Target.Owner != "pay" {
 		t.Fatalf("run = %+v", r)
 	}
 	if strings.Contains(r.payload, "secret-password") {
