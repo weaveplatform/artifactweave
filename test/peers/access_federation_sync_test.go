@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/accessfed"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
@@ -22,6 +23,33 @@ func TestAccAccessFederationSyncPostgres(t *testing.T) {
 }
 
 const permissionsV2 = "/artifactory/api/v2/security/permissions/"
+
+// convergeProbeInterval is the access federation scenarios' probe interval
+// until they narrow the stale window for its pause. A source pauses a
+// target unseen for two intervals, and nothing but a full broadcast
+// resumes it, so with the one-second probeInterval a single slow request
+// on a loaded runner paused a reachable target before its first change
+// arrived (#2328). An hour's interval puts the window, two hours, beyond
+// any scenario's run; the first status read is an interval away, so the
+// pairing's own last-seen time stands until then.
+const convergeProbeInterval = time.Hour
+
+// narrowStaleWindow restarts instance i with the one-second probeInterval,
+// so a peer cut off from it turns OFFLINE and stale within seconds, and
+// waits until it has read each of ids since, so none is silent when the
+// scenario cuts it off. A source sends nothing to a target that is not
+// behind, so no target can pause between the restart and those reads.
+func narrowStaleWindow(t *testing.T, c *peers.Cluster, i int, ids ...string) {
+	t.Helper()
+	in := c.Instances[i]
+	c.Stop(i)
+	in.SetPeerProbeInterval(t, probeInterval)
+	restarted := time.Now()
+	c.Restart(i)
+	for _, id := range ids {
+		awaitPeer(t, in, id, "a read since the restart", seenSince(restarted))
+	}
+}
 
 // accessWorld is a source, A, and two targets: B selecting every entity
 // type, C only users and groups whose names start "dev".
@@ -94,7 +122,7 @@ func (w *accessWorld) target(name string) model.AccessFederationTarget {
 // is kept and reported until force_override replaces it; and a target cut
 // off beyond the stale window is paused until a full broadcast.
 func testAccessFederationSync(t *testing.T, driver peers.Driver) {
-	c := peers.Start(t, peers.Options{Instances: 3, Driver: driver, PeerProbeInterval: probeInterval})
+	c := peers.Start(t, peers.Options{Instances: 3, Driver: driver, PeerProbeInterval: convergeProbeInterval})
 	w := &accessWorld{t: t, c: c, a: c.Instances[0], b: c.Instances[1], x: c.Instances[2]}
 	w.aid = w.a.Identity(t).InstanceID
 	for _, to := range []*peers.Instance{w.b, w.x} {
@@ -232,6 +260,7 @@ func testAccessFederationSync(t *testing.T, driver peers.Driver) {
 
 	// B cut off beyond the stale window is paused: what A changes meanwhile
 	// waits for a full broadcast, which resumes it with A's state.
+	narrowStaleWindow(t, c, 0, b.PeerInstanceID)
 	c.Partition(0, 1)
 	awaitPeer(t, w.a, b.PeerInstanceID, "OFFLINE", hasStatus(model.PeerOffline))
 	w.must(w.a, http.MethodPost, "/access/api/v2/groups", `{"name":"late"}`, http.StatusCreated)
