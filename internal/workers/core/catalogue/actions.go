@@ -535,8 +535,10 @@ var table = []entry{
 	{
 		name: "BEFORE_DOWNLOAD_REQUEST", app: Artifactory,
 		description: "Runs when a download request arrives, before it is resolved, and may refuse or redirect it.",
-		fields:      fields(downloadMetadata, headers, userContext, repoPath),
-		extras:      func(Action) []field { return fields(modifiedRepoPath) },
+		// No metadata: the request gate runs before the path is resolved
+		// and sends none [I] (artifacts/api.DownloadPayload).
+		fields: fields(headers, userContext, repoPath),
+		extras: func(Action) []field { return fields(modifiedRepoPath) },
 	},
 	{
 		name: "BEFORE_FILE_REPLICATION", app: Artifactory,

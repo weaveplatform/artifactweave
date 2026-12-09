@@ -119,6 +119,9 @@ type world struct {
 	// outbound is the scenario's allow-listed host for workers' axios, nil
 	// unless a step starts it; its origin is {outbound}.
 	outbound *outboundServer
+	// integrated is the integrated workers session's state
+	// (workers_integrated.feature), nil until one of its steps runs.
+	integrated *integrated
 	// closers release what steps started (containers, the edge), after
 	// the server has stopped.
 	closers []func()
@@ -201,6 +204,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerMavenVirtual(sc)
 	w.registerSingleReplication(sc)
 	w.registerReplicationWorkers(sc)
+	w.registerIntegratedWorkers(sc)
 	w.registerDocker(sc)
 	w.registerClients(sc)
 	w.registerNativeLogin(sc)

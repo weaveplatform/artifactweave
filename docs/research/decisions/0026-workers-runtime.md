@@ -320,7 +320,8 @@ repository is resolved, and its `modifiedRepoPath` (`{key, path}` or `"repo/path
 **[I]**) re-reads the item from there, authorised again; on the protocol and registry
 routes it runs before `BEFORE_DOWNLOAD`, and a `modifiedRepoPath` that differs is ignored
 with a WARN log **[I]**. The payloads follow the catalogue's samples; the user context's
-`realm` reads `internal` **[I]** and the request payload carries no metadata **[I]**.
+`realm` reads `internal` **[I]** and the request payload carries no metadata **[I]**, so
+the catalogue's `BEFORE_DOWNLOAD_REQUEST` sample has none either (QUA-04).
 
 **Write gates.** Since HOOK-03 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258))
 the item service (`internal/artifacts/core/item`, `gate.go`) asks the same gate before it
@@ -734,8 +735,8 @@ back-off and parks after its attempts. Runs are not ordered across items or work
 single flight bound the damage. Setting a property emits `property.added`, so a worker
 that tags the created file does not. `AFTER_COPY` and `AFTER_MOVE` run once per copied or
 moved item, folders included, and their filter matches the source **[I]**; the payload's
-`artifactProperties` are the target's, read when the worker runs (absent once the target
-is gone), and a failure to read them is retried **[I]**. `AFTER_DELETE` runs once per
+`artifactProperties` are the target's, read when the worker runs (`{}` when it has none,
+absent once the target is gone), and a failure to read them is retried **[I]**. `AFTER_DELETE` runs once per
 deleted file, whoever deleted it: a client, a system deletion, a repository's removal
 (matched by repository key alone, since the repository is gone) or an archive move
 **[I]**; folders and raw cache representations do not fire it **[I]**. Its
@@ -915,6 +916,18 @@ Alternatives considered (by the owner):
 - Every action name the catalogue accepts has a producer test or a receiving phase:
   `internal/workers/action_producers.json`, kept true by `TestUnitEveryActionHasAProducer`,
   which P20 reads.
+- All 44 produced actions together, since QUA-04 ([#2326](https://github.com/weaveplatform/artifactweave/issues/2326)),
+  in `workers_integrated.feature` on SQLite and PostgreSQL with jf 2.131.0: one instance
+  with an enabled worker for each, and a decoy bound to an untouched repository for each
+  that a repository filter selects, runs one jf session (upload, download, copy, move,
+  properties, delete, a repository's create, update and delete, a build publish, a token
+  create, a remote download) with a token revocation, a push replication run to a second
+  instance, a `GENERIC_EVENT` execute, a `SCHEDULED_EVENT` cron and the expiry sweep. Each
+  worker runs exactly once with its catalogue sample's members, and no decoy runs. With a
+  `STOP` worker on each deciding before-action and each `ALT_*` action, every operation is
+  refused in its documented form, nothing is written, the event stream does not move, no
+  after-action is queued, and an after-action sentinel runs only for the item created
+  after them.
 - Terraform `platform_workers_service` applies, plans clean and destroys.
 - A scheduled worker's cron translates to Quartz expressions whose fires equal
   `robfig/cron/v3`'s (`TestUnitCronToQuartz`); it runs once a minute, skips a blocked
