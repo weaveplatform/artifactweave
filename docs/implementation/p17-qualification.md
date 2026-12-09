@@ -72,7 +72,8 @@ workaround.
 | [#2318](https://github.com/weaveplatform/artifactweave/issues/2318) | #2312 | [#2324](https://github.com/weaveplatform/artifactweave/pull/2324) | [`d72f85ea0`](https://github.com/weaveplatform/artifactweave/commit/d72f85ea010c0045e60ec2c4d924b519e6de263f) | product | List Code Samples (`GET /worker/api/v1/code-samples`) |
 | [#2326](https://github.com/weaveplatform/artifactweave/issues/2326) | QUA-02 | [#2327](https://github.com/weaveplatform/artifactweave/pull/2327) | [`1cac75747`](https://github.com/weaveplatform/artifactweave/commit/1cac757476996b7b0e13444cab030cae568412b7) | test | One integrated session proves every produced action and every `STOP` (recorded as QUA-04) |
 | [#2328](https://github.com/weaveplatform/artifactweave/issues/2328) | QUA-04 | [#2330](https://github.com/weaveplatform/artifactweave/pull/2330) | [`d6ac7bbc2`](https://github.com/weaveplatform/artifactweave/commit/d6ac7bbc24fa30dd704b623d51da2fb48caabbc5) | test | `TestAccAccessFederationSyncSQLite` paused its target on a loaded runner, because the 2 s stale window expired before convergence |
-| [#2331](https://github.com/weaveplatform/artifactweave/issues/2331) | QUA-03 | pending | pending | product | A project worker of a repository action ran for repositories outside its project. The fix limits it to its project's own and shared repositories, and a save naming a repository outside the project answers 400 (user decision 2026-12-09: fix before qualification) |
+| [#2331](https://github.com/weaveplatform/artifactweave/issues/2331) | QUA-03 | [#2333](https://github.com/weaveplatform/artifactweave/pull/2333) | [`291cae8bf`](https://github.com/weaveplatform/artifactweave/commit/291cae8bf2c68b86fe44a1f60ee1d1147e7ad4a1) | product | A project worker of a repository action ran for repositories outside its project. The fix limits it to its project's own and shared repositories, and a save naming a repository outside the project answers 400 (user decision 2026-12-09: fix before qualification) |
+| none (found by the QUA-03 local gate) | QUA-03 | [#2334](https://github.com/weaveplatform/artifactweave/pull/2334) | [`286ced7a4`](https://github.com/weaveplatform/artifactweave/commit/286ced7a49d44bdab029d05c2f8b4f8dd4a205ba) | build | The Dockerfile built with Go 1.27.4 while 1.27.5 was the latest patch, so `TestUnitDockerfileGoNotBehindToolchain` failed the local gate run with 1.27.5 (user decision 2026-12-09: bump, then re-qualify) |
 
 ## Operations
 
@@ -254,7 +255,19 @@ The literal local `make gate` on the same commit is pending.
 
 ### Earlier attempts
 
-Earlier failed runs are diagnostic history, not qualification. None so far.
+Earlier runs are diagnostic history, not qualification.
+
+On main [`291cae8bf`](https://github.com/weaveplatform/artifactweave/commit/291cae8bf2c68b86fe44a1f60ee1d1147e7ad4a1)
+(after #2333), the hosted full workflow passed: [run 48224126945](https://github.com/weaveplatform/artifactweave/actions/runs/48224126945), attempt 1,
+[Quality gate](https://github.com/weaveplatform/artifactweave/actions/runs/48224126945/job/148054276004), [Coverage](https://github.com/weaveplatform/artifactweave/actions/runs/48224126945/job/148053794305) at 95.1%
+(137,811 of 144,952 statements) with every scoped package at or above 90%. Its setup-go
+installed Go 1.27.4, because the action's manifest had not yet picked up 1.27.5. The
+literal local `make gate` on the same commit, run with Go 1.27.5 (the latest patch),
+failed after 1,075 s in `make test` on one test, `TestUnitDockerfileGoNotBehindToolchain`:
+the Dockerfile still built with `golang:1.27.4-bookworm`. Every other package passed.
+The guard did its job. The user decided on 2026-12-09 to move the image to Go 1.27.5
+([#2334](https://github.com/weaveplatform/artifactweave/pull/2334)) and re-qualify on the
+resulting main head rather than run the local gate on the older patch.
 
 ## Inferred answers
 
