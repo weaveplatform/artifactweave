@@ -55,6 +55,19 @@ func TestUnitGateRepositoryActions(t *testing.T) {
 			t.Errorf("%s (%s) ran %q, want %q", tc.key, tc.class, got, tc.ran)
 		}
 	}
+
+	// A repository about to be created has no owner to read yet, so the
+	// project its payload records travels with the target (#2331).
+	project := "p1"
+	runner.opts = nil
+	r := req("p1-libs", repo.Local)
+	r.Payload = artapi.RepositoryPayload{Class: repo.Local, Metadata: artapi.RepoMetadata{Project: &project}}
+	if _, err := g.Before(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	if len(runner.opts) == 0 || runner.opts[0].Target.Owner != "p1" {
+		t.Fatalf("the payload's project did not reach the target: %+v", runner.opts)
+	}
 }
 
 // TestUnitGateSkipsUnfilteredRepositoryCreate: an enabled BEFORE_REPO_CREATE

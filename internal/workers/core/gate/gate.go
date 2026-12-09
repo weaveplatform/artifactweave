@@ -296,6 +296,12 @@ func (g *Gate) Before(ctx context.Context, req artapi.GateRequest) (artapi.GateD
 	if t, ok := req.Payload.(artapi.GateTarget); ok {
 		class = t.GateClass()
 	}
+	// A BEFORE_REPO_CREATE's repository does not exist yet, so its
+	// project, which a project worker's reach needs, is the payload's.
+	var owner string
+	if p, ok := req.Payload.(artapi.RepositoryPayload); ok && p.Metadata.Project != nil {
+		owner = *p.Metadata.Project
+	}
 	var payload json.RawMessage
 	var warnings []string
 	for i := range list {
@@ -312,7 +318,7 @@ func (g *Gate) Before(ctx context.Context, req artapi.GateRequest) (artapi.GateD
 		}
 		out, err := g.d.Runner.Run(ctx, e.w, model.TriggerEvent, payload, execute.RunOptions{
 			TriggeredBy: req.Principal.Name,
-			Target:      &execute.Target{RepoKey: req.RepoKey, Class: class, Path: req.Path},
+			Target:      &execute.Target{RepoKey: req.RepoKey, Class: class, Path: req.Path, Owner: owner},
 		})
 		switch {
 		case err != nil && ctx.Err() != nil:

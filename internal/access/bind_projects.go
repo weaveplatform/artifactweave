@@ -90,6 +90,17 @@ func (b projects) Exists(ctx context.Context, project string) error {
 	return err //nolint:wrapcheck // the store's errors are the contract's
 }
 
+func (b projects) Shared(ctx context.Context, key, project string) (bool, error) {
+	a, err := b.st.Projects().Assignment(ctx, key)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err //nolint:wrapcheck // the store's errors are the contract's
+	}
+	return a.SharedWithAll || slices.Contains(a.SharedWith, project), nil
+}
+
 func (b projects) DisplayName(ctx context.Context, project string) (string, error) {
 	p, err := b.st.Projects().Get(ctx, project)
 	if err != nil {

@@ -56,6 +56,10 @@ type Deps struct {
 	// Services builds one execution's context services; internal/app's
 	// module passes runctx.Runtime.Services.
 	Services func(runctx.Execution) Session
+	// Reach tells whether a project worker reaches an event's repository
+	// (definitions.Reach, #2331); nil reaches none, so a project worker
+	// runs for no repository's event.
+	Reach definitions.Reacher
 	// BaseURL is context.baseUrl.
 	BaseURL string
 	// Limits are the workers.* settings; workersapi.DefaultLimits when
@@ -106,6 +110,11 @@ type Target struct {
 	RepoKey string
 	Class   repo.Class
 	Path    string
+	// Owner is the repository's project as the event or payload recorded
+	// it. It decides a project worker's reach only when no repository has
+	// RepoKey: one removed since the event, whose binding and shares went
+	// with it, or one a BEFORE_REPO_CREATE is about to create.
+	Owner string
 }
 
 // Engine runs workers for every trigger (decision 0026): it decides
@@ -153,6 +162,12 @@ func New(d Deps) *Engine {
 // pre-check, which reads no program and starts no helper ("a worker that
 // does not match costs nothing", decision 0026). A worker saved under an
 // alias answers for the action the alias names.
+//
+// It does not judge a project worker's reach: the after-action consumer
+// calls it inside the event's transaction, where reading sharing would take
+// the project authority guard after the work queue's locks, against the
+// order access.Projects.Guard asks for. Run judges reach, outside any
+// transaction, before anything runs.
 func (e *Engine) Wants(
 	ctx context.Context, action model.WorkerAction, repoKey string, class repo.Class, itemPath string,
 ) ([]model.Worker, error) {
@@ -202,6 +217,33 @@ func selects(w model.Worker, t *Target) bool {
 	return w.Filter.Matches(t.RepoKey, t.Class, t.Path)
 }
 
+// reaches reports whether w's project reaches t's repository (#2331): a
+// project worker of a repository action runs only for its project's
+// repositories and those shared with it, whatever its any* switches say,
+// which then mean any of the project's [I]. A platform worker, a run with
+// no target and an action that concerns no repository, a build's
+// included, are not limited.
+func (e *Engine) reaches(ctx context.Context, w model.Worker, t *Target) (bool, error) {
+	if w.ProjectKey == "" || t == nil {
+		return true, nil
+	}
+	a, ok := catalogue.Lookup(string(w.Action))
+	if !ok || a.FilterType != catalogue.FilterRepo || catalogue.BuildScoped(a.Name) {
+		return true, nil
+	}
+	if e.d.Reach == nil {
+		return false, nil
+	}
+	in, err := e.d.Reach.Includes(ctx, w.ProjectKey, t.RepoKey)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return t.Owner == w.ProjectKey, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("repository %q: %w", t.RepoKey, err)
+	}
+	return in, nil
+}
+
 // execution is one admitted run.
 type execution struct {
 	w       model.Worker
@@ -219,7 +261,9 @@ type execution struct {
 //     workers.max_call_depth, is not run: Proceed, no record, no failure.
 //     A disabled worker is ErrNotRunnable and a blocked one ErrBlocked,
 //     both unless opts.TestRun. A worker whose filter does not select
-//     opts.Target is not run: Proceed.
+//     opts.Target is not run: Proceed. Nor is a project worker of a
+//     repository action whose project does not reach opts.Target's
+//     repository (reaches); a failure to tell is ErrRetry.
 //  2. One execution per worker runs at a time; the wait counts against
 //     workers.queue_timeout together with the sandbox's.
 //  3. The program is compiled through the Compiler, whose cache holds
@@ -264,6 +308,11 @@ func (e *Engine) Run(
 		}
 	}
 	if !selects(w, opts.Target) {
+		return proceed, nil
+	}
+	if ok, err := e.reaches(ctx, w, opts.Target); err != nil {
+		return proceed, fmt.Errorf("%w: worker %s project reach: %w", ErrRetry, w.Key, err)
+	} else if !ok {
 		return proceed, nil
 	}
 	action, _ := catalogue.Lookup(string(w.Action))

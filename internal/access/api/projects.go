@@ -40,6 +40,12 @@ type Projects interface {
 	// Exists returns nil when project exists; an error matching
 	// kernel.ErrNotFound when it does not.
 	Exists(ctx context.Context, project string) error
+	// Shared reports whether repository key's binding shares it with
+	// project, by name or with every project. It says nothing about the
+	// repository's owner or class: a caller that needs either reads them
+	// from the artifacts module, which stays canonical for ownership. A
+	// repository without a binding is shared with no one.
+	Shared(ctx context.Context, key, project string) (bool, error)
 	// DisplayName reads descriptive metadata, not authority. Callers must
 	// authorize the project first and hold Guard when freezing a run snapshot.
 	// Missing projects and store failures retain their usual classification.

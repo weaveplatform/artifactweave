@@ -513,6 +513,14 @@ func TestUnitStoreBindings(t *testing.T) {
 		st.Projects().
 			PutMember(ctx, model.ProjectMember{ProjectKey: "ml", Type: model.PrincipalGroup, Name: "readers"}),
 	)
+	must(t, st.Projects().Create(ctx, model.Project{Key: "cv", DisplayName: "CV"}))
+	for _, a := range []model.RepositoryAssignment{
+		{RepoKey: "cv-shared", ProjectKey: "cv", SharedWith: []string{"ml"}},
+		{RepoKey: "cv-all", ProjectKey: "cv", SharedWithAll: true},
+		{RepoKey: "cv-own", ProjectKey: "cv"},
+	} {
+		must(t, st.Projects().PutAssignment(ctx, a))
+	}
 	_, notMember := st.Projects().Member(ctx, "ml", model.PrincipalUser, "readers")
 	_, noProject := st.Projects().Get(ctx, "missing")
 	canceled := canceledContext(ctx)
@@ -543,6 +551,16 @@ func TestUnitStoreBindings(t *testing.T) {
 			t.Errorf("%s Exists(ml) = %v, want nil", name, err)
 		}
 		sameError(t, name+" Exists(missing)", projects.Exists(ctx, "missing"), noProject)
+		// Shared reads the binding's shares only: by name, with every
+		// project, none, or no binding at all.
+		for key, want := range map[string]bool{"cv-shared": true, "cv-all": true, "cv-own": false, "unbound": false} {
+			if got, err := projects.Shared(ctx, key, "ml"); err != nil || got != want {
+				t.Errorf("%s Shared(%s, ml) = %v, %v; want %v", name, key, got, err, want)
+			}
+		}
+		_, canceledShares := projects.Shared(canceled, "cv-shared", "ml")
+		_, canceledAssignment := st.Projects().Assignment(canceled, "cv-shared")
+		sameError(t, name+" Shared with a canceled context", canceledShares, canceledAssignment)
 		if label, err := projects.DisplayName(ctx, "ml"); err != nil || label != "ML" {
 			t.Error("project API lost its descriptive label", label, err)
 		}

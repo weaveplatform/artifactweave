@@ -23,6 +23,10 @@ type subject struct {
 	// class is the repository's class when the event records it (a
 	// repository event); empty to read it from the repository.
 	class repo.Class
+	// owner is the repository's project as the event recorded it, which
+	// a project worker's reach falls back on once the repository is gone
+	// (execute.Target.Owner).
+	owner string
 }
 
 // topic is how one event topic triggers after-actions. HOOK-04 to HOOK-07

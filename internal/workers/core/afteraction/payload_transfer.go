@@ -55,7 +55,9 @@ func deletedFile(payload []byte) (subject, bool, error) {
 	if e.Item.Folder || e.Item.Variant != "" || e.Item.Repository.Key == "" {
 		return subject{}, false, nil
 	}
-	return subject{repoKey: e.Item.Repository.Key, path: e.Item.Path, actor: e.Actor}, true, nil
+	return subject{
+		repoKey: e.Item.Repository.Key, path: e.Item.Path, actor: e.Actor, owner: e.Item.Repository.ProjectKey,
+	}, true, nil
 }
 
 // AfterTransferRequest is AFTER_COPY's and AFTER_MOVE's input as the
