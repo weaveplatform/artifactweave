@@ -3,19 +3,25 @@
 Workers are TypeScript functions that an administrator saves through the
 Workers API. They run before or after a platform action, on an HTTP call or
 on a schedule (decision
-[0026](../research/decisions/0026-workers-runtime.md)). Workers are being
-built in P17. The Workers API serves its probes, the action catalogue, the
-tooling documents, saving, reading, listing and deleting workers, and
-[running workers](#running-workers) (test, execute and rerun) with the
-execution history, all below. The `workers.*` limits are in the
-[configuration reference](configuration-reference.md#application-configuration-keys);
-[How a worker runs](#how-a-worker-runs) covers the engine and the history and
-[Download hooks](#download-hooks) the download workers; the
-rest of the operator part (troubleshooting) arrives with the rest of P17.
+[0026](../research/decisions/0026-workers-runtime.md)). P17 implemented them
+and qualified them on merged main
+([P17 qualification record](../implementation/p17-qualification.md)).
+
+This guide is in three parts:
+
+- the API: the catalogue and tooling, saving workers, Chains, and running
+  workers;
+- what each action does: [How a worker runs](#how-a-worker-runs), the
+  schedule and each hook, from [Download hooks](#download-hooks) to
+  [Replication hooks](#replication-hooks);
+- [Operating Workers](#operating-workers) (settings, the allow-list, the
+  helper pool, limits and error codes, back-off, history, project workers,
+  `jf worker` and Terraform, troubleshooting) and
+  [Authoring workers](#authoring-workers).
 
 ## Catalogue and tooling
 
-These operations answer now ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247)):
+These operations are served ([#2247](https://github.com/weaveplatform/artifactweave/issues/2247)):
 
 | Operation | Who may call it | Answer |
 |---|---|---|
@@ -54,7 +60,7 @@ Anonymous callers get 401 and anyone else, a project administrator without
 
 ## Saving, listing and deleting workers
 
-These operations answer now ([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)).
+These operations are served ([#2249](https://github.com/weaveplatform/artifactweave/issues/2249)).
 Platform administrators may call each of them. A project administrator may
 call them for their own project's workers by naming the project, as shown
 in the table. Anyone else is refused with 403, or 401 without credentials,
@@ -158,7 +164,7 @@ Chains).
 
 A Chain groups workers that share properties and secrets
 ([#2311](https://github.com/weaveplatform/artifactweave/issues/2311)). These
-operations answer now, in the Access error envelope:
+operations are served, in the Access error envelope:
 
 | Operation | Answer |
 |---|---|
@@ -206,7 +212,7 @@ answers 400. A member's test without `chainKey` still takes its chain.
 
 ## Running workers
 
-These operations answer now ([#2254](https://github.com/weaveplatform/artifactweave/issues/2254)).
+These operations are served ([#2254](https://github.com/weaveplatform/artifactweave/issues/2254)).
 A failure is answered in the Access error envelope.
 
 | Operation | Who may call it | Answer |
@@ -222,7 +228,7 @@ A failure is answered in the Access error envelope.
 unchanged; `data` is absent when it returned nothing. Another user gets 403
 for a worker that is not shared, whether or not it exists. A worker of
 another action, a disabled or a blocked worker, a script error, a limit
-(`WORKER_TIMEOUT`, memory) and a worker that cannot run because it is
+(`WORKER_EXECUTION_TIMEOUT`, memory) and a worker that cannot run because it is
 already in the call chain answer 400 with the error code and message.
 `jf worker execute <key> <payload>` calls it.
 
@@ -262,8 +268,10 @@ Rerun and history need `workers.history_enabled: true`; see
 
 Every trigger runs a worker through one engine
 ([#2253](https://github.com/weaveplatform/artifactweave/issues/2253)); the triggers
-[test, execute and rerun](#running-workers) answer now, the schedule is described
-under [Scheduled workers](#scheduled-workers), and the download hooks under [Download hooks](#download-hooks); the other hooks arrive with the rest of P17.
+[test, execute and rerun](#running-workers) are described above, the schedule
+under [Scheduled workers](#scheduled-workers), and the platform actions in the hook
+sections that follow, from [Download hooks](#download-hooks) to
+[Replication hooks](#replication-hooks).
 
 - **Filters.** A worker whose `filterCriteria` do not select the artifact costs nothing.
   Include and exclude patterns are Ant patterns: `**/*.jar` matches every jar, `*.jar`
@@ -646,6 +654,265 @@ replication changes its target, item by item
   nothing more per item.
 - **Statistics.** `BEFORE_STATISTICS_REPLICATION` workers can be saved, but statistics
   replication is refused when a run starts, so nothing runs them until P37.
+
+## Operating Workers
+
+### Enabling Workers
+
+Workers need no switch: every instance serves the Workers API at
+`<base_url>/worker/api/` on its usual listener, with the same authentication
+and request limits as the rest of the platform. Nothing runs until a worker
+is saved with `enabled: true`. The helper processes that run workers start
+when the first worker is enabled and stop when the last one is disabled or
+deleted. A test run while no worker is enabled starts a helper for that run.
+An instance with no enabled worker pays a map lookup per hooked operation
+and starts no process.
+
+The two probes, `GET /worker/api/v1/system/liveness` and
+`GET /worker/api/v1/system/readiness`, need no credentials. Readiness
+answers 503 while the workers store does not answer.
+
+Workers keep their definitions, state, secrets, properties, chains and
+history in the instance's database, in the `workers` schema migrations.
+Worker and chain secret values are sealed with the master key, and
+`artifactweave keys rotate` re-seals them with the other sealed columns
+([rotating the master key](configuration-reference.md#rotating-the-master-key)).
+
+### Settings
+
+Every `workers.*` key is optional, and the defaults are JFrog's documented
+Workers defaults. Each key is also an `ARTIFACTWEAVE_WORKERS_*` environment
+variable. The
+[configuration reference](configuration-reference.md#application-configuration-keys)
+gives each key's full rules.
+
+| Key | Default | What it bounds |
+|---|---|---|
+| `workers.timeout` | `20s` | One execution, the calls it awaits included |
+| `workers.call_timeout` | `5s` | One contiguous run of JavaScript between awaits |
+| `workers.memory_limit` | `64MiB` | Heap one execution may grow by |
+| `workers.cpu_limit` | `1s` | CPU time of one execution |
+| `workers.max_call_depth` | `5` | Worker executions nested through `platformHttp` |
+| `workers.payload_limit` | `100KiB` | JSON an execution takes in and gives back |
+| `workers.source_limit` | `100000` | Characters of source a save accepts |
+| `workers.hosts` | `min(4, GOMAXPROCS)` | Helper processes, each running one execution |
+| `workers.queue_timeout` | `30s` | Wait for a free helper, or for the same worker's previous run |
+| `workers.host_recycle_after` | `1000` | Executions after which a helper is replaced |
+| `workers.http_allow_list` | empty | Hosts `clients.axios` may reach |
+| `workers.history_enabled` | off | Whether executions are recorded |
+| `workers.history_max_age` | `360h` | How long a recorded execution is kept |
+| `workers.history_max_entries` | `100` | Records each worker keeps |
+| `workers.history_max_entry_size` | `130KiB` | Largest record kept |
+
+```yaml
+workers:
+  hosts: 8
+  history_enabled: true
+  http_allow_list:
+    - api.example.com
+    - "*.hooks.example.com"
+    - https://ticketing.internal:8443
+```
+
+Settings are read at start. A value out of range refuses start, naming the
+key.
+
+### Outbound allow-list
+
+`clients.axios` reaches only the hosts on `workers.http_allow_list`. The
+list is empty by default, so outbound calls are refused until an operator
+adds hosts. In the environment, separate entries with commas:
+`ARTIFACTWEAVE_WORKERS_HTTP_ALLOW_LIST=api.example.com,*.hooks.example.com`.
+
+| Entry | Allows |
+|---|---|
+| `api.example.com` | That host on any port |
+| `api.example.com:8443` | That host on that port |
+| `*.example.com` | Every subdomain of `example.com`, but not `example.com` itself |
+| `https://ticketing.internal:8443` | Exactly that origin. Only this form may resolve to a private (RFC 1918) address |
+
+Loopback, link-local and cloud-metadata addresses, and this instance's own
+`base_url`, are refused even when listed. Each DNS answer is checked when the
+request is sent, so a listed name that later resolves to loopback is refused
+too. A worker calls this instance through `clients.platformHttp`, never
+through `axios`. A refusal rejects in the script with `host is not allowed`
+and sends nothing. JFrog's self-managed Workers allow any host except local
+ones, so the allow-list is stricter than 7.x
+([DV-006](../implementation/deviations.md)).
+
+### The helper pool
+
+Workers never run inside the server process. The server starts
+`workers.hosts` helpers, each the same `artifactweave` binary started as a
+hidden `worker-host` command. A helper runs one execution at a time in a
+fresh JavaScript runtime, has an empty environment and no network, and talks
+to the server over a pipe. An execution waits first in, first out for a free
+helper, for up to `workers.queue_timeout`.
+
+The server log shows what happens to a helper. Each line is at WARN unless
+marked otherwise:
+
+| Log line | What happened | What the execution sees |
+|---|---|---|
+| `worker-host helper ended during an execution` (`pid`, `exit_code`) | The helper exited or was killed mid-run: exit code 4 is the hard memory ceiling, anything else a crash or an outside kill | `WORKER_MEMORY_LIMIT` for exit code 4, otherwise `WORKER_KILLED`. A new helper starts at once |
+| `worker-host helper sent no result after a breach; killing it` | A limit interrupted the script, which did not stop within 100 ms (for example inside one large native call) | The limit's code. The helper is replaced |
+| `worker-host helper sent no result by the deadline; killing it` | The script ran past `workers.timeout` | `WORKER_EXECUTION_TIMEOUT`. The helper is replaced |
+| `idle worker-host helper exited` | A helper between executions exited | Nothing fails. It is replaced |
+| `worker-host helper failed to start` | A start failed, or sent no `ready` within 10 s | Queued executions keep waiting |
+| `worker-host helpers failed to start; queued executions fail with WORKER_KILLED` (ERROR) | Three starts in a row failed | Queued executions fail with `WORKER_KILLED`. The next execution tries a start again |
+
+Recycling after `workers.host_recycle_after` executions happens once the
+helper is idle, so no execution fails because of it, and nothing is logged.
+A helper's standard error is copied to the server log at DEBUG, up to 64 KiB.
+When the server stops, new executions fail with `WORKER_KILLED`, running ones
+get until the shutdown deadline, and then every helper is killed, so none
+outlives the server. A killed helper costs its one execution, never the
+server: the server's heap is unaffected and the next execution runs on a new
+helper.
+
+### Limits and error codes
+
+A failed execution carries one of these codes, in its execution-history
+record, in a test result and in the 400 that execute and rerun answer:
+
+| Code | Cause |
+|---|---|
+| `WORKER_SCRIPT_ERROR` | The script threw, returned an invalid `status`, or passed 1,000 JavaScript stack frames. The message is the script's |
+| `WORKER_EXECUTION_TIMEOUT` | Past `workers.timeout`, or one run of JavaScript past `workers.call_timeout` |
+| `WORKER_CPU_LIMIT` | Past `workers.cpu_limit` of CPU |
+| `WORKER_MEMORY_LIMIT` | Heap grew past `workers.memory_limit`. At twice the limit the helper exits at once |
+| `WORKER_FLOATING_PROMISE` | The script returned while a promise it started was still pending |
+| `WORKER_PAYLOAD_TOO_LARGE` | The input or the result was over `workers.payload_limit` |
+| `WORKER_QUEUE_TIMEOUT` | No helper became free, or the same worker's previous run did not end, within `workers.queue_timeout` |
+| `WORKER_KILLED` | The helper ended unexpectedly, helpers could not start, or the server was stopping |
+
+What a failure does to the operation depends on the trigger. A failed
+before-action never refuses its operation: the operation goes ahead and the
+failure is logged at WARN (`before-action worker failed; the operation
+proceeds`). A failed after-action or scheduled run is recorded and counted.
+Only `WORKER_QUEUE_TIMEOUT`, `WORKER_KILLED` while the server stops and a
+store failure are retried from the work queue. Execute and rerun answer 400
+with `<CODE>: <message>`.
+
+### Back-off and unblocking
+
+Ten failures of one worker within ten minutes block it for 2 s. Each further
+block doubles, up to 1,024 s (about 17 minutes), and a day after the last
+block the count starts again from 2 s. The server logs `worker blocked after
+repeated failures` at WARN with `backoff_level` and `blocked_until`. While a
+worker is blocked:
+
+- its before-actions let their operations go ahead, its after-actions and
+  scheduled occurrences are skipped, and none of them is recorded or counted;
+- `POST /worker/api/v1/execute/{key}` answers 400
+  `worker <key> is blocked until <time>`;
+- test runs still run, and never count towards a block.
+
+No operation lifts a block early. To recover a failing worker, test the fix
+with `jf worker test-run` (or `POST /worker/api/v1/test/{key}`), save it, and
+let the block run out: the fixed code runs from the next trigger after
+`blocked_until`. Disabling a worker stops it without waiting. A worker that
+must run again at once can be deleted and saved again, which starts it with
+no failures, but deleting also removes its state, secrets and history.
+
+### Execution history and retention
+
+The history is off by default, as in 7.x. With `workers.history_enabled: true`
+an instance records:
+
+- every failed execution;
+- every execution of a worker saved with `debug: true`;
+- test runs sent with `?debug=true` for a saved worker;
+- reruns sent with `?forceRecord=true`.
+
+`GET /worker/api/v1/execution_history` returns each record's `traceId`,
+`workerKey`, `workerType` (the action), `workerProjectKey`,
+`executedVersion`, `triggeredBy`, `testRun`, `startTimeMillis`,
+`endTimeMillis` and `executionStatus` (`STATUS_SUCCESS` or `STATUS_FAIL`), and
+for a failure `errorCode` and `errorMessage`. The record also keeps the
+payload, which a rerun replays, the result and the console logs; the API
+does not return them. Every secret value is replaced by `***` before the
+record is stored. A record over `workers.history_max_entry_size` is cut, its logs
+first, then its result, then its payload, and is marked truncated. Console
+output is also capped at 100 KiB per execution, with a final
+`log truncated` entry.
+
+Every minute the server deletes records older than
+`workers.history_max_age`, and keeps only each worker's
+`workers.history_max_entries` newest. Deleting a worker deletes its records.
+Turning the history off stops recording. It does not delete what is stored,
+but the history and rerun operations answer `[]` and 404 while it is off.
+Console lines of a `debug` worker are also written to the server log at
+DEBUG, whether or not the history is on.
+
+### Project workers
+
+A project administrator may manage the workers of their project. They name
+the project with `projectKey` (in the body when saving, as a query
+otherwise), and may use only the actions whose `supportProjects` is true in
+`GET /worker/api/v2/actions?projectKey=<project>`: every Artifactory action,
+`GENERIC_EVENT` and `SCHEDULED_EVENT`, but not the three token actions. A list with `projectKey` returns only
+that project's workers. A worker of another project answers 404, so a
+project administrator cannot find out about other projects' workers. A
+platform administrator may save a worker in any project, and without
+`projectKey` saves a platform-level worker.
+
+A project worker of a repository action runs for the repositories its
+`artifactFilterCriteria` select.
+
+A project's chains hold only that project's workers and workers with no
+project (see [Chains](#chains)). A shared worker
+(`shared: true`) of a project may be executed by any signed-in user, as a
+platform-level shared worker may.
+
+### `jf worker` and Terraform
+
+The JFrog CLI's worker commands work against artifactweave with jf 2.131.0.
+Configure the server with its platform URL, without `/artifactory`:
+
+```sh
+jf c add aw --url https://artifacts.example.com --access-token "$TOKEN" --interactive=false
+jf worker init BEFORE_DOWNLOAD my-gate      # reads v2/actions and scaffold/tsconfig
+jf worker deploy                            # create (v2 POST) or update (v2 PUT)
+jf worker list
+jf worker test-run                          # v2 test, before or after the first deploy
+jf worker execute my-http-worker '{"a":1}'  # GENERIC_EVENT only
+jf worker execution-history my-gate --with-test-runs
+jf worker add-secret token                  # then deploy again
+jf worker edit-schedule --cron "0 2 * * *"  # SCHEDULED_EVENT
+jf worker list-event
+jf worker undeploy
+```
+
+`jf worker deploy` reads `GET /worker/api/v1/options` and refuses a source
+over `edition.maxCodeChars`, which is `workers.source_limit`.
+`jf worker undeploy` sends no `projectKey`, so a project administrator deletes
+with `DELETE /worker/api/v1/workers/{key}?projectKey=<project>` instead.
+jf has no rerun command. Use `POST /worker/api/v1/rerun/{key}` with the
+history entry's `traceId` as `historyEntryId`.
+
+To manage workers as code, use the `jfrog/platform` Terraform provider's
+`platform_workers_service` resource (version 2.2.11 is the pinned and
+tested one). The [workers reference](../../deploy/artifactweave/terraform/workers/README.md)
+saves a repository-filtered `BEFORE_DOWNLOAD` worker with secrets, a
+`SCHEDULED_EVENT` worker and an `AFTER_BUILD_INFO_SAVE` worker, and plans
+clean after apply. Secrets are write-only: a read never returns a value, so
+the provider does not read them back and the plan stays empty.
+
+### Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| A worker never runs | `enabled` is true; its `filterCriteria` select the repository and path (include patterns are Ant patterns: `*.jar` matches only the root); it is not blocked (WARN `worker blocked after repeated failures`); for a before-action, a save on another instance reaches this one within 10 s |
+| An enabled `BEFORE_REPO_CREATE` worker never runs, and start logs `worker not run: its action requires a repository filter` | Save it again with a repository filter |
+| A worker's `axios` call rejects with `host is not allowed` | Add the host to `workers.http_allow_list`. Loopback, link-local, metadata addresses and this instance stay refused: call this instance with `platformHttp` |
+| `platformHttp` rejects with 403 | The call runs with the permissions of the worker's creator, which may have changed since the save |
+| `platformHttp` rejects with `the platform token is unavailable` | The worker's creator was deleted, disabled or API-restricted: save the worker as another administrator |
+| Executions fail with `WORKER_QUEUE_TIMEOUT` | Too few helpers for the load (`workers.hosts`), or one worker triggered faster than it runs: runs of one worker never overlap |
+| Executions fail with `WORKER_KILLED` | The WARN or ERROR lines of the helper pool, above |
+| A worker nested through `platformHttp` does not run, with WARN `worker call depth reached; worker not run` | The chain is deeper than `workers.max_call_depth`, or the worker is already on it |
+| The history is empty | `workers.history_enabled` is off, or the runs succeeded without `debug` |
+| A download or upload carries `X-JFrog-Worker-Warning` | A before-action returned `WARN`. The header holds its message |
 
 ## Authoring workers
 

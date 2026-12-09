@@ -46,7 +46,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P14 Platform federation and topology | Qualified on merged main | Every AFED, TOPO and QUA task is merged ([#1999](https://github.com/weaveplatform/artifactweave/issues/1999)): Access Federation of users, groups, permissions, tokens, projects and environments on the `access` stream with its seven target operations; pfed followers and federations; Grid JPDs, topology and monitoring; and topology-linked federated repositories. The [P14 qualification record](#p14-qualification-record) holds the final full workflow and literal `make gate` on `689f7bd1`; epic closure is the maintainer's |
 | P15 Release bundles v1 and Distribution | Implemented | [Qualification record](#p15-qualification-record) and backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
 | P16 Cold storage archive and retention | Qualified on merged main | [P16 qualification record](p16-qualification.md) · [Operator guide](../operations/cold-storage.md) |
-| P17 Workers | Not started | **M4** |
+| P17 Workers | Qualified on merged main | **M4**. [P17 qualification record](p17-qualification.md) · [Workers guide](../operations/workers.md) · backlog [#2239](https://github.com/weaveplatform/artifactweave/issues/2239). Epic closure and M4 signoff are the maintainer's |
 | P18 Hardening and release | Not started | Release-wide hardening and acceptance; published early releases do not complete this phase |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Brings artifactweave up to the latest Artifactory 7.x release: one comparison against a JFrog trial of that release for everything earlier phases could only infer (#216) |
 | P19a Observation-dependent compatibility | Not started | After P19: project-aware remotes #487, observed webhook delivery/test/troubleshooting and cleanup additions; separate implementation and qualification |
@@ -1873,6 +1873,11 @@ Qualification:
 - `jf worker` deploys, lists, test-runs, executes, reads history and undeploys.
 - Every catalogue action has a producer test or a named P27 owner, in the action matrix.
 - P17 is qualified on merged main. **M4.**
+
+The [qualification record](p17-qualification.md) maps every task, exit criterion,
+operation and action to its evidence, lists every P17 defect with its fix, and holds
+the hosted full workflow and the literal `make gate` on one merged-main commit. The
+[Workers guide](../operations/workers.md) covers operators and authors.
 
 ## P18: Hardening and release
 
