@@ -26,13 +26,13 @@ const accessFeds = "/access/api/v1/system/federation"
 // REST operations alone, across two instances paired for
 // access-federation: A validates and registers B by its Access URL, and
 // users, groups, permissions, tokens and projects made on A arrive on B; a
-// full broadcast answers 304 once B is current; a target paused by a
+// full broadcast answers 304 once B is current; force_override, given at
+// registration and never answered, makes the registration's broadcast
+// replace B's own entity of the same name; and a target paused by a
 // partition stays paused after the heal until a full broadcast asks it
-// (204, or 202 while it cannot be reached), and then has what it missed; and
-// force_override, given at registration and never answered, makes the
-// registration's broadcast replace B's own entity of the same name.
+// (204, or 202 while it cannot be reached), and then has what it missed.
 func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
-	c := peers.Start(t, peers.Options{Instances: 2, Driver: driver, PeerProbeInterval: probeInterval})
+	c := peers.Start(t, peers.Options{Instances: 2, Driver: driver, PeerProbeInterval: convergeProbeInterval})
 	w := &accessWorld{t: t, c: c, a: c.Instances[0], b: c.Instances[1]}
 	bURL := w.b.URL + "/access"
 	bID := w.b.Identity(t).InstanceID
@@ -97,15 +97,35 @@ func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
 		got := broadcast()
 		return got == http.StatusNotModified, http.StatusText(got)
 	})
-	// A broadcast answered 204 while waiting asked B for one more snapshot;
-	// once B has taken it, nothing but a full broadcast resumes a pause.
+
+	// force_override is set at registration: B registered again with it
+	// takes A's shared group in that registration's broadcast.
+	w.must(w.a, http.MethodDelete, accessFeds+"/b", "", http.StatusNoContent)
+	w.must(w.a, http.MethodGet, accessFeds+"/b", "", http.StatusNotFound)
+	again := w.must(w.a, http.MethodPost, accessFeds, `{"name":"b","url":"`+bURL+`","force_override":true}`, http.StatusCreated)
+	if strings.Contains(again, "force_override") || !strings.Contains(again, `"entities":["users","groups","permissions","tokens"]`) {
+		t.Errorf("registered again: %s", again)
+	}
+	eventually(t, w.b, "A's shared group by force_override", func() (bool, string) {
+		_, body := w.b.Do(t, http.MethodGet, "/access/api/v2/groups/shared", "")
+		return strings.Contains(body, "A's"), body
+	})
+	if got := w.must(w.a, http.MethodGet, accessFeds, "", http.StatusOK); strings.Contains(got, "force_override") ||
+		!strings.Contains(got, `"name":"b"`) {
+		t.Errorf("listed: %s", got)
+	}
+	// A broadcast answered 204 while waiting asked B for one more snapshot,
+	// and the registration another; once B has taken them, nothing but a
+	// full broadcast resumes a pause.
 	eventually(t, w.b, "B's snapshots of A's access stream taken", func() (bool, string) {
 		return !w.b.Queued(t, streamsync.FullSyncKind, w.aid+" "+model.AccessStream), "queued"
 	})
 
 	// B cut off beyond the stale window is paused and stays paused once the
 	// partition heals; a full broadcast then asks it (204, or 202 if B
-	// cannot be reached yet) and it gets what it missed.
+	// cannot be reached yet) and it gets what it missed. It comes last, as
+	// only this part runs with the narrow window.
+	narrowStaleWindow(t, c, 0, bID)
 	targets := w.a.AccessFederation(t)
 	paused := func() bool {
 		tg, err := targets.Get(t.Context(), "b")
@@ -131,21 +151,4 @@ func testAccessFederationAPI(t *testing.T, driver peers.Driver) {
 	}
 	w.await(w.b, "/access/api/v2/groups/late", http.StatusOK)
 	eventually(t, w.a, "target b resumed", func() (bool, string) { return !paused(), "paused" })
-
-	// force_override is set at registration: B registered again with it
-	// takes A's shared group in that registration's broadcast.
-	w.must(w.a, http.MethodDelete, accessFeds+"/b", "", http.StatusNoContent)
-	w.must(w.a, http.MethodGet, accessFeds+"/b", "", http.StatusNotFound)
-	again := w.must(w.a, http.MethodPost, accessFeds, `{"name":"b","url":"`+bURL+`","force_override":true}`, http.StatusCreated)
-	if strings.Contains(again, "force_override") || !strings.Contains(again, `"entities":["users","groups","permissions","tokens"]`) {
-		t.Errorf("registered again: %s", again)
-	}
-	eventually(t, w.b, "A's shared group by force_override", func() (bool, string) {
-		_, body := w.b.Do(t, http.MethodGet, "/access/api/v2/groups/shared", "")
-		return strings.Contains(body, "A's"), body
-	})
-	if got := w.must(w.a, http.MethodGet, accessFeds, "", http.StatusOK); strings.Contains(got, "force_override") ||
-		!strings.Contains(got, `"name":"b"`) {
-		t.Errorf("listed: %s", got)
-	}
 }
