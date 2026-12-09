@@ -396,7 +396,8 @@ go_install() {
     export NETRC="$dir/netrc" GOAUTH=netrc
     printf 'machine %s login admin password %s\n' "$tls_address" "$main_token" >"$NETRC"
     for suffix in "$@"; do
-      go mod download -json "example.com/acme/smoke-$suffix@v1.0.0" >"$dir/download.json"
+      # The driver removes this private module cache after a successful run.
+      go mod download -modcacherw -json "example.com/acme/smoke-$suffix@v1.0.0" >"$dir/download.json"
       installed=$(jq -er '.Dir' "$dir/download.json")
       compare_sha "$work/go-source-$suffix/payload.bin" "$installed/payload.bin"
     done
