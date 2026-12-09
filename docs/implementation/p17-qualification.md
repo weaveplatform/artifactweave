@@ -145,13 +145,13 @@ and history, `TestAccWorkersCodeSamples` and `TestAccWorkersChainsOverStores`.
 
 | Plan exit criterion | Scenario or job | Evidence on the qualifying commit |
 |---|---|---|
-| A `BEFORE_DOWNLOAD` worker blocks a download | `workers_hooks.feature`: "a BEFORE_DOWNLOAD worker blocks a download on <backend>" (QUA-02's named scenario for HOOK-01), SQLite and PostgreSQL | Native-clients job (pending) |
-| An `AFTER_CREATE` worker sets a property | `workers_hooks.feature`: "an AFTER_CREATE worker sets a property on <backend>" | Native-clients job (pending) |
-| A looping worker is terminated by its timeout | `workers_exit.feature`: "each sandbox limit fails one execution and the next runs on <backend>" (a loop awaiting `context.wait` fails with `WORKER_EXECUTION_TIMEOUT` within 25 s) | Native-clients job (pending) |
-| A worker allocating past 64 MiB fails with the memory-limit error, the server's heap is unaffected, and the next execution runs on a healthy helper | The same outline (memory past 64 MiB, and one 256 MiB native allocation, give `WORKER_MEMORY_LIMIT`; the server answers its ping; the next execution succeeds); `TestUnitPoolServerHeapUnaffected`, `TestUnitPoolKillsAfterBreach`, `TestUnitPoolReplacesExitedHelper` | Native-clients and unit jobs (pending) |
-| `platform_workers_service` applies, plans clean and destroys | QUA-01's Terraform scenario (`deploy/artifactweave/terraform/workers`, `jfrog/platform` 2.2.11): two revisions, each with an empty plan and read-back, then destroy and three 404s | Terraform job (pending) |
-| `jf worker` deploys, lists, test-runs, executes, reads history and undeploys | `workers.feature`: "jf worker deploys, lists and undeploys a worker", "jf worker counts state, tests, fails and reruns a worker", "jf worker add-secret stores a secret that never comes back", "jf worker edit-schedule runs a worker at the next minute"; `workers_execution.feature` | Native-clients job (pending) |
-| Every catalogue action has a producer test or a named P27 owner, in the action matrix | `internal/workers/action_producers.json`, kept true by `TestUnitEveryActionHasAProducer`; [Actions](#actions) below | Unit jobs (pending) |
+| A `BEFORE_DOWNLOAD` worker blocks a download | `workers_hooks.feature`: "a BEFORE_DOWNLOAD worker blocks a download on <backend>" (QUA-02's named scenario for HOOK-01), SQLite and PostgreSQL | [Native-clients job](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490502) |
+| An `AFTER_CREATE` worker sets a property | `workers_hooks.feature`: "an AFTER_CREATE worker sets a property on <backend>" | [Native-clients job](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490502) |
+| A looping worker is terminated by its timeout | `workers_exit.feature`: "each sandbox limit fails one execution and the next runs on <backend>" (a loop awaiting `context.wait` fails with `WORKER_EXECUTION_TIMEOUT` within 25 s) | [Native-clients job](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490502) |
+| A worker allocating past 64 MiB fails with the memory-limit error, the server's heap is unaffected, and the next execution runs on a healthy helper | The same outline (memory past 64 MiB, and one 256 MiB native allocation, give `WORKER_MEMORY_LIMIT`; the server answers its ping; the next execution succeeds); `TestUnitPoolServerHeapUnaffected`, `TestUnitPoolKillsAfterBreach`, `TestUnitPoolReplacesExitedHelper` | [Native-clients job](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490502) and unit jobs ([ubuntu](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490423), [windows](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490274), [macos](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490220)) |
+| `platform_workers_service` applies, plans clean and destroys | QUA-01's Terraform scenario (`deploy/artifactweave/terraform/workers`, `jfrog/platform` 2.2.11): two revisions, each with an empty plan and read-back, then destroy and three 404s | [Terraform job](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490385) |
+| `jf worker` deploys, lists, test-runs, executes, reads history and undeploys | `workers.feature`: "jf worker deploys, lists and undeploys a worker", "jf worker counts state, tests, fails and reruns a worker", "jf worker add-secret stores a secret that never comes back", "jf worker edit-schedule runs a worker at the next minute"; `workers_execution.feature` | [Native-clients job](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490502) |
+| Every catalogue action has a producer test or a named P27 owner, in the action matrix | `internal/workers/action_producers.json`, kept true by `TestUnitEveryActionHasAProducer`; [Actions](#actions) below | Unit jobs ([ubuntu](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490423), [windows](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490274), [macos](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148225490220)) |
 | P17 is qualified on merged main. **M4** | This record | [Merged-main gate](#merged-main-gate) |
 
 No scenario of these is skipped: each runs in the Linux native-clients job on both databases.
@@ -249,9 +249,21 @@ Epic closure is the maintainer's, after reviewing this record.
 
 ## Merged-main gate
 
-The hosted full workflow on the qualifying commit is pending: it runs once the fix for #2328 has merged.
+The qualifying commit is main
+[`286ced7a4`](https://github.com/weaveplatform/artifactweave/commit/286ced7a49d44bdab029d05c2f8b4f8dd4a205ba)
+(after #2334).
 
-The literal local `make gate` on the same commit is pending.
+The hosted full workflow passed on it with no inputs: [run 48281292907](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907), attempt 1,
+[Quality gate](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148263037659), [Coverage](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907/job/148262107379) at 95.1% (137,809 of
+144,952 statements) with every scoped package at or above 90%. No job was rerun. Its
+setup-go installed Go 1.27.4, because the action's manifest had not yet picked up 1.27.5;
+the image the workflow builds uses 1.27.5.
+
+The literal local `make gate` passed on the same commit on 2026-12-09 with Go 1.27.5 (the
+latest patch), `GOWORK=off` and a private build cache, 30 GiB free at the start, in 2,042 s:
+95.0% (137,683 of 144,909 statements) with every scoped package at or above 90%. The
+hosted and local statement counts differ because the hosted figure merges the unit runs
+of three operating systems.
 
 ### Earlier attempts
 
@@ -268,6 +280,15 @@ the Dockerfile still built with `golang:1.27.4-bookworm`. Every other package pa
 The guard did its job. The user decided on 2026-12-09 to move the image to Go 1.27.5
 ([#2334](https://github.com/weaveplatform/artifactweave/pull/2334)) and re-qualify on the
 resulting main head rather than run the local gate on the older patch.
+
+On the qualifying commit, two earlier local runs failed on package timeouts and are not
+qualification. The first ran for 3,421 s and stopped in `make accept-go`: two packages
+(`test/server/artifacts/maven`, `test/server/retention`) reached the 15-minute package
+timeout with tests still progressing, and one federation test's child process exited. The
+second ran for 1,214 s and stopped in `make test` on the same timeout in two packages.
+Both ran while other work loaded the machine (load average above 30). The passing run
+started with no other work of this project running. No test, timeout or retry was changed
+between the runs.
 
 ## Inferred answers
 
