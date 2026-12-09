@@ -2697,7 +2697,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/getopenmetricsforartifactory.md
   /api/v1/metrics/application:
     get:
-      description: Exposes the same metrics as `/api/v1/metrics`, in the OpenMetrics text format.
+      description: 'Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.'
       operationId: getArtifactoryApplicationMetrics
       responses:
         '200':
