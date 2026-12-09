@@ -1006,7 +1006,7 @@ paths:
       x-pagination-next: none
   /api/v1/metrics:
     get:
-      description: 'Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).'
+      description: 'Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).'
       operationId: getOpenMetricsForDistribution
       responses:
         '200':
@@ -1026,7 +1026,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Reading metrics needs an administrator.
+          description: Reading metrics needs the system metrics read permission.
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':

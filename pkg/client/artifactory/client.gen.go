@@ -6734,7 +6734,7 @@ type SupportBundleParameters struct {
 		// Count Optional within this object. Number of dumps to take.
 		Count *int `json:"count,omitempty"`
 
-		// Interval Optional within this object. Seconds between dumps.
+		// Interval Optional within this object. Milliseconds between dumps.
 		Interval *int `json:"interval,omitempty"`
 	} `json:"thread_dump,omitempty"`
 }
@@ -13404,7 +13404,7 @@ type ClientInterface interface {
 
 	// GetArtifactoryApplicationMetrics Application metrics
 	//
-	// Exposes the same metrics as `/api/v1/metrics`, in the OpenMetrics text format.
+	// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
 	//
 	// Corresponds with GET /api/v1/metrics/application (the `GetArtifactoryApplicationMetrics` operationId).
 	GetArtifactoryApplicationMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21517,7 +21517,7 @@ func (c *Client) GetOpenMetricsForArtifactory(ctx context.Context, reqEditors ..
 
 // GetArtifactoryApplicationMetrics Application metrics
 //
-// Exposes the same metrics as `/api/v1/metrics`, in the OpenMetrics text format.
+// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
 //
 // Corresponds with GET /api/v1/metrics/application (the `GetArtifactoryApplicationMetrics` operationId).
 func (c *Client) GetArtifactoryApplicationMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -44302,7 +44302,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetArtifactoryApplicationMetricsWithResponse Application metrics
 	//
-	// Exposes the same metrics as `/api/v1/metrics`, in the OpenMetrics text format.
+	// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -88352,7 +88352,7 @@ func (c *ClientWithResponses) GetOpenMetricsForArtifactoryWithResponse(ctx conte
 
 // GetArtifactoryApplicationMetricsWithResponse Application metrics
 //
-// Exposes the same metrics as `/api/v1/metrics`, in the OpenMetrics text format.
+// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
 //
 // Returns a wrapper object for the known response body format(s).
 //
