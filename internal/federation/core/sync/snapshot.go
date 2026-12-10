@@ -132,7 +132,10 @@ func (e *Engine) take(ctx context.Context, self, receiver, stream string, sp Sna
 				refusal = &DivergedError{At: at, Message: divergenceMessage(senderDivergence, k, stream, receiver, at)}
 				return nil
 			}
-			if v == foreign && at.StreamID != h.PreviousStreamID {
+			// A confirmed notice can still have a copy in flight. Retire its
+			// identity even when the receiver has a matching checkpoint.
+			retireNotice := c.NoticeStreamID == h.StreamID
+			if retireNotice || v == foreign && at.StreamID != h.PreviousStreamID {
 				h, err = e.Store.Outbox().RenewStream(ctx, self, stream)
 				if err != nil {
 					return fmt.Errorf("renew %s: %w", stream, err)

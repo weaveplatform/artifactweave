@@ -420,6 +420,9 @@ The first snapshot request identifies the receiver's position. A foreign positio
 requires a fresh operator request for this peer. The sender records divergence
 and refuses an unauthorized snapshot before serving any items. With authorization
 it renews the stream id, unless the reported id already names its predecessor.
+An authorized reset also renews the stream id when the snapshot would reuse the
+identity recorded in the peer's previous divergence notice. This retires a
+notice that is still in flight after the peer has acknowledged its delivery.
 All pages carry the same checkpoint. Adoption sets the receiver's marker to that
 checkpoint even when its sequence moves backwards. The receiver returns the
 one-time receipt on its catch-up pull. In one transaction the sender verifies the

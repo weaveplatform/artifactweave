@@ -702,6 +702,34 @@ func TestUnitResetLeavesHealthyPeerOnStream(t *testing.T) {
 	}
 }
 
+func TestUnitAuthorizedResetRetiresPriorNoticeIdentity(t *testing.T) {
+	_, a, b := pushed(t)
+	ctx := t.Context()
+	a.put("base", "shared checkpoint")
+	a.run(streamsync.SendKind)
+	checkpoint := must(b.store.Outbox().Applied(ctx, a.id, stream)).Position()
+	since := *a.clock
+	store := a.store.Outbox()
+	if !must(store.MarkCursorDiverged(ctx, b.id, stream, since, "recorded divergence", checkpoint)) {
+		t.Fatal("expected the first divergence record")
+	}
+	if err := store.ConfirmDivergenceNotice(ctx, b.id, stream, since); err != nil {
+		t.Fatal(err)
+	}
+	authorizeReset(t, a, b)
+	if run := resyncPeer(t, a, b, false); run.Status != retentionapi.RunCompleted {
+		t.Fatalf("full sync: %+v", run)
+	}
+	assertReset(t, a, b)
+	head := must(store.Head(ctx, a.id, stream))
+	if head.StreamID == checkpoint.StreamID || head.PreviousStreamID != checkpoint.StreamID {
+		t.Fatal("authorized snapshot reused the previous divergence notice's stream identity")
+	}
+	if head.LastSeq != checkpoint.Seq || head.LastID != checkpoint.ID {
+		t.Fatal("retiring an identity changed the matching snapshot checkpoint")
+	}
+}
+
 func TestUnitResetAdoptsLaggingDivergedPeer(t *testing.T) {
 	w, a, b := pushed(t)
 	c := w.add(t)
