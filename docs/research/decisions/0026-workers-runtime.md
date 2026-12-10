@@ -6,7 +6,7 @@ Status: Proposed
 
 Implementation status (2026-12-09): **implemented in P17** and qualified on merged main
 ([P17 qualification record](../../implementation/p17-qualification.md)). The status stays
-Proposed until P18 reviews this decision with its threat model (definition of done, phase
+Proposed until P18 reviews this decision with its [threat model](../../security/threat-model.md#workers-sandbox) (definition of done, phase
 rule 4). Operators and authors use the [Workers guide](../../operations/workers.md). The
 tasks amended the decision below in place as they settled each fact, in this order.
 On 2026-12-06 RT-01 implemented the compiler that Compilation describes
