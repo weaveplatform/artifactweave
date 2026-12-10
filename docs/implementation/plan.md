@@ -1736,9 +1736,9 @@ P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
 | [P15 qualification #2079](https://github.com/weaveplatform/artifactweave/issues/2079) | The criteria table, 16-operation ledger, full coverage gate, task table and #216 capture entries form the qualification evidence. |
 
 P19 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)) owns live 7.x confirmation of the bundle-delete archive flag (DV-213) and the three bundle view paths noted by the 7.146.7 release notes. P19a owns the observed bundle-delete effect ([#2146](https://github.com/weaveplatform/artifactweave/issues/2146)) and receiver-observed webhook delivery. P24 owns
-Distribution v2 and Lifecycle. P26 owns the scan trigger. P18 and P38 own
-support bundles and metrics. P37 owns vendor Edge interoperability, and P40
-owns estate and bridge integration.
+Distribution v2 and Lifecycle. P26 owns the scan trigger. P18 owns Distribution
+metrics and P38 owns the support bundles. P37 owns vendor Edge interoperability,
+and P40 owns estate and bridge integration.
 
 The QUA-01 PR head `9fa28d0d5` passed all seven subtests on SQLite and
 PostgreSQL in [peers job 144863621521](https://github.com/weaveplatform/artifactweave/actions/runs/47279679775/job/144863621521).
@@ -2385,13 +2385,18 @@ the relevant P23 to P33 producer contracts and permission models are implemented
 **Tasks**
 1. Implement AWS IAM mapping, Vault/secret integrations, external log shipping/cloud-log
    collection, standalone signed-URL/key APIs and certificate/encryption-key administration.
-2. Complete support bundles, system info/tasks, live logs/configuration, debug loggers,
-   locks, application/OpenMetrics APIs and persistent-work administration, including safe
+2. Build support bundles (the five Artifactory and six Distribution operations, none of
+   which P18 built), and complete system info/tasks, live logs/configuration, debug
+   loggers, locks, the application metrics API (`/artifactory/api/v1/metrics/application`)
+   and persistent-work administration, including safe
    retry/unpark/cancel semantics and audit history.
 3. Prove actual integration effects, rotation, permission boundaries, redaction, outage
    behavior and operational diagnostics through REST/CLI/Terraform acceptance.
 4. Resolve the Azure hierarchical-namespace rename fast path and external KMS key references
    with bounded implementation/measurement work and provider-specific recovery tests.
+
+Support bundles and application metrics have no 7.x capture yet; #216 lists what to
+observe before they are built.
 
 **Exit criteria**
 - A configured integration performs the requested action against a controlled real service;

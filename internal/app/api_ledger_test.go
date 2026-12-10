@@ -266,8 +266,7 @@ func apiReviewP15Stubs(t *testing.T, ops []apiReviewOperation) {
 			}
 			continue
 		}
-		if op.State != "stub: 501" || !strings.Contains(op.Contract, phase) ||
-			(phase == "P18" && !strings.Contains(op.Contract, "P38")) {
+		if op.State != "stub: 501" || !strings.Contains(op.Contract, phase) {
 			t.Errorf("P15 retained operation %s has state %q and contract %q, want a 501 with its receiving phase",
 				op.Route, op.State, op.Contract)
 		}

@@ -1,6 +1,8 @@
 # 0045: An LZMA2 decoder whose dictionary grows as it fills
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **growing dictionary delivered** ([#1413](https://github.com/weaveplatform/artifactweave/issues/1413), [xz v0.5.18 update #1992](https://github.com/weaveplatform/artifactweave/issues/1992)). The decoder charges the dictionary budget before each allocation and retains that hook on the updated upstream base.
 
 Tracked by [#1413](https://github.com/weaveplatform/artifactweave/issues/1413).
 
@@ -33,7 +35,7 @@ whatever the dictionary's size, and a match within it reads the same bytes.
 ## Decision
 
 - **The decoder is a copy.** `internal/platform/xzfile/lzma2` holds the decoder side of
-  `github.com/ulikunitz/xz/lzma` v0.5.17, under that module's BSD licence, which
+  `github.com/ulikunitz/xz/lzma` v0.5.18, under that module's BSD licence, which
   `LICENSE` in the package holds; each copied file keeps its copyright notice and names
   the upstream file. The package's `doc.go` notes the upstream version and lists every
   change. The encoder, the classic `.lzma` reader and writer and `Writer2` are not copied.
@@ -95,8 +97,8 @@ the larger of the two; in return a decode holds only what its content fills.
 
 - The copy does not follow upstream. When Dependabot moves `github.com/ulikunitz/xz` to a
   release that changes `lzma/`'s decoder files, the change is ported by hand and the
-  version noted in `lzma2/doc.go` is updated. A newer module does not change the decoder
-  until then.
+  version noted in `internal/platform/xzfile/lzma2/doc.go` is updated. A newer module
+  does not change the decoder until then.
 - The doubling copies fewer bytes, over a block's whole growth, than the dictionary
   reaches. `BenchmarkReader2` in the package measures the cost against upstream's decoder
   for 64 MiB of content with a 64 MiB dictionary: when this decision was made the two took
@@ -123,8 +125,9 @@ the larger of the two; in return a decode holds only what its content fills.
   whose matches reach back its whole dictionary decodes as ulikunitz/xz's reader decodes it,
   with one that reaches further refused in its words. The existing reader and budget tests
   answer as before.
-- Each format's xz tests (`ecosystem/nix`, `ecosystem/debian`, `ecosystem/cran`,
-  `ecosystem/p2`, `ecosystem/terraform/http`) and the server suites under
+- Each format's xz tests (`internal/artifacts/ecosystem/nix`, `internal/artifacts/ecosystem/debian`,
+  `internal/artifacts/ecosystem/cran`, `internal/artifacts/ecosystem/p2`,
+  `internal/artifacts/ecosystem/terraform/http`) and the server suites under
   `test/server/artifacts` give the same answers.
 
 ## Moved to v0.5.18
