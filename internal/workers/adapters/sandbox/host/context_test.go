@@ -1,21 +1,49 @@
 package host
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"maps"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/dop251/goja"
+
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
 )
+
+func TestUnitHostContextCallAtBreach(t *testing.T) {
+	t.Parallel()
+	var pipe bytes.Buffer
+	x := newExecution(newHelper(&pipe, options{}), &sandbox.Run{ExecutionID: "current"})
+	if err := x.newRuntime(); err != nil {
+		t.Fatal(err)
+	}
+	// Place a limit interruption exactly between preparing the arguments
+	// and writing the Call, as a timer interrupting a native call can do.
+	stringify := x.stringify
+	x.stringify = func(this goja.Value, args ...goja.Value) (goja.Value, error) {
+		v, err := stringify(this, args...)
+		x.breach(sandbox.BreachTime)
+		return v, err
+	}
+	if _, err := x.sendCall("echo", "echo", nil); !errors.Is(err, errStopped) {
+		t.Fatalf("sendCall at breach = %v, want execution stopped", err)
+	}
+	m, err := sandbox.ReadFrame(&pipe)
+	if b, ok := m.(*sandbox.Breach); err != nil || !ok || b.Kind != sandbox.BreachTime || pipe.Len() != 0 {
+		t.Fatalf("frames = %+v, %v with %d bytes left, want only the time breach", m, err, pipe.Len())
+	}
+}
 
 // fakeServices answers the context members' Calls as the server would,
 // recording each call.

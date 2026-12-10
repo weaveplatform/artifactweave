@@ -109,9 +109,9 @@ func newFixture(t *testing.T, history bool) *fixture {
 		Store: store, Compiler: fakeCompiler{}, Engine: engine, HistoryEnabled: history,
 	})}
 	for _, w := range []model.Worker{
-		{Key: "hook", Action: "GENERIC_EVENT", Enabled: true},
-		{Key: "shared", Action: "GENERIC_EVENT", Enabled: true, Shared: true},
-		{Key: "p1-hook", Action: "GENERIC_EVENT", Enabled: true, ProjectKey: "p1"},
+		{Key: "hook", CreatedBy: "admin", Action: "GENERIC_EVENT", Enabled: true},
+		{Key: "shared", CreatedBy: "admin", Action: "GENERIC_EVENT", Enabled: true, Shared: true},
+		{Key: "p1-hook", CreatedBy: "pa", Action: "GENERIC_EVENT", Enabled: true, ProjectKey: "p1"},
 		{Key: "gate", Action: "BEFORE_DOWNLOAD", Enabled: true},
 		{
 			Key: "blocked", Action: "GENERIC_EVENT", Enabled: true,
@@ -306,6 +306,36 @@ func TestUnitRerun(t *testing.T) {
 
 func str(s string) *string { return &s }
 
+// TestUnitWorkerKeyedTestAuthority checks admission before the engine
+// receives any request-supplied code or saved worker context.
+func TestUnitWorkerKeyedTestAuthority(t *testing.T) {
+	f := newFixture(t, true)
+	in := runs.TestRequest{
+		Key: "p1-hook", Project: "p1", Action: "GENERIC_EVENT",
+		Code: "export default async () => 1", Data: json.RawMessage(`{}`),
+	}
+	owner := p1Admin(t.Context())
+	if _, err := f.svc.Test(owner, in); err != nil {
+		t.Fatalf("creator keyed test: %v", err)
+	}
+	r := f.engine.last(t)
+	if r.w.CreatedBy != "pa" || r.opts.TriggeredBy != "pa" || r.opts.Code != in.Code || !r.opts.TestRun {
+		t.Fatalf("creator keyed test: %+v", r)
+	}
+	narrow := kernel.Principal{
+		Name: "pa", TokenID: "project-role",
+		Scope: kernel.Scope{Entries: []kernel.ScopeEntry{{Kind: kernel.ScopeRoles, Project: "p1", Names: []string{"Project Admin"}}}},
+	}
+	d, _ := accessapi.DeciderFrom(owner)
+	for _, denied := range []context.Context{admin(t.Context()), accessapi.WithCaller(t.Context(), narrow, d)} {
+		_, err := f.svc.Test(denied, in)
+		want(t, err, http.StatusForbidden, "")
+	}
+	if len(f.engine.runs) != 1 {
+		t.Fatalf("engine received %d tests, want only the creator's", len(f.engine.runs))
+	}
+}
+
 // TestUnitTestRuns: the unsaved test is a platform administrator's; a
 // keyed test runs as the saved worker, with the staged secrets and
 // properties and the request's code, recorded only with debug; a key no
@@ -348,7 +378,7 @@ func TestUnitTestRuns(t *testing.T) {
 	}
 	// Without debug it is not recorded.
 	keyed.Debug = false
-	if _, err = f.svc.Test(admin(t.Context()), keyed); err != nil || f.engine.last(t).opts.ForceRecord {
+	if _, err = f.svc.Test(p1Admin(t.Context()), keyed); err != nil || f.engine.last(t).opts.ForceRecord {
 		t.Fatalf("keyed without debug: %+v %v", f.engine.last(t), err)
 	}
 	// A key never deployed runs as unsaved code, debug or not.
@@ -456,7 +486,7 @@ func TestUnitTestChainKey(t *testing.T) {
 	ws := f.store.Workers()
 	ctx := t.Context()
 	for _, w := range []model.Worker{
-		{Key: "member", Action: "GENERIC_EVENT", Enabled: true, ProjectKey: "p1"},
+		{Key: "member", CreatedBy: "admin", Action: "GENERIC_EVENT", Enabled: true, ProjectKey: "p1"},
 		{Key: "p2-hook", Action: "GENERIC_EVENT", Enabled: true, ProjectKey: "p2"},
 	} {
 		if err := ws.Create(ctx, w); err != nil {
@@ -482,7 +512,11 @@ func TestUnitTestChainKey(t *testing.T) {
 	test := func(key, project string, chain *string) (string, error) {
 		t.Helper()
 		before := len(f.engine.runs)
-		_, err := f.svc.Test(admin(ctx), runs.TestRequest{
+		as := admin(ctx)
+		if key == "p1-hook" {
+			as = p1Admin(ctx)
+		}
+		_, err := f.svc.Test(as, runs.TestRequest{
 			Key: key, Project: project, Action: "GENERIC_EVENT", Code: "export default 1", Data: json.RawMessage(`{}`),
 			Chain: chain,
 		})
@@ -609,5 +643,53 @@ func TestUnitHistory(t *testing.T) {
 	}
 	if list, err := off.svc.History(ctx, runs.HistoryQuery{}); err != nil || list == nil || len(list) != 0 {
 		t.Fatalf("history off: %v %v", list, err)
+	}
+}
+
+func TestUnitWorkerHistoryRetentionContract(t *testing.T) {
+	f := newFixture(t, true)
+	ctx := p1Admin(t.Context())
+	ws := f.store.Workers()
+	const payload = `{ "fixture": "invented-input-value", "sequence": 9007199254740993 }`
+	record := model.WorkerExecution{
+		ID: "first", TraceID: "first", WorkerKey: "p1-hook", ProjectKey: "p1",
+		Payload: []byte(payload), Result: []byte(`"answer"`), Logs: []byte(`[]`),
+		ErrorCode: model.CodeScriptError, Error: "***", Started: time.Now(), ExecutedVersion: "1", TestRun: true, Truncated: true,
+	}
+	if err := ws.AddExecution(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := f.svc.History(ctx, runs.HistoryQuery{Project: "p1", IncludeTests: true})
+	if err != nil || len(listed) != 1 || listed[0].TraceID != record.TraceID {
+		t.Fatalf("project history: %d entries, %v", len(listed), err)
+	}
+	item := listed[0]
+	if item.Payload != nil || item.Result != nil || item.Logs != nil || item.Error != "***" || item.ErrorCode != model.CodeScriptError {
+		t.Fatal("history listing must carry only execution metadata and the redacted diagnostic")
+	}
+	w, err := ws.Get(ctx, record.WorkerKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.SourceCode = "export default () => 2"
+	w.Version = &model.WorkerVersion{Number: "2"}
+	if err := ws.Update(ctx, w); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Rerun(ctx, w.Key, "p1", listed[0].TraceID, false); err != nil {
+		t.Fatal(err)
+	}
+	r := f.engine.last(t)
+	if r.payload != payload || r.w.SourceCode != w.SourceCode || r.opts.TestRun || r.opts.TriggeredBy != "pa" {
+		t.Fatal("rerun must use the retained bytes and current source as a real run")
+	}
+	record.ID, record.TraceID, record.Payload = "cut", "cut", nil
+	if err := ws.AddExecution(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Rerun(ctx, w.Key, "p1", record.TraceID, false)
+	want(t, err, 400, "execution cut has no recorded input")
+	if len(f.engine.runs) != 1 {
+		t.Fatal("a record without input reached the engine")
 	}
 }

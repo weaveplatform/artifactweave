@@ -281,7 +281,7 @@ deploy/
     README.md                         # managing artifactweave with the JFrog Terraform providers
     terraform/<scenario>/             # repositories, identity, oidc, cdn-repositories, ...
 test/
-  terraform/run.sh                    # driver: applies a deploy/artifactweave scenario to a -cover server
+  terraform/run.sh                    # driver: applies a deploy/artifactweave scenario to a -cover server or to a container of a given image
   smoke/run.sh                        # runs the release smoke list against the container image
   platform/                           # real-cloud scenario suite (_test.go only), run by platform-scenarios.yml
 ```

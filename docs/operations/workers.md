@@ -79,6 +79,14 @@ before anything is read.
 A create may also send `projectKey` as a query. It must then equal the
 body's, or the save is refused with 400.
 
+The server records the creator when it saves a new worker. On update, only
+that creator can change the executable source, and their credential must
+carry their full execution permissions. A project-bound or named-role-only
+token can manage metadata if its project role allows it. Another authorized
+administrator can also update metadata and may resend the same source, even
+in a different wire encoding. A source change without authoring authority
+returns 403.
+
 The list returns one scope at a time. Without `projectKey` it returns the
 workers that belong to no project, and with it, that project's workers.
 `action` keeps only the workers bound to one action. An alias and the name
@@ -222,7 +230,7 @@ A failure is answered in the Access error envelope.
 | `POST /worker/api/v1/execute/{key}` | A platform administrator; a project administrator naming the worker's project with `projectKey`; any signed-in user for a worker saved with `shared: true` | `{"data": <the script's value>, "executionStatus": "STATUS_SUCCESS"}` |
 | `POST /worker/api/v1/rerun/{key}` | As execute | As execute |
 | `POST /worker/api/v1/test` | A platform administrator | The result keyed by the action |
-| `POST /worker/api/v1/test/{key}` and `POST /worker/api/v2/test/{key}` | A platform administrator; a project administrator naming the project with `projectKey` | The result keyed by the action |
+| `POST /worker/api/v1/test/{key}` and `POST /worker/api/v2/test/{key}` | For a saved worker, its creator with full execution permissions and platform or named-project administrator access. For a new key, a platform administrator or an administrator of the named project | The result keyed by the action |
 | `GET /worker/api/v1/execution_history` | A platform administrator; a project administrator naming the project with `projectKey` | A bare array of entries, newest first |
 
 **Execute** runs a `GENERIC_EVENT` worker with the request body as its
@@ -247,6 +255,9 @@ they were, and staged secrets (`stagedSecrets`, with `markedForRemoval` to
 hide a saved one) and properties replace the saved ones for that run only.
 The answer is keyed by the action in lower camel case, for example
 `{"genericEvent": {"data": {...}, "executionStatus": "STATUS_SUCCESS"}}`.
+A saved-worker test always supplies executable code and requires the same
+creator authority as a source change. Shared execute and rerun calls take
+caller input and run the saved program with its creator’s current permissions.
 A script error answers 200 with `STATUS_FAIL`, `errorCode` and
 `errorMessage` inside it; code that does not compile, an import, and a
 limit answer 400. With `?debug=true` the result also holds `logs`
@@ -289,8 +300,9 @@ sections that follow, from [Download hooks](#download-hooks) to
 - **History.** The execution history is off by default, as in 7.x. Set
   `workers.history_enabled: true` (or `ARTIFACTWEAVE_WORKERS_HISTORY_ENABLED=true`) to
   record every failed execution and every execution of a worker saved with `debug`.
-  Records keep the payload, result and console logs with every secret value replaced by
-  `***`, are cut to `workers.history_max_entry_size`, and are pruned after
+  Records keep the input for rerun. The engine masks secret values in recorded results,
+  errors and debug console lines. Entries are cut to `workers.history_max_entry_size`
+  and pruned after
   `workers.history_max_age`, each worker keeping its `workers.history_max_entries`
   newest. Console lines of a `debug` worker are also written to the server log at DEBUG.
 
@@ -708,7 +720,7 @@ gives each key's full rules.
 | `workers.history_enabled` | off | Whether executions are recorded |
 | `workers.history_max_age` | `360h` | How long a recorded execution is kept |
 | `workers.history_max_entries` | `100` | Records each worker keeps |
-| `workers.history_max_entry_size` | `130KiB` | Largest record kept |
+| `workers.history_max_entry_size` | `130KiB` | Combined input, result, console and error bytes per record |
 
 ```yaml
 workers:
@@ -841,11 +853,26 @@ an instance records:
 `workerKey`, `workerType` (the action), `workerProjectKey`,
 `executedVersion`, `triggeredBy`, `testRun`, `startTimeMillis`,
 `endTimeMillis` and `executionStatus` (`STATUS_SUCCESS` or `STATUS_FAIL`), and
-for a failure `errorCode` and `errorMessage`. The record also keeps the
-payload, which a rerun replays, the result and the console logs; the API
-does not return them. Every secret value is replaced by `***` before the
-record is stored. A record over `workers.history_max_entry_size` is cut, its logs
-first, then its result, then its payload, and is marked truncated. Console
+for a failure `errorCode` and the redacted `errorMessage`. The listing reads only
+metadata and the failure diagnostic. An authorized rerun passes the exact retained
+input bytes, including any sensitive event data, to the worker's current code.
+If truncation dropped the input, rerun returns 400.
+
+With a storage keyring, SQL seals each new retained input for its execution ID.
+Without a keyring, the input is stored in plaintext and relies on operator-managed
+protection for the database and its backups. Older rows age out under normal
+retention. Stored results and error messages, returned test console lines
+and DEBUG console lines replace saved, staged and Chain secret values and the
+execution's issued platform token with `***`. If a value changes during a run, the
+value the worker received stays protected. An unreadable secret source causes the
+engine to omit those output fields.
+
+`workers.history_max_entry_size` limits the combined bytes of the input, encoded
+result, encoded console lines and error message before sealing. The storage envelope
+and execution metadata are outside that limit. A record over budget is marked truncated. The
+engine drops the newest console lines first, shortens the result to a valid JSON
+string, then drops the whole input. If the error alone exceeds the limit, the
+engine keeps the prefix that fits on a UTF-8 boundary. Console
 output is also capped at 100 KiB per execution, with a final
 `log truncated` entry.
 
@@ -924,7 +951,7 @@ the provider does not read them back and the plan stays empty.
 | An enabled `BEFORE_REPO_CREATE` worker never runs, and start logs `worker not run: its action requires a repository filter` | Save it again with a repository filter |
 | A worker's `axios` call rejects with `host is not allowed` | Add the host to `workers.http_allow_list`. Loopback, link-local, metadata addresses and this instance stay refused: call this instance with `platformHttp` |
 | `platformHttp` rejects with 403 | The call runs with the permissions of the worker's creator, which may have changed since the save |
-| `platformHttp` rejects with `the platform token is unavailable` | The worker's creator was deleted, disabled or API-restricted: save the worker as another administrator |
+| `platformHttp` rejects with `the platform token is unavailable` | The worker's creator was deleted, disabled or API-restricted: create a replacement worker under the administrator who will maintain its code |
 | Executions fail with `WORKER_QUEUE_TIMEOUT` | Too few helpers for the load (`workers.hosts`), or one worker triggered faster than it runs: runs of one worker never overlap |
 | Executions fail with `WORKER_KILLED` | The WARN or ERROR lines of the helper pool, above |
 | A worker nested through `platformHttp` does not run, with WARN `worker call depth reached; worker not run` | The chain is deeper than `workers.max_call_depth`, or the worker is already on it |
