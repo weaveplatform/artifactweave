@@ -33,7 +33,9 @@
 // # Status
 //
 // Implemented P0 to P9c: P0 built the harness and every later phase added its
-// features. P18 adds filesystem recovery drills on SQLite and PostgreSQL (issue 2357).
+// features. The combined Terraform fixture waits for its setup discovery access
+// record before auditing native init traffic.
+// P18 adds filesystem recovery drills on SQLite and PostgreSQL (issue 2357).
 //
 // # Testing
 //
