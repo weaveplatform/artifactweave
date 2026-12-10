@@ -246,10 +246,15 @@ then). History is off by default, as `worker.execution.history.enabled` is in 7.
 A record holds the trace ID (32 hex digits, also the rerun key **[I]**), worker, action,
 trigger, who triggered it, test flag, executed version, project, start and end, status
 (`STATUS_SUCCESS` or `STATUS_FAIL`, the documented execute enum **[D]**), error code and message, payload, result
-and console logs. Every secret value the worker can read, saved or staged, is replaced
-by `***` in the logs, result and error before they are stored or logged **[I]**. A record
-over `workers.history_max_entry_size` (130 KiB) is cut, logs first, then the result to a
-prefix of its text, then the payload, and marked truncated. Records older than
+and console logs. History results and error messages, debug console logs and test console
+lines mask saved, staged and Chain secret values and the issued platform token with
+`***` **[I]**. Values resolved during execution stay protected if a secret changes.
+If the engine cannot read the configured secrets, it omits those output fields.
+The combined byte length of the input, encoded result, encoded console lines and error
+message is bounded by `workers.history_max_entry_size` (130 KiB). Over-budget records
+are marked truncated. The newest console lines go first, then the result is shortened
+to a JSON string prefix and then the input is dropped. An error too large on its own
+is cut at a UTF-8 boundary. Identifying metadata is outside that budget. Records older than
 `workers.history_max_age` (15 days) are pruned every minute in batches, and each worker
 keeps its `workers.history_max_entries` (100) newest, 7.x's `ttl`, `maxTrimLength` and
 `trimInterval` defaults **[D]**. Memory, CPU and time failures are recorded with distinct

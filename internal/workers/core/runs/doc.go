@@ -58,7 +58,8 @@
 //
 // # Status
 //
-// Implemented P17 (EXE-02).
+// Implemented P17 (EXE-02). SEC-13 (#2410) verifies exact-input replay
+// with current code and the refusal when truncation removed the input.
 //
 // # Testing
 //

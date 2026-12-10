@@ -611,3 +611,44 @@ func TestUnitHistory(t *testing.T) {
 		t.Fatalf("history off: %v %v", list, err)
 	}
 }
+
+func TestUnitWorkerHistoryRetentionContract(t *testing.T) {
+	f := newFixture(t, true)
+	ctx := p1Admin(t.Context())
+	ws := f.store.Workers()
+	const payload = `{ "fixture": "invented-input-value", "sequence": 9007199254740993 }`
+	record := model.WorkerExecution{ID: "first", TraceID: "first", WorkerKey: "p1-hook", ProjectKey: "p1",
+		Payload: []byte(payload), Started: time.Now(), ExecutedVersion: "1", TestRun: true, Truncated: true}
+	if err := ws.AddExecution(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := f.svc.History(ctx, runs.HistoryQuery{Project: "p1", IncludeTests: true})
+	if err != nil || len(listed) != 1 || listed[0].TraceID != record.TraceID {
+		t.Fatalf("project history: %d entries, %v", len(listed), err)
+	}
+	w, err := ws.Get(ctx, record.WorkerKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.SourceCode = "export default () => 2"
+	w.Version = &model.WorkerVersion{Number: "2"}
+	if err := ws.Update(ctx, w); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Rerun(ctx, w.Key, "p1", listed[0].TraceID, false); err != nil {
+		t.Fatal(err)
+	}
+	r := f.engine.last(t)
+	if r.payload != payload || r.w.SourceCode != w.SourceCode || r.opts.TestRun || r.opts.TriggeredBy != "pa" {
+		t.Fatal("rerun must use the retained bytes and current source as a real run")
+	}
+	record.ID, record.TraceID, record.Payload = "cut", "cut", nil
+	if err := ws.AddExecution(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Rerun(ctx, w.Key, "p1", record.TraceID, false)
+	want(t, err, 400, "execution cut has no recorded input")
+	if len(f.engine.runs) != 1 {
+		t.Fatal("a record without input reached the engine")
+	}
+}

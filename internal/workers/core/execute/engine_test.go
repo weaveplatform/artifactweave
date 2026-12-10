@@ -624,6 +624,32 @@ func TestUnitEngineSecretsUnreadable(t *testing.T) {
 	}
 }
 
+// A Chain's unreadable secrets must suppress failure text as well as console
+// lines, including those a keyed test would return directly.
+func TestUnitEngineChainSecretsUnreadable(t *testing.T) {
+	f := newFixture(t, nil)
+	ctx := t.Context()
+	w := f.save(t, model.Worker{Key: "w", Action: "GENERIC_EVENT", Enabled: true, Debug: true})
+	if err := f.store.Workers().CreateChain(ctx, model.Chain{Key: "group"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.sandbox.run = func(context.Context, model.Program, model.RunInput, port.ContextServices) (model.RunOutput, error) {
+		return model.RunOutput{ErrorCode: model.CodeScriptError, ErrorMessage: "invented message",
+			Logs: []model.LogEntry{{Message: "invented line"}}}, nil
+	}
+	f.engine.d.Store = noChainStore{f.store}
+	out, err := f.engine.Run(ctx, w, model.TriggerTest, nil,
+		RunOptions{TestRun: true, ForceRecord: true, KeepLogs: true, ChainKey: "group"})
+	if err != nil || !out.Failed() || len(out.Logs) != 0 {
+		t.Fatalf("failed test run: %v", err)
+	}
+	h := f.history(t)
+	if len(h) != 1 || h[0].ErrorCode != model.CodeScriptError || h[0].Error != "" ||
+		len(h[0].Logs) != 0 || strings.Contains(f.log.String(), "invented") {
+		t.Fatal("incomplete redaction sources must suppress output and preserve the error code")
+	}
+}
+
 // TestUnitEngineBackoff: ten failures within ten minutes block the worker
 // for 2 s, logged at WARN; the next block lasts 4 s; test runs never
 // count.
@@ -788,6 +814,10 @@ type noChainStore struct{ port.Store }
 func (s noChainStore) Workers() port.WorkerStore { return noChainWorkers{s.Store.Workers()} }
 
 type noChainWorkers struct{ port.WorkerStore }
+
+func (noChainWorkers) ChainSecrets(context.Context, string) (map[string]string, error) {
+	return nil, errBroken
+}
 
 func (noChainWorkers) MemberChain(context.Context, string) (model.Chain, error) {
 	return model.Chain{}, errBroken

@@ -289,8 +289,9 @@ sections that follow, from [Download hooks](#download-hooks) to
 - **History.** The execution history is off by default, as in 7.x. Set
   `workers.history_enabled: true` (or `ARTIFACTWEAVE_WORKERS_HISTORY_ENABLED=true`) to
   record every failed execution and every execution of a worker saved with `debug`.
-  Records keep the payload, result and console logs with every secret value replaced by
-  `***`, are cut to `workers.history_max_entry_size`, and are pruned after
+  Records keep the input for rerun. The engine masks secret values in recorded results,
+  errors and debug console lines. Entries are cut to `workers.history_max_entry_size`
+  and pruned after
   `workers.history_max_age`, each worker keeping its `workers.history_max_entries`
   newest. Console lines of a `debug` worker are also written to the server log at DEBUG.
 
@@ -708,7 +709,7 @@ gives each key's full rules.
 | `workers.history_enabled` | off | Whether executions are recorded |
 | `workers.history_max_age` | `360h` | How long a recorded execution is kept |
 | `workers.history_max_entries` | `100` | Records each worker keeps |
-| `workers.history_max_entry_size` | `130KiB` | Largest record kept |
+| `workers.history_max_entry_size` | `130KiB` | Combined input, result, console and error bytes per record |
 
 ```yaml
 workers:
@@ -837,9 +838,18 @@ an instance records:
 `endTimeMillis` and `executionStatus` (`STATUS_SUCCESS` or `STATUS_FAIL`), and
 for a failure `errorCode` and `errorMessage`. The record also keeps the
 payload, which a rerun replays, the result and the console logs; the API
-does not return them. Every secret value is replaced by `***` before the
-record is stored. A record over `workers.history_max_entry_size` is cut, its logs
-first, then its result, then its payload, and is marked truncated. Console
+does not return them. Stored results and error messages, returned test console lines
+and DEBUG console lines replace saved, staged and Chain secret values and the
+execution's issued platform token with `***`. If a value changes during a run, the
+value the worker received stays protected. An unreadable secret source causes the
+engine to omit those output fields.
+
+`workers.history_max_entry_size` limits the combined bytes of the input, encoded
+result, encoded console lines and error message. Identifiers and other execution
+metadata are outside that limit. A record over budget is marked truncated. The
+engine drops the newest console lines first, shortens the result to a valid JSON
+string, then drops the whole input. If the error alone exceeds the limit, the
+engine keeps the prefix that fits on a UTF-8 boundary. Console
 output is also capped at 100 KiB per execution, with a final
 `log truncated` entry.
 
