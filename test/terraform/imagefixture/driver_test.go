@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
 
 const (
@@ -29,11 +31,7 @@ type driver struct {
 
 func setupDriver(t *testing.T) driver {
 	t.Helper()
-	root, err := filepath.Abs("../../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	d := driver{root: root, work: t.TempDir()}
+	d := driver{root: repopath.Root(t), work: t.TempDir()}
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +51,7 @@ func setupDriver(t *testing.T) driver {
 		"server": "./test/terraform/testdata/server", "imagefixture": "./test/terraform/imagefixture",
 	} {
 		cmd := exec.Command("go", "build", "-buildvcs=false", "-o", filepath.Join(d.work, name), pkg)
-		cmd.Dir = root
+		cmd.Dir = d.root
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("build %s: %v\n%s", pkg, err, output)
 		}
@@ -63,10 +61,7 @@ func setupDriver(t *testing.T) driver {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"docker", "terraform", "go"} {
-		script, err := os.ReadFile(filepath.Join("testdata", name))
-		if err != nil {
-			t.Fatal(err)
-		}
+		script := repopath.Read(t, "test/terraform/imagefixture/testdata/"+name)
 		if err := os.WriteFile(filepath.Join(bin, name), script, 0o700); err != nil {
 			t.Fatal(err)
 		}
