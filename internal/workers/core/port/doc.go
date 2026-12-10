@@ -86,7 +86,8 @@
 // ContextServices implementation in RT-04 (#2251). EXE-01 (#2253), whose
 // core/execute calls Sandbox, added ExecutionQuery, RecordFailure,
 // ClearFailures, ExecutionByTrace, TrimExecutions and the batched
-// PruneExecutions.
+// PruneExecutions. SEC-13 (#2410) lets the history service request metadata
+// and diagnostics without loading execution content.
 //
 // # Testing
 //
