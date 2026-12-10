@@ -122,6 +122,7 @@ type Config struct {
 	XZ                XZ               `yaml:"xz"`
 	Virtual           Virtual          `yaml:"virtual"`
 	Distribution      Distribution     `yaml:"distribution"`
+	Metrics           Metrics          `yaml:"metrics"`
 	Workers           Workers          `yaml:"workers"`
 }
 
@@ -419,6 +420,7 @@ func Default() Config {
 		// 7.x validates Debian metadata unless debian.metadata.validation
 		// is set false (ConstantValues in 6.20 defaults it true).
 		Debian:  Debian{MetadataValidation: true},
+		Metrics: defaultMetrics(),
 		Workers: defaultWorkers(),
 	}
 }
@@ -556,6 +558,8 @@ var keys = append(append(append([]string{
 	"distribution.city_name",
 	"distribution.country_code",
 	"distribution.import_dir",
+	"metrics.enabled",
+	"metrics.collect_interval",
 }, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...)
 
 func envName(key string) string {
@@ -665,6 +669,7 @@ func boolKeys(cfg *Config) map[string]*bool {
 // line here.
 func sections(cfg *Config) map[string]func(sub, key, value string) error {
 	return map[string]func(sub, key, value string) error{
+		"metrics.":      cfg.Metrics.set,
 		"native_login.": func(sub, key, value string) error { return setNativeLogin(&cfg.NativeLogin, sub, key, value) },
 		"api.":          func(sub, key, value string) error { return setAPI(&cfg.API, sub, key, value) },
 		"database.":     func(sub, key, value string) error { return setDatabase(&cfg.Database, sub, key, value) },
@@ -858,6 +863,7 @@ func (c Config) Validate() error {
 		errs = append(errs, fmt.Errorf("%w: work.lease %s must be at least 1s",
 			ErrInvalidValue, c.Work.Lease))
 	}
+	errs = append(errs, c.Metrics.validate())
 	errs = append(errs, c.Federation.validate()...)
 	if c.NPM.MaxPublishSize <= 0 {
 		errs = append(errs, fmt.Errorf("%w: npm.max_publish_size %s must be more than zero",
