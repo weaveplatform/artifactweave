@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -eu
+echo "$*" >>"$DRIVER_TEST_ROOT/go.calls"
+case "$1 $2" in
+	'env GOOS') echo linux ;;
+	'env GOARCH') echo amd64 ;;
+	'list -m') echo github.com/weaveplatform/artifactweave ;;
+	build*)
+		package=${!#}
+		while [ "$1" != -o ]; do shift; done
+		case "$package" in
+			./cmd/artifactweave) cp "$DRIVER_TEST_APP" "$2" ;;
+			./test/terraform/imagefixture) cp "$DRIVER_IMAGE_HELPER" "$2" ;;
+			*) exit 1 ;;
+		esac
+		;;
+	*) exit 1 ;;
+esac

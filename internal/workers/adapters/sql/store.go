@@ -33,5 +33,9 @@ var Module = dialect.Module{
 			Table: "worker_chain_secrets", Column: "value", Purpose: purposeChainSecret,
 			Keys: []string{"chain_key", "name"}, RowID: func(k []string) string { return k[0] + "/" + k[1] },
 		},
+		{
+			Table: "worker_executions", Column: "payload", Purpose: purposeExecutionPayload,
+			Keys: []string{"id"}, RowID: dialect.FirstKey,
+		},
 	},
 }

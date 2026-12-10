@@ -72,6 +72,8 @@
 // of API-03 (#2249); execute, rerun, the tests and the history are EXE-02's
 // (#2254).
 //
+// SEC-14 exercises the creator’s saved-key test admission through both API versions.
+//
 // # Testing
 //
 // workers_test.go: the zero value's 501s, the probes, and each operation's

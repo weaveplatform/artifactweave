@@ -75,7 +75,9 @@
 // migration 0003 with the execution record's columns and the back-off,
 // whose failures are counted under a row lock in one transaction. #2311
 // added migration 0004 with the Chains, whose members join and leave under
-// the chain's row lock and whose updates check a revision.
+// the chain's row lock and whose updates check a revision. SEC-13 (#2410)
+// seals retained replay inputs with the storage keyring and lists history
+// metadata without fetching input, result or console content.
 //
 // # Testing
 //

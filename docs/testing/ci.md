@@ -288,7 +288,7 @@ tests run as part of `make deploy-check`.
 | `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 19 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform` |
 | `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs `go test -race -shuffle=on` with whole-module `-cover` on `./test/peers/...` directly, with no make target or wrapper. Each scenario starts two or three instances of serve's runtime as separate processes on their own ports, data directories and databases, each reached at one ingress address that is its base URL and reaching the others through an egress proxy of its own that partitions and heals; see [Multi-instance scenarios](#multi-instance-scenarios-acceptance-peers). Selected on full runs and for changes under `test/peers/`, `internal/federation/`, `test/server/federation/`, `internal/access/` or `internal/releases/`. Uploads `cover-accept-peers`, and the instances' complete server logs as `peer-logs` when it fails |
 | `deploy-terraform` | `ubuntu-latest` | P4b | `make deploy-check`: the `prove-matrix` table test and the reference-deployment contract lint, then over every Terraform root in `deploy/` and `test/terraform`: `terraform fmt -check`, `terraform validate`, tflint with the aws, google and azurerm rulesets, `trivy config`, `terraform test` against mocked providers, and the terraform-docs drift check (#124, decision 0030). Needs no cloud credentials |
-| `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) on the GoReleaser snapshot and supplies its result to the full-profile gate |
+| `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) and all 19 Terraform scenarios against the GoReleaser snapshot and supplies its result to the full-profile gate |
 
 The required native acceptance partitions, `oci-conformance`, `terraform` and
 `acceptance-peers` are listed in the coverage job's `needs` and in the `gate` job's
@@ -510,6 +510,40 @@ starts once per run. The harness itself is excluded from the per-package
 coverage floor like the server harness; the instances' production coverage is
 gated.
 
+## Restore drill
+
+The `@restore @storage` feature runs the real binary against filesystem hot and
+cold stores. Docker supplies a dedicated PostgreSQL 17 container with its own
+`pg_dump` and `pg_restore`. Run the drill from the repository root.
+
+```sh
+GOWORK=off ARTIFACTWEAVE_ACCEPT_TAGS=@restore go test -count=1 -v -run '^TestAccFeatures$' ./test/acceptance/
+```
+
+On macOS, also set `ARTIFACTWEAVE_ACCEPT_LOCAL=1`.
+
+- **A stopped instance restores into a fresh instance** runs on SQLite and
+  PostgreSQL. Artifactweave stays stopped while the drill copies the database
+  and both stores. After destroying the source, the drill verifies downloaded
+  bytes and checksums, live and revoked tokens, a remote password, a worker
+  secret, encrypted Terraform state, a cold archive and both registry identities.
+- **A fresh instance with another master key does not serve** verifies a restored
+  SQLite instance refuses its sealed identity before serving requests.
+- **An unreferenced young hot blob survives manual collection** pairs an earlier
+  stopped PostgreSQL dump with later stopped filesystem stores. It checks that the
+  collector preserves the young bytes and that the restored registry serves the
+  original file.
+- **An old hot blob can be collected immediately after overwrite** uses the same
+  deliberately mixed recovery point with a blob already outside its grace period.
+  The collector removes its bytes. Restored metadata returns 200 and the
+  unconditional download returns 500.
+
+The mixed copies characterize the effect of creation age on hot collection.
+The first scenario follows the supported single-instance backup procedure.
+REC-04 tracks the separate federation recovery scenarios in `test/peers`.
+[Recovery-point rules](../research/recovery-point-rules.md#prescribed-procedure) ·
+[REC-04 federation scenarios](https://github.com/weaveplatform/artifactweave/issues/2358)
+
 ## Public upstream conformance (P9)
 
 [`upstream-conformance.yml`](../../.github/workflows/upstream-conformance.yml)
@@ -677,6 +711,10 @@ log on failure, and starts tests only after every selected image builds
 successfully. Local `make accept` runs the deterministic scenarios
 with the default 15-minute test watchdog;
 set `ARTIFACTWEAVE_ACCEPT_TAGS=@bowerlive` for the live public probe.
+
+On macOS with Docker Desktop and cached Go dependencies, the four restore
+scenarios (five executions) passed in 15.27s. The tagged command took 26.05s
+wall time including compilation on 2026-12-10.
 
 Gradle runs in its own informational job with a 10-minute step deadline. It
 cannot consume the required jobs' budgets or prevent their coverage upload.
@@ -1596,6 +1634,15 @@ and native-provider reconnect cases exercise connection ownership after startup.
 Real provider effects remain the existing provider lane's
 responsibility (#1845).
 
+On Linux, `make terraform TERRAFORM_MODE=apply TERRAFORM_IMAGE=<local-image>`
+checks that the image's embedded commit matches the checkout, then starts each
+server from that image. Each container uses host networking and the caller's
+UID and GID. It receives only its private config file (read-only) and fresh data
+directory as mounts. Before forwarding traffic, the driver resolves the server's
+host PID through Docker and verifies its socket. The release image writes no Go
+coverage. The `terraform` job supplies `cover-terraform` from its source build.
+The release smoke list checks the shipped container user and command.
+
 The two-instance `@replication_provider` step also selects the acceptance harness's
 `TestUnitReplicationProvider*` workspace contracts in its existing Linux provider job,
 with race detection and shuffled execution. Its caller validates the driver's single
@@ -1986,11 +2033,19 @@ Run `test/smoke/run.sh --list` to print the item IDs and titles without installi
 
 The run needs Docker, Go, curl, OpenSSL, Python 3, jq, Perl and zip. Set `ARTIFACTWEAVE_JF_BIN`, `ARTIFACTWEAVE_TERRAFORM_BIN`, `ARTIFACTWEAVE_NODE_IMAGE`, `ARTIFACTWEAVE_MAVEN_IMAGE`, `ARTIFACTWEAVE_PYTHON_IMAGE` and `ARTIFACTWEAVE_MAVEN_TOOLS` to the pinned tools, images and verified tool cache used by acceptance. Published runs also require `ARTIFACTWEAVE_COSIGN_BIN`.
 
-Dispatch against a release tag that includes the workflow, replacing `<V>` with the numeric version (for example, `1.2.3`).
+The same dispatch runs all 19 Terraform scenarios. Use a release tag that includes the workflow as `--ref` so the checkout matches the commit embedded in the image. Replace `<V>` with the numeric version (for example, `1.2.3`).
 
 ```sh
 gh workflow run release-image.yml --ref 'v<V>' -f 'image=ghcr.io/weaveplatform/artifactweave:<V>' -f 'version=<V>'
 ```
+
+The workflow uploads the P12, P13, P15 and Workers provider evidence as
+`release-image-terraform-evidence` and records the image step's elapsed seconds
+in the job summary. The 19 scenarios applied, planned empty and destroyed in
+94 seconds on the [hosted image run](https://github.com/weaveplatform/artifactweave/actions/runs/48544283713/job/149145948604).
+The 55-minute job budget allows 10 minutes for Terraform.
+The same 19 scenarios took 4 minutes 45 seconds against the source build in
+[the main gate](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907).
 
 The `release-image-smoke` artifact retains the item results and both service logs for seven days. M4 federation, Access Federation, release-bundle distribution, cold storage and Workers are exercised by `acceptance-peers` and by the release-image Terraform scenarios tracked in [REL-02](https://github.com/weaveplatform/artifactweave/issues/2360). The acceptance features cover projects, events, cleanup and replication.
 

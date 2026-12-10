@@ -79,5 +79,5 @@
 // answer timeout). MinIO's readiness wait added by issue 1307; the checked
 // image pull and the second sources by issue 1448; Azurite's copy by issue
 // 1463; OpenLDAP by issue 1833 (P12); Mailpit by issue 1831; PostgreSQL by
-// issue 1924 (P13).
+// issue 1924 (P13). P18 adds in-container PostgreSQL commands for backup and restore (issue 2357).
 package containertest

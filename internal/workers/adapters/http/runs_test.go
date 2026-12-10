@@ -45,7 +45,7 @@ func withRuns(t *testing.T) (WorkersAPI, *fakeEngine, port.Store) {
 	t.Helper()
 	store := wrkinmem.New(memtx.New())
 	for _, w := range []model.Worker{
-		{Key: "hook", Action: "GENERIC_EVENT", Enabled: true, Shared: true},
+		{Key: "hook", CreatedBy: "admin", Action: "GENERIC_EVENT", Enabled: true, Shared: true},
 		{Key: "gate", Action: "BEFORE_DOWNLOAD", Enabled: true, ProjectKey: "p1"},
 	} {
 		if err := store.Workers().Create(t.Context(), w); err != nil {

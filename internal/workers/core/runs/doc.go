@@ -29,7 +29,8 @@
 //     workers, and any other authenticated caller for a shared worker;
 //     that caller gets 403 for a worker that is not there, never 404.
 //     Tests admit platform administrators, and project administrators with
-//     a key and projectKey; the history admits platform administrators,
+//     a key and projectKey. A saved-key test requires the recorded creator
+//     with full execution scope. The history admits platform administrators,
 //     and project administrators with projectKey for that project.
 //   - execute runs only GENERIC_EVENT workers; a disabled or blocked
 //     worker is refused before any helper is used. rerun runs any action
@@ -58,7 +59,10 @@
 //
 // # Status
 //
-// Implemented P17 (EXE-02).
+// Implemented P17 (EXE-02). SEC-13 (#2410) verifies exact-input replay
+// with current code and the refusal when truncation removed the input.
+//
+// SEC-14 enforces creator authority for saved-key tests that supply code.
 //
 // # Testing
 //

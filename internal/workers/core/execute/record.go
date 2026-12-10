@@ -1,8 +1,11 @@
 package execute
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
+	"io"
 	"slices"
 	"sort"
 	"strings"
@@ -38,26 +41,58 @@ func (r redactor) text(s string) string {
 	return s
 }
 
-// json redacts a JSON document: each value as it appears inside a JSON
-// string, escaped, and as it is, for one written outside a string.
+// json masks decoded JSON keys and values. Preserve the original encoding of
+// unaffected tokens (including large numbers) and quote a masked scalar.
 func (r redactor) json(b []byte) []byte {
-	if len(r.values) == 0 || len(b) == 0 {
+	if !json.Valid(b) {
+		return nil
+	}
+	if len(r.values) == 0 {
 		return b
 	}
-	s := string(b)
-	for _, v := range r.values {
-		if enc, err := json.Marshal(v); err == nil {
-			s = strings.ReplaceAll(s, string(enc[1:len(enc)-1]), redactedValue)
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	var masked bytes.Buffer
+	var copied int64
+	for {
+		start := d.InputOffset()
+		token, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			break
 		}
-		s = strings.ReplaceAll(s, v, redactedValue)
+		if err != nil {
+			return nil
+		}
+		if _, delim := token.(json.Delim); delim {
+			continue
+		}
+		end := d.InputOffset()
+		raw := bytes.TrimLeft(b[start:end], ",: \t\r\n")
+		value, ok := token.(string)
+		if !ok {
+			value = string(raw)
+		}
+		after := r.text(value)
+		if after == value {
+			continue
+		}
+		masked.Write(b[copied : end-int64(len(raw))])
+		encoded, _ := json.Marshal(after) // a string always marshals
+		masked.Write(encoded)
+		copied = end
 	}
-	return []byte(s)
+	if copied == 0 {
+		return b
+	}
+	masked.Write(b[copied:])
+	return masked.Bytes()
 }
 
 // logs redacts the console lines.
 func (r redactor) logs(in []model.LogEntry) []model.LogEntry {
 	out := make([]model.LogEntry, len(in))
 	for i, l := range in {
+		l.Level = r.text(l.Level)
 		l.Message = r.text(l.Message)
 		out[i] = l
 	}
@@ -85,7 +120,8 @@ func entrySize(e model.WorkerExecution) int64 {
 
 // truncate cuts e to limit bytes, as 7.x's maxEntrySizeKb does: the newest
 // console lines go first, then the result is cut to a JSON string holding
-// the start of its text, and last the payload goes. A cut entry is marked
+// the start of its text, then the payload goes. An error too large on its own
+// is cut on a UTF-8 boundary. A cut entry is marked
 // Truncated.
 func truncate(e *model.WorkerExecution, logs []model.LogEntry, limit int64) {
 	if entrySize(*e) <= limit {
@@ -109,11 +145,21 @@ func truncate(e *model.WorkerExecution, logs []model.LogEntry, limit int64) {
 	if entrySize(*e) > limit {
 		e.Payload = nil
 	}
+	if int64(len(e.Error)) > limit {
+		end := limit
+		for end > 0 && !utf8.RuneStart(e.Error[end]) {
+			end--
+		}
+		e.Error = e.Error[:end]
+	}
 }
 
 // cutJSON returns the start of text as a JSON string no longer than room
 // bytes, nil when not even an empty string fits.
 func cutJSON(text []byte, room int64) []byte {
+	if len(text) == 0 || room < 2 {
+		return nil
+	}
 	s := string(text)
 	for {
 		b, err := json.Marshal(s)

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -90,6 +91,15 @@ func fakeRun(run *sandbox.Run, asked map[string]bool) (int, bool) {
 		return sandbox.ExitProtocol, sandbox.WriteFrame(os.Stdout, sandbox.NeedProgram{ExecutionID: run.ExecutionID, Hash: run.Hash}) != nil
 	case mode == "wrong-id":
 		res.ExecutionID = "another"
+	case mode == "extra-result":
+		if sandbox.WriteFrame(os.Stdout, res) != nil {
+			return sandbox.ExitProtocol, true
+		}
+	case mode == "unassociated-call":
+		if sandbox.WriteFrame(os.Stdout, sandbox.Call{CallID: 1, Service: "echo", Method: "echo"}) != nil {
+			return sandbox.ExitProtocol, true
+		}
+		_, _ = readReply()
 	case mode == "noise":
 		_, _ = os.Stderr.WriteString(strings.Repeat("noise\n", 100<<10/6+1))
 	case strings.HasPrefix(mode, "call:"):
@@ -622,6 +632,32 @@ func TestUnitPoolAnswersContextCalls(t *testing.T) {
 	}
 }
 
+func TestUnitPoolConcurrentContextCalls(t *testing.T) {
+	t.Parallel()
+	opts := relaxed()
+	opts.Hosts = 1
+	p, rec := newPool(t, opts, "1")
+	p.SetActive(true)
+	prog := compile(t, `export default async (context) => {
+		const client = context.clients.platformHttp;
+		const replies = await Promise.all([client.get("/first"), client.get("/second")]);
+		return replies.map(reply => reply.data);
+	}`)
+	echo := func(_ string, args json.RawMessage) (json.RawMessage, error) {
+		var fields []json.RawMessage
+		if err := json.Unmarshal(args, &fields); err != nil || len(fields) != 4 {
+			return nil, errors.New("invalid platformHttp arguments")
+		}
+		return json.RawMessage(`{"status":200,"data":` + string(fields[1]) + `}`), nil
+	}
+	for _, id := range []string{"first", "next"} {
+		succeeded(t, run(t, p, prog, id, "", echo), `["/first","/second"]`)
+	}
+	if starts := rec.pids(); len(starts) != 1 {
+		t.Fatalf("helpers started = %v, want both executions on one helper", starts)
+	}
+}
+
 func TestUnitPoolStartFailures(t *testing.T) {
 	t.Parallel()
 	prog := compile(t, "export default async () => 1")
@@ -710,6 +746,53 @@ func TestUnitPoolHelperFaults(t *testing.T) {
 	if kills := rec.find("kill", ""); len(kills) != 3 {
 		t.Fatalf("%d helpers killed, want 3", len(kills))
 	}
+}
+
+func TestUnitPoolMessageFaultRecovery(t *testing.T) {
+	t.Parallel()
+	opts := relaxed()
+	opts.Hosts = 1
+	p, rec := newPool(t, opts, "fake")
+	killed := make(chan int, 2)
+	sandbox.ObservePool(p, func(e sandbox.PoolEvent) {
+		rec.add(e)
+		if e.Kind == "kill" {
+			select {
+			case killed <- e.PID:
+			default:
+			}
+		}
+	})
+	p.SetActive(true)
+	prog := compile(t, "export default async (context, data) => data")
+	var calls atomic.Int32
+	svc := func(string, json.RawMessage) (json.RawMessage, error) {
+		calls.Add(1)
+		return json.RawMessage(`"ok"`), nil
+	}
+	limitFailed(t, run(t, p, prog, "first", `"unassociated-call"`, svc), sandbox.CodeKilled)
+	succeeded(t, run(t, p, prog, "next", `"call:echo"`, svc), `"ok"`)
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("context service called %d times, want once in the next execution", got)
+	}
+	first, next := rec.runSent(t, "first"), rec.runSent(t, "next")
+	if replies := rec.find("send", sandbox.TypeReply); len(replies) != 1 || replies[0].PID != next.PID {
+		t.Fatalf("context replies = %+v, want only the next execution's reply", replies)
+	}
+	if kills := rec.find("kill", ""); len(kills) != 1 || kills[0].PID != first.PID || first.PID == next.PID {
+		t.Fatalf("kills = %+v, first PID %d, next PID %d, want only the first helper replaced", kills, first.PID, next.PID)
+	}
+	<-killed
+	succeeded(t, run(t, p, prog, "finished", `"extra-result"`), `"extra-result"`)
+	select {
+	case pid := <-killed:
+		if pid != next.PID {
+			t.Fatalf("killed idle helper %d, want %d", pid, next.PID)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the idle helper's second result went undetected")
+	}
+	succeeded(t, run(t, p, prog, "after-idle-fault", `"ok"`), `"ok"`)
 }
 
 func TestUnitPoolResultCarriesLogs(t *testing.T) {

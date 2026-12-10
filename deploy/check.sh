@@ -65,6 +65,7 @@ if [ "$mode" = check ]; then
 	"$root/deploy/ci/jfrog-providers_test.sh" || fail "jfrog-providers.sh rewrites the pins wrongly (deploy/ci/jfrog-providers_test.sh)"
 	echo "== provider-driver"
 	python3 -I "$root/test/terraform/driver_test.py" || fail "provider driver accepted an unowned server (test/terraform/driver_test.py)"
+	(cd "$root" && GOWORK=off go test ./test/terraform/imagefixture -run '^TestAccImageFixture' -count=1) || fail "Terraform image driver proof failed"
 	echo "== contract"
 	"$root/deploy/ci/lint-contract.sh" || fail "a Terraform root breaks the reference-deployment contract (deploy/ci/lint-contract.sh)"
 	"$root/deploy/ci/lint-contract.sh" --self-test || fail "the contract lint misjudges its fixtures (deploy/ci/lint-contract.sh --self-test)"
