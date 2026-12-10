@@ -170,3 +170,4 @@ already scrapes. Reusing the hostweave seam keeps the platform consistent.
 
 - [06-system-configuration-and-descriptor](../06-system-configuration-and-descriptor.md), system API
 - `weaveplatform/hostweave@main`, `docs/research/decisions/0015-telemetry-seam.md`
+- [Open Metrics in 7.x](../41-open-metrics-7x.md), the P18 wire contract and metric-family assignments
