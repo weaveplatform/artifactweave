@@ -15,6 +15,13 @@ qualification gate; see the [capability roadmap](../implementation/capability-ro
 - Repository and permission configuration, which decides who can read and publish.
 - Terraform state, which can contain infrastructure credentials and other secrets.
 - Availability of the registry for builds that depend on it.
+- The instance's Ed25519 private key and its public identifier, `instance_id`.
+- Each peer record binds an instance ID to a public key, base URL, granted use cases,
+  delivery mode and, for receiving-only repositories, the pairing direction.
+- Pairing tokens and their one-time nonces. The issuer stores a hash of the nonce.
+- Ordered outbox entries, each peer's acknowledged cursor, and each receiver's applied position.
+- Public token-signing keys imported from Access Federation peers, federated identities,
+  permission grants, password hashes and token records on the access stream.
 
 ## Trust boundaries
 
@@ -27,6 +34,11 @@ qualification gate; see the [capability roadmap](../implementation/capability-ro
 | Signed URLs → object stores and CDNs | A redirected download hands the client a time-limited URL to the object store or a CDN, signed after the permission check. Anyone holding the URL can fetch the blob until it expires; the registry cannot revoke it. Front Door validates nothing and serves its cached copy for the exact URL (decision 0029) |
 | CI providers → token exchange | `POST /access/api/v1/oidc/token` needs no credentials: a provider's signed ID token is exchanged for an access token when an identity mapping's claims match. Only administrators register providers, so the keys fetched from `issuer_url` are trusted as far as the administrator trusts that issuer; a mapping with loose claims (or none) hands a token to every workload that provider signs for (decision 0005, research 21) |
 | Operators → configuration | Strict YAML, descriptor PATCH, Terraform with admin tokens |
+| Another instance → this registry (`/artifactweave/peer/v1`) | Anyone with network access can reach the peer guard. Decision 0021 requires TLS. Ed25519 signatures identify the caller, and each operation checks the peer's grant. Initial pairing uses the one-time invitation described below. |
+| This registry → a paired instance | The signing client verifies the answering instance and the request it answered, including for status probes. For streamed blobs it verifies the signed response fields before reading, then checks the content before publication. |
+| Administrator → pairing endpoints | A current administrator issues or redeems a pairing token for a particular use case. The issuer binds its invitation to the first redeeming identity. Trust lasts until unpairing. |
+| Access Federation source → target | Public token-verification keys are exchanged at pairing. A configured source sends identities, permissions and token records one way to a target. |
+| Distribution source → edge | Trusted public bundle-signing keys and release bundles cross the signed transport. This register covers trust operations. Bundle contents and signing follow [decision 0023](../research/decisions/0023-release-bundles-and-distribution.md). |
 | Human identity providers and provisioning clients → registry (LDAP implemented in P12; others planned P21/P22) | LDAP, SAML, human OIDC/OAuth, Crowd and trusted-proxy HTTP-SSO must bind the intended identity; SCIM changes accounts and group grants without a full web console. Workload token exchange does not cover these flows |
 | Registry → evidence, policy and security services (planned P23–P27) | Signing keys, provenance, approval decisions, vulnerability/license intelligence and quarantine results affect release or download authorization; failures must not silently grant access |
 | Registry nodes → shared state (planned P35) | Failover, leases, upload staging, configuration and authentication throttling must remain consistent across nodes; mirrored blobs alone do not provide this guarantee |
@@ -108,6 +120,94 @@ authenticated cache partitioning and format metadata rewriting have separate ada
 and cache regressions. The transport tests alone do not establish native-adapter
 completion; the [P9 sign-off ledger](../testing/phase9-signoff.md) tracks their combined
 client, security and coverage evidence.
+
+## Threat register
+
+Each row records one threat at one trust boundary. The disposition is one of
+`mitigated`, `accepted` or `to fix`. A mitigated row needs a control, its existing
+code path and a named test that proves it. An accepted row needs a reason and an
+owner (the maintainer's GitHub handle or the phase responsible for the area).
+A row to fix names the fix pull request, or the tracking issue if work has yet to
+start. Put code paths and test names in backticks, start paths at the repository
+root, and keep the pipe character out of cells.
+
+### Peer trust and federation
+
+The administrator grants a use case when pairing. A peer can hold several grants.
+Each peer signs with its instance key, including when it reads status or cancels
+its own grant. The pairing token is a short-lived invitation. Give it to the
+intended administrator over a confidential channel. Configure HTTPS on both
+network endpoints and preserve the external host and request target at the proxy.
+See [decision 0021](../research/decisions/0021-peer-trust-and-sync-protocol.md).
+
+`federated-repo/*` grants two-way repository federation. Members exchange changes,
+snapshots and referenced content on shared streams. A sender may also synchronize
+federated repository configuration naming both sites, including creating a new
+federated repository at the receiver.
+
+`federated-repo/r` makes the issuer the sender and the redeemer the receiver.
+The receiver may acquire shared content, events, snapshots and configuration.
+A two-way repository grant takes precedence while present. Removing it restores
+the original direction.
+
+`platform-federation` lets a controller pair a follower and name it in a platform
+federation connection group. The local controller manages that configuration.
+Repository synchronization and identity synchronization each require their own
+grants. P14 implements follower registration and configuration. Curation data
+delivery belongs to P27.
+
+`access-federation` trusts the peer as a potential source of identity changes.
+The source registers active targets and selects the entities it sends. The target
+authorizes receipt from a peer holding this grant. Token records travel without
+the JWT. Passwords travel as hashes. Group filters select groups while permissions
+retain their complete grants. Built-in users stay local, but a synchronized token
+can refer to a local subject. See [decision 0025](../research/decisions/0025-platform-federation-and-topology.md).
+
+`distribution` lets paired sites exchange edge role and location through signed
+pairing and status operations. The source may supply public bundle-signing keys
+and deliver release bundles to the edge under [decision 0023](../research/decisions/0023-release-bundles-and-distribution.md).
+The peer transport authenticates the sending instance. The edge separately
+verifies bundle signatures against its trusted keys.
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-PEER-01 | An unauthenticated caller reaches a peer operation. | The guard verifies before routing. Pairing alone uses a presented key and invitation (row 14). | `internal/app/peer.go`, `internal/federation/adapters/peer/server.go` | `TestAccPeerOperationsRefuseUnsignedAtStartUp`, `TestUnitMiddlewareRefusals`, `TestUnitPeerGuardWithoutStore` | mitigated | — |
+| T-PEER-02 | A request is forged or the method, target or body changes. | Verify Ed25519 over the method, absolute target and date. Require and check the signed content digest for a request carrying a body. | `internal/federation/core/peer/transport.go`, `internal/federation/core/peer/digest.go` | `TestUnitVerifyRequestRefusals`, `TestUnitContentDigest`, `TestUnitRFC9421Ed25519Vector` | mitigated | — |
+| T-PEER-03 | A request is accepted twice, including across a restart or nodes sharing a database. | Atomically reserve the hash of caller ID and nonce through the end of the signed creation time's skew window. | `internal/federation/core/peer/transport.go`, `internal/federation/adapters/sql/peers.go` | `TestUnitReplayRefused`, `TestUnitReplayRace`, `TestAccRequestNoncesSurviveRestart` | mitigated | — |
+| T-PEER-04 | Requests failing authentication consume persistent replay-cache entries. | Limit nonce length to 256 bytes. Insert its hash only after coverage, time, key, signature and digest checks succeed. | `internal/federation/core/peer/transport.go` | `TestUnitVerifyRequestRefusals` | mitigated | — |
+| T-PEER-05 | The receiver admits a request outside its clock window. | Both signed creation time and HTTP Date must fall within five minutes of the receiver's clock. An explicit expiry must be in the future. | `internal/federation/core/peer/transport.go` | `TestUnitVerifyRequestRefusals` | mitigated | — |
+| T-PEER-06 | A caller accepts a changed answer or one meant for another request. | Verify the expected peer's signature on status, date, digest and the original request's method, target and signature input. Check the response body against the signed digest. | `internal/federation/core/peer/transport.go`, `internal/federation/adapters/peer/client.go` | `TestUnitSignedResponse`, `TestUnitClientRejectsTamperedAnswer` | mitigated | — |
+| T-PEER-07 | An HTTPS peer connection terminates at an untrusted endpoint. | Verify the TLS certificate chain and hostname. Separately verify peer message signatures. Row 37 covers the required URL scheme. | `internal/federation/adapters/peer/client.go`, `internal/platform/outbound/client.go` | `TestUnitClientTLSVerified`, `TestAccFixedOriginClientUsesLogicalTLSIdentityAndCopiedTrust` | mitigated | — |
+| T-PEER-08 | Concurrent requests exhaust memory during peer authentication. | The listener applies the ingress limit before peer authentication. The peer guard also enforces its request-body cap. | `internal/app/router.go`, `internal/app/limits.go`, `internal/federation/adapters/peer/server.go` | `TestUnitMiddlewareRefusals`, `TestAccAPIUnauthenticatedBudget`, `TestAccAPILimitEveryOperationUnavailable` | to fix | [#2391](https://github.com/weaveplatform/artifactweave/issues/2391) tracks the peer-specific proof of ingress refusal before body reads. RUN-04 [#2373](https://github.com/weaveplatform/artifactweave/issues/2373) tracks overload elsewhere. |
+| T-PEER-09 | An unauthenticated caller changes a peer's compatibility status. | Record a major version only after verifying a non-bootstrap caller. On HTTPS, TLS protects the version header in transit. Row 37 tracks requiring HTTPS. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/peer/transport.go` | `TestUnitMiddlewareVersionMismatch`, `TestUnitMiddlewareRefusals`, `TestUnitObserveVersion` | mitigated | — |
+| T-PEER-10 | A verification error discloses secret material. | Map authentication refusals to fixed messages. The verifier and middleware omit signing material from those errors and responses. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/peer/transport.go` | `TestUnitMiddlewareRefusals`, `TestUnitVerifyRequestRefusals` | mitigated | — |
+| T-PEER-11 | A proxy rewrite causes the receiver to authenticate a different target. | Reconstruct the absolute external target including the request path and query. The peer signature must cover that target. Configure the proxy to preserve or set the external authority. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/peer/transport.go` | `TestUnitTargetURI`, `TestUnitMiddlewareRefusals` | mitigated | — |
+| T-PEER-12 | A spent or expired invitation establishes a second trust relationship. | Expire the token after 300 seconds. Store a nonce hash and claim it before calling the issuer. An issuer can repeat its answer for the same identity and key while the token is valid. | `internal/federation/core/pairing/service.go`, `internal/federation/core/pairing/token.go` | `TestUnitRedeemRefusals`, `TestUnitAccept`, `TestAccPairingSQLite`, `TestAccPairingPostgres` | mitigated | — |
+| T-PEER-13 | A modified invitation or the wrong issuer establishes trust. | Check the issuer's identity, key fingerprint, token signature and use case against the signed answer. Refuse local trust on mismatch and request remote cleanup. | `internal/federation/core/pairing/token.go`, `internal/federation/core/pairing/service.go` | `TestUnitTokenParse`, `TestUnitRedeemChecksTheAnswer` | mitigated | — |
+| T-PEER-14 | Initial pairing grants trust on the strength of a self-presented key alone. | Verify possession of the presented key, bind the caller ID, then consume the issuer's valid invitation for the grant in the transaction that records the peer. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/pairing/service.go` | `TestUnitMiddlewarePairBootstrap`, `TestUnitPairServerRefusals`, `TestUnitAccept` | mitigated | — |
+| T-PEER-15 | A pairing destination reaches an unauthorized private service. | The pairing management operation requires a current administrator. The peer client applies the outbound destination policy and pins allowed addresses. Private origins require explicit configuration. Known metadata destinations remain denied. | `internal/federation/pairing.go`, `internal/app/peer.go`, `internal/federation/adapters/peer/client.go`, `internal/platform/outbound/policy.go` | `TestUnitPairingAdministrator`, `TestUnitDestinationPolicyRetainsPrivateAndMetadataBoundaries`, `TestAccFixedOriginClientPinsDNSAndNeverRedirectsWrites` | mitigated | — |
+| T-PEER-16 | A peer sends or receives repository events outside its membership or grant direction. | Check use case, stream membership and direction. Re-read trust inside the apply transaction. The persistent receiving-only direction takes effect again when two-way trust ends. | `internal/federation/core/sync/engine.go`, `internal/federation/core/sync/receive.go`, `internal/federation/core/federated/receiver.go` | `TestUnitRefusals`, `TestUnitReceivingOnlyPairDirection`, `TestUnitReceiverPeerAuthorizationIgnoresMaliciousMode` | mitigated | — |
+| T-PEER-17 | A peer reads unshared content by checksum. | Require a reference from a stream this registry is authorized to send that peer. Missing content and an ineligible reference give the same result. | `internal/federation/core/sync/blobs.go` | `TestUnitRefusals`, `TestUnitBlobServedPastAStreamRefusedInThatDirection` | mitigated | — |
+| T-PEER-18 | A peer supplies different bytes or a different size for a pending artifact. | Verify the fetched digest and declared size before publishing the reference. A failed reference remains pending for recovery. | `internal/federation/core/sync/receive.go`, `internal/federation/core/sync/blobs.go` | `TestUnitStreamBlobFetch`, `TestUnitFullSyncChecksEveryDeclaredSize`, `TestAccBlobSizeReceiveSQLite`, `TestAccBlobSizeReceivePostgres` | mitigated | — |
+| T-PEER-19 | Malformed repository entries publish invalid items. | Skip unreadable entries, blank paths and conflicts the stream recognizes. The artifact item service checks the item, and the SQL store validates paths before persisting. Other apply errors propagate. | `internal/federation/core/federated/stream.go`, `internal/artifacts/core/item/federated.go`, `internal/artifacts/adapters/sql/content_items.go`, `internal/kernel/path.go` | `TestUnitStreamApplySkips`, `TestUnitApplyFederated`, `TestUnitSplitItemPath` | mitigated | — |
+| T-PEER-20 | A duplicate, out-of-order or oversized batch changes the stream position. | Require contiguous entries and at most 1,000 per batch. Lock the applied position and return the expected sequence on conflict. | `internal/federation/core/sync/engine.go`, `internal/federation/core/sync/receive.go` | `TestUnitPushGapRefusedAndSenderRecovers`, `TestUnitConcurrentAppliersApplyOnce`, `TestUnitInvalidBatches` | mitigated | — |
+| T-PEER-21 | An implausible event time affects conflict resolution and subsequent local timestamps. | The later hybrid logical timestamp wins, with origin as the tie-breaker. The receiver observes that time. Request-signature freshness governs a separate clock check. | `internal/federation/core/federated/stream.go`, `internal/federation/core/sync/receive.go`, `internal/federation/core/sync/engine.go` | `TestUnitStreamConflictRule` | to fix | #2386. The approved fix will default the configurable allowance to five minutes, reject the whole batch without advancing position, and expose recovery after source clock correction. The cited test covers ordering only. |
+| T-PEER-22 | A peer's missing acknowledgements keep old outbox entries indefinitely. | Prune fully acknowledged entries and entries beyond the retention window. Flag a peer left behind for a full sync. | `internal/federation/core/sync/prune.go` | `TestUnitPruneKeepsUnacknowledgedAndFlags`, `TestUnitPruneExpiresAcrossPages` | mitigated | — |
+| T-PEER-23 | A snapshot cursor discloses a page to another caller or from another stream. | Authorize the stream and match the saved snapshot's receiver and stream to the request. Refuse mismatch. The client also validates the stream on the returned page. | `internal/federation/core/sync/snapshot.go`, `internal/federation/adapters/peer/streamremote.go` | `TestUnitSnapshotRefusals`, `TestUnitStreamSnapshot` | to fix | #2388. The tests cover caller binding and client page validation. Direct server-side stream-binding proof is outstanding. |
+| T-PEER-24 | An imported token-signing key authorizes local records or records from another peer. | Require the access grant for import. Keep public keys under peer-specific aliases and require a token record of the verified issuer's origin. Local signing uses its own key set. | `internal/federation/core/pairing/token_keys.go`, `internal/access/core/token/federated.go` | `TestUnitShareTokenKeys`, `TestUnitPairAccessFederationSharesKeys`, `TestUnitFederatedTokenKeys` | mitigated | — |
+| T-PEER-25 | An Access Federation source replaces a built-in user. | The identity applier keeps built-in user records local through updates, overrides and full synchronization. Token records have their own trust boundary. | `internal/federation/core/accessfed/stream.go`, `internal/access/core/identitysync/applier.go` | `TestUnitApplierKeepsBuiltinUsersLocal` | mitigated | — |
+| T-PEER-26 | An incoming bundle key replaces a trusted key under the same alias. | Require the distribution grant. Import public keys in one transaction. An occupied alias with a different fingerprint returns a conflict and rolls back the batch. | `internal/federation/core/pairing/trusted_keys.go` | `TestUnitReceiveTrustedKeys`, `TestUnitTrustedKeyServerRefusals`, `TestAccDistributionKeyPropagationSQLite` | mitigated | — |
+| T-PEER-27 | A peer changes repository configuration without authority. | Check the current grant and direction in the transaction, both members in the supplied configuration, and compatibility with any existing repository. | `internal/federation/core/federated/sync.go`, `internal/federation/core/federated/receiver.go` | `TestUnitReceiverRefusals`, `TestUnitReceiverLocalWritesAndAuthority`, `TestUnitRepositoryServerAnswers` | mitigated | — |
+| T-PEER-28 | A reader of the registry's database obtains the instance signing key. | The server requires a master key at startup. Seal `instance.private_key` with the purpose and instance ID as authenticated data. Reading the sealed key requires that keyring. | `cmd/artifactweave/main.go`, `internal/platform/store/sql/instance.go` | `TestUnitRequireMasterKey`, `TestAccSealedColumnsComplete`, `TestAccInstanceIDDoesNotUnsealPrivateKey` | mitigated | — |
+| T-PEER-29 | A peer cancels another peer's trust or unrelated grants. | Select the peer from the verified caller and remove only the named use case. Remove the peer when its last grant is gone. | `internal/federation/adapters/peer/pair.go`, `internal/federation/core/pairing/service.go` | `TestUnitUnpair`, `TestUnitPairServerRefusals` | mitigated | — |
+| T-PEER-30 | A compromised two-way repository member issues authorized changes. | Grant only to a member trusted with writes and configuration in the federation. Authentication identifies the member making a change. | `internal/federation/core/federated/receiver.go`, `internal/federation/core/federated/sync.go` | `TestUnitReceiverTrustDirections` | accepted | P13. A two-way writer necessarily controls the changes it originates. |
+| T-PEER-31 | A restored or cloned member resumes against incompatible peer history. | Sequence checks alone cannot identify a restored stream generation. REC-04 owns stream identity and recovery. | `internal/federation/core/sync/receive.go` | — | to fix | REC-04 [#2358](https://github.com/weaveplatform/artifactweave/issues/2358) |
+| T-PEER-32 | A compromised receiving-only member discloses the repository content shared with it. | Persist the one-way grant and restrict content to authorized streams. | `internal/federation/core/federated/receiver.go`, `internal/federation/core/sync/blobs.go` | `TestUnitReceivingOnlyPairDirection` | accepted | P13. Delivering repository data necessarily gives the receiver a copy. |
+| T-PEER-33 | A compromised platform follower supplies misleading status about itself. | Bind follower identity during pairing. The controller owns connection groups and selects their follower IDs. | `internal/federation/core/pairing/followers.go`, `internal/federation/adapters/peer/status.go` | `TestUnitAddFollower` | accepted | P14. The controller relies on a follower's own authenticated status. |
+| T-PEER-34 | A compromised Access Federation source supplies identity changes within its grant. | Grant only to a peer trusted as an identity authority. Preserve origin on imported token records and keep built-in user records local. | `internal/federation/core/accessfed/stream.go`, `internal/access/core/token/federated.go` | `TestUnitFederatedTokenKeys`, `TestUnitAccessStreamConvergesEveryEntityType` | accepted | P14. The grant delegates authority over federated identities and tokens. |
+| T-PEER-35 | A compromised Distribution source supplies an additional verification key. | The distribution grant authorizes new public keys and protects occupied aliases. The edge trusts the source to choose legitimate keys. | `internal/federation/core/pairing/trusted_keys.go` | `TestUnitReceiveTrustedKeys` | accepted | P15. Trusting a source to distribute signing keys includes its choice of new keys. |
+| T-PEER-36 | Someone other than the intended recipient obtains an unused pairing invitation. | Use a confidential administrative channel. Short expiry and one-time redemption limit the window, and the issuer binds the first redemption to an identity and key. | `internal/federation/core/pairing/service.go`, `internal/federation/core/pairing/token.go` | `TestUnitAccept`, `TestUnitRedeemRefusals` | accepted | P13. The invitation authorizes its first holder for the specified use case. |
+| T-PEER-37 | A network peer connection lacks confidentiality. | Decision 0021 requires HTTPS. Certificate verification covers HTTPS connections, but the client also permits HTTP peer URLs. | `internal/federation/adapters/peer/client.go` | `TestUnitClientTLSVerified` | to fix | #2387. The cited test covers certificate validation only. |
 
 ## Threats to analyse (P18)
 

@@ -17379,7 +17379,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/stoppudprocess.md
   /api/system/support/bundle:
     post:
-      description: Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+      description: Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
       operationId: createSupportBundle
       requestBody:
         content:
@@ -17417,7 +17417,7 @@ paths:
       x-cost: expensive
   /api/system/support/bundle/{bundleId}:
     delete:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501. Support bundles are P38's.
       operationId: deleteSupportBundle
       parameters:
         - $ref: '#/components/parameters/BundleId'
@@ -17443,7 +17443,7 @@ paths:
         - path:bundleId
       x-cost: expensive
     get:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501. Support bundles are P38's.
       operationId: getSupportBundleMetadata
       parameters:
         - $ref: '#/components/parameters/BundleId'
@@ -17472,7 +17472,7 @@ paths:
       x-cost: ordinary
   /api/system/support/bundle/{bundleId}/archive:
     get:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501. Support bundles are P38's.
       operationId: getSupportBundle
       parameters:
         - $ref: '#/components/parameters/BundleId'
@@ -17505,7 +17505,7 @@ paths:
       x-cost: ordinary
   /api/system/support/bundles:
     get:
-      description: Not implemented; answers 501.
+      description: Not implemented; answers 501. Support bundles are P38's.
       operationId: listSupportBundles
       responses:
         '200':
@@ -18595,7 +18595,7 @@ paths:
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/getopenmetricsforartifactory.md
   /api/v1/metrics/application:
     get:
-      description: 'Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.'
+      description: 'Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format. Application metrics are P38''s.'
       operationId: getArtifactoryApplicationMetrics
       responses:
         '200':

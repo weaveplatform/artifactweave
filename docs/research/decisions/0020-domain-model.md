@@ -1,6 +1,8 @@
 # 0020: Domain model derived from the wire entities
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The domain types, initial wire projections and converter round-trip tests are in place. P18 owns the bundled-schema proof ([#2393](https://github.com/weaveplatform/artifactweave/issues/2393)), and P20 owns the expanded inventory.
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
@@ -103,9 +105,10 @@ Alternatives considered:
   fixture rather than the parity test.
 - Converters must reproduce the per-endpoint quirks exactly; a boolean that Artifactory
   returns as `"true"` must be returned as `"true"`.
-- The oracle leaves several shapes untyped (free-form objects); those entities are
-  modelled from the research and must be captured against a live Artifactory before their
-  phase closes. Build-info is no longer among them: the oracle has fetched the Builds API
+- The oracle leaves several shapes untyped (free-form objects). Those entities are
+  modelled from the research. P19 owns the live comparison for the initial scope
+  ([#216](https://github.com/weaveplatform/artifactweave/issues/216)).
+  Build-info is no longer among them: the oracle has fetched the Builds API
   family, whose `uploadbuild` block types the `BuildInfo` document, since
   [#194](https://github.com/weaveplatform/artifactweave/pull/194)
   ([research 22](../22-aql-searches-build-info.md#32-the-document)).
@@ -115,10 +118,14 @@ Alternatives considered:
 
 - The parity oracle (`make parity`) compares our specs with the cached definitions per
   operation; a shrinking baseline shows the wire forms converging.
-- `TestSpecMatchesGoTypes`-style contract tests for the existing domain model: a fully populated domain
-  value round-trips through every wire converter and validates against the matching
-  schema in `api/*.openapi.yaml`, so a field added in one place and not the others fails
-  CI.
+- `TestUnitPermissionAccessRoundTrip`, `TestUnitUserLegacyRoundTrip`,
+  `TestUnitUserAccessRoundTrip` and `TestUnitGroupRoundTrips` exercise permission,
+  user and group converters.
+- **Not delivered (owner: P18).** [#2393](https://github.com/weaveplatform/artifactweave/issues/2393)
+  owns validation of populated converter outputs against bundled schemas.
+  The domain-model contract requires a fully populated domain value to round-trip
+  through every wire converter and validate against the matching schema in
+  `api/*.openapi.yaml`, so a field added in one place fails CI when it is missing elsewhere.
 - The Terraform fixture and the JFrog CLI acceptance features exercise the fields the
   oracle cannot see.
 - Store contract suites (`storetest`) assert that every column in section 4 of the

@@ -110,7 +110,7 @@ claim of runtime support.
 | [docs/research/decisions/](docs/research/decisions/README.md) | Decision records |
 | [docs/implementation/](docs/implementation/plan.md) | Phases, milestones, definition of done, repository layout |
 | [Capability roadmap](docs/implementation/capability-roadmap.md) | Scope ownership, remaining gaps, supersession evidence and P20–P41 commitments |
-| [docs/operations/](docs/operations/configuration-reference.md) | Configuration, reverse proxy, backup and restore |
+| [docs/operations/](docs/operations/configuration-reference.md) | Install, verify and upgrade, configuration, reverse proxy, backup and restore |
 | [docs/security/threat-model.md](docs/security/threat-model.md) | Threat model |
 
 ## Development
@@ -184,8 +184,12 @@ cosign verify ghcr.io/weaveplatform/artifactweave:0.1.0 \
 
 docker run --rm -p 8081:8081 -v artifactweave-data:/data \
   -v "$PWD/artifactweave.yaml:/etc/artifactweave/artifactweave.yaml:ro" \
+  -e ARTIFACTWEAVE_MASTER_KEY \
+  -e ARTIFACTWEAVE_BOOTSTRAP_ADMIN_PASSWORD \
   ghcr.io/weaveplatform/artifactweave:0.1.0
 ```
+
+See the [install guide](docs/operations/install.md) for verification, volumes and upgrades.
 
 ## Licence
 

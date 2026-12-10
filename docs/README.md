@@ -15,7 +15,7 @@ describe future phases; their API inventories and design choices are not impleme
 | [implementation/deviations.md](implementation/deviations.md) | Where artifactweave deliberately differs from Artifactory, and where it follows Artifactory over JFrog's documentation |
 | [implementation/repo-layout.md](implementation/repo-layout.md) | Implemented and planned packages, and naming rules |
 | [implementation/api-description-conventions.md](implementation/api-description-conventions.md) | How fields and parameters are described in the OpenAPI sources |
-| [security/threat-model.md](security/threat-model.md) | Assets, trust boundaries, implemented controls and remaining threat analysis |
+| [security/threat-model.md](security/threat-model.md) | Assets, trust boundaries, implemented controls and the threat register |
 | [security/fuzz-campaigns.md](security/fuzz-campaigns.md) | Reviewed fuzz targets and bounded campaign results |
-| [operations/](operations/configuration-reference.md) | Configuration reference, reverse proxy, backup and restore |
+| [operations/](operations/configuration-reference.md) | [Install, verify and upgrade](operations/install.md), configuration reference, reverse proxy, backup and restore |
 | [testing/ci.md](testing/ci.md) | Workflows, the jobs this project adds and why acceptance runs on Linux only |

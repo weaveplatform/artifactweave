@@ -411,12 +411,12 @@ var distributionRetained = []struct{ route, phase string }{
 	},
 	{"GET /distribution/api/v2/distribution/key/{key_name}", "P24"},
 	{"POST /distribution/api/v2/distribution/key/propagate/{key_name}", "P24"},
-	{"POST /distribution/api/v1/system/support/bundle", "P18"},
-	{"GET /distribution/api/v1/system/support/bundles", "P18"},
-	{"GET /distribution/api/v1/system/support/bundle/{bundle_id}", "P18"},
-	{"PUT /distribution/api/v1/system/support/bundle/{bundle_id}", "P18"},
-	{"DELETE /distribution/api/v1/system/support/bundle/{bundle_id}", "P18"},
-	{"GET /distribution/api/v1/system/support/bundle/{bundle_id}/archive", "P18"},
+	{"POST /distribution/api/v1/system/support/bundle", "P38"},
+	{"GET /distribution/api/v1/system/support/bundles", "P38"},
+	{"GET /distribution/api/v1/system/support/bundle/{bundle_id}", "P38"},
+	{"PUT /distribution/api/v1/system/support/bundle/{bundle_id}", "P38"},
+	{"DELETE /distribution/api/v1/system/support/bundle/{bundle_id}", "P38"},
+	{"GET /distribution/api/v1/system/support/bundle/{bundle_id}/archive", "P38"},
 	{"GET /distribution/api/v1/metrics", "P18"},
 	{"POST /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/trigger_xray_scan", "P26"},
 }
@@ -424,8 +424,8 @@ var distributionRetained = []struct{ route, phase string }{
 // TestUnitDistributionRetainedOperations: the sixteen retained operations
 // answer an administrator 501 in the Distribution envelope, with the
 // releases module mounted, and their spec descriptions name the phase that
-// receives them (decision 0023, retained operations). The P18 ones name
-// P38 too, which receives their advanced administration.
+// receives them (decision 0023, retained operations).
+// The support-bundle ones name P38 (owner decision of 2026-12-09).
 func TestUnitDistributionRetainedOperations(t *testing.T) {
 	if len(distributionRetained) != 16 {
 		t.Fatalf("%d retained operations, want 16", len(distributionRetained))
@@ -441,8 +441,7 @@ func TestUnitDistributionRetainedOperations(t *testing.T) {
 			continue
 		}
 		op := item.GetOperation(method)
-		if !strings.Contains(op.Description, c.phase) ||
-			c.phase == "P18" && !strings.Contains(op.Description, "P38") {
+		if !strings.Contains(op.Description, c.phase) {
 			t.Errorf("%s: description %q names no receiving phase %s", c.route, op.Description, c.phase)
 		}
 		body, contentType := plausibleBody(op.RequestBody)
