@@ -247,6 +247,7 @@ head is tracked in the probe PR before #673 closes.
 | `dependency-review.yml` | GitHub Dependency Review |
 | `deps-refresh.yml`, `auto-merge.yml`, `dependency-references.yml`, `release-please.yml` | Dependency currency, automatic PR and merged-main reference repair, Terraform README refresh, auto-merge once the current head passes the gate, releases |
 | `release.yml` (on a `v*` tag, and on pull requests that change it, `.goreleaser.yaml` or `Dockerfile.release`) | Builds, checksums, SBOMs and signs the release binaries and appends them to the release, and publishes the signed multi-arch image to GHCR; see [Releases](#releases) |
+| `release-image.yml` | Builds and checks the snapshot on full runs or checks a supplied published image on dispatch. See [Release smoke list](#release-smoke-list) |
 | `upstream-conformance.yml` (03:17 UTC daily and manual) | Bounded public read-only registry probes with native Helm/crane/Terraform and explicit HTTP-only evidence for other families; the corrected merged-main run passed all 15 families, see [Public upstream conformance](#public-upstream-conformance-p9) |
 | `cloud-conformance.yml` (manual) | The blob contract and probes against real GCS, Azure and S3; see [Real-cloud conformance](#real-cloud-conformance-manual) |
 | `platform-auth-check.yml` (manual, and on pull requests that change a bootstrap) | Proves GitHub's trust in the deployer identities; see [Cloud trust and environments](#cloud-trust-and-environments) |
@@ -287,6 +288,7 @@ tests run as part of `make deploy-check`.
 | `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory` and `jfrog/platform` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates each scenario in `deploy/artifactweave/terraform`: repositories, identity, oidc, cdn-repositories, remote-repositories, virtual-repositories, webhooks and single-replication. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform` |
 | `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs `go test -race -shuffle=on` with whole-module `-cover` on `./test/peers/...` directly, with no make target or wrapper. Each scenario starts two or three instances of serve's runtime as separate processes on their own ports, data directories and databases, each reached at one ingress address that is its base URL and reaching the others through an egress proxy of its own that partitions and heals; see [Multi-instance scenarios](#multi-instance-scenarios-acceptance-peers). Selected on full runs and for changes under `test/peers/`, `internal/federation/`, `test/server/federation/`, `internal/access/` or `internal/releases/`. Uploads `cover-accept-peers`, and the instances' complete server logs as `peer-logs` when it fails |
 | `deploy-terraform` | `ubuntu-latest` | P4b | `make deploy-check`: the `prove-matrix` table test and the reference-deployment contract lint, then over every Terraform root in `deploy/` and `test/terraform`: `terraform fmt -check`, `terraform validate`, tflint with the aws, google and azurerm rulesets, `trivy config`, `terraform test` against mocked providers, and the terraform-docs drift check (#124, decision 0030). Needs no cloud credentials |
+| `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) on the GoReleaser snapshot and supplies its result to the full-profile gate |
 
 The required native acceptance partitions, `oci-conformance`, `terraform` and
 `acceptance-peers` are listed in the coverage job's `needs` and in the `gate` job's
@@ -1958,6 +1960,39 @@ before a tag rather than after it. Locally:
 `goreleaser check` and `goreleaser release --snapshot --clean --skip=sign,sbom`, which writes
 to the gitignored `dist/`.
 
+## Release smoke list
+
+P18 requires the release smoke list to pass against the container image. A full-profile pull request builds a GoReleaser snapshot and runs SMK-01 through SMK-11. For [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379), the maintainer dispatches the same workflow against the published image and reads the result. The script checks every pass condition. Only a published image has a registry index and a release signature.
+
+| ID | Item | Client | Passes when | Runs |
+|---|---|---|---|---|
+| SMK-01 | Image identity | Docker | The image declares the release user, working directory, port, entry point and command. The binary reports a release version, 40-digit commit and build date. A supplied expected version matches. | Full PR and QUA-02 |
+| SMK-02 | First start as shipped | curl | Main and upstream start with fresh volumes and the shipped defaults. Both reach readiness within 60 seconds, answer ping with `OK`, report liveness and serve router health. | Full PR and QUA-02 |
+| SMK-03 | Admin token | curl | The bootstrap password mints an admin-scoped token. Version returns 200 with the token and 401 anonymously. Later requests authenticate with tokens. | Full PR and QUA-02 |
+| SMK-04 | Generic repository and build-info (M1) | jf | Ping, upload, search, byte-identical download, copy, move, set and search properties, publish and read build-info, and delete all succeed. A file remains for the restart check. | Full PR and QUA-02 |
+| SMK-05 | Docker push and pull (M2) | Docker | An authenticated push of a one-file scratch image succeeds. After removing the local tag, pulling it produces the original image ID. | Full PR and QUA-02 |
+| SMK-06 | npm through local, remote and virtual (M2, M3) | pinned npm | Two native publishes and fresh installs through each repository reproduce both packages' payload hashes. | Full PR and QUA-02 |
+| SMK-07 | Maven through local, remote and virtual (M2, M3) | pinned Maven | Two native deploys and fresh dependency resolutions reproduce the published JAR hashes using only the pinned build tools. | Full PR and QUA-02 |
+| SMK-08 | Go through local, remote and virtual (M2, M3) | jf, Go | Two native publishes and fresh authenticated HTTPS module downloads reproduce their payload hashes. A virtual repository with one remote member proves remote resolution. | Full PR and QUA-02 |
+| SMK-09 | PyPI through local, remote and virtual (M3) | pinned Python and uv | Two native wheel publishes and fresh installs reproduce the payload hashes. | Full PR and QUA-02 |
+| SMK-10 | Terraform apply of one scenario (M1) | pinned Terraform | The identity scenario applies against main, plans with exit code 0, and destroys with an empty state using the pinned provider mirror. | Full PR and QUA-02 |
+| SMK-11 | Graceful stop and restart with data intact | Docker, curl, npm | Main exits 0 on SIGTERM and restarts within 60 seconds. Its original token, file bytes, Docker image and npm package survive. | Full PR and QUA-02 |
+| SMK-12 | Signature and platforms (published image only) | cosign, Docker Buildx | Keyless verification checks the release workflow's tag identity and GitHub OIDC issuer. The image index includes linux/amd64 and linux/arm64. | Published image at QUA-02 only |
+
+For each package format, package A is published on main and package B on the upstream. The three installs fetch A from local, B from remote, and both from virtual. Each starts with an empty client directory and package cache. The Go remote is read through its single-member virtual because direct Go remote reads return 501. Maven receives a private copy of the checksum-verified build tools for each run.
+
+Run `test/smoke/run.sh --list` to print the item IDs and titles without installing clients. On Linux, `test/smoke/run.sh [--expect-version V] [--published V] <image>` runs the list. A published version also sets the expected version. Snapshots report SMK-12 as `N/A unsigned snapshot`. Set `SMOKE_WORK` to retain the result and logs in a chosen directory. Otherwise a temporary directory is removed on success and its path is reported on failure. Exit codes are 0 for success, 1 for an item failure and 2 for invalid arguments or missing clients.
+
+The run needs Docker, Go, curl, OpenSSL, Python 3, jq, Perl and zip. Set `ARTIFACTWEAVE_JF_BIN`, `ARTIFACTWEAVE_TERRAFORM_BIN`, `ARTIFACTWEAVE_NODE_IMAGE`, `ARTIFACTWEAVE_MAVEN_IMAGE`, `ARTIFACTWEAVE_PYTHON_IMAGE` and `ARTIFACTWEAVE_MAVEN_TOOLS` to the pinned tools, images and verified tool cache used by acceptance. Published runs also require `ARTIFACTWEAVE_COSIGN_BIN`.
+
+Dispatch against a release tag that includes the workflow, replacing `<V>` with the numeric version (for example, `1.2.3`).
+
+```sh
+gh workflow run release-image.yml --ref 'v<V>' -f 'image=ghcr.io/weaveplatform/artifactweave:<V>' -f 'version=<V>'
+```
+
+The `release-image-smoke` artifact retains the item results and both service logs for seven days. M4 federation, Access Federation, release-bundle distribution, cold storage and Workers are exercised by `acceptance-peers` and by the release-image Terraform scenarios tracked in [REL-02](https://github.com/weaveplatform/artifactweave/issues/2360). The acceptance features cover projects, events, cleanup and replication.
+
 ## Local equivalents
 
 | Command | What |
@@ -1970,6 +2005,7 @@ to the gitignored `dist/`.
 | `make generate` | Regenerate servers and clients; CI fails on drift |
 | `make terraform TERRAFORM_MODE=apply` | The terraform job (needs `terraform`; without the mode it only validates) |
 | `make deploy-check` | The deploy-terraform job (fetches pinned tools into `.tools/`; set `GITHUB_TOKEN` if tflint hits GitHub's rate limit) |
+| `test/smoke/run.sh <image>` | The release image job on Linux with Docker and the pinned clients |
 | `make deploy-docs` | Rewrite the terraform-docs sections of the READMEs |
 | `make platform-<target> SCENARIO=<cloud>/<scenario>` | A target of a `deploy/platform` scenario on a real cloud, for example `platform-plan SCENARIO=gcp/single-bucket`; `gcp-<target>`, `azure-<target>` and `aws-<target>` are short forms for the three `single-bucket` scenarios. CI never runs these |
 | `make platform-verify SCENARIO=<cloud>/<scenario>` | `test/platform` against a scenario you applied, through the same `deploy/ci/platform-tests.sh` step CI runs; `platform-up`, `platform-smoke` and `platform-down` run artifactweave natively against it (`deploy/ci/local.sh`) |
