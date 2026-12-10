@@ -131,6 +131,7 @@
 // repository stream (FED-02); recovery, Forget and priority (FED-04);
 // operator retry cancellation and same-stamp pending full-sync repair (FED-06);
 // Recipients, Selector and the withheld entry for the access stream (AFED-03).
+// P18 (SEC-09) verifies snapshot cursor stream binding at the engine.
 //
 // REC-04: A peer position identifies its stream and last entry. Foreign positions stop
 // event delivery and persist a divergence notice. Only an operator-authorized

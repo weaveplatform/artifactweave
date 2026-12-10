@@ -146,18 +146,20 @@ func (h *chunkHeader) UnmarshalBinary(data []byte) error {
 		return nil
 	}
 
-	h.uncompressed = uint32(uint16BE(data[1:3]))
+	var fields [6]byte
+	copy(fields[:], data)
+	h.uncompressed = uint32(uint16BE(fields[1:3]))
 	if c <= cU {
 		return nil
 	}
-	h.uncompressed |= uint32(data[0]&^hLRND) << 16
+	h.uncompressed |= uint32(fields[0]&^hLRND) << 16
 
-	h.compressed = uint16BE(data[3:5])
+	h.compressed = uint16BE(fields[3:5])
 	if c <= cLR {
 		return nil
 	}
 
-	h.props, err = PropertiesForCode(data[5])
+	h.props, err = PropertiesForCode(fields[5])
 	//nolint:staticcheck // QF1001: upstream's form, kept as v0.5.18 writes it
 	if !(h.props.LC+h.props.LP <= 4) {
 		return fmt.Errorf(
