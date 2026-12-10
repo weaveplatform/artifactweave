@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -12,6 +13,27 @@ type FolderPrefix struct {
 	Path       string
 	Bound      Values
 	Descriptor bool
+}
+
+// Folder values are matched in isolation. Compiling the whole path does
+// not validate the expression in this separate context.
+func compileFolderValues(nodes []node) error {
+	for i := range nodes {
+		n := &nodes[i]
+		if n.group != nil {
+			if err := compileFolderValues(n.group); err != nil {
+				return err
+			}
+		}
+		if n.token != "" {
+			re, err := regexp.Compile("^(?:" + n.regex + ")$")
+			if err != nil {
+				return fmt.Errorf("%w: token %q: %w", ErrPattern, n.token, err)
+			}
+			n.folderValue = re
+		}
+	}
+	return nil
 }
 
 // FolderPrefixes renders known values through optional groups, distinguishing
@@ -74,7 +96,7 @@ func (r *folderRenderer) render(nodes []node) bool {
 			if !known || value == "" {
 				return false
 			}
-			if !regexp.MustCompile("^(?:" + n.regex + ")$").MatchString(value) {
+			if !n.folderValue.MatchString(value) {
 				return false
 			}
 			r.text.WriteString(value)
