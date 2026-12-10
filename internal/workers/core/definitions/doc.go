@@ -30,10 +30,12 @@
 // # Invariants
 //
 //   - The caller is authorised before anything is read: platform
-//     administrators may do everything; a project administrator only with
+//     administrators may manage definitions in any project and project
+//     administrators may manage definitions only with
 //     the project named (the body's projectKey on a save, the query's on a
 //     read or delete), and only on that project's workers. A worker outside
-//     the project named answers not found (baseline rule 12).
+//     the project named answers not found (baseline rule 12). A source change
+//     also requires the recorded creator acting with full execution scope.
 //   - The action must be in the catalogue, an alias included; it is stored
 //     as sent. The filter follows the action's filterType and
 //     mandatoryFilter (baseline rule 6), the mandatory member being required
@@ -67,6 +69,8 @@
 // engine decodes a test's base64 code as a save does. #2301 needs no code
 // here: the catalogue made BEFORE_REPO_CREATE's repository filter
 // mandatory, so the filter rule above refuses an enabled one without it.
+//
+// SEC-14 restricts source changes to the recorded creator acting with full execution scope.
 //
 // # Testing
 //

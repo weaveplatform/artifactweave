@@ -510,6 +510,40 @@ starts once per run. The harness itself is excluded from the per-package
 coverage floor like the server harness; the instances' production coverage is
 gated.
 
+## Restore drill
+
+The `@restore @storage` feature runs the real binary against filesystem hot and
+cold stores. Docker supplies a dedicated PostgreSQL 17 container with its own
+`pg_dump` and `pg_restore`. Run the drill from the repository root.
+
+```sh
+GOWORK=off ARTIFACTWEAVE_ACCEPT_TAGS=@restore go test -count=1 -v -run '^TestAccFeatures$' ./test/acceptance/
+```
+
+On macOS, also set `ARTIFACTWEAVE_ACCEPT_LOCAL=1`.
+
+- **A stopped instance restores into a fresh instance** runs on SQLite and
+  PostgreSQL. Artifactweave stays stopped while the drill copies the database
+  and both stores. After destroying the source, the drill verifies downloaded
+  bytes and checksums, live and revoked tokens, a remote password, a worker
+  secret, encrypted Terraform state, a cold archive and both registry identities.
+- **A fresh instance with another master key does not serve** verifies a restored
+  SQLite instance refuses its sealed identity before serving requests.
+- **An unreferenced young hot blob survives manual collection** pairs an earlier
+  stopped PostgreSQL dump with later stopped filesystem stores. It checks that the
+  collector preserves the young bytes and that the restored registry serves the
+  original file.
+- **An old hot blob can be collected immediately after overwrite** uses the same
+  deliberately mixed recovery point with a blob already outside its grace period.
+  The collector removes its bytes. Restored metadata returns 200 and the
+  unconditional download returns 500.
+
+The mixed copies characterize the effect of creation age on hot collection.
+The first scenario follows the supported single-instance backup procedure.
+REC-04 tracks the separate federation recovery scenarios in `test/peers`.
+[Recovery-point rules](../research/recovery-point-rules.md#prescribed-procedure) ·
+[REC-04 federation scenarios](https://github.com/weaveplatform/artifactweave/issues/2358)
+
 ## Public upstream conformance (P9)
 
 [`upstream-conformance.yml`](../../.github/workflows/upstream-conformance.yml)
@@ -677,6 +711,10 @@ log on failure, and starts tests only after every selected image builds
 successfully. Local `make accept` runs the deterministic scenarios
 with the default 15-minute test watchdog;
 set `ARTIFACTWEAVE_ACCEPT_TAGS=@bowerlive` for the live public probe.
+
+On macOS with Docker Desktop and cached Go dependencies, the four restore
+scenarios (five executions) passed in 15.27s. The tagged command took 26.05s
+wall time including compilation on 2026-12-10.
 
 Gradle runs in its own informational job with a 10-minute step deadline. It
 cannot consume the required jobs' budgets or prevent their coverage upload.

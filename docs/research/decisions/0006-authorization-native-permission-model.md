@@ -1,6 +1,8 @@
 # 0006: Authorization: native Artifactory permission model
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P4 (Done 2026-10-14) and P11 (Done 2026-11-23)** ([Build status](../../implementation/plan.md#build-status)). P4 delivered the native evaluator and permission APIs. P11 delivered project-role evaluation and authorization. The inferred Artifactory responses remain on [#216](https://github.com/weaveplatform/artifactweave/issues/216) for P19.
 
 Checked against: Artifactory 7.161.32 (self-managed; SaaS 7.174.0); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)); [the 7.x check](#artifactory-7x-check) records it.
 
@@ -112,8 +114,9 @@ where here a token's artifact entries only narrow what its user and groups alrea
   against the documented examples.
 - A permission target that names a repository that no longer exists is kept and ignored,
   as Artifactory does.
-- Build and release-bundle resources are accepted in targets; only the build resource has
-  behaviour in v1.
+- Build and release-bundle resources are accepted in permission targets. The legacy v1
+  permission API writes the artifact section. Build and release-bundle authorization use
+  the same evaluator.
 
 ## Implementation notes (`internal/access/core/authz`, #75)
 
@@ -138,8 +141,8 @@ These are choices made where no source documents Artifactory's behaviour:
     group grants.
   - `applied-permissions/groups:…` acts through every group it names, whether or not the
     subject belongs to it, and drops the user's direct grants. The evaluator keeps only the
-    named groups the subject has, so `auth.Principal.Subject` first adds the named groups to
-    the subject (`internal/access/core/authn/principal.go`). Access documents the same: a groups-only
+    named groups the subject has, so `SubjectOf` first adds the named groups to
+    the subject (`internal/access/api/authz.go`). Access documents the same: a groups-only
     token acts through "Explicitly mapped groups only"
     ([access tokens](https://docs.jfrog.com/administration/docs/access-tokens), "Transient
     Users and Auto Join Groups").
@@ -169,7 +172,7 @@ These are choices made where no source documents Artifactory's behaviour:
 
 ## Applying it to requests (#80)
 
-- **Once per request.** The authentication middleware authorises every principal (`auth.Authorize`): it builds the `authz.Decider` from the user's own admin flag, groups and token scope, and sets the principal's `Admin` and `Groups` to the evaluator's answers. A token scope can remove the admin flag, an admin-privilege group adds it, and `/groups` acts through the named groups. Handlers ask that one decider every question, and nothing reads the permissions again.
+- **Request authorization.** The authentication middleware uses the access module's authorizer to build an `authz.Decider` from the user's own admin flag, groups and token scope, and sets the principal's `Admin` and `Groups` to the evaluator's answers. A token scope can remove the admin flag, an admin-privilege group adds it, and `/groups` acts through the named groups. Handlers reuse the request decider. Operations that depend on current authority also recheck it at their guarded transaction boundary.
 - **Paths.**
   - Deploy, download, delete, properties, copy, move and multipart check the item's repository-relative path.
   - A download or storage read first checks the requested path as a folder, so it allows anything at or below it. Once the item is found, which in a virtual repository means in a member, the exact right is checked.
@@ -271,10 +274,9 @@ undocumented.
     `include_inherited_groups` (the default), the named users' groups count among them
     (*inferred*: their grants are why the permission matched).
   - User names match without regard to case, group names exactly (documented). The user
-    store keeps names as given, so `permission.Service.FoldUsers` reads the users and keeps
-    every one whose name differs from the filter only in case; a filter for `dev` matches
-    both `dev` and `Dev` when both exist (*inferred*: 7.x stores user names in lower case,
-    so it never has two).
+    store keeps folded names, so `permission.Service.FoldUsers` looks up each requested
+    name by its folded spelling and deduplicates the results (*inferred*: 7.x stores user
+    names in lower case, so it never has two).
 - **Statuses:**
 
   | Request | Answer | Source |
@@ -339,10 +341,14 @@ The inferred point is on [#216](https://github.com/weaveplatform/artifactweave/i
 
 - A route × principal matrix test over every operation with admin, a scoped user, a group
   member, a project member, a narrowed token and anonymous. `internal/app/matrix_test.go`
-  (#84) covers every implemented route with all of these but project members, who arrive in
-  P11. Each row states who may make its request from this model, and a guard fails while an
-  implemented route has no row.
-- Converter round-trip tests across v1, v2 and Access v2.
+  (#84) covers every implemented route with the common principals and has no project-member
+  principal. Each row states who may make its request from this model, and a guard fails
+  while an implemented route has no row. `TestAccProjectAdministrationPrincipalMatrix`
+  checks project administration with ordinary members and delegated administrators.
+  `TestAccProjectContentTokenCeilingsAndRevocation` and
+  `TestAccProjectContentTokenSQLCeilingsAndRevocation` cover project-role access to content
+  and its token ceilings on the in-memory and SQL stores.
+- `TestAccPermissionAcrossFormats` checks converter round trips across v1, v2 and Access v2.
 - `jf rt permission-target-*`, `artifactory_permission_target` and `platform_permission`
   in the acceptance suite.
 

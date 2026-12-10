@@ -65,6 +65,17 @@ being trimmed **[I]**.
 `dry_run` resolves and returns the list without storing. Updates are allowed only before
 signing.
 
+Create and update accept the owning project in `spec.project_key` **[D]**. A create
+with both `?project` and `spec.project_key` requires them to agree. An update checks
+the supplied project against the version's stored project before resolving AQL.
+The write response includes the spec, the sum of the frozen artifact sizes,
+`sourceRepoPath`, `targetRepoPath`, and the local Artifactory service ID that
+resolved the query. A signed write also commits the store job and reports
+`IN_PROGRESS` in `state_details`. Both writes report `NOT_TRIGGERED` for Xray.
+The read projections and signed manifest retain their existing path fields.
+[Create Release Bundle v1](https://docs.jfrog.com/artifactory/reference/createreleasebundlev1version)
+and [Update Release Bundle v1](https://docs.jfrog.com/artifactory/reference/updatereleasebundlev1version).
+
 Every version operation is an administrator's, and a refusal comes before any query
 runs. A dry run of a version that exists answers 409, as the create would **[I]**. A query
 that selects nothing answers 400 **[I]**. An artifact two queries select is kept once, as
@@ -80,8 +91,8 @@ DeleteAll answer 404 for a name with no version.
 
 **States.** There are three: `OPEN` (created, editable), `SIGNED` (manifest signed,
 immutable) and `STORED` (artifacts copied into the storing repository, so the bundle
-survives deletion of its sources). There is no `READY_FOR_DISTRIBUTION`: no source shows
-it ([research 17 §5](../17-undocumented-shapes.md#5-distribution-and-release-bundles-v1)).
+survives deletion of its sources). The current write schema also lists `READY_FOR_DISTRIBUTION`; the local lifecycle
+implements the three states above ([research 17 §5](../17-undocumented-shapes.md#5-distribution-and-release-bundles-v1)).
 `OPEN` and `SIGNED` are the values the archived reference shows; `STORED` on the wire is
 **[I]**. A version is sent with both `state`, the name the archived examples use, and
 `status`, the name the current reference block uses
@@ -93,7 +104,7 @@ holding the same value. Versions carry `created_by`, `distributed_by` and `archi
 
 | Operation | Answer | Source |
 |---|---|---|
-| Create | 201; 200 on a dry run; 409 when the version exists | [S] `create.go:67` accepts 201, and 200 only when `dry_run` is set; research 17. The current reference page documents 200 alone ([Create Release Bundle V1 Version](https://docs.jfrog.com/artifactory/reference/createreleasebundlev1version.md)), which `jf ds rbc` refuses |
+| Create | 201; 200 on a dry run; 409 when the version exists | [S] `create.go:67` accepts 201, and 200 only when `dry_run` is set; research 17. The current reference page documents 201 for creation and 200 for a dry run ([Create Release Bundle V1 Version](https://docs.jfrog.com/artifactory/reference/createreleasebundlev1version.md)) |
 | Update | 200 | [S] `update.go:62` |
 | Sign | 200 with the manifest's SHA-256 in `X-Checksum-Sha256`; create with `sign_immediately` returns the same header | [S] `sign.go:48`, `create.go:72` |
 | Sign a signed version | 400 | research 17 |
@@ -120,7 +131,8 @@ Verification goes through `access/api.TrustedKeys` alone, so an edge's distribut
 import share one path.
 
 **Sign and store.** RB-05 (#2088) serves `POST .../{name}/{version}/sign` and
-`sign_immediately` on a create or update. The default bundle signing key signs; with none,
+`sign_immediately` on a create or update. An immediate sign uses the bundle key selected by `signing_key_alias`, or the default
+key when the alias is absent. Without a default or a supplied alias,
 the request answers 400 "no signing key is configured". The signature and JWS are made
 outside the transaction; one transaction then re-reads the version under a row lock,
 refuses with 409 if its description, notes or artifact list changed since the read

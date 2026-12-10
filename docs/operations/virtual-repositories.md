@@ -183,8 +183,17 @@ are separate caches, not a claim of an R8 virtual merged-document cache.
 
 Storage file/folder views use stored local/federated/cache members, never a cold
 remote listing. File details come from the first readable stored item, with the
-virtual key in the response; folder children are a union. `?list`/`?stats` are
-supported. `?lastModified`/`?permissions` retain 400; properties select the first
+virtual key in the response; folder children are a union. `?list` is supported,
+including `?list&deep=1` on a nested virtual.
+
+`?stats` checks Read on the virtual path and applies the storage refusal rules
+if the caller lacks Read. An authorized request returns HTTP 404
+`Unable to find item path`. Download statistics are stored on the member file
+path. The Artifactory 7.x Read requirement is inferred [I]. See
+[ADR 0008 § R9](../research/decisions/0008-virtual-repositories.md#r9-storage-api-and-browsing)
+and [the HTTP evidence in PR #1638](https://github.com/weaveplatform/artifactweave/pull/1638).
+
+`?lastModified`/`?permissions` retain 400; properties select the first
 nonempty member property set. HTML folder browsing can include remote live
 children. Pattern/property differences from downloads remain [I]
 ([browse entry](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6938348451)). An npm/Helm merged document or virtual-owned cleaned POM

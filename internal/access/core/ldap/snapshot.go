@@ -44,12 +44,9 @@ func (Secret) MarshalJSON() ([]byte, error) { return []byte(`"` + redacted + `"`
 // MarshalText keeps text encoders from writing the value.
 func (Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
 
-// Connection is one connection as a directory client needs it: the
-// settings, the manager password and the connection's revision. The
-// revision changes on every write of the connection, its password included,
-// and never repeats, so a client keyed by (Key, Revision) is never reused
-// after the connection changed, was disabled, or was deleted and created
-// again.
+// Connection carries the settings, sealed-store password and effective revision.
+// Every connection write draws a new revision, even after deletion and recreation.
+// Its precedence stamp can recur if an administrator restores the same directory order.
 type Connection struct {
 	accessapi.LDAPConnection
 	ManagerPassword Secret
@@ -63,7 +60,7 @@ type GroupSetting struct {
 	Revision string
 }
 
-// Snapshot is every connection, by key, and every group setting, by name,
+// Snapshot is every connection, in login order, and every group setting, by name,
 // read in one guarded transaction, with a revision that changes whenever
 // any of them does or one is added or removed.
 type Snapshot struct {
@@ -126,6 +123,10 @@ var errNoSnapshot = errors.New("ldap: Snapshot needs Tx and Guard")
 // Two plain reads could otherwise pair one write's settings with another's
 // password on a database whose separate statements see separate commits.
 func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
+	return s.snapshot(ctx, true)
+}
+
+func (s Service) snapshot(ctx context.Context, withGroups bool) (Snapshot, error) {
 	if s.Tx == nil || s.Guard == nil {
 		return Snapshot{}, fmt.Errorf("%w: %w", errNoSnapshot, kernel.ErrStore)
 	}
@@ -138,7 +139,7 @@ func (s Service) Snapshot(ctx context.Context) (Snapshot, error) {
 			return fmt.Errorf("ldap: guard snapshot: %w", err)
 		}
 		var err error
-		if all, err = s.all(ctx); err != nil {
+		if all, err = s.ordered(ctx); err != nil || !withGroups {
 			return err
 		}
 		groups, err = s.allGroups(ctx)

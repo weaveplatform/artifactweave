@@ -425,7 +425,7 @@ func (s Sync) publishGroups(ctx context.Context, op Operation, g GroupSetting, f
 	return nil
 }
 
-// resolve asks the enabled connections, in key order, for name, as a login
+// resolve asks the enabled connections, in login order, for name, as a login
 // would find it, and then every group setting of the connection that found
 // it for its groups.
 func (s Sync) resolve(ctx context.Context, snap Snapshot, name string) (resolved, error) {

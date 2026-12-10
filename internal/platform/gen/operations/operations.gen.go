@@ -37,6 +37,7 @@ var Table = []Operation{
 	{Service: "access", Method: "GET", Pattern: "/access/api/v1/ldap/settings", OperationID: "getAllLdapSettings", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
 	{Service: "access", Method: "POST", Pattern: "/access/api/v1/ldap/settings", OperationID: "createLdapSettings", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "PUT", Pattern: "/access/api/v1/ldap/settings", OperationID: "updateLdapSettings", Cost: "expensive", Idempotency: "natural"},
+	{Service: "access", Method: "POST", Pattern: "/access/api/v1/ldap/settings/reorder", OperationID: "reorderLdapSettings", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "POST", Pattern: "/access/api/v1/ldap/settings/test", OperationID: "testLdapConnection", Cost: "expensive", Idempotency: "safe"},
 	{Service: "access", Method: "DELETE", Pattern: "/access/api/v1/ldap/settings/{key}", OperationID: "deleteLdapSettings", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "GET", Pattern: "/access/api/v1/ldap/settings/{key}", OperationID: "getLdapSettingsByKey", Cost: "ordinary", Idempotency: "safe"},
