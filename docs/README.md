@@ -16,5 +16,5 @@ describe future phases; their API inventories and design choices are not impleme
 | [implementation/repo-layout.md](implementation/repo-layout.md) | Implemented and planned packages, and naming rules |
 | [implementation/api-description-conventions.md](implementation/api-description-conventions.md) | How fields and parameters are described in the OpenAPI sources |
 | [security/threat-model.md](security/threat-model.md) | Assets, trust boundaries, implemented controls and remaining threat analysis |
-| [operations/](operations/configuration-reference.md) | Configuration reference, reverse proxy, backup and restore |
+| [operations/](operations/configuration-reference.md) | [Install, verify and upgrade](operations/install.md), configuration reference, reverse proxy, backup and restore |
 | [testing/ci.md](testing/ci.md) | Workflows, the jobs this project adds and why acceptance runs on Linux only |
