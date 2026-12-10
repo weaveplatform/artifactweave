@@ -1,6 +1,8 @@
 # 0019: Human authentication tiers
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P4 (Done 2026-10-14) and P12 (Done 2026-11-23)** ([Build status](../../implementation/plan.md#build-status)). Local identity, workload OIDC exchange and LDAP are delivered. Local npm and Terraform approval also shipped with its [security review](https://github.com/weaveplatform/artifactweave/issues/262#issuecomment-7211767957). P21 owns approval with external identity providers and enterprise session policy, and P22 owns SCIM and its lifecycle effects.
 
 Checked against: Artifactory 7.161.32
 
@@ -30,6 +32,8 @@ Implementation sequence, governed by the
   permission and token consequences. SCIM is an identity lifecycle API, independent of
   the full web console.
 
+**Not delivered (owner: P21).** This phase owns SAML, Crowd and HTTP-SSO.
+**Not delivered (owner: P22).** This phase owns SCIM.
 SAML, Crowd, HTTP-SSO and SCIM currently answer `501`; LDAP
 connections are managed since LDAP-01
 ([#1832](https://github.com/weaveplatform/artifactweave/issues/1832)), administrators only,
@@ -126,9 +130,9 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
 
 ## Constraints
 
-- LDAP and federated login must keep a local administrator fallback. LDAP-02 meets it by
-  checking the internal password before any directory, so the local administrator logs
-  in while every directory is unreachable.
+- LDAP and federated login must keep a local administrator fallback. With internal password
+  login enabled, LDAP-02 checks the internal password before any directory, so the local
+  administrator can log in while every directory is unreachable.
 - **Conflict with 7.x's internal password default (CFG-04,
   [#1828](https://github.com/weaveplatform/artifactweave/issues/1828)).** From 7.104,
   enabling LDAP turns "Disable Internal Password Login" on by default, and 7.x exempts no
@@ -153,8 +157,9 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
 ## Verification
 
 
-- OIDC exchange acceptance with a fake issuer.
-- Current stub tests record the unimplemented endpoints; they are not completion evidence.
+- OIDC exchange acceptance with a fake issuer (`TestAccOIDCExchange`).
+- `TestAccUnimplementedOperationsAnswer501` records the unimplemented endpoints as stubs.
+- `TestAccNativeLoginSQL` and `TestAccNativeLoginTerraformSQL` cover local approval.
 - P12: LDAP acceptance against a test directory container: an OpenLDAP container pinned
   by digest, over LDAP and LDAPS, on SQLite and PostgreSQL (LDAP-02), including internal
   and directory passwords with internal password login on and off and LDAP enabled and
