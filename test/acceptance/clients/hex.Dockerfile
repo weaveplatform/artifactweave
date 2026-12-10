@@ -1,9 +1,9 @@
-# Client pins: Hex 2.6.0; Elixir 1.20.5; OTP 29.1.3.
+# Client pins: Hex 2.6.0; Elixir 1.20.5; OTP 29.2.
 # The image digest pins the Elixir, Erlang/OTP and Alpine runtime and mix;
 # Hex is pinned separately because it ships as an archive. Dependabot cannot
 # list hexpm/elixir's tags, so deps-refresh.yml moves this base with
 # tools/depsync/hex_image.py.
-FROM hexpm/elixir:1.20.5-erlang-29.1.3-alpine-3.24.4@sha256:f6f8f3ee86a523d4e97d8bbb584ff625a831c1258cbac1b97f6735696373f93d
+FROM hexpm/elixir:1.20.5-erlang-29.2-alpine-3.24.4@sha256:39be45edbca6b0428c1a5c17eac16141907cd9530ee9b891ab1bdf93709a3fd4
 ENV MIX_ARCHIVES=/usr/local/share/mix/archives
 RUN mix local.hex 2.6.0 --force
 
