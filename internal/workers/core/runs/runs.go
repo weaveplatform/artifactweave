@@ -270,10 +270,11 @@ type TestResult struct {
 // Without a key (POST /worker/api/v1/test) the code runs alone, for a
 // platform administrator. With one (v1 and v2 test/{workerKey}) a platform
 // administrator, or the administrator of the project projectKey names,
-// runs it as that worker: its saved secrets and properties overlaid by the
-// staged ones. A key no worker has runs as unsaved code with the staged
-// ones alone, as `jf worker test-run` does before the first deploy [J]
-// [I]; only a saved worker's run sent with Debug is recorded.
+// must also be a saved worker's creator with full execution scope to run
+// supplied code with saved secrets and properties overlaid by staged ones.
+// A key no worker has runs as unsaved code with the staged ones alone, as
+// `jf worker test-run` does before the first deploy [J] [I]. Only a saved
+// worker's run sent with Debug is recorded.
 func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) {
 	c, err := callerOf(ctx)
 	if err != nil {
@@ -282,25 +283,26 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 	if !c.platform() && (in.Key == "" || !c.manages(in.Project)) {
 		return TestResult{}, kernel.ErrForbidden
 	}
-	action, err := s.validate(ctx, in)
-	if err != nil {
-		return TestResult{}, err
-	}
 	w := model.Worker{Key: in.Key, ProjectKey: in.Project}
 	saved := false
 	if in.Key != "" {
-		got, found, err := s.lookup(ctx, in.Key, in.Project)
-		if err != nil {
-			return TestResult{}, err
-		}
-		if !found {
-			if _, err := s.d.Store.Workers().Get(ctx, in.Key); err == nil {
-				// The key is a worker's, outside the project named.
-				return TestResult{}, missing("worker %s not found", in.Key)
-			}
-		} else {
+		got, err := s.d.Store.Workers().Get(ctx, in.Key)
+		switch {
+		case errors.Is(err, kernel.ErrNotFound):
+			// The CLI tests a new key before its first deploy.
+		case err != nil:
+			return TestResult{}, fmt.Errorf("get worker %q: %w", in.Key, err)
+		case in.Project != "" && got.ProjectKey != in.Project:
+			return TestResult{}, missing("worker %s not found", in.Key)
+		case !definitions.CanAuthor(c.p, got.CreatedBy):
+			return TestResult{}, kernel.ErrForbidden
+		default:
 			w, saved = got, true
 		}
+	}
+	action, err := s.validate(ctx, in)
+	if err != nil {
+		return TestResult{}, err
 	}
 	chain, err := s.testChain(ctx, w, in.Chain)
 	if err != nil {

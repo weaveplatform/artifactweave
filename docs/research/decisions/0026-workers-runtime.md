@@ -838,6 +838,17 @@ runs unsaved code against a supplied payload without side effects through
 Execution history keeps the payload, result, logs, duration and status per execution,
 pruned by age.
 
+**Authoring authority.** Creation records the worker's creator. An executable
+revision and every test supplying code for a saved key require that creator,
+admitted as a platform administrator or an administrator of the named project,
+with a credential carrying the creator's full execution scope. A project-bound
+or named-role-only token can be sufficient for metadata management and still
+receive 403 for authoring. Other admitted administrators can update metadata,
+including resending the approved source. Shared execution and reruns run the
+approved program with the creator's current permissions through the platform
+handler. Keyed tests of new workers retain the pre-deploy CLI workflow. This
+is the maintainer's P18 authoring decision **[I]**. [SEC-14](https://github.com/weaveplatform/artifactweave/issues/2411)
+
 **Secrets.** Values a worker needs (for example an outbound API key) are stored as worker
 secrets, sealed ([0017](0017-sealed-columns-and-master-key.md)), and exposed to the worker
 as `context.secrets.get(key)`, the member JFrog's `jfrog-workers` type definitions
