@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-10): **implemented in P2 and P3 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). P2 delivered the store contracts, SQL metadata and blob stores, and P3 delivered the item and storage routes. P18 owns SQLite startup exclusivity ([#2392](https://github.com/weaveplatform/artifactweave/issues/2392)), P34 owns MySQL, and P35 owns multi-node qualification.
+
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378))
 
 ## Context
@@ -26,7 +28,7 @@ stats, package index, users, groups, permissions, tokens, policies, webhooks, pr
 builds), each in the `core/port` package of the module that owns the concern, over one unit
 of work (`Tx`). The SQL stores run on `internal/platform/sql/dialect`, which follows
 hostweave's `sqlcommon` pattern with two dialects: SQLite (`modernc.org/sqlite`, CGO-free,
-WAL, one writer connection; the default) and PostgreSQL (`pgx/v5/stdlib`). Embedded
+WAL with one writer at a time, the default) and PostgreSQL (`pgx/v5/stdlib`). Embedded
 migrations per dialect. An in-memory store exists for unit tests.
 
 **Item canonical form.** The items table stores `repo_key`, `path` (the parent directory,
@@ -105,19 +107,21 @@ multipart upload for large objects, no rename), and `gcs` and `azure` as decided
 [0027](0027-cloud-blob-backends.md) (compose of temporary parts; staged blocks). The
 contract:
 
-- `BeginUpload(ctx) → UploadID`, `Append(ctx, id, chunk)`, `Commit(ctx, id, digest)`,
-  `Abort(ctx, id)`; the fs backend keeps a temp directory per upload id, the s3 backend
-  persists the multipart upload id in the store so a Docker chunked upload or a CLI
-  multipart upload can resume across requests.
-- `Open(ctx, digest) → io.ReadSeekCloser` so handlers serve `206` with
+- `BeginUpload` and `ResumeUpload` return an `Upload` session with an ID and `Append`,
+  `Commit` and `Abort` methods. The fs backend keeps a temp directory per upload ID. The
+  s3 backend persists the multipart upload ID in the store so a Docker chunked upload
+  or a CLI multipart upload can resume across requests.
+- `Open` returns an `io.ReadSeekCloser` and blob information so handlers can serve `206` with
   `http.ServeContent`; the s3 backend passes `Range` through.
-- `Signs(via)` and `SignURL(ctx, digest, opts)` for redirected downloads, to the object
-  store or to a CDN in front of it, with the filename and media type as response
-  overrides. `Signs` is fixed at construction, so the server knows without trying whether a
+- The `Signer` interface provides `Signs(via)` and `SignURL(ctx, digest, opts)` for
+  redirected downloads to the object store or to a CDN in front of it, with the filename
+  and media type as response overrides. `Signs` is fixed at construction, so the server knows without trying whether a
   store can sign ([0029](0029-cdn-delivery-and-download-redirect.md)).
 - `Delete`, `Exists`, `Stat`.
 
-**Checksum sidecars.** `.sha1`, `.md5`, `.sha256` and `.sha512` files are never stored.
+**Checksum sidecars.** Recognized `.sha1`, `.md5`, `.sha256` and `.sha512` sidecars are
+represented in the artifact's metadata. If the format does not claim sidecars and there
+is no corresponding artifact, a file with one of these suffixes is stored as an ordinary item.
 Artifactory's file info names only `sha1`, `md5` and `sha256`, so SHA-512 reaches clients
 as a `.sha512` file and nowhere else in the REST API.
 GET and HEAD serve them from item metadata, choosing the value as Artifactory's
@@ -275,7 +279,9 @@ it is documented; a PUT of the checksum file fixes a missing checksum here. Six 
 ## Constraints
 
 - Every query is written for two dialects; the contract suite is the guard.
-- SQLite supports one server process. Two processes against one SQLite file is a
+- **Not delivered (owner: P18).** [#2392](https://github.com/weaveplatform/artifactweave/issues/2392)
+  owns startup enforcement.
+  SQLite supports one server process. Two processes against one SQLite file is a
   configuration error the binary refuses.
 - S3 multipart requires parts of at least 5 MiB; the s3 backend buffers to that size.
 - The items table is the hot path; indexes on `(repo_key, path, name)`, `actual_sha1`,
@@ -292,10 +298,10 @@ Private `:memory:` databases, ordinary relative/absolute paths and all connectio
 settings retain their existing contracts; paths are not normalized here.
 
 The [SQLite URI specification](https://www.sqlite.org/uri.html) establishes path
-percent-decoding, ignored fragments and authority handling. Pinned modernc
-[v1.62.0 connection code](https://gitlab.com/cznic/sqlite/-/blob/v1.62.0/conn.go)
-passes `file:` names through with `SQLITE_OPEN_URI`; its driver-only and actual
-application tests establish Artifactweave file location and isolation. Native
+percent-decoding, ignored fragments and authority handling. The original path audit
+used the modernc [v1.62.0 connection code](https://gitlab.com/cznic/sqlite/-/blob/v1.62.0/conn.go),
+which passes `file:` names through with `SQLITE_OPEN_URI`. Driver and application tests
+establish Artifactweave file location and isolation. Native
 Windows checks use that runner's filesystem paths; round-trip encoding tests alone
 do not establish Windows drive or UNC file-location behavior. OS-invalid names
 are excluded from native filesystem cases. No new URI-query configuration is
@@ -308,7 +314,10 @@ introduced.
   Linux CI and skip cleanly where Docker is absent.
 - Upload-session tests resume across simulated process boundaries on both blob backends.
 - Ranged download and checksum-sidecar tests in the item handler package.
-- Migration up, down, up tests per dialect.
+- Migration up, down, up tests per dialect. `TestAccMigrationsUpDownUp` checks SQLite
+  directly. PostgreSQL's `TestAccSchemaGolden` opens the migrated store, rolls all
+  module streams back and reapplies them through the test store's `Reset`, then checks
+  the rebuilt schema against the golden file.
 
 ## References
 

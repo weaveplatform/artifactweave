@@ -2,6 +2,10 @@
 
 Status: Proposed
 
+Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12), P3 (Done 2026-10-13), P6 (Done 2026-10-16), P7 (Done 2026-10-19) and P8 (Done 2026-10-21)** ([Build status](../../implementation/plan.md#build-status)). These phases delivered repository configuration, repository and item routes, Docker/OCI, npm/Go/Maven and PyPI/NuGet/Helm/Terraform, respectively.
+P9 delivered remote fetching (Done 2026-10-22, [sign-off](../../testing/phase9-signoff.md)), P9b implemented native paths with qualification evidence [#693](https://github.com/weaveplatform/artifactweave/issues/693), P9c added more native formats (Done 2026-11-04, [sign-off](../../testing/phase9c-signoff.md)), and P10 delivered virtual behaviour with [qualification in progress](../../testing/phase10-signoff.md).
+P13 [qualified peer federation on merged main](../../implementation/plan.md#p13-qualification-record), P15 [implemented release bundles v1](../../implementation/plan.md#p15-qualification-record), P24 owns release bundles v2, and P28 owns Docker port-per-repository routing and the remaining initial-format gaps.
+
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 03](../03-repository-configuration-model.md#artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
 ## Context
@@ -38,29 +42,24 @@ stored configuration and the other repositories, with 7.x's save rules and messa
 importable because other weave repositories will declare repositories as code.
 
 **Classes.** Configuration supports `local`, `remote`, `virtual` and `federated`. Local
-package protocols are implemented; upstream fetching, format-aware virtual resolution and
-peer synchronisation remain the designs of decisions [0007](0007-remote-repositories.md),
-[0008](0008-virtual-repositories.md) and [0022](0022-federated-repositories.md). A federated
-repository stores local content; its planned peer protocol keeps that content in step
-with paired artifactweave peers. The earlier shim that
+package protocols use the format handlers. Remote fetching and virtual member resolution
+follow decisions [0007](0007-remote-repositories.md) and [0008](0008-virtual-repositories.md).
+A federated repository stores local content. The peer protocol keeps that content in
+step with paired artifactweave peers ([0021](0021-peer-trust-and-sync-protocol.md),
+[0022](0022-federated-repositories.md)). The earlier shim that
 treated `federated` as local and rejected multi-member lists was withdrawn on 2026-10-13
 when federation came into scope.
 
-**Package types.** Dedicated handlers currently serve `docker`, `oci`, `helm`,
-`helmoci`, `npm`, `maven`, `gradle`, `ivy`, `sbt`, `go`, `pypi`, `nuget`, `terraform` and
-`terraformbackend`; `generic` intentionally uses generic storage. `releasebundles` is
-planned in P15 ([0023](0023-release-bundles-and-distribution.md)). The other 28 accepted
-types acquire handlers in P29–P33; their configuration is currently persisted and
-echoed while storage uses the generic fallback. A class allows every type that any 7.x source offers for it (the JSON documentation,
+**Package types.** The [format matrix](../../implementation/package-format-matrix.md)
+records the handlers and repository classes they serve. `generic` uses generic storage.
+A class allows every type that any 7.x source offers for it (the JSON documentation,
 the Terraform provider's default layout map, a release note or the type's own page), `hex`,
 `nix`, `machinelearning`, `aieditorextensions` and `jetbrainsplugins` included
 ([research 03](../03-repository-configuration-model.md#package-types), [#396](https://github.com/weaveplatform/artifactweave/issues/396)).
 `releasebundles` is accepted on local and federated repositories, as the provider's map
-offers it, and until P15 it is one of those types: stored and echoed, served as any other
-type without a handler. P15 gives it its storing behaviour, including the `release-bundles`
-repository the server keeps release bundles v1 in, and settles what a client may write to
-such a repository, which 6.20 restricts (`ReleaseBundlesRepo` refuses copies and moves)
-([#492](https://github.com/weaveplatform/artifactweave/issues/492)).
+offers it. The server stores release bundles v1 in `release-bundles` by default.
+Clients read bundle files through the item API. Bundle signing and distribution supply
+the writes to these repositories ([0023](0023-release-bundles-and-distribution.md)).
 A type the class does not allow is refused with the Artifactory envelope and a message
 naming the type.
 
@@ -111,16 +110,14 @@ handler serves them.
   token realm names it. Any other host is the repository-path method. Reads of
   `dockerReverseProxyMethod` answer `SUBDOMAIN` when the option is on and `REPOPATHPREFIX`
   otherwise, with `serverName` the `base_url` host.
-- **Remote and virtual Docker repositories** answer every registry operation with 405
-  `UNSUPPORTED` and a message naming the class, until upstream fetching and member
-  resolution exist ([0007](0007-remote-repositories.md), [0008](0008-virtual-repositories.md)).
-  The version probe, the token and the `auth` endpoints work for them, so logging in to a
-  virtual repository already works.
+- **Remote and virtual Docker repositories** serve native registry operations according
+  to their class and operation ([0031](0031-docker-oci-registry.md)). The remote adapter
+  fetches upstream content, and the virtual handler resolves content through members.
 - **Remote and virtual npm, Go, PyPI, NuGet, classic Helm and Terraform repositories**
-  answer their protocol with 501 in the format's own envelope, naming the class, until
-  P9 and P10 bring upstream fetching and member resolution ([0032](0032-package-format-handlers.md)).
-  Maven is served by the item routes and keeps their behaviour: a remote refuses deploys and
-  a virtual deploys to its default deployment repository.
+  use format-specific upstream fetching and member resolution
+  ([0032](0032-package-format-handlers.md), [virtual repository evidence](../../operations/virtual-repositories.md#family-evidence)).
+  Maven uses the item routes. A remote refuses deploys and a virtual deploys to its
+  default deployment repository when one is configured.
 
 **Repositories API** (research 02). The behaviour where JFrog leaves room:
 - **Keys:** unique without regard to case, as Artifactory enforces them, and held to 7.x's
@@ -139,11 +136,12 @@ handler serves them.
   the batch update finds a repository only by its key as stored. The descriptor refuses an entry whose `key` differs
   from the entry's name, and reads a name that spells a stored key in another case as a
   create, which the taken key refuses ([#472](https://github.com/weaveplatform/artifactweave/issues/472)).
-  As an update keeps its key, it does not check the key rules again, so a repository the
-  server creates under a reserved name, such as `artifactory-build-info`, is not refused for
-  its name. That repository also keeps its package type `buildinfo`, which no class allows,
-  so it takes updates like any local repository; every other repository is still refused
-  `buildinfo` [I].
+  Updates keep the stored key, so the server can update its own repositories under
+  reserved names. The default and project build-info repositories keep their server-owned
+  `buildinfo` type on update, including after a project repository is unassigned.
+  The type is reserved for server-created repositories. P19 will compare those update and
+  type-selection rules with Artifactory [I]
+  ([#216 build-info comparison](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7580800565)).
 - **Secrets:** reads mask the remote password and sensitive header values for everyone,
   and an update that leaves the password out or sends a masked header back keeps the
   stored secret.
@@ -248,8 +246,8 @@ differences in the configuration model:
 
 ## Constraints
 
-- Package types that artifactweave does not implement are accepted and persisted; nothing
-  serves their package protocol.
+- Configuration acceptance is defined by the class/type rules. The format matrix
+  records native protocol support separately.
 - `terraformbackend` repositories serve Terraform's `remote` backend from P8 (decision
   [0041](0041-terraform-backend.md)); remote, virtual and federated ones are refused, as
   7.x documents.
@@ -260,21 +258,24 @@ differences in the configuration model:
 
 ## Owned follow-up
 
-P29–P33 cover all remaining package types; P15 covers release bundles. Each phase
-must implement the type's permitted repository classes, native metadata and clients,
-not just preserve its configuration. P9/P10/P13 supply remote, virtual and federated
-foundations. Class restrictions that Artifactory itself imposes remain compatibility
-behavior; they do not require inventing unsupported class/type combinations.
+P29–P33 retain the original native format requirements for Linux packages, language
+packages, native builds and plugins, data and models, and automation and source
+repositories. The capability roadmap credits their native protocol, metadata and
+permitted-class client proof to P9c, cross-peer convergence to P13 and the wider
+operation inventory to P20. P24 owns release bundles v2. Class restrictions that
+Artifactory imposes remain compatibility behavior.
 
 The [capability roadmap](../../implementation/capability-roadmap.md) records the
 phase boundaries under decision [0042](0042-capability-scope-and-supersession.md).
-These assignments describe planned work, not current runtime support.
 
 ## Verification
 
 - `internal/artifacts/api/repo` round-trip tests for every field in the research tables, including
   string and boolean forms per class.
 - Validation tests for the package-type sets per class.
+- `TestUnitValidateStoredKeepsTheBuildInfoType` and
+  `TestUnitProjectBuildInfoUpdatesSurviveProjectUnassignment` cover server-owned build-info
+  types on update.
 - Routing tests for both prefixes, the subdomain option, keys in any case, names that
   contain reserved words and each repository class.
 - Terraform acceptance: every in-scope `artifactory_<class>_<type>_repository` resource

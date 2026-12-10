@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 owns the inventory and generated-client proofs ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
+
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
@@ -214,17 +216,23 @@ spec preserves one documented contract.
 
 - The spec is written before the handler. Review checks the spec first.
 - oapi-codegen's OpenAPI 3.1 support is partial, so the specs stay on 3.0.3.
-- The tagliatelle `overrides` setting requires the version bundled with golangci-lint v2;
-  the template pins v2.14.
+- The tagliatelle `overrides` setting requires the version bundled with golangci-lint v2.
+  The [CI version pin](../../../.github/golangci-lint-version) records the version in use.
 - The status-code contract is only as good as the research tables; a code that is not in
   the tables is a research task, not a guess.
+- P19 tracks the inferred HEAD responses and base-URL precedence on
+  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 ## Verification
 
-- Server-assembly tests (`internal/app` and `test/server`) start `httptest.NewServer` and
+- **Not delivered (owner: P20).** [#2394](https://github.com/weaveplatform/artifactweave/issues/2394)
+  owns generated-client coverage across all flat operations.
+  Server-assembly tests (`internal/app` and `test/server`) start `httptest.NewServer` and
   drive every flat operation through `pkg/client`.
-- A test walks `api/*.openapi.yaml` and asserts every `x-handwritten` path is absent from
-  the generated router and present in the hand-written one.
+- `TestAccHandwrittenRoutesNotGenerated` walks the bundled specs and proves the generated
+  routers omit every `x-handwritten` operation and claim the other operations.
+  `TestAccHandwrittenRoutesServed` checks hand-written routes in the assembled server.
+  Native protocol routes require format-specific fixtures, such as `TestAccCargoNativeSpecRoutes`.
 - `TestAccHeadAnswersEveryGeneratedGet` calls every generated GET and its HEAD and holds
   the HEAD to the GET's status and header fields, with no body;
   `TestAccHeadAnswersHandwrittenGets` does the same for every route `handwrittenHeads`
@@ -234,7 +242,9 @@ spec preserves one documented contract.
   and a skill bundle's to counting no download. `TestAccHeadOnTheWire` does the same over
   HTTP for a JSON list, a repository, the storage API, 404, 401 and 403 refusals and the
   public probes, and keeps 405 for a POST-only operation and a JFrog Router probe.
-- A table-driven status-code test over the research inventory.
+- **Not delivered (owner: P20).** [#2394](https://github.com/weaveplatform/artifactweave/issues/2394)
+  owns status coverage across the research inventory.
+  A table-driven status-code test over the research inventory.
 - Error-response tests per profile.
 - Base-URL resolver tests over the four sources for every format that embeds URLs.
 - The generation drift check runs in CI.

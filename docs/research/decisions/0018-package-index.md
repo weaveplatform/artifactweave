@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-10): **implemented in P3 (Done 2026-10-13), P6 (Done 2026-10-16), P7 (Done 2026-10-19) and P8 (Done 2026-10-21)** ([Build status](../../implementation/plan.md#build-status)). The index store and item-backed rebuild support Docker tags and the P7–P8 format hooks. P28 owns Terraform remote-cache package indexing and optional Docker statistics sharing across tags of one digest, and P19 owns the layout-translation comparison.
+
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 24 section 6](../24-package-format-handlers.md#6-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)).
 
 ## Context
@@ -48,8 +50,11 @@ NuGet ([0038](0038-nuget.md)), Helm ([0039](0039-helm.md)) and Terraform
 ([0040](0040-terraform.md)). The shared rules are:
 - **A remote repository's index** covers its cache, which alone holds a remote's items
   (`pkgindex.Stored`, #361). The hooks and a reindex both read only there, and the
-  contract suite's cache scenario holds every format to it. Terraform defers remote-cache
-  indexing: remote repositories have no local `terraformType`, so the current handler
+  contract suite's cache scenario holds every format to it.
+
+  **Not delivered (owner: P28).** P28 owns package indexing for Terraform remote caches.
+  Terraform defers remote-cache indexing: remote repositories have no local
+  `terraformType`, so the current handler
   indexes no remote module or provider files.
 - **Per-version metadata** (`PackageVersion.Metadata`, such as an npm packument fragment,
   or the time a Go version's `.info` gives, which `@v/list` answers, #417) is a cache of
@@ -83,7 +88,9 @@ rebuilt keeps the item tree authoritative.
 The decision stands against 7.161.32. The package index is artifactweave's own design, and no
 7.x page or note describes Artifactory's internal one. The 7.x notes in this area cover npm and
 Maven indexing performance and the following:
-- **Docker download statistics.** [7.161.15](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-716115-self-managed) can share download statistics across tags of
+- **Not delivered (owner: P28).** P28 owns the optional sharing of download statistics
+  across Docker tags of one digest.
+  **Docker download statistics.** [7.161.15](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-716115-self-managed) can share download statistics across tags of
   one digest (an opt-in setting). This touches the version download statistics here
   (`pkgindex.RecordDownload`). It is an input for when Docker adopts that setting.
 
@@ -91,18 +98,20 @@ Maven indexing performance and the following:
 
 - The index is eventually consistent with the item tree during a reindex; reads during a
   rebuild may be partial.
+- P19 tracks the inferred result of a layout-translating copy or move on
+  [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 ## Owned follow-up
 
-The rebuildable index remains the shared contract for P28 completeness and the
-P29–P33 format additions, with release bundles in P15. Each owning phase must define
-its package/version identity and prove deploy, delete, copy/move, restore and reindex
-from stored content. Remote discovery stays with P9 and virtual resolution with
-P10; generic storage of an accepted type does not imply a populated package index.
+The rebuildable index remains the shared contract for P28 completeness and the native
+format requirements recorded in P29–P33 and delivered through P9c. Each owning phase
+defines its package/version identity and proves deploy, delete, copy/move, restore
+and reindex from stored content. P24 owns release bundles v2. Remote discovery and
+virtual resolution follow their format contracts. A format may use generic storage,
+as release bundles v1 does, without keeping a package index.
 
 The [capability roadmap](../../implementation/capability-roadmap.md) records the
 phase boundaries under decision [0042](0042-capability-scope-and-supersession.md).
-These assignments describe planned work, not current runtime support.
 
 ## Verification
 
