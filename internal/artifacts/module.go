@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
+
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -70,6 +73,8 @@ type Store interface {
 // Deps is what app passes New: what the module's services and its remote
 // wiring use, all over one metadata store.
 type Deps struct {
+	// Meters is where the module registers its metrics (decision 0016); nil registers none.
+	Meters metric.MeterProvider
 	// Store is the metadata store, which the item service, the
 	// repositories binding and the remote wiring read and write. It is
 	// required.
@@ -128,6 +133,7 @@ type Deps struct {
 // OpenRemoteSources opens. app calls its methods in OpenRuntime's order
 // from one goroutine; the services they open are safe for concurrent use.
 type Module struct {
+	meters                metric.MeterProvider
 	store                 Store
 	blobs                 blob.Store
 	keys                  *crypt.Keyring
@@ -180,6 +186,9 @@ type Module struct {
 // the file system are reached only by the methods app calls later. It
 // refuses only Deps without a store.
 func New(d Deps) (*Module, error) {
+	if d.Meters == nil {
+		d.Meters = noop.NewMeterProvider()
+	}
 	if d.Store == nil {
 		return nil, errNoStore
 	}
@@ -196,6 +205,7 @@ func New(d Deps) (*Module, error) {
 	}
 	formats.TerraformBackend = terraformbackend.Settings{Keys: d.Keys}
 	m := &Module{
+		meters:                d.Meters,
 		store:                 d.Store,
 		blobs:                 d.Blobs,
 		keys:                  d.Keys,
@@ -861,3 +871,6 @@ func EnsureEdgeUploads(ctx context.Context, st interface{ Repos() port.RepoStore
 	}
 	return repos.ReportEdge(ctx, st.Repos(), log) //nolint:wrapcheck // names what it lists
 }
+
+// Meters returns the provider shared by the module’s metric instruments.
+func (m *Module) Meters() metric.MeterProvider { return m.meters }

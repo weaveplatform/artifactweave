@@ -1,6 +1,7 @@
 package layout_test
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -48,6 +49,32 @@ func TestUnitFolderPrefixesDistinguishKnownAbsentAndFilenameTokens(t *testing.T)
 	}
 	if got := bundled(t, "simple-default").FolderPrefixes(values)[0]; got.Bound[layout.TokenBaseRev] != "" {
 		t.Fatal("filename revision became folder authority", got)
+	}
+}
+
+func TestUnitFolderPrefixesValidateTokenExpressions(t *testing.T) {
+	def := layout.Definition{
+		Name:                  "build folders",
+		ArtifactPathPattern:   `[org]/([build<\d+>]/)[module].[ext]`,
+		DescriptorPathPattern: `metadata/([build<\d+>]/)[module].xml`,
+	}
+	l := compile(t, def)
+	for _, tc := range []struct{ value, artifact, descriptor string }{
+		{"27", "acme/27", "metadata/27"},
+		{"27x", "acme", "metadata"},
+		{"x27", "acme", "metadata"},
+	} {
+		got := l.FolderPrefixes(layout.Values{
+			layout.TokenOrg: "acme", "build": tc.value, layout.TokenModule: "lib", layout.TokenExt: "jar",
+		})
+		if len(got) != 2 || got[0].Path != tc.artifact || got[1].Path != tc.descriptor || !got[1].Descriptor {
+			t.Errorf("FolderPrefixes for build %q = %v", tc.value, got)
+		}
+	}
+	def.DescriptorPathPattern = "[module]/[folderItegRev]/descriptor.xml"
+	def.FolderIntegrationRevisionRegExp = "("
+	if _, err := layout.Compile(def); !errors.Is(err, layout.ErrPattern) {
+		t.Fatalf("invalid descriptor token expression: got %v, want ErrPattern", err)
 	}
 }
 

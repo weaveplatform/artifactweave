@@ -255,17 +255,18 @@ func TestUnitOptionalGroupNesting(t *testing.T) {
 	}
 }
 
+var badPatterns = []string{
+	"[module",
+	"[nope]/[baseRev]",
+	"([module]",
+	"[module])",
+	"[custom<abc]",
+	"[<abc>]",
+	"[x<(>]",
+}
+
 func TestUnitCompileErrors(t *testing.T) {
-	bad := []string{
-		"[module",
-		"[nope]/[baseRev]",
-		"([module]",
-		"[module])",
-		"[custom<abc]",
-		"[<abc>]",
-		"[x<(>]",
-	}
-	for _, p := range bad {
+	for _, p := range badPatterns {
 		if _, err := layout.Compile(
 			layout.Definition{Name: "bad", ArtifactPathPattern: p},
 		); !errors.Is(
