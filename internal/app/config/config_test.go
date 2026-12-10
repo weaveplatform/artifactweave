@@ -184,6 +184,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			EdgeRole: true, SiteName: "edge-eu", CityName: "Lisbon", CountryCode: "PT",
 			ImportDir: "/srv/artifactweave/import",
 		},
+		Metrics: Metrics{Enabled: false, CollectInterval: 13 * time.Second},
 		Workers: Workers{
 			Timeout: 45 * time.Second, CallTimeout: 3 * time.Second, MemoryLimit: 128 << 20,
 			CPULimit: 2 * time.Second, MaxCallDepth: 3, PayloadLimit: 256 << 10, SourceLimit: 50000,
@@ -223,10 +224,12 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 			env[envName(k)] = "3"
 		case strings.HasSuffix(k, ".member_timeout"), strings.HasPrefix(k, "gc."),
 			strings.HasSuffix(k, ".ttl"), k == "work.lease", strings.HasPrefix(k, "aql_timeout."),
-			k == "maven.snapshot_cleanup_interval", k == "npm.login_token_expiry",
+			k == "metrics.collect_interval", k == "maven.snapshot_cleanup_interval", k == "npm.login_token_expiry",
 			strings.HasPrefix(k, "nuget."), k == "federation.outbox_retention",
 			k == "federation.peer_probe_interval", strings.HasPrefix(k, "database.conn_max_"):
 			env[envName(k)] = "45s"
+		case k == "metrics.enabled":
+			env[envName(k)] = "false"
 		case strings.HasPrefix(k, "workers."):
 			env[envName(k)] = workerEnv[k]
 		case k == "server.read_header_timeout", k == "server.idle_timeout":
@@ -276,6 +279,9 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		cfg.Server.ReadHeaderTimeout != 45*time.Second || cfg.Server.IdleTimeout != 45*time.Second ||
 		cfg.Server.MaxHeaderBytes != 64<<10 {
 		t.Fatalf("env keys not applied: %+v", cfg)
+	}
+	if cfg.Metrics != (Metrics{Enabled: false, CollectInterval: 45 * time.Second}) {
+		t.Fatalf("metrics env keys not applied: %+v", cfg.Metrics)
 	}
 	if got := cfg.WorkerLimits(); !reflect.DeepEqual(got, workerEnvLimits) {
 		t.Fatalf("workers env keys not applied: %+v", got)
@@ -1487,3 +1493,28 @@ func TestUnitNPMExternalDependenciesVersioning(t *testing.T) {
 // npm.enforce_path is off by default, as 7.x's
 // artifactory.npm.enforce.path is, and takes flag over environment over
 // file, strictly parsed.
+
+func TestUnitMetricsConfig(t *testing.T) {
+	if got := Default().Metrics; got != (Metrics{Enabled: true, CollectInterval: time.Minute}) {
+		t.Fatal("defaults", got)
+	}
+	file := writeFile(t, "metrics:\n  enabled: false\n  collect_interval: 9s\n")
+	cfg, err := Load(LoadOptions{File: file, Env: envOf(map[string]string{"ARTIFACTWEAVE_METRICS_ENABLED": "true", "ARTIFACTWEAVE_METRICS_COLLECT_INTERVAL": "1s"})})
+	if err != nil || cfg.Metrics != (Metrics{Enabled: true, CollectInterval: time.Second}) {
+		t.Fatal("environment over file", cfg.Metrics, err)
+	}
+	for _, row := range []struct {
+		name, yaml string
+		want       error
+	}{
+		{"below minimum", "metrics:\n  enabled: false\n  collect_interval: 500ms\n", ErrInvalidValue},
+		{"unknown key", "metrics:\n  collect_intervals: 60s\n", ErrUnknownKey},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			_, err := Load(LoadOptions{File: writeFile(t, row.yaml)})
+			if !errors.Is(err, row.want) {
+				t.Fatalf("want %v, got %v", row.want, err)
+			}
+		})
+	}
+}

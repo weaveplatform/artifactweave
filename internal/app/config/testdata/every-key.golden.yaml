@@ -220,6 +220,9 @@ distribution:
     city_name: Lisbon
     country_code: PT
     import_dir: /srv/artifactweave/import
+metrics:
+    enabled: false
+    collect_interval: 13s
 workers:
     timeout: 45s
     call_timeout: 3s

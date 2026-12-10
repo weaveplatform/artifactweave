@@ -388,29 +388,31 @@ func TestUnitBundledLayoutsParseRealPaths(t *testing.T) {
 // Real paths a bundled layout does not describe. Each is a property of
 // Artifactory's definition, not a gap here, so a format that stores these
 // paths must not depend on the layout to find them.
+var rejectedRealPaths = []struct {
+	layout, path, why string
+}{
+	{"npm-default", "@acme/ui/ui-1.2.3.tgz", "6.20's npm-default path, which npm never used"},
+	{"npm-default", "lodash/-/lodash-4.17.21.zip", "npm tarballs are .tgz"},
+	{"go-default", "example.com/acme/lib/@v/1.0.0.zip", "a Go version starts with v"},
+	{"go-default", "example.com/acme/lib/@v/list", "the version list is no version file"},
+	{"sbt-ivy-default", "org.example/lib_2.13/1.0/jars/lib_2.13.jar", "sbt's Ivy-style pattern is not 7.x's"},
+	// 7.x's tokens outside the documented set are dropped, as
+	// Artifactory's parser drops them, which leaves nothing a real path
+	// matches.
+	{"terraform-module-default", "jfrog/test-module/test-provider/1.0.0.zip", "JFrog's Terraform page"},
+	{"terraform-provider-default", "hashicorp/null/3.1.0/terraform-provider-null_3.1.0_linux_amd64.zip", "JFrog's Terraform page"},
+	{"swift-default", "mona/LinkedList/LinkedList-1.1.1.zip", "JFrog's Swift page"},
+	{"ansible-default", "collections/geerlingguy/k8s/0.11.0/geerlingguy-k8s-0.11.0.tar.gz", "the export's own shape"},
+	{"ivy-default", "org.gradle.sample/project1/1.0/jars/project1.jar", "Ivy's default pattern names files without the revision"},
+	{"gradle-default", "org.gradle.sample/project1/1.0/ivy-1.0.xml", "Gradle's ivy-publish writes the descriptor in the revision folder"},
+	{"sbt-default", "org.example/lib_2.13/1.0/jars/lib_2.13.jar", "the plugin folders' slashes are mandatory"},
+	{"vcs-default", "jfrog/jfrog-cli/releases/v2.50.0/jfrog-cli-v2.50.0.tar.gz", "refs is tags or branches"},
+	{"cargo-default", "serde/serde-1.0.197.crate", "JFrog's Cargo page: a crate outside crates/ is not identified"},
+	{"cargo-default", "crates/serde/serde_json-1.0.114.crate", "the file is named after its folder's crate"},
+}
+
 func TestUnitBundledLayoutsRejectPathsTheyDoNotDescribe(t *testing.T) {
-	for _, tt := range []struct {
-		layout, path, why string
-	}{
-		{"npm-default", "@acme/ui/ui-1.2.3.tgz", "6.20's npm-default path, which npm never used"},
-		{"npm-default", "lodash/-/lodash-4.17.21.zip", "npm tarballs are .tgz"},
-		{"go-default", "example.com/acme/lib/@v/1.0.0.zip", "a Go version starts with v"},
-		{"go-default", "example.com/acme/lib/@v/list", "the version list is no version file"},
-		{"sbt-ivy-default", "org.example/lib_2.13/1.0/jars/lib_2.13.jar", "sbt's Ivy-style pattern is not 7.x's"},
-		// 7.x's tokens outside the documented set are dropped, as
-		// Artifactory's parser drops them, which leaves nothing a real path
-		// matches.
-		{"terraform-module-default", "jfrog/test-module/test-provider/1.0.0.zip", "JFrog's Terraform page"},
-		{"terraform-provider-default", "hashicorp/null/3.1.0/terraform-provider-null_3.1.0_linux_amd64.zip", "JFrog's Terraform page"},
-		{"swift-default", "mona/LinkedList/LinkedList-1.1.1.zip", "JFrog's Swift page"},
-		{"ansible-default", "collections/geerlingguy/k8s/0.11.0/geerlingguy-k8s-0.11.0.tar.gz", "the export's own shape"},
-		{"ivy-default", "org.gradle.sample/project1/1.0/jars/project1.jar", "Ivy's default pattern names files without the revision"},
-		{"gradle-default", "org.gradle.sample/project1/1.0/ivy-1.0.xml", "Gradle's ivy-publish writes the descriptor in the revision folder"},
-		{"sbt-default", "org.example/lib_2.13/1.0/jars/lib_2.13.jar", "the plugin folders' slashes are mandatory"},
-		{"vcs-default", "jfrog/jfrog-cli/releases/v2.50.0/jfrog-cli-v2.50.0.tar.gz", "refs is tags or branches"},
-		{"cargo-default", "serde/serde-1.0.197.crate", "JFrog's Cargo page: a crate outside crates/ is not identified"},
-		{"cargo-default", "crates/serde/serde_json-1.0.114.crate", "the file is named after its folder's crate"},
-	} {
+	for _, tt := range rejectedRealPaths {
 		if _, err := mustLookup(t, tt.layout).Match(tt.path); !errors.Is(err, layout.ErrNoMatch) {
 			t.Errorf("%s %s (%s): want ErrNoMatch, got %v", tt.layout, tt.path, tt.why, err)
 		}

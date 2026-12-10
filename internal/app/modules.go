@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/weaveplatform/artifactweave/internal/access"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
@@ -107,7 +109,8 @@ type moduleStore interface {
 // moduleDeps is what OpenRuntime opens before the modules and buildModules
 // builds them over.
 type moduleDeps struct {
-	store moduleStore
+	meters metric.MeterProvider
+	store  moduleStore
 	// keys is the master key's keyring, nil without a master key.
 	keys *crypt.Keyring
 	// instanceID is the instance's jfrt@<uuid> identity, which openTokens
@@ -176,7 +179,8 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		return modules{}, fmt.Errorf("federation: %w", err)
 	}
 	art, err := artifacts.New(artifacts.Deps{
-		Store: d.store, Blobs: d.blobs, ColdBlobs: d.coldBlobs, Keys: d.keys, Access: accessAPI,
+		Meters: d.meters,
+		Store:  d.store, Blobs: d.blobs, ColdBlobs: d.coldBlobs, Keys: d.keys, Access: accessAPI,
 		RepositoryLifecycle: repositoryLifecycles{fed.RepositoryLifecycle(), configuration.RepositoryLifecycle(d.store)},
 		Work:                d.work, GC: d.gc, Settings: cfg.Artifacts(), Log: d.logging.Logger("artifactweave.artifacts"),
 		// The artifacts module root may not import an ecosystem's http
@@ -229,7 +233,8 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		return modules{}, fmt.Errorf("retention: %w", err)
 	}
 	relDeps := releases.Deps{
-		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
+		Meters: d.meters,
+		Store:  d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
 		BundleItems: artifactsAPI.BundleItems, InstanceID: d.instanceID,
 		BundleKeys: accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),
@@ -252,7 +257,8 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	// buildModules free of I/O.
 	pool := sandbox.NewPool(poolOptions(limits, workersLog))
 	wrk, err := workers.New(workers.Deps{
-		Store: d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
+		Meters: d.meters,
+		Store:  d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
 		Projects: accessAPI.Projects, Limits: limits, Sandbox: pool, Log: workersLog,
 		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL, Now: d.scheduleClock,
 		Work: d.work, Repositories: artifactsAPI.Repositories, Properties: artifactsAPI.PropertyReader,

@@ -220,6 +220,9 @@ distribution:
     city_name: ""
     country_code: ""
     import_dir: ""
+metrics:
+    enabled: true
+    collect_interval: 1m0s
 workers:
     timeout: 20s
     call_timeout: 5s

@@ -70,9 +70,9 @@ cache, upstream and scheduler metrics; it currently answers `501`. Logs are alre
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam
 will follow hostweave 0015: an OpenTelemetry metric and trace API with no-op defaults and
-test recorders, so exporters can be configured without code changes. The persistent work
-queue already uses an OpenTelemetry meter with no-op defaults and recorder tests
-(`internal/platform/work`); completing system-wide instrumentation/export remains P18.
+test recorders, so exporters can be configured without code changes. The metric seam in `internal/platform/observe` exports the
+persistent work queue’s runs, item counts and oldest pending age. `metrics.enabled`
+controls collection and `metrics.collect_interval` sets the refresh period for background samplers.
 
 **Cancelled HTTP requests** ([#1816](https://github.com/weaveplatform/artifactweave/issues/1816)).
 If an error wraps `context.Canceled` and that HTTP request's context is itself

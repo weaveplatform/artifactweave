@@ -117,7 +117,8 @@
 // codes (RT-02), whose helper side is package host, and the helper pool
 // (RT-03). The context services the pool calls arrive with RT-04. EXE-01
 // (#2253) moved the error codes to core/model, which these names alias, and
-// bounds a run's wait for a helper by RunInput.QueueDeadline.
+// bounds a run's wait for a helper by RunInput.QueueDeadline. P18 SEC-12
+// checks each helper message's execution and order before dispatch.
 //
 // # Testing
 //
@@ -135,6 +136,7 @@
 //     over io.Pipe), TestUnitProtocolFrameLayout,
 //     TestUnitProtocolRefusesOversizedFrame,
 //     TestUnitProtocolRefusesMalformedFrames,
+//     TestUnitHelperMessageLifecycle,
 //     TestUnitProtocolWriteErrors and TestUnitErrorForGivesJFrogMessages.
 //   - pool_test.go runs real helpers, the test binary re-executed by a
 //     TestMain branch on ARTIFACTWEAVE_TEST_WORKER_HOST (host.Main, or a
@@ -145,7 +147,8 @@
 //     TestUnitPoolLoadsProgramOnce, TestUnitPoolCloseDrainsAndReaps,
 //     TestUnitPoolEmptiesEnvironment, TestUnitPoolAnswersContextCalls,
 //     TestUnitPoolStartFailures, TestUnitPoolContextCancelled,
-//     TestUnitPoolHelperFaults, TestUnitPoolResultCarriesLogs and
+//     TestUnitPoolHelperFaults, TestUnitPoolMessageFaultRecovery,
+//     TestUnitPoolConcurrentContextCalls, TestUnitPoolResultCarriesLogs and
 //     TestUnitPoolSetActive. The unit matrix runs them on Linux, macOS and
 //     Windows, so starting, killing and reaping are proven on each.
 package sandbox

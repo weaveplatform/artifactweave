@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
+
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
@@ -40,6 +43,8 @@ type Store interface {
 // permissions and tokens; without them those operations answer 501 and
 // distribution stays an administrator's.
 type Deps struct {
+	// Meters is where the module registers its metrics (decision 0016); nil registers none.
+	Meters metric.MeterProvider
 	Store  Store
 	Access accessapi.API
 	// BundleQueries resolves a release bundle's AQL as its author. Without
@@ -117,6 +122,9 @@ func (m *Module) Authoriser() distribution.Authoriser {
 
 // New constructs the module without reading or writing its dependencies.
 func New(d Deps) (*Module, error) {
+	if d.Meters == nil {
+		d.Meters = noop.NewMeterProvider()
+	}
 	if d.Store == nil {
 		return nil, errNoStore
 	}
@@ -354,3 +362,6 @@ func (m *Module) Verifier() signing.Verifier {
 	}
 	return m.deps.TrustedKeys
 }
+
+// Meters returns the provider shared by the module’s metric instruments.
+func (m *Module) Meters() metric.MeterProvider { return m.deps.Meters }
