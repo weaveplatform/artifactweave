@@ -33,7 +33,7 @@ func runAppContainer(exe string, args []string, attr *os.ProcAttr, sid *windows.
 	if err != nil {
 		return nil, fmt.Errorf("encode staged worker-host path: %w", err)
 	}
-	cmd, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{exe}, args...)))
+	cmd, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(append([]string{exe, windowsWorkerBootstrap}, args...)))
 	if err != nil {
 		return nil, fmt.Errorf("encode worker-host command line: %w", err)
 	}
@@ -41,7 +41,11 @@ func runAppContainer(exe string, args []string, attr *os.ProcAttr, sid *windows.
 	if err != nil {
 		return nil, fmt.Errorf("encode worker-host working directory: %w", err)
 	}
-	env, err := windowsEnvironment(attr.Env)
+	entries, err := appContainerEnvironment(attr.Env)
+	if err != nil {
+		return nil, err
+	}
+	env, err := windowsEnvironment(entries)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +123,41 @@ func runAppContainer(exe string, args []string, attr *os.ProcAttr, sid *windows.
 		return nil, fmt.Errorf("reap suspended helper after %w: %w", err, wait)
 	}
 	return nil, fmt.Errorf("attach to suspended worker-host: %w", err)
+}
+
+const windowsWorkerBootstrap = "--internal-worker-lpac-environment"
+
+var windowsProfileKeys = []string{"LOCALAPPDATA", "APPDATA", "USERPROFILE", "TEMP", "TMP"}
+
+// CreateProcessW uses LOCALAPPDATA to locate the registered AppContainer.
+// Windows redirects profile storage, TEMP and TMP into the container itself.
+func appContainerEnvironment(allowed []string) ([]string, error) {
+	path, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, windows.KF_FLAG_DONT_VERIFY)
+	if err != nil {
+		return nil, fmt.Errorf("resolve LOCALAPPDATA for AppContainer startup: %w", err)
+	}
+	entries := slices.DeleteFunc(slices.Clone(allowed), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return slices.Contains(windowsProfileKeys, strings.ToUpper(name))
+	})
+	return append(entries, "LOCALAPPDATA="+path), nil
+}
+
+// The staged helper is already in its LPAC here. Drop creation-only paths
+// before the worker-host command, test helper, or any script receives input.
+func init() {
+	if len(os.Args) < 2 || os.Args[1] != windowsWorkerBootstrap {
+		return
+	}
+	os.Args = slices.Delete(os.Args, 1, 2)
+	for _, key := range windowsProfileKeys {
+		if _, present := os.LookupEnv(key); present {
+			if err := os.Unsetenv(key); err != nil {
+				_, _ = fmt.Fprintf(os.Stderr, "clear AppContainer startup variable %s: %v\n", key, err)
+				os.Exit(1)
+			}
+		}
+	}
 }
 
 // CreateProcessW expects a sorted, double-NUL-terminated Unicode block. A nil

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/windows"
@@ -30,6 +31,29 @@ func TestUnitWindowsWorkerEnvironment(t *testing.T) {
 	}
 	if _, err := windowsEnvironment([]string{"A=x\x00y"}); err == nil {
 		t.Fatal("environment value with interior NUL was accepted")
+	}
+}
+
+func TestUnitAppContainerCreationEnvironment(t *testing.T) {
+	t.Parallel()
+	entries, err := appContainerEnvironment([]string{
+		"SYSTEMROOT=C:\\Windows", "WORKER_FIXTURE=1", "LocalAppData=unused", "LOCALAPPDATA=duplicate",
+		"AppData=unused", "UserProfile=unused", "TEMP=unused", "tmp=unused",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(map[string]string)
+	for _, entry := range entries {
+		key, value, _ := strings.Cut(entry, "=")
+		upper := strings.ToUpper(key)
+		if _, exists := got[upper]; exists {
+			t.Fatalf("duplicate creation variable %s", key)
+		}
+		got[upper] = value
+	}
+	if len(got) != 3 || got["SYSTEMROOT"] != `C:\Windows` || got["WORKER_FIXTURE"] != "1" || !filepath.IsAbs(got["LOCALAPPDATA"]) {
+		t.Fatal("creation environment must contain the allowed entries and the resolved LOCALAPPDATA only")
 	}
 }
 

@@ -43,6 +43,9 @@ func init() {
 	exe := os.Args[2]
 	err := confineLinux(exe, os.Args[3], os.Args[4])
 	if err == nil {
+		err = closeOnHelperExec()
+	}
+	if err == nil {
 		err = unix.Exec(exe, append([]string{exe}, os.Args[5:]...), os.Environ())
 		err = fmt.Errorf("execute worker-host under its Landlock file policy (check the executable mount): %w", err)
 	}
@@ -50,15 +53,20 @@ func init() {
 	os.Exit(1)
 }
 
+func closeOnHelperExec() error {
+	// All bootstrap threads must share the Go runtime's epoll descriptors
+	// until exec. Mark the shared table so the helper inherits just its pipes,
+	// including when a supervisor passed a descriptor without CLOEXEC.
+	if err := unix.CloseRange(3, ^uint(0), unix.CLOSE_RANGE_CLOEXEC); err != nil {
+		return fmt.Errorf("close inherited worker-host descriptors on exec: %w", err)
+	}
+	return nil
+}
+
 func confineLinux(exe, dir, coverage string) error {
 	abi, _, errno := unix.Syscall(unix.SYS_LANDLOCK_CREATE_RULESET, 0, 0, unix.LANDLOCK_CREATE_RULESET_VERSION)
 	if errno != 0 {
 		return fmt.Errorf("query worker-host Landlock ABI (enable Landlock in the host kernel): %w", errno)
-	}
-	// The final exec inherits exactly its three pipes, even if the registry
-	// itself started with a supervisor-owned descriptor missing CLOEXEC.
-	if err := unix.CloseRange(3, ^uint(0), unix.CLOSE_RANGE_CLOEXEC|unix.CLOSE_RANGE_UNSHARE); err != nil {
-		return fmt.Errorf("close inherited worker-host descriptors on exec: %w", err)
 	}
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
 		return fmt.Errorf("set worker-host no_new_privs: %w", err)

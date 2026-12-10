@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
 	"testing"
 
@@ -92,5 +93,47 @@ func TestUnitHelperLinuxABI1Policy(t *testing.T) {
 	}
 	if b, err := os.ReadFile(outside); err != nil || string(b) != "server fixture" {
 		t.Fatalf("parent file = %q, %v", b, err)
+	}
+}
+
+// The bootstrap's Go threads share a single runtime poller until exec.
+// Check the inherited descriptor's flag on another OS thread to detect an
+// accidental split of their descriptor table.
+func TestUnitHelperLinuxDescriptorPolicy(t *testing.T) {
+	const marker = "ARTIFACTWEAVE_TEST_LINUX_DESCRIPTOR_POLICY"
+	if os.Getenv(marker) == "1" {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if err := closeOnHelperExec(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			flags, err := unix.FcntlInt(3, unix.F_GETFD, 0)
+			if err == nil && flags&unix.FD_CLOEXEC == 0 {
+				err = errors.New("inherited descriptor remains open across exec on a sibling bootstrap thread")
+			}
+			done <- err
+		}()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	t.Parallel()
+	file, err := os.CreateTemp(t.TempDir(), "empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), exe, "-test.run=^TestUnitHelperLinuxDescriptorPolicy$")
+	cmd.Env = []string{marker + "=1"}
+	cmd.ExtraFiles = []*os.File{file}
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("bootstrap descriptors: %v\n%s", err, b)
 	}
 }
