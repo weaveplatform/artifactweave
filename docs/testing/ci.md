@@ -28,18 +28,18 @@ platform-specific and build-tagged sources; `go run ./tools/testnames -json`
 prints the complete inventory. `make test`, `make accept-go` and `make accept`
 run the guard. The `Select CI tests` job runs it before planning any profile.
 
-Go reserves `TestMain` for a package hook. Its five reviewed owners are
-`internal/access/core/authn`, `internal/workers/adapters/sandbox/host` and
-`internal/workers/adapters/sandbox` (three-OS Go matrix; the last two re-execute the test
+Go reserves `TestMain` for a package hook. Its reviewed owners are
+`internal/access/core/authn`, `internal/app/workers_context_test.go`,
+`internal/workers/adapters/sandbox/host` and
+`internal/workers/adapters/sandbox` (three-OS Go matrix; the worker context and sandbox tests re-execute the test
 binary as a `worker-host` helper, for the workers limit tests and the helper pool tests),
 `test/acceptance` (Linux native acceptance), and `test/platform`
-(real-cloud platform scenarios). The five
-`Fuzz...` entry points, `FuzzPatternMatch`, `FuzzPatternMatchAllBelow`, `FuzzXetWireParsing`,
-`FuzzPDBKey` and `FuzzParseScope`,
+(real-cloud platform scenarios). The reviewed fuzz targets listed in
+[the campaign record](../security/fuzz-campaigns.md) and in `fuzzOwners`
 retain Go's required names and run their seed corpora in the three-OS Go test
 matrix. The guard fails when an unclassified test or an unowned hook or fuzz
 target appears. The unit lane executes `^TestUnit` on three operating systems
-and runs the five `Fuzz` seed corpora separately. The Linux package acceptance
+and runs the reviewed `Fuzz` seed corpora separately. The Linux package acceptance
 lane executes `^TestAcc`; native feature partitions execute the exact
 `TestAccFeatures` entry point and use godog tags to select format scenarios.
 The full core native job runs the other acceptance-harness `TestAcc` entry
@@ -599,7 +599,7 @@ and observed public sources are in the [fixture guide](../../test/acceptance/tes
 ## Unit coverage
 
 `make test` runs selected `TestUnit` entry points with `-run '^TestUnit'`, then
-the five reviewed fuzz seed corpora with `-run '^Fuzz'`, using
+the reviewed fuzz seed corpora with `-run '^Fuzz'`, using
 `-coverpkg=<module>/...`. The CI planner passes the selected package and test
 name lists; local use defaults to all non-native Go packages.
 Through `-exec`, `tools/coverexec` gives each test binary a coverage directory of its own
