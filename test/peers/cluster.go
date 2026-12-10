@@ -112,6 +112,8 @@ type Cluster struct {
 	// Instances are in start order; Cut, Partition, DoFrom and their kin
 	// take their indexes.
 	Instances []*Instance
+	// PeerCertificate is the public PEM certificate for this cluster's HTTPS ingresses.
+	PeerCertificate []byte
 
 	t *testing.T
 	// ingresses maps each instance's ingress address to its index: the
@@ -159,9 +161,10 @@ func Start(t *testing.T, opts Options) *Cluster {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}
 	c := &Cluster{
-		t:         t,
-		ingresses: map[string]int{},
-		client:    &http.Client{Transport: transport, Timeout: time.Minute},
+		t:               t,
+		PeerCertificate: certPEM,
+		ingresses:       map[string]int{},
+		client:          &http.Client{Transport: transport, Timeout: time.Minute},
 	}
 	t.Cleanup(c.dumpLogsOnFailure)
 	t.Cleanup(c.Close)

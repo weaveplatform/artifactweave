@@ -90,6 +90,9 @@
 // # Status
 //
 // SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+// Native npm clients verify tarball downloads with the cluster certificate.
+// Each Docker test registry advertises its own loopback token and upload URLs.
+// Follower updates cover HTTP configuration errors and unreachable HTTPS peers.
 //
 // Implemented P13 (QUA-01, issue 1924): the harness and the acceptance-peers
 // job; issue 1946 gave each instance one ingress address and moved PEER-02's
