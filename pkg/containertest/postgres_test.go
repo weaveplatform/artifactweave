@@ -74,3 +74,18 @@ func TestAccPostgresStartsFromItsCopy(t *testing.T) {
 		t.Fatalf("query = %d (%v), want 1", value, err)
 	}
 }
+
+func TestAccPostgresExec(t *testing.T) {
+	ep := Postgres(t)
+	out, err := ep.Exec(t.Context(), "pg_dump", "--version")
+	if err != nil || !strings.HasPrefix(out, "pg_dump (PostgreSQL) 17.") {
+		t.Fatalf("pg_dump version = %q (%v)", out, err)
+	}
+	if _, err := ep.Exec(t.Context(), "false"); err == nil {
+		t.Fatal("false exited successfully")
+	}
+	out, err = ep.Exec(t.Context(), "pg_dump", "--unknown-drill-option")
+	if err == nil || !strings.Contains(out, "unknown-drill-option") || !strings.Contains(err.Error(), out) {
+		t.Fatalf("expected command's diagnostic in output and error, got %q (%v)", out, err)
+	}
+}

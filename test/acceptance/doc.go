@@ -33,7 +33,7 @@
 // # Status
 //
 // Implemented P0 to P9c: P0 built the harness and every later phase added its
-// features.
+// features. P18 adds filesystem recovery drills on SQLite and PostgreSQL (issue 2357).
 //
 // # Testing
 //
