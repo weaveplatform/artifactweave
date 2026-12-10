@@ -1259,7 +1259,7 @@ type ReleaseBundleCreation struct {
 	// SigningKeyAlias Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
 	SigningKeyAlias *string `json:"signing_key_alias,omitempty"`
 
-	// Spec Queries and project designation for a release bundle version.
+	// Spec Required within this object. The queries and options that select the artifacts for the new version.
 	Spec ReleaseBundleSpec `json:"spec"`
 
 	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest. Null or omitted means the instance default.
@@ -1338,7 +1338,7 @@ type ReleaseBundleUpdate struct {
 	// SigningKeyAlias Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
 	SigningKeyAlias *string `json:"signing_key_alias,omitempty"`
 
-	// Spec Queries and project designation for a release bundle version.
+	// Spec Required within this object. The queries and options that replace the existing artifact selection.
 	Spec ReleaseBundleSpec `json:"spec"`
 
 	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest. Null or omitted means the instance default.
@@ -1503,7 +1503,7 @@ type ReleaseBundleV1WriteVersion struct {
 	// ReleaseNotes Optional within this object. Release notes kept with the version.
 	ReleaseNotes *ReleaseBundleV1VersionReleaseNotes `json:"release_notes,omitempty"`
 
-	// Spec Queries and project designation for a release bundle version.
+	// Spec Optional within this object. The specification used to select the returned artifacts.
 	Spec *ReleaseBundleSpec `json:"spec,omitempty"`
 
 	// State Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the artifacts and the signed manifest are copied into the storing repository.

@@ -4042,7 +4042,9 @@ components:
           description: Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
           type: string
         spec:
-          $ref: '#/components/schemas/ReleaseBundleSpec'
+          allOf:
+            - $ref: '#/components/schemas/ReleaseBundleSpec'
+          description: Required within this object. The queries and options that select the artifacts for the new version.
         storing_repository:
           description: Optional within this object. Release bundles repository that records the signed manifest. Null or omitted means the instance default.
           nullable: true
@@ -4167,7 +4169,9 @@ components:
           description: Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
           type: string
         spec:
-          $ref: '#/components/schemas/ReleaseBundleSpec'
+          allOf:
+            - $ref: '#/components/schemas/ReleaseBundleSpec'
+          description: Required within this object. The queries and options that replace the existing artifact selection.
         storing_repository:
           description: Optional within this object. Release bundles repository that records the signed manifest. Null or omitted means the instance default.
           nullable: true
@@ -4319,7 +4323,9 @@ components:
               format: int64
               type: integer
             spec:
-              $ref: '#/components/schemas/ReleaseBundleSpec'
+              allOf:
+                - $ref: '#/components/schemas/ReleaseBundleSpec'
+              description: Optional within this object. The specification used to select the returned artifacts.
             state_details:
               description: Optional within this object. Details of the source version's state when available.
               type: string
