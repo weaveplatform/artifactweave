@@ -123,6 +123,7 @@ type Config struct {
 	Virtual           Virtual          `yaml:"virtual"`
 	Distribution      Distribution     `yaml:"distribution"`
 	Workers           Workers          `yaml:"workers"`
+	Server            Server           `yaml:"server"`
 }
 
 // Federation sizes stream delivery between peers (decision 0021).
@@ -420,6 +421,10 @@ func Default() Config {
 		// is set false (ConstantValues in 6.20 defaults it true).
 		Debian:  Debian{MetadataValidation: true},
 		Workers: defaultWorkers(),
+		Server: Server{
+			ReadHeaderTimeout: DefaultServerReadHeaderTimeout,
+			MaxHeaderBytes:    DefaultServerMaxHeaderBytes,
+		},
 	}
 }
 
@@ -476,7 +481,7 @@ func loadFile(cfg *Config, path string) error {
 }
 
 // keys lists every settable dotted key. Order matters only for determinism.
-var keys = append(append(append([]string{
+var keys = append(append(append(append([]string{
 	"native_login.enabled",
 	"native_login.origin",
 	"listen",
@@ -556,7 +561,7 @@ var keys = append(append(append([]string{
 	"distribution.city_name",
 	"distribution.country_code",
 	"distribution.import_dir",
-}, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...)
+}, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...), serverKeys...)
 
 func envName(key string) string {
 	return EnvPrefix + strings.ToUpper(strings.ReplaceAll(key, ".", "_"))
@@ -674,6 +679,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"xz.":           func(sub, key, value string) error { return setXZ(&cfg.XZ, sub, key, value) },
 		"distribution.": func(sub, key, value string) error { return setDistribution(&cfg.Distribution, sub, key, value) },
 		"workers.":      func(sub, key, value string) error { return setWorkers(&cfg.Workers, sub, key, value) },
+		"server.":       func(sub, key, value string) error { return setServer(&cfg.Server, sub, key, value) },
 		"virtual.": func(sub, key, value string) error {
 			return setVirtual(&cfg.Virtual, sub, key, value)
 		},
@@ -801,6 +807,7 @@ func (c Config) Validate() error {
 	errs = append(errs, c.Virtual.validate()...)
 	errs = append(errs, c.Distribution.validate()...)
 	errs = append(errs, c.Workers.validate()...)
+	errs = append(errs, c.Server.validate()...)
 
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":

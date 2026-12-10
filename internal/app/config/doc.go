@@ -40,7 +40,7 @@
 //     DistributionSite, federation's report of the distribution section,
 //     and WorkerLimits, the workers section as workersapi.Limits.
 //     The platform's keys (listen, base_url, data_dir, compat, database,
-//     blob, cold_blob, the master keys, bootstrap, log, work, api and xz)
+//     blob, cold_blob, the master keys, bootstrap, log, work, api, xz and server)
 //     stay fields that app reads directly.
 //
 // # Invariants
@@ -75,5 +75,6 @@
 // Implemented P0 to P9c: each phase added the keys of what it built. Moved
 // here in P9d (WEB-18) unchanged; WEB-19 added the module settings accessors.
 // P15 DIST-01 (#2084) added the distribution section, and P17 API-02
-// (#2247) the workers section.
+// (#2247) the workers section. P18 RUN-01 (#2362) added the server section
+// for request-header and keep-alive limits.
 package config

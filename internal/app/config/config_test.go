@@ -191,6 +191,9 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			HTTPAllowList:  []string{"api.example.com", "hooks.example.com:8443"},
 			HistoryEnabled: true, HistoryMaxAge: 48 * time.Hour, HistoryMaxEntries: 20, HistoryMaxEntrySize: 64 << 10,
 		},
+		Server: Server{
+			ReadHeaderTimeout: 25 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
+		},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
 		t.Fatal(diff)
@@ -226,6 +229,10 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 			env[envName(k)] = "45s"
 		case strings.HasPrefix(k, "workers."):
 			env[envName(k)] = workerEnv[k]
+		case k == "server.read_header_timeout", k == "server.idle_timeout":
+			env[envName(k)] = "45s"
+		case k == "server.max_header_bytes":
+			env[envName(k)] = "64KiB"
 		default:
 			// String keys accept "true" as a plain string; the booleans parse it.
 			env[envName(k)] = "true"
@@ -265,7 +272,9 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		!cfg.Distribution.EdgeRole || cfg.Distribution.SiteName != "true" ||
 		cfg.Distribution.CityName != "true" || cfg.Distribution.CountryCode != "true" ||
 		cfg.Blob.GCS.CDN.CloudCDN.KeyName != "true" ||
-		cfg.ColdBlob.GCS.CDN.CloudCDN.KeyFile != "true" {
+		cfg.ColdBlob.GCS.CDN.CloudCDN.KeyFile != "true" ||
+		cfg.Server.ReadHeaderTimeout != 45*time.Second || cfg.Server.IdleTimeout != 45*time.Second ||
+		cfg.Server.MaxHeaderBytes != 64<<10 {
 		t.Fatalf("env keys not applied: %+v", cfg)
 	}
 	if got := cfg.WorkerLimits(); !reflect.DeepEqual(got, workerEnvLimits) {
