@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 	"github.com/weaveplatform/artifactweave/internal/platform/buildinfo"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqlite"
 )
 
 const (
@@ -47,10 +48,21 @@ func Run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 // run is Run with an optional channel that receives the bound address once
 // the listener is open, so tests can connect without racing the startup.
-func run(ctx context.Context, cfg config.Config, log *slog.Logger, ready chan<- string) error {
+func run(ctx context.Context, cfg config.Config, log *slog.Logger, ready chan<- string) (runErr error) {
 	// The store opens first, so migrations finish before the port accepts
 	// a request.
-	rt, err := OpenRuntime(ctx, cfg, log, RuntimeOptions{})
+	keys, err := prepareRuntimeStorage(cfg)
+	if err != nil {
+		return fmt.Errorf("start: %w", err)
+	}
+	if path := cfg.SQLitePath(); cfg.Database.Driver != "postgres" && path != sqlite.Memory {
+		release, err := sqlite.LockServerFile(path)
+		if err != nil {
+			return fmt.Errorf("start: %w", err)
+		}
+		defer func() { runErr = errors.Join(runErr, release()) }()
+	}
+	rt, err := openRuntime(ctx, cfg, log, RuntimeOptions{}, keys)
 	if err != nil {
 		return fmt.Errorf("start: %w", err)
 	}
