@@ -3289,12 +3289,12 @@
     "spec": "access.openapi.yaml",
     "operation_id": "getAllLdapSettings",
     "state": "implemented",
-    "contract": "Returns every LDAP server connection that logins are checked against, by key. Manager passwords are never returned. Requires a platform admin.",
+    "contract": "Returns every LDAP server connection that logins are checked against, in login order. Manager passwords are never returned. Requires a platform admin.",
     "handler": "internal/access/adapters/http/ldap.go: AccessService.GetAllLdapSettings",
     "direct_calls": [
       "s.ldapError",
       "s.ldapTx",
-      "svc.List"
+      "svc.OrderedConnections"
     ],
     "review_family": "identity",
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
@@ -17185,6 +17185,40 @@
     ]
   },
   {
+    "route": "POST /access/api/v1/ldap/settings/reorder",
+    "spec": "access.openapi.yaml",
+    "operation_id": "reorderLdapSettings",
+    "state": "implemented",
+    "contract": "Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.",
+    "handler": "internal/access/adapters/http/ldap.go: AccessService.ReorderLdapSettings",
+    "direct_calls": [
+      "httpkit.BadRequestf",
+      "httpkit.RawBody",
+      "json.Unmarshal",
+      "s.ldapError",
+      "s.ldapTx",
+      "slices.Contains",
+      "svc.Reorder"
+    ],
+    "review_family": "identity",
+    "effects": "validate and save the complete LDAP connection order in one guarded transaction; login and group synchronization use the committed order",
+    "retry": "natural on route: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; current platform administrator required under the administration guard",
+    "pagination_execution": "not a collection",
+    "evidence": [
+      "internal/access/adapters/http/access_identity.go",
+      "internal/access/adapters/http/tokens.go",
+      "internal/access/core/identity/identity.go",
+      "internal/access/core/token/token.go",
+      "internal/access/adapters/sql/identity.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/access/core/ldap/order.go",
+      "test/server/access/ldap_reorder_test.go"
+    ]
+  },
+  {
     "route": "POST /access/api/v1/ldap/settings/test",
     "spec": "access.openapi.yaml",
     "operation_id": "testLdapConnection",
@@ -23663,12 +23697,13 @@
     "spec": "distribution.openapi.yaml",
     "operation_id": "createReleaseBundleV1Version",
     "state": "implemented",
-    "contract": "Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.",
+    "contract": "Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.",
     "handler": "internal/releases/adapters/http/bundles.go: DistributionAPI.CreateReleaseBundleV1Version",
     "direct_calls": [
       "distributiongen.CreateReleaseBundleV1Version200JSONResponse",
       "httpkit.Deref",
       "s.versionService",
+      "s.writeBody",
       "svc.Create"
     ],
     "review_family": "release-bundle-versions",
@@ -23677,7 +23712,11 @@
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
       "200 application/json.artifacts[]",
-      "201 application/json.artifacts[]"
+      "200 application/json.spec.exclude_props_patterns[]",
+      "200 application/json.spec.queries[]",
+      "201 application/json.artifacts[]",
+      "201 application/json.spec.exclude_props_patterns[]",
+      "201 application/json.spec.queries[]"
     ],
     "pagination_execution": "not a collection",
     "evidence": [
@@ -27545,6 +27584,7 @@
       "httpkit.Deref",
       "httpkit.PtrTo",
       "s.versionService",
+      "s.writeBody",
       "svc.Update"
     ],
     "review_family": "release-bundle-versions",
@@ -27552,7 +27592,9 @@
     "retry": "natural on path:release_bundle_name, path:release_bundle_version: repeating the identical request converges on one state, though the answer may differ; reconcile the target after ambiguous completion; do not send Idempotency-Key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
     "response_collections": [
-      "200 application/json.artifacts[]"
+      "200 application/json.artifacts[]",
+      "200 application/json.spec.exclude_props_patterns[]",
+      "200 application/json.spec.queries[]"
     ],
     "pagination_execution": "not a collection",
     "evidence": [

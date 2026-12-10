@@ -2357,6 +2357,9 @@ type RefreshLdapGroupSettingsParams struct {
 // RefreshLdapGroupSettingsParamsOperation defines parameters for RefreshLdapGroupSettings.
 type RefreshLdapGroupSettingsParamsOperation string
 
+// ReorderLdapSettingsJSONBody defines parameters for ReorderLdapSettings.
+type ReorderLdapSettingsJSONBody = []string
+
 // EnableCloudLogCollectionJSONBody defines parameters for EnableCloudLogCollection.
 type EnableCloudLogCollectionJSONBody struct {
 	// Enabled Required within this object. Whether log collection is switched on.
@@ -2640,6 +2643,9 @@ type CreateLdapSettingsJSONRequestBody = LdapSettingsCreate
 
 // UpdateLdapSettingsJSONRequestBody defines body for UpdateLdapSettings for application/json ContentType.
 type UpdateLdapSettingsJSONRequestBody = LdapSettings
+
+// ReorderLdapSettingsJSONRequestBody defines body for ReorderLdapSettings for application/json ContentType.
+type ReorderLdapSettingsJSONRequestBody = ReorderLdapSettingsJSONBody
 
 // TestLdapConnectionJSONRequestBody defines body for TestLdapConnection for application/json ContentType.
 type TestLdapConnectionJSONRequestBody = LdapSettings
@@ -3418,7 +3424,7 @@ type ClientInterface interface {
 
 	// GetAllLdapSettings List LDAP connections
 	//
-	// Returns every LDAP server connection that logins are checked against, by key. Manager passwords are never returned. Requires a platform admin.
+	// Returns every LDAP server connection that logins are checked against, in login order. Manager passwords are never returned. Requires a platform admin.
 	//
 	// Corresponds with GET /api/v1/ldap/settings (the `GetAllLdapSettings` operationId).
 	GetAllLdapSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3458,6 +3464,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/ldap/settings (the `UpdateLdapSettings` operationId).
 	UpdateLdapSettings(ctx context.Context, body UpdateLdapSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReorderLdapSettingsWithBody Reorder LDAP connections
+	//
+	// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+	ReorderLdapSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReorderLdapSettings Reorder LDAP connections
+	//
+	// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+	ReorderLdapSettings(ctx context.Context, body ReorderLdapSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TestLdapConnectionWithBody Test an LDAP connection
 	//
@@ -5594,7 +5618,7 @@ func (c *Client) RefreshLdapGroupSettings(ctx context.Context, name string, para
 
 // GetAllLdapSettings List LDAP connections
 //
-// Returns every LDAP server connection that logins are checked against, by key. Manager passwords are never returned. Requires a platform admin.
+// Returns every LDAP server connection that logins are checked against, in login order. Manager passwords are never returned. Requires a platform admin.
 //
 // Corresponds with GET /api/v1/ldap/settings (the `GetAllLdapSettings` operationId).
 func (c *Client) GetAllLdapSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5675,6 +5699,44 @@ func (c *Client) UpdateLdapSettingsWithBody(ctx context.Context, contentType str
 // Corresponds with PUT /api/v1/ldap/settings (the `UpdateLdapSettings` operationId).
 func (c *Client) UpdateLdapSettings(ctx context.Context, body UpdateLdapSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateLdapSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReorderLdapSettingsWithBody Reorder LDAP connections
+//
+// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+func (c *Client) ReorderLdapSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReorderLdapSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReorderLdapSettings Reorder LDAP connections
+//
+// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+func (c *Client) ReorderLdapSettings(ctx context.Context, body ReorderLdapSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReorderLdapSettingsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9912,6 +9974,46 @@ func NewUpdateLdapSettingsRequestWithBody(server string, contentType string, bod
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReorderLdapSettingsRequest calls the generic ReorderLdapSettings builder with application/json body
+func NewReorderLdapSettingsRequest(server string, body ReorderLdapSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReorderLdapSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReorderLdapSettingsRequestWithBody constructs an http.Request for the ReorderLdapSettings method, with any body, and a specified content type
+func NewReorderLdapSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/ldap/settings/reorder")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -15567,7 +15669,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetAllLdapSettingsWithResponse List LDAP connections
 	//
-	// Returns every LDAP server connection that logins are checked against, by key. Manager passwords are never returned. Requires a platform admin.
+	// Returns every LDAP server connection that logins are checked against, in login order. Manager passwords are never returned. Requires a platform admin.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15609,6 +15711,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/ldap/settings (the `UpdateLdapSettings` operationId).
 	UpdateLdapSettingsWithResponse(ctx context.Context, body UpdateLdapSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateLdapSettingsResponse, error)
+
+	// ReorderLdapSettingsWithBodyWithResponse Reorder LDAP connections
+	//
+	// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+	ReorderLdapSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReorderLdapSettingsResponse, error)
+
+	// ReorderLdapSettingsWithResponse Reorder LDAP connections
+	//
+	// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+	ReorderLdapSettingsWithResponse(ctx context.Context, body ReorderLdapSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReorderLdapSettingsResponse, error)
 
 	// TestLdapConnectionWithBodyWithResponse Test an LDAP connection
 	//
@@ -20111,6 +20231,72 @@ func (r UpdateLdapSettingsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateLdapSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReorderLdapSettingsResponse429Headers the declared response headers of an HTTP 429 response for ReorderLdapSettings
+type ReorderLdapSettingsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// ReorderLdapSettingsResponse503Headers the declared response headers of an HTTP 503 response for ReorderLdapSettings
+type ReorderLdapSettingsResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type ReorderLdapSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *ReorderLdapSettingsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *ReorderLdapSettingsResponse503Headers
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r ReorderLdapSettingsResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r ReorderLdapSettingsResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ReorderLdapSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReorderLdapSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReorderLdapSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReorderLdapSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31974,7 +32160,7 @@ func (c *ClientWithResponses) RefreshLdapGroupSettingsWithResponse(ctx context.C
 
 // GetAllLdapSettingsWithResponse List LDAP connections
 //
-// Returns every LDAP server connection that logins are checked against, by key. Manager passwords are never returned. Requires a platform admin.
+// Returns every LDAP server connection that logins are checked against, in login order. Manager passwords are never returned. Requires a platform admin.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -32045,6 +32231,36 @@ func (c *ClientWithResponses) UpdateLdapSettingsWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseUpdateLdapSettingsResponse(rsp)
+}
+
+// ReorderLdapSettingsWithBodyWithResponse Reorder LDAP connections
+//
+// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+func (c *ClientWithResponses) ReorderLdapSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReorderLdapSettingsResponse, error) {
+	rsp, err := c.ReorderLdapSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReorderLdapSettingsResponse(rsp)
+}
+
+// ReorderLdapSettingsWithResponse Reorder LDAP connections
+//
+// Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/ldap/settings/reorder (the `ReorderLdapSettings` operationId).
+func (c *ClientWithResponses) ReorderLdapSettingsWithResponse(ctx context.Context, body ReorderLdapSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReorderLdapSettingsResponse, error) {
+	rsp, err := c.ReorderLdapSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReorderLdapSettingsResponse(rsp)
 }
 
 // TestLdapConnectionWithBodyWithResponse Test an LDAP connection
@@ -38125,6 +38341,105 @@ func ParseUpdateLdapSettingsResponse(rsp *http.Response) (*UpdateLdapSettingsRes
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers UpdateLdapSettingsResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseReorderLdapSettingsResponse parses an HTTP response from a ReorderLdapSettingsWithResponse call
+func ParseReorderLdapSettingsResponse(rsp *http.Response) (*ReorderLdapSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReorderLdapSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers ReorderLdapSettingsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers ReorderLdapSettingsResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

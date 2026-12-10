@@ -2,9 +2,11 @@ package accesshttp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/ldap"
@@ -124,7 +126,7 @@ func (s AccessService) GetAllLdapSettings(
 	var all []accessapi.LDAPConnection
 	if err := s.ldapTx(ctx, func(ctx context.Context, svc ldap.Service) error {
 		var err error
-		all, err = svc.List(ctx)
+		all, err = svc.OrderedConnections(ctx)
 		return err //nolint:wrapcheck // mapped by ldapError
 	}); err != nil {
 		return nil, s.ldapError(ctx, "list LDAP connections", err)
@@ -247,4 +249,31 @@ func (s AccessService) TestLdapConnection(
 		return nil, s.internalError(ctx, "test LDAP connection", err)
 	}
 	return accessgen.TestLdapConnection204Response{}, nil
+}
+
+// The generated decoder reads the first JSON value and decodes null array
+// elements as empty strings. Keep the bounded body to check the full request.
+func keepsLDAPReorderBody(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == "/access/api/v1/ldap/settings/reorder"
+}
+
+// ReorderLdapSettings commits the full directory preference under the administration guard.
+func (s AccessService) ReorderLdapSettings(
+	ctx context.Context,
+	req accessgen.ReorderLdapSettingsRequestObject,
+) (accessgen.ReorderLdapSettingsResponseObject, error) {
+	valid := true
+	if raw := httpkit.RawBody(ctx); raw != nil {
+		var keys []*string
+		valid = json.Unmarshal(raw, &keys) == nil && keys != nil && !slices.Contains(keys, nil)
+	}
+	if err := s.ldapTx(ctx, func(ctx context.Context, svc ldap.Service) error {
+		if !valid || req.Body == nil {
+			return httpkit.BadRequestf("a JSON array of LDAP connection keys is required")
+		}
+		return svc.Reorder(ctx, *req.Body) //nolint:wrapcheck // mapped by ldapError
+	}); err != nil {
+		return nil, s.ldapError(ctx, "reorder LDAP connections", err)
+	}
+	return accessgen.ReorderLdapSettings204Response{}, nil
 }
