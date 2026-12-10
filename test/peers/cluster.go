@@ -189,10 +189,8 @@ func Start(t *testing.T, opts Options) *Cluster {
 			distribution:  distributionOf(opts, i),
 			work:          filepath.Join(work, name),
 			done:          make(chan struct{}),
-			// Both relays listen before any instance starts: the ingress
-			// is the base URL the instance's configuration names, and the
-			// egress and the other ingresses are the origins it may reach.
-			// They serve once the instances have their final addresses.
+			// Allocate relay addresses before startup so every instance can
+			// load its private-origin policy before opening its own listener.
 			ingress: listenRelay(t),
 			egress:  listenRelay(t),
 		}
@@ -206,6 +204,8 @@ func Start(t *testing.T, opts Options) *Cluster {
 			p.SetXForwarded()
 		}}
 		in.secure = httptest.NewUnstartedServer(proxy)
+		in.peerListener = &ownedListener{Listener: in.secure.Listener}
+		in.secure.Listener = in.peerListener
 		in.secure.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
 		in.secure.StartTLS()
 		t.Cleanup(in.secure.Close)
@@ -389,6 +389,9 @@ func (c *Cluster) Leftovers(ctx context.Context) []string {
 		default:
 			left = append(left, in.Name+" process is still running")
 		}
+		if !in.peerListener.closed.Load() {
+			left = append(left, in.URL+" still accepts connections")
+		}
 		for _, r := range []*relay{in.ingress, in.egress} {
 			if r.listening() {
 				left = append(left, r.addr+" still accepts connections")
@@ -487,8 +490,9 @@ type Instance struct {
 	// URL is the verified HTTPS base URL recorded by peer pairing.
 	URL string
 	// HTTPURL is the existing loopback ingress for independent remote protocols and native clients.
-	HTTPURL string
-	secure  *httptest.Server
+	HTTPURL      string
+	secure       *httptest.Server
+	peerListener *ownedListener
 	// DataDir is the instance's data directory; with SQLite it holds the
 	// database too.
 	DataDir string

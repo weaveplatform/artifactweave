@@ -29,9 +29,9 @@ const instanceConfigEnv = "ARTIFACTWEAVE_PEER_INSTANCE_CONFIG"
 // RunInstance is the body of InstanceTest. In the scenario's own process it
 // returns at once. In an instance process it loads the configuration Start
 // wrote, through config.Load with no environment or flags, so the host's
-// ARTIFACTWEAVE_* variables cannot reach it, and runs app.Run, serve's own
-// runtime, router and production costs, until Start closes its standard
-// input.
+// ARTIFACTWEAVE_* variables cannot reach it. It opens the production runtime
+// with only the peer trust pool supplied by the fixture, then serves until Start
+// closes its standard input.
 func RunInstance(t *testing.T) {
 	RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
 		rt, err := app.OpenRuntime(ctx, cfg, log, opts)
