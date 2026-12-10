@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	corepeer "github.com/weaveplatform/artifactweave/internal/federation/core/peer"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 )
@@ -86,6 +88,82 @@ func TestAccAPIUnauthenticatedBudget(t *testing.T) {
 		t.Fatalf("unauthenticated rate metadata: %v", rec.Header())
 	}
 	wantStatus(t, w.do(http.MethodGet, "/router/api/v1/system/liveness", "", ""), http.StatusOK)
+}
+
+func TestAccPeerIngressRefusesBeforeReading(t *testing.T) {
+	var limits *apilimit.Service
+	w := newItemWorld(t, false, func(c *RouterConfig) {
+		o := apilimit.Default()
+		o.MaxConcurrent, o.ExpensiveConcurrent, o.ExpensivePrincipalConcurrent = 1, 1, 1
+		var err error
+		limits, err = apilimit.New(budgets(c), o, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.RequestLimits = limits
+	})
+	// Pairing validates the identity in the body before checking the signature.
+	// Its validation response distinguishes the peer guard from an earlier refusal.
+	send := func(t *testing.T) (*httptest.ResponseRecorder, int) {
+		t.Helper()
+		req := httptest.NewRequestWithContext(
+			t.Context(),
+			http.MethodPost,
+			peerPrefix+"/pair",
+			strings.NewReader(`{}`),
+		)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(corepeer.HeaderProtocol, corepeer.CurrentVersion.String())
+		body := &countedPeerBody{ReadCloser: req.Body}
+		req.Body = body
+		rec := httptest.NewRecorder()
+		w.h.ServeHTTP(rec, req)
+		return rec, body.reads
+	}
+	t.Run("exhausted", func(t *testing.T) {
+		release, err := limits.Enter(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release()
+
+		rec, reads := send(t)
+		h := rec.Result().Header
+		retry, rate, policy := h.Values("Retry-After"), h.Values("RateLimit"), h.Values("RateLimit-Policy")
+		t.Logf("status=%d Retry-After=%q RateLimit=%q RateLimit-Policy=%q body reads=%d",
+			rec.Code, retry, rate, policy, reads)
+		wantStatus(t, rec, http.StatusTooManyRequests)
+		if !strings.Contains(rec.Body.String(), "API concurrent work limit exceeded") {
+			t.Errorf("response %s, want the concurrent work refusal", rec.Body)
+		}
+		if len(retry) != 1 || retry[0] != "1" || len(rate) != 0 || len(policy) != 0 {
+			t.Errorf("headers %v, want Retry-After: 1 and no rate-limit headers", h)
+		}
+		if reads != 0 {
+			t.Errorf("request body read %d times, want zero", reads)
+		}
+	})
+	t.Run("admitted", func(t *testing.T) {
+		rec, reads := send(t)
+		t.Logf("status=%d body reads=%d response=%s", rec.Code, reads, strings.TrimSpace(rec.Body.String()))
+		wantStatus(t, rec, http.StatusBadRequest)
+		if !strings.Contains(rec.Body.String(), "The body must present instance_id and public_key") {
+			t.Errorf("response %s, want the peer guard's pairing body validation error", rec.Body)
+		}
+		if reads == 0 {
+			t.Error("the admitted request body was never read")
+		}
+	})
+}
+
+type countedPeerBody struct {
+	io.ReadCloser
+	reads int
+}
+
+func (b *countedPeerBody) Read(p []byte) (int, error) {
+	b.reads++
+	return b.ReadCloser.Read(p)
 }
 
 type (
