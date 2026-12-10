@@ -1,6 +1,6 @@
 # 0002: Spec-first for flat CRUD, hand-written handlers for item paths
 
-Status: Proposed
+Status: Accepted (2026-12-10)
 
 Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The spec pipeline, strict routers and hand-written item handlers have route-ownership tests. P19 owns the vendor HEAD and base-URL comparison, and P20 owns the inventory and generated-client proofs ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
 

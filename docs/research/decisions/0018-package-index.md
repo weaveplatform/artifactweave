@@ -1,6 +1,6 @@
 # 0018: Package index
 
-Status: Proposed
+Status: Accepted (2026-12-10)
 
 Implementation status (2026-12-10): **implemented in P3 (Done 2026-10-13), P6 (Done 2026-10-16), P7 (Done 2026-10-19) and P8 (Done 2026-10-21)** ([Build status](../../implementation/plan.md#build-status)). The index store and item-backed rebuild support Docker tags and the P7–P8 format hooks. P28 owns Terraform remote-cache package indexing and optional Docker statistics sharing across tags of one digest, and P19 owns the layout-translation comparison.
 

@@ -1,6 +1,6 @@
 # 0020: Domain model derived from the wire entities
 
-Status: Proposed
+Status: Accepted (2026-12-10)
 
 Implementation status (2026-12-10): **implemented in P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The domain types, initial wire projections and converter round-trip tests are in place. P18 owns the bundled-schema proof ([#2393](https://github.com/weaveplatform/artifactweave/issues/2393)), and P20 owns the expanded inventory.
 

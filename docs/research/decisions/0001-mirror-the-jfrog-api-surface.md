@@ -1,6 +1,6 @@
 # 0001: Mirror the JFrog API surface
 
-Status: Proposed
+Status: Accepted (2026-12-10)
 
 Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The API inventory, authored schemas and parity oracle are in place. The capability roadmap assigns remaining runtime gaps, and P20 owns the wider operation-level inventory guard and status and envelope proof ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
 

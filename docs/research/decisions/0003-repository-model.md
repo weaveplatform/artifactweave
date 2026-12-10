@@ -1,6 +1,6 @@
 # 0003: Repository model and Docker access method
 
-Status: Proposed
+Status: Accepted (2026-12-10)
 
 Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12), P3 (Done 2026-10-13), P6 (Done 2026-10-16), P7 (Done 2026-10-19) and P8 (Done 2026-10-21)** ([Build status](../../implementation/plan.md#build-status)). These phases delivered repository configuration, repository and item routes, Docker/OCI, npm/Go/Maven and PyPI/NuGet/Helm/Terraform, respectively.
 P9 delivered remote fetching (Done 2026-10-22, [sign-off](../../testing/phase9-signoff.md)), P9b implemented native paths with qualification evidence [#693](https://github.com/weaveplatform/artifactweave/issues/693), P9c added more native formats (Done 2026-11-04, [sign-off](../../testing/phase9c-signoff.md)), and P10 delivered virtual behaviour with [qualification in progress](../../testing/phase10-signoff.md).

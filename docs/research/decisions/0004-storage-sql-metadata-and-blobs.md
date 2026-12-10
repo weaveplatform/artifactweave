@@ -3,6 +3,7 @@
 Status: Proposed
 
 Implementation status (2026-12-10): **implemented in P2 and P3 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). P2 delivered the store contracts, SQL metadata and blob stores, and P3 delivered the item and storage routes. P18 owns SQLite startup exclusivity ([#2392](https://github.com/weaveplatform/artifactweave/issues/2392)), P34 owns MySQL, and P35 owns multi-node qualification.
+Stays Proposed (2026-12-10 review): the documented SQLite startup guarantee requires the exclusive file ownership tracked in #2392.
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378))
 

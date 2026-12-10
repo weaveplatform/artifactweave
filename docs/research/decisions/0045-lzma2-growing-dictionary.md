@@ -1,6 +1,6 @@
 # 0045: An LZMA2 decoder whose dictionary grows as it fills
 
-Status: Proposed
+Status: Accepted (2026-12-10)
 
 Implementation status (2026-12-10): **growing dictionary delivered** ([#1413](https://github.com/weaveplatform/artifactweave/issues/1413), [xz v0.5.18 update #1992](https://github.com/weaveplatform/artifactweave/issues/1992)). The decoder charges the dictionary budget before each allocation and retains that hook on the updated upstream base.
 
