@@ -149,6 +149,59 @@ func TestUnitProtocolRefusesMalformedFrames(t *testing.T) {
 	}
 }
 
+func TestUnitHelperMessageLifecycle(t *testing.T) {
+	t.Parallel()
+	run := Run{ExecutionID: "current", Hash: "program"}
+	need := &NeedProgram{ExecutionID: run.ExecutionID, Hash: run.Hash}
+	call := &Call{ExecutionID: run.ExecutionID, CallID: 1}
+	later := &Call{ExecutionID: run.ExecutionID, CallID: 3}
+	breach := &Breach{ExecutionID: run.ExecutionID, Kind: BreachCPU}
+	result := &Result{ExecutionID: run.ExecutionID}
+	for _, tc := range []struct {
+		name    string
+		valid   []Message
+		refused Message
+	}{
+		{"result only", []Message{result}, nil},
+		{"multiple calls after reload", []Message{need, call, later, result}, nil},
+		{"limit on final measurement", []Message{&Result{ExecutionID: run.ExecutionID, ErrorCode: CodeMemoryLimit}}, nil},
+		{"limit after call", []Message{call, breach, &Result{ExecutionID: run.ExecutionID, ErrorCode: CodeCPULimit}}, nil},
+		{"another execution requests program", nil, &NeedProgram{ExecutionID: "other", Hash: run.Hash}},
+		{"another program", nil, &NeedProgram{ExecutionID: run.ExecutionID, Hash: "other"}},
+		{"repeated program request", []Message{need}, need},
+		{"program request after call", []Message{call}, need},
+		{"another execution calls", nil, &Call{ExecutionID: "other", CallID: 1}},
+		{"zero call ID", nil, &Call{ExecutionID: run.ExecutionID}},
+		{"repeated call ID", []Message{call}, call},
+		{"decreasing call ID", []Message{later}, call},
+		{"another execution breaches", nil, &Breach{ExecutionID: "other", Kind: BreachCPU}},
+		{"unknown limit", nil, &Breach{ExecutionID: run.ExecutionID, Kind: "unknown"}},
+		{"repeated breach", []Message{breach}, breach},
+		{"call after breach", []Message{breach}, call},
+		{"program request after breach", []Message{breach}, need},
+		{"success after breach", []Message{breach}, result},
+		{"value with breached result", []Message{breach}, &Result{ExecutionID: run.ExecutionID, ErrorCode: CodeCPULimit, Value: json.RawMessage("1")}},
+		{"different limit after breach", []Message{breach}, &Result{ExecutionID: run.ExecutionID, ErrorCode: CodeMemoryLimit}},
+		{"another execution finishes", nil, &Result{ExecutionID: "other"}},
+		{"late ready", nil, &Ready{}},
+		{"server message", nil, &Reply{ExecutionID: run.ExecutionID}},
+		{"call after result", []Message{result}, call},
+		{"repeated result", []Message{result}, result},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			messages := helperMessages{run: &run}
+			for _, m := range tc.valid {
+				if !messages.accept(m) {
+					t.Fatalf("refused valid %s", m.FrameType())
+				}
+			}
+			if tc.refused != nil && messages.accept(tc.refused) {
+				t.Fatalf("accepted unexpected %s", tc.refused.FrameType())
+			}
+		})
+	}
+}
+
 // failWriter fails every write.
 type failWriter struct{}
 
