@@ -8053,7 +8053,7 @@ components:
           type: string
           description: Required within this object. The same value as name.
     Actions:
-      description: 'Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and, for release bundles, EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.'
+      description: 'Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.'
       properties:
         groups:
           additionalProperties:
@@ -9132,7 +9132,7 @@ components:
           description: Required within this object. Unique name, at most 64 characters.
           type: string
         resources:
-          description: Optional within this object. One section per resource type. A permission with no sections grants nothing. destination and pipeline_source sections are also accepted, stored and echoed without effect.
+          description: Optional within this object. One section per resource type. A permission with no sections grants nothing.
           properties:
             artifact:
               allOf:
@@ -9142,6 +9142,18 @@ components:
               allOf:
                 - $ref: '#/components/schemas/PermissionResource'
               description: 'Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories'' caches.'
+            # Keep the new fields raw in the generated request decoder so the handler
+            # authorizes the caller before decoding and validating these sections.
+            destination:
+              allOf:
+                - $ref: '#/components/schemas/PermissionResource'
+              description: Optional within this object. Grants and target patterns for Distribution destinations.
+              x-go-type: json.RawMessage
+            pipeline_source:
+              allOf:
+                - $ref: '#/components/schemas/PermissionResource'
+              description: Optional within this object. Pipeline source grants and targets. Stored and returned without affecting authorization.
+              x-go-type: json.RawMessage
             release_bundle:
               allOf:
                 - $ref: '#/components/schemas/PermissionResource'
@@ -9153,6 +9165,9 @@ components:
     PermissionDetails:
       description: A stored permission.
       properties:
+        description:
+          description: Optional within this object. Free text for administrators. Omitted when empty.
+          type: string
         name:
           description: Required within this object. The permission name.
           type: string
@@ -9167,6 +9182,14 @@ components:
               allOf:
                 - $ref: '#/components/schemas/PermissionResource'
               description: 'Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories'' caches.'
+            destination:
+              allOf:
+                - $ref: '#/components/schemas/PermissionResource'
+              description: Optional within this object. Stored grants and target patterns for Distribution destinations.
+            pipeline_source:
+              allOf:
+                - $ref: '#/components/schemas/PermissionResource'
+              description: Optional within this object. Stored pipeline source grants and targets.
             release_bundle:
               allOf:
                 - $ref: '#/components/schemas/PermissionResource'
@@ -9202,12 +9225,12 @@ components:
         - permissions
       type: object
     PermissionResource:
-      description: 'The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories'' caches.'
+      description: Which principals get which actions on which targets. Target keys depend on the resource type.
       properties:
         actions:
           allOf:
             - $ref: '#/components/schemas/Actions'
-          description: 'Optional within this object. Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and, for release bundles, EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.'
+          description: 'Optional within this object. Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.'
         targets:
           additionalProperties:
             $ref: '#/components/schemas/Patterns'
