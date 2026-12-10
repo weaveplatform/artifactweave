@@ -13,6 +13,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/authn"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 )
 
 // scripted is a Directory whose answers each test sets per connection key.
@@ -400,5 +401,51 @@ func TestUnitTestConnection(t *testing.T) {
 	}
 	if SecretOf("x").Reveal() != "x" {
 		t.Fatal("SecretOf")
+	}
+}
+
+func TestUnitReorderedLoginPublication(t *testing.T) {
+	w := newLoginWorld(t)
+	ctx := t.Context()
+	w.create(t, "east", nil)
+	w.create(t, "west", nil)
+	w.dir.answers["east"] = func(c Connection, name, password string) (Entry, error) {
+		if err := w.svc.Reorder(ctx, []string{"west", "east"}); err != nil {
+			t.Fatal(err)
+		}
+		return accepts("alice", "pw")(c, name, password)
+	}
+	answer, err := w.logins.Login(ctx, "alice", "pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.logins.Current(ctx, "alice", answer.Proof); !errors.Is(err, kernel.ErrBadCredentials) {
+		t.Fatalf("publication accepted an answer read before the reorder: %v", err)
+	}
+}
+
+func TestUnitLoginReadsOnlyNeededSettings(t *testing.T) {
+	w := newLoginWorld(t)
+	ctx := t.Context()
+	w.logins.settings.Guard = func(context.Context) error { return errStore }
+	if _, err := w.logins.Login(ctx, "alice", "pw"); !errors.Is(err, authn.ErrNoDirectory) {
+		t.Fatalf("no configured directory required a snapshot: %v", err)
+	}
+	w.create(t, "corp", nil)
+	if _, err := w.logins.Login(ctx, "alice", ""); !errors.Is(err, kernel.ErrBadCredentials) {
+		t.Fatalf("empty password required a snapshot: %v", err)
+	}
+	w.logins.settings.Guard = w.svc.Guard
+	w.dir.answers["corp"] = accepts("alice", "pw")
+	if _, err := w.logins.Login(ctx, "alice", "pw"); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.svc.Configs.Put(ctx, configdoc.ConfigDocument{
+		Kind: configdoc.ConfigLDAPGroup, Key: "broken", Document: []byte("{"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if hit, err := w.logins.Login(ctx, "alice", "pw"); err != nil || hit.Fresh {
+		t.Fatalf("cached bind required group settings: %v", err)
 	}
 }

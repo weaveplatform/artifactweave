@@ -1394,7 +1394,7 @@ paths:
       x-cost: expensive
   /api/v1/ldap/settings:
     get:
-      description: Returns every LDAP server connection that logins are checked against, by key. Manager passwords are never returned. Requires a platform admin.
+      description: Returns every LDAP server connection that logins are checked against, in login order. Manager passwords are never returned. Requires a platform admin.
       operationId: getAllLdapSettings
       responses:
         '200':
@@ -1528,6 +1528,42 @@ paths:
       x-idempotency: natural
       x-idempotency-natural:
         - body:/key
+      x-cost: expensive
+  /api/v1/ldap/settings/reorder:
+    post:
+      description: Sets the order in which enabled LDAP connections are tried for login and group synchronization. Requires a platform admin.
+      operationId: reorderLdapSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: string
+        description: Every configured LDAP connection key, in the desired order.
+        required: true
+      responses:
+        '204':
+          description: The connection order was saved.
+        '400':
+          description: The array is invalid, repeats a key or omits a connection.
+        '401':
+          description: No valid credentials.
+        '403':
+          description: The caller is not a platform admin.
+        '404':
+          description: A key does not name a configured connection.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Reorder LDAP connections
+      tags:
+        - ldap
+      x-oracle-source: https://docs.jfrog.com/administration/reference/reorderldapsettings.md
+      x-idempotency: natural
+      x-idempotency-natural:
+        - route
       x-cost: expensive
   /api/v1/ldap/settings/test:
     post:
