@@ -147,8 +147,9 @@ The release notes are generated from commit titles. If a release requires data
 to be recreated, its README says so in the Status section.
 
 1. Read the release notes and the README's Status section for the target version.
-2. Take a recovery point as described in [Backup and restore](backup-restore.md).
-3. Stop the server.
+2. Stop Artifactweave. If you use PostgreSQL, leave PostgreSQL running for `pg_dump`.
+3. Take a recovery point as described in [Backup and restore](backup-restore.md)
+   while Artifactweave stays stopped.
 4. Start the new version on the same data directory or volume with the same master key.
 5. Check the running release with `artifactweave version` (or
    `docker exec artifactweave /usr/local/bin/artifactweave version` for the image).
