@@ -970,7 +970,8 @@ for scenario in "${scenarios[@]}"; do
 		python3 -I "$here/check-trashcan.py" --deleted
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/package-cleanup ]; then
-		python3 -I "$here/check-cleanup.py" --deleted "$work/cleanup-fixture.json" "$work/cleanup-runs.json" "$work/server.log"
+		# The cleanup checker uses GOCOVERDIR for its JSON evidence even when the server is uninstrumented.
+		GOCOVERDIR="${GOCOVERDIR:-$work/cover}" python3 -I "$here/check-cleanup.py" --deleted "$work/cleanup-fixture.json" "$work/cleanup-runs.json" "$work/server.log"
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/workers ]; then
 		tf state list >"$work/workers-remaining-resources.txt"

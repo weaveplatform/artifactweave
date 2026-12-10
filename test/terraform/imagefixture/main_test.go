@@ -9,7 +9,17 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
+
+func TestUnitImageFixtureCleanupEvidenceDirectory(t *testing.T) {
+	driver := repopath.Read(t, "test/terraform/run.sh")
+	const handoff = `GOCOVERDIR="${GOCOVERDIR:-$work/cover}" python3 -I "$here/check-cleanup.py" --deleted`
+	if !bytes.Contains(driver, []byte(handoff)) {
+		t.Fatal("cleanup destroy checker requires the run's evidence directory in its command environment")
+	}
+}
 
 func TestUnitImageFixtureLaunch(t *testing.T) {
 	work := t.TempDir()
