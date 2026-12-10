@@ -1,6 +1,8 @@
 # 0005: Authentication, tokens and compatibility version strings
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P4 (Done 2026-10-14) and P6 (Done 2026-10-16)** ([Build status](../../implementation/plan.md#build-status)). P4 delivered Access authentication, tokens and workload OIDC exchange. P6 delivered the Docker registry token flow. The inferred Artifactory responses remain on [#216](https://github.com/weaveplatform/artifactweave/issues/216) for P19.
 
 Checked against: Artifactory 7.161.32 (self-managed; SaaS 7.174.0); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)); [the 7.x check](#artifactory-7x-check) records it.
 
@@ -30,7 +32,7 @@ read first and alone: a request that sends one is authenticated by the key whate
 `Authorization` header says, so a Basic password beside a key is never checked nor counted
 as a failed login, as 7.x's props filter, which comes before the Basic filter and accepts
 every request that sends a key, reads it. A key that does not verify answers 403 "Bad
-credentials" with the Basic challenge while either header is not blank, as 7.x's entry point
+Credentials" with the Basic challenge while either header is not blank, as 7.x's entry point
 answers it so that a client stops asking for credentials; an `X-Api-Key` sent empty is read
 as a key and refused 401 **[I]**
 ([#1464](https://github.com/weaveplatform/artifactweave/issues/1464)). A NuGet client, a
@@ -71,7 +73,7 @@ resolvable to their JWT.
 
 **JWT payload encoding quirk.** The JFrog CLI extracts the username by decoding the JWT
 payload with Go's `base64.RawStdEncoding` (standard alphabet, no padding) and reading
-`sub`. Payloads are therefore padded with whitespace until their encoding contains no
+`sub`. Payloads therefore use an encoding that contains no
 `-`, `_` or `=`, and the subject always contains `/users/<name>`.
 
 *As implemented (#74):* rather than padding until the encoding happens to be clean, the
@@ -100,7 +102,10 @@ construction, with no search.
 **Token API.** `POST /access/api/v1/tokens` and the legacy form `POST /api/security/token`
 issue tokens from the same service, under these rules:
 - A non-administrator may mint only identity tokens (`applied-permissions/user`) for
-  themselves; an administrator may name any user and any scope.
+  themselves, except for project-role delegation. An administrator may name any user and
+  any scope.
+  A project administrator may mint a token for themselves with currently delegated project
+  roles, subject to [ADR 0006](0006-authorization-native-permission-model.md#implementation-notes-internalaccesscoreauthz-75).
 - *Transient users (#406):* an administrator may name a user that is not stored, and the token
   is then marked `transient`. It authenticates as the stored user of that name when there is
   one. Otherwise it authenticates as a transient user, held for the request and never saved,
@@ -120,8 +125,8 @@ issue tokens from the same service, under these rules:
   administrator or an OIDC exchange, may mint tokens for itself as any user may, with `jf atc`
   or `jf rt atc`. Each new token carries the caller's `transient` marker and the caller's
   scope, so it resolves to the same user with the same groups and acts exactly as the caller
-  does; `applied-permissions/user`, the one scope a non-administrator may ask for, means "as I
-  am" here. Issued for a stored user, as everyone else's is, the token would answer 401 on
+  does. For a caller acting as a transient user, `applied-permissions/user` means "as I am".
+  Issued for a stored user, as everyone else's is, the token would answer 401 on
   every use. It never gains more than the caller holds:
   - it expires no later than the caller's token, whatever `expires_in` asks;
   - it may be refreshable only when the caller's token is, or the request answers 403 "The
@@ -473,8 +478,7 @@ decodes them; string spellings such as `"true"` and `"60"` are accepted on write
   authenticated user without the right and the API restriction (decision
   [0043](0043-api-reliability.md)) do not come from the entry point and carry none. Nor does
   any refusal of a request that is the UI's, a path under `/artifactory/ui/` or a
-  `Request-Agent` of exactly `artifactoryUI` (`UiRequestUtils.isUiRestRequest`), which
-  artifactweave, serving no UI, meets only from a client that names itself so. On the Docker
+  `Request-Agent` of exactly `artifactoryUI` (`UiRequestUtils.isUiRestRequest`). On the Docker
   paths, whose own challenge is a 401's, and on the Access APIs, the challenge is the entry
   point's by inference **[I]**: 7.x's Docker filter and Access are not open source.
 - **The policies are cached** for 10 seconds per instance. A change made through an
@@ -794,8 +798,12 @@ source states are inferred and listed on
 
 ## Verification
 
-- Token issue, refresh, revoke and reference-token tests through the Access API.
-- A test that every issued JWT payload decodes with `base64.RawStdEncoding`.
+- Token issue, refresh, revoke and reference-token tests through the Access API
+  (`TestAccScopedTokenLifecycle` and `TestAccTokenRefreshAndRevokeByValue`).
+- `TestAccProjectAdministratorMintsCurrentOwnProjectRoles` checks current project-role
+  delegation.
+- `TestUnitCLIDecodesThePayload` checks that issued JWT payloads decode with
+  `base64.RawStdEncoding`.
 - `jf c add` and `jf rt access-token-create` in the acceptance suite.
 - Transient users, the admin scope, the default lifetime and the revocation statuses (#406):
   `TestAccTransientUserToken`, `TestAccRevokeNonRevocable`, `TestAccDefaultExpiryApplies`, the status
@@ -838,8 +846,9 @@ source states are inferred and listed on
 - Docker token flow in the OCI conformance job, and `docker login` and `crane auth login`
   against the binary; tests for scope intersection, refusal across images and routes, and
   expiry capped by the credentials.
-- A test that the version endpoints report the configured compatibility version and that
-  the usage and metrics stubs answer 2xx.
+- `TestAccSystemEndpoints` checks that the version endpoints report the configured
+  compatibility version. `TestAccTelemetrySinks` checks that the usage and JFConnect metrics
+  sinks answer 2xx.
 
 ## References
 

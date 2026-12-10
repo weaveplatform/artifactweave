@@ -31,8 +31,8 @@ Status values: Proposed, Accepted, Superseded.
 | 0002 | [Spec-first for flat CRUD, hand-written handlers for item paths](0002-spec-first-flat-crud-handwritten-item-paths.md) | Accepted |
 | 0003 | [Repository model and Docker access method](0003-repository-model.md) | Accepted |
 | 0004 | [Storage: SQL metadata, item model and content-addressed blobs](0004-storage-sql-metadata-and-blobs.md) | Proposed |
-| 0005 | [Authentication, tokens and compatibility version strings](0005-authentication-and-tokens.md) | Proposed |
-| 0006 | [Authorization: native Artifactory permission model](0006-authorization-native-permission-model.md) | Proposed |
+| 0005 | [Authentication, tokens and compatibility version strings](0005-authentication-and-tokens.md) | Accepted |
+| 0006 | [Authorization: native Artifactory permission model](0006-authorization-native-permission-model.md) | Accepted |
 | 0007 | [Remote repositories: proxy and cache](0007-remote-repositories.md) | Proposed |
 | 0008 | [Virtual repositories](0008-virtual-repositories.md) | Proposed |
 | 0009 | [Configuration as code](0009-configuration-as-code.md) | Proposed |
@@ -43,9 +43,9 @@ Status values: Proposed, Accepted, Superseded.
 | 0014 | [Build-info](0014-build-info.md) | Proposed |
 | 0015 | [Testing and acceptance](0015-testing-and-acceptance.md) | Proposed |
 | 0016 | [Observability and health](0016-observability-and-health.md) | Proposed |
-| 0017 | [Sealed columns and master key](0017-sealed-columns-and-master-key.md) | Proposed |
+| 0017 | [Sealed columns and master key](0017-sealed-columns-and-master-key.md) | Accepted |
 | 0018 | [Package index](0018-package-index.md) | Accepted |
-| 0019 | [Human authentication tiers](0019-human-authentication-tiers.md) | Proposed |
+| 0019 | [Human authentication tiers](0019-human-authentication-tiers.md) | Accepted |
 | 0020 | [Domain model derived from the wire entities](0020-domain-model.md) | Accepted |
 | 0021 | [Peer trust and sync protocol](0021-peer-trust-and-sync-protocol.md) | Accepted |
 | 0022 | [Federated repositories](0022-federated-repositories.md) | Accepted |
