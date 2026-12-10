@@ -102,7 +102,7 @@ func newSigning(t *testing.T, withKey bool) signingFixture {
 	t.Helper()
 	f := signingFixture{fixture: newFixture(t), work: &enqueued{}}
 	f.keys = accesstest.New(t).API().BundleSigningKeys
-	f.svc.Keys, f.svc.Work = f.keys, f.work
+	f.svc.Keys, f.svc.Work = signing.Keys{Store: f.keys}, f.work
 	f.svc.Repositories = fakeRepos{
 		"release-bundles": {Key: "release-bundles", Class: repo.Local, PackageType: repo.ReleaseBundles},
 		"rb-federated":    {Key: "rb-federated", Class: repo.Federated, PackageType: repo.ReleaseBundles},
@@ -280,7 +280,7 @@ func TestUnitServiceSignChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	keys := f.svc.Keys
-	f.svc.Keys = keysThen{DefaultKeys: keys, then: func() {
+	f.svc.Keys = keysThen{BundleSigner: keys, then: func() {
 		if _, err := (Service{Store: f.store, Queries: f.queries}).Update(ctx, "app", "1", content("a")); err != nil {
 			t.Fatal(err)
 		}
@@ -288,7 +288,7 @@ func TestUnitServiceSignChanged(t *testing.T) {
 	if _, err := f.svc.Sign(ctx, "app", "1", nil, testPassphrase); !errors.Is(err, ErrChanged) || !errors.Is(err, kernel.ErrConflict) {
 		t.Fatalf("changed = %v", err)
 	}
-	f.svc.Keys = keysThen{DefaultKeys: keys, then: func() {
+	f.svc.Keys = keysThen{BundleSigner: keys, then: func() {
 		c := content("a")
 		c.Description = "other"
 		if _, err := (Service{Store: f.store, Queries: f.queries}).Update(ctx, "app", "1", c); err != nil {
@@ -303,17 +303,44 @@ func TestUnitServiceSignChanged(t *testing.T) {
 	}
 }
 
+// An update may finish signing after the original version was deleted and its
+// name reused. The final write still belongs to the project read at admission.
+func TestUnitBundleUpdateRechecksProject(t *testing.T) {
+	ctx := admin(t)
+	f := newSigning(t, true)
+	if _, err := f.svc.Create(ctx, "app", "1", "original", content("both")); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Keys = keysThen{BundleSigner: f.svc.Keys, then: func() {
+		if err := f.svc.Delete(ctx, "app", "1", false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.Create(ctx, "app", "1", "replacement", content("both")); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	update := content("a")
+	update.Sign = true
+	if _, err := f.svc.Update(ctx, "app", "1", update); !errors.Is(err, kernel.ErrConflict) {
+		t.Fatalf("expected project replacement conflict, got %v", err)
+	}
+	v, err := f.svc.Get(ctx, "app", "1")
+	if err != nil || v.Bundle.State != model.BundleOpen || v.Bundle.ProjectKey != "replacement" || len(v.Artifacts) != 2 || len(f.work.keys) != 0 {
+		t.Fatalf("replacement project %q state %q artifacts %d work %v err=%v", v.Bundle.ProjectKey, v.Bundle.State, len(v.Artifacts), f.work.keys, err)
+	}
+}
+
 // keysThen runs then once the key is read, between Sign's read of the
 // version and its transaction.
 type keysThen struct {
-	DefaultKeys
+	BundleSigner
 	then func()
 }
 
-func (k keysThen) Default(ctx context.Context) (accessapi.BundleSigningKey, error) {
-	key, err := k.DefaultKeys.Default(ctx)
+func (k keysThen) Sign(ctx context.Context, alias, passphrase string, canonical []byte) ([]byte, accessapi.BundleSigningKey, error) {
+	sig, key, err := k.BundleSigner.Sign(ctx, alias, passphrase, canonical)
 	k.then()
-	return key, err
+	return sig, key, err
 }
 
 // sign_immediately signs a create and an update in the transaction that

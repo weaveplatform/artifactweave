@@ -31,7 +31,7 @@
 //     path. Mapping inputs are anchored regular expressions (RE2) and
 //     outputs expand $n Java-style; excluded property patterns are globs.
 //   - Service.Sign, and Create or Update with Content.Sign: the version
-//     signed with the default bundle signing key (Keys), recorded SIGNED
+//     signed with the selected or default bundle signing key (Keys), recorded SIGNED
 //     with a StoreKind work item (Work) in one transaction that re-reads
 //     it under a lock; ErrNoSigningKey without a key, ErrChanged when the
 //     version changed while it was signed. The storing repository must be
@@ -87,6 +87,8 @@
 //     docs/research/decisions/0044-modular-monolith-migration.md.
 //
 // # Status
+//
+// P18 checks project ownership on writes and signs with an explicitly selected bundle key.
 //
 // P15: the version operations (RB-03), the Artifactory view (RB-06) and
 // signing and storage in a releasebundles repository (RB-05), and the
