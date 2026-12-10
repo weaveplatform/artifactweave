@@ -659,6 +659,10 @@ replication changes its target, item by item
 
 ## Operating Workers
 
+Before granting project worker administration, review the helper’s operating-system
+privileges and the permissions each script inherits from its creator in the
+[Workers sandbox threat register](../security/threat-model.md#workers-sandbox).
+
 ### Enabling Workers
 
 Workers need no switch: every instance serves the Workers API at

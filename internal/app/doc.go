@@ -137,7 +137,8 @@
 // request limits. IDEM-01 added keyed.go, the shared replay that wraps every
 // generated server's keyed operations, with each module's bindings, and the
 // Idempotency-Key gate over the operation table. DIST-01 (#2084) passes the
-// distribution section to the federation module.
+// distribution section to the federation module. SEC-10 (#2391) verifies
+// ingress refuses peer requests before reading their bodies when all permits are held.
 //
 // # Testing
 //
