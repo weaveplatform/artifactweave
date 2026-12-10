@@ -1,6 +1,11 @@
 # 0007: Remote repositories: proxy and cache
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P9 (Done 2026-10-22)** ([P9 sign-off](../../testing/phase9-signoff.md)).
+P9 delivers upstream retrieval, cache maintenance, browsing and Smart Remote search and synchronization.
+P19a owns project-scoped remotes, P27 owns Curation, P28 and P29–P33 own the remaining adapter and format work, P35 owns multi-process coordination, and P37 owns advanced replication and external-peer interoperability.
+P19 owns the Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 03](../03-repository-configuration-model.md#artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)).
 
@@ -20,14 +25,16 @@ metadata so that clients keep talking to the proxy.
 **P9 clarification (2026-10-21, [#613](https://github.com/weaveplatform/artifactweave/issues/613)).**
 The [remote retrieval contract](../../implementation/remote-retrieval-contract.md) is the
 normative implementation table, field/ticket allocation and capture list. The original
-7.161.32 research date and this ADR's Proposed status are unchanged. Current public
+7.161.32 research date is unchanged. Current public
 sources were rechecked; they are not live observations of that target.
 
 `internal/artifacts/core/remote` owns the cache policy and
-`internal/artifacts/adapters/upstream` the external HTTP transport. The source boundary
-also accommodates internal project repositories without URL-only identity or admin
-loopback ([#614](https://github.com/weaveplatform/artifactweave/issues/614)). Format
-adapters classify content; they do not each invent their own retry/cache policy.
+`internal/artifacts/adapters/upstream` the external HTTP transport. Format adapters
+classify content; they do not each invent their own retry/cache policy.
+
+**Unresolved (owner: P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487)).** P19 must establish the project-aware sharing mutation and revocation contract before these sources are activated.
+The source boundary also accommodates internal project repositories without URL-only
+identity or admin loopback ([#614](https://github.com/weaveplatform/artifactweave/issues/614)).
 
 | Item kind / mode | Retrieval decision |
 |---|---|
@@ -52,10 +59,12 @@ whose complete body is authoritative. A HEAD alone never publishes a complete ar
 Singleflight is scoped by repository incarnation, source/config generation, path,
 representation, query and authorized intent. Atomic publication checks those identities
 and the path invalidation epoch after I/O. Cache-only callers cannot join an upstream fill.
+Reads eligible for remote Workers make their own upstream exchanges
+([0026](0026-workers-runtime.md), [#2265](https://github.com/weaveplatform/artifactweave/issues/2265)).
 
 **Cache naming.** Cache entries are items with `cached = true` under the real repository
-key. One function, `repokey.Resolve`, maps `<repo>-cache` to (`<repo>`, cached) on the way
-in and renders `<repo>-cache` on the way out, so:
+key. `repo.ResolveKey` maps `<repo>-cache` to (`<repo>`, cached) on the way in.
+`Item.ReportedRepoKey` renders `<repo>-cache` on the way out.
 
 - AQL, storage info, file lists and search results show `<repo>-cache`;
 - `GET`/`HEAD` on `/<repo>-cache/<path>` read cache only; `DELETE` and
@@ -109,8 +118,8 @@ items. Cleanup uses successful item downloads and retrieval-entry usage, protect
 newer publications and recently used sidecars, preserves durable epoch tombstones,
 and resumes bounded scan pages after restart. The hourly cadence and exact activity
 clock are explicit implementation choices [I] for #216/P19. Raw upstream metadata,
-derived views and package-index hooks remain separate. This checkpoint does not
-change this ADR's status or claim native remote-format exits beyond their adapter work.
+derived views and package-index hooks remain separate. Native remote-format exits are
+recorded per adapter in the [P9 sign-off](../../testing/phase9-signoff.md).
 
 ## Registry authentication implementation checkpoint (#623)
 
@@ -119,8 +128,8 @@ resolved Basic credentials, v2 probing, scoped Bearer exchange/reuse/expiry, bou
 401 retry and token-realm destination checks. Tokens remain isolated by source identity,
 credential revision, image, service and scope, and never forward to CDN or other-image
 redirects. Docker Hub has an exact documented realm credential exception; other
-cross-origin realms remain anonymous unless explicitly enabled. These controlled
-registry proofs do not activate native remote pulls (#624) or change this ADR status.
+cross-origin realms remain anonymous unless explicitly enabled. The native remote pulls
+that use this client have their own evidence in [#624](https://github.com/weaveplatform/artifactweave/issues/624).
 The strict realm, project-prefix, retry/expiry and cookie policies remain [I] for #216/P19.
 
 ## Cache fill permission and the assumed-offline miss (2026-11-16)
@@ -175,7 +184,7 @@ or hides the `-cache` name.
 
 ## Artifactory 7.x check
 
-The decision stands against 7.161.32 as a plan for P9. The 7.x notes add inputs for P9:
+The 7.161.32 review established these retrieval and compatibility rules:
 - **Zap.** Zapping a remote cache needs Manage or Delete ([7.104.12](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-710412-self-managed)), as artifactweave's
   `api/zap` already checks.
 - **Remote folder listing** is off by default ([7.98.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-7987-self-managed)).
@@ -197,18 +206,17 @@ The decision stands against 7.161.32 as a plan for P9. The 7.x notes add inputs 
 - Go remote repositories resolve only through a virtual repository, as in Artifactory.
 - [Smart Remote synchronization](../../implementation/smart-remote.md) now implements
   authenticated discovery, initial/TTL properties, durable statistics and confirmed
-  origin absence. Exact current-version wire details remain [I] under #216; P9 retains
-  transitive lookup and P37 broader cross-vendor interoperability qualification.
+  origin absence. Exact current-version wire details remain [I] under #216.
+  Transitive lookup uses authenticated Smart discovery, and P37 owns broader
+  cross-vendor interoperability qualification.
 - Singleflight is per process; two processes may fetch the same miss twice.
 
 ## Owned follow-up
 
-P9 implements upstream fetch/cache, version search (#213) and initial Smart Remote
-behavior, with final qualification tracked by #639. P28 supplies missing adapters within the existing ecosystems, and
-P29–P33 add the other formats; their remote exits must use this transport and cache
-contract. P37 owns advanced replication and external-peer interoperability, while
-P35 addresses multi-process coordination. Stored remote fields are not proof of any
-of these workflows.
+P27 owns Curation and pass-through policy enforcement. P28 supplies missing adapters
+within the existing ecosystems, and P29–P33 own the remaining format work. Their remote
+exits use this transport and cache contract. P37 owns advanced replication and
+external-peer interoperability, and P35 owns multi-process coordination.
 
 The [capability roadmap](../../implementation/capability-roadmap.md) records the
 phase boundaries under decision [0042](0042-capability-scope-and-supersession.md).
@@ -219,9 +227,11 @@ These assignments describe planned work, not current runtime support.
 - Every retrieval-contract row has fake-time/request-count, denial and fault coverage
   under #615/#620; every field has a concrete owner and required evidence. The captures
   RC-1–RC-8 remain [I] on #216/P19; fake upstreams do not establish vendor parity.
-- `repokey.Resolve` tests over every endpoint family that may see a cache key.
+- Cache-key tests over every endpoint family that may see the alias, using
+  `repo.ResolveKey` for incoming keys and `Item.ReportedRepoKey` for results.
 - Acceptance features resolve each format through a remote against the fakes; nightly
-  runs hit the real registries.
+  runs of [Public upstream conformance](../../../.github/workflows/upstream-conformance.yml)
+  hit real public registries for the P9 matrix.
 
 ## References
 
