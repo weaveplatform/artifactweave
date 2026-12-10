@@ -294,7 +294,7 @@ func (m *Module) bundles() *bundlev1.Service {
 	// Each is set only when present: a nil pointer in an interface field
 	// would pass CanSign and fail on first use.
 	if m.deps.BundleKeys != nil {
-		svc.Keys = m.deps.BundleKeys
+		svc.Keys = signing.Keys{Store: m.deps.BundleKeys}
 	}
 	if m.deps.Repositories != nil {
 		svc.Repositories = m.deps.Repositories
