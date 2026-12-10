@@ -107,6 +107,8 @@
 //
 // # Status
 //
+// P18 supplies the shared metric provider to this module.
+//
 // Implemented P9d: the module settings, New and Module, with the remote
 // wiring and the garbage collection loop moved from app. P12 CFG-05 replaced
 // the loop's fixed interval with the shared Quartz scheduler. The module's routes
