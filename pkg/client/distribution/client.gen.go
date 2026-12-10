@@ -2291,7 +2291,7 @@ type ClientInterface interface {
 
 	// GetOpenMetricsForDistribution Get distribution metrics
 	//
-	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
 	//
 	// Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForDistribution` operationId).
 	GetOpenMetricsForDistribution(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2557,7 +2557,7 @@ type ClientInterface interface {
 
 	// CreateSupportBundleWithBody Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2566,7 +2566,7 @@ type ClientInterface interface {
 
 	// CreateSupportBundle Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2575,21 +2575,21 @@ type ClientInterface interface {
 
 	// DeleteSupportBundle Delete a support bundle
 	//
-	// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Corresponds with DELETE /api/v1/system/support/bundle/{bundle_id} (the `DeleteSupportBundle` operationId).
 	DeleteSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSupportBundleInfo Get a support bundle
 	//
-	// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Corresponds with GET /api/v1/system/support/bundle/{bundle_id} (the `GetSupportBundleInfo` operationId).
 	GetSupportBundleInfo(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSpecificSupportBundleWithBody Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2598,7 +2598,7 @@ type ClientInterface interface {
 
 	// CreateSpecificSupportBundle Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2607,14 +2607,14 @@ type ClientInterface interface {
 
 	// DownloadSupportBundle Download a support bundle
 	//
-	// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Corresponds with GET /api/v1/system/support/bundle/{bundle_id}/archive (the `DownloadSupportBundle` operationId).
 	DownloadSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSupportBundles List support bundles
 	//
-	// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Corresponds with GET /api/v1/system/support/bundles (the `ListSupportBundles` operationId).
 	ListSupportBundles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3198,7 +3198,7 @@ func (c *Client) GetStuckDistributions(ctx context.Context, reqEditors ...Reques
 
 // GetOpenMetricsForDistribution Get distribution metrics
 //
-// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
 //
 // Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForDistribution` operationId).
 func (c *Client) GetOpenMetricsForDistribution(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3804,7 +3804,7 @@ func (c *Client) UpdateDistributionSystemSettings(ctx context.Context, body Upda
 
 // CreateSupportBundleWithBody Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes any type of body and a specified content type.
 //
@@ -3823,7 +3823,7 @@ func (c *Client) CreateSupportBundleWithBody(ctx context.Context, contentType st
 
 // CreateSupportBundle Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3842,7 +3842,7 @@ func (c *Client) CreateSupportBundle(ctx context.Context, body CreateSupportBund
 
 // DeleteSupportBundle Delete a support bundle
 //
-// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Corresponds with DELETE /api/v1/system/support/bundle/{bundle_id} (the `DeleteSupportBundle` operationId).
 func (c *Client) DeleteSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3859,7 +3859,7 @@ func (c *Client) DeleteSupportBundle(ctx context.Context, bundleId string, reqEd
 
 // GetSupportBundleInfo Get a support bundle
 //
-// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Corresponds with GET /api/v1/system/support/bundle/{bundle_id} (the `GetSupportBundleInfo` operationId).
 func (c *Client) GetSupportBundleInfo(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3876,7 +3876,7 @@ func (c *Client) GetSupportBundleInfo(ctx context.Context, bundleId string, reqE
 
 // CreateSpecificSupportBundleWithBody Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes any type of body and a specified content type.
 //
@@ -3895,7 +3895,7 @@ func (c *Client) CreateSpecificSupportBundleWithBody(ctx context.Context, bundle
 
 // CreateSpecificSupportBundle Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3914,7 +3914,7 @@ func (c *Client) CreateSpecificSupportBundle(ctx context.Context, bundleId strin
 
 // DownloadSupportBundle Download a support bundle
 //
-// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Corresponds with GET /api/v1/system/support/bundle/{bundle_id}/archive (the `DownloadSupportBundle` operationId).
 func (c *Client) DownloadSupportBundle(ctx context.Context, bundleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3931,7 +3931,7 @@ func (c *Client) DownloadSupportBundle(ctx context.Context, bundleId string, req
 
 // ListSupportBundles List support bundles
 //
-// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Corresponds with GET /api/v1/system/support/bundles (the `ListSupportBundles` operationId).
 func (c *Client) ListSupportBundles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7303,7 +7303,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOpenMetricsForDistributionWithResponse Get distribution metrics
 	//
-	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7609,7 +7609,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSupportBundleWithBodyWithResponse Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7618,7 +7618,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSupportBundleWithResponse Create a support bundle
 	//
-	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7627,7 +7627,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteSupportBundleWithResponse Delete a support bundle
 	//
-	// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7636,7 +7636,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetSupportBundleInfoWithResponse Get a support bundle
 	//
-	// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7645,7 +7645,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSpecificSupportBundleWithBodyWithResponse Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7654,7 +7654,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSpecificSupportBundleWithResponse Create a support bundle with a given id
 	//
-	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7663,7 +7663,7 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadSupportBundleWithResponse Download a support bundle
 	//
-	// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -7672,7 +7672,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSupportBundlesWithResponse List support bundles
 	//
-	// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+	// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13941,7 +13941,7 @@ func (c *ClientWithResponses) GetStuckDistributionsWithResponse(ctx context.Cont
 
 // GetOpenMetricsForDistributionWithResponse Get distribution metrics
 //
-// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14451,7 +14451,7 @@ func (c *ClientWithResponses) UpdateDistributionSystemSettingsWithResponse(ctx c
 
 // CreateSupportBundleWithBodyWithResponse Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14466,7 +14466,7 @@ func (c *ClientWithResponses) CreateSupportBundleWithBodyWithResponse(ctx contex
 
 // CreateSupportBundleWithResponse Create a support bundle
 //
-// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle under a generated id: logs for a date window, the configuration with every secret masked, system information and goroutine dumps, as selected. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14481,7 +14481,7 @@ func (c *ClientWithResponses) CreateSupportBundleWithResponse(ctx context.Contex
 
 // DeleteSupportBundleWithResponse Delete a support bundle
 //
-// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Deletes one support bundle. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14496,7 +14496,7 @@ func (c *ClientWithResponses) DeleteSupportBundleWithResponse(ctx context.Contex
 
 // GetSupportBundleInfoWithResponse Get a support bundle
 //
-// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Returns one support bundle's metadata. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14511,7 +14511,7 @@ func (c *ClientWithResponses) GetSupportBundleInfoWithResponse(ctx context.Conte
 
 // CreateSpecificSupportBundleWithBodyWithResponse Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14526,7 +14526,7 @@ func (c *ClientWithResponses) CreateSpecificSupportBundleWithBodyWithResponse(ct
 
 // CreateSpecificSupportBundleWithResponse Create a support bundle with a given id
 //
-// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Collects a support bundle as the create operation does, under the id in the path. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14541,7 +14541,7 @@ func (c *ClientWithResponses) CreateSpecificSupportBundleWithResponse(ctx contex
 
 // DownloadSupportBundleWithResponse Download a support bundle
 //
-// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Downloads one support bundle as a zip archive. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -14556,7 +14556,7 @@ func (c *ClientWithResponses) DownloadSupportBundleWithResponse(ctx context.Cont
 
 // ListSupportBundlesWithResponse List support bundles
 //
-// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P18 (shared basic diagnostics) or P38 (advanced support administration).
+// Lists the support bundles on this instance. Administrators only. Not served yet: answers 501 in the Distribution envelope until P38 (support administration).
 //
 // Returns a wrapper object for the known response body format(s).
 //
