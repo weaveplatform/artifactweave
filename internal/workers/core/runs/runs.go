@@ -428,7 +428,7 @@ func (s *Service) History(ctx context.Context, q HistoryQuery) ([]model.WorkerEx
 		limit = MaxHistoryItems
 	}
 	eq := port.ExecutionQuery{
-		Worker: q.Worker, ProjectKey: q.Project, IncludeTests: q.IncludeTests, Page: kernel.Page{Limit: limit},
+		Worker: q.Worker, ProjectKey: q.Project, IncludeTests: q.IncludeTests, MetadataOnly: true, Page: kernel.Page{Limit: limit},
 	}
 	if q.Start != nil {
 		eq.From = time.UnixMilli(*q.Start)

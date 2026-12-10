@@ -367,6 +367,11 @@ func (w workerStore) Executions(
 		})
 		return err //nolint:wrapcheck // Page's error wraps kernel.ErrInvalidCursor
 	})
+	if q.MetadataOnly {
+		for i := range out {
+			out[i].Payload, out[i].Result, out[i].Logs = nil, nil, nil
+		}
+	}
 	return out, next, err
 }
 

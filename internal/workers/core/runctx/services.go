@@ -137,6 +137,9 @@ func (s *Services) token(ctx context.Context) (string, error) {
 		d.Log.DebugContext(ctx, "worker platform token refused", "worker", s.exec.Worker.Key, "error", err)
 		return "", ErrTokenUnavailable
 	}
+	if s.exec.Protect != nil {
+		s.exec.Protect(issued.AccessToken)
+	}
 	s.issued = &issued
 	return issued.AccessToken, nil
 }
@@ -174,6 +177,9 @@ func (s *Services) secret(ctx context.Context, args []json.RawMessage) (json.Raw
 	}
 	if v == nil {
 		return nil, nil
+	}
+	if s.exec.Protect != nil {
+		s.exec.Protect(*v)
 	}
 	return marshal(*v)
 }

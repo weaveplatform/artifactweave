@@ -28,6 +28,8 @@ type ExecutionQuery struct {
 	ProjectKey string
 	// IncludeTests lists recorded test runs too (showTestRun).
 	IncludeTests bool
+	// MetadataOnly omits payload, result and logs for the public history listing.
+	MetadataOnly bool
 	// From and To bound Started, both inclusive; zero leaves a side open.
 	From, To time.Time
 	Page     kernel.Page
