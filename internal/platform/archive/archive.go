@@ -292,7 +292,7 @@ func (s *source) refuse(err error) error {
 // write them. A name that is only the folder itself cleans to "".
 func Clean(name string) (string, error) {
 	n := strings.ReplaceAll(name, "\\", "/")
-	if strings.HasPrefix(n, "/") || (len(n) > 1 && n[1] == ':') {
+	if strings.HasPrefix(n, "/") || hasDrivePrefix(n) {
 		return "", fmt.Errorf("%w: the entry %q is an absolute path", ErrUnusable, name)
 	}
 	for _, seg := range strings.Split(n, "/") {
@@ -305,6 +305,10 @@ func Clean(name string) (string, error) {
 		}
 	}
 	n = strings.Trim(path.Clean("/"+n), "/")
+	// A leading dot segment can hide a drive prefix until the path is clean.
+	if hasDrivePrefix(n) {
+		return "", fmt.Errorf("%w: the entry %q is an absolute path", ErrUnusable, name)
+	}
 	if n == "" || n == "." {
 		return "", nil
 	}
@@ -313,6 +317,8 @@ func Clean(name string) (string, error) {
 	}
 	return n, nil
 }
+
+func hasDrivePrefix(name string) bool { return len(name) > 1 && name[1] == ':' }
 
 // ReaderAt gives random access over a reader that can only seek, such as
 // stored content, for zip, which reads its central directory from the end.
