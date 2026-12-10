@@ -1,0 +1,26 @@
+package observe
+
+import (
+	"slices"
+)
+
+// AllowedLabels documents the bound on each permitted label's cardinality.
+var AllowedLabels = map[string]string{
+	// OBS-02, persistent work queue and histogram boundaries.
+	"kind":    "work kinds are code constants",
+	"state":   "work queue states are code constants",
+	"outcome": "work run outcomes are code constants",
+	"le":      "bucket boundaries are fixed by the instrument",
+}
+
+// CheckLabels returns the sorted distinct label names outside the allow-list.
+func CheckLabels(families interface{ Labels() []string }) []string {
+	var unknown []string
+	for _, label := range families.Labels() {
+		if _, ok := AllowedLabels[label]; !ok {
+			unknown = append(unknown, label)
+		}
+	}
+	slices.Sort(unknown)
+	return slices.Compact(unknown)
+}

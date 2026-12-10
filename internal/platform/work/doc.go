@@ -56,7 +56,8 @@
 //   - Metrics through Options.Meters: artifactweave.work.items by kind and
 //     state, artifactweave.work.oldest_pending by kind, in seconds, and
 //     artifactweave.work.runs by kind and outcome (completed, failed,
-//     parked, released, lost).
+//     parked, released, lost). The exported families are artifactweave_work_items,
+//     artifactweave_work_oldest_pending_seconds and artifactweave_work_runs_total.
 //
 // # Invariants
 //
@@ -115,6 +116,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/985
 //
 // # Status
+//
+// P18 exports the existing work meters through the runtime telemetry provider.
 //
 // Implemented P2: LeaseStore and Lease, the named leases on background work
 // (pull request 3). P7: the persistent work queue with its port and rows,
