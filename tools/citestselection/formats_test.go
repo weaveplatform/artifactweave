@@ -264,3 +264,20 @@ func TestUnitFormatSourceOwnerModuleLayouts(t *testing.T) {
 		t.Errorf("npm plan omitted its shared app dependency: %+v", npmPlan)
 	}
 }
+
+func TestUnitReleaseImageInputsSelectFull(t *testing.T) {
+	for _, path := range []string{
+		"test/smoke/run.sh", "Dockerfile.release", ".goreleaser.yaml", ".github/workflows/release-image.yml",
+	} {
+		changes := []change{{status: "M", path: path}}
+		if got := classify(changes).profile; got != "full" {
+			t.Errorf("classify(%s) = %s, want full", path, got)
+		}
+		if got := proposeAffected(changes).profile; got != "full" {
+			t.Errorf("proposeAffected(%s) = %s, want full", path, got)
+		}
+	}
+	if got := proposeAffected([]change{{status: "M", path: "test/terraform/run.sh"}}).profile; got != "deployment" {
+		t.Errorf("Terraform driver selected %s, want deployment", got)
+	}
+}

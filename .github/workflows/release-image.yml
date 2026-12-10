@@ -1,0 +1,135 @@
+name: release | Image proof
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        type: string
+        default: ''
+      version:
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Published image reference (empty builds a snapshot)
+        type: string
+        default: ''
+      version:
+        description: Published version without its tag's v prefix
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: 'off'
+
+jobs:
+  image:
+    name: Release image (smoke list)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Validate inputs
+        env:
+          REF: ${{ inputs.image }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -n $REF ]]; then
+            [[ -n $VERSION ]] || { echo 'A published image requires its version'; exit 2; }
+            [[ $REF =~ ^[[:alnum:]][[:alnum:]._/@:-]*$ ]] || { echo 'Invalid image reference'; exit 2; }
+          fi
+
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - uses: ./.github/actions/go-mod-download
+
+      - if: inputs.image == ''
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - if: inputs.image == ''
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build snapshot
+        if: inputs.image == ''
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: '~> v2'
+          args: release --snapshot --clean --skip=sign,sbom
+
+      - name: Select the local linux/amd64 snapshot
+        if: inputs.image == ''
+        run: |
+          version=$(jq -er '.version | select(length > 0)' dist/metadata.json)
+          repository=ghcr.io/weaveplatform/artifactweave
+          # A single platform image has several tags (including latest-amd64).
+          # Require one digest across all its tags and select its versioned one.
+          image=$(jq -er --arg repo "$repository" --arg version "$version" '
+            [.[] | select(.type == "Docker Image" and .extra.Platforms == ["linux/amd64"]
+              and (.name | startswith($repo + ":")))] |
+            select(all(.[]; (.extra.Digest // "") | test("^sha256:[0-9a-f]{64}$"))) |
+            select((map(.extra.Digest) | unique | length) == 1) |
+            map(select(.name == ($repo + ":" + $version + "-amd64"))) | select(length == 1) | .[0].name
+          ' dist/artifacts.json)
+          [[ $(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]]
+          printf 'IMAGE=%s\nEXPECT_VERSION=%s\n' "$image" "$version" >> "$GITHUB_ENV"
+
+      - name: Pull the published image
+        if: inputs.image != ''
+        env:
+          REF: ${{ inputs.image }}
+        run: |
+          docker pull "$REF"
+          echo "IMAGE=$REF" >> "$GITHUB_ENV"
+
+      - uses: ./.github/actions/jfrog-cli
+      - uses: ./.github/actions/registry-clients
+        with:
+          clients: cosign,terraform
+      - uses: ./.github/actions/maven-tools
+
+      - name: Build pinned clients
+        run: |
+          docker build -t artifactweave-accept-node -f test/acceptance/clients/node.Dockerfile test/acceptance/clients
+          docker build -t artifactweave-accept-maven -f test/acceptance/clients/maven.Dockerfile test/acceptance/clients
+          docker build -t artifactweave-accept-python -f test/acceptance/clients/python.Dockerfile test/acceptance/clients
+
+      - name: Run release smoke list
+        env:
+          PUBLISHED: ${{ inputs.image }}
+          VERSION: ${{ inputs.version }}
+          SMOKE_WORK: ${{ runner.temp }}/release-image-smoke
+          ARTIFACTWEAVE_NODE_IMAGE: artifactweave-accept-node
+          ARTIFACTWEAVE_MAVEN_IMAGE: artifactweave-accept-maven
+          ARTIFACTWEAVE_PYTHON_IMAGE: artifactweave-accept-python
+        run: |
+          if [[ -n $PUBLISHED ]]; then
+            test/smoke/run.sh --published "$VERSION" "$IMAGE"
+          else
+            test/smoke/run.sh --expect-version "$EXPECT_VERSION" "$IMAGE"
+          fi
+
+      - name: Retain smoke result and service logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-image-smoke
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/release-image-smoke/result.txt
+            ${{ runner.temp }}/release-image-smoke/main.log
+            ${{ runner.temp }}/release-image-smoke/upstream.log
