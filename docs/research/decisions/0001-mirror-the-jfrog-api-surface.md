@@ -1,6 +1,8 @@
 # 0001: Mirror the JFrog API surface
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P0 (Done 2026-10-12) and P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The API inventory, authored schemas and parity oracle are in place. The capability roadmap assigns remaining runtime gaps, and P20 owns the wider operation-level inventory guard and status and envelope proof ([#2394](https://github.com/weaveplatform/artifactweave/issues/2394)).
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
@@ -72,10 +74,11 @@ behavior; neither response closes the compatibility obligation.
 
 ## Constraints
 
-- Compatibility is with the documented behaviour at the research baseline (2026-10-12).
-  Behaviour that is undocumented and only observable on a live Artifactory is listed in
-  [12-open-questions](../12-open-questions.md) and must be captured before it is fixed in
-  code.
+- The research baseline (2026-10-12) records the documented behaviour used for the initial
+  implementation. [P19](../../implementation/plan.md#p19-live-artifactory-comparison-and-tidy-up)
+  checks the latest self-hosted Artifactory 7.x. Behaviour observable only on a live instance
+  is listed in [12-open-questions](../12-open-questions.md) and requires capture before it
+  is fixed in code.
 - JFrog's wire formats mix camelCase, snake_case and kebab-case field names and
   per-service error envelopes. These are reproduced, not normalised. Booleans follow what
   Artifactory sends rather than JFrog's docs: the repository flags documented as strings
@@ -94,7 +97,10 @@ behavior; neither response closes the compatibility obligation.
 
 - The acceptance suite drives the real JFrog CLI and the real Terraform providers against
   the binary ([0015](0015-testing-and-acceptance.md)).
-- A table-driven test asserts the status code and envelope of every endpoint in the
+- `TestAccStatusTable` checks the implemented status rows.
+- **Not delivered (owner: P20).** [#2394](https://github.com/weaveplatform/artifactweave/issues/2394)
+  owns the inventory-wide proof.
+  A table-driven test asserts the status code and envelope of every endpoint in the
   inventory, with the research tables as the oracle.
 - Current stubs have tests for envelope/status; their owning phases must replace them
   with real workflow proof. P20 adds an operation-level unmapped-gap guard.

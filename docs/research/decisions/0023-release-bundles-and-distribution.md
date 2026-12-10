@@ -750,7 +750,8 @@ dependency stays explicit until its phase supplies the behavior.
 | Operations | Count | Receiving phase |
 |---|---|---|
 | `/distribution/api/v2/distribution`: `distribute`, `abort`, `remote_delete`, the two `trackers` reads, tracker `priority`, `key/{key_name}` and `key/propagate/{key_name}` | 8 | P24, with Lifecycle/RBv2 |
-| `/distribution/api/v1/system/support/bundle` and `bundles` (create, list, read, update, delete, archive) and `/distribution/api/v1/metrics` | 7 | P18 shared basic diagnostics; P38 advanced support administration |
+| `/distribution/api/v1/system/support/bundle` and `bundles` (create, list, read, update, delete, archive) | 6 | P38 |
+| `/distribution/api/v1/metrics` | 1 | P18 |
 | `.../release_bundle/{name}/{version}/trigger_xray_scan` | 1 | P26 |
 
 ## Rationale

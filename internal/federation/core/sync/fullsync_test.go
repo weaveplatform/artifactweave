@@ -183,6 +183,43 @@ func TestUnitSnapshotPagesStayAtTheirSequence(t *testing.T) {
 	}
 }
 
+func TestUnitSnapshotCursorBoundToStream(t *testing.T) {
+	const otherStream = "test:other"
+	ctx := t.Context()
+	w := newWorld()
+	a, b := w.add(t), w.add(t)
+	pair(t, a, b, fed, model.DeliveryPush, model.DeliveryPush)
+	a.kind.Subscribe(otherStream, b.id)
+	a.put("first", "v1")
+	a.put("second", "v2")
+	must(a.kind.Commit(ctx, a.engine, otherStream, streamtest.Change{
+		Type: streamtest.Put, Key: "other", Value: "v3",
+	}, nil))
+	caller := a.record(b.id)
+	first := must(a.engine.Snapshot(ctx, caller, stream, "", 1))
+	if first.Stream != stream || first.NextCursor == "" || len(first.Entries) != 1 || first.Entries[0].Key != "first" {
+		t.Fatalf("first page of %q: %+v, want the first entry and a cursor", stream, first)
+	}
+
+	// A fresh snapshot confirms that the same caller can receive the other stream.
+	other := must(a.engine.Snapshot(ctx, caller, otherStream, "", 1))
+	if other.Stream != otherStream || len(other.Entries) != 1 || other.Entries[0].Key != "other" {
+		t.Fatalf("first page of %q: %+v, want the other stream's entry", otherStream, other)
+	}
+	refused, err := a.engine.Snapshot(ctx, caller, otherStream, first.NextCursor, 1)
+	if !errors.Is(err, kernel.ErrInvalid) {
+		t.Errorf("cursor for %q used on %q: %v, want %v", stream, otherStream, err, kernel.ErrInvalid)
+	}
+	if len(refused.Entries) != 0 || refused.NextCursor != "" {
+		t.Errorf("refused page: %+v, want no entries or cursor", refused)
+	}
+
+	next := must(a.engine.Snapshot(ctx, caller, stream, first.NextCursor, 1))
+	if next.Stream != stream || next.Sequence != first.Sequence || next.NextCursor != "" || len(next.Entries) != 1 || next.Entries[0].Key != "second" {
+		t.Fatalf("continuation of %q: %+v, want the final entry at sequence %d", stream, next, first.Sequence)
+	}
+}
+
 func TestUnitFullSyncConvergesWhileTheSenderWrites(t *testing.T) {
 	w := newWorld()
 	a, b := w.add(t), w.add(t)

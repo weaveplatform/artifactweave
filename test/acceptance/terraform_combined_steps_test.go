@@ -74,7 +74,7 @@ func (w *world) combinedTerraform() error {
 	if err := w.statusIs(201); err != nil {
 		return err
 	}
-	config, err := w.terraformRegistryServices()
+	config, err := w.combinedTerraformRegistryServices()
 	if err != nil {
 		return err
 	}
@@ -101,6 +101,32 @@ resource "null_resource" "proof" {
 }
 output "release" { value = null_resource.proof.triggers.release }
 `, source, host+"/tf-combined__acme/greeting/aws")})
+}
+
+func (w *world) combinedTerraformRegistryServices() (string, error) {
+	config, err := w.terraformRegistryServices()
+	if err != nil {
+		return "", err
+	}
+	id := w.header.Get("X-Request-ID")
+	if id == "" {
+		return "", fmt.Errorf("combined Terraform discovery response has no request ID")
+	}
+	// The stderr copy can deliver the setup probe's line after its response.
+	// Wait for that line before runClient captures the command's log offset.
+	err = w.auditLog(func(log string) error {
+		for line := range strings.Lines(log) {
+			var record struct {
+				Msg       string
+				RequestID string `json:"request_id"`
+			}
+			if json.Unmarshal([]byte(line), &record) == nil && record.Msg == "request" && record.RequestID == id {
+				return nil
+			}
+		}
+		return fmt.Errorf("the server's log has no access record for combined Terraform discovery request %q", id)
+	})
+	return config, err
 }
 
 func (w *world) clearCombinedTerraform() error {

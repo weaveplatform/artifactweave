@@ -33,7 +33,8 @@
 // # Status
 //
 // Implemented P0 to P9c: P0 built the harness and every later phase added its
-// features.
+// features. The combined Terraform fixture waits for its setup discovery access
+// record before auditing native init traffic.
 //
 // # Testing
 //
