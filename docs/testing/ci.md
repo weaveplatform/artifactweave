@@ -2002,7 +2002,9 @@ gh workflow run release-image.yml --ref 'v<V>' -f 'image=ghcr.io/weaveplatform/a
 
 The workflow uploads the P12, P13, P15 and Workers provider evidence as
 `release-image-terraform-evidence` and records the image step's elapsed seconds
-in the job summary. The 55-minute job budget allows 10 minutes for Terraform.
+in the job summary. The 19 scenarios applied, planned empty and destroyed in
+94 seconds on the [hosted image run](https://github.com/weaveplatform/artifactweave/actions/runs/48544283713/job/149145948604).
+The 55-minute job budget allows 10 minutes for Terraform.
 The same 19 scenarios took 4 minutes 45 seconds against the source build in
 [the main gate](https://github.com/weaveplatform/artifactweave/actions/runs/48281292907).
 
