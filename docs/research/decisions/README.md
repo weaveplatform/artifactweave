@@ -33,14 +33,14 @@ Status values: Proposed, Accepted, Superseded.
 | 0004 | [Storage: SQL metadata, item model and content-addressed blobs](0004-storage-sql-metadata-and-blobs.md) | Proposed |
 | 0005 | [Authentication, tokens and compatibility version strings](0005-authentication-and-tokens.md) | Accepted |
 | 0006 | [Authorization: native Artifactory permission model](0006-authorization-native-permission-model.md) | Accepted |
-| 0007 | [Remote repositories: proxy and cache](0007-remote-repositories.md) | Proposed |
-| 0008 | [Virtual repositories](0008-virtual-repositories.md) | Proposed |
+| 0007 | [Remote repositories: proxy and cache](0007-remote-repositories.md) | Accepted |
+| 0008 | [Virtual repositories](0008-virtual-repositories.md) | Accepted |
 | 0009 | [Configuration as code](0009-configuration-as-code.md) | Proposed |
 | 0010 | [Retention, trash can and garbage collection](0010-retention-trash-and-gc.md) | Proposed |
 | 0011 | [Webhooks](0011-webhooks.md) | Proposed |
-| 0012 | [Search and AQL](0012-search-and-aql.md) | Proposed |
+| 0012 | [Search and AQL](0012-search-and-aql.md) | Accepted |
 | 0013 | [Projects and environments](0013-projects-and-environments.md) | Proposed |
-| 0014 | [Build-info](0014-build-info.md) | Proposed |
+| 0014 | [Build-info](0014-build-info.md) | Accepted |
 | 0015 | [Testing and acceptance](0015-testing-and-acceptance.md) | Proposed |
 | 0016 | [Observability and health](0016-observability-and-health.md) | Proposed |
 | 0017 | [Sealed columns and master key](0017-sealed-columns-and-master-key.md) | Accepted |
