@@ -381,6 +381,27 @@ func (e ReleaseBundleV1VersionState) Valid() bool {
 	}
 }
 
+// Defines values for ReleaseBundleV1WriteVersionXrayTriggeringStatus.
+const (
+	NOTTRIGGERED      ReleaseBundleV1WriteVersionXrayTriggeringStatus = "NOT_TRIGGERED"
+	PENDINGTRIGGERING ReleaseBundleV1WriteVersionXrayTriggeringStatus = "PENDING_TRIGGERING"
+	TRIGGERED         ReleaseBundleV1WriteVersionXrayTriggeringStatus = "TRIGGERED"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseBundleV1WriteVersionXrayTriggeringStatus enum.
+func (e ReleaseBundleV1WriteVersionXrayTriggeringStatus) Valid() bool {
+	switch e {
+	case NOTTRIGGERED:
+		return true
+	case PENDINGTRIGGERING:
+		return true
+	case TRIGGERED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StuckDistributionReleaseBundlesSchema.
 const (
 	RBV1    StuckDistributionReleaseBundlesSchema = "RBV1"
@@ -1232,48 +1253,14 @@ type ReleaseBundleCreation struct {
 		Syntax *ReleaseBundleCreationReleaseNotesSyntax `json:"syntax,omitempty"`
 	} `json:"release_notes,omitempty"`
 
-	// SignImmediately Optional within this object. When true the version is signed as soon as it is stored, with the default key or the one whose passphrase is sent in X-GPG-PASSPHRASE. Defaults to false.
+	// SignImmediately Optional within this object. When true the version is signed as soon as it is stored, with the requested signing key or the default key. Defaults to false.
 	SignImmediately *bool `json:"sign_immediately,omitempty"`
 
-	// Spec Required within this object. How the artifacts are selected.
-	Spec struct {
-		// ExcludePropsPatterns Optional within this object. Patterns of property keys not copied to the receiving instance for any artifact. They do not affect added_props.
-		ExcludePropsPatterns *[]string `json:"exclude_props_patterns,omitempty"`
+	// SigningKeyAlias Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
+	SigningKeyAlias *string `json:"signing_key_alias,omitempty"`
 
-		// Queries Required within this object. The queries whose results become the artifacts; at least one.
-		Queries []struct {
-			// AddedProps Optional within this object. Properties set on the artifacts once they are stored on the receiving instance.
-			AddedProps *[]struct {
-				// Key Required within this object. Property key whose values join the artifact's own; a value the key already holds is not repeated.
-				Key string `json:"key"`
-
-				// Values Optional within this object. Values for the key. Defaults to an empty list.
-				Values *[]string `json:"values,omitempty"`
-			} `json:"added_props,omitempty"`
-
-			// Aql Required within this object. An AQL items query, for example items.find({"repo":"libs-release-local"}), run against this instance. Every item it returns is pinned by path and SHA-256.
-			Aql string `json:"aql"`
-
-			// ExcludePropsPatterns Optional within this object. Patterns of property keys not copied with this query's artifacts. Combined with spec.exclude_props_patterns.
-			ExcludePropsPatterns *[]string `json:"exclude_props_patterns,omitempty"`
-
-			// Mappings Optional within this object. Path rewrites applied when the artifacts are stored on the receiving instance. Each input is a regular expression matched against <repo>/<path>; output may use $1, $2 for its groups.
-			Mappings *[]struct {
-				// Input Required within this object. Regular expression matched against the source <repo>/<path>.
-				Input string `json:"input"`
-
-				// Output Required within this object. Replacement <repo>/<path>; $1 and so on refer to groups in input.
-				Output string `json:"output"`
-			} `json:"mappings,omitempty"`
-
-			// QueryName Optional within this object. Label for the query in the version details. 2 to 32 characters, starting with a letter followed by letters, digits or any of _-.:. Defaults to query-<index>.
-			QueryName *string `json:"query_name,omitempty"`
-		} `json:"queries"`
-
-		// SourceArtifactoryId Optional within this object. Service id of the instance the queries run against. Deprecated and ignored: queries always run against this instance.
-		// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-		SourceArtifactoryId *string `json:"source_artifactory_id,omitempty"`
-	} `json:"spec"`
+	// Spec Queries and project designation for a release bundle version.
+	Spec ReleaseBundleSpec `json:"spec"`
 
 	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest. Null or omitted means the instance default.
 	StoringRepository *string `json:"storing_repository,omitempty"`
@@ -1284,6 +1271,49 @@ type ReleaseBundleCreation struct {
 
 // ReleaseBundleCreationReleaseNotesSyntax Optional within this object. Markup of content. Defaults to plain_text.
 type ReleaseBundleCreationReleaseNotesSyntax string
+
+// ReleaseBundleSpec Queries and project designation for a release bundle version.
+type ReleaseBundleSpec struct {
+	// ExcludePropsPatterns Optional within this object. Patterns of property keys not copied to the receiving instance for any artifact. They do not affect added_props.
+	ExcludePropsPatterns *[]string `json:"exclude_props_patterns,omitempty"`
+
+	// ProjectKey Optional within this object. Project to which the version belongs.
+	ProjectKey *string `json:"project_key,omitempty"`
+
+	// Queries Required within this object. The queries whose results become the artifacts; at least one.
+	Queries []struct {
+		// AddedProps Optional within this object. Properties set on the artifacts once they are stored on the receiving instance.
+		AddedProps *[]struct {
+			// Key Required within this object. Property key whose values join the artifact's own; a value the key already holds is not repeated.
+			Key string `json:"key"`
+
+			// Values Optional within this object. Values for the key. Defaults to an empty list.
+			Values *[]string `json:"values,omitempty"`
+		} `json:"added_props,omitempty"`
+
+		// Aql Required within this object. An AQL items query, for example items.find({"repo":"libs-release-local"}), run against this instance. Every item it returns is pinned by path and SHA-256.
+		Aql string `json:"aql"`
+
+		// ExcludePropsPatterns Optional within this object. Patterns of property keys not copied with this query's artifacts. Combined with spec.exclude_props_patterns.
+		ExcludePropsPatterns *[]string `json:"exclude_props_patterns,omitempty"`
+
+		// Mappings Optional within this object. Path rewrites applied when the artifacts are stored on the receiving instance. Each input is a regular expression matched against <repo>/<path>; output may use $1, $2 for its groups.
+		Mappings *[]struct {
+			// Input Required within this object. Regular expression matched against the source <repo>/<path>.
+			Input string `json:"input"`
+
+			// Output Required within this object. Replacement <repo>/<path>; $1 and so on refer to groups in input.
+			Output string `json:"output"`
+		} `json:"mappings,omitempty"`
+
+		// QueryName Optional within this object. Label for the query in the version details. 2 to 32 characters, starting with a letter followed by letters, digits or any of _-.:. Defaults to query-<index>.
+		QueryName *string `json:"query_name,omitempty"`
+	} `json:"queries"`
+
+	// SourceArtifactoryId Optional within this object. Service id of the instance the queries run against. Deprecated and ignored: queries always run against this instance.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	SourceArtifactoryId *string `json:"source_artifactory_id,omitempty"`
+}
 
 // ReleaseBundleUpdate Body of a release bundle v1 update: the creation body without name and version, which come from the path. Only an OPEN (unsigned) version can be updated; the queries are run again and replace the artifact list.
 type ReleaseBundleUpdate struct {
@@ -1302,48 +1332,14 @@ type ReleaseBundleUpdate struct {
 		Syntax *ReleaseBundleUpdateReleaseNotesSyntax `json:"syntax,omitempty"`
 	} `json:"release_notes,omitempty"`
 
-	// SignImmediately Optional within this object. When true the version is signed as soon as it is stored, with the default key or the one whose passphrase is sent in X-GPG-PASSPHRASE. Defaults to false.
+	// SignImmediately Optional within this object. When true the version is signed as soon as it is stored, with the requested signing key or the default key. Defaults to false.
 	SignImmediately *bool `json:"sign_immediately,omitempty"`
 
-	// Spec Required within this object. How the artifacts are selected.
-	Spec struct {
-		// ExcludePropsPatterns Optional within this object. Patterns of property keys not copied to the receiving instance for any artifact. They do not affect added_props.
-		ExcludePropsPatterns *[]string `json:"exclude_props_patterns,omitempty"`
+	// SigningKeyAlias Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
+	SigningKeyAlias *string `json:"signing_key_alias,omitempty"`
 
-		// Queries Required within this object. The queries whose results become the artifacts; at least one.
-		Queries []struct {
-			// AddedProps Optional within this object. Properties set on the artifacts once they are stored on the receiving instance.
-			AddedProps *[]struct {
-				// Key Required within this object. Property key whose values join the artifact's own; a value the key already holds is not repeated.
-				Key string `json:"key"`
-
-				// Values Optional within this object. Values for the key. Defaults to an empty list.
-				Values *[]string `json:"values,omitempty"`
-			} `json:"added_props,omitempty"`
-
-			// Aql Required within this object. An AQL items query, for example items.find({"repo":"libs-release-local"}), run against this instance. Every item it returns is pinned by path and SHA-256.
-			Aql string `json:"aql"`
-
-			// ExcludePropsPatterns Optional within this object. Patterns of property keys not copied with this query's artifacts. Combined with spec.exclude_props_patterns.
-			ExcludePropsPatterns *[]string `json:"exclude_props_patterns,omitempty"`
-
-			// Mappings Optional within this object. Path rewrites applied when the artifacts are stored on the receiving instance. Each input is a regular expression matched against <repo>/<path>; output may use $1, $2 for its groups.
-			Mappings *[]struct {
-				// Input Required within this object. Regular expression matched against the source <repo>/<path>.
-				Input string `json:"input"`
-
-				// Output Required within this object. Replacement <repo>/<path>; $1 and so on refer to groups in input.
-				Output string `json:"output"`
-			} `json:"mappings,omitempty"`
-
-			// QueryName Optional within this object. Label for the query in the version details. 2 to 32 characters, starting with a letter followed by letters, digits or any of _-.:. Defaults to query-<index>.
-			QueryName *string `json:"query_name,omitempty"`
-		} `json:"queries"`
-
-		// SourceArtifactoryId Optional within this object. Service id of the instance the queries run against. Deprecated and ignored: queries always run against this instance.
-		// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-		SourceArtifactoryId *string `json:"source_artifactory_id,omitempty"`
-	} `json:"spec"`
+	// Spec Queries and project designation for a release bundle version.
+	Spec ReleaseBundleSpec `json:"spec"`
 
 	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest. Null or omitted means the instance default.
 	StoringRepository *string `json:"storing_repository,omitempty"`
@@ -1352,43 +1348,46 @@ type ReleaseBundleUpdate struct {
 // ReleaseBundleUpdateReleaseNotesSyntax Optional within this object. Markup of content. Defaults to plain_text.
 type ReleaseBundleUpdateReleaseNotesSyntax string
 
+// ReleaseBundleV1Artifact One artifact pinned by the version.
+type ReleaseBundleV1Artifact struct {
+	// Checksum Optional within this object. SHA-256 of the artifact. A receiving instance rejects content whose digest differs.
+	Checksum *string `json:"checksum,omitempty"`
+
+	// Props Optional within this object. Properties recorded with the artifact, including those added by the query.
+	Props *[]struct {
+		// Key Optional within this object. Property key.
+		Key *string `json:"key,omitempty"`
+
+		// Values Optional within this object. Property values.
+		Values *[]string `json:"values,omitempty"`
+	} `json:"props,omitempty"`
+
+	// RepoPath Optional within this object. <repo>/<path> of the artifact on this instance; the same value as source_repo_path.
+	RepoPath *string `json:"repo_path,omitempty"`
+
+	// SourceRepoPath Optional within this object. <repo>/<path> of the artifact on this instance.
+	SourceRepoPath *string `json:"source_repo_path,omitempty"`
+
+	// TargetRepoPath Optional within this object. <repo>/<path> the artifact is stored under on a receiving instance, after the query's mappings.
+	TargetRepoPath *string `json:"target_repo_path,omitempty"`
+
+	// XrayScanInfo Optional within this object. Scan block state of the artifact; blocked is always false.
+	XrayScanInfo *struct {
+		// Blocked Optional within this object. Whether a scan policy blocks the artifact.
+		Blocked *bool `json:"blocked,omitempty"`
+
+		// BlockedReason Optional within this object. Why it is blocked; null when it is not.
+		BlockedReason *string `json:"blocked_reason,omitempty"`
+	} `json:"xray_scan_info,omitempty"`
+}
+
 // ReleaseBundleV1Version A release bundle v1 version, as create, sign, list and get return it. state and status both carry the version state.
 type ReleaseBundleV1Version struct {
 	// Archived Optional within this object. Whether the version is archived. Always false, as no release bundle version is ever archived here (DV-213).
 	Archived *bool `json:"archived,omitempty"`
 
 	// Artifacts Optional within this object. The artifacts the version pins.
-	Artifacts *[]struct {
-		// Checksum Optional within this object. SHA-256 of the artifact. A receiving instance rejects content whose digest differs.
-		Checksum *string `json:"checksum,omitempty"`
-
-		// Props Optional within this object. Properties recorded with the artifact, including those added by the query.
-		Props *[]struct {
-			// Key Optional within this object. Property key.
-			Key *string `json:"key,omitempty"`
-
-			// Values Optional within this object. Property values.
-			Values *[]string `json:"values,omitempty"`
-		} `json:"props,omitempty"`
-
-		// RepoPath Optional within this object. <repo>/<path> of the artifact on this instance; the same value as source_repo_path.
-		RepoPath *string `json:"repo_path,omitempty"`
-
-		// SourceRepoPath Optional within this object. <repo>/<path> of the artifact on this instance.
-		SourceRepoPath *string `json:"source_repo_path,omitempty"`
-
-		// TargetRepoPath Optional within this object. <repo>/<path> the artifact is stored under on a receiving instance, after the query's mappings.
-		TargetRepoPath *string `json:"target_repo_path,omitempty"`
-
-		// XrayScanInfo Optional within this object. Scan block state of the artifact; blocked is always false.
-		XrayScanInfo *struct {
-			// Blocked Optional within this object. Whether a scan policy blocks the artifact.
-			Blocked *bool `json:"blocked,omitempty"`
-
-			// BlockedReason Optional within this object. Why it is blocked; null when it is not.
-			BlockedReason *string `json:"blocked_reason,omitempty"`
-		} `json:"xray_scan_info,omitempty"`
-	} `json:"artifacts,omitempty"`
+	Artifacts *[]ReleaseBundleV1Artifact `json:"artifacts,omitempty"`
 
 	// Created Optional within this object. When the version was created, RFC 3339.
 	Created *time.Time `json:"created,omitempty"`
@@ -1406,13 +1405,7 @@ type ReleaseBundleV1Version struct {
 	Name string `json:"name"`
 
 	// ReleaseNotes Optional within this object. Release notes kept with the version.
-	ReleaseNotes *struct {
-		// Content Required within this object. The notes themselves.
-		Content string `json:"content"`
-
-		// Syntax Optional within this object. Markup of content. Defaults to plain_text.
-		Syntax *ReleaseBundleV1VersionReleaseNotesSyntax `json:"syntax,omitempty"`
-	} `json:"release_notes,omitempty"`
+	ReleaseNotes *ReleaseBundleV1VersionReleaseNotes `json:"release_notes,omitempty"`
 
 	// State Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the artifacts and the signed manifest are copied into the storing repository.
 	State ReleaseBundleV1VersionState `json:"state"`
@@ -1427,11 +1420,113 @@ type ReleaseBundleV1Version struct {
 	Version string `json:"version"`
 }
 
+// ReleaseBundleV1VersionReleaseNotes Optional within this object. Release notes kept with the version.
+type ReleaseBundleV1VersionReleaseNotes struct {
+	// Content Required within this object. The notes themselves.
+	Content string `json:"content"`
+
+	// Syntax Optional within this object. Markup of content. Defaults to plain_text.
+	Syntax *ReleaseBundleV1VersionReleaseNotesSyntax `json:"syntax,omitempty"`
+}
+
 // ReleaseBundleV1VersionReleaseNotesSyntax Optional within this object. Markup of content. Defaults to plain_text.
 type ReleaseBundleV1VersionReleaseNotesSyntax string
 
 // ReleaseBundleV1VersionState Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the artifacts and the signed manifest are copied into the storing repository.
 type ReleaseBundleV1VersionState string
+
+// ReleaseBundleV1WriteVersion Version returned by create or update, with the resolved specification and source artifact details.
+type ReleaseBundleV1WriteVersion struct {
+	// Archived Optional within this object. Whether the version is archived. Always false, as no release bundle version is ever archived here (DV-213).
+	Archived *bool `json:"archived,omitempty"`
+
+	// Artifacts Optional within this object. Artifacts pinned by this write, in target path order.
+	Artifacts *[]struct {
+		// Checksum Optional within this object. SHA-256 of the artifact. A receiving instance rejects content whose digest differs.
+		Checksum *string `json:"checksum,omitempty"`
+
+		// Props Optional within this object. Properties recorded with the artifact, including those added by the query.
+		Props *[]struct {
+			// Key Optional within this object. Property key.
+			Key *string `json:"key,omitempty"`
+
+			// Values Optional within this object. Property values.
+			Values *[]string `json:"values,omitempty"`
+		} `json:"props,omitempty"`
+
+		// RepoPath Optional within this object. <repo>/<path> of the artifact on this instance; the same value as source_repo_path.
+		RepoPath *string `json:"repo_path,omitempty"`
+
+		// WriteSourceRepoPath Optional within this object. Create and update return the source repository path.
+		WriteSourceRepoPath *string `json:"sourceRepoPath,omitempty"`
+
+		// SourceArtifactoryId Optional within this object. Create and update identify the instance that resolved the artifact.
+		SourceArtifactoryId *string `json:"source_artifactory_id,omitempty"`
+
+		// SourceRepoPath Optional within this object. <repo>/<path> of the artifact on this instance.
+		SourceRepoPath *string `json:"source_repo_path,omitempty"`
+
+		// WriteTargetRepoPath Optional within this object. Create and update return the target repository path after mapping.
+		WriteTargetRepoPath *string `json:"targetRepoPath,omitempty"`
+
+		// TargetRepoPath Optional within this object. <repo>/<path> the artifact is stored under on a receiving instance, after the query's mappings.
+		TargetRepoPath *string `json:"target_repo_path,omitempty"`
+
+		// XrayScanInfo Optional within this object. Scan block state of the artifact; blocked is always false.
+		XrayScanInfo *struct {
+			// Blocked Optional within this object. Whether a scan policy blocks the artifact.
+			Blocked *bool `json:"blocked,omitempty"`
+
+			// BlockedReason Optional within this object. Why it is blocked; null when it is not.
+			BlockedReason *string `json:"blocked_reason,omitempty"`
+		} `json:"xray_scan_info,omitempty"`
+	} `json:"artifacts,omitempty"`
+
+	// ArtifactsSize Optional within this object. Create and update return the total byte size of the selected artifacts.
+	ArtifactsSize *int64 `json:"artifacts_size,omitempty"`
+
+	// Created Optional within this object. When the version was created, RFC 3339.
+	Created *time.Time `json:"created,omitempty"`
+
+	// CreatedBy Optional within this object. User who created the version.
+	CreatedBy *string `json:"created_by,omitempty"`
+
+	// Description Optional within this object. Free text describing the version.
+	Description *string `json:"description,omitempty"`
+
+	// DistributedBy Optional within this object. User who last distributed the version, when it has been distributed.
+	DistributedBy *string `json:"distributed_by,omitempty"`
+
+	// Name Required within this object. Name of the bundle.
+	Name string `json:"name"`
+
+	// ReleaseNotes Optional within this object. Release notes kept with the version.
+	ReleaseNotes *ReleaseBundleV1VersionReleaseNotes `json:"release_notes,omitempty"`
+
+	// Spec Queries and project designation for a release bundle version.
+	Spec *ReleaseBundleSpec `json:"spec,omitempty"`
+
+	// State Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the artifacts and the signed manifest are copied into the storing repository.
+	State ReleaseBundleV1VersionState `json:"state"`
+
+	// StateDetails Optional within this object. Details of the source version's state when available.
+	StateDetails *string `json:"state_details,omitempty"`
+
+	// Status Optional within this object. The version state; always the same value as state.
+	Status *string `json:"status,omitempty"`
+
+	// StoringRepository Optional within this object. Release bundles repository that records the signed manifest, as the create body named it; absent for the instance default until the version is signed, which records the repository it chose.
+	StoringRepository *string `json:"storing_repository,omitempty"`
+
+	// Version Required within this object. Version within the name.
+	Version string `json:"version"`
+
+	// XrayTriggeringStatus Optional within this object. Create and update report whether an Xray scan was queued.
+	XrayTriggeringStatus *ReleaseBundleV1WriteVersionXrayTriggeringStatus `json:"xray_triggering_status,omitempty"`
+}
+
+// ReleaseBundleV1WriteVersionXrayTriggeringStatus Optional within this object. Create and update report whether an Xray scan was queued.
+type ReleaseBundleV1WriteVersionXrayTriggeringStatus string
 
 // StuckDistribution A distribution stuck in a non-final state.
 type StuckDistribution struct {
@@ -2305,7 +2400,7 @@ type ClientInterface interface {
 
 	// CreateReleaseBundleV1VersionWithBody Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2314,7 +2409,7 @@ type ClientInterface interface {
 
 	// CreateReleaseBundleV1Version Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3232,7 +3327,7 @@ func (c *Client) GetAllBundles(ctx context.Context, params *GetAllBundlesParams,
 
 // CreateReleaseBundleV1VersionWithBody Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3251,7 +3346,7 @@ func (c *Client) CreateReleaseBundleV1VersionWithBody(ctx context.Context, param
 
 // CreateReleaseBundleV1Version Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7321,7 +7416,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateReleaseBundleV1VersionWithBodyWithResponse Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7330,7 +7425,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateReleaseBundleV1VersionWithResponse Create a release bundle v1 version
 	//
-	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+	// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -9870,9 +9965,9 @@ type CreateReleaseBundleV1VersionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ReleaseBundleV1Version
+	JSON200 *ReleaseBundleV1WriteVersion
 	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *ReleaseBundleV1Version
+	JSON201 *ReleaseBundleV1WriteVersion
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -9894,12 +9989,12 @@ type CreateReleaseBundleV1VersionResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r CreateReleaseBundleV1VersionResponse) GetJSON200() *ReleaseBundleV1Version {
+func (r CreateReleaseBundleV1VersionResponse) GetJSON200() *ReleaseBundleV1WriteVersion {
 	return r.JSON200
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r CreateReleaseBundleV1VersionResponse) GetJSON201() *ReleaseBundleV1Version {
+func (r CreateReleaseBundleV1VersionResponse) GetJSON201() *ReleaseBundleV1WriteVersion {
 	return r.JSON201
 }
 
@@ -10751,7 +10846,7 @@ type UpdateReleaseBundleV1VersionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *ReleaseBundleV1Version
+	JSON200 *ReleaseBundleV1WriteVersion
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -10773,7 +10868,7 @@ type UpdateReleaseBundleV1VersionResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r UpdateReleaseBundleV1VersionResponse) GetJSON200() *ReleaseBundleV1Version {
+func (r UpdateReleaseBundleV1VersionResponse) GetJSON200() *ReleaseBundleV1WriteVersion {
 	return r.JSON200
 }
 
@@ -13971,7 +14066,7 @@ func (c *ClientWithResponses) GetAllBundlesWithResponse(ctx context.Context, par
 
 // CreateReleaseBundleV1VersionWithBodyWithResponse Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13986,7 +14081,7 @@ func (c *ClientWithResponses) CreateReleaseBundleV1VersionWithBodyWithResponse(c
 
 // CreateReleaseBundleV1VersionWithResponse Create a release bundle v1 version
 //
-// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
+// Creates a release bundle version: an immutable manifest of the artifacts selected by the spec's AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds. When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version is returned without storing anything. A name and version pair is unique; creating an existing pair answers 409. The artifacts stay in their repositories.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17207,14 +17302,14 @@ func ParseCreateReleaseBundleV1VersionResponse(rsp *http.Response) (*CreateRelea
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ReleaseBundleV1Version
+		var dest ReleaseBundleV1WriteVersion
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ReleaseBundleV1Version
+		var dest ReleaseBundleV1WriteVersion
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -18256,7 +18351,7 @@ func ParseUpdateReleaseBundleV1VersionResponse(rsp *http.Response) (*UpdateRelea
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ReleaseBundleV1Version
+		var dest ReleaseBundleV1WriteVersion
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

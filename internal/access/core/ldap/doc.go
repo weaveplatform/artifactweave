@@ -99,12 +99,13 @@
 //     is enabled, so the switch spares directory passwords.
 //   - Validation is complete before anything is stored, so a refused
 //     connection, or a descriptor with one, writes nothing.
-//   - Logins asks each enabled connection in key order and accepts the
-//     first that accepts the password; a refusal from any connection
+//   - Logins asks enabled connections in the saved order (key order until
+//     an administrator changes it) and uses the first that accepts the
+//     password; a refusal from any connection
 //     answers for the name when another could not be asked. An accepted
 //     login is remembered for 5 minutes (JFrog's non-UI authentication
 //     cache) under a salted hash of the name and password, and only while
-//     its connection's revision is current, so a disable, update or delete
+//     its connection's revision and preference are current, so a change
 //     ends it at once. Current reads the connections, never the directory.
 //   - Memberships an LDAP group read gives are only ever written in groups
 //     of the ldap realm; other realms' memberships are an administrator's

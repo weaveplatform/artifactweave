@@ -957,94 +957,13 @@ components:
         sign_immediately:
           default: false
           description: Optional within this object. When true the version is signed as soon as it is stored, with
-            the default key or the one whose passphrase is sent in X-GPG-PASSPHRASE. Defaults to false.
+            the requested signing key or the default key. Defaults to false.
           type: boolean
+        signing_key_alias:
+          description: Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
+          type: string
         spec:
-          description: Required within this object. How the artifacts are selected.
-          properties:
-            exclude_props_patterns:
-              description: Optional within this object. Patterns of property keys not copied to the receiving instance
-                for any artifact. They do not affect added_props.
-              items:
-                description: One key pattern; * matches any run.
-                type: string
-              type: array
-            queries:
-              description: Required within this object. The queries whose results become the artifacts; at least
-                one.
-              items:
-                description: One query whose results become artifacts of the version.
-                properties:
-                  added_props:
-                    description: Optional within this object. Properties set on the artifacts once they are stored
-                      on the receiving instance.
-                    items:
-                      description: One property.
-                      properties:
-                        key:
-                          description: Required within this object. Property key whose values join the
-                            artifact's own; a value the key already holds is not repeated.
-                          type: string
-                        values:
-                          description: Optional within this object. Values for the key. Defaults to an empty list.
-                          items:
-                            description: One value.
-                            type: string
-                          type: array
-                      required:
-                      - key
-                      type: object
-                    type: array
-                  aql:
-                    description: Required within this object. An AQL items query, for example items.find({"repo":"libs-release-local"}),
-                      run against this instance. Every item it returns is pinned by path and SHA-256.
-                    type: string
-                  exclude_props_patterns:
-                    description: Optional within this object. Patterns of property keys not copied with this query's
-                      artifacts. Combined with spec.exclude_props_patterns.
-                    items:
-                      description: One key pattern; * matches any run.
-                      type: string
-                    type: array
-                  mappings:
-                    description: Optional within this object. Path rewrites applied when the artifacts are stored
-                      on the receiving instance. Each input is a regular expression matched against <repo>/<path>;
-                      output may use $1, $2 for its groups.
-                    items:
-                      description: One rewrite.
-                      properties:
-                        input:
-                          description: Required within this object. Regular expression matched against the source
-                            <repo>/<path>.
-                          type: string
-                        output:
-                          description: Required within this object. Replacement <repo>/<path>; $1 and so on refer
-                            to groups in input.
-                          type: string
-                      required:
-                      - input
-                      - output
-                      type: object
-                    type: array
-                  query_name:
-                    description: Optional within this object. Label for the query in the version details. 2 to 32
-                      characters, starting with a letter followed by letters, digits or any of _-.:. Defaults to
-                      query-<index>.
-                    pattern: ^[A-Za-z][A-Za-z0-9_.:-]{1,31}$
-                    type: string
-                required:
-                - aql
-                type: object
-              minItems: 1
-              type: array
-            source_artifactory_id:
-              deprecated: true
-              description: 'Optional within this object. Service id of the instance the queries run against. Deprecated
-                and ignored: queries always run against this instance.'
-              type: string
-          required:
-          - queries
-          type: object
+          $ref: '#/components/schemas/ReleaseBundleSpec'
         storing_repository:
           description: Optional within this object. Release bundles repository that records the signed manifest.
             Null or omitted means the instance default.
@@ -1092,94 +1011,13 @@ components:
         sign_immediately:
           default: false
           description: Optional within this object. When true the version is signed as soon as it is stored, with
-            the default key or the one whose passphrase is sent in X-GPG-PASSPHRASE. Defaults to false.
+            the requested signing key or the default key. Defaults to false.
           type: boolean
+        signing_key_alias:
+          description: Optional within this object. Alias of the GPG key for immediate signing. Defaults to the default bundle signing key.
+          type: string
         spec:
-          description: Required within this object. How the artifacts are selected.
-          properties:
-            exclude_props_patterns:
-              description: Optional within this object. Patterns of property keys not copied to the receiving instance
-                for any artifact. They do not affect added_props.
-              items:
-                description: One key pattern; * matches any run.
-                type: string
-              type: array
-            queries:
-              description: Required within this object. The queries whose results become the artifacts; at least
-                one.
-              items:
-                description: One query whose results become artifacts of the version.
-                properties:
-                  added_props:
-                    description: Optional within this object. Properties set on the artifacts once they are stored
-                      on the receiving instance.
-                    items:
-                      description: One property.
-                      properties:
-                        key:
-                          description: Required within this object. Property key whose values join the
-                            artifact's own; a value the key already holds is not repeated.
-                          type: string
-                        values:
-                          description: Optional within this object. Values for the key. Defaults to an empty list.
-                          items:
-                            description: One value.
-                            type: string
-                          type: array
-                      required:
-                      - key
-                      type: object
-                    type: array
-                  aql:
-                    description: Required within this object. An AQL items query, for example items.find({"repo":"libs-release-local"}),
-                      run against this instance. Every item it returns is pinned by path and SHA-256.
-                    type: string
-                  exclude_props_patterns:
-                    description: Optional within this object. Patterns of property keys not copied with this query's
-                      artifacts. Combined with spec.exclude_props_patterns.
-                    items:
-                      description: One key pattern; * matches any run.
-                      type: string
-                    type: array
-                  mappings:
-                    description: Optional within this object. Path rewrites applied when the artifacts are stored
-                      on the receiving instance. Each input is a regular expression matched against <repo>/<path>;
-                      output may use $1, $2 for its groups.
-                    items:
-                      description: One rewrite.
-                      properties:
-                        input:
-                          description: Required within this object. Regular expression matched against the source
-                            <repo>/<path>.
-                          type: string
-                        output:
-                          description: Required within this object. Replacement <repo>/<path>; $1 and so on refer
-                            to groups in input.
-                          type: string
-                      required:
-                      - input
-                      - output
-                      type: object
-                    type: array
-                  query_name:
-                    description: Optional within this object. Label for the query in the version details. 2 to 32
-                      characters, starting with a letter followed by letters, digits or any of _-.:. Defaults to
-                      query-<index>.
-                    pattern: ^[A-Za-z][A-Za-z0-9_.:-]{1,31}$
-                    type: string
-                required:
-                - aql
-                type: object
-              minItems: 1
-              type: array
-            source_artifactory_id:
-              deprecated: true
-              description: 'Optional within this object. Service id of the instance the queries run against. Deprecated
-                and ignored: queries always run against this instance.'
-              type: string
-          required:
-          - queries
-          type: object
+          $ref: '#/components/schemas/ReleaseBundleSpec'
         storing_repository:
           description: Optional within this object. Release bundles repository that records the signed manifest.
             Null or omitted means the instance default.
@@ -1187,6 +1025,143 @@ components:
           type: string
       required:
       - spec
+      type: object
+    ReleaseBundleSpec:
+      description: Queries and project designation for a release bundle version.
+      properties:
+        exclude_props_patterns:
+          description: Optional within this object. Patterns of property keys not copied to the receiving instance
+            for any artifact. They do not affect added_props.
+          items:
+            description: One key pattern; * matches any run.
+            type: string
+          type: array
+        project_key:
+          description: Optional within this object. Project to which the version belongs.
+          type: string
+        queries:
+          description: Required within this object. The queries whose results become the artifacts; at least
+            one.
+          items:
+            description: One query whose results become artifacts of the version.
+            properties:
+              added_props:
+                description: Optional within this object. Properties set on the artifacts once they are stored
+                  on the receiving instance.
+                items:
+                  description: One property.
+                  properties:
+                    key:
+                      description: Required within this object. Property key whose values join the
+                        artifact's own; a value the key already holds is not repeated.
+                      type: string
+                    values:
+                      description: Optional within this object. Values for the key. Defaults to an empty list.
+                      items:
+                        description: One value.
+                        type: string
+                      type: array
+                  required:
+                  - key
+                  type: object
+                type: array
+              aql:
+                description: Required within this object. An AQL items query, for example items.find({"repo":"libs-release-local"}),
+                  run against this instance. Every item it returns is pinned by path and SHA-256.
+                type: string
+              exclude_props_patterns:
+                description: Optional within this object. Patterns of property keys not copied with this query's
+                  artifacts. Combined with spec.exclude_props_patterns.
+                items:
+                  description: One key pattern; * matches any run.
+                  type: string
+                type: array
+              mappings:
+                description: Optional within this object. Path rewrites applied when the artifacts are stored
+                  on the receiving instance. Each input is a regular expression matched against <repo>/<path>;
+                  output may use $1, $2 for its groups.
+                items:
+                  description: One rewrite.
+                  properties:
+                    input:
+                      description: Required within this object. Regular expression matched against the source
+                        <repo>/<path>.
+                      type: string
+                    output:
+                      description: Required within this object. Replacement <repo>/<path>; $1 and so on refer
+                        to groups in input.
+                      type: string
+                  required:
+                  - input
+                  - output
+                  type: object
+                type: array
+              query_name:
+                description: Optional within this object. Label for the query in the version details. 2 to 32
+                  characters, starting with a letter followed by letters, digits or any of _-.:. Defaults to
+                  query-<index>.
+                pattern: ^[A-Za-z][A-Za-z0-9_.:-]{1,31}$
+                type: string
+            required:
+            - aql
+            type: object
+          minItems: 1
+          type: array
+        source_artifactory_id:
+          deprecated: true
+          description: 'Optional within this object. Service id of the instance the queries run against. Deprecated
+            and ignored: queries always run against this instance.'
+          type: string
+      required:
+      - queries
+      type: object
+    ReleaseBundleV1Artifact:
+      description: One artifact pinned by the version.
+      properties:
+        checksum:
+          description: Optional within this object. SHA-256 of the artifact. A receiving instance rejects
+            content whose digest differs.
+          type: string
+        props:
+          description: Optional within this object. Properties recorded with the artifact, including those
+            added by the query.
+          items:
+            description: One property.
+            properties:
+              key:
+                description: Optional within this object. Property key.
+                type: string
+              values:
+                description: Optional within this object. Property values.
+                items:
+                  description: One value.
+                  type: string
+                type: array
+            type: object
+          type: array
+        repo_path:
+          description: Optional within this object. <repo>/<path> of the artifact on this instance; the same
+            value as source_repo_path.
+          type: string
+        source_repo_path:
+          description: Optional within this object. <repo>/<path> of the artifact on this instance.
+          type: string
+        target_repo_path:
+          description: Optional within this object. <repo>/<path> the artifact is stored under on a receiving
+            instance, after the query's mappings.
+          type: string
+        xray_scan_info:
+          description: Optional within this object. Scan block state of the artifact; blocked is always
+            false.
+          properties:
+            blocked:
+              description: Optional within this object. Whether a scan policy blocks the artifact.
+              type: boolean
+            blocked_reason:
+              description: Optional within this object. Why it is blocked; null when it is not.
+              nullable: true
+              type: string
+          type: object
       type: object
     ReleaseBundleV1Version:
       description: A release bundle v1 version, as create, sign, list and get return it. state and status both
@@ -1199,53 +1174,7 @@ components:
         artifacts:
           description: Optional within this object. The artifacts the version pins.
           items:
-            description: One artifact pinned by the version.
-            properties:
-              checksum:
-                description: Optional within this object. SHA-256 of the artifact. A receiving instance rejects
-                  content whose digest differs.
-                type: string
-              props:
-                description: Optional within this object. Properties recorded with the artifact, including those
-                  added by the query.
-                items:
-                  description: One property.
-                  properties:
-                    key:
-                      description: Optional within this object. Property key.
-                      type: string
-                    values:
-                      description: Optional within this object. Property values.
-                      items:
-                        description: One value.
-                        type: string
-                      type: array
-                  type: object
-                type: array
-              repo_path:
-                description: Optional within this object. <repo>/<path> of the artifact on this instance; the same
-                  value as source_repo_path.
-                type: string
-              source_repo_path:
-                description: Optional within this object. <repo>/<path> of the artifact on this instance.
-                type: string
-              target_repo_path:
-                description: Optional within this object. <repo>/<path> the artifact is stored under on a receiving
-                  instance, after the query's mappings.
-                type: string
-              xray_scan_info:
-                description: Optional within this object. Scan block state of the artifact; blocked is always
-                  false.
-                properties:
-                  blocked:
-                    description: Optional within this object. Whether a scan policy blocks the artifact.
-                    type: boolean
-                  blocked_reason:
-                    description: Optional within this object. Why it is blocked; null when it is not.
-                    nullable: true
-                    type: string
-                type: object
-            type: object
+            $ref: '#/components/schemas/ReleaseBundleV1Artifact'
           type: array
         created:
           description: Optional within this object. When the version was created, RFC 3339.
@@ -1264,31 +1193,9 @@ components:
           description: Required within this object. Name of the bundle.
           type: string
         release_notes:
-          description: Optional within this object. Release notes kept with the version.
-          properties:
-            content:
-              description: Required within this object. The notes themselves.
-              type: string
-            syntax:
-              default: plain_text
-              description: Optional within this object. Markup of content. Defaults to plain_text.
-              enum:
-              - markdown
-              - asciidoc
-              - plain_text
-              type: string
-          required:
-          - content
-          type: object
+          $ref: '#/components/schemas/ReleaseBundleV1VersionReleaseNotes'
         state:
-          description: Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version
-            is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the
-            artifacts and the signed manifest are copied into the storing repository.
-          enum:
-          - OPEN
-          - SIGNED
-          - STORED
-          type: string
+          $ref: '#/components/schemas/ReleaseBundleV1VersionState'
         status:
           description: Optional within this object. The version state; always the same value as state.
           type: string
@@ -1307,6 +1214,70 @@ components:
       - version
       - state
       type: object
+    ReleaseBundleV1VersionReleaseNotes:
+      description: Optional within this object. Release notes kept with the version.
+      properties:
+        content:
+          description: Required within this object. The notes themselves.
+          type: string
+        syntax:
+          default: plain_text
+          description: Optional within this object. Markup of content. Defaults to plain_text.
+          enum:
+          - markdown
+          - asciidoc
+          - plain_text
+          type: string
+      required:
+      - content
+      type: object
+    ReleaseBundleV1VersionState:
+      description: Required within this object. OPEN until the version is signed, then SIGNED; a SIGNED version
+        is immutable and can be distributed or exported. STORED, a value this server adds, follows SIGNED once the
+        artifacts and the signed manifest are copied into the storing repository.
+      enum:
+      - OPEN
+      - SIGNED
+      - STORED
+      type: string
+    ReleaseBundleV1WriteVersion:
+      description: Version returned by create or update, with the resolved specification and source artifact details.
+      allOf:
+      - $ref: '#/components/schemas/ReleaseBundleV1Version'
+      - type: object
+        properties:
+          artifacts:
+            description: Optional within this object. Artifacts pinned by this write, in target path order.
+            type: array
+            items:
+              allOf:
+              - $ref: '#/components/schemas/ReleaseBundleV1Artifact'
+              - type: object
+                properties:
+                  sourceRepoPath:
+                    description: Optional within this object. Create and update return the source repository path.
+                    type: string
+                    x-go-name: WriteSourceRepoPath
+                  targetRepoPath:
+                    description: Optional within this object. Create and update return the target repository path after mapping.
+                    type: string
+                    x-go-name: WriteTargetRepoPath
+                  source_artifactory_id:
+                    description: Optional within this object. Create and update identify the instance that resolved the artifact.
+                    type: string
+          artifacts_size:
+            description: Optional within this object. Create and update return the total byte size of the selected artifacts.
+            format: int64
+            type: integer
+          spec:
+            $ref: '#/components/schemas/ReleaseBundleSpec'
+          state_details:
+            description: Optional within this object. Details of the source version's state when available.
+            type: string
+          xray_triggering_status:
+            description: Optional within this object. Create and update report whether an Xray scan was queued.
+            enum: [TRIGGERED, NOT_TRIGGERED, PENDING_TRIGGERING]
+            type: string
     StuckDistribution:
       description: A distribution stuck in a non-final state.
       properties:
