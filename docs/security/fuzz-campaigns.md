@@ -20,6 +20,12 @@ root with `GOWORK=off` and the recorded Go version. These campaigns used `GOMAXP
 | `FuzzArchiveClean` | `internal/platform/archive` | Entry name normalization | Every successful result cleans to itself. Nonempty results are canonical relative item paths. Refusals wrap `ErrUnusable`. |
 | `FuzzArchiveScan` | `internal/platform/archive` | Sniff, scan, streaming tar scan, entry and file reads | Walks respect entry, file and tar inflation limits. In-memory reads produce the documented error classes. |
 | `FuzzExplode` | `internal/artifacts/core/item` | Archive deployment and repository contents | Successful extraction stays within its folder and limits. Failed atomic extraction leaves no entries beneath the folder. |
+| `FuzzStructuredFields` | `internal/federation/core/peer` | Structured-field dictionaries and inner lists | Accepted member values survive canonical serialization. Refusals wrap `errStructured`. |
+| `FuzzParseSignature` | `internal/federation/core/peer` | Signature parsing, verification and serialization | Accepted signatures round-trip. The RFC vector verifies and refusals have the documented classes. |
+| `FuzzContentDigest` | `internal/federation/core/peer` | Content digest checking and SHA-256 extraction | Generated digests verify, accepted digests contain the body's SHA-256 and refusals wrap `ErrDigest`. |
+| `FuzzParseVersion` | `internal/federation/core/peer` | Protocol version parsing | Accepted components fit nine digits and round-trip. Refusals wrap `ErrVersion`. |
+| `FuzzPairingTokenParse` | `internal/federation/core/pairing` | Pairing token decoding, verification and signing | Accepted claims are complete and survive re-signing. Verification checks the named key and signature. |
+| `FuzzReadFrame` | `internal/workers/adapters/sandbox` | Worker pipe frame decoding and encoding | Oversized lengths consume only the prefix, clean EOF is distinct from protocol failure and re-encoded frames are stable. |
 
 ## Campaigns
 

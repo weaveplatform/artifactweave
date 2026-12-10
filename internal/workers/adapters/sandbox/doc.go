@@ -118,7 +118,8 @@
 // (RT-03). The context services the pool calls arrive with RT-04. EXE-01
 // (#2253) moved the error codes to core/model, which these names alias, and
 // bounds a run's wait for a helper by RunInput.QueueDeadline. P18 SEC-12
-// checks each helper message's execution and order before dispatch.
+// checks each helper message's execution and order before dispatch. SEC-02
+// distinguishes a truncated frame body from an orderly end of the pipe.
 //
 // # Testing
 //

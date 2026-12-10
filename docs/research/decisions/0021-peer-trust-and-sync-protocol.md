@@ -456,6 +456,8 @@ Alternatives considered:
   middleware refusals with no handler effect, a tampered answer refused by the client,
   and two instances exchanging every peer operation signed
   (`TestAccPeerOperationsSignedBetweenInstances`).
+- `FuzzStructuredFields`, `FuzzParseSignature`, `FuzzContentDigest`, `FuzzParseVersion`
+  and `FuzzPairingTokenParse` exercise the peer decoders, their refusal classes and round trips.
 - Handler tests for `pairings`, `pairing` (all three methods, with and without `force`),
   `revoke` and `exchange` answers and messages, and for both use cases, including a
   receiving-only peer's event batch refused with 403.
