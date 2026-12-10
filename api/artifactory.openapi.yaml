@@ -18561,16 +18561,16 @@ paths:
       x-pagination-next: link
   /api/v1/metrics:
     get:
-      description: Exposes server metrics in the OpenMetrics text format. Needs admin or the `system:metrics:r` token scope.
+      description: Serves the instance's metrics as text in the format research 41 records. Needs admin or the `system:metrics:r` token scope. With metrics disabled, an authorized caller receives 200 with an empty body.
       operationId: getOpenMetricsForArtifactory
       responses:
         '200':
           content:
             text/plain:
               schema:
-                description: OpenMetrics exposition.
+                description: Metrics exposition.
                 type: string
-          description: Metrics in OpenMetrics text format.
+          description: Instance metrics as text.
         '401':
           content:
             application/json:
@@ -18587,10 +18587,10 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-      summary: Prometheus metrics
+      summary: Metrics
       tags:
         - storage
-      x-cost: ordinary
+      x-cost: telemetry
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/getopenmetricsforartifactory.md
   /api/v1/metrics/application:

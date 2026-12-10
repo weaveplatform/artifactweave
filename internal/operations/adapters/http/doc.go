@@ -1,5 +1,4 @@
-// Package operationshttp will serve the operations endpoints: health,
-// metrics, support bundles and queue administration.
+// Package operationshttp serves instance metrics through the Artifactory strict server.
 //
 // # Role
 //
@@ -8,14 +7,11 @@
 //
 // # Inputs
 //
-// None yet. Planned: requests for metrics and health (plan P18, task 1), and
-// for support bundles, system information, logs and persistent-work
-// administration (plan P38, task 2).
+// The request principal and decider, runtime telemetry and the operations logger.
 //
 // # Outputs
 //
-// None yet. Planned: those endpoints over the operations module and
-// platform/observe (target layout, lines 360-361).
+// Metrics text for authorized scrapes, or an Artifactory error envelope.
 //
 // # References
 //
@@ -35,5 +31,5 @@
 //
 // # Status
 //
-// Placeholder: implemented by P18, P38.
+// Implemented in P18: metrics. Placeholder: support bundles and queue administration, implemented by P38.
 package operationshttp

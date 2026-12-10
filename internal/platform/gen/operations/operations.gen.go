@@ -533,7 +533,7 @@ var Table = []Operation{
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/v1/bundle/retention/delete", OperationID: "deleteReleaseBundles", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/v1/bundle/retention/keep", OperationID: "markReleaseBundlesToKeepOrDontKeep", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/v1/bundle/retention/report", OperationID: "getConfiguredRetentionPoliciesList", Cost: "expensive", Idempotency: "safe", Pagination: "offset"},
-	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/v1/metrics", OperationID: "getOpenMetricsForArtifactory", Cost: "ordinary", Idempotency: "safe"},
+	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/v1/metrics", OperationID: "getOpenMetricsForArtifactory", Cost: "telemetry", Idempotency: "safe"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/v1/metrics/application", OperationID: "getArtifactoryApplicationMetrics", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/v1/migrations/npm/repositories/{repoKey}/migrate", OperationID: "migrateNpmRepositoryToStrictLayout", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/v1/migrations/npm/repositories/{repoKey}/resume", OperationID: "resumeNpmRepositoryMigration", Cost: "expensive", Idempotency: "natural"},

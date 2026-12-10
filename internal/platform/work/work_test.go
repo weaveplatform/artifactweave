@@ -13,6 +13,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/observe"
+	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 	platinmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -737,5 +739,65 @@ func TestUnitEnqueueNowWhenAnotherNodeCompletesFirst(t *testing.T) {
 	}
 	if ran.Load() < 2 {
 		t.Fatalf("the other node's workers ran %d items", ran.Load())
+	}
+}
+
+func TestUnitWorkMetricKindLabels(t *testing.T) {
+	tel, err := observe.New(observe.Options{Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := tel.Shutdown(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
+	st := platinmem.New(memtx.New())
+	now := time.Now()
+	q, err := work.New(st, work.Options{Meters: tel.Meters(), Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := world{t: t, st: st, q: q}
+	// These two kinds would collapse into one series if only the slash were escaped.
+	kinds := map[string]string{"fixture/jobs": "fixture%2Fjobs", "fixture%2Fjobs": "fixture%252Fjobs"}
+	for raw := range kinds {
+		if err := q.Handle(raw, func(_ context.Context, it work.WorkItem) error {
+			if it.Kind != raw {
+				t.Errorf("handler received %q, want %q", it.Kind, raw)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		w.enqueueKind(raw, "completed")
+		if n, err := q.RunDue(t.Context(), raw); n != 1 || err != nil {
+			t.Fatalf("RunDue(%q): %d, %v", raw, n, err)
+		}
+		w.enqueueKind(raw, "pending")
+		if it, err := st.WorkQueue().Get(t.Context(), raw, "pending"); err != nil || it.Kind != raw {
+			t.Fatalf("stored kind %q: %q, %v", raw, it.Kind, err)
+		}
+	}
+	now = now.Add(time.Minute)
+	var body strings.Builder
+	if err := tel.WriteText(t.Context(), &body, nil); err != nil {
+		t.Fatal(err)
+	}
+	families := observetest.Parse(t, body.String())
+	for _, label := range kinds {
+		for _, sample := range []struct {
+			name   string
+			labels map[string]string
+			want   float64
+		}{
+			{"artifactweave_work_runs_total", map[string]string{"kind": label, "outcome": "completed"}, 1},
+			{"artifactweave_work_items", map[string]string{"kind": label, "state": "pending"}, 1},
+			{"artifactweave_work_oldest_pending_seconds", map[string]string{"kind": label}, 60},
+		} {
+			if got, ok := families.Value(sample.name, sample.labels); !ok || got != sample.want {
+				t.Errorf("%s %v = %v, %t; want %v", sample.name, sample.labels, got, ok, sample.want)
+			}
+		}
 	}
 }

@@ -118,6 +118,8 @@ func serve(
 			Multipart:      rt.multipart,
 			Tokens:         rt.Tokens,
 			Access:         accessAPI,
+			Metrics:        rt.modules.operations.HTTP(),
+			Meters:         rt.Telemetry.Meters(),
 			Notifications:  rt.modules.notifications,
 			Configuration:  rt.modules.configuration.API(),
 			Retention:      rt.modules.retention,

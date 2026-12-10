@@ -11457,17 +11457,32 @@
     "route": "GET /artifactory/api/v1/metrics",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "getOpenMetricsForArtifactory",
-    "state": "stub: 501",
-    "contract": "Exposes server metrics in the OpenMetrics text format. Needs admin or the `system:metrics:r` token scope.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "state": "implemented",
+    "contract": "Serves the instance's metrics as text in the format research 41 records. Needs admin or the `system:metrics:r` token scope. With metrics disabled, an authorized caller receives 200 with an empty body.",
+    "handler": "internal/operations/adapters/http/metrics.go: MetricsAPI.GetOpenMetricsForArtifactory",
+    "direct_calls": [
+      "accessapi.DeciderFrom",
+      "buf.Bytes",
+      "d.System",
+      "kernel.RequireAuthenticated",
+      "s.authorizer.For",
+      "s.failure",
+      "s.telemetry.Enabled",
+      "s.telemetry.WriteText",
+      "strings.HasPrefix"
+    ],
+    "review_family": "instance-metrics",
+    "effects": "authorized telemetry collection reads work-queue statistics when enabled",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "telemetry: shared authentication allowance before credential verification; no process permit or request budgets",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/operations/adapters/http/metrics.go: MetricsAPI.GetOpenMetricsForArtifactory",
+      "internal/platform/observe/observe.go",
+      "internal/platform/httpkit/middleware/metrics.go",
+      "internal/app/limits.go",
+      "internal/app/metrics_test.go: TestAccMetricsExposition",
+      "docs/research/decisions/0043-api-reliability.md"
     ]
   },
   {

@@ -79,7 +79,7 @@ Source: <https://docs.jfrog.com/artifactory/reference/artifacts-storage-api/llms
 | POST | `/api/system/storage/prune/start`, GET `.../status`, POST `.../stop` | Prune unreferenced data | 200 | Admin. 7.72+. |
 | POST | `/api/signed/url`, `/api/signed/url/key` | Signed URLs | 200 | Enterprise; planned in P38. |
 | POST | `/api/distribute` | Distribute to Bintray | 200 | Deprecated; Bintray closed in 2021. |
-| GET | `/api/v1/metrics` | Open Metrics | 200 text | Admin. Self-managed only in JFrog's licensing; served here as Prometheus text. |
+| GET | `/api/v1/metrics` | Open Metrics | 200 text | Admin or `system:metrics:r`. Self-managed only in JFrog's licensing; served here as text in the format research 41 records. |
 | GET | `/api/v1/metrics/application` | Application metrics | 200 | JFrog Cloud only. Not implemented. |
 
 ### Response shapes

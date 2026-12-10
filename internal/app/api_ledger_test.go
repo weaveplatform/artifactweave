@@ -319,6 +319,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 		"internal/configuration/adapters/http",
 		"internal/federation/adapters/http",
 		"internal/notifications/adapters/http",
+		"internal/operations/adapters/http",
 		"internal/releases/adapters/http",
 		"internal/retention/adapters/http",
 		"internal/workers/adapters/http",
@@ -333,6 +334,7 @@ func apiReviewHandlers(t *testing.T) map[string]apiReviewHandler {
 	// router's composites embed; each receiver keys its handlers by its spec.
 	specOf := map[string]string{
 		"ArtifactoryAPI":       "artifactory",
+		"MetricsAPI":           "artifactory",
 		"VCSAPI":               "artifactory",
 		"NPMAPI":               "artifactory",
 		"DockerAPI":            "artifactory",
@@ -635,6 +637,18 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewLDAPGroups(e)
 	apiReviewCleanupObservation(e)
 	apiReviewCleanupCoordination(e)
+	if served && e.OperationID == "getOpenMetricsForArtifactory" {
+		e.Family = "instance-metrics"
+		e.Effects = "authorized telemetry collection reads work-queue statistics when enabled"
+		e.Evidence = []string{
+			e.Handler,
+			"internal/platform/observe/observe.go",
+			"internal/platform/httpkit/middleware/metrics.go",
+			"internal/app/limits.go",
+			"internal/app/metrics_test.go: TestAccMetricsExposition",
+			"docs/research/decisions/0043-api-reliability.md",
+		}
+	}
 	if served && e.OperationID == "getNamespace" {
 		e.Effects = "read the persisted archive namespace"
 		e.Admission += "; platform administrator required before namespace lookup"
@@ -1160,6 +1174,8 @@ func apiReviewCallsStreamList(t *testing.T, source string) bool {
 
 func (c *apiReviewClasses) admissionText() string {
 	switch c.cost {
+	case costTelemetry:
+		return "telemetry: shared authentication allowance before credential verification; no process permit or request budgets"
 	case "exempt":
 		return "exempt: health exemption, no admission"
 	case "recovery":
