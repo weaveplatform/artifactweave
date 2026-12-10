@@ -1660,10 +1660,16 @@ jobs:
           go run ./tools/citestselection -check-coverage cover/affected-merged -packages "$CHANGED_PACKAGES"
           echo "Partial profile: changed production packages ≥90%; whole-project coverage is qualified only by full runs." >> "$GITHUB_STEP_SUMMARY"
 
+  release-image:
+    name: 'Release image proof'
+    needs: [impact]
+    if: needs.impact.outputs.profile == 'full'
+    uses: ./.github/workflows/release-image.yml
+
   gate:
     name: 'Quality gate'
     if: always()
-    needs: [impact, docs, unit-linux, unit-macos, unit-windows, sqlite-windows, acceptance-go, lint, vuln, build, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, coverage, affected-coverage, parity, terraform, oci-conformance, deploy-terraform, acceptance-peers]
+    needs: [impact, docs, unit-linux, unit-macos, unit-windows, sqlite-windows, acceptance-go, lint, vuln, build, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, coverage, affected-coverage, parity, terraform, oci-conformance, deploy-terraform, acceptance-peers, release-image]
     runs-on: ubuntu-latest
     steps:
       - name: Required jobs match the selected profile
@@ -1693,6 +1699,7 @@ jobs:
           PROVIDER_SELECTED: ${{ needs.impact.outputs.terraform_provider }}
           OCI: ${{ needs['oci-conformance'].result }}
           DEPLOY: ${{ needs['deploy-terraform'].result }}
+          RELEASE_IMAGE: ${{ needs['release-image'].result }}
           DEPLOY_SELECTED: ${{ needs.impact.outputs.terraform_deployment }}
           PEERS: ${{ needs['acceptance-peers'].result }}
           PEERS_SELECTED: ${{ needs.impact.outputs.peers }}
@@ -1713,7 +1720,7 @@ jobs:
               require peers-selected "$PEERS_SELECTED" true
               require affected-coverage "$AFFECTED_COVERAGE" skipped
               for result in "$UNIT_LINUX" "$UNIT_MACOS" "$UNIT_WINDOWS" "$SQLITE_WINDOWS" "$GO_ACCEPTANCE" "$LINT" "$VULN" "$BUILD" \
-                "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY"; do
+                "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY" "$RELEASE_IMAGE"; do
                 require full-job "$result" success
               done
               ;;
@@ -1744,7 +1751,7 @@ jobs:
               else
                 require acceptance-conan "$CONAN" skipped
               fi
-              for result in "$SQLITE_WINDOWS" "$VULN" "$BUILD" "$COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY"; do
+              for result in "$SQLITE_WINDOWS" "$VULN" "$BUILD" "$COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY" "$RELEASE_IMAGE"; do
                 require unselected "$result" skipped
               done
               ;;
@@ -1767,7 +1774,7 @@ jobs:
                 require terraform-deployment "$DEPLOY" skipped
               fi
               for result in "$SQLITE_WINDOWS" "$GO_ACCEPTANCE" "$VULN" "$BUILD" \
-                "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$OCI"; do
+                "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$OCI" "$RELEASE_IMAGE"; do
                 require unselected "$result" skipped
               done
               ;;
@@ -1775,7 +1782,7 @@ jobs:
           esac
           if [ "$PROFILE" = docs ]; then
             for result in "$UNIT_LINUX" "$UNIT_MACOS" "$UNIT_WINDOWS" "$SQLITE_WINDOWS" "$GO_ACCEPTANCE" "$LINT" "$VULN" "$BUILD" \
-              "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY"; do
+              "$ACCEPTANCE" "$CONAN" "$NUGET" "$JVM" "$COVERAGE" "$AFFECTED_COVERAGE" "$PARITY" "$TERRAFORM" "$OCI" "$DEPLOY" "$RELEASE_IMAGE"; do
               require unselected "$result" skipped
             done
           fi
