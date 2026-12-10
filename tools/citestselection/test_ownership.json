@@ -169,6 +169,7 @@
       "npm_fixture_test.go",
       "oidc_status_test.go",
       "peer_api_test.go",
+      "permission_schema_test.go",
       "permissions_status_test.go",
       "pfed_federations_test.go",
       "pfed_followers_test.go",
