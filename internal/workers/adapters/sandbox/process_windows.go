@@ -101,7 +101,9 @@ func runAppContainer(exe string, args []string, attr *os.ProcAttr, sid *windows.
 	startup.StdInput, startup.StdOutput, startup.StdErr = handles[0], handles[1], handles[2]
 	startup.ProcThreadAttributeList = list.List()
 	var pi windows.ProcessInformation
-	flags := uint32(windows.CREATE_UNICODE_ENVIRONMENT | windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_SUSPENDED | windows.CREATE_NO_WINDOW)
+	// CREATE_NO_WINDOW asks Windows to start an invisible console host.
+	// This pipe-only helper forbids child processes and needs no console.
+	flags := uint32(windows.CREATE_UNICODE_ENVIRONMENT | windows.EXTENDED_STARTUPINFO_PRESENT | windows.CREATE_SUSPENDED | windows.DETACHED_PROCESS)
 	if err := windows.CreateProcess(app, cmd, nil, nil, true, flags, &env[0], dir, &startup.StartupInfo, &pi); err != nil {
 		return nil, fmt.Errorf("create least-privilege AppContainer process: %w", err)
 	}
