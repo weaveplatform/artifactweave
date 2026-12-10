@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
 	"unicode"
@@ -36,7 +35,6 @@ const reasonOtherInstance = "The pairing token was issued by an instance other t
 const (
 	reasonNoFollowerID = "id is required"
 	reasonFollowerID   = "id must be at most 255 characters, without '/', control characters or surrounding spaces"
-	reasonFollowerURL  = "url must be an absolute http or https URL"
 )
 
 // maxFollowerID bounds a follower id, which travels in paths and in
@@ -45,7 +43,7 @@ const maxFollowerID = 255
 
 // ValidFollower checks a follower's id and base URL as pfed takes them: an
 // id that a path segment can carry, without surrounding space or control
-// characters, and an absolute http(s) URL. Its *Refusal names the field
+// characters, and an absolute HTTPS URL. Its *Refusal names the field
 // that is not.
 func ValidFollower(id, base string) error {
 	switch {
@@ -55,8 +53,8 @@ func ValidFollower(id, base string) error {
 		strings.ContainsFunc(id, unicode.IsControl):
 		return refuse(reasonFollowerID)
 	}
-	if u, err := url.Parse(base); err != nil || !validBaseURL(base) || u.Host == "" {
-		return refuse(reasonFollowerURL)
+	if _, err := model.PeerDestination(base); err != nil {
+		return refuse(err.Error())
 	}
 	return nil
 }

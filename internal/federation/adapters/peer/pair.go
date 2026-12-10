@@ -87,6 +87,8 @@ func (s PairServer) RedeemPairing(
 		return nil, apierror.New(http.StatusBadRequest,
 			"distribution needs distribution: a site_name of 1 to 255 bytes, a city_name of at most 255 "+
 				"and an ISO 3166-1 alpha-2 country_code or none")
+	case errors.Is(err, model.ErrPeerDestination):
+		return nil, apierror.New(http.StatusBadRequest, model.ErrPeerDestination.Error())
 	case errors.Is(err, pairing.ErrInvalidRequest):
 		return nil, apierror.New(http.StatusBadRequest,
 			"The redeem request is malformed or speaks another protocol major version")

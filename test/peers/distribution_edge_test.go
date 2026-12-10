@@ -24,13 +24,13 @@ func TestAccDistributionEdgeRestrictionsPostgres(t *testing.T) {
 func remoteBody(in *peers.Instance, key string, smart bool) string {
 	return fmt.Sprintf(`{"rclass":"remote","packageType":"generic","url":%q,"username":%q,"password":%q,`+
 		`"assumedOfflinePeriodSecs":0,"missedRetrievalCachePeriodSecs":0,"contentSynchronisation":{"enabled":%t}}`,
-		in.URL+"/artifactory/"+key, peers.AdminUser, in.AdminPassword, smart)
+		in.HTTPURL+"/artifactory/"+key, peers.AdminUser, in.AdminPassword, smart)
 }
 
 // replicationBody is a push replication into key on in.
 func replicationBody(in *peers.Instance, key string) string {
 	return fmt.Sprintf(`{"url":%q,"username":%q,"password":%q,"enabled":true,"cronExp":"0 0 2 * * ?"}`,
-		in.URL+"/artifactory/"+key, peers.AdminUser, in.AdminPassword)
+		in.HTTPURL+"/artifactory/"+key, peers.AdminUser, in.AdminPassword)
 }
 
 // testDistributionEdgeRestrictions applies JFrog Edge's restrictions

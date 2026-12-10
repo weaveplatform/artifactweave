@@ -409,6 +409,12 @@ func (s Service) redeem(
 	if r.at != "" {
 		base = PeerBaseURL(r.at)
 	}
+	if _, err := model.PeerDestination(base); err != nil {
+		return refuse(err.Error())
+	}
+	if _, err := model.PeerDestination(self); err != nil {
+		return refuse(err.Error())
+	}
 	req := Request{
 		Nonce: tok.Nonce, InstanceID: id.InstanceID, BaseURL: PeerBaseURL(self),
 		PublicKey: id.PublicKey, ProtocolVersion: Version(id.ProtocolVersion),
@@ -612,13 +618,15 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 	switch m, ok := Major(req.ProtocolVersion); {
 	case err != nil || len(nonce) != nonceBytes,
 		instance.ValidateInstanceID(req.InstanceID) != nil,
-		len(req.PublicKey) != ed25519.PublicKeySize,
-		!validBaseURL(req.BaseURL):
+		len(req.PublicKey) != ed25519.PublicKeySize:
 		return Answer{}, ErrInvalidRequest
 	case !ok || m != id.ProtocolVersion:
 		return Answer{}, fmt.Errorf("%w: protocol %s", ErrInvalidRequest, req.ProtocolVersion)
 	case req.InstanceID == id.InstanceID:
 		return Answer{}, ErrNonceRefused
+	}
+	if _, err := model.PeerDestination(req.BaseURL); err != nil {
+		return Answer{}, fmt.Errorf("%w: %w", ErrInvalidRequest, err)
 	}
 	now := s.now()
 	redeemer := req.InstanceID + " " + Fingerprint(req.PublicKey)
@@ -672,10 +680,6 @@ func (s Service) Accept(ctx context.Context, req Request, self string) (Answer, 
 		ProtocolVersion: Version(id.ProtocolVersion), UseCase: use, TokenKeys: keys,
 		Distribution: report,
 	}, nil
-}
-
-func validBaseURL(u string) bool {
-	return strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://")
 }
 
 // Pairings returns the base URLs of the peers holding use (GET

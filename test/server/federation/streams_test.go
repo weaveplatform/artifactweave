@@ -3,6 +3,7 @@ package federation_test
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/peertls"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
@@ -52,6 +54,15 @@ type streamInstance struct {
 // instances yet; the scenario moves there with #1946.
 func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecordsA model.Delivery) (a, b *streamInstance) {
 	t.Helper()
+	cert, certPEM, err := peertls.Certificate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := harness.AppOptions()
+	opts.PeerRootCAs, err = peertls.Roots(certPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
 	listeners := make([]net.Listener, 2)
 	origins := make([]string, 2)
 	for i := range listeners {
@@ -59,12 +70,12 @@ func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecords
 		if err != nil {
 			t.Fatal(err)
 		}
-		listeners[i], origins[i] = l, "http://"+l.Addr().String()
+		listeners[i], origins[i] = l, "https://"+l.Addr().String()
 	}
 	open := func(l net.Listener, dsn string) *streamInstance {
 		cfg := pushConfig(t, driver, dsn)
 		cfg.Remote.AllowedPrivateOrigins = origins
-		runtime, err := app.OpenRuntime(t.Context(), cfg, slog.New(slog.DiscardHandler), harness.AppOptions())
+		runtime, err := app.OpenRuntime(t.Context(), cfg, slog.New(slog.DiscardHandler), opts)
 		if err != nil {
 			t.Fatal("open runtime", err)
 		}
@@ -82,7 +93,8 @@ func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecords
 		}))
 		_ = server.Listener.Close()
 		server.Listener = l
-		server.Start()
+		server.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
+		server.StartTLS()
 		t.Cleanup(func() {
 			server.Close()
 			if err := runtime.Close(context.Background()); err != nil {

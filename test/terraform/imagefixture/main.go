@@ -22,6 +22,37 @@ func main() {
 }
 
 func run(args []string, out io.Writer, replace func(string, []string, []string) error) error {
+	if len(args) > 0 {
+		switch args[0] {
+		case "certificate":
+			if len(args) == 2 {
+				return fixtureCertificate(args[1])
+			}
+		case "https-forward":
+			if len(args) == 6 {
+				return httpsForward(args[1], args[2], args[3], args[4], args[5])
+			}
+		case "ports":
+			if len(args) == 4 {
+				return fixturePorts(out, args[1:])
+			}
+		case "origins":
+			if len(args) == 4 {
+				origins, err := fixtureOrigins(args[1:])
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintln(out, origins)
+				return err
+			}
+		case "evidence":
+			if len(args) == 3 {
+				return addFixtureInputs(args[1], args[2])
+			}
+		case "federation":
+			return federation(args[1:])
+		}
+	}
 	if len(args) != 3 {
 		return errors.New("usage: imagefixture launch <work> <port> | pid <work> <launcher-pid>")
 	}
@@ -120,8 +151,11 @@ func launch(work, port string, replace func(string, []string, []string) error) e
 		"docker", "run", "--rm", "--pull=never", "--name", name, "--network", "host",
 		"--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
 		"-v", data + ":" + data, "-v", path + ":" + path + ":ro",
-		image, "serve", "--config", path, "--listen", "127.0.0.1:0", "--base-url", "http://127.0.0.1:" + port,
 	}
+	if cert := os.Getenv("TERRAFORM_PEER_CERT"); cert != "" {
+		args = append(args, "--mount", "type=bind,src="+cert+",dst=/tmp/artifactweave-peer.pem,readonly", "--env", "SSL_CERT_FILE=/tmp/artifactweave-peer.pem")
+	}
+	args = append(args, image, "serve", "--config", path, "--listen", "127.0.0.1:0", "--base-url", "http://127.0.0.1:"+port)
 	var env []string
 	for _, item := range os.Environ() {
 		if !strings.HasPrefix(item, "ARTIFACTWEAVE_") && !strings.HasPrefix(item, "GOCOVERDIR=") {

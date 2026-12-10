@@ -90,6 +90,8 @@
 //
 // # Status
 //
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+//
 // Implemented P13 (QUA-01, issue 1924): the harness and the acceptance-peers
 // job; issue 1946 gave each instance one ingress address and moved PEER-02's
 // pairing scenarios here; FED-01 (issue 1930), FED-02 (issue 1931), issue

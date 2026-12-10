@@ -81,7 +81,7 @@ func qualifyHarness(t *testing.T, driver peers.Driver) {
 			// egress that is its platform default proxy.
 			remote := fmt.Sprintf(`{"key":%q,"rclass":"remote","packageType":"generic","url":%q,`+
 				`"username":%q,"password":%q,"assumedOfflinePeriodSecs":0,"missedRetrievalCachePeriodSecs":0}`,
-				"from-"+to.Name, to.URL+"/artifactory/peer-local", peers.AdminUser, to.AdminPassword)
+				"from-"+to.Name, to.HTTPURL+"/artifactory/peer-local", peers.AdminUser, to.AdminPassword)
 			expect(t, from, http.MethodPut, "/artifactory/api/repositories/from-"+to.Name, remote, http.StatusOK)
 			if body := expect(t, from, http.MethodGet, "/artifactory/from-"+to.Name+"/whoami.txt", "", http.StatusOK); body != to.Name {
 				t.Fatalf("%s fetched %q from %s, want %q", from.Name, body, to.Name, to.Name)

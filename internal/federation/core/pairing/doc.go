@@ -127,6 +127,8 @@
 //
 // # Status
 //
+// SEC-08 requires a verified HTTPS destination for peer grants and exchanges.
+//
 // Implemented P13 (PEER-02); liveness P13 (#1949); access-federation and
 // platform-federation pairing with token key sharing P14 (AFED-02, #2004);
 // pfed follower JPDs P14 (TOPO-02, #2008); a removed follower leaves every

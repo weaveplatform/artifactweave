@@ -82,7 +82,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 			}
 			write(dir, "payload.txt", "native payload "+origin.Name)
 			jf := func(in *peers.Instance, args ...string) *exec.Cmd {
-				return clienttest.JF(t.Context(), dir, home, "", nil, append(args, "--url="+in.URL+"/artifactory", "--user=admin", "--password="+in.AdminPassword))
+				return clienttest.JF(t.Context(), dir, home, "", nil, append(args, "--url="+in.HTTPURL+"/artifactory", "--user=admin", "--password="+in.AdminPassword))
 			}
 			path := fmt.Sprintf("native-generic/origin%d/payload.txt", i)
 			run(jf(origin, "rt", "upload", "payload.txt", path, "--flat=true"), true)
@@ -113,8 +113,8 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 				t.Fatal(err)
 			}
 			npmrc := func(in *peers.Instance) string {
-				host := strings.TrimPrefix(in.URL, "http://")
-				return "registry=" + in.URL + "/artifactory/api/npm/native-npm/\n//" + host + "/artifactory/api/npm/native-npm/:_auth=" + base64.StdEncoding.EncodeToString(
+				host := strings.TrimPrefix(in.HTTPURL, "http://")
+				return "registry=" + in.HTTPURL + "/artifactory/api/npm/native-npm/\n//" + host + "/artifactory/api/npm/native-npm/:_auth=" + base64.StdEncoding.EncodeToString(
 					[]byte("admin:"+in.AdminPassword),
 				) + "\n"
 			}
@@ -151,7 +151,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 				write(
 					dir,
 					fmt.Sprintf("settings%d.xml", j),
-					"<settings><servers><server><id>aw</id><username>admin</username><password>"+in.AdminPassword+"</password></server></servers><mirrors><mirror><id>aw</id><mirrorOf>central</mirrorOf><url>"+in.URL+"/artifactory/native-maven</url></mirror></mirrors></settings>",
+					"<settings><servers><server><id>aw</id><username>admin</username><password>"+in.AdminPassword+"</password></server></servers><mirrors><mirror><id>aw</id><mirrorOf>central</mirrorOf><url>"+in.HTTPURL+"/artifactory/native-maven</url></mirror></mirrors></settings>",
 				)
 			}
 			artifact := fmt.Sprintf("origin%d", i)
@@ -166,7 +166,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 					"-Dversion=1.0.0",
 					"-Dpackaging=jar",
 					"-DrepositoryId=aw",
-					"-Durl="+origin.URL+"/artifactory/native-maven",
+					"-Durl="+origin.HTTPURL+"/artifactory/native-maven",
 				),
 				true,
 			)
@@ -182,7 +182,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 						"org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
 						"-Dtransitive=false",
 						"-Dartifact=org.artifactweave.qualification:"+artifact+":1.0.0",
-						"-DremoteRepositories=aw::default::"+in.URL+"/artifactory/native-maven",
+						"-DremoteRepositories=aw::default::"+in.HTTPURL+"/artifactory/native-maven",
 					),
 					true,
 				)
@@ -202,7 +202,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 					"org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
 					"-Dtransitive=false",
 					"-Dartifact=org.artifactweave.qualification:"+artifact+":1.0.0",
-					"-DremoteRepositories=aw::default::"+origin.URL+"/artifactory/native-maven",
+					"-DremoteRepositories=aw::default::"+origin.HTTPURL+"/artifactory/native-maven",
 				),
 				false,
 			)
@@ -225,7 +225,7 @@ func qualifyDockerClients(t *testing.T, all []*peers.Instance, origin *peers.Ins
 	dir := t.TempDir()
 	var layer bytes.Buffer
 	tw := tar.NewWriter(&layer)
-	content := "peer " + origin.Name + " " + origin.URL
+	content := "peer " + origin.Name + " " + origin.HTTPURL
 	if err := tw.WriteHeader(&tar.Header{Name: "qualification.txt", Mode: 0o644, Size: int64(len(content))}); err != nil {
 		t.Fatal(err)
 	}
@@ -251,12 +251,12 @@ func qualifyDockerClients(t *testing.T, all []*peers.Instance, origin *peers.Ins
 	}
 	cleanup(image)
 	login := func(in *peers.Instance) {
-		cmd := docker("login", strings.TrimPrefix(in.URL, "http://"), "--username", "admin", "--password-stdin")
+		cmd := docker("login", strings.TrimPrefix(in.HTTPURL, "http://"), "--username", "admin", "--password-stdin")
 		cmd.Stdin = strings.NewReader(in.AdminPassword)
 		run(cmd, true)
 	}
 	ref := func(in *peers.Instance) string {
-		return strings.TrimPrefix(in.URL, "http://") + fmt.Sprintf("/native-docker/qualification:origin%d", index)
+		return strings.TrimPrefix(in.HTTPURL, "http://") + fmt.Sprintf("/native-docker/qualification:origin%d", index)
 	}
 	login(origin)
 	run(docker("tag", image, ref(origin)), true)

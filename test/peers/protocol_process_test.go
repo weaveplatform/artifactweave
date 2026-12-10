@@ -98,7 +98,7 @@ func testPeerProtocol(t *testing.T, driver peers.Driver) {
 		_, value, _ := strings.Cut(header.Get(corepeer.HeaderSignature), "=")
 		sensitive = append(sensitive, strings.Trim(value, ":"))
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Transport: all[0].HTTPClient().Transport, Timeout: 10 * time.Second}
 	for i, from := range all {
 		identity := from.Identity(t)
 		to := all[(i+1)%len(all)]

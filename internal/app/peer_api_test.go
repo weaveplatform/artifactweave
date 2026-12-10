@@ -248,7 +248,7 @@ func openPeerSite(t *testing.T, backend string) *peerSite {
 		t.Fatal(err)
 	}
 	site.rt = rt
-	site.server = httptest.NewServer(NewRouter(RouterConfig{
+	site.server = httptest.NewTLSServer(NewRouter(RouterConfig{
 		Store: rt.Store, Blobs: rt.Blobs, Auth: rt.Auth, Tokens: rt.Tokens,
 		Access: rt.modules.access.API(), Configuration: rt.modules.configuration.API(),
 		Logging: rt.Logging,
@@ -313,7 +313,7 @@ func TestAccPeerOperationsSignedBetweenInstances(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			a, b := openPeerSite(t, backend), openPeerSite(t, backend)
 			pair(t, a, b)
-			clients, err := newPeerClients(b.rt.Store, []string{a.server.URL}, time.Now)
+			clients, err := newPeerClients(b.rt.Store, []string{a.server.URL}, a.server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs, time.Now)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -415,7 +415,7 @@ func refusedLive(t *testing.T, a, b *peerSite) []string {
 	t.Helper()
 	signer := corepeer.Signer{KeyID: b.self.InstanceID, Key: b.key}
 	send := func(r *http.Request) (int, string) {
-		resp, err := http.DefaultClient.Do(r)
+		resp, err := a.server.Client().Do(r)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -522,7 +522,7 @@ func TestUnitPeerGuardWithoutStore(t *testing.T) {
 	if n, err := none.Prune(t.Context(), time.Now()); n != 0 || err != nil {
 		t.Errorf("Prune: %d, %v", n, err)
 	}
-	if _, err := newPeerClients(nil, []string{"::"}, time.Now); err == nil {
+	if _, err := newPeerClients(nil, []string{"::"}, nil, time.Now); err == nil {
 		t.Error("peer clients with a malformed private origin")
 	}
 }
