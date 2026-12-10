@@ -88,6 +88,7 @@ test/
     support/                   # shared fixtures and the harness
   fixtures/                    # generated fixtures that several suites read
   oci/                         # OCI distribution-spec conformance job wrapper
+  smoke/                       # release smoke list script, run against the container image
   platform/                    # real-cloud deployment scenarios, run by platform-scenarios.yml
   peers/                       # placeholder for multi-instance scenarios
   terraform/                   # run.sh and its helpers: apply the deploy/artifactweave scenarios
@@ -281,5 +282,6 @@ deploy/
     terraform/<scenario>/             # repositories, identity, oidc, cdn-repositories, ...
 test/
   terraform/run.sh                    # driver: applies a deploy/artifactweave scenario to a -cover server
+  smoke/run.sh                        # runs the release smoke list against the container image
   platform/                           # real-cloud scenario suite (_test.go only), run by platform-scenarios.yml
 ```

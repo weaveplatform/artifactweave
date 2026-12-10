@@ -1895,7 +1895,7 @@ Decision: [0016](../research/decisions/0016-observability-and-health.md).
    status and receiving owner; this release does not claim those capabilities.
 
 **Exit criteria**
-- A release covering the completed pre-observation phases and revised P11 scope is tagged; the full applicable Terraform fixture applies clean against a fresh instance; the manual smoke list in [testing/ci.md](../testing/ci.md) passes against the container image. Select its version at this milestone; the original `v0.1.0-rc` target predates the early releases noted above.
+- A release covering the completed pre-observation phases and revised P11 scope is tagged; the full applicable Terraform fixture applies clean against a fresh instance; the [release smoke list](../testing/ci.md#release-smoke-list) passes against the container image. Select its version at this milestone; the original `v0.1.0-rc` target predates the early releases noted above.
 
 ## P19: Live Artifactory comparison and tidy-up
 
