@@ -113,72 +113,90 @@ func (e *Engine) Dispatch(ctx context.Context, peerID, stream string) error {
 	if err != nil {
 		return err
 	}
+	return e.dispatchTo(ctx, self, p, k, stream)
+}
+
+func (e *Engine) dispatchTo(ctx context.Context, self string, p model.Peer, k Kind, stream string) error {
+	peerID := p.InstanceID
 	for range runBatches {
 		c, err := e.cursor(ctx, peerID, stream)
 		if err != nil {
 			return err
 		}
-		head, err := e.Store.Outbox().LastSeq(ctx, self, stream)
+		if !c.DivergedAt.IsZero() {
+			return e.sendNotice(ctx, self, p, c)
+		}
+		h, err := e.head(ctx, self, stream)
 		if err != nil {
 			return fmt.Errorf("stream %s head: %w", stream, err)
 		}
-		if c.AckedSeq >= head {
+		check := c.AckedSeq >= h.LastSeq
+		key := item{Peer: peerID, Stream: stream}
+		_, checked := e.checked.Load(key)
+		if check && checked {
 			return nil
 		}
-		entries, err := e.Store.Outbox().Read(ctx, self, stream, c.AckedSeq, e.batch())
-		if err != nil {
-			return fmt.Errorf("read %s after %d: %w", stream, c.AckedSeq, err)
-		}
-		if len(entries) == 0 || entries[0].Seq != c.AckedSeq+1 {
-			if err := e.flag(ctx, self, peerID, stream, c.AckedSeq); err != nil {
+		batch := Batch{Origin: self, Stream: stream, StreamID: h.StreamID, PreviousStreamID: h.PreviousStreamID, FromSeq: h.LastSeq + 1, PreviousID: h.LastID}
+		if !check {
+			entries, err := e.Store.Outbox().Read(ctx, self, stream, c.AckedSeq, e.batch())
+			if err != nil {
+				return fmt.Errorf("read %s after %d: %w", stream, c.AckedSeq, err)
+			}
+			_, held, err := e.flagged(ctx, self, peerID, stream)
+			if err != nil {
 				return err
 			}
-			return e.notify(ctx, p, k, c, self, entries)
-		}
-		// The flag is read after the entries: see take.
-		if _, held, err := e.flagged(ctx, self, peerID, stream); err != nil || held {
-			return err
-		}
-		if entries, err = selectEntries(ctx, k, stream, peerID, entries); err != nil {
-			return err
-		}
-		// Recorded before the push, outside any transaction, so that Grid
-		// monitoring sees the batch in progress while the peer applies it
-		// and failed, not queued, if the push then fails.
-		if c, err = e.sent(ctx, c, entries); err != nil {
-			return err
-		}
-		applied, err := e.Remote.Push(ctx, p, Batch{Origin: self, Stream: stream, FromSeq: c.AckedSeq + 1, Entries: entries})
-		var conflict *ConflictError
-		switch {
-		case errors.As(err, &conflict):
-			applied = conflict.Expected - 1
-			if applied > head {
-				// head was read before the push. Entries appended while it
-				// was in flight, and a snapshot of them the peer took and
-				// applied meanwhile, put the peer past that head without
-				// being past the outbox (#2122): only the head now says.
-				fresh, rerr := e.Store.Outbox().LastSeq(ctx, self, stream)
-				if rerr != nil {
-					return fmt.Errorf("stream %s head: %w", stream, rerr)
+			switch {
+			case held && !checked:
+				// A backup can retain the snapshot flag taken just before the
+				// receiver's catch-up acknowledgement. Check without sending
+				// entries across a snapshot that might still be in progress.
+				check = true
+			case len(entries) == 0 || entries[0].Seq != c.AckedSeq+1:
+				if err := e.flag(ctx, self, peerID, stream, c.AckedSeq); err != nil {
+					return err
 				}
-				head = fresh
+				if len(entries) > 0 || checked {
+					return e.notify(ctx, p, k, c, h, entries)
+				}
+				check = true
+			case held:
+				return nil
+			default:
+				batch.FromSeq, batch.PreviousID = entries[0].Seq, entries[0].PrevID
+				if batch.Entries, err = selectEntries(ctx, k, stream, peerID, entries); err != nil {
+					return err
+				}
+				if c, err = e.sent(ctx, c, entries); err != nil {
+					return err
+				}
 			}
-			if applied < 0 || applied > head {
-				// The peer claims entries this outbox never held: its state
-				// is not this stream's, and only a full sync can say which.
-				return e.fail(ctx, c, fmt.Errorf("%w: peer %s expects sequence %d of %s, past its last %d",
-					errAhead, peerID, conflict.Expected, stream, head))
-			}
-		case err != nil:
-			return e.pushFailed(ctx, k, c, err)
 		}
-		from := c.AckedSeq
-		c.AckedSeq, c.LastSent, c.LastError = min(applied, head), e.now(), ""
-		if err := e.Store.Outbox().PutCursor(ctx, c); err != nil {
+		at, pushErr := e.Remote.Push(ctx, p, batch)
+		var conflict *ConflictError
+		var diverged *DivergedError
+		switch {
+		case errors.As(pushErr, &conflict):
+			at = conflict.At
+		case errors.As(pushErr, &diverged):
+			at = diverged.At
+		case pushErr != nil:
+			return e.pushFailed(ctx, k, c, pushErr)
+		}
+		v, err := e.verify(ctx, self, peerID, stream, at)
+		if err != nil {
+			return err
+		}
+		if v == foreign || diverged != nil {
+			return e.refusePush(ctx, self, p, k, c, at)
+		}
+		if err := e.Store.Outbox().MoveCursor(ctx, peerID, stream, at.Seq, e.now()); err != nil {
 			return fmt.Errorf("store peer %s cursor on %s: %w", peerID, stream, err)
 		}
-		if err := e.unflagCaughtUp(ctx, self, peerID, stream, from, err); err != nil {
+		if check {
+			e.checked.Store(key, struct{}{})
+		}
+		if err := e.unflagCaughtUp(ctx, self, peerID, stream, c.AckedSeq, pushErr); err != nil {
 			return err
 		}
 	}
@@ -193,7 +211,7 @@ func (e *Engine) Dispatch(ctx context.Context, peerID, stream string) error {
 // up to date, and the stream is dispatched to it again. No entry is held
 // when the peer is behind only an empty stream's floor, and then there is
 // nothing to tell.
-func (e *Engine) notify(ctx context.Context, p model.Peer, k Kind, c outbox.PeerCursor, self string, entries []outbox.OutboxEntry) error {
+func (e *Engine) notify(ctx context.Context, p model.Peer, k Kind, c outbox.PeerCursor, h outbox.StreamHead, entries []outbox.OutboxEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -204,22 +222,53 @@ func (e *Engine) notify(ctx context.Context, p model.Peer, k Kind, c outbox.Peer
 	if c, err = e.sent(ctx, c, first); err != nil {
 		return err
 	}
-	applied, err := e.Remote.Push(ctx, p, Batch{Origin: self, Stream: c.Stream, FromSeq: first[0].Seq, Entries: first})
+	applied, err := e.Remote.Push(
+		ctx,
+		p,
+		Batch{Origin: h.Origin, Stream: c.Stream, StreamID: h.StreamID, PreviousStreamID: h.PreviousStreamID, PreviousID: first[0].PrevID, FromSeq: first[0].Seq, Entries: first},
+	)
 	var conflict *ConflictError
+	var diverged *DivergedError
 	switch {
-	case errors.As(err, &conflict), errors.Is(err, ErrBusy):
+	case errors.As(err, &diverged):
+		return e.refusePush(ctx, h.Origin, p, k, c, diverged.At)
+	case errors.As(err, &conflict):
+		v, verr := e.verify(ctx, h.Origin, p.InstanceID, c.Stream, conflict.At)
+		if verr != nil {
+			return verr
+		}
+		if v == foreign {
+			return e.refusePush(ctx, h.Origin, p, k, c, conflict.At)
+		}
+		// A re-added peer can already hold the oldest retained entry. Its
+		// verified position closes the flagged gap without a snapshot.
+		if conflict.At.Seq < first[0].Seq {
+			return nil
+		}
+		applied = conflict.At
+	case errors.Is(err, ErrBusy):
 		return nil
 	case err != nil:
 		return e.pushFailed(ctx, k, c, err)
 	}
-	c.AckedSeq, c.LastSent, c.LastError = applied, e.now(), ""
-	if err := e.Store.Outbox().PutCursor(ctx, c); err != nil {
+	if err := e.Store.Outbox().MoveCursor(ctx, c.PeerInstanceID, c.Stream, applied.Seq, e.now()); err != nil {
 		return fmt.Errorf("store peer %s cursor on %s: %w", c.PeerInstanceID, c.Stream, err)
 	}
-	if err := e.Store.Resyncs().Clear(ctx, self, c.PeerInstanceID, c.Stream); err != nil {
+	if err := e.Store.Resyncs().Clear(ctx, h.Origin, c.PeerInstanceID, c.Stream); err != nil {
 		return fmt.Errorf("clear %s's full-sync flag on %s: %w", c.PeerInstanceID, c.Stream, err)
 	}
 	return e.enqueue(ctx, SendKind, item{Peer: c.PeerInstanceID, Stream: c.Stream})
+}
+
+func (e *Engine) refusePush(ctx context.Context, self string, p model.Peer, k Kind, c outbox.PeerCursor, at outbox.StreamPosition) error {
+	if err := e.markSender(ctx, k, p.InstanceID, c.Stream, at); err != nil {
+		return err
+	}
+	c, err := e.cursor(ctx, p.InstanceID, c.Stream)
+	if err != nil {
+		return err
+	}
+	return e.sendNotice(ctx, self, p, c)
 }
 
 // unflagCaughtUp clears the receiver's full-sync flag that a prune set
@@ -252,7 +301,7 @@ func (e *Engine) sent(ctx context.Context, c outbox.PeerCursor, entries []outbox
 		return c, nil
 	}
 	c.Sent(entries[len(entries)-1].Seq)
-	if err := e.Store.Outbox().PutCursor(ctx, c); err != nil {
+	if err := e.Store.Outbox().RaiseCursorSent(ctx, c.PeerInstanceID, c.Stream, c.SentSeq); err != nil {
 		return c, fmt.Errorf("store peer %s cursor on %s: %w", c.PeerInstanceID, c.Stream, err)
 	}
 	return c, nil
@@ -285,15 +334,7 @@ func (e *Engine) pushFailed(ctx context.Context, k Kind, c outbox.PeerCursor, er
 // would undo that acknowledgement and report the entries it covers as
 // failed until a later push succeeds (#2122).
 func (e *Engine) fail(ctx context.Context, c outbox.PeerCursor, err error) error {
-	stored, cerr := e.cursor(ctx, c.PeerInstanceID, c.Stream)
-	if cerr != nil {
-		return errors.Join(err, cerr)
-	}
-	if stored.AckedSeq > c.AckedSeq {
-		return fmt.Errorf("push %s to %s: %w", c.Stream, c.PeerInstanceID, err)
-	}
-	c.LastError = err.Error()
-	if perr := e.Store.Outbox().PutCursor(ctx, c); perr != nil {
+	if perr := e.Store.Outbox().FailCursor(ctx, c.PeerInstanceID, c.Stream, c.AckedSeq, err.Error()); perr != nil {
 		return errors.Join(err, fmt.Errorf("store peer %s cursor: %w", c.PeerInstanceID, perr))
 	}
 	return fmt.Errorf("push %s to %s: %w", c.Stream, c.PeerInstanceID, err)

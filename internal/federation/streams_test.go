@@ -25,12 +25,15 @@ import (
 
 type noRemote struct{}
 
-func (noRemote) Push(context.Context, model.Peer, streamsync.Batch) (int64, error) { return 0, nil }
-func (noRemote) Pull(context.Context, model.Peer, string, int64, int) (streamsync.Page, error) {
+func (noRemote) Push(context.Context, model.Peer, streamsync.Batch) (outbox.StreamPosition, error) {
+	return outbox.StreamPosition{}, nil
+}
+
+func (noRemote) Pull(context.Context, model.Peer, string, outbox.StreamPosition, int) (streamsync.Page, error) {
 	return streamsync.Page{}, nil
 }
 
-func (noRemote) Snapshot(context.Context, model.Peer, string, string, int) (streamsync.SnapshotPage, error) {
+func (noRemote) Snapshot(context.Context, model.Peer, string, string, outbox.StreamPosition, int) (streamsync.SnapshotPage, error) {
 	return streamsync.SnapshotPage{}, nil
 }
 

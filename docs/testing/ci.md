@@ -510,6 +510,13 @@ starts once per run. The harness itself is excluded from the per-package
 coverage floor like the server harness; the instances' production coverage is
 gated.
 
+`TestAccFederatedRestoreSQLite` and `TestAccFederatedRestorePostgres` restore one
+federation member from a stopped backup and exercise ordered delivery, retained
+checkpoints, and operator full sync. `TestAccAccessFederationRestoreSQLite` and
+`TestAccAccessFederationRestorePostgres` exercise an access target's automatic
+snapshot request and the operator's full broadcast. Each repository subtest
+starts a fresh cluster.
+
 ## Public upstream conformance (P9)
 
 [`upstream-conformance.yml`](../../.github/workflows/upstream-conformance.yml)

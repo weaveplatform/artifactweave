@@ -20,7 +20,7 @@ func (s *Store) Snapshots() port.SnapshotStore { return snapshotStore{s} }
 type snapshotStore struct{ s *Store }
 
 const (
-	snapshotCols      = "stream, receiver, sequence, taken_at, read_at"
+	snapshotCols      = "stream, receiver, sequence, taken_at, read_at, stream_id, sequence_id, receipt"
 	snapshotEntryCols = "snapshot_id, item_key, hlc_wall, hlc_logical, origin, deleted, payload, blob_sha256, blob_size"
 )
 
@@ -39,7 +39,7 @@ func (n snapshotStore) CreateSnapshot(ctx context.Context, sn model.StreamSnapsh
 		}
 		id, err := n.s.InsertID(ctx, "create snapshot",
 			dialect.Insert("stream_snapshots", strings.Split(snapshotCols, ", ")),
-			sn.Stream, sn.Receiver, sn.Sequence, dialect.Micros(sn.Taken), dialect.Micros(sn.Read))
+			sn.Stream, sn.Receiver, sn.Sequence, dialect.Micros(sn.Taken), dialect.Micros(sn.Read), sn.StreamID, sn.SequenceID, sn.Receipt)
 		sn.ID = id
 		return err
 	})
@@ -56,7 +56,7 @@ func (n snapshotStore) Snapshot(ctx context.Context, id int64) (model.StreamSnap
 	)
 	err := n.s.Q(ctx).QueryRowContext(ctx, n.s.Dialect().Rebind(
 		"SELECT id, "+snapshotCols+" FROM stream_snapshots WHERE id = ?"), id).
-		Scan(&sn.ID, &sn.Stream, &sn.Receiver, &sn.Sequence, &taken, &read)
+		Scan(&sn.ID, &sn.Stream, &sn.Receiver, &sn.Sequence, &taken, &read, &sn.StreamID, &sn.SequenceID, &sn.Receipt)
 	if err != nil {
 		return model.StreamSnapshot{}, n.s.Wrap(fmt.Sprintf("get snapshot %d", id), err)
 	}

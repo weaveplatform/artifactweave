@@ -97,7 +97,7 @@ func TestUnitPushRereadFailuresSurface(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		down bool
-	}{{"Outbox.LastSeq", false}, {"Outbox.Cursor", true}} {
+	}{{"Outbox.Head", false}, {"Outbox.FailCursor", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, a, b := pushed(t)
 			snapshotWhilePushing(t, w, a, b, func() {

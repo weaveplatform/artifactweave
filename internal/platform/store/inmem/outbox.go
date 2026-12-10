@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
@@ -42,8 +43,8 @@ func (o outboxStore) entries() *memtx.Table[outboxKey, outbox.OutboxEntry] {
 	return memtx.TableOf[outboxKey, outbox.OutboxEntry](o.s.Store, tOutbox)
 }
 
-func (o outboxStore) seqs() *memtx.Table[peersPair, int64] {
-	return memtx.TableOf[peersPair, int64](o.s.Store, tOutboxSeqs)
+func (o outboxStore) seqs() *memtx.Table[peersPair, outbox.StreamHead] {
+	return memtx.TableOf[peersPair, outbox.StreamHead](o.s.Store, tOutboxSeqs)
 }
 
 func (o outboxStore) cursors() *memtx.Table[peersPair, outbox.PeerCursor] {
@@ -62,12 +63,18 @@ func (o outboxStore) Append(ctx context.Context, e outbox.OutboxEntry) (outbox.O
 	var out outbox.OutboxEntry
 	err := o.s.Do(ctx, func() error {
 		k := peersPair{e.Origin, e.Stream}
-		seq, _ := o.seqs().Get(k)
-		seq++
-		o.seqs().Put(k, seq)
-		e.Seq = seq
-		o.entries().Put(outboxKey{e.Origin, e.Stream, seq}, e)
-		out, _ = o.entries().Get(outboxKey{e.Origin, e.Stream, seq})
+		h, _ := o.seqs().Get(k)
+		if h.StreamID == "" {
+			h.StreamID = outbox.NewID()
+		}
+		h.Origin, h.Stream = e.Origin, e.Stream
+		h.LastSeq++
+		e.Seq, e.PrevID, e.ID = h.LastSeq, h.LastID, outbox.NewID()
+		h.LastID = e.ID
+		o.seqs().Put(k, h)
+		key := outboxKey{e.Origin, e.Stream, e.Seq}
+		o.entries().Put(key, e)
+		out, _ = o.entries().Get(key)
 		return nil
 	})
 	return out, err
@@ -87,12 +94,31 @@ func (o outboxStore) Read(
 }
 
 func (o outboxStore) LastSeq(ctx context.Context, origin, stream string) (int64, error) {
-	var seq int64
+	h, err := o.Head(ctx, origin, stream)
+	return h.LastSeq, err
+}
+
+func (o outboxStore) Head(ctx context.Context, origin, stream string) (outbox.StreamHead, error) {
+	var h outbox.StreamHead
 	err := o.s.Do(ctx, func() error {
-		seq, _ = o.seqs().Get(peersPair{origin, stream})
+		h, _ = o.seqs().Get(peersPair{origin, stream})
+		h.Origin, h.Stream = origin, stream
 		return nil
 	})
-	return seq, err
+	return h, err
+}
+
+func (o outboxStore) RenewStream(ctx context.Context, origin, stream string) (outbox.StreamHead, error) {
+	var h outbox.StreamHead
+	err := o.s.Do(ctx, func() error {
+		key := peersPair{origin, stream}
+		h, _ = o.seqs().Get(key)
+		h.Origin, h.Stream = origin, stream
+		h.PreviousStreamID, h.StreamID = h.StreamID, outbox.NewID()
+		o.seqs().Put(key, h)
+		return nil
+	})
+	return h, err
 }
 
 func (o outboxStore) Streams(ctx context.Context, origin string) ([]string, error) {
@@ -146,7 +172,7 @@ func (o outboxStore) DeleteStream(ctx context.Context, stream string) error {
 	}
 	return o.s.Do(ctx, func() error {
 		o.entries().DeleteWhere(func(k outboxKey, _ outbox.OutboxEntry) bool { return k.stream == stream })
-		o.seqs().DeleteWhere(func(k peersPair, _ int64) bool { return k.b == stream })
+		o.seqs().DeleteWhere(func(k peersPair, _ outbox.StreamHead) bool { return k.b == stream })
 		o.cursors().DeleteWhere(func(k peersPair, _ outbox.PeerCursor) bool { return k.b == stream })
 		o.applied().DeleteWhere(func(k peersPair, _ outbox.AppliedMarker) bool { return k.b == stream })
 		o.failed().DeleteWhere(func(k peersPair, _ outbox.FailedBlobFetch) bool { return k.a == stream })
@@ -154,11 +180,105 @@ func (o outboxStore) DeleteStream(ctx context.Context, stream string) error {
 	})
 }
 
-func (o outboxStore) PutCursor(ctx context.Context, c outbox.PeerCursor) error {
+func (o outboxStore) changeCursor(ctx context.Context, peer, stream string, change func(*outbox.PeerCursor)) error {
 	return o.s.Do(ctx, func() error {
-		o.cursors().Put(peersPair{c.PeerInstanceID, c.Stream}, c)
+		key := peersPair{peer, stream}
+		c, _ := o.cursors().Get(key)
+		c.PeerInstanceID, c.Stream = peer, stream
+		change(&c)
+		o.cursors().Put(key, c)
 		return nil
 	})
+}
+
+func (o outboxStore) RaiseCursorSent(ctx context.Context, peer, stream string, sent int64) error {
+	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) { c.Sent(sent) })
+}
+
+func (o outboxStore) MoveCursor(ctx context.Context, peer, stream string, acked int64, at time.Time) error {
+	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		if c.DivergedAt.IsZero() {
+			c.AckedSeq, c.LastSent, c.LastError = acked, at, ""
+		}
+	})
+}
+
+func (o outboxStore) RaiseCursor(ctx context.Context, peer, stream string, acked, sent int64, at time.Time) error {
+	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		if c.DivergedAt.IsZero() {
+			c.AckedSeq, c.LastSent, c.LastError = max(c.AckedSeq, acked), at, ""
+			c.Sent(sent)
+			c.ResetRequestedAt = time.Time{}
+		}
+	})
+}
+
+func (o outboxStore) FailCursor(ctx context.Context, peer, stream string, acked int64, message string) error {
+	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		if c.DivergedAt.IsZero() && c.AckedSeq <= acked {
+			c.LastError = message
+		}
+	})
+}
+
+func (o outboxStore) MarkCursorDiverged(ctx context.Context, peer, stream string, at time.Time, message string, position outbox.StreamPosition) (bool, error) {
+	first := false
+	err := o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		if c.DivergedAt.IsZero() {
+			c.DivergedAt, c.LastError, c.NoticePending = at, message, true
+			c.NoticeStreamID, c.NoticeSeq = position.StreamID, position.Seq
+			first = true
+		}
+	})
+	return first, err
+}
+
+func (o outboxStore) ConfirmDivergenceNotice(ctx context.Context, peer, stream string, at time.Time) error {
+	return o.changeExistingCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		if c.DivergedAt.Equal(at) {
+			c.NoticePending = false
+		}
+	})
+}
+
+func (o outboxStore) CancelCursorReset(ctx context.Context, peer, stream string, requested time.Time) error {
+	return o.changeExistingCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		if c.ResetRequestedAt.Equal(requested) {
+			c.ResetRequestedAt, c.ResetCheckpoint = time.Time{}, outbox.StreamPosition{}
+		}
+	})
+}
+
+func (o outboxStore) changeExistingCursor(ctx context.Context, peer, stream string, change func(*outbox.PeerCursor)) error {
+	return o.s.Do(ctx, func() error {
+		key := peersPair{peer, stream}
+		if c, ok := o.cursors().Get(key); ok {
+			change(&c)
+			o.cursors().Put(key, c)
+		}
+		return nil
+	})
+}
+
+func (o outboxStore) BindSnapshotReceipt(ctx context.Context, peer, stream string, at outbox.StreamPosition) error {
+	return o.changeExistingCursor(ctx, peer, stream, func(c *outbox.PeerCursor) { c.ResetCheckpoint = at })
+}
+
+func (o outboxStore) AcknowledgeSnapshot(ctx context.Context, peer, stream string, at outbox.StreamPosition, now time.Time) (bool, error) {
+	ok := false
+	err := o.changeExistingCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		if at.Receipt != "" && c.ResetCheckpoint == at && !c.ResetRequestedAt.IsZero() {
+			c.AckedSeq, c.LastSent = at.Seq, now
+			c.ResetRequestedAt, c.DivergedAt = time.Time{}, time.Time{}
+			c.LastError, c.NoticePending, c.ResetCheckpoint = "", false, outbox.StreamPosition{}
+			ok = true
+		}
+	})
+	return ok, err
+}
+
+func (o outboxStore) RequestCursorReset(ctx context.Context, peer, stream string, at time.Time) error {
+	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) { c.ResetRequestedAt, c.ResetCheckpoint = at, outbox.StreamPosition{} })
 }
 
 func (o outboxStore) Cursor(ctx context.Context, peer, stream string) (outbox.PeerCursor, error) {
@@ -191,14 +311,16 @@ func (o outboxStore) Cursors(ctx context.Context, peer string) ([]outbox.PeerCur
 
 func (o outboxStore) DeleteCursors(ctx context.Context, peer string) error {
 	return o.s.Do(ctx, func() error {
-		o.cursors().DeleteWhere(func(k peersPair, _ outbox.PeerCursor) bool { return k.a == peer })
+		o.cursors().DeleteWhere(func(k peersPair, c outbox.PeerCursor) bool { return k.a == peer && c.DivergedAt.IsZero() })
 		return nil
 	})
 }
 
 func (o outboxStore) DeleteCursor(ctx context.Context, peer, stream string) error {
 	return o.s.Do(ctx, func() error {
-		o.cursors().DeleteWhere(func(k peersPair, _ outbox.PeerCursor) bool { return k == peersPair{peer, stream} })
+		o.cursors().DeleteWhere(func(k peersPair, c outbox.PeerCursor) bool {
+			return k == (peersPair{peer, stream}) && c.DivergedAt.IsZero()
+		})
 		return nil
 	})
 }
@@ -228,7 +350,34 @@ func (o outboxStore) LockApplied(
 
 func (o outboxStore) SetApplied(ctx context.Context, m outbox.AppliedMarker) error {
 	return o.s.Do(ctx, func() error {
-		o.applied().Put(peersPair{m.Origin, m.Stream}, m)
+		k := peersPair{m.Origin, m.Stream}
+		current, _ := o.applied().Get(k)
+		m.DivergedAt, m.DivergedMessage = current.DivergedAt, current.DivergedMessage
+		o.applied().Put(k, m)
+		return nil
+	})
+}
+
+func (o outboxStore) MarkAppliedDiverged(ctx context.Context, origin, stream string, at time.Time, message string) error {
+	return o.s.Do(ctx, func() error {
+		key := peersPair{origin, stream}
+		m, _ := o.applied().Get(key)
+		if m.DivergedAt.IsZero() {
+			m.Origin, m.Stream = origin, stream
+			m.DivergedAt, m.DivergedMessage = at, message
+			o.applied().Put(key, m)
+		}
+		return nil
+	})
+}
+
+func (o outboxStore) ClearAppliedDiverged(ctx context.Context, origin, stream string) error {
+	return o.s.Do(ctx, func() error {
+		key := peersPair{origin, stream}
+		if m, ok := o.applied().Get(key); ok {
+			m.DivergedAt, m.DivergedMessage = time.Time{}, ""
+			o.applied().Put(key, m)
+		}
 		return nil
 	})
 }

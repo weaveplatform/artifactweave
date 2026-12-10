@@ -66,6 +66,11 @@ table applied_markers
 column applied_markers.origin text COLLATE "C" NOT NULL
 column applied_markers.stream text COLLATE "C" NOT NULL
 column applied_markers.last_seq bigint NOT NULL DEFAULT 0
+column applied_markers.stream_id text NOT NULL DEFAULT ''::text
+column applied_markers.last_id text NOT NULL DEFAULT ''::text
+column applied_markers.diverged_at bigint
+column applied_markers.diverged_message text NOT NULL DEFAULT ''::text
+column applied_markers.snapshot_receipt text NOT NULL DEFAULT ''::text
 constraint applied_markers.applied_markers_pkey PRIMARY KEY (origin, stream)
 index applied_markers.applied_markers_pkey CREATE UNIQUE INDEX applied_markers_pkey ON applied_markers USING btree (origin, stream)
 table archive_executions
@@ -888,6 +893,8 @@ column outbox.payload bytea
 column outbox.blob_sha256 text NOT NULL DEFAULT ''::text
 column outbox.blob_size bigint NOT NULL DEFAULT 0
 column outbox.created_at bigint
+column outbox.id text NOT NULL DEFAULT ''::text
+column outbox.prev_id text NOT NULL DEFAULT ''::text
 constraint outbox.outbox_pkey PRIMARY KEY (origin, stream, seq)
 index outbox.outbox_pkey CREATE UNIQUE INDEX outbox_pkey ON outbox USING btree (origin, stream, seq)
 table outbox_consumers
@@ -904,6 +911,9 @@ column outbox_sequences.origin text COLLATE "C" NOT NULL
 column outbox_sequences.stream text COLLATE "C" NOT NULL
 column outbox_sequences.last_seq bigint NOT NULL DEFAULT 0
 column outbox_sequences.pruned_through bigint NOT NULL DEFAULT 0
+column outbox_sequences.stream_id text NOT NULL DEFAULT ''::text
+column outbox_sequences.previous_stream_id text NOT NULL DEFAULT ''::text
+column outbox_sequences.last_id text NOT NULL DEFAULT ''::text
 constraint outbox_sequences.outbox_sequences_pkey PRIMARY KEY (origin, stream)
 index outbox_sequences.outbox_sequences_pkey CREATE UNIQUE INDEX outbox_sequences_pkey ON outbox_sequences USING btree (origin, stream)
 table package_version_files
@@ -960,6 +970,15 @@ column peer_cursors.acked_seq bigint NOT NULL DEFAULT 0
 column peer_cursors.last_sent_at bigint
 column peer_cursors.last_error text NOT NULL DEFAULT ''::text
 column peer_cursors.sent_seq bigint NOT NULL DEFAULT 0
+column peer_cursors.diverged_at bigint
+column peer_cursors.reset_requested_at bigint
+column peer_cursors.notice_pending bigint NOT NULL DEFAULT 0
+column peer_cursors.reset_receipt text NOT NULL DEFAULT ''::text
+column peer_cursors.reset_stream_id text NOT NULL DEFAULT ''::text
+column peer_cursors.reset_seq bigint NOT NULL DEFAULT 0
+column peer_cursors.reset_id text NOT NULL DEFAULT ''::text
+column peer_cursors.notice_stream_id text NOT NULL DEFAULT ''::text
+column peer_cursors.notice_seq bigint NOT NULL DEFAULT 0
 constraint peer_cursors.peer_cursors_pkey PRIMARY KEY (peer, stream)
 index peer_cursors.peer_cursors_pkey CREATE UNIQUE INDEX peer_cursors_pkey ON peer_cursors USING btree (peer, stream)
 table peer_request_nonces
@@ -1417,6 +1436,9 @@ column stream_snapshots.receiver text NOT NULL
 column stream_snapshots.sequence bigint NOT NULL DEFAULT 0
 column stream_snapshots.taken_at bigint
 column stream_snapshots.read_at bigint
+column stream_snapshots.stream_id text NOT NULL DEFAULT ''::text
+column stream_snapshots.sequence_id text NOT NULL DEFAULT ''::text
+column stream_snapshots.receipt text NOT NULL DEFAULT ''::text
 constraint stream_snapshots.stream_snapshots_pkey PRIMARY KEY (id)
 index stream_snapshots.stream_snapshots_pkey CREATE UNIQUE INDEX stream_snapshots_pkey ON stream_snapshots USING btree (id)
 index stream_snapshots.stream_snapshots_receiver CREATE INDEX stream_snapshots_receiver ON stream_snapshots USING btree (receiver, stream)

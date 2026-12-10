@@ -150,7 +150,7 @@ func TestUnitSnapshotPagesStayAtTheirSequence(t *testing.T) {
 		a.put(fmt.Sprint("k", i), "v1")
 	}
 	caller := a.record(b.id)
-	first := must(a.engine.Snapshot(t.Context(), caller, stream, "", 2))
+	first := must(a.engine.Snapshot(t.Context(), caller, stream, "", outbox.StreamPosition{}, 2))
 	if first.Sequence != 5 || first.Origin != a.id || first.Stream != stream || len(first.Entries) != 2 || first.NextCursor == "" {
 		t.Fatalf("first page %+v", first)
 	}
@@ -163,7 +163,7 @@ func TestUnitSnapshotPagesStayAtTheirSequence(t *testing.T) {
 		keys = append(keys, en.Key)
 	}
 	for cursor := first.NextCursor; cursor != ""; {
-		page := must(a.engine.Snapshot(t.Context(), caller, stream, cursor, 2))
+		page := must(a.engine.Snapshot(t.Context(), caller, stream, cursor, outbox.StreamPosition{}, 2))
 		if page.Sequence != 5 {
 			t.Fatalf("page at %d, want the snapshot's 5", page.Sequence)
 		}
@@ -411,7 +411,7 @@ func TestUnitSnapshotRefusals(t *testing.T) {
 	without := fromB
 	without.UseCases = []model.UseCase{model.UseDistribution}
 	stranger := model.Peer{InstanceID: "jfrt@stranger", UseCases: fed}
-	page := must(a.engine.Snapshot(t.Context(), fromB, stream, "", 1))
+	page := must(a.engine.Snapshot(t.Context(), fromB, stream, "", outbox.StreamPosition{}, 1))
 	for _, tc := range []struct {
 		name   string
 		caller model.Peer
@@ -429,7 +429,7 @@ func TestUnitSnapshotRefusals(t *testing.T) {
 		{"not json", fromB, stream, "bm90", 10, kernel.ErrInvalid},
 		{"another caller's", fromC, stream, page.NextCursor, 10, kernel.ErrInvalid},
 	} {
-		if _, err := a.engine.Snapshot(t.Context(), tc.caller, tc.stream, tc.cursor, tc.limit); !errors.Is(err, tc.want) {
+		if _, err := a.engine.Snapshot(t.Context(), tc.caller, tc.stream, tc.cursor, outbox.StreamPosition{}, tc.limit); !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v, want %v", tc.name, err, tc.want)
 		}
 	}
@@ -439,13 +439,13 @@ func TestUnitSnapshotRefusals(t *testing.T) {
 	if err := a.engine.Prune(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.engine.Snapshot(t.Context(), fromB, stream, page.NextCursor, 10); !errors.Is(err, streamsync.ErrGone) {
+	if _, err := a.engine.Snapshot(t.Context(), fromB, stream, page.NextCursor, outbox.StreamPosition{}, 10); !errors.Is(err, streamsync.ErrGone) {
 		t.Fatalf("pruned snapshot: %v, want gone", err)
 	}
 	// A new snapshot replaces the caller's earlier one.
-	again := must(a.engine.Snapshot(t.Context(), fromB, stream, "", 1))
-	must(a.engine.Snapshot(t.Context(), fromB, stream, "", 1))
-	if _, err := a.engine.Snapshot(t.Context(), fromB, stream, again.NextCursor, 10); !errors.Is(err, streamsync.ErrGone) {
+	again := must(a.engine.Snapshot(t.Context(), fromB, stream, "", outbox.StreamPosition{}, 1))
+	must(a.engine.Snapshot(t.Context(), fromB, stream, "", outbox.StreamPosition{}, 1))
+	if _, err := a.engine.Snapshot(t.Context(), fromB, stream, again.NextCursor, outbox.StreamPosition{}, 10); !errors.Is(err, streamsync.ErrGone) {
 		t.Fatalf("replaced snapshot: %v, want gone", err)
 	}
 
@@ -455,7 +455,7 @@ func TestUnitSnapshotRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.kind.Subscribe("plain:s", b.id)
-	if _, err := a.engine.Snapshot(t.Context(), fromB, "plain:s", "", 10); !errors.Is(err, streamsync.ErrNoSnapshot) {
+	if _, err := a.engine.Snapshot(t.Context(), fromB, "plain:s", "", outbox.StreamPosition{}, 10); !errors.Is(err, streamsync.ErrNoSnapshot) {
 		t.Fatalf("plain snapshot: %v", err)
 	}
 	if err := b.engine.Kinds.Register(plain{b.kind}); err != nil {

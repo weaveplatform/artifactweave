@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func TestUnitMonitoringUsesCursorHealthAndFullSyncPrecedence(t *testing.T) {
 		}
 	}
 	check(model.SyncOutOfSync, "DELAYED", 120000)
-	if err := f.s.Outbox().PutCursor(ctx, outbox.PeerCursor{PeerInstanceID: "b", Stream: "repo:fed", AckedSeq: 1}); err != nil {
+	if err := f.s.Outbox().MoveCursor(ctx, "b", "repo:fed", 1, t0); err != nil {
 		t.Fatal(err)
 	}
 	check(model.SyncSyncing, "HEALTHY", 0)
@@ -100,7 +101,7 @@ func TestUnitMonitoringCountsPendingEventsAndArtifactsAcrossPages(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	if err := f.s.Outbox().PutCursor(ctx, outbox.PeerCursor{PeerInstanceID: "b", Stream: "repo:fed", LastError: "network private detail"}); err != nil {
+	if err := f.s.Outbox().FailCursor(ctx, "b", "repo:fed", 0, "network private detail"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := m.Read(ctx, "fed", true)
@@ -115,7 +116,7 @@ func TestUnitMonitoringCountsPendingEventsAndArtifactsAcrossPages(t *testing.T) 
 	if got.FullyReplicated != 104 || got.MetadataOnly != 2 || got.InProgressTasks != 1 || got.FailedTasks != 0 {
 		t.Fatalf("artifact counts %+v", got)
 	}
-	if err := f.s.Outbox().PutCursor(ctx, outbox.PeerCursor{PeerInstanceID: "b", Stream: "repo:fed", AckedSeq: 108}); err != nil {
+	if err := f.s.Outbox().MoveCursor(ctx, "b", "repo:fed", 108, t0); err != nil {
 		t.Fatal(err)
 	}
 	got, err = m.Read(ctx, "fed", true)
@@ -161,4 +162,62 @@ func TestUnitMonitoringBasePrerequisiteKeepsLegacyList(t *testing.T) {
 	if rows, err := m.List(t.Context()); err != nil || len(rows) != 1 {
 		t.Fatalf("legacy listing changed: %+v %v", rows, err)
 	}
+}
+
+func TestUnitMonitorReportsDivergedMember(t *testing.T) {
+	f, m, _ := monitorFixture(t)
+	ctx := t.Context()
+	const peer, stream = "b", "repo:fed"
+	ob := f.s.Outbox()
+	check := func(want string) {
+		t.Helper()
+		response, err := m.Read(ctx, "fed", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range response.Members {
+			if row.Member.PeerInstanceID == peer {
+				if row.Status != want || row.Diverged != (want == "ERROR") {
+					t.Fatalf("member status %q, diverged %t, want %q", row.Status, row.Diverged, want)
+				}
+				return
+			}
+		}
+		if want != "" {
+			t.Fatalf("member is missing from %+v", response)
+		}
+	}
+	check("HEALTHY")
+	if err := ob.MarkAppliedDiverged(ctx, peer, stream, t0, "receiver message"); err != nil {
+		t.Fatal(err)
+	}
+	check("ERROR")
+	if err := ob.ClearAppliedDiverged(ctx, peer, stream); err != nil {
+		t.Fatal(err)
+	}
+	check("HEALTHY")
+	at := outbox.StreamPosition{StreamID: "source", ID: "entry", Seq: 1, Receipt: "only-for-b"}
+	if _, err := ob.MarkCursorDiverged(ctx, peer, stream, t0, "sender message", at); err != nil {
+		t.Fatal(err)
+	}
+	check("ERROR")
+	if err := ob.RequestCursorReset(ctx, peer, stream, t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := ob.BindSnapshotReceipt(ctx, peer, stream, at); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := ob.AcknowledgeSnapshot(ctx, peer, stream, at, t0); !ok || err != nil {
+		t.Fatalf("snapshot receipt: %v, %v", ok, err)
+	}
+	check("HEALTHY")
+	if _, err := ob.MarkCursorDiverged(ctx, peer, stream, t0, "sender message", at); err != nil {
+		t.Fatal(err)
+	}
+	members := must(f.s.Federation().Members(ctx, "fed"))
+	members = slices.DeleteFunc(members, func(m model.FederationMember) bool { return m.PeerInstanceID == peer })
+	if err := f.s.Federation().SetMembers(ctx, "fed", members); err != nil {
+		t.Fatal(err)
+	}
+	check("")
 }

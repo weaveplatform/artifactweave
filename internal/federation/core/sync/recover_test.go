@@ -12,6 +12,7 @@ import (
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/sync/streamtest"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	retentionapi "github.com/weaveplatform/artifactweave/internal/retention/api"
 )
 
@@ -211,7 +212,7 @@ func TestUnitPruneEvery(t *testing.T) {
 // back-off, as any run's is. Once the failure clears, recovery delivers.
 func TestUnitRecoverAndForgetFailuresSurface(t *testing.T) {
 	for _, name := range []string{
-		"Instance.ID", "Peers.Get", "Kind.Subscribers", "Outbox.Cursor", "Outbox.PutCursor",
+		"Instance.ID", "Peers.Get", "Kind.Subscribers", "Outbox.Cursor", "Outbox.RaiseCursor",
 		"Resyncs.Clear", "Outbox.DeleteCursor",
 	} {
 		for skip := range 3 {
@@ -230,7 +231,7 @@ func TestUnitRecoverAndForgetFailuresSurface(t *testing.T) {
 					b.engine.Forget(t.Context(), a.id, stream),
 					a.engine.Forget(t.Context(), b.id, stream),
 				}
-				own := skip == 0 && name != "Outbox.PutCursor"
+				own := skip == 0 && name != "Outbox.RaiseCursor"
 				if own && w.inject.hit() > 0 && !slices.ContainsFunc(errs, func(err error) bool { return errors.Is(err, errBoom) }) {
 					t.Fatalf("%s failed %d calls and nothing reported it: %v", name, w.inject.hit(), errs)
 				}
@@ -278,7 +279,7 @@ func TestUnitRequestedFullSyncKeepsTheFlagARacingPushStartedBefore(t *testing.T)
 			t.Error(err)
 			return
 		}
-		if _, err := (remote{w: w, from: b}).Snapshot(t.Context(), p, stream, "", streamsync.MaxBatch); err != nil {
+		if _, err := (remote{w: w, from: b}).Snapshot(t.Context(), p, stream, "", outbox.StreamPosition{}, streamsync.MaxBatch); err != nil {
 			t.Error(err)
 		}
 	}

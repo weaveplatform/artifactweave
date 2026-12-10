@@ -81,7 +81,16 @@ func testSnapshots(t *testing.T, s port.Store) {
 	storekit.WantErr(t, ss.ReadSnapshot(ctx, 1, storekit.At(1)), kernel.ErrNotFound)
 
 	a, b := peerID(1), peerID(2)
-	first := model.StreamSnapshot{Stream: "test:s", Receiver: a, Sequence: 5, Taken: storekit.At(1), Read: storekit.At(1)}
+	first := model.StreamSnapshot{
+		StreamID:   "original-stream",
+		SequenceID: "entry-five",
+		Receipt:    "peer-snapshot-receipt",
+		Stream:     "test:s",
+		Receiver:   a,
+		Sequence:   5,
+		Taken:      storekit.At(1),
+		Read:       storekit.At(1),
+	}
 	got := storekit.Get[model.StreamSnapshot](t)(ss.CreateSnapshot(ctx, first))
 	if got.ID <= 0 {
 		t.Fatalf("CreateSnapshot id = %d", got.ID)

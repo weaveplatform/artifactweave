@@ -219,7 +219,7 @@ As implemented (PEER-03, `internal/federation/core/peer` and
   connection failure, a timeout or 429, 502, 503 or 504, signing each attempt afresh.
 
 **Wire contract.** `api/src/peer/` specifies the peer API in its own OpenAPI document,
-version 1.2, served under `/artifactweave/peer/v1` and generated like the JFrog-facing
+version 1.3, served under `/artifactweave/peer/v1` and generated like the JFrog-facing
 services into `internal/platform/gen/peer` and `pkg/client/peer`. It has no JFrog
 counterpart, so its `info` carries `x-artifactweave-extension` and the parity oracle
 leaves it out. Its operations:
@@ -230,9 +230,9 @@ leaves it out. Its operations:
 | `DELETE /pair?use_case=` | Cancel a trust (step 5); 204 whether or not the caller held the use case. |
 | `PUT /token-keys` | 1.1: replace the token keys the receiver holds from an `access-federation` caller with `{token_keys}`, at most 64; 204, 403 when the caller does not hold `access-federation`. Natural on the signature, since a repeat sets the same keys. |
 | `PUT /trusted-keys` | 1.2: add a `distribution` caller's public bundle signing keys `{keys[{alias, public_key}]}`, 1 to 64 with distinct aliases, to the receiver's trusted keys ([0023](0023-release-bundles-and-distribution.md), KEY-04), all or none in one transaction; 204, 403 when the caller does not hold `distribution`, 409 naming the alias when another key is trusted under it. A key already trusted under its alias with the same fingerprint is kept, so the operation is natural on the body. |
-| `POST /streams/{stream}/events` | Push `{origin, from_seq, events[]}`; 200 `{origin, stream, applied_seq}`, or 409 with `expected_seq`. |
-| `GET /streams/{stream}/events?after=&limit=` | Pull mode, paged by `after` (cursor class, next `next_after`). `after` also acknowledges, so the sender keeps a cursor for a peer that pulls; 410 once the range is pruned. |
-| `GET /streams/{stream}/snapshot?cursor=&limit=` | Full sync, paged by an opaque cursor, every page stating the snapshot's `sequence`; 410 when the snapshot is gone. |
+| `POST /streams/{stream}/events` | A signed batch identifies its stream and previous entry, and each event has an `id`. An empty batch checks the position. A 200 returns `applied_seq`, `stream_id` and `applied_id`. Both 409 codes, `CONFLICT` and `DIVERGED`, report `expected_seq`, `stream_id` and `applied_id`. An empty `divergence_notice` requests confirmation that the peer recorded divergence. |
+| `GET /streams/{stream}/events` | The signed query reports `after`, `stream_id`, `after_id` and an optional adoption `receipt`. The page identifies its stream, predecessor stream and preceding entry. A foreign position answers 409 `DIVERGED`. A pruned range or an operator-authorized reset answers 410. |
+| `GET /streams/{stream}/snapshot` | The first request reports the receiver’s `after`, `stream_id` and `after_id`. Later requests use the opaque page cursor. Every page names the same `stream_id`, `sequence` and `sequence_id`, with a one-time `receipt` for an authorized reset. A refused snapshot answers 409 `DIVERGED` and an expired snapshot answers 410. |
 | `POST /streams/{stream}/resync` | Ask the receiver to start a full sync of the stream from the caller, `{forced}`; 204 once started, or when one is already running, which `forced` makes forced. The caller's operator ran `fullSync` or `forceFullSync` ([0022](0022-federated-repositories.md)). |
 | `GET /blobs/{sha256}` | Pull one blob. |
 | `PUT /repositories/{repoKey}` | configSync ([0022](0022-federated-repositories.md)): the member creates or updates its copy. |
@@ -261,7 +261,7 @@ Every request declares `Artifactweave-Peer-Protocol`, `Date`, `Signature` and
 response object declares those headers. User authentication skips the prefix: a peer
 carries no user credential, and the signature is its authentication. Errors use
 `/grid`'s flat envelope (`apierror.ProfileGrid`), `{code, message, details}` with
-`expected_seq` on a sequence conflict, because a peer branches on a symbolic code and
+`expected_seq`, `stream_id` and `applied_id` on a stream conflict, because a peer branches on a symbolic code and
 `/pfed`'s integer code only repeated the status (`/pfed` has carried a symbolic code
 since [#2270](https://github.com/weaveplatform/artifactweave/issues/2270)). Event, snapshot entry and error
 schemas are versioned with the protocol and only gain fields in a minor version.
@@ -291,16 +291,12 @@ outbox, per stream: one stream per federated repository (`repo:<key>`), one for 
 Federation (`access`), one per distribution target job. An outbox entry carries the
 origin `instance_id`, a stream-local sequence number assigned at commit time in the same
 transaction as the change, a hybrid logical clock timestamp, the event type, a JSON
-payload and, for content events, the blob sha256 and size.
+payload and, for content events, the blob sha256 and size. The stream and each entry
+have independent random 128-bit identifiers. Each entry links to the id of its
+predecessor. A withheld entry preserves both ids.
 
-- The sender pushes batches to each peer subscribed to the stream:
-  `POST /artifactweave/peer/v1/streams/{stream}/events` with `{origin, from_seq, events[]}`.
-- The receiver applies events strictly in sequence. It records the highest applied
-  sequence per `(origin, stream)` in the same transaction as the applied change, so a
-  retried batch is idempotent. A batch that does not start at the next expected sequence
-  is refused with 409 and the expected sequence, and the sender resumes from there.
-- The receiver answers with the highest sequence it has durably applied; the sender
-  stores it as the peer's acknowledged cursor.
+- A batch names the stream id, its previous stream id after renewal, and the id preceding its first event. On each apply the receiver locks its marker and checks the next sequence, preceding id and stream id. A fresh receiver adopts the incoming id. A receiver on its predecessor adopts the new id when the entries still follow. A retry changes nothing.
+- A receiver reports its durable position as the stream id, sequence and last entry id. The sender judges a reported conflict before moving its cursor. A diverged marker still allows a following entry from the consistent history.
 - Content is pulled, not pushed: when an event references a blob the receiver does not
   hold, it fetches `GET /artifactweave/peer/v1/blobs/{sha256}` (signed) before applying
   the event. A failed fetch does not stop the stream: the item is recorded as a failed
@@ -330,17 +326,44 @@ the applied position with a lock (`OutboxStore.LockApplied`, `FOR UPDATE` on Pos
 so concurrent or retried batches apply an entry once; a blob is fetched before that
 transaction, never inside it. A peer record's `delivery` is `push` (the default), `pull`
 (this instance pulls the peer's stream because the peer cannot reach it, and still pushes
-its own) or `pulled` (the peer pulls; nothing is pushed to it). A pull's `after`
-acknowledges, and never moves the cursor back. A 409 whose expected sequence lies past
-the head the push was built from is checked against the outbox's head again before the
-peer is reported ahead of it: a snapshot the peer took while the push was in flight can
-cover entries appended meanwhile, and the sender resumes from there (#2122). A push that
+its own) or `pulled` (the peer pulls; nothing is pushed to it). A pull's `after` acknowledges after the position is judged, and
+ordinarily only raises the cursor. The sender checks a 409 against the current
+head, which includes appends made while a snapshot or push was in flight (#2122). A push that
 fails after the peer acknowledged past its start, through a full sync's catch-up pull,
 leaves that acknowledgement and records no failure on it. Retention is
 `federation.outbox_retention`; a peer whose position falls below what was pruned is
 recorded in `stream_resyncs` and its pull answers 410, for PEER-05 to resync. Pruning
 walks every federated repository's stream from its memberships, so a repository whose
 member's peer was unpaired is still pruned (#2148).
+
+On a push conflict, a pull and the first snapshot request, the sender reads the
+current head and judges the peer's reported position in this order.
+
+| Reported position | Result |
+| --- | --- |
+| No stream id and sequence zero | Fresh receiver |
+| Stream id outside the current and previous ids, or sequence past the head | Foreign |
+| Entry still present, including the head | On this stream only if the entry ids match |
+| Exact pruned checkpoint held for this peer's issued snapshot receipt | On this stream. Adoption requires the authorized, one-time receipt. |
+| Other pruned entry with an acknowledged cursor | On this stream only through the last acknowledged sequence |
+| Pruned entry without an acknowledgement | Accepted, with the next entry still subject to the receiver's check |
+
+A restarted sender checks each idle push peer once by sending an empty batch.
+The sweep retries an unanswered check. Divergence persists on the sender's cursor
+and the receiver's applied marker. The sender stops sending events, persists an
+authenticated notice containing no events and retries until the peer confirms it
+recorded divergence. Confirmation leaves the cursor at its previous position.
+A pulling receiver continues to poll. Each side logs its first detection at WARN
+under `artifactweave.federation`. Grid shows the sender's message, the repository
+member row records `ERROR` internally, and a failed full-sync run records the receiver's message. Repository status projects durable divergence as `OUT_OF_SYNC` in v1 and `ERROR_OUT_OF_SYNC` in v2. Authorized recovery restores the existing healthy projection for that member's mode.
+
+```text
+stream %s has diverged from peer %s: the peer holds entry %d (%s) of stream id %s, which this instance never sent; run a full sync of the stream
+stream %s from peer %s has diverged: this instance applied entry %d (%s) of stream id %s, which the peer does not hold; run a full sync of the stream
+```
+
+Distribution has no reconciler. Either message ends with
+`; this stream cannot be resynchronised` for a distribution stream.
 
 **Full sync.** A receiver that is behind the window, or that an operator asks to resync,
 requests a snapshot of the stream: `GET /artifactweave/peer/v1/streams/{stream}/snapshot`
@@ -364,6 +387,8 @@ A receiver finds it is behind in two ways. A pull answered 410 starts its full s
 pushing sender cannot send a batch with a gap, so it pushes the first entry it still
 holds; the receiver refuses it with 409 and asks, with a pull of one entry from its own
 position, whether the entries in between are pruned, starting the full sync on a 410.
+A re-added peer may already hold that first retained entry or a later one. Its
+verified checkpoint then closes the gap and normal dispatch continues.
 While it runs, the receiver's own `stream_resyncs` record names the run, the origin's
 pushes on the stream answer 503 with `Retry-After`, and its pulls stop: the origin's
 entries apply only through the run.
@@ -391,6 +416,39 @@ is registered again with `force_override` (#2120). A request and the run's own
 transactions lock the stream's applied position before they read the run, so neither
 overwrites the other's change of it.
 
+The first snapshot request identifies the receiver's position. A foreign position
+requires a fresh operator request for this peer. The sender records divergence
+and refuses an unauthorized snapshot before serving any items. With authorization
+it renews the stream id, unless the reported id already names its predecessor.
+All pages carry the same checkpoint. Adoption sets the receiver's marker to that
+checkpoint even when its sequence moves backwards. The receiver returns the
+one-time receipt on its catch-up pull. In one transaction the sender verifies the
+peer, receipt and checkpoint, records the acknowledgement and consumes the reset,
+receipt and pending notice. A matching position alone leaves the divergence set.
+An authorized pull-only member receives 410 and starts its own snapshot. A
+healthy peer can follow the renewed stream on its next matching entry.
+
+| Operator action | Result | Data lost |
+| --- | --- | --- |
+| All peers are full repository members. Run `fullSync` on a healthy member. | Other members, including the restored member, gain the files they lack. This source keeps its stream id. | None. |
+| Run `fullSync` on the restored full member. | Its stream takes a new id. Peers adopt its position and keep their own files. Running both normal full syncs, in either order, restores files in both directions. Running only this one leaves the restored member without the peer-only files. | None. |
+| Run `forceFullSync` on the restored full member. | Each peer takes the source's snapshot, including removals. | Every post-backup file the restored source has yet to recover. |
+| Scope any of those actions to a `mirror`. | Only that member runs the sync. Other diverged peers still require a reset. | As for the selected action. |
+| Run `fullSync` or `forceFullSync` on the restored sender of receiver-mode members. | A receiver cannot initiate sync. Both requests take the authoritative sender's snapshot. | Every later file unless first downloaded from a receiver and deployed again to the sender. |
+| Run `full_broadcast` on the restored Access source for each target. | Target reconciliation is authoritative for the selected entities. | Later source users, groups, permissions and tokens unless recreated first. A replacement token has a different value. |
+| A distribution is in progress. | This target's distribution stays refused. Other new distributions can proceed. | Nothing is deleted. |
+| Remove and re-add a diverged member. | Its saved divergence still requires an operator reset. | None. |
+| Request a reset before the sender restarts or before the backup. | Automatic replay of that request receives `DIVERGED`. Repeat the operator request after restart. | None. |
+| Take no action. | Each side retains its history and reports the error. The restored sender's new entries stay undelivered. | Nothing is deleted. |
+
+Five limits apply to detection and reset.
+
+1. After `federation.outbox_retention` expires the sender can no longer compare a pruned entry's id. A lost acknowledgement followed by a long absence can make a healthy peer appear foreign. One operator full sync repairs it. Without a recorded acknowledgement the sender accepts the position. A backup predating pairing, or a peer removed and added again before detection, can therefore escape this check. Full repository members keep their files. Re-adding an authoritative receiver or Access target can trigger an automatic forced snapshot that discards post-backup files or entities absent from the sender.
+2. Two copies of one instance become distinguishable only once a peer has seen conflicting entries. A clone that sends nothing stays undetected. Independent clone identity belongs to [P37 #2395](https://github.com/weaveplatform/artifactweave/issues/2395).
+3. Only the preceding stream id is retained. A healthy peer absent through two resets needs one operator full sync.
+4. Reset authority compares the request time to the start of the single server process. Several processes sharing one database need the deployment-wide coordination owned by P35.
+5. A restored host whose clock runs behind a request saved in its backup can honor that old request. Keep host clocks synchronized.
+
 **Conflict rule.** Where a stream accepts writes on more than one instance (federated
 repositories), each event carries its hybrid logical clock timestamp and origin. For the
 same item, the event with the later timestamp wins and the higher `instance_id` breaks a
@@ -398,7 +456,7 @@ tie. Deletes are tombstones that win over older writes and are kept for the rete
 window so a late event cannot resurrect a deleted item.
 
 **Versioning.** The protocol version is exchanged at pairing and sent on every request as
-`Artifactweave-Peer-Protocol: <major>.<minor>`. Minor versions are additive and both sides
+`Artifactweave-Peer-Protocol: <major>.<minor>`. Version 1.3 requires stream and entry identity before any released version speaks the protocol. Requests missing required fields receive 400. Otherwise minor versions are additive and both sides
 ignore unknown fields and event types they do not subscribe to. A major mismatch is
 refused with 400 and recorded on the peer record, which surfaces as an unavailable member
 or an offline JPD in the status APIs. The 400 is answered whether or not the request
@@ -450,6 +508,8 @@ Alternatives considered:
   instance cannot redeem an artifactweave pairing token, and the reverse; P37 owns that.
 
 ## Verification
+
+The restore regressions in `core/sync` cover rewound and healthy peers, stream identity checks, durable notice delivery, receipt acknowledgement, reset authority and snapshot adoption. The `core/federated` and `core/accessfed` tests cover member status and explicit broadcast authority. The real-instance suites are `TestAccFederatedRestore{SQLite,Postgres}` and `TestAccAccessFederationRestore{SQLite,Postgres}`.
 
 - Unit tests for token issue, single use, expiry and signature checks, and for request
   signing with replay and skew rejection: RFC 9421's Ed25519 test vector, a replay race,

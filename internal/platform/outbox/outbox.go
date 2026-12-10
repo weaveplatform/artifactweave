@@ -1,6 +1,8 @@
 package outbox
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -101,6 +103,7 @@ func ParseHLC(s string) (HLC, error) {
 // Seq is gap-free per stream, which lets a receiver detect a missing batch.
 // BlobSHA256 is set for content events; receivers pull the blob.
 type OutboxEntry struct {
+	ID, PrevID string
 	Origin     string
 	Stream     string
 	Seq        int64
@@ -123,7 +126,7 @@ const EventWithheld = "stream.withheld"
 // Withheld is en as a peer that does not receive it is sent it.
 func Withheld(en OutboxEntry) OutboxEntry {
 	return OutboxEntry{
-		Stream: en.Stream, Origin: en.Origin, Seq: en.Seq, Time: en.Time, Created: en.Created,
+		ID: en.ID, PrevID: en.PrevID, Stream: en.Stream, Origin: en.Origin, Seq: en.Seq, Time: en.Time, Created: en.Created,
 		EventType: EventWithheld,
 	}
 }
@@ -138,16 +141,46 @@ func ValidStream(stream string) error {
 	return nil
 }
 
+// NewID identifies an entry or stream independently of the event contents.
+// A subsequent write after a restore must have a different identity even
+// when it repeats the exact same event.
+func NewID() string {
+	var id [16]byte
+	rand.Read(id[:])
+	return hex.EncodeToString(id[:])
+}
+
+// StreamHead survives pruning, retaining the identity of the last entry.
+// A healthy peer can follow one stream renewal without taking a snapshot.
+type StreamHead struct {
+	Origin, Stream                     string
+	LastSeq                            int64
+	StreamID, PreviousStreamID, LastID string
+}
+
+// StreamPosition identifies one point on a stream.
+type StreamPosition struct {
+	Receipt  string
+	StreamID string
+	Seq      int64
+	ID       string
+}
+
 // PeerCursor is the highest sequence a peer has acknowledged on a stream,
 // and the highest sent to it. SentSeq can trail AckedSeq: a snapshot moves
 // AckedSeq past entries never sent one by one.
 type PeerCursor struct {
-	PeerInstanceID string
-	Stream         string
-	AckedSeq       int64
-	SentSeq        int64
-	LastSent       time.Time
-	LastError      string
+	NoticePending                bool
+	NoticeStreamID               string
+	NoticeSeq                    int64
+	ResetCheckpoint              StreamPosition
+	DivergedAt, ResetRequestedAt time.Time
+	PeerInstanceID               string
+	Stream                       string
+	AckedSeq                     int64
+	SentSeq                      int64
+	LastSent                     time.Time
+	LastError                    string
 }
 
 // Behind is how many entries the peer still has to apply, given the
@@ -196,9 +229,18 @@ func (c *PeerCursor) Sent(seq int64) { c.SentSeq = max(c.SentSeq, seq) }
 // one origin's stream, updated in the apply transaction so a retried batch is
 // idempotent.
 type AppliedMarker struct {
-	Origin  string
-	Stream  string
-	LastSeq int64
+	Receipt          string
+	StreamID, LastID string
+	DivergedAt       time.Time
+	DivergedMessage  string
+	Origin           string
+	Stream           string
+	LastSeq          int64
+}
+
+// Position identifies the last entry the receiver applied.
+func (m AppliedMarker) Position() StreamPosition {
+	return StreamPosition{StreamID: m.StreamID, Seq: m.LastSeq, ID: m.LastID, Receipt: m.Receipt}
 }
 
 // Expect is the sequence the next batch must start at.

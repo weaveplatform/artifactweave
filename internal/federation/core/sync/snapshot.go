@@ -9,6 +9,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 )
 
 // Snapshot serves the peer API's GET streams/{stream}/snapshot: a page of
@@ -20,7 +21,7 @@ import (
 // stream's kind takes none; kernel.ErrInvalid for a limit outside 1 to
 // MaxBatch, or a cursor that is malformed or was issued for another stream
 // or caller; ErrGone when the cursor's snapshot is no longer kept.
-func (e *Engine) Snapshot(ctx context.Context, caller model.Peer, stream, cursor string, limit int) (SnapshotPage, error) {
+func (e *Engine) Snapshot(ctx context.Context, caller model.Peer, stream, cursor string, at outbox.StreamPosition, limit int) (SnapshotPage, error) {
 	k, err := e.authorize(ctx, caller, stream, Send)
 	if err != nil {
 		return SnapshotPage{}, err
@@ -41,7 +42,7 @@ func (e *Engine) Snapshot(ctx context.Context, caller model.Peer, stream, cursor
 		after string
 	)
 	if cursor == "" {
-		if sn, err = e.take(ctx, self, caller.InstanceID, stream, sp); err != nil {
+		if sn, err = e.take(ctx, self, caller.InstanceID, stream, sp, k, at); err != nil {
 			return SnapshotPage{}, err
 		}
 	} else {
@@ -66,7 +67,7 @@ func (e *Engine) Snapshot(ctx context.Context, caller model.Peer, stream, cursor
 	if err != nil {
 		return SnapshotPage{}, fmt.Errorf("read snapshot of %s: %w", stream, err)
 	}
-	page := SnapshotPage{Origin: self, Stream: stream, Sequence: sn.Sequence, Entries: entries}
+	page := SnapshotPage{Origin: self, Stream: stream, Sequence: sn.Sequence, StreamID: sn.StreamID, SequenceID: sn.SequenceID, Receipt: sn.Receipt, Entries: entries}
 	if len(entries) > limit {
 		page.Entries = entries[:limit]
 		page.NextCursor = snapshotCursor{ID: sn.ID, After: entries[limit-1].Key}.String()
@@ -95,7 +96,7 @@ func (e *Engine) Snapshot(ctx context.Context, caller model.Peer, stream, cursor
 // in it as well; the receiver then applies that change's entry again
 // after the snapshot, which changes nothing, so the stream still
 // converges.
-func (e *Engine) take(ctx context.Context, self, receiver, stream string, sp SnapshotProvider) (model.StreamSnapshot, error) {
+func (e *Engine) take(ctx context.Context, self, receiver, stream string, sp SnapshotProvider, k Kind, at outbox.StreamPosition) (model.StreamSnapshot, error) {
 	c, err := e.cursor(ctx, receiver, stream)
 	if err != nil {
 		return model.StreamSnapshot{}, err
@@ -104,63 +105,107 @@ func (e *Engine) take(ctx context.Context, self, receiver, stream string, sp Sna
 		return model.StreamSnapshot{}, err
 	}
 	var sn model.StreamSnapshot
+	var refusal *DivergedError
 	err = e.Store.Tx(ctx, func(ctx context.Context) error {
-		head, err := e.Store.Outbox().LastSeq(ctx, self, stream)
+		v, err := e.verify(ctx, self, receiver, stream, at)
 		if err != nil {
-			return fmt.Errorf("stream %s head: %w", stream, err)
+			return err
+		}
+		c, err := e.cursor(ctx, receiver, stream)
+		if err != nil {
+			return err
+		}
+		authorized, err := e.requestCurrent(ctx, c)
+		if err != nil {
+			return err
+		}
+		h, err := e.head(ctx, self, stream)
+		if err != nil {
+			return err
+		}
+		reset := v == foreign || !c.DivergedAt.IsZero()
+		if reset {
+			if err := e.markSender(ctx, k, receiver, stream, at); err != nil {
+				return err
+			}
+			if !authorized {
+				refusal = &DivergedError{At: at, Message: divergenceMessage(senderDivergence, k, stream, receiver, at)}
+				return nil
+			}
+			if v == foreign && at.StreamID != h.PreviousStreamID {
+				h, err = e.Store.Outbox().RenewStream(ctx, self, stream)
+				if err != nil {
+					return fmt.Errorf("renew %s: %w", stream, err)
+				}
+			}
+		}
+		checkpoint := outbox.StreamPosition{StreamID: h.StreamID, ID: h.LastID, Seq: h.LastSeq}
+		if reset {
+			checkpoint.Receipt = outbox.NewID()
+			if err := e.Store.Outbox().BindSnapshotReceipt(ctx, receiver, stream, checkpoint); err != nil {
+				return fmt.Errorf("bind snapshot receipt: %w", err)
+			}
 		}
 		now := e.now()
 		sn, err = e.Store.Snapshots().CreateSnapshot(ctx, model.StreamSnapshot{
-			Stream: stream, Receiver: receiver, Sequence: head, Taken: now, Read: now,
+			Stream: stream, Receiver: receiver, Sequence: h.LastSeq, Taken: now, Read: now,
+			StreamID: h.StreamID, SequenceID: h.LastID, Receipt: checkpoint.Receipt,
 		})
 		if err != nil {
 			return fmt.Errorf("take snapshot of %s: %w", stream, err)
 		}
-		sel, _ := sp.(Selector)
-		if sel != nil {
-			if err := sel.SnapshotTaken(ctx, stream, receiver); err != nil {
-				return fmt.Errorf("take snapshot of %s for %s: %w", stream, receiver, err)
-			}
-		}
-		after := ""
-		for {
-			items, err := sp.SnapshotItems(ctx, self, stream, after, MaxBatch)
-			if err != nil {
-				return fmt.Errorf("list %s for a snapshot: %w", stream, err)
-			}
-			if err := validSnapshot(after, items); err != nil {
-				return fmt.Errorf("list %s for a snapshot: %w", stream, err)
-			}
-			if len(items) == 0 {
-				return nil
-			}
-			// The page's own length says whether another follows, whatever
-			// the receiver's selection leaves of it.
-			full := len(items) == MaxBatch
-			next := items[len(items)-1].Key
-			if sel != nil {
-				if items, err = sel.SelectItems(ctx, stream, receiver, items); err != nil {
-					return fmt.Errorf("select %s for %s: %w", stream, receiver, err)
-				}
-				if err := validSnapshot(after, items); err != nil {
-					return fmt.Errorf("select %s for %s: %w", stream, receiver, err)
-				}
-			}
-			if len(items) > 0 {
-				if err := e.Store.Snapshots().AddSnapshotEntries(ctx, sn.ID, items); err != nil {
-					return fmt.Errorf("take snapshot of %s: %w", stream, err)
-				}
-			}
-			if !full {
-				return nil
-			}
-			after = next
-		}
+		return e.copySnapshot(ctx, self, receiver, stream, sp, sn.ID)
 	})
 	if err != nil {
 		return model.StreamSnapshot{}, err //nolint:wrapcheck // the callback names its failures
 	}
+	if refusal != nil {
+		return model.StreamSnapshot{}, refusal
+	}
 	return sn, nil
+}
+
+func (e *Engine) copySnapshot(ctx context.Context, self, receiver, stream string, sp SnapshotProvider, id int64) error {
+	sel, _ := sp.(Selector)
+	if sel != nil {
+		if err := sel.SnapshotTaken(ctx, stream, receiver); err != nil {
+			return fmt.Errorf("take snapshot of %s for %s: %w", stream, receiver, err)
+		}
+	}
+	after := ""
+	for {
+		items, err := sp.SnapshotItems(ctx, self, stream, after, MaxBatch)
+		if err != nil {
+			return fmt.Errorf("list %s for a snapshot: %w", stream, err)
+		}
+		if err := validSnapshot(after, items); err != nil {
+			return fmt.Errorf("list %s for a snapshot: %w", stream, err)
+		}
+		if len(items) == 0 {
+			return nil
+		}
+		// The page's own length says whether another follows, whatever
+		// the receiver's selection leaves of it.
+		full := len(items) == MaxBatch
+		next := items[len(items)-1].Key
+		if sel != nil {
+			if items, err = sel.SelectItems(ctx, stream, receiver, items); err != nil {
+				return fmt.Errorf("select %s for %s: %w", stream, receiver, err)
+			}
+			if err := validSnapshot(after, items); err != nil {
+				return fmt.Errorf("select %s for %s: %w", stream, receiver, err)
+			}
+		}
+		if len(items) > 0 {
+			if err := e.Store.Snapshots().AddSnapshotEntries(ctx, id, items); err != nil {
+				return fmt.Errorf("take snapshot of %s: %w", stream, err)
+			}
+		}
+		if !full {
+			return nil
+		}
+		after = next
+	}
 }
 
 // validSnapshot checks a page of snapshot entries: keys in strictly

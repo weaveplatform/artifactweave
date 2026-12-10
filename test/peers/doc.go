@@ -97,5 +97,7 @@
 // scenarios come with their tickets. P14 QUA-01 (issue 2013) added the
 // integrated platform federation scenarios. P15 DIST-01 (issue 2084) added
 // Options.Distribution, SetDistribution, PairDistribution and
-// DistributionPeers, and the distribution pairing scenarios.
+// DistributionPeers, and the distribution pairing scenarios. P18 REC-04
+// (#2358) exercises stopped database backups, restored repository members,
+// and access target recovery through an operator full broadcast.
 package peers

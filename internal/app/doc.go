@@ -124,6 +124,8 @@
 //
 // # Status
 //
+// REC-04: Federation wiring supplies the component logger for durable stream divergence.
+//
 // Implemented P0 to P9c. Moved here in P9d (WEB-18); WEB-19 added the module
 // settings, WEB-20 the module constructors, which took over the remote wiring
 // and the garbage collection loop, and WEB-21 gave each file one job: run.go

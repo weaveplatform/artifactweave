@@ -132,6 +132,10 @@
 // operator retry cancellation and same-stamp pending full-sync repair (FED-06);
 // Recipients, Selector and the withheld entry for the access stream (AFED-03).
 //
+// REC-04: A peer position identifies its stream and last entry. Foreign positions stop
+// event delivery and persist a divergence notice. Only an operator-authorized
+// snapshot and its checkpoint receipt clear divergence.
+//
 // # Testing
 //
 // The package's tests run two engines over in-memory stores joined by a

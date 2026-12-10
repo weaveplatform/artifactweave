@@ -127,6 +127,8 @@
 //
 // # Status
 //
+// REC-04: Dropping the final grant removes healthy cursors. A diverged cursor survives re-pairing.
+//
 // Implemented P13 (PEER-02); liveness P13 (#1949); access-federation and
 // platform-federation pairing with token key sharing P14 (AFED-02, #2004);
 // pfed follower JPDs P14 (TOPO-02, #2008); a removed follower leaves every

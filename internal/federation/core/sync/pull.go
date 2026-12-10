@@ -7,18 +7,15 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 )
 
 // Events serves a peer that pulls (the peer API's GET
 // streams/{stream}/events): up to limit of this instance's entries on
-// stream after after, which the caller has applied. after also
-// acknowledges: it becomes the caller's cursor unless the cursor is
-// already past it. ErrNoStream or ErrRefused when caller may not receive
-// the stream from here; kernel.ErrInvalid for a limit outside 1 to
-// MaxBatch or an after outside 0 to the stream's last sequence; ErrGone,
-// with the caller flagged for a full sync, when the entries after it have
-// been pruned.
-func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, after int64, limit int) (Page, error) {
+// stream after the caller's verified position. ErrGone starts a snapshot
+// for a pruned gap or authorized reset. A foreign position records and
+// returns divergence. A successful pull acknowledges the caller's position.
+func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, at outbox.StreamPosition, limit int) (Page, error) {
 	k, err := e.authorize(ctx, caller, stream, Send)
 	if err != nil {
 		return Page{}, err
@@ -30,76 +27,103 @@ func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, a
 	if err != nil {
 		return Page{}, err
 	}
-	head, err := e.Store.Outbox().LastSeq(ctx, self, stream)
-	if err != nil {
-		return Page{}, fmt.Errorf("stream %s head: %w", stream, err)
+	if at.Seq < 0 {
+		return Page{}, fmt.Errorf("after must be non-negative: %w", kernel.ErrInvalid)
 	}
-	if after < 0 || after > head {
-		return Page{}, fmt.Errorf("after must be 0 to %d, the stream's last sequence: %w", head, kernel.ErrInvalid)
-	}
-	stop, err := paused(ctx, k, stream, caller.InstanceID)
-	if err != nil {
-		return Page{}, err
-	}
-	if stop {
-		// What the caller has applied still counts; nothing more is sent.
-		return Page{Origin: self}, e.acknowledge(ctx, caller.InstanceID, stream, after, 0)
-	}
-	entries, err := e.Store.Outbox().Read(ctx, self, stream, after, limit)
-	if err != nil {
-		return Page{}, fmt.Errorf("read %s after %d: %w", stream, after, err)
-	}
-	if after < head && (len(entries) == 0 || entries[0].Seq != after+1) {
-		if err := e.flag(ctx, self, caller.InstanceID, stream, after); err != nil {
-			return Page{}, err
+	var page Page
+	var refusal error
+	err = e.Store.Tx(ctx, func(ctx context.Context) error {
+		v, err := e.verify(ctx, self, caller.InstanceID, stream, at)
+		if err != nil {
+			return err
 		}
-		return Page{}, ErrGone
+		c, err := e.cursor(ctx, caller.InstanceID, stream)
+		if err != nil {
+			return err
+		}
+		authorized, err := e.requestCurrent(ctx, c)
+		if err != nil {
+			return err
+		}
+		adopted, err := e.acceptReceipt(ctx, c, at, authorized, v)
+		if err != nil {
+			return err
+		}
+		if !adopted && (v == foreign || !c.DivergedAt.IsZero()) {
+			if v == foreign {
+				if err := e.markSender(ctx, k, caller.InstanceID, stream, at); err != nil {
+					return err
+				}
+			}
+			if authorized {
+				if err := e.flag(ctx, self, caller.InstanceID, stream, at.Seq); err != nil {
+					return err
+				}
+				refusal = ErrGone
+			} else {
+				refusal = &DivergedError{At: at, Message: divergenceMessage(senderDivergence, k, stream, caller.InstanceID, at)}
+			}
+			return nil
+		}
+		h, err := e.head(ctx, self, stream)
+		if err != nil {
+			return err
+		}
+		page = Page{Origin: self, StreamID: h.StreamID, PreviousStreamID: h.PreviousStreamID, PreviousID: at.ID}
+		stop, err := paused(ctx, k, stream, caller.InstanceID)
+		if err != nil {
+			return err
+		}
+		var sent int64
+		if !stop {
+			entries, err := e.Store.Outbox().Read(ctx, self, stream, at.Seq, limit)
+			if err != nil {
+				return fmt.Errorf("read %s after %d: %w", stream, at.Seq, err)
+			}
+			if at.Seq < h.LastSeq && (len(entries) == 0 || entries[0].Seq != at.Seq+1) {
+				if err := e.flag(ctx, self, caller.InstanceID, stream, at.Seq); err != nil {
+					return err
+				}
+				refusal = ErrGone
+				return nil
+			}
+			if n := len(entries); n > 0 {
+				sent = entries[n-1].Seq
+				page.PreviousID = entries[0].PrevID
+				if sent < h.LastSeq {
+					page.NextAfter = sent
+				}
+			}
+			page.Entries, err = selectEntries(ctx, k, stream, caller.InstanceID, entries)
+			if err != nil {
+				return err
+			}
+		}
+		return e.acknowledge(ctx, self, c, at.Seq, sent, adopted)
+	})
+	if err != nil {
+		return Page{}, fmt.Errorf("serve %s to %s: %w", stream, caller.InstanceID, err)
 	}
-	// A page served is sent: the caller acknowledges it with its next pull.
-	// It is recorded with this pull's acknowledgement, one cursor write per
-	// page, as the serving instance's single SQLite writer is shared with
-	// every other request. A withheld entry keeps its sequence, so the read
-	// page's last sequence is the selected page's.
-	var sent int64
-	if n := len(entries); n > 0 {
-		sent = entries[n-1].Seq
-	}
-	if err := e.acknowledge(ctx, caller.InstanceID, stream, after, sent); err != nil {
-		return Page{}, err
-	}
-	if entries, err = selectEntries(ctx, k, stream, caller.InstanceID, entries); err != nil {
-		return Page{}, err
-	}
-	page := Page{Origin: self, Entries: entries}
-	if n := len(entries); n > 0 && entries[n-1].Seq < head {
-		page.NextAfter = entries[n-1].Seq
-	}
-	return page, nil
+	return page, refusal
 }
 
-// acknowledge moves peer's cursor up to after, and its SentSeq up to sent;
-// neither moves back, so a delayed pull cannot undo a later one's
-// acknowledgement. A position that
-// lines up with the outbox again clears a full-sync flag, which is how a
-// receiver that has caught up through a snapshot (PEER-05) leaves it.
-func (e *Engine) acknowledge(ctx context.Context, peer, stream string, after, sent int64) error {
-	c, err := e.cursor(ctx, peer, stream)
+func (e *Engine) acceptReceipt(ctx context.Context, c outbox.PeerCursor, at outbox.StreamPosition, authorized bool, v verdict) (bool, error) {
+	if !authorized || at.Receipt == "" || v == foreign {
+		return false, nil
+	}
+	ok, err := e.Store.Outbox().AcknowledgeSnapshot(ctx, c.PeerInstanceID, c.Stream, at, e.now())
 	if err != nil {
-		return err
+		return false, fmt.Errorf("acknowledge snapshot of %s: %w", c.Stream, err)
 	}
-	acked := c.AckedSeq < after || c.LastSent.IsZero()
-	if acked {
-		c.AckedSeq, c.LastSent, c.LastError = max(c.AckedSeq, after), e.now(), ""
-	}
-	if raised := sent > c.SentSeq; acked || raised {
-		c.Sent(sent)
-		if err := e.Store.Outbox().PutCursor(ctx, c); err != nil {
+	return ok, nil
+}
+
+func (e *Engine) acknowledge(ctx context.Context, self string, c outbox.PeerCursor, after, sent int64, adopted bool) error {
+	peer, stream := c.PeerInstanceID, c.Stream
+	if sent > c.SentSeq || !adopted && (c.LastSent.IsZero() || c.AckedSeq < after || c.LastError != "" || !c.ResetRequestedAt.IsZero()) {
+		if err := e.Store.Outbox().RaiseCursor(ctx, peer, stream, after, sent, e.now()); err != nil {
 			return fmt.Errorf("store peer %s cursor on %s: %w", peer, stream, err)
 		}
-	}
-	self, err := e.self(ctx)
-	if err != nil {
-		return err
 	}
 	if err := e.Store.Resyncs().Clear(ctx, self, peer, stream); err != nil {
 		return fmt.Errorf("clear %s's full-sync flag on %s: %w", peer, stream, err)
@@ -136,13 +160,13 @@ func (e *Engine) PullFrom(ctx context.Context, peerID, stream string) error {
 		if err != nil {
 			return fmt.Errorf("applied position on %s: %w", stream, err)
 		}
-		page, err := e.Remote.Pull(ctx, p, stream, m.LastSeq, e.batch())
+		page, err := e.Remote.Pull(ctx, p, stream, m.Position(), e.batch())
 		if errors.Is(err, ErrGone) {
 			_, err := e.startResync(ctx, peerID, stream, false, false)
 			return err
 		}
 		if err != nil {
-			return fmt.Errorf("pull %s from %s: %w", stream, peerID, err)
+			return e.markReceiver(ctx, k, peerID, stream, fmt.Errorf("pull %s from %s: %w", stream, peerID, err))
 		}
 		if len(page.Entries) == 0 {
 			return nil
@@ -150,7 +174,7 @@ func (e *Engine) PullFrom(ctx context.Context, peerID, stream string) error {
 		if err := consecutive(m.Expect(), page.Entries); err != nil {
 			return fmt.Errorf("pull %s from %s: %w", stream, peerID, err)
 		}
-		if err := e.applyFrom(ctx, p, k, stream, page.Entries, false); err != nil {
+		if err := e.applyFrom(ctx, p, k, stream, page, false); err != nil {
 			return err
 		}
 		if page.NextAfter == 0 {

@@ -10,6 +10,32 @@ components:
       required: true
       schema:
         type: string
+    AppliedSequence:
+      name: after
+      in: query
+      required: false
+      description: >-
+        Optional query parameter. The highest sequence the caller has applied from this instance on the
+        stream; the answer starts at the next one. 0 when absent.
+      schema:
+        type: integer
+        format: int64
+        minimum: 0
+        default: 0
+    AppliedStream:
+      name: stream_id
+      in: query
+      required: false
+      description: Optional query parameter. The stream identity at the applied position. Required when after is positive.
+      schema:
+        type: string
+    AppliedID:
+      name: after_id
+      in: query
+      required: false
+      description: Optional query parameter. The last applied entry identity. Required when after is positive.
+      schema:
+        type: string
     PageLimit:
       description: >-
         Optional query parameter. The most items one answer holds, 1 to 1000; 100 when absent. A value outside that
@@ -38,9 +64,13 @@ components:
     Event:
       type: object
       description: >-
-        One outbox entry. Version 1.0; a later minor version may add fields, which the receiver ignores.
-      required: [seq, hlc, type]
+        One outbox entry. Version 1.3; a later minor version may add fields, which the receiver ignores.
+      required: [id, seq, hlc, type]
       properties:
+        id:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+          description: Required within this object. The random identity assigned to this entry when it was appended.
         seq:
           type: integer
           format: int64
@@ -77,10 +107,22 @@ components:
     EventBatch:
       type: object
       description: >-
-        Events pushed from the sender's outbox. Version 1.0; a later minor version may add fields, which the
+        Events pushed from the sender's outbox. Version 1.3; a later minor version may add fields, which the
         receiver ignores.
-      required: [origin, from_seq, events]
+      required: [origin, stream_id, from_seq, events]
       properties:
+        stream_id:
+          type: string
+          description: Required within this object. The identity of the origin's stream.
+        previous_stream_id:
+          type: string
+          description: Optional within this object. The stream identity immediately before the last authorized reset.
+        previous_id:
+          type: string
+          description: Optional within this object. The identity of the entry immediately before these events.
+        divergence_notice:
+          type: boolean
+          description: Optional within this object. True for an empty batch asking the receiver to record divergence.
         origin:
           type: string
           description: >-
@@ -96,19 +138,27 @@ components:
             applied from.
         events:
           type: array
-          minItems: 1
+          minItems: 0
           maxItems: 1000
           description: >-
-            Required within this object. The events, in sequence from from_seq without a gap, at most 1000.
+            Required within this object. The events, in sequence from from_seq without a gap, at most 1000. An empty array checks the receiver's position or delivers a divergence notice.
           items:
             $ref: '#/components/schemas/Event'
     EventAck:
       type: object
       description: >-
-        What the receiver holds after a batch. Version 1.0; a later minor version may add fields, which the sender
+        What the receiver holds after a batch. Version 1.3; a later minor version may add fields, which the sender
         ignores.
-      required: [origin, stream, applied_seq]
+      required: [origin, stream, stream_id, applied_seq, applied_id]
       properties:
+        stream_id:
+          type: string
+          x-go-type: '*string'
+          description: Required within this object. The receiver's applied stream identity, empty for a fresh receiver.
+        applied_id:
+          type: string
+          x-go-type: '*string'
+          description: Required within this object. The last applied entry identity, empty at sequence zero.
         origin:
           type: string
           description: Required within this object. The batch's origin.
@@ -126,10 +176,19 @@ components:
     EventPage:
       type: object
       description: >-
-        Events read from this instance's outbox by a peer that pulls. Version 1.0; a later minor version may add
+        Events read from this instance's outbox by a peer that pulls. Version 1.3; a later minor version may add
         fields, which the caller ignores.
-      required: [origin, stream, events]
+      required: [origin, stream, stream_id, events]
       properties:
+        stream_id:
+          type: string
+          description: Required within this object. The identity of the origin's stream.
+        previous_stream_id:
+          type: string
+          description: Optional within this object. The stream identity immediately before the last authorized reset.
+        previous_id:
+          type: string
+          description: Optional within this object. The identity of the entry immediately before these events.
         origin:
           type: string
           description: Required within this object. This instance's `jfrt@<uuid>` id, the origin of every event.
@@ -191,10 +250,20 @@ components:
     SnapshotPage:
       type: object
       description: >-
-        One page of a snapshot of a stream's current state. Version 1.0; a later minor version may add fields,
+        One page of a snapshot of a stream's current state. Version 1.3; a later minor version may add fields,
         which the caller ignores.
-      required: [origin, stream, sequence, entries]
+      required: [origin, stream, stream_id, sequence, sequence_id, entries]
       properties:
+        stream_id:
+          type: string
+          description: Required within this object. The stream identity at the snapshot checkpoint.
+        sequence_id:
+          type: string
+          x-go-type: '*string'
+          description: Required within this object. The entry identity at the snapshot sequence, empty at sequence zero.
+        receipt:
+          type: string
+          description: Optional within this object. One-time receipt to return on the pull after adopting an authorized snapshot.
         origin:
           type: string
           description: Required within this object. This instance's `jfrt@<uuid>` id.
@@ -278,8 +347,9 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
           description: >-
-            from_seq is not the sequence this instance expects next, including a batch already applied;
-            expected_seq gives it, and the sender resumes from there.
+            CONFLICT when from_seq differs from the next expected sequence. DIVERGED when the entries do not
+            follow the receiver's position or the receiver has recorded a divergence notice. Both carry
+            expected_seq, stream_id and applied_id at the receiver.
           content:
             application/json:
               schema:
@@ -297,9 +367,8 @@ paths:
       x-cost: ordinary
     get:
       description: >-
-        Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. The after
-        value also acknowledges: this instance records it as the caller's acknowledged position on the stream,
-        which never moves backwards.
+        Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. Once verified, the
+        position acknowledges the caller's progress. An adopted authorized snapshot receipt acknowledges its checkpoint.
       operationId: pullEvents
       parameters:
         - $ref: '#/components/parameters/Stream'
@@ -307,17 +376,15 @@ paths:
         - $ref: '#/components/parameters/PeerDate'
         - $ref: '#/components/parameters/PeerSignature'
         - $ref: '#/components/parameters/PeerSignatureInput'
-        - name: after
+        - $ref: '#/components/parameters/AppliedSequence'
+        - $ref: '#/components/parameters/AppliedStream'
+        - $ref: '#/components/parameters/AppliedID'
+        - name: receipt
           in: query
           required: false
-          description: >-
-            Optional query parameter. The highest sequence the caller has applied from this instance on the
-            stream; the answer starts at the next one. 0 when absent.
+          description: Optional query parameter. One-time receipt for the authorized snapshot the caller adopted at this position.
           schema:
-            type: integer
-            format: int64
-            minimum: 0
-            default: 0
+            type: string
         - $ref: '#/components/parameters/PageLimit'
       responses:
         '200':
@@ -348,9 +415,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: DIVERGED when the caller's position is on a different history and requires an operator reset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '410':
           description: >-
-            Events after the position have been pruned; the caller needs a full sync from GET
+            Events after the position have been pruned or an authorized full sync is pending; the caller needs a full sync from GET
             /streams/{stream}/snapshot.
           content:
             application/json:
@@ -435,8 +508,8 @@ paths:
       description: >-
         Lists the current state of every item on this instance's stream, tombstones included, as of one stated
         sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first
-        request, without a cursor, takes the snapshot, replacing the caller's earlier one of the stream; the following
-        pages continue it and stay as they were at its sequence while the stream moves on. Taking a snapshot also
+        request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following
+        pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also
         stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's
         sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is
         dropped.
@@ -455,6 +528,9 @@ paths:
             cursor continues only the snapshot, stream and caller it was issued for.
           schema:
             type: string
+        - $ref: '#/components/parameters/AppliedSequence'
+        - $ref: '#/components/parameters/AppliedStream'
+        - $ref: '#/components/parameters/AppliedID'
         - $ref: '#/components/parameters/PageLimit'
       responses:
         '200':
@@ -484,6 +560,12 @@ paths:
         '404':
           description: >-
             This instance does not exchange the stream with the caller, or takes no snapshots of the stream's kind.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: DIVERGED when the caller's position is on a different history and requires an operator reset.
           content:
             application/json:
               schema:

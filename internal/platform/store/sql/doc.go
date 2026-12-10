@@ -122,6 +122,10 @@
 // P11 EVT-01 adds module-event consumers, compare-and-advance acknowledgements
 // and a retained floor, without changing peer cursors or applied markers.
 //
+// REC-04: Migration 0007 stores stream and entry ids, divergent positions, pending
+// notices and snapshot receipts. Cursor updates change only the fields
+// owned by each operation.
+//
 // # Testing
 //
 //   - sql_test.go: TestAccContract runs the platform contract

@@ -107,6 +107,8 @@
 //
 // # Status
 //
+// REC-04: Stream snapshots identify the source stream and checkpoint and carry the authorized reset receipt.
+//
 // Implemented P2: the replication, peer, federation and platform values
 // among the shared domain types (pull request 3). Moved here in P9d, where
 // Stamp names the outbox's clock from its platform home. The behaviour that

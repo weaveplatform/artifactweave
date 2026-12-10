@@ -192,7 +192,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			t.Fatal(err)
 		}
 		if opts.Driver == Postgres {
-			in.dsn = c.createDatabase(t, name)
+			in.dsn = c.createDatabase(t, name, "")
 		}
 		c.Instances = append(c.Instances, in)
 	}
@@ -255,6 +255,66 @@ func (c *Cluster) Heal(a, b int) {
 func (c *Cluster) Stop(i int) {
 	c.t.Helper()
 	c.instance(i).stop()
+}
+
+// Backup is a stopped instance's data directory and, for PostgreSQL, a
+// separate template database on the cluster's disposable server.
+type Backup struct {
+	source   *Instance
+	data     string
+	template string
+}
+
+// Backup stops instance i and copies its committed state. Restart(i)
+// continues the source. The same backup can then be restored repeatedly.
+func (c *Cluster) Backup(i int) Backup {
+	c.t.Helper()
+	in := c.instance(i)
+	c.Stop(i)
+	in.closeStore()
+	b := Backup{source: in, data: c.copyData(in, in.DataDir)}
+	if in.dsn != "" {
+		src, err := url.Parse(in.dsn)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		b.template = "backup_" + strings.ToLower(rand.Text())
+		c.createDatabase(c.t, b.template, strings.TrimPrefix(src.Path, "/"))
+	}
+	return b
+}
+
+// Rewind stops instance i and prepares a fresh working copy of its backup.
+// Restart(i) starts it at the same address. Both the backup and the previous
+// working copy survive until the disposable cluster closes.
+func (c *Cluster) Rewind(i int, b Backup) {
+	c.t.Helper()
+	in := c.instance(i)
+	if b.source != in {
+		c.t.Fatalf("peers: backup does not belong to %s", in.Name)
+	}
+	c.Stop(i)
+	in.closeStore()
+	data := c.copyData(in, b.data)
+	if b.template != "" {
+		in.dsn = c.createDatabase(c.t, "rewind_"+strings.ToLower(rand.Text()), b.template)
+	}
+	in.DataDir = data
+	if err := in.writeConfig(); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c *Cluster) copyData(in *Instance, source string) string {
+	c.t.Helper()
+	dir, err := os.MkdirTemp(in.work, "data-copy-")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if err := os.CopyFS(dir, os.DirFS(source)); err != nil {
+		c.t.Fatalf("peers: copy %s's stopped data directory: %v", in.Name, err)
+	}
+	return dir
 }
 
 // Restart starts a stopped instance with its original address, identity and
@@ -388,14 +448,18 @@ func (c *Cluster) originsFrom(i int) []string {
 
 // createDatabase gives one instance a database of its own on the cluster's
 // server and returns its DSN. The container's removal drops it.
-func (c *Cluster) createDatabase(t *testing.T, name string) string {
+func (c *Cluster) createDatabase(t *testing.T, name, template string) string {
 	t.Helper()
 	admin, err := postgres.OpenDB(c.postgres.DSN, postgres.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = admin.Close() }()
-	if _, err := admin.ExecContext(t.Context(), "CREATE DATABASE "+name); err != nil {
+	query := "CREATE DATABASE " + name
+	if template != "" {
+		query += " TEMPLATE " + template
+	}
+	if _, err := admin.ExecContext(t.Context(), query); err != nil {
 		t.Fatalf("peers: create database %s: %v", name, err)
 	}
 	u, err := url.Parse(c.postgres.DSN)

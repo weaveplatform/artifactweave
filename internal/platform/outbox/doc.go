@@ -36,7 +36,7 @@
 //     Withhold to withdraw a stream's entries past a position in place, and
 //     DeleteStream to forget every record of a stream no instance exchanges
 //     any more;
-//     PutCursor, Cursor, Cursors and DeleteCursors for peers' positions;
+//     field-wise position updates, Cursor, Cursors and DeleteCursors for peers;
 //     Applied, LockApplied and SetApplied for the receiver's; and RecordFailedFetch,
 //     FailedFetches, FailedFetchPage and ClearFailedFetch for failed blob fetches;
 //     RetryFailedFetch updates an existing failed task without recreating
@@ -109,6 +109,10 @@
 // EVT-02 supplies business producers and EVT-03 supplies the recovery/dispatch
 // loop. P13 delivers peer streams over the network.
 //
+// REC-04: Stream heads retain their current and previous ids. Entries link to their
+// predecessor. Field-wise cursor operations retain divergence across retries
+// and acknowledge adoption with a peer-bound snapshot receipt.
+//
 // # Testing
 //
 //   - outbox_test.go: TestUnitHLC (Next ahead of and behind physical time,
@@ -121,7 +125,7 @@
 // AppliedMarkers and FailedFetches subtests of platform/store/storetest:
 // sequences per origin and stream, reads after a sequence and up to a limit,
 // pruning that keeps the numbering, a rolled-back append, concurrent appends,
-// cursor replacement and deletion, applied positions per origin, failed fetch
+// field-wise cursor updates and deletion, applied positions per origin, failed fetch
 // counting and clearing, and cancelled contexts) runs on the platform's
 // in-memory and SQLite stores and on the metadata store's in-memory, SQLite
 // and PostgreSQL stores. The federation model's TestUnitStamp orders stamps

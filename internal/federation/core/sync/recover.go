@@ -82,7 +82,7 @@ func (e *Engine) Recover(ctx context.Context, stream string, force bool) error {
 			if err != nil {
 				return err
 			}
-			if !force && c.LastError == "" {
+			if !c.DivergedAt.IsZero() && !c.NoticePending || !force && c.LastError == "" {
 				continue
 			}
 			due = append(due, run{SendKind, item{Peer: id, Stream: stream}})

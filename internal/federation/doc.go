@@ -95,6 +95,8 @@
 //
 // # Status
 //
+// REC-04: The stream engine records and logs divergence, then recognizes operator-authorized snapshot adoption.
+//
 // REP-01 configuration and REP-02/03 bounded direction drivers are implemented.
 // REP-04 binds durable manual/Quartz admission and generation-fenced workers to
 // actual transfer checkpoints and path evidence. Public stored-config execute
