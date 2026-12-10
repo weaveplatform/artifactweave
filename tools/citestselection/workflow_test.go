@@ -418,6 +418,7 @@ func TestUnitWorkflowKeepsOneRequiredGateForSelectedProfiles(t *testing.T) {
 		t.Fatal("PR and manual full qualification triggers are required")
 	}
 	fullJobs := []string{
+		"release-image",
 		"vuln",
 		"build",
 		"sqlite-windows",
@@ -747,7 +748,8 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		t.Fatal("required gate shell step is missing")
 	}
 	base := map[string]string{
-		"PROFILE": "docs", "IMPACT": "success", "DOCS": "skipped", "HAS_UNIT": "false",
+		"RELEASE_IMAGE": "skipped",
+		"PROFILE":       "docs", "IMPACT": "success", "DOCS": "skipped", "HAS_UNIT": "false",
 		"UNIT_LINUX": "skipped", "UNIT_MACOS": "skipped", "UNIT_WINDOWS": "skipped",
 		"SQLITE_WINDOWS": "skipped",
 		"GO_ACCEPTANCE":  "skipped", "HAS_ACCEPTANCE": "false",
@@ -759,7 +761,8 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		"PEERS": "skipped", "PEERS_SELECTED": "false",
 	}
 	full := map[string]string{
-		"PROFILE": "full", "HAS_UNIT": "true", "GO_ACCEPTANCE": "success",
+		"RELEASE_IMAGE": "success",
+		"PROFILE":       "full", "HAS_UNIT": "true", "GO_ACCEPTANCE": "success",
 		"SQLITE_WINDOWS": "success",
 		"HAS_ACCEPTANCE": "true", "LINT": "success", "VULN": "success",
 		"BUILD": "success", "ACCEPTANCE": "success", "CONAN": "success", "NUGET": "success",
@@ -824,6 +827,18 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 			"DEPLOY_SELECTED": "true", "DEPLOY": "success",
 		}, true},
 		{"release full gate", "success", full, true},
+		{"full rejects skipped release image", "success", fullWith("RELEASE_IMAGE", "skipped"), false},
+		{"docs rejects unexpected release image", "", map[string]string{
+			"DOCS": "success", "RELEASE_IMAGE": "success",
+		}, false},
+		{"format rejects unexpected release image", "success", map[string]string{
+			"PROFILE": "format", "HAS_UNIT": "true", "LINT": "success", "ACCEPTANCE": "success",
+			"AFFECTED_COVERAGE": "success", "RELEASE_IMAGE": "success",
+		}, false},
+		{"deployment rejects unexpected release image", "success", map[string]string{
+			"PROFILE": "deployment", "HAS_UNIT": "true", "LINT": "success", "DEPLOY_SELECTED": "true",
+			"DEPLOY": "success", "RELEASE_IMAGE": "success",
+		}, false},
 		{"full rejects failed multi-instance peers", "success", fullWith("PEERS", "failure"), false},
 		{"full rejects skipped multi-instance peers", "success", fullWith("PEERS", "skipped"), false},
 		{"full rejects an unselected multi-instance lane", "success", fullWith("PEERS_SELECTED", "false"), false},
