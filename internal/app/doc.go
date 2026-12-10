@@ -140,6 +140,9 @@
 // distribution section to the federation module. SEC-10 (#2391) verifies
 // ingress refuses peer requests before reading their bodies when all permits are held.
 //
+// SEC-14 verifies the creator's execution authority over worker revisions and
+// keyed tests through the public routes on SQLite and PostgreSQL.
+//
 // # Testing
 //
 // The tests start the runtime from a configuration as serve would, each
