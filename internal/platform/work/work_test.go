@@ -753,7 +753,8 @@ func TestUnitWorkMetricKindLabels(t *testing.T) {
 		}
 	})
 	st := platinmem.New(memtx.New())
-	now := time.Now()
+	// Queue statistics preserve microsecond precision on every store.
+	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	q, err := work.New(st, work.Options{Meters: tel.Meters(), Now: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal(err)
