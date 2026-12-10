@@ -836,17 +836,23 @@ an instance records:
 `workerKey`, `workerType` (the action), `workerProjectKey`,
 `executedVersion`, `triggeredBy`, `testRun`, `startTimeMillis`,
 `endTimeMillis` and `executionStatus` (`STATUS_SUCCESS` or `STATUS_FAIL`), and
-for a failure `errorCode` and `errorMessage`. The record also keeps the
-payload, which a rerun replays, the result and the console logs; the API
-does not return them. Stored results and error messages, returned test console lines
+for a failure `errorCode` and the redacted `errorMessage`. The listing reads only
+metadata and the failure diagnostic. An authorized rerun passes the exact retained
+input bytes, including any sensitive event data, to the worker's current code.
+If truncation dropped the input, rerun returns 400.
+
+With a storage keyring, SQL seals each new retained input for its execution ID.
+Without a keyring, the input is stored in plaintext and relies on operator-managed
+protection for the database and its backups. Older rows age out under normal
+retention. Stored results and error messages, returned test console lines
 and DEBUG console lines replace saved, staged and Chain secret values and the
 execution's issued platform token with `***`. If a value changes during a run, the
 value the worker received stays protected. An unreadable secret source causes the
 engine to omit those output fields.
 
 `workers.history_max_entry_size` limits the combined bytes of the input, encoded
-result, encoded console lines and error message. Identifiers and other execution
-metadata are outside that limit. A record over budget is marked truncated. The
+result, encoded console lines and error message before sealing. The storage envelope
+and execution metadata are outside that limit. A record over budget is marked truncated. The
 engine drops the newest console lines first, shortens the result to a valid JSON
 string, then drops the whole input. If the error alone exceeds the limit, the
 engine keeps the prefix that fits on a UTF-8 boundary. Console

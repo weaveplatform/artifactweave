@@ -51,16 +51,20 @@ func TestUnitAllAccessibleWorkerSecretsRedacted(t *testing.T) {
 		}
 		t.Cleanup(rt.Close)
 		f.engine.d.Services = func(e runctx.Execution) Session { return rt.Services(e) }
-		opts := RunOptions{TestRun: true, ForceRecord: true, KeepLogs: true,
-			StagedSecrets: []definitions.Entry{{Key: "draft", Value: ptr(staged)}}}
+		opts := RunOptions{
+			TestRun: true, ForceRecord: true, KeepLogs: true,
+			StagedSecrets: []definitions.Entry{{Key: "draft", Value: ptr(staged)}},
+		}
 		if fail {
 			opts.ChainKey = "group"
 		}
 		f.sandbox.run = func(ctx context.Context, _ model.Program, _ model.RunInput, svc port.ContextServices) (model.RunOutput, error) {
 			var values []string
 			for _, call := range []struct{ service, args string }{
-				{runctx.ServiceSecrets, `["own"]`}, {runctx.ServiceSecrets, `["common"]`},
-				{runctx.ServiceSecrets, `["draft"]`}, {runctx.ServiceToken, `[]`},
+				{runctx.ServiceSecrets, `["own"]`},
+				{runctx.ServiceSecrets, `["common"]`},
+				{runctx.ServiceSecrets, `["draft"]`},
+				{runctx.ServiceToken, `[]`},
 			} {
 				reply, callErr := svc.Call(ctx, call.service, "get", json.RawMessage(call.args))
 				if callErr != nil {

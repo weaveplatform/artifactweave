@@ -25,6 +25,8 @@ type workerStore struct{ s *Store }
 // row id is "<worker>/<name>".
 const purposeWorkerSecret = "worker_secrets.value"
 
+const purposeExecutionPayload = "worker_executions.payload"
+
 var workerCols = []string{
 	"key", "action", "enabled", "debug", "shared", "project_key", "description", "source",
 	"program_hash", "failures", "blocked_until", "created_at", "updated_at", "filter_doc",
@@ -556,17 +558,25 @@ var workerExecutionCols = []string{
 	"executed_version", "project_key", "ended_at", "error_code", "truncated",
 }
 
-func scanWorkerExecution(r dialect.EntRow) (model.WorkerExecution, error) {
+func (w workerStore) scanExecution(r dialect.EntRow) (model.WorkerExecution, error) {
 	var (
 		e                model.WorkerExecution
 		action, trigger  string
 		started, elapsed int64
 		ended            sql.NullInt64
+		storedPayload    []byte
 	)
 	if err := r.Scan(&e.ID, &e.WorkerKey, &action, &trigger, &e.Status, &started, &elapsed,
-		&e.Payload, &e.Result, &e.Logs, &e.Error, &e.TraceID, &e.TriggeredBy, &e.TestRun,
+		&storedPayload, &e.Result, &e.Logs, &e.Error, &e.TraceID, &e.TriggeredBy, &e.TestRun,
 		&e.ExecutedVersion, &e.ProjectKey, &ended, &e.ErrorCode, &e.Truncated); err != nil {
 		return e, err //nolint:wrapcheck // wrapped by the caller
+	}
+	if len(storedPayload) != 0 {
+		payload, err := w.s.Unseal(purposeExecutionPayload, e.ID, storedPayload)
+		if err != nil {
+			return model.WorkerExecution{}, err
+		}
+		e.Payload = []byte(payload)
 	}
 	e.Action, e.Trigger = model.WorkerAction(action), model.WorkerTrigger(trigger)
 	e.Started, e.Duration = time.UnixMicro(started).UTC(), dialect.FromMillis(elapsed)
@@ -579,9 +589,13 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 		if err := w.requireWorker(ctx, e.WorkerKey); err != nil {
 			return err
 		}
+		payload, err := w.s.Seal(purposeExecutionPayload, e.ID, string(e.Payload))
+		if err != nil {
+			return err
+		}
 		// Started is NOT NULL so the newest-first keyset compares integers
 		// only; a zero time stores as its own (very negative) instant.
-		_, err := w.s.Exec(
+		_, err = w.s.Exec(
 			ctx,
 			"add worker execution "+e.ID,
 			dialect.Insert("worker_executions", workerExecutionCols),
@@ -592,7 +606,7 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 			e.Status,
 			e.Started.UnixMicro(),
 			dialect.Millis(e.Duration),
-			dialect.EntBytes(e.Payload),
+			payload,
 			dialect.EntBytes(e.Result),
 			dialect.EntBytes(e.Logs),
 			e.Error,
@@ -610,7 +624,7 @@ func (w workerStore) AddExecution(ctx context.Context, e model.WorkerExecution) 
 }
 
 func (w workerStore) Execution(ctx context.Context, id string) (model.WorkerExecution, error) {
-	out, err := scanWorkerExecution(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
+	out, err := w.scanExecution(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
 		"SELECT "+strings.Join(workerExecutionCols, ", ")+" FROM worker_executions WHERE id = ?"), id))
 	return out, w.s.Wrap("get worker execution "+id, err)
 }
@@ -620,7 +634,7 @@ func (w workerStore) ExecutionByTrace(ctx context.Context, traceID string) (mode
 	if traceID == "" {
 		return model.WorkerExecution{}, fmt.Errorf("worker execution trace %q: %w", traceID, kernel.ErrNotFound)
 	}
-	out, err := scanWorkerExecution(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
+	out, err := w.scanExecution(w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
 		"SELECT "+strings.Join(workerExecutionCols, ", ")+" FROM worker_executions WHERE trace_id = ?"), traceID))
 	return out, w.s.Wrap("get worker execution by trace "+traceID, err)
 }
@@ -657,13 +671,26 @@ func (w workerStore) Executions(
 		cond += " AND started_at <= ?"
 		args = append(args, q.To.UnixMicro())
 	}
+	cols := workerExecutionCols
+	if q.MetadataOnly {
+		// The history listing needs the failure diagnostic even when the key
+		// for an old replay input is unavailable. Never fetch its content.
+		cols = slices.Clone(cols)
+		for i, col := range cols {
+			switch col {
+			case "payload", "result", "logs":
+				cols[i] = "NULL"
+			}
+		}
+	}
+
 	var out []model.WorkerExecution
 	err = w.s.Rows(ctx, "list worker executions",
-		"SELECT "+strings.Join(workerExecutionCols, ", ")+" FROM worker_executions WHERE "+cond+
+		"SELECT "+strings.Join(cols, ", ")+" FROM worker_executions WHERE "+cond+
 			dialect.OrderBy(order, true)+" LIMIT ?",
 		append(args, p.Limit+1),
 		func(r *sql.Rows) error {
-			v, err := scanWorkerExecution(r)
+			v, err := w.scanExecution(r)
 			out = append(out, v)
 			return err
 		})

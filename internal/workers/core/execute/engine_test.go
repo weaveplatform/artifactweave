@@ -634,8 +634,10 @@ func TestUnitEngineChainSecretsUnreadable(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.sandbox.run = func(context.Context, model.Program, model.RunInput, port.ContextServices) (model.RunOutput, error) {
-		return model.RunOutput{ErrorCode: model.CodeScriptError, ErrorMessage: "invented message",
-			Logs: []model.LogEntry{{Message: "invented line"}}}, nil
+		return model.RunOutput{
+			ErrorCode: model.CodeScriptError, ErrorMessage: "invented message",
+			Logs: []model.LogEntry{{Message: "invented line"}},
+		}, nil
 	}
 	f.engine.d.Store = noChainStore{f.store}
 	out, err := f.engine.Run(ctx, w, model.TriggerTest, nil,

@@ -250,11 +250,17 @@ and console logs. History results and error messages, debug console logs and tes
 lines mask saved, staged and Chain secret values and the issued platform token with
 `***` **[I]**. Values resolved during execution stay protected if a secret changes.
 If the engine cannot read the configured secrets, it omits those output fields.
+The history API reads metadata and redacted errors. An authorized rerun replays the
+exact retained input using the worker's current source, or returns 400 if the input
+was dropped. The SQL store seals new inputs under the storage keyring with the
+execution ID and a distinct column purpose (decision 0017, maintainer decision
+#2410). Without a keyring, inputs rely on operator-managed at-rest protection.
+Existing rows age out under normal retention.
 The combined byte length of the input, encoded result, encoded console lines and error
 message is bounded by `workers.history_max_entry_size` (130 KiB). Over-budget records
 are marked truncated. The newest console lines go first, then the result is shortened
 to a JSON string prefix and then the input is dropped. An error too large on its own
-is cut at a UTF-8 boundary. Identifying metadata is outside that budget. Records older than
+is cut at a UTF-8 boundary. Metadata and the sealing envelope are outside that budget. Records older than
 `workers.history_max_age` (15 days) are pruned every minute in batches, and each worker
 keeps its `workers.history_max_entries` (100) newest, 7.x's `ttl`, `maxTrimLength` and
 `trimInterval` defaults **[D]**. Memory, CPU and time failures are recorded with distinct

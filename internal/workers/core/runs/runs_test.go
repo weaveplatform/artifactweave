@@ -617,14 +617,21 @@ func TestUnitWorkerHistoryRetentionContract(t *testing.T) {
 	ctx := p1Admin(t.Context())
 	ws := f.store.Workers()
 	const payload = `{ "fixture": "invented-input-value", "sequence": 9007199254740993 }`
-	record := model.WorkerExecution{ID: "first", TraceID: "first", WorkerKey: "p1-hook", ProjectKey: "p1",
-		Payload: []byte(payload), Started: time.Now(), ExecutedVersion: "1", TestRun: true, Truncated: true}
+	record := model.WorkerExecution{
+		ID: "first", TraceID: "first", WorkerKey: "p1-hook", ProjectKey: "p1",
+		Payload: []byte(payload), Result: []byte(`"answer"`), Logs: []byte(`[]`),
+		ErrorCode: model.CodeScriptError, Error: "***", Started: time.Now(), ExecutedVersion: "1", TestRun: true, Truncated: true,
+	}
 	if err := ws.AddExecution(ctx, record); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := f.svc.History(ctx, runs.HistoryQuery{Project: "p1", IncludeTests: true})
 	if err != nil || len(listed) != 1 || listed[0].TraceID != record.TraceID {
 		t.Fatalf("project history: %d entries, %v", len(listed), err)
+	}
+	item := listed[0]
+	if item.Payload != nil || item.Result != nil || item.Logs != nil || item.Error != "***" || item.ErrorCode != model.CodeScriptError {
+		t.Fatal("history listing must carry only execution metadata and the redacted diagnostic")
 	}
 	w, err := ws.Get(ctx, record.WorkerKey)
 	if err != nil {
