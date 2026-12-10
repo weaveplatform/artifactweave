@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox"
 	"github.com/weaveplatform/artifactweave/internal/workers/adapters/sandbox/host"
@@ -105,8 +107,8 @@ func TestAccWorkerContextPlatformHTTP(t *testing.T) {
 	}
 }
 
-func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
-	const password = "worker-context-admin"
+func workerContextServer(t *testing.T, backend, password string, enableHistory bool) (RouterConfig, func(method, path, auth, body string) (int, string)) {
+	t.Helper()
 	var router RouterConfig
 	origHandler := newHandler
 	newHandler = func(c RouterConfig) http.Handler {
@@ -116,6 +118,9 @@ func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
 	t.Cleanup(func() { newHandler = origHandler })
 	cfg := testConfig(t)
 	cfg.Listen = "127.0.0.1:0"
+	if enableHistory {
+		cfg.Workers.HistoryEnabled = true
+	}
 	cfg.BaseURL = "http://registry.test:8082"
 	cfg.Bootstrap.AdminPassword = password
 	if backend == "postgres" {
@@ -152,9 +157,18 @@ func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
 			t.Fatal(err)
 		}
 		defer func() { _ = resp.Body.Close() }()
-		b, _ := io.ReadAll(resp.Body)
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
 		return resp.StatusCode, string(b)
 	}
+	return router, send
+}
+
+func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
+	const password = "worker-context-admin"
+	router, send := workerContextServer(t, backend, password, false)
 	must := func(want int, method, path, auth, body string) {
 		t.Helper()
 		if status, out := send(method, path, auth, body); status != want {
@@ -285,6 +299,102 @@ func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
 	after, err := tokens.List(t.Context(), description)
 	if err != nil || res.ErrorCode != "" || len(after) != len(listed) {
 		t.Fatalf("a worker without platform calls: %d tokens before, %d after (%v); %s", len(listed), len(after), err, res.ErrorMessage)
+	}
+}
+
+// TestAccWorkerEffectiveCodeAuthority checks worker authoring and invocation
+// through the public routes and the server-mediated platform HTTP client.
+func TestAccWorkerEffectiveCodeAuthority(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) { testWorkerEffectiveCodeAuthority(t, backend) })
+	}
+}
+
+func testWorkerEffectiveCodeAuthority(t *testing.T, backend string) {
+	const password = "worker-code-authority"
+	router, send := workerContextServer(t, backend, password, true)
+	must := func(want int, method, path, auth, body string) string {
+		t.Helper()
+		code, out := send(method, path, auth, body)
+		if code != want {
+			t.Fatalf("%s %s: %d %s, want %d", method, path, code, out, want)
+		}
+		return strings.TrimSpace(out)
+	}
+	const (
+		defs     = "/worker/api/v1/workers"
+		project  = "?projectKey=team"
+		operator = "operator"
+	)
+	must(201, http.MethodPost, "/access/api/v1/projects", "admin", `{"project_key":"team","display_name":"Worker team"}`)
+	must(201, http.MethodPut, "/artifactory/api/security/users/operator", "admin",
+		`{"email":"`+operator+`@example.test","password":"`+password+`"}`)
+	must(200, http.MethodPut, "/access/api/v1/projects/team/users/operator", "admin", `{"roles":["Project Admin"]}`)
+	must(200, http.MethodGet, defs, "admin", "")
+	must(403, http.MethodGet, defs, operator, "")
+
+	const initial = "export default async () => 1"
+	const read = `export default async (context) => {
+		try { return (await context.clients.platformHttp.get("/worker/api/v1/workers")).status }
+		catch (err) { return err.status }
+	}`
+	definition := func(key, source string) string {
+		return `{"key":"` + key + `","action":"GENERIC_EVENT","projectKey":"team","enabled":true,"debug":true,"shared":true,"sourceCode":` + mustJSON(t, source) + `}`
+	}
+	must(201, http.MethodPost, defs, "admin", definition("approved", initial))
+	must(201, http.MethodPost, defs, operator, definition("project-owned", read))
+	ownerToken, err := router.Access.Tokens.Issue(t.Context(), accessapi.TokenRequest{Username: "admin", Scope: kernel.UserScope()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	must(200, http.MethodPut, defs, "Bearer "+ownerToken.AccessToken, definition("approved", read))
+
+	// A real project-bound token for the creator passes project administration
+	// for metadata. Its ceiling participates in both code-authoring decisions.
+	token, err := router.Access.Tokens.Issue(t.Context(), accessapi.TokenRequest{
+		Username: "admin", Scope: kernel.Scope{Entries: []kernel.ScopeEntry{
+			{Kind: kernel.ScopeRoles, Project: "team", Names: []string{"Project Admin"}},
+		}}, ProjectKey: "team", ByAdmin: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, editor := range []string{operator, "Bearer " + token.AccessToken} {
+		must(200, http.MethodPut, defs, editor, `{"key":"approved","projectKey":"team","description":"reviewed"}`)
+		must(403, http.MethodPut, defs, editor, definition("approved", initial))
+	}
+	for _, version := range []string{"v1", "v2"} {
+		action := `"GENERIC_EVENT"`
+		if version == "v2" {
+			action = `{"application":"worker","name":"GENERIC_EVENT"}`
+		}
+		test := `{"action":` + action + `,"code":` + mustJSON(t, read) + `,"data":{}}`
+		path := "/worker/api/" + version + "/test/"
+		must(403, http.MethodPost, path+"approved"+project, operator, test)
+		must(403, http.MethodPost, path+"approved"+project, "Bearer "+token.AccessToken, test)
+		got := must(200, http.MethodPost, path+"approved"+project, "admin", test)
+		if got != `{"genericEvent":{"data":200,"executionStatus":"STATUS_SUCCESS"}}` {
+			t.Fatalf("%s creator's keyed test: %s", version, got)
+		}
+		got = must(200, http.MethodPost, path+"project-owned"+project, operator, test)
+		if got != `{"genericEvent":{"data":403,"executionStatus":"STATUS_SUCCESS"}}` {
+			t.Fatalf("%s project's creator's keyed test: %s", version, got)
+		}
+	}
+
+	const success = `{"data":200,"executionStatus":"STATUS_SUCCESS"}`
+	if got := must(200, http.MethodPost, "/worker/api/v1/execute/approved", operator, "{}"); got != success {
+		t.Fatalf("shared invocation: %s", got)
+	}
+	out := must(200, http.MethodGet, "/worker/api/v1/execution_history?workerKey=approved", "admin", "")
+	var history []struct{ TraceID, TriggeredBy string }
+	if err := json.Unmarshal([]byte(out), &history); err != nil || len(history) != 1 ||
+		history[0].TraceID == "" || history[0].TriggeredBy != operator {
+		t.Fatalf("shared invocation history: %s, %v", out, err)
+	}
+	if got := must(200, http.MethodPost, "/worker/api/v1/rerun/approved", operator,
+		`{"historyEntryId":"`+history[0].TraceID+`"}`); got != success {
+		t.Fatalf("shared rerun: %s", got)
 	}
 }
 
