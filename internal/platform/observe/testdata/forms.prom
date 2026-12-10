@@ -1,0 +1,17 @@
+# HELP jfrt_gauge_total Current jobs
+# TYPE jfrt_gauge_total gauge
+jfrt_gauge_total{kind="a"} 2
+jfrt_gauge_total{kind="z"} 2
+# HELP work_age_seconds Age
+# TYPE work_age_seconds gauge
+work_age_seconds 2.5
+# HELP work_runs_total Work runs
+# TYPE work_runs_total counter
+work_runs_total 1.5
+# HELP work_size_bytes Payload sizes
+# TYPE work_size_bytes histogram
+work_size_bytes_bucket{kind="job",le="2"} 1
+work_size_bytes_bucket{kind="job",le="4"} 2
+work_size_bytes_bucket{kind="job",le="+Inf"} 3
+work_size_bytes_sum{kind="job"} 12
+work_size_bytes_count{kind="job"} 3

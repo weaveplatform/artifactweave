@@ -72,6 +72,8 @@
 //
 // # Status
 //
+// P18 adds metrics.enabled and metrics.collect_interval.
+//
 // Implemented P0 to P9c: each phase added the keys of what it built. Moved
 // here in P9d (WEB-18) unchanged; WEB-19 added the module settings accessors.
 // P15 DIST-01 (#2084) added the distribution section, and P17 API-02
