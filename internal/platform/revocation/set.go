@@ -53,8 +53,9 @@ type Set struct {
 }
 
 type reportKey struct {
-	message, kind string
-	index         int
+	file        file
+	cause       string
+	staleIssuer issuerID
 }
 
 // Off returns a disabled set.
@@ -214,7 +215,7 @@ func (s *Set) Reload() (bool, error) {
 	if err != nil {
 		var fe *fileError
 		if errors.As(err, &fe) {
-			s.report("outbound TLS CRL reload refused", fe.file, s.now())
+			s.report("outbound TLS CRL reload refused", fe.file, reportKey{file: fe.file, cause: fe.cause.Error()}, s.now())
 		}
 		s.failures.Add(context.Background(), 1)
 		return false, ErrInvalid
@@ -241,7 +242,8 @@ func (s *Set) read() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if old := s.current.Load(); old != nil {
+	old := s.current.Load()
+	if old != nil {
 		for id, l := range old.lists {
 			updated := next.lists[id]
 			floor := old.numbered[id]
@@ -257,8 +259,13 @@ func (s *Set) read() (bool, error) {
 	}
 	s.sums = sums
 	s.current.Store(next)
-	for _, i := range next.superseded {
-		s.log.Info("outbound TLS CRL superseded", "index", i)
+	for l := range next.superseded {
+		if old != nil {
+			if _, seen := old.superseded[l]; seen {
+				continue
+			}
+		}
+		s.log.Info("outbound TLS CRL superseded", "index", l.index)
 	}
 	for index, expiry := range next.nextUpdates {
 		s.nextUpdate.Record(context.Background(), expiry.Unix(), metric.WithAttributes(attribute.Int("index", index)))
@@ -268,24 +275,23 @@ func (s *Set) read() (bool, error) {
 }
 
 func (s *Set) reportStale(p *snapshot, now time.Time) {
-	for _, l := range p.lists {
+	for id, l := range p.lists {
 		if !now.Before(l.next) {
-			s.report("outbound TLS CRL stale", l.source, now)
+			s.report("outbound TLS CRL stale", l.source, reportKey{staleIssuer: id}, now)
 		}
 	}
 }
 
-func (s *Set) report(message string, f file, now time.Time) {
+func (s *Set) report(message string, source file, key reportKey, now time.Time) {
 	kind := "crl_files"
-	if f.issuer {
+	if source.issuer {
 		kind = "crl_issuer_files"
 	}
-	key := reportKey{message, kind, f.index}
 	s.reportMu.Lock()
 	defer s.reportMu.Unlock()
 	if last, ok := s.last[key]; ok && now.Sub(last) < time.Hour {
 		return
 	}
 	s.last[key] = now
-	s.log.Error(message, "setting", kind, "index", f.index)
+	s.log.Error(message, "setting", kind, "index", source.index)
 }

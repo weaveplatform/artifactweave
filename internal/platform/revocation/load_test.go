@@ -141,6 +141,55 @@ func resign(t *testing.T, id revocationtest.Identity, der []byte, edit func(*pki
 }
 
 func TestUnitReload(t *testing.T) {
+	t.Run("hourly limit per issuer and refusal cause", func(t *testing.T) {
+		f := revocationtest.New(t)
+		now := f.Now
+		f.Lists(t, 1, nil, nil, now.Add(-time.Minute))
+		var logs bytes.Buffer
+		opts := f.Options()
+		opts.Now = func() time.Time { return now }
+		opts.Log = slog.New(slog.NewJSONHandler(&logs, nil))
+		set, err := revocation.Load(opts)
+		storekit.Must(t, err)
+		for _, invalid := range [][]byte{[]byte("invalid"), []byte("-----BEGIN CERTIFICATE-----")} {
+			write(t, f.CRLFile, invalid)
+			for range 2 {
+				_, err = set.Reload()
+				storekit.WantErr(t, err, revocation.ErrInvalid)
+			}
+		}
+		if strings.Count(logs.String(), "outbound TLS CRL stale") != 2 || strings.Count(logs.String(), "outbound TLS CRL reload refused") != 2 {
+			t.Fatal(logs.String())
+		}
+		now = now.Add(time.Hour)
+		_, err = set.Reload()
+		storekit.WantErr(t, err, revocation.ErrInvalid)
+		if strings.Count(logs.String(), "outbound TLS CRL stale") != 4 || strings.Count(logs.String(), "outbound TLS CRL reload refused") != 3 ||
+			strings.Contains(logs.String(), f.CRLFile) {
+			t.Fatal(logs.String())
+		}
+	})
+
+	t.Run("each superseded list logged once", func(t *testing.T) {
+		f := revocationtest.New(t)
+		f.Issuers(t, f.Root)
+		start, expiry := f.Now.Add(-time.Minute), f.Now.Add(time.Hour)
+		first := f.Root.CRL(t, 1, start, expiry)
+		second := f.Root.CRL(t, 2, start, expiry)
+		revocationtest.Blocks(t, f.CRLFile, "X509 CRL", first, second)
+		var logs bytes.Buffer
+		opts := f.Options()
+		opts.Log = slog.New(slog.NewJSONHandler(&logs, nil))
+		set, err := revocation.Load(opts)
+		storekit.Must(t, err)
+		revocationtest.Blocks(t, f.CRLFile, "X509 CRL", first, second, f.Root.CRL(t, 3, start, expiry))
+		changed, err := set.Reload()
+		storekit.Must(t, err)
+		if !changed || strings.Count(logs.String(), "outbound TLS CRL superseded") != 2 {
+			t.Fatal(logs.String())
+		}
+	})
+
 	t.Run("concurrent checks and subscription cancellation", func(t *testing.T) {
 		f := revocationtest.New(t)
 		o := f.Options()

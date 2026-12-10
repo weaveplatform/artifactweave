@@ -25,5 +25,6 @@
 //
 // # Status
 //
-// Implemented in P18 (SEC-06).
+// Implemented in P18 (SEC-06). Stale issuers and distinct reload failures
+// have separate hourly error limits, including within a single PEM bundle.
 package revocation

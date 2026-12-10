@@ -86,6 +86,7 @@ type (
 	list struct {
 		version
 		source  file
+		digest  [sha256.Size]byte
 		next    time.Time
 		revoked map[string]struct{}
 	}
@@ -96,7 +97,12 @@ type snapshot struct {
 	numbered    map[issuerID]version
 	names       map[string]bool
 	nextUpdates map[int]time.Time
-	superseded  []int
+	superseded  map[supersededList]struct{}
+}
+
+type supersededList struct {
+	index  int
+	digest [sha256.Size]byte
 }
 
 func (l version) compare(other version) int {
@@ -114,7 +120,13 @@ type issuer struct {
 }
 
 func parse(inputs []input, now time.Time) (*snapshot, error) {
-	s := &snapshot{lists: make(map[issuerID]*list), numbered: make(map[issuerID]version), names: make(map[string]bool), nextUpdates: make(map[int]time.Time)}
+	s := &snapshot{
+		lists:       make(map[issuerID]*list),
+		numbered:    make(map[issuerID]version),
+		names:       make(map[string]bool),
+		nextUpdates: make(map[int]time.Time),
+		superseded:  make(map[supersededList]struct{}),
+	}
 	issuers := make(map[string][]issuer)
 	for _, in := range inputs {
 		if in.issuer {
@@ -211,7 +223,7 @@ func (s *snapshot) choose(id issuerID, candidates []*list) {
 	}
 	for _, l := range candidates {
 		if l != best {
-			s.superseded = append(s.superseded, l.source.index)
+			s.superseded[supersededList{l.source.index, l.digest}] = struct{}{}
 		}
 	}
 }
@@ -231,7 +243,13 @@ func indexList(crl *x509.RevocationList, f file, now time.Time) (*list, error) {
 			}
 		}
 	}
-	l := &list{source: f, version: version{crl.Number, crl.ThisUpdate}, next: crl.NextUpdate, revoked: make(map[string]struct{}, len(crl.RevokedCertificateEntries))}
+	l := &list{
+		source:  f,
+		digest:  sha256.Sum256(crl.Raw),
+		version: version{crl.Number, crl.ThisUpdate},
+		next:    crl.NextUpdate,
+		revoked: make(map[string]struct{}, len(crl.RevokedCertificateEntries)),
+	}
 	for _, entry := range crl.RevokedCertificateEntries {
 		for _, ext := range entry.Extensions {
 			if ext.Critical || ext.Id.String() == "2.5.29.29" {
