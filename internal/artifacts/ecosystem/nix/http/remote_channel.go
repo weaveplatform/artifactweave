@@ -63,7 +63,7 @@ func (h handler) remoteChannel(r *http.Request, name string) (nixfmt.Snapshot, s
 		PermissionFolder:  true,
 		PermissionPath:    folder,
 		Path:              folder,
-		ExternalURL:       channels.JoinPath(name).String(),
+		ExternalURL:       channels.JoinPath(url.PathEscape(name)).String(),
 		Method:            http.MethodGet,
 		Variant:           "nix-channel-v1",
 		NoCrossOriginAuth: true,
