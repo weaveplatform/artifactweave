@@ -634,6 +634,11 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewNativeLogin(e)
 	apiReviewLoggers(e)
 	apiReviewLDAPTest(e)
+	if served && e.OperationID == "reorderLdapSettings" {
+		e.Effects = "validate and save the complete LDAP connection order in one guarded transaction; login and group synchronization use the committed order"
+		e.Admission += "; current platform administrator required under the administration guard"
+		e.Evidence = append(e.Evidence, "internal/access/core/ldap/order.go", "test/server/access/ldap_reorder_test.go")
+	}
 	apiReviewLDAPGroups(e)
 	apiReviewCleanupObservation(e)
 	apiReviewCleanupCoordination(e)

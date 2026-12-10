@@ -225,6 +225,9 @@ type Execution struct {
 	// reads under the worker's own; empty for none. It is not Chain, the
 	// call chain.
 	SharedChain string
+	// Protect registers a secret for output redaction before a context call uses it.
+	// Concurrent context calls may invoke it concurrently.
+	Protect func(string)
 }
 
 // Services returns the context services of one execution. The engine calls

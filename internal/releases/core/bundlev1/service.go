@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"time"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
@@ -36,7 +37,7 @@ type Service struct {
 	// Keys, Repositories and Work are what signing needs (CanSign): the
 	// default bundle signing key, the storing repository's configuration
 	// and the queue the store work item joins.
-	Keys         DefaultKeys
+	Keys         BundleSigner
 	Repositories RepositoryReader
 	Work         Enqueuer
 	// Items removes a deleted signed source version's folder from its
@@ -54,6 +55,8 @@ type Service struct {
 // Content is what a create or update sets: everything but the name and
 // version, which the create body or the update path names.
 type Content struct {
+	ProjectKey        string
+	SigningKeyAlias   string
 	Description       string
 	Notes             model.ReleaseNotes
 	StoringRepository string
@@ -127,6 +130,17 @@ func (s Service) resolve(ctx context.Context, spec model.BundleSpec) ([]model.Bu
 	return Assemble(spec, resolved)
 }
 
+func checkProject(ctx context.Context, owner, requested string) error {
+	p, _ := kernel.FromContext(ctx)
+	if project := accessapi.ProjectScopeOf(p).Key; project != "" && project != owner {
+		return kernel.ErrForbidden
+	}
+	if requested != "" && requested != owner {
+		return invalidf("spec.project_key does not match the version's project")
+	}
+	return nil
+}
+
 // Create resolves c's queries as the caller and stores name/version OPEN,
 // created now by the caller, or, on a dry run, returns it unstored. An
 // empty name or version or an invalid spec is kernel.ErrInvalid, and an
@@ -136,6 +150,12 @@ func (s Service) Create(ctx context.Context, name, version, projectKey string, c
 		return Version{}, invalidf("a release bundle needs a name and a version")
 	}
 	if err := validate(c.Spec); err != nil {
+		return Version{}, err
+	}
+	if projectKey == "" {
+		projectKey = c.ProjectKey
+	}
+	if err := checkProject(ctx, projectKey, c.ProjectKey); err != nil {
 		return Version{}, err
 	}
 	switch _, err := s.Store.Bundles().Get(ctx, name, version); {
@@ -160,7 +180,7 @@ func (s Service) Create(ctx context.Context, name, version, projectKey string, c
 		return Version{Bundle: b, Artifacts: owned(b, artifacts)}, nil
 	}
 	if c.Sign {
-		if err := s.seal(ctx, &b, artifacts, c.Passphrase); err != nil {
+		if err := s.seal(ctx, &b, artifacts, c.SigningKeyAlias, c.Passphrase); err != nil {
 			return Version{}, err
 		}
 	}
@@ -200,6 +220,9 @@ func (s Service) Update(ctx context.Context, name, version string, c Content) (V
 	if !cur.State.Editable() {
 		return Version{}, ErrSigned
 	}
+	if err := checkProject(ctx, cur.ProjectKey, c.ProjectKey); err != nil {
+		return Version{}, err
+	}
 	artifacts, err := s.resolve(ctx, c.Spec)
 	if err != nil {
 		return Version{}, err
@@ -219,10 +242,11 @@ func (s Service) Update(ctx context.Context, name, version string, c Content) (V
 	var signed model.ReleaseBundle
 	if c.Sign {
 		signed = next(cur)
-		if err := s.seal(ctx, &signed, artifacts, c.Passphrase); err != nil {
+		if err := s.seal(ctx, &signed, artifacts, c.SigningKeyAlias, c.Passphrase); err != nil {
 			return Version{}, err
 		}
 	}
+	owner := cur.ProjectKey
 	var b model.ReleaseBundle
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
 		// Signing may have happened while the queries ran. The lock keeps
@@ -234,6 +258,10 @@ func (s Service) Update(ctx context.Context, name, version string, c Content) (V
 		}
 		if !cur.State.Editable() {
 			return ErrSigned
+		}
+		// A delete and re-create can put a different project's version at this key.
+		if cur.ProjectKey != owner {
+			return kernel.ErrConflict
 		}
 		b = next(cur)
 		// The list is replaced while the version is still OPEN, which the

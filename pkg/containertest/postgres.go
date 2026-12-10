@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"testing"
+	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 	"github.com/testcontainers/testcontainers-go"
+	tcexec "github.com/testcontainers/testcontainers-go/exec"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
@@ -104,5 +107,52 @@ func Removed(ctx context.Context, id string) error {
 		return fmt.Errorf("inspect container %s: %w", id, err)
 	default:
 		return errors.New("container " + id + " is still present")
+	}
+}
+
+// Exec runs argv inside this fixture's container, combining its standard output and error.
+func (e PostgresEndpoint) Exec(ctx context.Context, argv ...string) (string, error) {
+	cli, err := testcontainers.NewDockerClientWithOpts(ctx)
+	if err != nil {
+		return "", fmt.Errorf("docker client: %w", err)
+	}
+	defer func() { _ = cli.Close() }()
+	process, err := cli.ExecCreate(ctx, e.ContainerID, client.ExecCreateOptions{
+		Cmd: argv, AttachStdout: true, AttachStderr: true,
+	})
+	if err != nil {
+		return "", fmt.Errorf("create postgres command: %w", err)
+	}
+	stream, err := cli.ExecAttach(ctx, process.ID, client.ExecAttachOptions{})
+	if err != nil {
+		return "", fmt.Errorf("attach postgres command: %w", err)
+	}
+	defer stream.Close()
+	stop := context.AfterFunc(ctx, func() { _ = stream.Conn.Close() })
+	defer stop()
+	options := tcexec.ProcessOptions{Reader: stream.Reader}
+	tcexec.Multiplexed().Apply(&options)
+	data, err := io.ReadAll(options.Reader)
+	out := string(data)
+	if err != nil {
+		return out, fmt.Errorf("read postgres command: %w", err)
+	}
+	// Docker can close the stream before it marks the process stopped.
+	for {
+		state, err := cli.ExecInspect(ctx, process.ID, client.ExecInspectOptions{})
+		if err != nil {
+			return out, fmt.Errorf("inspect postgres command: %w", err)
+		}
+		if !state.Running {
+			if state.ExitCode != 0 {
+				return out, fmt.Errorf("postgres command exit %d: %s", state.ExitCode, out)
+			}
+			return out, nil
+		}
+		select {
+		case <-ctx.Done():
+			return out, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 }

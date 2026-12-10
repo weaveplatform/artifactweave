@@ -85,7 +85,8 @@
 // Implemented P17 (RT-04). The engine that builds and closes Services per
 // execution arrives with EXE-01; the pool that calls them with RT-03.
 // The platformToken's issue and revocation ask no token worker (HOOK-08,
-// #2263).
+// #2263). SEC-13 (#2410) registers issued tokens and resolved secrets with
+// the execution for output redaction, including values rotated during a run.
 //
 // # Testing
 //
