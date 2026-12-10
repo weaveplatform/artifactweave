@@ -99,7 +99,8 @@
 //
 // Implemented P17: the helper, its event loop, console capture and the
 // limits (RT-02); the context members (RT-04, #2251). The pool that starts
-// helpers is RT-03's.
+// helpers is RT-03's. P18 SEC-12 orders context calls and the first limit
+// breach on the helper's output pipe (TestUnitHostContextCallAtBreach).
 //
 // # Testing
 //

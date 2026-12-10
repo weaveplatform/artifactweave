@@ -181,6 +181,13 @@ func (x *execution) sendCall(service, method string, args []goja.Value) (uint64,
 	if err != nil {
 		return 0, err //nolint:wrapcheck // goja's text is the script's error
 	}
+	// A watchdog can interrupt while this native call prepares its arguments.
+	// Serialize its frame with breach so only the terminal result can follow.
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.kind != "" || x.stopped {
+		return 0, errStopped
+	}
 	x.nextCall++
 	id := x.nextCall
 	err = x.h.out.write(sandbox.Call{
