@@ -172,6 +172,19 @@ func admit(ctx context.Context, project string) (p kernel.Principal, platform bo
 	return p, false, kernel.ErrForbidden
 }
 
+// CanAuthor reports whether an admitted administrator may supply code that
+// runs with the recorded creator's full user permissions. A mixed token can
+// carry applied-permissions/user and still cap the resources it may access.
+func CanAuthor(p kernel.Principal, creator string) bool {
+	if creator == "" || p.Name != creator || accessapi.NarrowedToken(p) {
+		return false
+	}
+	return p.TokenID == "" || !slices.ContainsFunc(p.Scope.Entries, func(e kernel.ScopeEntry) bool {
+		return e.Kind == kernel.ScopeArtifact || e.Kind == kernel.ScopeBuild ||
+			e.Kind == kernel.ScopeRepo || e.Kind == kernel.ScopeProject
+	})
+}
+
 // scope is the project a save acts for: the body's projectKey, which the
 // query's, when sent, must equal. The pinned client sends it in the body
 // alone when it deploys (deploy_cmd.go deployRequest), and the update
@@ -521,7 +534,7 @@ func (s *Service) Update(ctx context.Context, in Save) error {
 		}
 		return err
 	}
-	_, platform, err := admit(ctx, project)
+	p, platform, err := admit(ctx, project)
 	if err != nil {
 		return err
 	}
@@ -529,19 +542,26 @@ func (s *Service) Update(ctx context.Context, in Save) error {
 		return err
 	}
 	var hash string
+	var compileErr error
 	if in.SourceCode != nil {
-		if hash, err = s.compile(ctx, *in.SourceCode); err != nil {
-			return err
-		}
+		hash, compileErr = s.compile(ctx, *in.SourceCode)
 	}
 	return s.d.Store.Tx(ctx, func(tctx context.Context) error { //nolint:wrapcheck // as Create
 		ws := s.d.Store.Workers()
-		before, err := ws.Get(tctx, in.Key)
+		before, err := ws.Lock(tctx, in.Key)
 		if errors.Is(err, kernel.ErrNotFound) || (err == nil && !platform && before.ProjectKey != project) {
 			return notFound(in.Key)
 		}
 		if err != nil {
 			return fmt.Errorf("get worker %q: %w", in.Key, err)
+		}
+		// Compare against the locked revision. The hash covers decoded source,
+		// so a full deploy can repeat the same code in either wire encoding.
+		if in.SourceCode != nil && (compileErr != nil || hash != before.ProgramHash) && !CanAuthor(p, before.CreatedBy) {
+			return kernel.ErrForbidden
+		}
+		if compileErr != nil {
+			return compileErr
 		}
 		w := before
 		apply(&w, in)

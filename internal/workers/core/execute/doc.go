@@ -55,9 +55,9 @@
 //   - The history is written only with workers.history_enabled: a failure
 //     always, a success when the worker is debug or the run forces it, a
 //     test run only when forced. Entries are cut to
-//     workers.history_max_entry_size, the logs first and then the result.
-//   - No secret value, saved or staged, reaches a record or a log line: each
-//     is replaced by ***.
+//     workers.history_max_entry_size across logs, result, payload and error.
+//   - Stored results and errors, returned test console lines and debug logs
+//     mask saved, staged and Chain secrets and the issued platform token.
 //   - Ten counted failures in ten minutes block the worker for 2^level
 //     seconds, up to 1,024 s; the counting restarts after 24 hours. Queue
 //     timeouts, a closing pool and test runs do not count.
@@ -82,7 +82,8 @@
 // Implemented P17 (EXE-01). EXE-02 (#2254) calls it for execute, rerun
 // and the test runs; EXE-03, HOOK-01 and HOOK-02 add the other triggers.
 // HOOK-08 (#2263) dropped BEFORE_TOKEN_EXPIRY's status family: it returns
-// a message only.
+// a message only. P18 SEC-13 (#2410) bounds retained content and masks every
+// execution secret source in history output and debug logs.
 //
 // # Testing
 //

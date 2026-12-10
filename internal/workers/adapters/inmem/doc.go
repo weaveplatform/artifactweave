@@ -52,7 +52,8 @@
 // Implemented P2: the worker store, as the metadata store's (pull request
 // 3). Moved here in P9d, which added Store and New; P17 API-03 (#2249) added
 // the properties; EXE-01 (#2253) added the execution queries, the batched
-// prune and trim, and the back-off.
+// prune and trim, and the back-off. SEC-13 (#2410) projects metadata for
+// the public history listing while retaining the original input for replay.
 //
 // # Testing
 //

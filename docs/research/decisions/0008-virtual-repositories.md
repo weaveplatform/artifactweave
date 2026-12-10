@@ -1,6 +1,11 @@
 # 0008: Virtual repositories
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **virtual behaviour delivered in P10** ([P10 sign-off](../../testing/phase10-signoff.md)).
+The Build status row reads "Implementation delivered; qualification in progress" while [QUA-01](https://github.com/weaveplatform/artifactweave/issues/2378) reconciles the final combined-main evidence.
+P28 and the named format phases own the remaining client contracts, and P35 owns multi-node cache coordination.
+P19 owns the Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 25 section 11](../25-npm.md#11-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)). Rules R1 to R11 amended on 2026-11-15 against the Artifactory 7.161.26 sources, JFrog's documentation, the 7.x release notes and public Jira ([#1530](https://github.com/weaveplatform/artifactweave/issues/1530)).
 
@@ -18,9 +23,9 @@ members and, for some package types, caches the merged result for
 `internal/artifacts/core/virtual` holds the shared engine, as decision
 [0044](0044-modular-monolith-migration.md) and the target layout
 ([5-modular-monolith](../architecture-options/5-modular-monolith.md), lines 659-665)
-place it: `resolve.go` for member order, the `defaultDeploymentRepo` and
-`hideUnauthorizedResources`; `merge.go` for the `Merger` contract a format implements;
-`cache.go` for `virtualRetrievalCachePeriodSecs`. Each format's merge lives in
+place it. `resolve.go` handles member order and final download answers. `deploy.go`
+resolves the `defaultDeploymentRepo`. `merge.go` defines the `Merger` contract and
+`cache.go` applies `virtualRetrievalCachePeriodSecs`. Each format's merge lives in
 `internal/artifacts/ecosystem/<type>/virtual.go`.
 
 Rules R1 to R11 are Artifactory 7.x's, and P10 implements them. The P10 delivery
@@ -46,7 +51,8 @@ A virtual repository searches its real members in six groups:
 Within a group the order is the configured order after nested virtuals are flattened depth
 first (R2). A remote listed before a local is therefore searched after it, unless only the
 remote has `priorityResolution`. Package handlers walk the same list and leave the caches
-out while remote members remain in it, so each remote is asked once.
+out while remote members remain in it, so each remote is asked once. RubyGems native
+handlers use this package order without the priority groups.
 
 A remote's cache step checks the copy it finds for expiry. An expired copy is not found
 there, so a later cache's fresh copy wins. Otherwise the remote's own step revalidates the
@@ -72,6 +78,9 @@ request names a path, a nested virtual whose own include or exclude patterns rej
 dropped with its members. 7.x has no cycle refusal at save time: its code saves a cycle and
 JFrog's page only warns "Be careful not to create an infinite loop of nested repositories".
 Whether the UI or the REST validator refuses one is **[I]**.
+
+This is the effective-member walk. Search consumers that evaluate each permitted route
+through the graph use the [route-aware walk](../../implementation/virtual-traversal.md#one-traversal-two-policies).
 
 Sources: `repo/virtual/VirtualRepositoryConfigResolverImpl.VirtualConfigResolverHelper.resolve`
 109-143; `repo/virtual/VirtualResolverRequestFilter.accepts` 90-109 and `comparePaths`
@@ -123,7 +132,7 @@ Sources: `repo/virtual/ArtifactoryVirtualDownloadStrategy.processStandard` 209-2
 ### R4. Hiding unauthorized resources
 
 When the virtual's `hideUnauthorizedResources` (default false) or the global security setting
-of that name is on, a 401 or 403 that the walk would answer becomes 404
+of that name is on, a 401 or 403 that the item download walk would answer becomes 404
 `Resource not found; Path: '<repoPath>'`. Otherwise an anonymous caller who would get 403
 gets the 401 challenge; the challenge's body is **[I]**, since `sendAuthorizationRequired`
 is closed code: artifactweave writes `Unauthorized`, as 6.20's
@@ -346,7 +355,7 @@ every request too: no 7.x model carries the field for it, and its reindex cache
 ([RTFACT-18934](https://jfrog.atlassian.net/browse/RTFACT-18934)) is a system property's
 **[I]**.
 
-The cache (`core/virtual/cache.go`, [#1543](https://github.com/weaveplatform/artifactweave/issues/1543))
+The cache (`internal/artifacts/core/virtual/cache.go`, [#1543](https://github.com/weaveplatform/artifactweave/issues/1543))
 keys an entry by virtual repository, document, member list, the members the caller may read
 in whole, and base URL. A caller who may read only part of a member, or of the virtual
 repository through an `ANY` target, gets a merge of its own on every request. Each node holds
@@ -381,8 +390,8 @@ and a remote behaving as it does on Artifactory.
 
 ## Artifactory 7.x check
 
-The decision stands against 7.161.32 as a plan for P10, with R1 to R11 checked against the
-7.161.26 sources on 2026-11-15 (#1530). The 7.x notes add inputs for P10:
+The 7.x compatibility review includes R1 to R11, checked against the 7.161.26 sources on
+2026-11-15 (#1530), and these 7.161.32 findings:
 - **Projects.** A virtual repository may include repositories not assigned or shared to its
   project ([7.104.5](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71045-self-managed)).
 - **npm dist-tags.** Custom dist-tags resolve to the first member that has the tag, unless
@@ -404,9 +413,12 @@ can read, with `repo` set to the virtual's key; a folder's children are the unio
 members' children. `?lastModified` and `?permissions` answer 400
 `This method can only be invoked on local/cached repositories.` `?properties` answers from
 the first member with non-empty properties, and otherwise 404 `No properties could be found.`
-`?list` and `?stats` are supported: [7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed)
-fixed `?list&deep=1` on a nested virtual (RTDEV-62248). HTML browsing of
-`/<virtual>/<folder>/` lists the remote members' live children too. Two answers are
+`?list` is supported, including `?list&deep=1` on a nested virtual
+([7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed),
+RTDEV-62248). `?stats` checks Read on
+the virtual path. An admitted request answers 404 `Unable to find item path` because
+virtual paths have no statistics of their own ([#1638](https://github.com/weaveplatform/artifactweave/pull/1638)).
+HTML browsing of `/<virtual>/<folder>/` lists the remote members' live children too. Two answers are
 **[I]**: that the children ignore the virtual's own patterns, and that `?properties` checks
 no Read on each member.
 
@@ -438,22 +450,25 @@ virtual, with these answers, each a 400:
   `Cannot set repository reference '<ddr>' as the default deployment repository for virtual repository '<key>' since it is not included in the repository references`.
   An update that takes the `defaultDeploymentRepo`'s member away and keeps it:
   `Cannot remove repository reference '<ddr>' since it is defined as the default deployment repository for the virtual repository '<key>'`.
-  An update that changes neither is accepted.
-- A member of a type the virtual does not take, checked only when the save changes the
-  members or the `defaultDeploymentRepo`:
+  An update that changes neither keeps the existing deployment choice.
+- A remote or virtual `defaultDeploymentRepo`: R6's answer.
+- A member or `defaultDeploymentRepo` of a type the virtual does not take, checked for
+  the member list when membership changes and for the deployment repository when that
+  reference changes:
   `Virtual repository '<key>' has package type '<V>' but includes non-matching repository '<m>' with package type '<M>'`,
   where the types are `RepoType`'s names (`Npm`, `Maven`, `HelmOCI`, `YUM`). The create API
   refuses a mismatch from
   [7.133.3](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71333-self-managed)
   (RTDEV-62756; [research 03](../03-repository-configuration-model.md),
   [#394](https://github.com/weaveplatform/artifactweave/issues/394)).
-- A remote or virtual `defaultDeploymentRepo`: R6's answer.
 
 No cycle is refused (R2). The interceptors run in no set order, so which message a save with
 several faults gets is **[I]**; artifactweave checks in the order above. That each refusal
 answers 400 is **[I]** too, from the exception mappers below, since the repositories
 resource is closed code. artifactweave applies these rules from
 [#1532](https://github.com/weaveplatform/artifactweave/issues/1532) (`repos.CheckMembers`).
+NuGet's normalized-version compatibility check runs after reference validation and before
+the deployment repository checks ([0038](0038-nuget.md)).
 
 Sources: `repo/interceptor/config/VirtualRepoConfigChangeInterceptor` 56-156, gated by
 `artifactory.virtual.block.package.type.mismatch` (default true);
@@ -489,9 +504,12 @@ and conformance and sign-off
 ([EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528)). Each family
 epic amends its own row of the format table when it lands. GitHub closed
 [QUA-03 #1571](https://github.com/weaveplatform/artifactweave/issues/1571) with
-documentation PR #1708; the remaining decision acceptance and final combined-main
-qualification are recorded in
-[EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528).
+documentation PR #1708. The [P10 sign-off](../../testing/phase10-signoff.md) records
+the delivery evidence. [EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528)
+recorded the passing [repaired-baseline run](https://github.com/weaveplatform/artifactweave/actions/runs/44504114867)
+before it closed. Final combined-main qualification remains pending reconciliation
+of the evidence and the P10 Build status row by
+[QUA-01 #2378](https://github.com/weaveplatform/artifactweave/issues/2378).
 
 The P9c sections below describe the adapters before P10 adoption, including
 Ansible's earlier failure and nested-member answers. All seven
@@ -501,15 +519,15 @@ those adapters, R3's fall-through included. The later
 [23-adapter conformance table](../../implementation/virtual-adapter-conformance.md)
 adds the guarded member-order/nesting/cycle qualification in merged #1715; the
 [shared traversal](../../implementation/virtual-traversal.md) records the two
-resolution contracts consolidated in merged #1718. Status remains Proposed until
-#1528 records the remaining acceptance and required final combined-main
-qualification; closed child tickets alone do not establish that gate.
+resolution contracts consolidated in merged #1718.
 
 The current [P10 inference register](../../operations/virtual-repositories.md#inference-register)
 links each **[I]** answer to its comparison entry on
 [#216](https://github.com/weaveplatform/artifactweave/issues/216), including the
 original "From #1530" entry and the
 [published closeout update](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6991066992).
+The [ADR-03 comparison update](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7591076467)
+adds the Chef and Puppet caching questions and the Debian architecture default.
 Each retains its checked source version and capture limits. These questions are
 registered for P19; their publication is not a live Artifactory observation.
 
@@ -528,6 +546,8 @@ These assignments describe planned work, not current runtime support.
 ## Verification
 
 - Merge unit tests per format with fixture member sets.
+- `TestAccStorageAnswersStats` pins the virtual-path Read check and the absence of
+  statistics on admitted virtual paths.
 - Native acceptance: each supported virtual consumer resolves through local and remote
   members, including Go. Publication follows the family
   [DDR contract](../../operations/virtual-repositories.md#r6-deployment-deletion-and-transfers); exercise the
@@ -538,7 +558,9 @@ These assignments describe planned work, not current runtime support.
   applies, updates, obtains a clean plan and destroys every in-scope
   `artifactory_virtual_*_repository` resource. The
   [qualification ledger](../../testing/phase10-signoff.md) records native workflows,
-  the four provider absences and the final combined-main gate in #1528.
+  the four provider absences and the qualification criteria.
+  [QUA-01 #2378](https://github.com/weaveplatform/artifactweave/issues/2378)
+  identifies the evidence from the later main commit that contains the P10 changes.
 
 ## References
 

@@ -266,10 +266,21 @@ then). History is off by default, as `worker.execution.history.enabled` is in 7.
 A record holds the trace ID (32 hex digits, also the rerun key **[I]**), worker, action,
 trigger, who triggered it, test flag, executed version, project, start and end, status
 (`STATUS_SUCCESS` or `STATUS_FAIL`, the documented execute enum **[D]**), error code and message, payload, result
-and console logs. Every secret value the worker can read, saved or staged, is replaced
-by `***` in the logs, result and error before they are stored or logged **[I]**. A record
-over `workers.history_max_entry_size` (130 KiB) is cut, logs first, then the result to a
-prefix of its text, then the payload, and marked truncated. Records older than
+and console logs. History results and error messages, debug console logs and test console
+lines mask saved, staged and Chain secret values and the issued platform token with
+`***` **[I]**. Values resolved during execution stay protected if a secret changes.
+If the engine cannot read the configured secrets, it omits those output fields.
+The history API reads metadata and redacted errors. An authorized rerun replays the
+exact retained input using the worker's current source, or returns 400 if the input
+was dropped. The SQL store seals new inputs under the storage keyring with the
+execution ID and a distinct column purpose (decision 0017, maintainer decision
+#2410). Without a keyring, inputs rely on operator-managed at-rest protection.
+Existing rows age out under normal retention.
+The combined byte length of the input, encoded result, encoded console lines and error
+message is bounded by `workers.history_max_entry_size` (130 KiB). Over-budget records
+are marked truncated. The newest console lines go first, then the result is shortened
+to a JSON string prefix and then the input is dropped. An error too large on its own
+is cut at a UTF-8 boundary. Metadata and the sealing envelope are outside that budget. Records older than
 `workers.history_max_age` (15 days) are pruned every minute in batches, and each worker
 keeps its `workers.history_max_entries` (100) newest, 7.x's `ttl`, `maxTrimLength` and
 `trimInterval` defaults **[D]**. Memory, CPU and time failures are recorded with distinct
@@ -859,6 +870,17 @@ runs unsaved code against a supplied payload without side effects through
 `platformHttp` (writes are refused); `rerun` replays a recorded execution's payload.
 Execution history keeps the payload, result, logs, duration and status per execution,
 pruned by age.
+
+**Authoring authority.** Creation records the worker's creator. An executable
+revision and every test supplying code for a saved key require that creator,
+admitted as a platform administrator or an administrator of the named project,
+with a credential carrying the creator's full execution scope. A project-bound
+or named-role-only token can be sufficient for metadata management and still
+receive 403 for authoring. Other admitted administrators can update metadata,
+including resending the approved source. Shared execution and reruns run the
+approved program with the creator's current permissions through the platform
+handler. Keyed tests of new workers retain the pre-deploy CLI workflow. This
+is the maintainer's P18 authoring decision **[I]**. [SEC-14](https://github.com/weaveplatform/artifactweave/issues/2411)
 
 **Secrets.** Values a worker needs (for example an outbound API key) are stored as worker
 secrets, sealed ([0017](0017-sealed-columns-and-master-key.md)), and exposed to the worker
