@@ -14,6 +14,7 @@ const (
 	ConfigOIDC             ConfigKind = "oidc"
 	ConfigOIDCMapping      ConfigKind = "oidc_identity_mapping"
 	ConfigLDAP             ConfigKind = "ldap"
+	ConfigLDAPOrder        ConfigKind = "ldap_order"
 	ConfigLDAPGroup        ConfigKind = "ldap_group"
 	ConfigSAML             ConfigKind = "saml"
 	ConfigCrowd            ConfigKind = "crowd"
