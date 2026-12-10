@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
+	bundlesigning "github.com/weaveplatform/artifactweave/internal/releases/core/signing"
 )
 
 // releaseRepos holds the release-bundles repository and a generic one.
@@ -72,7 +73,7 @@ func signingAPI(t *testing.T) (DistributionAPI, port.Store, *queued) {
 		t.Fatal(err)
 	}
 	q := &queued{}
-	s.Bundles.Keys, s.Bundles.Repositories, s.Bundles.Work = keys, releaseRepos{}, q
+	s.Bundles.Keys, s.Bundles.Repositories, s.Bundles.Work = bundlesigning.Keys{Store: keys}, releaseRepos{}, q
 	return s, st, q
 }
 

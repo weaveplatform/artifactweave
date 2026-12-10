@@ -106,6 +106,8 @@
 //
 // # Status
 //
+// P18 create and update return the resolved specification, source paths and byte total.
+//
 // P15: the Distribution system operations (RB-01), the release bundle v1
 // versions (RB-03), the Distribution permissions and tokens (RB-09,
 // #2091), the signing key operations (KEY-03), bundle retention v1

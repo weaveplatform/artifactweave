@@ -1,6 +1,11 @@
 # 0014: Build-info
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P5 (Done 2026-10-16)** ([Build status](../../implementation/plan.md#build-status)).
+Publishing, reads, append, rename, promotion, deletion and retention are delivered, with the build-info save hooks from [P17](../../implementation/p17-qualification.md).
+P24 owns Release Bundles v2, P26 owns Xray scanning, and P28 owns Builds Diff and the remaining build, search and archive contracts.
+P19 owns the Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 22 section 6](../22-aql-searches-build-info.md#6-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
@@ -34,7 +39,8 @@ the status codes and headers the CLI checks:
   - `GET /api/build/{name}` answers 404 for an unknown name;
   - `GET /api/build/{name}/{number}` takes `started` and `project`. Without `started` it
     answers the latest run with that number.
-  - **`diff`** asks for the Builds Diff of the run against an older one, which is not
+  - **Not delivered (owner: P28).** Builds Diff needs the comparison contract.
+    **`diff`** asks for the Builds Diff of the run against an older one, which is not
     served ([DV-088](../../implementation/deviations.md#api-behaviour)). The request is
     checked as Artifactory 6.20's `BuildResource.getBuildInfo` checks it: `diff=null` is a
     400 `Parameter 'diff' must contain a value, if specified.`, a number with no run is a
@@ -43,7 +49,8 @@ the status codes and headers the CLI checks:
     the build number to compare against.` A request that passes answers 501, not the run,
     which a client would take for the comparison.
 - **Changes:**
-  - append answers 204;
+  - append answers 204, with optional durable replay when the caller supplies an
+    `Idempotency-Key` ([API reliability](../api-reliability/README.md));
   - rename answers 200 `text/plain` `Build renaming of '<from>' to '<to>' was successfully
     started.` ([renamebuild](https://docs.jfrog.com/integrations/reference/renamebuild.md)),
     although the rename is done when it answers;
@@ -59,7 +66,8 @@ the status codes and headers the CLI checks:
   so the CLI skips its AQL fallback.
 
 **Run identity.** A run is identified by project, name, number and `started`.
-- The same name and number may be published more than once, and each publish is a new run.
+- Publishing the same name and number with a different `started` creates another run.
+  An authorized publish with the same run identity replaces its document.
 - The store's unique key is `(project, name, number, started)`.
 - `jf rt bp --overwrite` relies on this: it sends a number once per existing run, and each
   occurrence deletes one run.
@@ -176,15 +184,16 @@ of that run would: its document goes, and its artifacts too with `deleteBuildArt
 
 **No Terraform resources.** Neither JFrog provider manages build-info (research 22 §3.5).
 
-**Workers.** A publish runs `BEFORE_BUILD_INFO_SAVE` workers between its validation and
-authorization and its transaction, and `AFTER_BUILD_INFO_SAVE` workers once it commits
+**Workers.** A publish runs `BEFORE_BUILD_INFO_SAVE` workers after validation and the
+initial Deploy check, before its transaction. It runs `AFTER_BUILD_INFO_SAVE` workers once it commits
 ([0026](0026-workers-runtime.md), Build-info gates;
 [#2262](https://github.com/weaveplatform/artifactweave/issues/2262)). A `STOP` answers 403
 with the worker's message and stores nothing, so a run it would have replaced stays; a
 `WARN` publishes with `X-JFrog-Worker-Warning`. Only `PUT /api/build` is a save: append,
 rename, promotion, deletion and retention run neither action **[I]**. The workers see the
-run as JFrog's `DetailedBuildRun`, derived from the document, and a payload over 100 KiB
-fails the worker with `WORKER_PAYLOAD_TOO_LARGE` and publishes **[I]**. The document
+run as JFrog's `DetailedBuildRun`, derived from the document, and a payload over
+`workers.payload_limit` (100 KiB by default) fails the worker with
+`WORKER_PAYLOAD_TOO_LARGE` and the publish proceeds **[I]**. The document
 item's write asks no item-level worker.
 
 ## Rationale
@@ -271,8 +280,9 @@ rename and delete texts. No release after 7.161.32 self-managed or 7.174.0 SaaS,
 
 - Xray-related build fields are currently accepted and ignored; P26 owns actual scanning
   and its effects on build workflows.
-- Release bundles created from builds currently belong to stubbed products; P15 owns v1
-  and P24 owns v2 creation, signing and distribution.
+- Release bundles v1 can select artifacts that belong to a build through the creation
+  query's `items.find` build relations ([0023](0023-release-bundles-and-distribution.md)).
+  P24 owns release bundles v2 creation directly from builds, signing and distribution.
 - The build-artifacts endpoint is known only from client source; its response shape is
   what the CLI parses.
 

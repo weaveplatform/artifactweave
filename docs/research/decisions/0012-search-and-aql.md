@@ -1,6 +1,11 @@
 # 0012: Search and AQL
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P5 (Done 2026-10-16)** ([Build status](../../implementation/plan.md#build-status)).
+The P5 grammar, actions and searches extend the P3 query shape, with upstream discovery and transitive search from P9 and the two release domains from [P15](../../implementation/plan.md#p15-qualification-record).
+P28 owns the remaining search and AQL contracts, and P34 owns the MySQL dialect.
+P19 owns the Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 22 section 6](../22-aql-searches-build-info.md#6-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
@@ -29,7 +34,8 @@ queries. P19/P41 retain the live-comparison obligations.
 compiler to SQL per dialect.
 
 **Domains.** The domains and fields are those in research 22 §1.1:
-- **Primary domains:** `items`, `builds` and `build.promotions`.
+- **Primary domains:** `items`, `builds`, `build.promotions`, `releases` and
+  `release_artifacts`.
 - **Secondary domains,** named by their full relation path from the primary domain in
   either direction: `property` (the properties of whichever item, module or build the path
   reaches), `stat`, `module`, `artifact`, `dependency` and `item`. For example,
@@ -114,13 +120,14 @@ compiler to SQL per dialect.
     administrator's in P15 (0023): anyone else gets 403 "AQL release domains need an
     administrator", and an anonymous caller the AQL 403. Items a release artifact reaches
     keep the item read filter of nested rows.
-  - The artifacts module reads them through `releases/api.BundleReader`, which app binds
+  - The artifacts module reads them through `BundleReader` in `internal/releases/api`, which app binds
     to `releases.BundlesOf` over the store, because the artifacts module is built before
     the releases module. They are evaluated in memory, as `SelectBuilds` evaluates
     builds, over every version read in windows; the result cap trims what is returned,
     not what is read. A server built without the reader answers both domains the 400 it
     gave before they were served.
-- **`item.infos`** is a documented primary domain, `item.infos.find(...)`
+- **Not delivered (owner: P28).** The remaining AQL work includes item information.
+  **`item.infos`** is a documented primary domain, `item.infos.find(...)`
   ([aql-entities-fields-reference](https://docs.jfrog.com/artifactory/docs/aql-entities-fields-reference.md),
   "Item Info Domain Fields"). It answers the same 400 naming the domain, because the item
   store keeps no record of who changed an item's properties or of their checksum
@@ -146,9 +153,9 @@ resolve against the configured repositories before the query runs, on every engi
   when no repository has that key, so a local repository called `x-cache` keeps its own.
 - **Result rows report `<remote>-cache`.** The CLI's follow-up `GET` of that path then
   reaches the cache.
-- **A virtual repository's key expands** to its local members and its remote members'
-  caches, through nested virtual repositories. A member that leads back to a virtual
-  repository already expanded is skipped. An `$eq` naming a virtual repository adds
+- **A virtual repository's key expands** to its local and federated members and its
+  remote members' caches, through nested virtual repositories. A member that leads back
+  to a virtual repository already expanded is skipped. An `$eq` naming a virtual repository adds
   `virtual_repos` to the rows implicitly, beside the default fields.
 - **A key no repository has** keeps the plain comparison.
 - **Operators.** `$eq` holds for an item in the expansion of its key, and `$ne` for an item
@@ -169,8 +176,10 @@ resolve against the configured repositories before the query runs, on every engi
   actual caches and local items remain eligible. A virtual repeated on its own route
   and a member key no repository has are skipped, as 7.x's member resolution skips
   them (decision 0008, R2; #1252); traversal beyond eight virtual levels or 256 nodes
-  fails closed. Configurable
-  `artifactory.aql.transitive.remote.repos.limit` is not offered ([DV-204](../../implementation/deviations.md#api-behaviour)). Default five and the
+  fails closed.
+
+  **Not delivered (owner: P28).** The remaining setting work includes the member limit.
+  Configurable `artifactory.aql.transitive.remote.repos.limit` is not offered ([DV-204](../../implementation/deviations.md#api-behaviour)). Default five and the
   query restrictions are documented; nested ordering/bounds remain [I]/#216.
 - **Transient identity and precedence [I].** An actual cached result reports
   `<local-remote>-cache`. An upstream-only result reports the normal local remote
@@ -280,9 +289,9 @@ for every field of that domain, such as `artifact.module.build.name`,
 **Limits and permission filtering.**
 - **Limit before filtering.** `.limit(N)` reads N rows before permission filtering, as
   Artifactory does, so a non-admin may receive fewer than N.
-- **Scan factor.** The `scan-factor` request header multiplies the rows read for that
-  request. The configuration key `search.aql.non_admin_scan_factor` sets the default
-  factor, 1.
+- **Scan factor.** The configuration key `search.aql.non_admin_scan_factor` sets the
+  default factor, 1, for non-admin queries. An integer `scan-factor` request header
+  greater than 1 overrides it for that request.
 - **Result cap.** `search.aql.max_results` caps every query, by default at 500,000 results;
   0 removes the cap. When the cap trims results, `range.notification` carries the
   documented text: "AQL query reached the search hard limit, results are trimmed. Please
@@ -308,9 +317,17 @@ for every field of that domain, such as `artifact.module.build.name`,
 | Status | When |
 |---|---|
 | 400 | an empty query, a body over the size limit of 6,000 characters (`AQL query is too long; please reduce the query length to less than 6000 chars`, the number being the limit, as [aql-performance](https://docs.jfrog.com/artifactory/docs/aql-performance.md) shows it), or a syntax or validation error |
-| 403 | an anonymous caller |
+| 403 | an anonymous caller when anonymous access is on |
 | 408 | the timeout cancels the query: `aql_timeout.query`, 900 seconds by default, or `aql_timeout.streamed`, 7,200 seconds, for a request with a `stream: true` header, as Artifactory's `artifactory.aql.query.timeout.seconds` and `artifactory.aql.streamed.query.timeout` do ([aql-performance](https://docs.jfrog.com/artifactory/docs/aql-performance.md), "What Are the Query Timeout Defaults?"). The deadline cancels the statement in the database. It bounds the reads, the search and the related rows of **Related includes**, and not an action's deletes or updates once they have started. The message is inferred |
-| 429 | the concurrent-query limit is reached. Not sent, and unconfirmed for 7.x: artifactweave sets no such limit. [7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed) added "concurrency limits at both global and per-user levels", but the documented switch, `artifactory.aql.queries.limit.enabled`, has defaulted to `false` since 7.84.16 ([aql-performance](https://docs.jfrog.com/artifactory/docs/aql-performance.md), "How Do I Configure AQL Rate Limiting?"), so a default 7.x instance may not throttle at all ([#216](https://github.com/weaveplatform/artifactweave/issues/216)) |
+| 429 | shared API admission rejects a request at its configured rate or concurrency limits ([API reliability](../api-reliability/README.md)) |
+
+**Not delivered (owner: P28).** The Artifactory-specific AQL concurrency switch
+is outside the shared admission contract. [7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed)
+added "concurrency limits at both global and per-user levels", but the documented
+switch, `artifactory.aql.queries.limit.enabled`, has defaulted to `false` since 7.84.16
+([aql-performance](https://docs.jfrog.com/artifactory/docs/aql-performance.md),
+"How Do I Configure AQL Rate Limiting?"), so a default 7.x instance may not throttle
+at all ([#216](https://github.com/weaveplatform/artifactweave/issues/216)).
 
 **Actions.**
 - **`items.delete(<criteria>).dryRun(...)`** and
