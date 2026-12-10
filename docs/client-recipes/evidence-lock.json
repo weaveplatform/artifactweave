@@ -41,7 +41,7 @@
   "test/acceptance/clients/fedora.Dockerfile": "306ae4f4df207ae4d4489ef7db74bbe127c400a1db989c355dba7775a29d30dc",
   "test/acceptance/clients/frogml/Dockerfile": "a7dab8e28e7994a7ccd912ec5131756361a68ea1cc582b51bc94e52821dca5dd",
   "test/acceptance/clients/git-lfs.Dockerfile": "0d5c2925f227bb905ef9a37ade3b66504a6f871c646ba1517979cd31f3e79730",
-  "test/acceptance/clients/hex.Dockerfile": "b3ae307dcc4cb61bd035d7e1396af45eca95406e8e67a43f09a7cf58bd4da849",
+  "test/acceptance/clients/hex.Dockerfile": "1902a24fce926be14e16ca0f16190a8e4686fa7b52c418936c7ab76557ff379e",
   "test/acceptance/clients/jetbrains.Dockerfile": "4b6f453a1269e4e5855da14b2bf5a7c9a5a6c33fe87010b3b02ffddb217c71c5",
   "test/acceptance/clients/luarocks.Dockerfile": "20618fe91b9df6a6c7aa2daf6e6feaa95f4f02048335c5ee2e54fc0b0fa511a9",
   "test/acceptance/clients/maven-3.9/Dockerfile": "8250fe49f9ca3425030933b1200262ac429efc81003f6e00679fde123a8dfa78",
