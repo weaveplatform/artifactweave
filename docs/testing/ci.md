@@ -540,7 +540,7 @@ On macOS, also set `ARTIFACTWEAVE_ACCEPT_LOCAL=1`.
 
 The mixed copies characterize the effect of creation age on hot collection.
 The first scenario follows the supported single-instance backup procedure.
-Federation restore is covered separately by the REC-04 scenarios in `test/peers`.
+REC-04 tracks the separate federation recovery scenarios in `test/peers`.
 [Recovery-point rules](../research/recovery-point-rules.md#prescribed-procedure) ·
 [REC-04 federation scenarios](https://github.com/weaveplatform/artifactweave/issues/2358)
 
