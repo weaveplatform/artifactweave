@@ -39,9 +39,9 @@ var ErrChanged = fmt.Errorf("the version changed while it was signed: %w", kerne
 // needs; the handlers answer 501 before they get here (CanSign).
 var errCannotSign = errors.New("bundlev1: signing needs Keys, Repositories and Work")
 
-// DefaultKeys is the part of access/api.BundleSigningKeys signing reads.
-type DefaultKeys interface {
-	Default(ctx context.Context) (accessapi.BundleSigningKey, error)
+// BundleSigner selects the named or default key and signs the canonical manifest.
+type BundleSigner interface {
+	Sign(ctx context.Context, alias, passphrase string, canonical []byte) ([]byte, accessapi.BundleSigningKey, error)
 }
 
 // RepositoryReader is the part of artifacts/api.Repositories signing reads
@@ -93,7 +93,7 @@ func (s Service) Sign(ctx context.Context, name, version string, storing *string
 	if storing != nil && *storing != "" {
 		b.StoringRepository = *storing
 	}
-	if err := s.seal(ctx, &b, v.Artifacts, passphrase); err != nil {
+	if err := s.seal(ctx, &b, v.Artifacts, "", passphrase); err != nil {
 		return Version{}, err
 	}
 	err = s.Store.Tx(ctx, func(ctx context.Context) error {
@@ -136,7 +136,7 @@ func (s Service) Sign(ctx context.Context, name, version string, storing *string
 // seal signs b over arts and sets its signed fields and SIGNED state,
 // writing nothing. b.StoringRepository, or DefaultStoringRepository when
 // empty, must be a local or federated releasebundles repository.
-func (s Service) seal(ctx context.Context, b *model.ReleaseBundle, arts []model.BundleArtifact, passphrase string) error {
+func (s Service) seal(ctx context.Context, b *model.ReleaseBundle, arts []model.BundleArtifact, alias, passphrase string) error {
 	if !s.CanSign() {
 		return errCannotSign
 	}
@@ -144,17 +144,15 @@ func (s Service) seal(ctx context.Context, b *model.ReleaseBundle, arts []model.
 	if err := s.storingRepository(ctx, storing); err != nil {
 		return err
 	}
-	key, err := s.Keys.Default(ctx)
+	canonical := signing.Canonical(*b, arts)
+	signature, key, err := s.Keys.Sign(ctx, alias, passphrase, canonical)
 	switch {
+	case errors.Is(err, kernel.ErrNotFound) && alias != "":
+		return invalidf("no bundle signing key has alias %q", alias)
 	case errors.Is(err, kernel.ErrNotFound):
 		return ErrNoSigningKey
 	case err != nil:
-		return fmt.Errorf("read the default signing key: %w", err)
-	}
-	canonical := signing.Canonical(*b, arts)
-	signature, err := signing.Sign(canonical, key, passphrase)
-	if err != nil {
-		return err //nolint:wrapcheck // a refusal whose text is the client's, or the library's failure
+		return err //nolint:wrapcheck // signing returns the client's refusal
 	}
 	jws, err := signing.SignJWS(canonical, claims(*b, arts, signature), key, passphrase)
 	if err != nil {
