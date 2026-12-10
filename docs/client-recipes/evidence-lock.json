@@ -29,7 +29,7 @@
   "test/acceptance/clients/alpine.Dockerfile": "70514b85cb2ac2625c4923822bebce587251f10609211812ceaf0d36a00fe5cd",
   "test/acceptance/clients/ansible.Dockerfile": "5d45578aa8ebfae3a1244dab6578ba7bf68d42425f48369750696d6bd67ed680",
   "test/acceptance/clients/bower.Dockerfile": "9e5259c2ca16a5fb7857e21dd74cbd54a89c2dc1a6b7a094144a0397d6de7e0b",
-  "test/acceptance/clients/cargo.Dockerfile": "6c6e31e7f69898ee690aa90a27124aa2f7de50452777f2f715293402d052d825",
+  "test/acceptance/clients/cargo.Dockerfile": "058d2d5395682532885f0654da8f96928c8cbc37db0cda8e164a474e5742cbaa",
   "test/acceptance/clients/chef.Dockerfile": "09b00bdc102372416e6b577160ad9804a9735ad18eaf2fcdf203c2f6f87f626c",
   "test/acceptance/clients/cocoapods.Dockerfile": "25c2a8b09d70f89da2a204593bfe39ccafaf2e70b6555492f18d925c4162c9a2",
   "test/acceptance/clients/composer.Dockerfile": "ae6d1a7742a80941fea1a1b847708fcefd5661fff9e950ad06e5f7be31384490",

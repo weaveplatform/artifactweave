@@ -13,7 +13,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Ansible Galaxy collections](ansible.md) | ansible-core 2.22.0 on Python 3.15.2 | local, federated | local, remote, virtual, federated |
 | [Bazel Bzlmod registries](bazelmodules.md) | Bazel from the pinned linux/amd64 image (runtime version recorded by native CI) | local, federated | local, remote, virtual, federated |
 | [Bower with Artifactory resolver](bower.md) | Bower 1.8.14; bower-art-resolver 2.0.10; Node 26.14.0 | local, federated | local, remote, virtual, federated |
-| [Cargo sparse registry](cargo.md) | Cargo/Rust 1.100.0 | local, federated | local, remote, federated |
+| [Cargo sparse registry](cargo.md) | Cargo/Rust 1.100.1 | local, federated | local, remote, federated |
 | [Chef cookbooks](chef.md) | Chef 19.4.46, Knife 19.0.134, knife-art 1.0.2 (Ruby 4.0.10) | local, federated | local, remote, virtual, federated |
 | [CocoaPods CDN](cocoapods.md) | CocoaPods 1.17.0; Ruby 4.0.10 | local, federated | local, remote, virtual, federated |
 | [Composer](composer.md) | Composer 2.11.1; Composer 1.10.28 local compatibility | local, federated | local, remote, virtual, federated |
