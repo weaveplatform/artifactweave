@@ -5,6 +5,31 @@ peer_forwarders=()
 peer_dirs=()
 peer_coverage=()
 
+# exec preserves the background PID which cleanup signals and waits on.
+launch_fixture() {
+	if [ -n "${TERRAFORM_IMAGE:-}" ]; then
+		exec "$work/imagefixture" launch "$1" "$2"
+	fi
+	exec python3 -I "$here/fixture-server.py" launch "$1" "$2" "$3"
+}
+
+fixture_owner() {
+	if [ -n "${TERRAFORM_IMAGE:-}" ]; then
+		# A missing image marker must never authorize the Docker client's PID.
+		[ -f "$1/container" ] && "$work/imagefixture" pid "$1" "$2"
+	else
+		echo "$2"
+	fi
+}
+
+remove_fixture_container() {
+	local name remaining
+	[ -f "$1/container" ] || return 0
+	read -r name <"$1/container" || return 1
+	remaining=$(docker ps -a --filter "name=^/${name}$" --format '{{.Names}}') || return 1
+	if [ "$remaining" = "$name" ]; then docker rm -f "$name" >/dev/null; fi
+}
+
 federated_prepare() {
 	if printf '%s\n' "${scenarios[@]}" | grep -qx deploy/artifactweave/terraform/federated-repositories; then
 		read -r peer_port_one peer_port_two < <(python3 -I "$here/check-p13.py" --ports "$port")
@@ -25,12 +50,12 @@ require_federated_servers() {
 }
 
 start_federated_fixture() {
-	local number=$1 public_port=$2 fixture coverage pid backend frontend= deadline
+	local number=$1 public_port=$2 fixture coverage pid backend owner frontend= deadline
 	fixture="$work/federation-peer-$number"
 	coverage="$work/federation-cover-$number"
 	mkdir -p "$fixture" "$coverage"
-	ln "$work/artifactweave" "$fixture/artifactweave"
-	python3 -I "$here/fixture-server.py" launch "$fixture" "$public_port" "$coverage" >"$fixture/server.log" 2>&1 &
+	if [ -z "${TERRAFORM_IMAGE:-}" ]; then ln "$work/artifactweave" "$fixture/artifactweave"; fi
+	launch_fixture "$fixture" "$public_port" "$coverage" >"$fixture/server.log" 2>&1 &
 	pid=$!
 	peer_servers+=("$pid")
 	peer_dirs+=("$fixture")
@@ -39,8 +64,8 @@ start_federated_fixture() {
 	while [ "$SECONDS" -lt "$deadline" ]; do
 		require_server
 		if backend=$(python3 -I "$here/fixture-server.py" address "$fixture/server.log"); then
-			if [ -z "$frontend" ]; then
-				python3 -I "$here/fixture-server.py" forward "$pid" "$backend" "$public_port" "$fixture/forwarder.ready" >"$fixture/forwarder.log" 2>&1 &
+			if [ -z "$frontend" ] && owner=$(fixture_owner "$fixture" "$pid"); then
+				python3 -I "$here/fixture-server.py" forward "$owner" "$backend" "$public_port" "$fixture/forwarder.ready" >"$fixture/forwarder.log" 2>&1 &
 				frontend=$!
 				peer_forwarders+=("$frontend")
 			fi
@@ -61,8 +86,10 @@ federated_cleanup() {
 	for pid in ${peer_forwarders[@]+"${peer_forwarders[@]}"} "${peer_servers[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done
 	for pid in ${peer_forwarders[@]+"${peer_forwarders[@]}"} "${peer_servers[@]}"; do wait "$pid" || result=1; done
 	for path in ${peer_dirs[@]+"${peer_dirs[@]}"}; do
+		if [ -n "${TERRAFORM_IMAGE:-}" ]; then remove_fixture_container "$path" || result=1; fi
 		if [ "$result" -ne 0 ]; then tail -n 80 "$path/server.log" >&2; fi
 	done
+	if [ -n "${TERRAFORM_IMAGE:-}" ]; then return "$result"; fi
 	# Each runtime emits into its own directory. Collection finishes before
 	# run.sh stops the primary server and its coverage runtime writes.
 	joined=$(IFS=,; echo "${peer_coverage[*]}")
