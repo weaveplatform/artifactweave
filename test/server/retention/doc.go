@@ -23,6 +23,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). The signed execution fixture explicitly selects its outbound CRL policy.
+//
 // Implemented P11 CLN-02 acceptance. Candidate execution/report tests retain
 // their CLN-03/04 owners.
 package retention

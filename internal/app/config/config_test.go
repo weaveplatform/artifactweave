@@ -98,10 +98,11 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Config{
-		Listen:  ":9000",
-		BaseURL: "https://repo.example.com",
-		DataDir: "/srv/aw",
-		Compat:  Compat{ArtifactoryVersion: "7.160.1"},
+		OutboundTLS: OutboundTLS{CRLFiles: []string{"/trust/authority.crl"}, CRLIssuerFiles: []string{"/trust/authority.pem"}},
+		Listen:      ":9000",
+		BaseURL:     "https://repo.example.com",
+		DataDir:     "/srv/aw",
+		Compat:      Compat{ArtifactoryVersion: "7.160.1"},
 		Database: Database{
 			Driver: "postgres", DSN: "postgres://u:p@db/aw", MaxOpenConns: 12, MaxIdleConns: 6,
 			ConnMaxLifetime: time.Hour, ConnMaxIdleTime: 90 * time.Second,

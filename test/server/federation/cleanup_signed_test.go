@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -95,7 +96,7 @@ func connectCleanupNodes(t *testing.T, a, b *signedCleanupNode) {
 		factory := storekit.Get[*peeradapter.Factory](
 			t,
 		)(
-			peeradapter.NewFactory(peeradapter.ClientOptions{Signer: local.signer, AllowedPrivateOrigins: []string{remote.server.URL}, Attempts: 3}),
+			peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), Signer: local.signer, AllowedPrivateOrigins: []string{remote.server.URL}, Attempts: 3}),
 		)
 		local.service.Remote = peeradapter.CleanupRemote{Factory: factory}
 	}

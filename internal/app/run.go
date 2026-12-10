@@ -100,6 +100,7 @@ func serve(
 	art := rt.modules.artifacts
 	srv := &http.Server{
 		Handler: newHandler(RouterConfig{
+			Revocation:     rt.Revocation,
 			RequestLimits:  limits,
 			Keys:           rt.Keys,
 			BaseURL:        cfg.BaseURL,

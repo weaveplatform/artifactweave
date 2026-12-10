@@ -41,6 +41,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Signed peer fixtures explicitly select their outbound CRL policy.
+//
 // P11 REP-01 configuration and REP-02 bounded push. Execution/status and
 // scheduling retain REP-04 ownership; advanced replication remains deferred.
 // P13 PEER-04 stream delivery. The stream scenarios stay here rather than in

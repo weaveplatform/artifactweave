@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // peerBase is the prefix of the peer API (decision 0021), its spec's
@@ -126,9 +127,10 @@ type PeerClientStore interface {
 // as single push does, verifies TLS against the system roots, and reaches
 // private addresses only where allowedPrivate grants them, as the remote
 // and push clients' remote.allowed_private_origins does.
-func newPeerClients(st PeerClientStore, allowedPrivate []string, now func() time.Time) (*peeradapter.Factory, error) {
+func newPeerClients(st PeerClientStore, allowedPrivate []string, now func() time.Time, set *revocation.Set) (*peeradapter.Factory, error) {
 	f, err := peeradapter.NewFactory(peeradapter.ClientOptions{
-		Signer: instanceSigner(st, now),
+		Revocation: set,
+		Signer:     instanceSigner(st, now),
 		Proxy: func(ctx context.Context) (*url.URL, *outbound.NTLMProxy, error) {
 			return pushhttp.PlatformProxy(ctx, st.Configs())
 		},

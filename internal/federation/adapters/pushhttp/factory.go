@@ -23,6 +23,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel/wire"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // Store reads the current proxy inside the shared metadata transaction.
@@ -34,6 +35,7 @@ type Store interface {
 // Options is trusted startup policy, not data supplied by a target response.
 // RevisionKey is stable purpose-specific private key material, at least 32 bytes.
 type Options struct {
+	Revocation            *revocation.Set
 	RevisionKey           []byte
 	RootCAsPEM            []byte
 	AllowedPrivateOrigins []string
@@ -48,15 +50,16 @@ type pooled struct {
 // Factory resolves credentials/proxies without network I/O and owns a bounded
 // connection pool. The application closes it after cancelling active workers.
 type Factory struct {
-	store  Store
-	key    []byte
-	roots  *x509.CertPool
-	policy *outbound.Policy
-	inputs policyInputs
-	mu     sync.Mutex
-	closed bool
-	clock  uint64
-	pool   map[string]pooled
+	revocation *revocation.Set
+	store      Store
+	key        []byte
+	roots      *x509.CertPool
+	policy     *outbound.Policy
+	inputs     policyInputs
+	mu         sync.Mutex
+	closed     bool
+	clock      uint64
+	pool       map[string]pooled
 }
 
 type policyInputs struct {
@@ -89,7 +92,8 @@ func New(store Store, options Options) (*Factory, error) {
 		}
 	}
 	return &Factory{
-		store: store, key: slices.Clone(options.RevisionKey), roots: roots, policy: policy,
+		revocation: options.Revocation,
+		store:      store, key: slices.Clone(options.RevisionKey), roots: roots, policy: policy,
 		inputs: policyInputs{Roots: slices.Clone(options.RootCAsPEM), Origins: origins}, pool: make(map[string]pooled),
 	}, nil
 }
@@ -155,6 +159,7 @@ func (f *Factory) Connection(ctx context.Context, target model.Replication) (por
 		delete(f.pool, key)
 	}
 	client, err := outbound.NewClient(outbound.ClientOptions{
+		Revocation: f.revocation, Family: "push",
 		Base: base, Proxy: proxy.url, NTLM: proxy.ntlm, Policy: f.policy, RootCAs: f.roots, SocketTimeout: target.SocketTimeout,
 	})
 	if err != nil {

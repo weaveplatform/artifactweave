@@ -15,6 +15,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
@@ -103,6 +104,7 @@ const (
 
 // Deps are what every execution's services share.
 type Deps struct {
+	Revocation *revocation.Set
 	// Tokens issues and revokes the platformToken; nil makes it
 	// unavailable.
 	Tokens accessapi.Tokens

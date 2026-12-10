@@ -123,6 +123,7 @@ type Config struct {
 	Virtual           Virtual          `yaml:"virtual"`
 	Distribution      Distribution     `yaml:"distribution"`
 	Metrics           Metrics          `yaml:"metrics"`
+	OutboundTLS       OutboundTLS      `yaml:"outbound_tls"`
 	Workers           Workers          `yaml:"workers"`
 }
 
@@ -560,6 +561,7 @@ var keys = append(append(append([]string{
 	"distribution.import_dir",
 	"metrics.enabled",
 	"metrics.collect_interval",
+	"outbound_tls.crl_files", "outbound_tls.crl_issuer_files",
 }, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...)
 
 func envName(key string) string {
@@ -678,6 +680,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"remote.":       func(sub, key, value string) error { return setRemote(&cfg.Remote, sub, key, value) },
 		"xz.":           func(sub, key, value string) error { return setXZ(&cfg.XZ, sub, key, value) },
 		"distribution.": func(sub, key, value string) error { return setDistribution(&cfg.Distribution, sub, key, value) },
+		"outbound_tls.": cfg.OutboundTLS.set,
 		"workers.":      func(sub, key, value string) error { return setWorkers(&cfg.Workers, sub, key, value) },
 		"virtual.": func(sub, key, value string) error {
 			return setVirtual(&cfg.Virtual, sub, key, value)
@@ -805,6 +808,9 @@ func (c Config) Validate() error {
 	errs = append(errs, c.NuGet.validate()...)
 	errs = append(errs, c.Virtual.validate()...)
 	errs = append(errs, c.Distribution.validate()...)
+	if len(c.OutboundTLS.CRLIssuerFiles) > 0 && len(c.OutboundTLS.CRLFiles) == 0 {
+		errs = append(errs, fmt.Errorf("%w: outbound_tls.crl_issuer_files requires outbound_tls.crl_files", ErrInvalidValue))
+	}
 	errs = append(errs, c.Workers.validate()...)
 
 	switch c.Log.Level {

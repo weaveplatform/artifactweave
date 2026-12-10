@@ -49,6 +49,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Peer, push and worker clients verify the configured CRLs for both the origin and the HTTPS proxy and retire old pools after a reload.
+//
 // Shared address rules and fixed-origin transport for P11 single push, plus
 // connection-scoped NTLMv2 CONNECT negotiation consumed by the P12 remote adapter
 // and, through ClientOptions.NTLM, by single push (#1848).

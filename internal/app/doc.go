@@ -124,6 +124,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). The runtime shares one outbound CRL set across its clients and reloads it every minute.
+//
 // P18 wires the telemetry provider into the work queue and modules, and drains it before closing the store.
 //
 // Implemented P0 to P9c. Moved here in P9d (WEB-18); WEB-19 added the module

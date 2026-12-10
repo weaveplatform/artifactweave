@@ -24,6 +24,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	platforminmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -57,7 +58,7 @@ func newFixture(t *testing.T) (*fixture, *Factory, Store, port.PushConnection) {
 	t.Cleanup(server.Close)
 	f.url = server.URL
 	store := platforminmem.New(memtx.New())
-	factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{7}, 32), AllowedPrivateOrigins: []string{server.URL}})
+	factory, err := New(store, Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{7}, 32), AllowedPrivateOrigins: []string{server.URL}})
 	if err != nil {
 		t.Fatal(err)
 	}

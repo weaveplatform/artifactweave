@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -59,7 +60,11 @@ func TestAccCleanupSignedTransport(t *testing.T) {
 	token, err := a.svc.Issue(t.Context(), model.UseFederatedRepo, a.srv.URL+"/artifactory")
 	storekit.Must(t, err)
 	storekit.Must(t, b.svc.Redeem(t.Context(), model.UseFederatedRepo, token, b.srv.URL+"/artifactory"))
-	factory := storekit.Get[*peeradapter.Factory](t)(peeradapter.NewFactory(peeradapter.ClientOptions{Signer: a.signer, AllowedPrivateOrigins: []string{b.srv.URL}, Attempts: 3}))
+	factory := storekit.Get[*peeradapter.Factory](
+		t,
+	)(
+		peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), Signer: a.signer, AllowedPrivateOrigins: []string{b.srv.URL}, Attempts: 3}),
+	)
 	remote := peeradapter.CleanupRemote{Factory: factory}
 	peer := storekit.Get[model.Peer](t)(a.store.Peers().Get(t.Context(), remoteID))
 	request := cleanup.Request{SourceRepository: "source", PackageType: "npm", Challenge: rand.Text()}

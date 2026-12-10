@@ -2,6 +2,7 @@ package idtoken
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,9 @@ import (
 
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 var (
@@ -56,6 +60,7 @@ var algorithms = []jose.SignatureAlgorithm{
 
 // Options configures a Verifier.
 type Options struct {
+	Revocation *revocation.Set
 	// Client fetches discovery documents and keys when the provider asks for
 	// the default proxy, and Direct when it does not. nil means a client
 	// with DefaultTimeout that takes its proxy from the environment, and one
@@ -87,11 +92,11 @@ func New(o Options) *Verifier {
 	if o.Client == nil {
 		o.Client = &http.Client{
 			Timeout:   DefaultTimeout,
-			Transport: &http.Transport{Proxy: http.ProxyFromEnvironment},
+			Transport: oidcTransport(&http.Transport{Proxy: http.ProxyFromEnvironment}, o.Revocation),
 		}
 	}
 	if o.Direct == nil {
-		o.Direct = &http.Client{Timeout: DefaultTimeout, Transport: &http.Transport{}}
+		o.Direct = &http.Client{Timeout: DefaultTimeout, Transport: oidcTransport(&http.Transport{}, o.Revocation)}
 	}
 	if o.KeyTTL <= 0 {
 		o.KeyTTL = DefaultKeyTTL
@@ -103,6 +108,16 @@ func New(o Options) *Verifier {
 		client: o.Client, direct: o.Direct, ttl: o.KeyTTL, now: o.Now,
 		sets: map[string]*keyset{},
 	}
+}
+
+func oidcTransport(tr *http.Transport, s *revocation.Set) http.RoundTripper {
+	if !s.Enabled() {
+		return tr
+	}
+	tr.TLSClientConfig = s.Apply(&tls.Config{MinVersion: tls.VersionTLS12}, "oidc")
+	tr.ForceAttemptHTTP2 = true
+	pool, _ := outbound.RevocableTransport(tr, s)
+	return pool
 }
 
 // Provider is what a token must agree with.

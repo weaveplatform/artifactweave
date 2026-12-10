@@ -98,6 +98,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
@@ -151,6 +152,7 @@ var _ RouterStore = (*appsql.Store)(nil)
 // Artifactory 7.x's default. The caller owns every store and service here
 // and closes them only after the handler has drained.
 type RouterConfig struct {
+	Revocation *revocation.Set
 	// EdgeRole is distribution.edge_role: the item routes and the registry
 	// refuse a client's write into every local or federated repository but
 	// artifactory-edge-uploads, and the repositories API applies the edge's
@@ -762,7 +764,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	cfg = withConfiguration(withFederation(withAccess(cfg)))
 	if cfg.LDAP == nil && cfg.Store != nil {
-		cfg.LDAP = accessldap.Client{}
+		cfg.LDAP = accessldap.Client{Revocation: cfg.Revocation}
 	}
 	if cfg.Notifications == nil && cfg.Store != nil {
 		// New refuses only a nil store and performs no I/O.
@@ -863,6 +865,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		Logger:        routerLogger(cfg, "artifactweave.configuration"),
 	})
 	accessHTTP := accesshttp.New(accesshttp.Deps{
+		Revocation:    cfg.Revocation,
 		API:           cfg.Access,
 		Store:         cfg.Store,
 		Authenticator: cfg.Auth,

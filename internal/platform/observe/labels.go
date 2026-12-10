@@ -6,6 +6,7 @@ import (
 
 // AllowedLabels documents the bound on each permitted label's cardinality.
 var AllowedLabels = map[string]string{
+	"family": "seven outbound TLS client families", "reason": "three outbound TLS refusal reasons", "index": "positions in the configured CRL files",
 	// OBS-02, persistent work queue and histogram boundaries.
 	"kind":    "work kinds are code constants",
 	"state":   "work queue states are code constants",
