@@ -24,7 +24,7 @@ type entry struct {
 	link       bool
 }
 
-func zipOf(t *testing.T, entries ...entry) []byte {
+func zipOf(t testing.TB, entries ...entry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -47,7 +47,7 @@ func zipOf(t *testing.T, entries ...entry) []byte {
 	return buf.Bytes()
 }
 
-func tarOf(t *testing.T, gz bool, entries ...entry) []byte {
+func tarOf(t testing.TB, gz bool, entries ...entry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	var w io.Writer = &buf
@@ -86,7 +86,7 @@ func tarOf(t *testing.T, gz bool, entries ...entry) []byte {
 }
 
 // kinds builds the same entries as each kind of archive.
-func kinds(t *testing.T, entries ...entry) map[archive.Kind][]byte {
+func kinds(t testing.TB, entries ...entry) map[archive.Kind][]byte {
 	t.Helper()
 	return map[archive.Kind][]byte{
 		archive.KindZip:   zipOf(t, entries...),
@@ -104,7 +104,7 @@ func TestUnitClean(t *testing.T) {
 			t.Errorf("%q: %q %v", in, got, err)
 		}
 	}
-	for _, in := range []string{"../x", "/x", "C:/x", "a/../../x", "a/\x00"} {
+	for _, in := range []string{"../x", "/x", "C:/x", "./a:b", "a/../../x", "a/\x00"} {
 		if _, err := archive.Clean(in); !errors.Is(err, archive.ErrUnusable) {
 			t.Errorf("%q: %v", in, err)
 		}

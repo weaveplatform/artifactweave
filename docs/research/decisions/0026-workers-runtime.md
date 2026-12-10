@@ -201,6 +201,20 @@ it. When the server stops, the pool stops admission: a new execution fails with
 shutdown deadline to finish; then every helper is killed and reaped, so none outlives the
 server.
 
+The server accepts `ready` once at startup. After `run`, it checks the execution ID
+before dispatching a context call, loading a requested program, recording a breach or
+accepting the result. The helper may request the run's program by hash in its first
+message. The server reloads it and resends the run once. Within a run, call IDs are positive and
+strictly increasing. Multiple calls may be pending and their replies may arrive in
+any order. A helper that reports a time, CPU or memory breach stops sending calls.
+Its only permitted next message is the result with the matching limit error. A limit
+detected by the final measurement can appear directly in the result. A result ends
+the run, including when the script left a call outstanding. Between runs the helper
+sends no messages. A protocol fault during a run fails it with `WORKER_KILLED`. The pool cancels its
+call context, kills the helper and restores capacity
+(`TestUnitHelperMessageLifecycle`, `TestUnitPoolMessageFaultRecovery`,
+`TestUnitPoolConcurrentContextCalls` and `TestUnitHostContextCallAtBreach`).
+
 **Limits and defaults.** The defaults follow JFrog's documented Workers defaults so
 existing workers behave the same; every value is configurable globally under `workers.`
 in the application configuration.

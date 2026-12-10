@@ -95,7 +95,8 @@
 // Coordinates, Read and VersionTokens, the bundled layouts checked against
 // 7.x with Lookup dropping undocumented tokens, Translate and ErrUnbuildable
 // in P7; FolderPrefixes and RemotePath for remote discovery in P9. Moved here
-// in P9d, where Checker was added.
+// in P9d, where Checker was added. P18 validates each token's folder-value
+// expression when the layout compiles and reuses it for folder prefixes.
 //
 // # Testing
 //
@@ -109,7 +110,7 @@
 //     changes with each value, or is refused.
 //   - TestUnitRead, TestUnitVersionTokens and TestUnitReadNeedsOrganisation:
 //     coordinates.
-//   - The TestUnitFolderPrefixes* pair: folder prefixes.
+//   - TestUnitFolderPrefixes*: folder prefixes and token expression validation.
 //   - TestUnitTranslate, TestUnitTranslateKeeps, TestUnitLossErrorText,
 //     TestUnitTranslateWithSimpleDefault and TestUnitTranslateNeverMerges,
 //     which tries every ordered pair of bundled layouts: translations.

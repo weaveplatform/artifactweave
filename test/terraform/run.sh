@@ -15,6 +15,7 @@
 # authenticate only with a Bearer access token, so apply mints one with the
 # bootstrap admin's password, which the server takes because it starts with
 # token.allow_basic_auth on; TERRAFORM_ACCESS_TOKEN overrides it.
+# TERRAFORM_IMAGE selects a local release image for Linux apply runs.
 set -euo pipefail
 umask 077
 
@@ -78,6 +79,7 @@ export NO_PROXY="$fixture_no_proxy" no_proxy="$fixture_no_proxy"
 server=
 forwarder=
 server_ready=
+image_run_complete=
 source "$here/federated-driver.sh"
 require_server() {
 	if ! kill -0 "$server" 2>/dev/null; then
@@ -124,6 +126,9 @@ cleanup() {
 		kill -TERM "$server" 2>/dev/null || true
 		wait "$server" 2>/dev/null || rc=1
 	fi
+	if [ -n "${TERRAFORM_IMAGE:-}" ] && [ -f "$work/container" ]; then
+		remove_fixture_container "$work" || rc=1
+	fi
 	# Terraform reports only the status of a failed call. The error behind a
 	# 5xx is in the server log, which goes when the work directory does.
 	if [ "$rc" -ne 0 ] && [ -s "$work/server.log" ]; then
@@ -139,6 +144,9 @@ cleanup() {
 		else
 			echo "run.sh: retained private failure evidence in $work" >&2
 		fi
+	fi
+	if [ "$rc" -eq 0 ] && [ -n "$image_run_complete" ]; then
+		echo "Terraform provider conformance: ${#scenarios[@]} scenarios applied, planned empty and destroyed against image $TERRAFORM_IMAGE"
 	fi
 	exit "$rc"
 }
@@ -212,17 +220,36 @@ for scenario in "${scenarios[@]}"; do
 done
 [ "$mode" = apply ] || exit 0
 
+if [ -n "${TERRAFORM_IMAGE:-}" ]; then
+	[ "$(uname -s)" = Linux ] || { echo "Terraform image mode needs Linux with a container sharing the host's loopback and process table" >&2; exit 1; }
+	[[ $TERRAFORM_IMAGE != -* ]] || { echo "Invalid Terraform image reference" >&2; exit 1; }
+	image_id=$(docker image inspect --format '{{.Id}}' "$TERRAFORM_IMAGE") || { echo "Terraform image must exist locally: $TERRAFORM_IMAGE" >&2; exit 1; }
+	version=$(docker run --rm --pull=never "$TERRAFORM_IMAGE" version)
+	image_commit=$(sed -n 's/^artifactweave [^ ]* (\([^,]*\), [^)]*)$/\1/p' <<<"$version")
+	unset GOCOVERDIR
+fi
+
 # A -cover binary so the run's coverage joins the merged report. The flags
 # match the acceptance build: unit tests run with -race, which forces atomic
 # counters, and covdata merge refuses to mix counter modes.
 module=$(cd "$root" && go list -m)
 TERRAFORM_APPLICATION_COMMIT=$(git -C "$root" rev-parse HEAD)
+if [ -n "${TERRAFORM_IMAGE:-}" ]; then
+	[ -n "$image_commit" ] && [ "$image_commit" = "$TERRAFORM_APPLICATION_COMMIT" ] || {
+		echo "Terraform image commit does not match checkout $TERRAFORM_APPLICATION_COMMIT" >&2; exit 1;
+	}
+	echo "Terraform provider conformance: image $TERRAFORM_IMAGE $image_id"
+fi
 export TERRAFORM_APPLICATION_COMMIT
 echo "Terraform provider conformance: application $TERRAFORM_APPLICATION_COMMIT"
 terraform version
 TERRAFORM_CLI_VERSION=$(terraform version -json | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["terraform_version"])')
 export TERRAFORM_CLI_VERSION
-(cd "$root" && go build -cover -covermode=atomic -coverpkg="${TERRAFORM_COVERPKG:-$module/...}" -o "$work/artifactweave" ./cmd/artifactweave)
+if [ -n "${TERRAFORM_IMAGE:-}" ]; then
+	(cd "$root" && go build -o "$work/imagefixture" ./test/terraform/imagefixture)
+else
+	(cd "$root" && go build -cover -covermode=atomic -coverpkg="${TERRAFORM_COVERPKG:-$module/...}" -o "$work/artifactweave" ./cmd/artifactweave)
+fi
 port=${TERRAFORM_PORT:-18081}
 url="http://127.0.0.1:$port"
 password=terraform-admin
@@ -239,7 +266,7 @@ mkdir -p "${GOCOVERDIR:-$work/cover}"
 # resource it creates, reads, updates or deletes. Those are ordinary
 # requests (decision 0043, "Classes moved since"), so the default budgets
 # hold the virtual-repositories scenario's 102 resources (#1597).
-python3 -I "$here/fixture-server.py" launch "$work" "$port" "${GOCOVERDIR:-$work/cover}" \
+launch_fixture "$work" "$port" "${GOCOVERDIR:-$work/cover}" \
 	>"$work/server.log" 2>&1 &
 server=$!
 startup_deadline=$((SECONDS + 10))
@@ -247,8 +274,8 @@ while [ "$SECONDS" -lt "$startup_deadline" ]; do
 	require_server
 	if backend=$(python3 -I "$here/fixture-server.py" address "$work/server.log"); then
 		require_server
-		if [ -z "$forwarder" ]; then
-			python3 -I "$here/fixture-server.py" forward "$server" "$backend" "$port" "$work/forwarder.ready" \
+		if [ -z "$forwarder" ] && owner=$(fixture_owner "$work" "$server"); then
+			python3 -I "$here/fixture-server.py" forward "$owner" "$backend" "$port" "$work/forwarder.ready" \
 				>"$work/forwarder.log" 2>&1 &
 			forwarder=$!
 		fi
@@ -943,7 +970,8 @@ for scenario in "${scenarios[@]}"; do
 		python3 -I "$here/check-trashcan.py" --deleted
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/package-cleanup ]; then
-		python3 -I "$here/check-cleanup.py" --deleted "$work/cleanup-fixture.json" "$work/cleanup-runs.json" "$work/server.log"
+		# The cleanup checker uses GOCOVERDIR for its JSON evidence even when the server is uninstrumented.
+		GOCOVERDIR="${GOCOVERDIR:-$work/cover}" python3 -I "$here/check-cleanup.py" --deleted "$work/cleanup-fixture.json" "$work/cleanup-runs.json" "$work/server.log"
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/workers ]; then
 		tf state list >"$work/workers-remaining-resources.txt"
@@ -961,3 +989,5 @@ python3 -I "$here/check-p12.py" --complete "$root" "$mirror" "$work" "${GOCOVERD
 python3 -I "$here/check-p13.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"
 
 python3 -I "$here/check-p15.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"
+
+if [ -n "${TERRAFORM_IMAGE:-}" ]; then image_run_complete=1; fi
