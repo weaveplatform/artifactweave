@@ -117,7 +117,10 @@
 // codes (RT-02), whose helper side is package host, and the helper pool
 // (RT-03). The context services the pool calls arrive with RT-04. EXE-01
 // (#2253) moved the error codes to core/model, which these names alias, and
-// bounds a run's wait for a helper by RunInput.QueueDeadline.
+// bounds a run's wait for a helper by RunInput.QueueDeadline. SEC-11 (#2408)
+// applies file and network confinement before a helper can receive a program.
+// TestUnitHelperProcessConfinement and TestUnitHelperConfinesBeforeStart
+// exercise normal execution, file access, direct networking and failed setup.
 //
 // # Testing
 //

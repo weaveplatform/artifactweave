@@ -676,7 +676,7 @@ and starts no process.
 
 The two probes, `GET /worker/api/v1/system/liveness` and
 `GET /worker/api/v1/system/readiness`, need no credentials. Readiness
-answers 503 while the workers store does not answer.
+answers 503 while the Workers store cannot answer or the helper pool reports repeated startup failures.
 
 Workers keep their definitions, state, secrets, properties, chains and
 history in the instance's database, in the `workers` schema migrations.
@@ -754,6 +754,58 @@ hidden `worker-host` command. A helper runs one execution at a time in a
 fresh JavaScript runtime, has an empty environment and no network, and talks
 to the server over a pipe. An execution waits first in, first out for a free
 helper, for up to `workers.queue_timeout`.
+
+The pool applies the operating system's helper policy before it sends any execution
+data. The helper can use its standard pipes, its private working directory, its
+executable and the operating-system resources needed to load and run it. The server
+handles the script's context calls, including the HTTP clients and secret lookups.
+
+On Linux, Workers use Landlock for file access and a seccomp allowlist for system
+calls. The kernel must support Landlock ABI 1 or later and enable Landlock at boot.
+Landlock first shipped with Linux 5.13. A backport must provide the same ABI and
+helper startup operations. Containerized deployments use the host kernel. The container's own policy must
+permit Landlock and seccomp setup. The pool requires neither root nor a separate
+launcher in the container image. The minimum policy also filters file truncation,
+which the first Landlock ABI cannot restrict independently. The Linux ABI 1 test
+uses that set of rights on the running kernel. [Linux Landlock documentation](https://docs.kernel.org/userspace-api/landlock.html)
+
+Use the executable included in the registry image. The source and release images
+copy it into the container's own filesystem. On Docker Desktop for Mac, a development
+test with an individually bind-mounted executable on the `fakeowner` filesystem
+failed its Landlock execute check. The same executable copied into the nonroot
+container passed. A startup error mentioning the executable mount identifies this
+case. The normal configuration-file and data-volume mounts are separate from the
+executable. [Container installation](install.md)
+
+On macOS, the pool starts the helper through Apple's bundled `/usr/bin/sandbox-exec`
+with a deny-by-default profile. On Windows, the service account creates a disposable
+AppContainer profile for each active pool. The helper receives a low-privilege
+AppContainer token with no network capabilities, a read-only staged copy of its
+executable, the pool's working directory and the profile's private scratch storage.
+The service account needs permission to create and delete its own AppContainer
+profile, and the temporary volume must support persistent Windows ACLs. The pool
+reaps its helpers before deleting the profile during orderly shutdown.
+[Microsoft AppContainer documentation](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer)
+
+From the matching source checkout, run the boundary proof under the registry's
+service account and the deployment's container or host policy. Set `GOWORK=off`
+in the test environment and run the following command.
+
+```sh
+go test -race -count=1 -v -run '^(TestUnitHelperProcessConfinement|TestUnitHelperConfinesBeforeStart|TestUnitPoolEmptiesEnvironment)$' ./internal/workers/adapters/sandbox/
+```
+
+The test helper reads and writes its scratch fixture. Opening a separate file for
+reading or writing and connecting directly to a test-owned listener must each give
+a permission error. That helper then executes a script whose context call retrieves
+the server fixture through its standard pipes. A policy
+setup failure must prevent the helper from receiving a script. On Linux,
+`TestUnitHelperRejectsUnavailableLandlock` also exercises the ordinary startup
+path with the kernel feature unavailable. On Windows, `TestUnitWindowsWorkerToken`
+checks the running helper's token and `TestUnitWindowsWorkerProfileCleanup` checks
+profile removal. A failed launch appears in the server's
+`worker-host helper failed to start` log entry with its cause. The failure affects Workers execution and the Workers readiness probe. The registry
+continues serving its other operations.
 
 The server log shows what happens to a helper. Each line is at WARN unless
 marked otherwise:
