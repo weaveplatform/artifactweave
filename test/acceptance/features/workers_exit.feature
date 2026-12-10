@@ -326,7 +326,7 @@ Feature: Workers exit criteria
       """
       {"key": "stamper", "action": "AFTER_CREATE", "enabled": true, "debug": true,
        "filterCriteria": {"artifactFilterCriteria": {"repoKeys": ["crash-local"]}},
-       "sourceCode": "export default async (context, data) => { const p = data.metadata.repoPath; await context.clients.platformHttp.put('/artifactory/api/storage/' + p.key + '/' + p.path + '?properties=worker.stamped=true'); return { message: 'stamped ' + p.id }; };"}
+       "sourceCode": "export default async (context, data) => { const p = data.metadata.repoPath; await context.clients.platformHttp.put('/artifactory/api/storage/' + p.key + '/' + p.path + '?properties=worker.stamped=true'); if (p.path === 'second.txt') await context.clients.axios.get('{outbound}/hold'); return { message: 'stamped ' + p.id }; };"}
       """
     Then the response status is 201
     # The only helper is busy until the outbound server answers, which it
@@ -343,16 +343,15 @@ Feature: Workers exit criteria
     Then the response status is 201
     And the registry is killed and restarts on the same data
     And within 60 seconds the body of GET "/artifactory/api/storage/crash-local/first.txt?properties" as admin contains "worker.stamped"
-    # A second file shows the queue has gone past the first: the worker ran
-    # once for each.
+    # Hold the second run after its stamp commits so the test can prove
+    # the history is still incomplete at that point.
     When I PUT "/artifactory/crash-local/second.txt" as admin with body:
       """
       second
       """
     Then the response status is 201
-    And within 60 seconds the body of GET "/artifactory/api/storage/crash-local/second.txt?properties" as admin contains "worker.stamped"
-    When I GET "/worker/api/v1/execution_history?workerKey=stamper" as admin
-    Then the response status is 200
+    And within 60 seconds GET "/artifactory/api/storage/crash-local/second.txt?properties" shows "worker.stamped" and worker "stamper" records two successful executions
+    And the response status is 200
     And the response is a JSON array of 2 entries
     And the response body does not contain "STATUS_FAIL"
 

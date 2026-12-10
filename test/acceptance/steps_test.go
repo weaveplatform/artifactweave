@@ -771,8 +771,12 @@ func (w *world) request(method, path, body string) error {
 }
 
 func (w *world) send(method, path, body string, prepare func(*http.Request)) error {
+	return w.sendContext(context.Background(), method, path, body, prepare)
+}
+
+func (w *world) sendContext(ctx context.Context, method, path, body string, prepare func(*http.Request)) error {
 	req, err := http.NewRequestWithContext(
-		context.Background(),
+		ctx,
 		method,
 		w.url+path,
 		strings.NewReader(body),
