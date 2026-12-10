@@ -147,6 +147,12 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   overwrites. With the switch on, the ordering above still holds. An installation without
   LDAP sees no change
   ([research 05](../05-platform-identity-and-security-apis.md#internal-password-login)).
+- Administrators set LDAP precedence with `POST /access/api/v1/ldap/settings/reorder`.
+  The complete list of connection keys commits as one preference. Login and group
+  synchronization try enabled directories in that order. Recent password logins
+  recheck precedence before using a cached bind or publishing a directory answer.
+  Stores without a saved preference use key order. Connections added after a
+  reorder follow the saved keys in key order.
 - No metadata transaction spans directory I/O: the directory answers first, then one
   guarded transaction rechecks the connection's revision and the user before it publishes
   the login, and a connection's change ends its logins, tokens and downloads at once.
