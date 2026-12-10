@@ -3,7 +3,7 @@
 The three-OS Go test matrix runs the reviewed seed corpora with the race detector.
 Each new target also gets a bounded ten-minute campaign outside CI. To repeat a
 campaign, check out its recorded commit and run its command from the repository
-root with `GOWORK=off` and the recorded Go version.
+root with `GOWORK=off` and the recorded Go version. These campaigns used `GOMAXPROCS=2`.
 
 ## Targets
 
@@ -25,3 +25,9 @@ root with `GOWORK=off` and the recorded Go version.
 
 | Target | Result | Executions | Duration | Commit | Go | Command | Findings |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `FuzzLayoutCompile` | pass | 13601369 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzLayoutCompile$' -fuzztime 10m ./internal/artifacts/core/layout` | fixed in this pull request (`internal/artifacts/core/layout/folders_internal_test.go`) |
+| `FuzzLayoutTranslate` | pass | 7097895 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzLayoutTranslate$' -fuzztime 10m ./internal/artifacts/core/layout` | none |
+| `FuzzAQLParse` | pass | 25146922 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzAQLParse$' -fuzztime 10m ./internal/artifacts/core/aql` | none |
+| `FuzzArchiveClean` | pass | 35422823 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzArchiveClean$' -fuzztime 10m ./internal/platform/archive` | none |
+| `FuzzArchiveScan` | pass | 30234876 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzArchiveScan$' -fuzztime 10m ./internal/platform/archive` | none |
+| `FuzzExplode` | pass | 167871 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzExplode$' -fuzztime 10m ./internal/artifacts/core/item` | none |
