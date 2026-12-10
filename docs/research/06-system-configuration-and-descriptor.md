@@ -51,7 +51,7 @@ contracts and provider access.
 | POST | `/artifactory/api/system/storage/gc` | admin | 200 | |
 | GET | `/artifactory/api/tasks` | admin | 200 | background tasks; currently 501, P38 |
 | GET | `/artifactory/api/v1/metrics` | admin | 200 | OpenMetrics text; self-managed only in Artifactory; currently 501. P18 baseline, P38 operational extensions. [7.x metrics contract](41-open-metrics-7x.md) |
-| GET | `/artifactory/api/v1/metrics/application` | admin | 200 | Cloud only in Artifactory; currently 501, P38 |
+| GET | `/artifactory/api/v1/metrics/application` | admin | 200 | Cloud only in Artifactory; currently 501, P38; to observe on #216 |
 | GET | `/artifactory/api/system/configuration` | admin | 200 | `application/xml`, current delivered descriptor sections (P12 CFG-01) |
 | POST | `/artifactory/api/system/configuration` | admin | 200 | full XML replace; currently 501, P36 |
 | PATCH | `/artifactory/api/system/configuration` | admin | 200 | `application/yaml`, partial; `null` deletes an element; an empty document deletes every repository |
@@ -63,7 +63,7 @@ contracts and provider access.
 | POST | `/artifactory/api/system/migration/sha2/start`, `/stop` | admin | 200 | currently 501, P36 |
 | POST | `/artifactory/api/metadata_server/reindex?async&delete_first` | admin | 200 | `{"paths":[]}`; currently 501, P38. Implemented package-format reindex routes are separate |
 | GET / PUT | `/artifactory/api/curation/interfaceSettings` | admin | 200 | Curation add-on; currently 501, P27 |
-| POST | `/artifactory/api/system/support/bundle` (+ list, get, delete) | admin | 200 | currently 501, P38 |
+| POST | `/artifactory/api/system/support/bundle` (+ list, get, delete) | admin | 200 | currently 501, P38; to observe on #216 |
 | GET | `/access/api/v1/system/ping` | anonymous | 200 | `OK`; a failure status and body are **[I]** |
 | GET | `/access/api/v1/system/readiness`, `/access/api/v1/system/liveness` | anonymous | 200 | polled through the public URL by JFrog's tools: the secret rotator fails a rotation unless readiness answers 200 ([jfrog-secret-rotator-lambda `lambda_function.py`](https://github.com/jfrog/jfrog-secret-rotator-lambda/blob/main/secret-rotator/lambda_function.py), lines 159-165), and the Artifactory chart probes it ([jfrog/charts `stable/artifactory/values.yaml`](https://github.com/jfrog/charts/blob/master/stable/artifactory/values.yaml)). No page documents them; the bodies are **[I]** |
 | GET | `/access/api/v1/system/version` | anonymous | 200 | `{"name":"<version>","version":"<version>"}`; the `jfrog/platform` provider parses `name` as the Access version |

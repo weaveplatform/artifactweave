@@ -89,7 +89,7 @@ with `metrics`, and `trigger_xray_scan`).
 | Permissions | `GET /distribution/api/v1/security/permissions`, `GET/PUT/DELETE .../{name}` | put 200, 409 on conflict; delete 204 |
 | Tokens | `GET/POST /distribution/api/v1/security/token`, `POST .../revoke` | create 200 or 201 |
 | Maintenance | `POST .../maintenance/distributeByLastDays`, `POST .../execute/{actionType}`, `GET .../generate_token/{actionType}`, `GET .../stuck_distributions` | execute 202 |
-| System | `GET .../system/info`, `/ping`, `/settings`, `POST .../settings`, `GET .../metrics`, support bundles (6) | 200. `metrics` and the support bundles stay 501 after P15 (P18/P38) |
+| System | `GET .../system/info`, `/ping`, `/settings`, `POST .../settings`, `GET .../metrics`, support bundles (6) | 200. `metrics` stays 501 until P18 and the support bundles until P38 |
 | Xray | `POST .../{name}/{version}/trigger_xray_scan` | 200 in JFrog; artifactweave currently answers 501; P26 owns the scan integration |
 
 ### Entities

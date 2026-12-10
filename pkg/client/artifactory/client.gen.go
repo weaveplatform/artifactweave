@@ -13182,7 +13182,7 @@ type ClientInterface interface {
 
 	// CreateSupportBundleWithBody Create a support bundle
 	//
-	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -13191,7 +13191,7 @@ type ClientInterface interface {
 
 	// CreateSupportBundle Create a support bundle
 	//
-	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13200,28 +13200,28 @@ type ClientInterface interface {
 
 	// DeleteSupportBundle Delete a support bundle
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Corresponds with DELETE /api/system/support/bundle/{bundleId} (the `DeleteSupportBundle` operationId).
 	DeleteSupportBundle(ctx context.Context, bundleId BundleId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSupportBundleMetadata Read support bundle metadata
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Corresponds with GET /api/system/support/bundle/{bundleId} (the `GetSupportBundleMetadata` operationId).
 	GetSupportBundleMetadata(ctx context.Context, bundleId BundleId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSupportBundle Download a support bundle
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Corresponds with GET /api/system/support/bundle/{bundleId}/archive (the `GetSupportBundle` operationId).
 	GetSupportBundle(ctx context.Context, bundleId BundleId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSupportBundles List support bundles
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Corresponds with GET /api/system/support/bundles (the `ListSupportBundles` operationId).
 	ListSupportBundles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13404,7 +13404,7 @@ type ClientInterface interface {
 
 	// GetArtifactoryApplicationMetrics Application metrics
 	//
-	// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
+	// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format. Application metrics are P38's.
 	//
 	// Corresponds with GET /api/v1/metrics/application (the `GetArtifactoryApplicationMetrics` operationId).
 	GetArtifactoryApplicationMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21015,7 +21015,7 @@ func (c *Client) StopPudProcess(ctx context.Context, reqEditors ...RequestEditor
 
 // CreateSupportBundleWithBody Create a support bundle
 //
-// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 //
 // Takes any type of body and a specified content type.
 //
@@ -21034,7 +21034,7 @@ func (c *Client) CreateSupportBundleWithBody(ctx context.Context, contentType st
 
 // CreateSupportBundle Create a support bundle
 //
-// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21053,7 +21053,7 @@ func (c *Client) CreateSupportBundle(ctx context.Context, body CreateSupportBund
 
 // DeleteSupportBundle Delete a support bundle
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Corresponds with DELETE /api/system/support/bundle/{bundleId} (the `DeleteSupportBundle` operationId).
 func (c *Client) DeleteSupportBundle(ctx context.Context, bundleId BundleId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21070,7 +21070,7 @@ func (c *Client) DeleteSupportBundle(ctx context.Context, bundleId BundleId, req
 
 // GetSupportBundleMetadata Read support bundle metadata
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Corresponds with GET /api/system/support/bundle/{bundleId} (the `GetSupportBundleMetadata` operationId).
 func (c *Client) GetSupportBundleMetadata(ctx context.Context, bundleId BundleId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21087,7 +21087,7 @@ func (c *Client) GetSupportBundleMetadata(ctx context.Context, bundleId BundleId
 
 // GetSupportBundle Download a support bundle
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Corresponds with GET /api/system/support/bundle/{bundleId}/archive (the `GetSupportBundle` operationId).
 func (c *Client) GetSupportBundle(ctx context.Context, bundleId BundleId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21104,7 +21104,7 @@ func (c *Client) GetSupportBundle(ctx context.Context, bundleId BundleId, reqEdi
 
 // ListSupportBundles List support bundles
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Corresponds with GET /api/system/support/bundles (the `ListSupportBundles` operationId).
 func (c *Client) ListSupportBundles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21517,7 +21517,7 @@ func (c *Client) GetOpenMetricsForArtifactory(ctx context.Context, reqEditors ..
 
 // GetArtifactoryApplicationMetrics Application metrics
 //
-// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
+// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format. Application metrics are P38's.
 //
 // Corresponds with GET /api/v1/metrics/application (the `GetArtifactoryApplicationMetrics` operationId).
 func (c *Client) GetArtifactoryApplicationMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -44052,7 +44052,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSupportBundleWithBodyWithResponse Create a support bundle
 	//
-	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44061,7 +44061,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateSupportBundleWithResponse Create a support bundle
 	//
-	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+	// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44070,7 +44070,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteSupportBundleWithResponse Delete a support bundle
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44079,7 +44079,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetSupportBundleMetadataWithResponse Read support bundle metadata
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44088,7 +44088,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetSupportBundleWithResponse Download a support bundle
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44097,7 +44097,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListSupportBundlesWithResponse List support bundles
 	//
-	// Not implemented; answers 501.
+	// Not implemented; answers 501. Support bundles are P38's.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -44302,7 +44302,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetArtifactoryApplicationMetricsWithResponse Application metrics
 	//
-	// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
+	// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format. Application metrics are P38's.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -87934,7 +87934,7 @@ func (c *ClientWithResponses) StopPudProcessWithResponse(ctx context.Context, re
 
 // CreateSupportBundleWithBodyWithResponse Create a support bundle
 //
-// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -87949,7 +87949,7 @@ func (c *ClientWithResponses) CreateSupportBundleWithBodyWithResponse(ctx contex
 
 // CreateSupportBundleWithResponse Create a support bundle
 //
-// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps.
+// Not implemented; answers 501. A support bundle would package logs, configuration and thread dumps. Support bundles are P38's.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -87964,7 +87964,7 @@ func (c *ClientWithResponses) CreateSupportBundleWithResponse(ctx context.Contex
 
 // DeleteSupportBundleWithResponse Delete a support bundle
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -87979,7 +87979,7 @@ func (c *ClientWithResponses) DeleteSupportBundleWithResponse(ctx context.Contex
 
 // GetSupportBundleMetadataWithResponse Read support bundle metadata
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -87994,7 +87994,7 @@ func (c *ClientWithResponses) GetSupportBundleMetadataWithResponse(ctx context.C
 
 // GetSupportBundleWithResponse Download a support bundle
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88009,7 +88009,7 @@ func (c *ClientWithResponses) GetSupportBundleWithResponse(ctx context.Context, 
 
 // ListSupportBundlesWithResponse List support bundles
 //
-// Not implemented; answers 501.
+// Not implemented; answers 501. Support bundles are P38's.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -88352,7 +88352,7 @@ func (c *ClientWithResponses) GetOpenMetricsForArtifactoryWithResponse(ctx conte
 
 // GetArtifactoryApplicationMetricsWithResponse Application metrics
 //
-// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format.
+// Not implemented; answers 501. In 7.x it returns the application metrics of a Cloud (SaaS) instance, a subset of `/api/v1/metrics`, in the OpenMetrics text format. Application metrics are P38's.
 //
 // Returns a wrapper object for the known response body format(s).
 //

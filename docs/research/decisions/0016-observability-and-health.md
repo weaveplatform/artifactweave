@@ -116,9 +116,10 @@ metadata transaction is refused before the logger lock, avoiding a lock cycle
 with another call's current-authority transaction.
 Naming, effective-level aliases and source distinctions are recorded in
 [research 06](../06-system-configuration-and-descriptor.md). P35 owns cross-node
-propagation. P38 extends that baseline with
-application/Distribution metrics, live log and debug controls, lock and background-task
-visibility, system information, support bundles and cloud log collection. P35 supplies
+propagation. P38 extends that baseline with application metrics
+(`/artifactory/api/v1/metrics/application`), live log and debug controls, lock and
+background-task visibility, system information, support bundles (five Artifactory and six Distribution operations)
+and cloud log collection. P18 builds no support bundle. P35 supplies
 the HA state those operators inspect. P41 qualifies
 observability across the expanded platform. The
 [capability roadmap](../../implementation/capability-roadmap.md) retains these obligations;
