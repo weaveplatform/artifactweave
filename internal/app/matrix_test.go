@@ -753,6 +753,7 @@ func ldapMatrix() []matrixRow {
 	)
 	return []matrixRow{
 		at("GET "+cfg, "", administrators, 200),
+		at("POST "+cfg+"/reorder", `[]`, administrators, 400),
 		at("POST "+cfg, `{"key":"ln-{p}",`+conn, administrators, 201),
 		at("PUT "+cfg, `{"key":"lc-{p}",`+conn, administrators, 200),
 		row("GET "+cfg+"/{key}", cfg+"/lc-{p}", "", administrators, 200),
