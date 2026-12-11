@@ -216,8 +216,8 @@ call context, kills the helper and restores capacity
 `TestUnitPoolConcurrentContextCalls` and `TestUnitHostContextCallAtBreach`).
 
 **Limits and defaults.** The defaults follow JFrog's documented Workers defaults so
-existing workers behave the same; every value is configurable globally under `workers.`
-in the application configuration.
+existing workers behave the same. The limits in this table are configurable globally
+under `workers.` in the application configuration.
 
 | Limit | Default | Enforcement |
 |---|---|---|
@@ -229,6 +229,17 @@ in the application configuration.
 | Payload in and out | 100 KiB | checked before the payload is queued, so an oversized one uses no helper, and on the result; either fails with `WORKER_PAYLOAD_TOO_LARGE` |
 | Source size | 100,000 characters | checked at save time |
 | Helpers | `min(4, GOMAXPROCS)` | executions queue first in, first out for a free helper; a queue wait over 30 s (JFrog's `maxWaitingInQueueMillis` default) fails the execution with `WORKER_QUEUE_TIMEOUT` ("Worker waited for too long in the queue") without using a helper |
+
+The server admits up to eight outstanding context calls per execution across all
+services **[I]** ([SEC-15](https://github.com/weaveplatform/artifactweave/issues/2412)).
+This fixed limit applies before service dispatch. A call at capacity immediately
+receives `too many requests in flight`. The script can handle the error and continue.
+A slot becomes available when the admitted service returns after success, failure or
+cancellation. Each execution has its own slots. An `axios.*AndForget` call uses one
+while it schedules its request. The detached request uses the separate server-wide
+pool described under **Execution**. JFrog's [Workers limits](https://docs.jfrog.com/administration/docs/workers-limitations)
+and [Workers YAML reference](https://docs.jfrog.com/installation/docs/worker-yaml-configuration)
+give no per-execution context-call count or refusal message.
 
 At most one execution of a given worker runs at a time on one instance (JFrog does not
 support concurrent runs of one worker's state); a second waits for the first within the
