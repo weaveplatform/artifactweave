@@ -207,6 +207,12 @@ options. The driver quotes the path separately from its fixed connection setting
 `:memory:` (also `file::memory:` in configuration) retains the private in-memory
 database contract. Relative paths stay relative to the process working directory.
 
+One server process can use a local SQLite file at a time. A second server using
+the same file, including through a symbolic or hard link, exits at startup with
+`another artifactweave server owns this SQLite database. Stop that server or configure a different database.dsn`.
+A successor can start after the owner shuts down. Separate database files and
+private in-memory databases can serve concurrently.
+
 Existing deployments affected by URI aliasing may have data at the old decoded
 or truncated filename. The corrected driver selects the literal configured file.
 Check and back up the existing database before deciding how to recover that data;

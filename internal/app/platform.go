@@ -455,6 +455,22 @@ func OpenStore(
 	cfg config.Config,
 	o appsql.Options,
 ) (*appsql.Store, error) {
+	if err := prepareStoreDirectory(cfg); err != nil {
+		return nil, err
+	}
+	return openStore(ctx, cfg, o)
+}
+
+func prepareStoreDirectory(cfg config.Config) error {
+	if cfg.Database.Driver != "postgres" {
+		if err := os.MkdirAll(filepath.Dir(cfg.SQLitePath()), 0o750); err != nil {
+			return fmt.Errorf("open store: %w", err)
+		}
+	}
+	return nil
+}
+
+func openStore(ctx context.Context, cfg config.Config, o appsql.Options) (*appsql.Store, error) {
 	if o.Capacity == nil {
 		o.Capacity = storageCapacity(cfg)
 	}
@@ -471,11 +487,7 @@ func OpenStore(
 		}
 		return s, nil
 	}
-	path := cfg.SQLitePath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return nil, fmt.Errorf("open store: %w", err)
-	}
-	s, err := sqlite.Open(ctx, path, sqlite.Options{Options: o})
+	s, err := sqlite.Open(ctx, cfg.SQLitePath(), sqlite.Options{Options: o})
 	if err != nil {
 		return nil, fmt.Errorf("open store: %w", err)
 	}
