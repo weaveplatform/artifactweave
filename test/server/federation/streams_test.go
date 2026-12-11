@@ -39,6 +39,7 @@ type streamInstance struct {
 	t       *testing.T
 	runtime *app.Runtime
 	url     string
+	client  *http.Client
 	id      string
 	kind    *streamtest.Kind
 	engine  *streamsync.Engine
@@ -102,6 +103,7 @@ func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecords
 			}
 		})
 		in.url = server.URL
+		in.client = server.Client()
 		id, err := runtime.Store.Instance().Get(t.Context())
 		if err != nil {
 			t.Fatal(err)
