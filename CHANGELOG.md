@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.6.0](https://github.com/weaveplatform/artifactweave/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* **access:** support multiple OIDC group patterns ([#2449](https://github.com/weaveplatform/artifactweave/issues/2449)) ([709abe6](https://github.com/weaveplatform/artifactweave/commit/709abe6975d81b6d9de7f319e181ecc288127cb2))
+* **app:** make the server header timeout, idle timeout and header size configurable ([#2421](https://github.com/weaveplatform/artifactweave/issues/2421)) ([851b2e7](https://github.com/weaveplatform/artifactweave/commit/851b2e715fa8096a9f0fad5a7a32a62e4b1be064))
+* **observe:** add the telemetry seam and export the work-queue metrics ([#2397](https://github.com/weaveplatform/artifactweave/issues/2397)) ([34b4ff1](https://github.com/weaveplatform/artifactweave/commit/34b4ff12632d21e48f1497015995b5854b81ef05))
+* **operations:** serve Artifactory metrics with HTTP request metrics ([#2424](https://github.com/weaveplatform/artifactweave/issues/2424)) ([a4efc68](https://github.com/weaveplatform/artifactweave/commit/a4efc68e1512163df045f219c5371c5aa821b296))
+
+
+### Bug Fixes
+
+* **api:** describe Access permission fields in the bundled schema ([#2439](https://github.com/weaveplatform/artifactweave/issues/2439)) ([6ec1e06](https://github.com/weaveplatform/artifactweave/commit/6ec1e06187e02824e203515362eafae367bd5b2a))
+* **api:** restore JFrog parity for LDAP and release bundle writes ([#2433](https://github.com/weaveplatform/artifactweave/issues/2433)) ([122b665](https://github.com/weaveplatform/artifactweave/commit/122b665ab3418d719661c3407ab5bbf5f0d46768))
+* **build:** require Go 1.27.5 for security fixes ([#2441](https://github.com/weaveplatform/artifactweave/issues/2441)) ([e6f884d](https://github.com/weaveplatform/artifactweave/commit/e6f884da67a0145baad3d3947f95d3fb9ff04448))
+* **federation:** require HTTPS for peer destinations ([#2438](https://github.com/weaveplatform/artifactweave/issues/2438)) ([feb29d1](https://github.com/weaveplatform/artifactweave/commit/feb29d10146a6d837c38e49254dc6df317c3b8be))
+* **lint:** make header bounds and Nix path escaping explicit ([#2407](https://github.com/weaveplatform/artifactweave/issues/2407)) ([fca4df2](https://github.com/weaveplatform/artifactweave/commit/fca4df2af5780a6de2dbc2b445f7d2771ecfebe4))
+* **sqlite:** refuse a second server on the same database file ([#2437](https://github.com/weaveplatform/artifactweave/issues/2437)) ([051f854](https://github.com/weaveplatform/artifactweave/commit/051f85425bd03f5876fd7aad0824c06c2814ec67))
+* **workers:** bound history and redact accessible secrets ([#2425](https://github.com/weaveplatform/artifactweave/issues/2425)) ([7e9b660](https://github.com/weaveplatform/artifactweave/commit/7e9b660177c644c0ab2e56caff2b1f1b1728b766))
+* **workers:** bound outstanding context calls per execution ([#2426](https://github.com/weaveplatform/artifactweave/issues/2426)) ([2160558](https://github.com/weaveplatform/artifactweave/commit/2160558e87a49bc5999fd0dab99b3755cbb569c6))
+* **workers:** enforce authority when worker code changes ([#2427](https://github.com/weaveplatform/artifactweave/issues/2427)) ([ea13bac](https://github.com/weaveplatform/artifactweave/commit/ea13bac4f81823b710d0bd2baa6d30731f976976))
+* **workers:** enforce helper message sequencing ([#2419](https://github.com/weaveplatform/artifactweave/issues/2419)) ([014b8ca](https://github.com/weaveplatform/artifactweave/commit/014b8ca2ecd1e71877b8269c8fd8a87a4c8f688f))
+
 ## [0.5.0](https://github.com/weaveplatform/artifactweave/compare/v0.4.0...v0.5.0) (2026-12-09)
 
 
