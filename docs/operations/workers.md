@@ -842,6 +842,12 @@ helper.
 
 ### Limits and error codes
 
+One execution can have eight server-side context calls in progress across all its
+context services. If all eight are busy, an additional call immediately receives
+`too many requests in flight`. A script can catch that error and continue. A slot
+becomes available as soon as an admitted call returns, including after failure or
+cancellation. An `axios.*AndForget` call uses a slot until scheduling completes.
+
 A failed execution carries one of these codes, in its execution-history
 record, in a test result and in the 400 that execute and rerun answer:
 

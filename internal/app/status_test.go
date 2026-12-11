@@ -99,6 +99,7 @@ func checksumDeploy(headers map[string]string, body string) (map[string]string, 
 func statusTable() []statusCase {
 	return slices.Concat(
 		systemStatusRows(),
+		metricsStatusRows(),
 		loggerStatusRows(),
 		sinkStatusRows(),
 		repositoryStatusRows(),
@@ -384,6 +385,7 @@ func newStatusFixture(
 		t.Fatal(err)
 	}
 	tokens, secrets := seedTokens(t, db)
+	seedMetricsTokens(t, tokens, secrets)
 	for _, p := range statusParts {
 		if p.seed != nil {
 			p.seed(t, db, blobs)
@@ -955,6 +957,9 @@ func TestAccStatusTable(t *testing.T) {
 			headers["Content-Type"], body = contentTypeOf(body)
 		}
 		rec := do(t, h, c.method(), fill.Replace(c.path), headers, body)
+		if c.path == metricsPath {
+			checkMetricsAnswer(t, rec, c.expected)
+		}
 		if rec.Code != c.expected {
 			t.Errorf("%s %s as %q: status %d, want %d: %s",
 				c.method(), c.path, c.as, rec.Code, c.expected, rec.Body)

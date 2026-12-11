@@ -74,6 +74,8 @@
 //
 // # Status
 //
+// P18 records request counts, duration and requests in flight across mounted services.
+//
 // Implemented P0 to P9c, as the server root's middleware.go: request IDs,
 // the access log, recovery, the body limit, content-type normalisation and
 // the binding errors from the baseline, the access log's cause and user in

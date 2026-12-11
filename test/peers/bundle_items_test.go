@@ -26,8 +26,8 @@ type bundleDelete struct{ Repository, Path string }
 // loopback control endpoint that calls artifacts/api.BundleItems, which no
 // route serves until signing (RB-05) and distribution (DIST-03) do.
 func TestAccBundleItemsInstance(t *testing.T) {
-	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-		rt, err := app.OpenRuntime(ctx, cfg, log, app.RuntimeOptions{})
+	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
+		rt, err := app.OpenRuntime(ctx, cfg, log, opts)
 		if err != nil {
 			return err
 		}

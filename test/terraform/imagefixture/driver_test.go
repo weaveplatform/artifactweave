@@ -245,8 +245,13 @@ source "$here/federated-driver.sh"
 require_server() { require_federated_servers; }
 trap federated_cleanup EXIT
 read -r first second < <(python3 -I "$here/check-p13.py" --ports "$TERRAFORM_PORT")
+"$work/imagefixture" certificate "$work"
+export TERRAFORM_PEER_CERT="$work/peer.pem"
+read -r first_tls second_tls unused < <("$work/imagefixture" ports "$first" "$second" "$TERRAFORM_PORT")
 start_federated_fixture 1 "$first"
 start_federated_fixture 2 "$second"
+start_federated_https "${peer_dirs[0]}" "$first_tls" "${peer_servers[0]}"
+start_federated_https "${peer_dirs[1]}" "$second_tls" "${peer_servers[1]}"
 `)
 	calls := d.read(t, "docker.calls")
 	if strings.Count(calls, "rm -f ") != 2 || strings.Count(calls, " serve --config ") != 2 {
@@ -258,7 +263,9 @@ start_federated_fixture 2 "$second"
 		if !strings.Contains(calls, "rm -f "+name+"\n") {
 			t.Fatal(calls)
 		}
-		if !strings.Contains(d.read(t, filepath.Join(path, "requests.jsonl")), "/system/readiness") {
+		if strings.Count(d.read(t, filepath.Join(path, "requests.jsonl")), "/system/readiness") < 2 ||
+			!strings.Contains(d.read(t, filepath.Join(path, "serve.args")), "SSL_CERT_FILE=/tmp/artifactweave-peer.pem") ||
+			!strings.HasPrefix(d.read(t, filepath.Join(path, "https.ready")), "https://127.0.0.1:") {
 			t.Fatal("peer failed to handle a verified request")
 		}
 	}

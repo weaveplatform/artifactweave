@@ -19,6 +19,7 @@ const (
 	costExpensive = "expensive"
 	costExempt    = "exempt"
 	costRecovery  = "recovery"
+	costTelemetry = "telemetry"
 )
 
 // costOperations is the index admission finds a request's spec operation
@@ -66,7 +67,7 @@ func (o limitOptions) cost(r *http.Request) string {
 				}
 			}
 			return costOrdinary
-		case costExpensive, costExempt, costRecovery:
+		case costExpensive, costExempt, costRecovery, costTelemetry:
 			return op.Cost
 		}
 	}

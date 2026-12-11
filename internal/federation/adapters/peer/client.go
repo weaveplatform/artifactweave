@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
@@ -153,9 +152,9 @@ type Client struct {
 // Client returns a client for p. Its answers are verified with p's recorded
 // key unless WithAnswerKey supplies another way.
 func (f *Factory) Client(ctx context.Context, p model.Peer) (*Client, error) {
-	base, err := url.Parse(strings.TrimRight(p.BaseURL, "/"))
-	if err != nil || base.Host == "" || base.Scheme != "http" && base.Scheme != "https" {
-		return nil, fmt.Errorf("peer %s base URL: %w", p.InstanceID, outbound.ErrConfiguration)
+	base, err := model.PeerDestination(p.BaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", outbound.ErrConfiguration, err)
 	}
 	var (
 		proxy *url.URL

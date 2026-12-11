@@ -75,9 +75,9 @@
 //     fails with WORKER_QUEUE_TIMEOUT. The Timeout (20 s) starts on the
 //     helper: queue time is not counted [I].
 //   - A program is loaded once per helper; NeedProgram is answered with one
-//     Load and the Run again. Each context call is answered on its own
-//     goroutine with the execution's context; past the deadline, or over
-//     MaxFrame, it is answered with an error.
+//     Load and the Run again. Up to eight context calls per execution run
+//     with its context. Each additional call receives a capacity error. A
+//     reply past the deadline or over MaxFrame carries an error.
 //   - The pool kills a helper that sends no result within 100 ms of a
 //     breach (the breach's code) or of the deadline
 //     (WORKER_EXECUTION_TIMEOUT); exit code 4 fails the execution with
@@ -119,8 +119,9 @@
 // (#2253) moved the error codes to core/model, which these names alias, and
 // bounds a run's wait for a helper by RunInput.QueueDeadline. P18 SEC-12
 // checks each helper message's execution and order before dispatch.
-// SEC-11 (#2408)
-// applies file and network confinement before a helper can receive a program.
+// SEC-15 (#2412) bounds outstanding server-side context calls per execution.
+// SEC-11 (#2408) applies file and network confinement before a helper can
+// receive a program.
 // TestUnitHelperProcessConfinement and TestUnitHelperConfinesBeforeStart
 // exercise normal execution, file access, direct networking and failed setup.
 //
@@ -150,6 +151,7 @@
 //     TestUnitPoolReplacesExitedHelper, TestUnitPoolRecycle,
 //     TestUnitPoolLoadsProgramOnce, TestUnitPoolCloseDrainsAndReaps,
 //     TestUnitPoolEmptiesEnvironment, TestUnitPoolAnswersContextCalls,
+//     TestUnitWorkerContextCallBound, TestUnitWorkerContextCallCapacityRecovery,
 //     TestUnitPoolStartFailures, TestUnitPoolContextCancelled,
 //     TestUnitPoolHelperFaults, TestUnitPoolMessageFaultRecovery,
 //     TestUnitPoolConcurrentContextCalls, TestUnitPoolResultCarriesLogs and

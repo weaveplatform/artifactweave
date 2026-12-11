@@ -50,6 +50,7 @@
     "internal/configuration/adapters/http": "shared",
     "internal/federation/adapters/http": "shared",
     "internal/notifications/adapters/http": "shared",
+    "internal/operations/adapters/http": "shared",
     "internal/releases/adapters/http": "shared",
     "internal/retention/adapters/http": "shared",
     "internal/workers/adapters/http": "shared",
@@ -164,11 +165,13 @@
       "matrix_pkgtest_test.go",
       "matrix_reindex_test.go",
       "matrix_test.go",
+      "metrics_test.go",
       "modules_test.go",
       "native_login_ledger_test.go",
       "npm_fixture_test.go",
       "oidc_status_test.go",
       "peer_api_test.go",
+      "permission_schema_test.go",
       "permissions_status_test.go",
       "pfed_federations_test.go",
       "pfed_followers_test.go",
@@ -354,6 +357,9 @@
       "criteria_test.go",
       "handlers_test.go",
       "subscriptions_test.go"
+    ],
+    "internal/operations/adapters/http": [
+      "metrics_test.go"
     ],
     "internal/releases/adapters/http": [
       "artifactory_bundles_test.go",
