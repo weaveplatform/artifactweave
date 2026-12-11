@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -80,6 +82,10 @@ func TestUnitHelperProcessConfinement(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := relaxed()
+	if runtime.GOOS == "windows" {
+		logFixtureDiagnostics(t.Output(), "unconfined", t.TempDir())
+		opts.Log = slog.New(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelDebug}))
+	}
 	opts.Env = []string{fixtureEnv + "=" + string(fixture)}
 	realPool, _ := newPool(t, opts, "access-fixture")
 	prog := compile(t, `export default (context) => context.secrets.get("fixture")`)

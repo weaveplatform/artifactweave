@@ -34,8 +34,12 @@ func TestMain(m *testing.M) {
 	case "access-fixture":
 		// The same confined process checks native fixture access and then
 		// runs the real JavaScript helper over the pool's pipes.
-		if err := checkFixture(os.Getenv(fixtureEnv)); err != nil {
+		err := checkFixture(os.Getenv(fixtureEnv))
+		if err != nil {
 			_, _ = fmt.Fprintln(os.Stderr, err)
+		}
+		logFixtureDiagnostics(os.Stderr, "LPAC", ".")
+		if err != nil {
 			os.Exit(1)
 		}
 		fallthrough
