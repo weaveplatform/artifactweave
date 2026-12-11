@@ -143,6 +143,13 @@ an unauthenticated call-home endpoint, lists the current endpoint as "Auth requi
 has no fix version and no JFrog staff comment, so it does not settle the question. The
 clients only log a failed post, so either answer leaves them working.
 
+**Server limits.** `server.read_header_timeout` defaults to `10s`,
+`server.idle_timeout` defaults to `0s` (no idle deadline), and
+`server.max_header_bytes` defaults to `1MiB`. The server leaves the
+whole-request read timeout and write timeout unset so uploads and downloads
+can stream for as long as the client needs. Per-request deadlines belong in
+the handlers. [Server limits research](../06-system-configuration-and-descriptor.md#server-limits-and-lifecycle)
+
 ## Rationale
 
 The endpoints are required for compatibility; Prometheus text is what every operator
