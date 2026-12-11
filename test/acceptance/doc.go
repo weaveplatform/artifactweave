@@ -32,6 +32,8 @@
 //
 // # Status
 //
+// TestAccSQLiteServerOwnership exercises file ownership and successor startup with real servers (issue 2392).
+//
 // Implemented P0 to P9c: P0 built the harness and every later phase added its
 // features. The combined Terraform fixture waits for its setup discovery access
 // record before auditing native init traffic.
