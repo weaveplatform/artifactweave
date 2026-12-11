@@ -2,12 +2,15 @@ package oidc_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/oidc"
+	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 )
 
 // patternCase is one mapping exchanged against patternClaims: the user and
@@ -234,6 +237,95 @@ func TestUnitGroupPatterns(t *testing.T) {
 			oidc.ErrInvalid,
 		},
 	})
+}
+
+func TestUnitGroupsPatternsValidation(t *testing.T) {
+	w := newWorld(t)
+	limit := "{{a}} | " + strings.Repeat("界", 2048-len("{{a}} | "))
+	list := []string{limit}
+	for i := range 9 {
+		list = append(list, fmt.Sprintf("  {{group%d}} ", i))
+	}
+	spec := oidc.TokenSpec{GroupsPattern: ptr(" "), GroupsPatterns: list}
+	created, err := w.svc.CreateMapping(t.Context(), "ci", mapping("groups", spec, nil))
+	if err != nil || created.TokenSpec.GroupsPattern != nil ||
+		!slices.Equal(created.TokenSpec.GroupsPatterns, list) || *spec.GroupsPattern != " " {
+		t.Fatalf("create with ten patterns = %+v, %v", created.TokenSpec, err)
+	}
+	for _, tc := range []struct {
+		name string
+		spec oidc.TokenSpec
+		want string
+	}{
+		{"count", oidc.TokenSpec{GroupsPatterns: append(slices.Clone(list), "{{extra}}")}, "at most 10 patterns, got 11"},
+		{"length", oidc.TokenSpec{GroupsPatterns: []string{limit + "界"}}, "groups_patterns[0]"},
+		{"blank", oidc.TokenSpec{GroupsPatterns: []string{"{{a}}", " \t "}}, "groups_patterns[1]"},
+		{"duplicate", oidc.TokenSpec{GroupsPatterns: []string{"{{a}}", " {{a}} "}}, "groups_patterns[1]"},
+		{"both", oidc.TokenSpec{GroupsPattern: ptr("{{a}}"), GroupsPatterns: []string{"{{a}}"}}, "cannot be combined"},
+		{"static", oidc.TokenSpec{Scope: ptr("applied-permissions/groups:a"), GroupsPatterns: list}, "groups scope"},
+		{"admin", oidc.TokenSpec{Username: ptr("admin"), Scope: ptr("applied-permissions/admin"), GroupsPatterns: list}, "admin scope"},
+		{"omitted", oidc.TokenSpec{Username: ptr("old-client")}, "groups_patterns"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := w.svc.UpdateMapping(t.Context(), "ci", "groups", mapping("groups", tc.spec, nil))
+			if !errors.Is(err, oidc.ErrInvalid) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("update error = %v, want invalid with %q", err, tc.want)
+			}
+		})
+	}
+	stored, err := w.svc.Mapping(t.Context(), "ci", "groups")
+	if err != nil || !slices.Equal(stored.TokenSpec.GroupsPatterns, list) {
+		t.Fatalf("mapping after refused updates = %+v, %v", stored, err)
+	}
+}
+
+func TestUnitGroupsPatternsExchange(t *testing.T) {
+	w := newWorld(t)
+	ctx := t.Context()
+	spec := oidc.TokenSpec{GroupsPatterns: []string{"{{groups}}", "{{actor}} | $0-ci"}}
+	if _, err := w.svc.CreateMapping(ctx, "ci", mapping("groups", spec, nil)); err != nil {
+		t.Fatal(err)
+	}
+	// The read path may encounter both fields after a manual edit. A save
+	// through the mapping API would reject this combination.
+	docs := w.db.Configs()
+	doc, err := docs.Get(ctx, configdoc.ConfigOIDCMapping, "ci/groups")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored struct {
+		Mapping oidc.Mapping `json:"mapping"`
+		Created int64        `json:"created"`
+	}
+	if err := json.Unmarshal(doc.Document, &stored); err != nil {
+		t.Fatal(err)
+	}
+	stored.Mapping.TokenSpec.GroupsPattern = ptr("{{missing}}")
+	doc.Document, err = json.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := docs.Put(ctx, doc); err != nil {
+		t.Fatal(err)
+	}
+	raw := w.mint(t, patternClaims())
+	got, err := w.exchange(raw)
+	if err != nil || got.Record.Scope.String() != "applied-permissions/groups:dev,ops,octocat-ci" {
+		t.Fatalf("merged scope = %s, %v", got.Record.Scope.String(), err)
+	}
+	for _, pattern := range []string{
+		"no claim reference", "{{missing}}", "{{object}}", "{{groups}} | ^(z)?.*$ | $1",
+		"{{tab}}", "{{groups}} | $0" + strings.Repeat("x", 300),
+	} {
+		spec.GroupsPatterns = []string{"{{groups}}", pattern}
+		if _, err := w.svc.UpdateMapping(ctx, "ci", "groups", mapping("groups", spec, nil)); err != nil {
+			t.Fatal(err)
+		}
+		got, err := w.exchange(raw)
+		if err == nil || !strings.Contains(err.Error(), "groups_patterns[1]") || got.AccessToken != "" {
+			t.Fatalf("%q: token returned = %t, error = %v", pattern, got.AccessToken != "", err)
+		}
+	}
 }
 
 // TestUnitUserScope: a mapping that resolves a user name issues

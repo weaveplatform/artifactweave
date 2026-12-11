@@ -12,12 +12,12 @@
 // adapter serves the provider, mapping and exchange operations through
 // Service; no other module calls it. A subject token is verified through
 // core/idtoken and the access token issued through core/token. The package
-// imports the standard library, the kernel, platform/configdoc and the
+// imports the standard library, the kernel, platform/configdoc, platform/tx and the
 // module's core/idtoken and core/token.
 //
 // # Inputs
 //
-//   - Service: a Store whose Configs hold the providers and mappings, the
+//   - Service: a transaction runner whose Configs hold the providers and mappings, the
 //     token service, the ID token verifier and the clock.
 //   - Providers, Provider, CreateProvider, UpdateProvider and
 //     DeleteProvider: provider names and Provider documents as the Access
@@ -41,6 +41,8 @@
 //
 //   - A mapping's project cannot change once it is stored, and a mapping
 //     names at most one project.
+//   - An update to a stored groups_patterns list must supply the field.
+//     Each pattern must resolve a group before the exchange issues a token.
 //   - An exchange tries the request's project's mappings first, then the
 //     global ones, never another project's; within each, lower priorities
 //     first and the first created among equals. The first mapping whose
@@ -68,8 +70,8 @@
 //
 // Implemented P4: providers, identity mappings and the token exchange
 // (pull request 145), with mappings aligned with 7.x after (pull requests
-// 468, 486 and 499). Moved here in P9d, where Service.Store needs only the
-// configuration documents.
+// 468, 486 and 499). Moved here in P9d. P18 QUA-09 (#2448) added
+// multiple dynamic group patterns and a guarded mapping replacement.
 //
 // # Testing
 //
@@ -81,6 +83,7 @@
 //     and TestUnitCorruptDocuments fail the configuration store and corrupt
 //     its documents.
 //   - pattern_test.go: TestUnitPatterns, TestUnitGroupPatterns,
+//     TestUnitGroupsPatternsValidation, TestUnitGroupsPatternsExchange,
 //     TestUnitUserScope and TestUnitResourcePatterns.
 //
 // The tests run on the metadata store's in-memory store, with idtokentest
