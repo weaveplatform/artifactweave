@@ -124,6 +124,8 @@
 //
 // # Status
 //
+// Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
+//
 // P18 wires the telemetry provider into the work queue and modules, serves the authorized
 // Artifactory metrics scrape, and drains the provider before closing the store.
 //

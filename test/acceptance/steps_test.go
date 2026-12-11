@@ -449,6 +449,44 @@ func (w *world) waitReady() error {
 	return fmt.Errorf("artifactweave did not become ready; stderr:\n%s", w.stderr.String())
 }
 
+// waitForRefusal reaps the process and fails if it serves a readiness request.
+func (w *world) waitForRefusal() (*os.ProcessState, error) {
+	cmd := w.server
+	exit := make(chan error, 1)
+	go func() { exit <- cmd.Wait() }()
+	defer func() { w.server = nil }()
+	ctx, cancel := context.WithTimeout(w.t.Context(), 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.url+"/artifactory/api/v1/system/readiness", nil)
+	if err != nil {
+		_ = cmd.Process.Kill()
+		<-exit
+		return nil, err
+	}
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				_ = cmd.Process.Kill()
+				<-exit
+				return nil, errors.New("registry served readiness")
+			}
+		}
+		select {
+		case err := <-exit:
+			return cmd.ProcessState, err
+		case <-ctx.Done():
+			_ = cmd.Process.Kill()
+			<-exit
+			return nil, errors.New("registry did not exit")
+		case <-tick.C:
+		}
+	}
+}
+
 // stop sends SIGTERM and waits so the binary flushes its coverage counters;
 // a plain kill would lose them.
 func (w *world) stop() {
@@ -465,6 +503,18 @@ func (w *world) stop() {
 		<-done
 	}
 	w.server = nil
+}
+
+func (w *world) stopCleanly() error {
+	if w.server == nil {
+		return errors.New("registry already stopped")
+	}
+	cmd := w.server
+	w.stop()
+	if cmd.ProcessState == nil || !cmd.ProcessState.Success() {
+		return fmt.Errorf("registry did not drain cleanly: %v", cmd.ProcessState)
+	}
+	return nil
 }
 
 func (w *world) get(path string) error {
