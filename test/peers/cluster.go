@@ -27,10 +27,12 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/internal/federation"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/pkg/containertest"
 	"github.com/weaveplatform/artifactweave/test/peertls"
 )
@@ -592,6 +594,65 @@ func (in *Instance) Peer(t testing.TB, instanceID string) (model.Peer, bool) {
 		t.Fatalf("peers: read %s's record of %s: %v", in.Name, instanceID, err)
 	}
 	return p, true
+}
+
+// HoldPeerProbe waits for the current scheduled probe to settle and leases
+// its queue item until release or the shared cut deadline. The probe handler
+// returns only after its peer status writes finish.
+func (in *Instance) HoldPeerProbe(t testing.TB, deadline time.Time) func() {
+	t.Helper()
+	const key = "probe"
+	const kind = federation.PeerProbeKind
+	st := in.openStore(t)
+	queue := st.WorkQueue()
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	defer cancel()
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	var lease work.WorkItem
+	var held bool
+	for {
+		// The app store's transaction guard also serializes the scheduler's
+		// lease acquisition. LeaseKey alone could reclaim an expired item
+		// while its old handler was still writing.
+		err := st.Tx(ctx, func(ctx context.Context) error {
+			item, err := queue.Get(ctx, kind, key)
+			if err != nil || item.State != work.WorkPending {
+				return err
+			}
+			lease, held, err = queue.LeaseKey(ctx, kind, key, work.WorkLease{
+				Holder: "peer partition fixture", Now: time.Now(), Until: deadline,
+			})
+			return err
+		})
+		if err != nil {
+			t.Fatalf("peers: hold %s's scheduled probe: %v", in.Name, err)
+		}
+		if held {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("peers: waiting for %s's scheduled probe to settle: %v", in.Name, ctx.Err())
+		case <-tick.C:
+		}
+	}
+	release := func() {
+		t.Helper()
+		if !held {
+			return
+		}
+		// Testing cancels t.Context before running its cleanups.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
+		defer cancel()
+		if err := queue.Release(ctx, kind, key, lease.Generation, time.Now()); err != nil {
+			t.Errorf("peers: release %s's scheduled probe: %v", in.Name, err)
+			return
+		}
+		held = false
+	}
+	t.Cleanup(release)
+	return release
 }
 
 // SetPeerKey replaces the public key in the instance's record of the peer
