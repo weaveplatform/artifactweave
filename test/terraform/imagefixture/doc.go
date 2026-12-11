@@ -23,5 +23,6 @@
 //
 // SEC-08 serves verified loopback HTTPS to the federation fixture and checks its
 // provider readbacks, signed exchanges, and cleanup on all three members.
+// Its verifier rejects an untrusted member before sending credentials or recording a result.
 // Implemented for the P18 release-image Terraform scenarios.
 package main

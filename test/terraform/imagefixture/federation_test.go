@@ -1,8 +1,10 @@
 package main
 
 import (
+	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -142,8 +145,10 @@ func TestUnitFederationVerifierRequiresCompleteResponses(t *testing.T) {
 	var body string
 	var path string
 	var redirects int
+	var requests atomic.Int32
 	r := chi.NewRouter()
 	r.HandleFunc("/*", func(w http.ResponseWriter, req *http.Request) {
+		requests.Add(1)
 		if req.URL.Path == "/redirected" {
 			redirects++
 		}
@@ -171,6 +176,29 @@ func TestUnitFederationVerifierRequiresCompleteResponses(t *testing.T) {
 	raw, _ = json.Marshal(members)
 	saveProofFixture(t, os.Getenv("P13_MEMBERS_FILE"), string(raw))
 	t.Setenv("TF_VAR_access_token", "synthetic-access")
+	t.Run("untrusted member certificate", func(t *testing.T) {
+		other := t.TempDir()
+		if err := fixtureCertificate(other); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("TERRAFORM_PEER_CERT", filepath.Join(other, "peer.pem"))
+		before := requests.Load()
+		for _, action := range [][]string{{"setup", work}, {"check", "1"}, {"deleted"}} {
+			err := federation(action)
+			var untrusted x509.UnknownAuthorityError
+			if !errors.As(err, &untrusted) {
+				t.Fatalf("%s: expected an untrusted certificate, got %v", action[0], err)
+			}
+		}
+		if requests.Load() != before {
+			t.Fatal("sent an authenticated request to an untrusted member")
+		}
+		for _, path := range []string{os.Getenv("P13_LEDGER"), filepath.Join(work, "federation.auto.tfvars.json")} {
+			if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("%s: expected no fixture output, got %v", filepath.Base(path), err)
+			}
+		}
+	})
 	for _, test := range []struct {
 		name           string
 		action         []string
