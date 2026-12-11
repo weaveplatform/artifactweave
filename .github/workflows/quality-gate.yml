@@ -170,6 +170,11 @@ jobs:
       - name: Download Go modules
         uses: ./.github/actions/go-mod-download
 
+      # Capture the native failure before the broader unit suite compiles.
+      - name: Diagnose Windows Worker confinement on PR 2420
+        if: runner.os == 'Windows' && github.event.pull_request.number == 2420
+        run: go test -race -cover -count=1 -v -run '^TestUnitHelperProcessConfinement$' ./internal/workers/adapters/sandbox/
+
       - name: Vet
         env:
           PROFILE: ${{ needs.impact.outputs.profile }}

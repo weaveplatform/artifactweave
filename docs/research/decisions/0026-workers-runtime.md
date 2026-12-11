@@ -190,8 +190,14 @@ leak. The pool (`internal/workers/adapters/sandbox/pool.go`, RT-03,
 [#2250](https://github.com/weaveplatform/artifactweave/issues/2250)) also starts helpers on
 demand for an execution while no worker is enabled, so a test run never waits for one. It
 starts each with an empty environment (only `SYSTEMROOT` on Windows) and an empty temporary
-working directory, and copies its standard error to the server log at debug, up to 64 KiB. A
-helper that sends no `ready` within 10 s is killed and counts as a failed start; after three
+working directory, and copies its standard error to the server log at debug, up to 64 KiB.
+The pool establishes an OS-enforced file and network boundary before sending the first
+script frame. Linux applies Landlock and a seccomp filter inherited across exec and by
+every helper thread. macOS applies a process sandbox profile before executing the helper.
+Windows creates each helper in the pool's low-privilege AppContainer with no network
+capabilities, access to its private scratch space and read access to its staged executable.
+The [operator guide](../../operations/workers.md#the-helper-pool) describes host verification
+and startup diagnostics. A helper that sends no `ready` within 10 s is killed and counts as a failed start; after three
 failed starts in a row the queued executions fail with `WORKER_KILLED` and an error is
 logged, and no further start is tried until the next execution, rather than restarting in a
 loop. A helper is recycled after 1,000 executions once it is idle, so no execution fails for
@@ -296,8 +302,10 @@ application configuration (empty by default), never link-local or loopback addre
 and never this instance except through `platformHttp`. Every network call a worker makes,
 to this instance or outside, is made by the server, not the helper: the helper only sends
 `call` frames and has no network capability, so the allow-list, DNS pinning and
-credentials stay in one place, and an escape from goja into the helper gains no network
-access. This departs from the target layout's sketch of allow-listed outbound HTTP inside
+credentials stay in one place, and the operating system denies the helper's direct network access.
+`TestUnitHelperProcessConfinement` exercises both a direct connection to an owned listener
+and a server-mediated context call. This departs from the target layout's sketch of
+allow-listed outbound HTTP inside
 `host/` ([architecture option 5](../architecture-options/5-modular-monolith.md)). The
 server sends through `internal/platform/outbound`, one client per origin (at most 64
 kept), whose policy checks every DNS answer when the request is sent and dials the exact

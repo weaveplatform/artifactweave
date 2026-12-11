@@ -120,6 +120,10 @@
 // bounds a run's wait for a helper by RunInput.QueueDeadline. P18 SEC-12
 // checks each helper message's execution and order before dispatch.
 // SEC-15 (#2412) bounds outstanding server-side context calls per execution.
+// SEC-11 (#2408) applies file and network confinement before a helper can
+// receive a program.
+// TestUnitHelperProcessConfinement and TestUnitHelperConfinesBeforeStart
+// exercise normal execution, file access, direct networking and failed setup.
 //
 // # Testing
 //
