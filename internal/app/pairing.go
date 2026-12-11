@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/x509"
 	"fmt"
 	"log/slog"
 	"time"
@@ -19,6 +20,7 @@ import (
 // and the runtime.
 type federationOptions struct {
 	allowedPrivate []string
+	peerRoots      *x509.CertPool
 	blobs          blob.Store
 	retention      time.Duration
 	probeInterval  time.Duration
@@ -43,7 +45,7 @@ type federationOptions struct {
 // client (decision 0021) and registers the federation module's work, the
 // last federation steps OpenRuntime takes.
 func (rt *Runtime) openFederation(ctx context.Context, st PeerClientStore, queue *work.Queue, o federationOptions) error {
-	f, err := newPeerClients(st, o.allowedPrivate, time.Now)
+	f, err := newPeerClients(st, o.allowedPrivate, o.peerRoots, time.Now)
 	if err != nil {
 		return fmt.Errorf("peer transport: %w", err)
 	}

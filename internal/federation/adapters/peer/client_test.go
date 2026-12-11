@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -352,6 +353,39 @@ func TestUnitClientPairAnswerKey(t *testing.T) {
 		if err := pair(c.WithAnswerKey(peeradapter.PairAnswerKey)); err == nil {
 			t.Errorf("%s: a pairing answer verified", name)
 		}
+	}
+}
+
+func TestUnitPeerDestinationRequiresHTTPS(t *testing.T) {
+	ctx := t.Context()
+	store := fedinmem.New(memtx.New()).Peers()
+	rm := newRemote(t)
+	host := strings.TrimPrefix(rm.ts.URL, "https://")
+	for name, base := range map[string]string{"plain": "http://" + host, "sensitive components": "http://fixture-user:fixture-password@" + host + "/fixture-path?fixture-query#fixture-fragment"} {
+		t.Run(name, func(t *testing.T) {
+			p := rm.peer
+			p.BaseURL = base
+			p.UseCases = []model.UseCase{model.UseFederatedRepo}
+			if err := store.Put(ctx, p); err != nil {
+				t.Fatal(err)
+			}
+			stored, err := store.Get(ctx, p.InstanceID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			factory := rm.factory(t, peeradapter.ClientOptions{Proxy: func(context.Context) (*url.URL, *outbound.NTLMProxy, error) {
+				t.Fatal("HTTP peer reached proxy selection")
+				return nil, nil, nil
+			}})
+			_, err = factory.Client(ctx, stored)
+			if !errors.Is(err, outbound.ErrConfiguration) || !strings.Contains(err.Error(), "verified HTTPS") || strings.Contains(err.Error(), "fixture-") {
+				t.Fatalf("expected a sanitized HTTPS configuration error, got %v", err)
+			}
+			after, err := store.Get(ctx, p.InstanceID)
+			if err != nil || !reflect.DeepEqual(stored, after) || rm.calls.Load() != 0 {
+				t.Fatal("refusal changed the stored peer or contacted the remote")
+			}
+		})
 	}
 }
 

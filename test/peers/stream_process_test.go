@@ -29,8 +29,8 @@ const qualificationStream = "test:p13"
 // TestAccStreamInstance adds only a test kind and a private control endpoint.
 // The application listener, workers, limits and shutdown are Run's own path.
 func TestAccStreamInstance(t *testing.T) {
-	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-		rt, err := app.OpenRuntime(ctx, cfg, log, app.RuntimeOptions{})
+	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
+		rt, err := app.OpenRuntime(ctx, cfg, log, opts)
 		if err != nil {
 			return err
 		}

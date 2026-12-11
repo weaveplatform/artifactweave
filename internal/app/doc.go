@@ -145,6 +145,8 @@
 // RUN-01 (#2362) configures the HTTP server's header deadline, header size and
 // keep-alive idle timeout.
 //
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+//
 // SEC-14 verifies the creator's execution authority over worker revisions and
 // keyed tests through the public routes on SQLite and PostgreSQL.
 //

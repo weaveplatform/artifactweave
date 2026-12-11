@@ -2,10 +2,12 @@ package peers
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -24,9 +26,23 @@ const (
 	requestHeadTimeout = 30 * time.Second
 )
 
+// ownedListener tracks the TLS frontend's listener independently of its address,
+// which another fixture can claim as soon as this listener closes.
+type ownedListener struct {
+	net.Listener
+	closed atomic.Bool
+}
+
+func (l *ownedListener) Close() error {
+	err := l.Listener.Close()
+	if err == nil || errors.Is(err, net.ErrClosed) {
+		l.closed.Store(true)
+	}
+	return err
+}
+
 // relay accepts connections on a loopback listener and carries each one to
-// an instance. It is an instance's ingress, a TCP forwarder whose address is
-// the instance's base URL, or its egress, the forward proxy the instance's
+// an instance. It is the loopback ingress behind the HTTPS frontend, or the egress, the forward proxy the instance's
 // own server calls other instances through. It tracks every connection it
 // carries, with the instance the connection leads to, so a cut or close can
 // reset it.

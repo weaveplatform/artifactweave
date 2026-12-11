@@ -83,10 +83,11 @@ type distRecords struct {
 // (RuntimeOptions.DistributionTransport), driven by a private loopback
 // control endpoint as releases' distribution (DIST-05) will drive it.
 func TestAccDistributionStreamInstance(t *testing.T) {
-	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
 		var transport releasesapi.DistributionTransport
 		sink := &statusSink{}
 		rt, err := app.OpenRuntime(ctx, cfg, log, app.RuntimeOptions{
+			PeerRootCAs:      opts.PeerRootCAs,
 			DistributionSink: sink,
 			DistributionTransport: func(t releasesapi.DistributionTransport) releasesapi.DistributionTransport {
 				transport = t

@@ -205,7 +205,10 @@ The `federated-repositories` reference qualifies 36 pinned provider resources on
 owned instances. `federated-driver.sh` starts two additional children with the same connection
 ownership forwarders, pairs all members, and keeps each child's coverage separate until it
 has exited. Cleanup merges those counters and propagates child or collection failures.
-`check-p13.py` requires both revisions' apply, empty refreshed plan and three-member readback,
+The Go fixture gives each member an HTTPS ingress. It proves ownership of the connected
+backend socket before forwarding each request and quarantines the listener on a failed proof.
+Only fixture processes receive the temporary loopback server certificate. The member checks
+and `check-p13.py` ledger require both revisions' apply, empty refreshed plan and three-member readback,
 all provider `configSync` responses to be 200, remote deletion and the native unpaired-member
 400 control. Its complete ledger writes sanitized `p13-provider-evidence.json` beside the
 coverage; credentials and state remain in the private workspace. `P13LedgerTest` rejects
