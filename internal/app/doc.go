@@ -124,7 +124,7 @@
 //
 // # Status
 //
-// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+// Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
 //
 // P18 wires the telemetry provider into the work queue and modules, and drains it before closing the store.
 //
@@ -143,6 +143,8 @@
 // ingress refuses peer requests before reading their bodies when all permits are held.
 // RUN-01 (#2362) configures the HTTP server's header deadline, header size and
 // keep-alive idle timeout.
+//
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
 //
 // SEC-14 verifies the creator's execution authority over worker revisions and
 // keyed tests through the public routes on SQLite and PostgreSQL.

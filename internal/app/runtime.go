@@ -170,7 +170,11 @@ func prepareRuntimeStorage(cfg config.Config) (*crypt.Keyring, error) {
 	if err := releaseBundleDirs(cfg); err != nil {
 		return nil, err
 	}
-	return Keyring(cfg)
+	keys, err := Keyring(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return keys, prepareStoreDirectory(cfg)
 }
 
 // OpenRuntime opens the store (applying pending migrations), builds both
@@ -189,6 +193,16 @@ func OpenRuntime(
 	if err != nil {
 		return nil, err
 	}
+	return openRuntime(ctx, cfg, log, opts, keys)
+}
+
+func openRuntime(
+	ctx context.Context,
+	cfg config.Config,
+	log *slog.Logger,
+	opts RuntimeOptions,
+	keys *crypt.Keyring,
+) (*Runtime, error) {
 	opts = opts.withDefaults()
 	logs := logging.New(log)
 	log = logs.Logger("artifactweave")
@@ -196,7 +210,7 @@ func OpenRuntime(
 	// work queue's workers included, so it is set before they start.
 	xzfile.SetBudget(int64(cfg.XZ.DictionaryBudget))
 	settings := cfg.Artifacts()
-	st, err := OpenStore(ctx, cfg, appsql.Options{Keyring: keys})
+	st, err := openStore(ctx, cfg, appsql.Options{Keyring: keys})
 	if err != nil {
 		return nil, err
 	}
