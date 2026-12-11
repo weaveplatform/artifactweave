@@ -13395,9 +13395,9 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/bundle/retention/report (the `GetConfiguredRetentionPoliciesList` operationId).
 	GetConfiguredRetentionPoliciesList(ctx context.Context, params *GetConfiguredRetentionPoliciesListParams, body GetConfiguredRetentionPoliciesListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetOpenMetricsForArtifactory Prometheus metrics
+	// GetOpenMetricsForArtifactory Metrics
 	//
-	// Exposes server metrics in the OpenMetrics text format. Needs admin or the `system:metrics:r` token scope.
+	// Serves the instance's metrics as text in the format research 41 records. Needs admin or the `system:metrics:r` token scope. With metrics disabled, an authorized caller receives 200 with an empty body.
 	//
 	// Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForArtifactory` operationId).
 	GetOpenMetricsForArtifactory(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21498,9 +21498,9 @@ func (c *Client) GetConfiguredRetentionPoliciesList(ctx context.Context, params 
 	return c.Client.Do(req)
 }
 
-// GetOpenMetricsForArtifactory Prometheus metrics
+// GetOpenMetricsForArtifactory Metrics
 //
-// Exposes server metrics in the OpenMetrics text format. Needs admin or the `system:metrics:r` token scope.
+// Serves the instance's metrics as text in the format research 41 records. Needs admin or the `system:metrics:r` token scope. With metrics disabled, an authorized caller receives 200 with an empty body.
 //
 // Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForArtifactory` operationId).
 func (c *Client) GetOpenMetricsForArtifactory(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -44291,9 +44291,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/bundle/retention/report (the `GetConfiguredRetentionPoliciesList` operationId).
 	GetConfiguredRetentionPoliciesListWithResponse(ctx context.Context, params *GetConfiguredRetentionPoliciesListParams, body GetConfiguredRetentionPoliciesListJSONRequestBody, reqEditors ...RequestEditorFn) (*GetConfiguredRetentionPoliciesListResponse, error)
 
-	// GetOpenMetricsForArtifactoryWithResponse Prometheus metrics
+	// GetOpenMetricsForArtifactoryWithResponse Metrics
 	//
-	// Exposes server metrics in the OpenMetrics text format. Needs admin or the `system:metrics:r` token scope.
+	// Serves the instance's metrics as text in the format research 41 records. Needs admin or the `system:metrics:r` token scope. With metrics disabled, an authorized caller receives 200 with an empty body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -88335,9 +88335,9 @@ func (c *ClientWithResponses) GetConfiguredRetentionPoliciesListWithResponse(ctx
 	return ParseGetConfiguredRetentionPoliciesListResponse(rsp)
 }
 
-// GetOpenMetricsForArtifactoryWithResponse Prometheus metrics
+// GetOpenMetricsForArtifactoryWithResponse Metrics
 //
-// Exposes server metrics in the OpenMetrics text format. Needs admin or the `system:metrics:r` token scope.
+// Serves the instance's metrics as text in the format research 41 records. Needs admin or the `system:metrics:r` token scope. With metrics disabled, an authorized caller receives 200 with an empty body.
 //
 // Returns a wrapper object for the known response body format(s).
 //

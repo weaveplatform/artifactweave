@@ -1,24 +1,21 @@
-// Package operations will be the operations module: health, metrics, support
+// Package operations wires instance metrics and the operations HTTP adapter. Planned work covers health, support
 // bundles, external integrations and queue administration.
 //
 // # Role
 //
 // operations module, module root. The target layout keeps this module flat:
-// its logic will sit in this directory, beside integrations/ and
+// its logic sits in this directory, beside integrations/ and
 // adapters/http, with no api or core packages. Only app imports a module
 // root, and other modules import a module only through its api package, so
 // app alone reaches operations (decision 0044, dependency rules).
 //
 // # Inputs
 //
-// None yet. Planned: the health registry and metrics of platform/observe
-// (P18), and the persistent work queue and the event replay that queue
-// administration operates (P38; target layout, lines 168 and 728).
+// Runtime telemetry, the access authorizer and the operations logger.
 //
 // # Outputs
 //
-// None yet. Planned, in this directory (target layout, line 360): health.go,
-// metrics.go, support.go and queueadmin.go, with the module's constructor.
+// The metrics partial that app embeds in the Artifactory strict server.
 //
 // # References
 //
@@ -39,5 +36,5 @@
 //
 // # Status
 //
-// Placeholder: implemented by P18, P38.
+// Implemented in P18: metrics. Placeholder: support bundles and queue administration, implemented by P38.
 package operations

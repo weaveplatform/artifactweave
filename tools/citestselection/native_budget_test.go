@@ -15,7 +15,7 @@ import (
 
 // The process stays alive until the monitor advances its independent clock.
 // No test sleeps for the simulated 27m image preparation or 25m acceptance.
-const nativeBudgetMakeScript = `#!/bin/sh
+const nativeBudgetProcessScript = `#!/bin/sh
 set -eu
 printf '%s\n' "$*" > "$OBSERVED/arguments"
 printf started > "$OBSERVED/started"
@@ -79,6 +79,7 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 	}
 	var workflow struct {
 		Jobs map[string]struct {
+			Env   map[string]string `yaml:"env"`
 			Steps []struct {
 				Name string `yaml:"name"`
 				Run  string `yaml:"run"`
@@ -100,7 +101,7 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 	// Substitute only the clock, retaining the actual workflow's process,
 	// status, deadline and exit handling and its real 45m Go test argument.
 	monitor = strings.ReplaceAll(monitor, "SECONDS", `$(cat "$MONITOR_CLOCK")`)
-	for _, mode := range []string{"delayed-success", "image-timeout", "acceptance-timeout"} {
+	for _, mode := range []string{"delayed-success", "narrow-success", "image-timeout", "acceptance-timeout"} {
 		t.Run(mode, func(t *testing.T) {
 			observed, bin := t.TempDir(), t.TempDir()
 			t.Cleanup(func() {
@@ -118,7 +119,7 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 			if err := os.WriteFile(filepath.Join(observed, "client-images.log"), nil, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			for name, script := range map[string]string{"make": nativeBudgetMakeScript, "sleep": nativeBudgetSleepScript} {
+			for name, script := range map[string]string{"go": nativeBudgetProcessScript, "make": nativeBudgetProcessScript, "sleep": nativeBudgetSleepScript} {
 				if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o700); err != nil {
 					t.Fatal(err)
 				}
@@ -127,7 +128,15 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 			defer cancel()
 			cmd := exec.CommandContext(ctx, "bash", "-ec", monitor)
 			cmd.WaitDelay = time.Second
-			cmd.Env = append(os.Environ(), "PROFILE=full", "MODE="+mode,
+			cmd.Dir = observed
+			profile := "full"
+			wantArgs := "test -json -count=1 -timeout=45m -run ^TestAcc -skip ^TestAccTerraformGit(HubSnapshots|CloneDepthControl)$ ./test/acceptance/..."
+			if mode == "narrow-success" {
+				profile = "format"
+				wantArgs = `accept ACCEPT_RUN=^TestAccFeatures\z`
+			}
+			cmd.Env = append(os.Environ(), "PROFILE="+profile, "MODE="+mode,
+				"NATIVE_TERRAFORM_TESTS="+workflow.Jobs["acceptance"].Env["NATIVE_TERRAFORM_TESTS"],
 				"CLIENT_IMAGES_STATUS="+status, "RUNNER_TEMP="+observed,
 				"OBSERVED="+observed, "MONITOR_CLOCK="+clock,
 				"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -135,7 +144,7 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 			if ctx.Err() != nil {
 				t.Fatalf("actual monitor did not stop: %v\n%s", err, output)
 			}
-			if mode != "delayed-success" {
+			if mode == "image-timeout" || mode == "acceptance-timeout" {
 				if err == nil || !strings.Contains(string(output), "Timed out waiting") {
 					t.Fatalf("phase watchdog did not reject %s: %v\n%s", mode, err, output)
 				}
@@ -148,7 +157,7 @@ func TestUnitNativeAcceptanceHasItsOwnBudgetAfterImagePreparation(t *testing.T) 
 				t.Fatalf("native acceptance did not complete: %v", err)
 			}
 			arguments, err := os.ReadFile(filepath.Join(observed, "arguments"))
-			if err != nil || strings.TrimSpace(string(arguments)) != "accept ACCEPT_TIMEOUT=45m" {
+			if err != nil || strings.TrimSpace(string(arguments)) != wantArgs {
 				t.Fatalf("configured native test budget changed: %q %v", arguments, err)
 			}
 		})

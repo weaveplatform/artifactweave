@@ -4,11 +4,14 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -29,6 +32,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
 	"github.com/weaveplatform/artifactweave/pkg/containertest"
+	"github.com/weaveplatform/artifactweave/test/peertls"
 )
 
 // Driver is the metadata database every instance of a cluster opens.
@@ -108,6 +112,8 @@ type Cluster struct {
 	// Instances are in start order; Cut, Partition, DoFrom and their kin
 	// take their indexes.
 	Instances []*Instance
+	// PeerCertificate is the public PEM certificate for this cluster's HTTPS ingresses.
+	PeerCertificate []byte
 
 	t *testing.T
 	// ingresses maps each instance's ingress address to its index: the
@@ -141,11 +147,24 @@ func Start(t *testing.T, opts Options) *Cluster {
 	// TempDir registers its removal now, so it runs after the log dump
 	// registered next: cleanups run last-registered first.
 	work := t.TempDir()
+	cert, certPEM, err := peertls.Certificate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := peertls.WritePublic(filepath.Join(work, "peer.pem"), certPEM); err != nil {
+		t.Fatal(err)
+	}
+	roots, err := peertls.Roots(certPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}
 	c := &Cluster{
-		t:         t,
-		ingresses: map[string]int{},
-		client:    &http.Client{Transport: transport, Timeout: time.Minute},
+		t:               t,
+		PeerCertificate: certPEM,
+		ingresses:       map[string]int{},
+		client:          &http.Client{Transport: transport, Timeout: time.Minute},
 	}
 	t.Cleanup(c.dumpLogsOnFailure)
 	t.Cleanup(c.Close)
@@ -173,19 +192,33 @@ func Start(t *testing.T, opts Options) *Cluster {
 			distribution:  distributionOf(opts, i),
 			work:          filepath.Join(work, name),
 			done:          make(chan struct{}),
-			// Both relays listen before any instance starts: the ingress
-			// is the base URL the instance's configuration names, and the
-			// egress and the other ingresses are the origins it may reach.
-			// They serve once the instances have their final addresses.
+			// Allocate relay addresses before startup so every instance can
+			// load its private-origin policy before opening its own listener.
 			ingress: listenRelay(t),
 			egress:  listenRelay(t),
 		}
-		in.URL = "http://" + in.ingress.addr
+		in.HTTPURL = "http://" + in.ingress.addr
+		target := &url.URL{Scheme: "http", Host: in.ingress.addr}
+		proxyTransport := http.DefaultTransport.(*http.Transport).Clone()
+		proxyTransport.Proxy = nil
+		proxy := &httputil.ReverseProxy{Transport: proxyTransport, Rewrite: func(p *httputil.ProxyRequest) {
+			p.SetURL(target)
+			p.Out.Host = p.In.Host
+			p.SetXForwarded()
+		}}
+		in.secure = httptest.NewUnstartedServer(proxy)
+		in.peerListener = &ownedListener{Listener: in.secure.Listener}
+		in.secure.Listener = in.peerListener
+		in.secure.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
+		in.secure.StartTLS()
+		t.Cleanup(in.secure.Close)
+		t.Cleanup(proxyTransport.CloseIdleConnections)
+		in.URL = in.secure.URL
+		c.ingresses[in.secure.Listener.Addr().String()] = i
 		c.ingresses[in.ingress.addr] = i
 		proxied := transport.Clone()
 		proxied.Proxy = http.ProxyURL(&url.URL{Scheme: "http", Host: in.egress.addr})
-		// A fresh connection per request, as the egress serves a plain
-		// HTTP request, so a cut never meets a pooled connection.
+		// Use a fresh tunnel per probe so cuts are observed immediately.
 		proxied.DisableKeepAlives = true
 		in.via = &http.Client{Transport: proxied, Timeout: time.Minute}
 		if err := os.MkdirAll(in.DataDir, 0o700); err != nil {
@@ -285,6 +318,9 @@ func (c *Cluster) Restart(i int) {
 	}
 }
 
+// HTTPClient returns a client trusting this fixture's HTTPS ingress.
+func (in *Instance) HTTPClient() *http.Client { return in.cluster.client }
+
 // DoFrom sends a request to instance to's base URL as to's administrator,
 // the way from's server reaches it: through from's egress. It returns a
 // transport error, not a failed t, so a scenario can see a cut.
@@ -321,6 +357,7 @@ func (c *Cluster) Close() {
 		wg.Wait()
 		for _, in := range c.Instances {
 			in.closeStore()
+			in.secure.Close()
 			in.ingress.close()
 			in.egress.close()
 			in.via.CloseIdleConnections()
@@ -355,6 +392,9 @@ func (c *Cluster) Leftovers(ctx context.Context) []string {
 		default:
 			left = append(left, in.Name+" process is still running")
 		}
+		if !in.peerListener.closed.Load() {
+			left = append(left, in.URL+" still accepts connections")
+		}
 		for _, r := range []*relay{in.ingress, in.egress} {
 			if r.listening() {
 				left = append(left, r.addr+" still accepts connections")
@@ -379,7 +419,7 @@ func (c *Cluster) originsFrom(i int) []string {
 	origins := []string{"http://" + c.Instances[i].egress.addr}
 	for j, in := range c.Instances {
 		if j != i {
-			origins = append(origins, in.URL)
+			origins = append(origins, in.URL, in.HTTPURL)
 		}
 	}
 	slices.Sort(origins)
@@ -450,11 +490,12 @@ var logName = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
 type Instance struct {
 	// Name is peer1, peer2 and so on, in start order.
 	Name string
-	// URL is the instance's ingress, http://127.0.0.1:<port>, a forwarder to
-	// the port the instance listens on, and its configured base_url: the
-	// one address every other instance and the scenario reach it at, and so
-	// the one that pairing records for it.
+	// URL is the verified HTTPS base URL recorded by peer pairing.
 	URL string
+	// HTTPURL is the existing loopback ingress for independent remote protocols and native clients.
+	HTTPURL      string
+	secure       *httptest.Server
+	peerListener *ownedListener
 	// DataDir is the instance's data directory; with SQLite it holds the
 	// database too.
 	DataDir string

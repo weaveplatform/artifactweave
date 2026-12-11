@@ -11,6 +11,7 @@ import (
 	"os"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -515,7 +516,7 @@ func (q *Queue) settle(ctx context.Context, it WorkItem, runErr error) {
 		q.o.Log.Warn("work queue could not record a run", "kind", it.Kind, "error", err)
 	}
 	q.runs.Add(sctx, 1, metric.WithAttributes(
-		attribute.String("kind", it.Kind), attribute.String("outcome", outcome)))
+		metricKind(it.Kind), attribute.String("outcome", outcome)))
 }
 
 // EnsureFresh brings the work owed for kind and key up to date before the
@@ -603,6 +604,13 @@ func (q *Queue) WaitIdle(ctx context.Context) error {
 // alert rules that select on the scope changed once (decision 0044).
 const meterName = "github.com/weaveplatform/artifactweave/internal/platform/work"
 
+// Percent must also be escaped so a literal "%2F" remains distinct from a slash.
+var escapeMetricKind = strings.NewReplacer("%", "%25", "/", "%2F")
+
+func metricKind(kind string) attribute.KeyValue {
+	return attribute.String("kind", escapeMetricKind.Replace(kind))
+}
+
 // instrument registers the queue's metrics: items by kind and state, the
 // age of the oldest pending item, and runs by outcome. Kinds are code
 // constants, so the labels stay bounded (decision 0016).
@@ -633,7 +641,7 @@ func (q *Queue) instrument() error {
 		}
 		now := q.o.Now()
 		for _, st := range stats {
-			kind := attribute.String("kind", st.Kind)
+			kind := metricKind(st.Kind)
 			for state, n := range map[WorkState]int64{
 				WorkPending: st.Pending, WorkLeased: st.Leased, WorkParked: st.Parked,
 			} {

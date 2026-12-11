@@ -183,6 +183,10 @@ var matrixPrincipals = []matrixPrincipal{
 	// member's token scoped to the storage summary alone, which 7.x lets
 	// read it (getstoragesummaryinfo): no content and no other system area.
 	{
+		name: "tok-metrics", user: "member", token: true, scope: "system:metrics:r",
+		narrowed: true, system: []string{"metrics"},
+	},
+	{
 		name: "tok-storage", user: "member", token: true, scope: "system:info/storage:r",
 		narrowed: true, system: []string{"info/storage"},
 	},
@@ -1013,6 +1017,7 @@ func storageMatrix() []matrixRow {
 			rootMeta+"?recursiveProperties=0", `{"props":{"k":"{p}"}}`,
 			holds("libs-local", "", annotate), 204,
 		),
+		at("GET /artifactory/api/v1/metrics", "", systemReaders("metrics"), 200),
 		at("GET /artifactory/api/storageinfo", "", systemReaders("info/storage"), 200),
 		at("POST /artifactory/api/storageinfo/calculate", "", administrators, 202),
 		at("POST /artifactory/api/system/storage/optimize", "", administrators, 200),

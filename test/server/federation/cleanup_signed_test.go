@@ -71,7 +71,7 @@ func signedCleanupNodeOver(t *testing.T, key string, w *world, wrap func(peerada
 		peergen.NewStrictHandlerWithOptions(signedCleanupServer{cleanup: peeradapter.RepositoryServer{Cleanup: receiver}}, nil, opts),
 		peergen.ChiServerOptions{BaseURL: peeradapter.Prefix, BaseRouter: r, ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest)},
 	)
-	n.server = httptest.NewServer(r)
+	n.server = httptest.NewTLSServer(r)
 	t.Cleanup(n.server.Close)
 	n.service.BaseURL = n.server.URL
 	return n
@@ -95,7 +95,14 @@ func connectCleanupNodes(t *testing.T, a, b *signedCleanupNode) {
 		factory := storekit.Get[*peeradapter.Factory](
 			t,
 		)(
-			peeradapter.NewFactory(peeradapter.ClientOptions{Signer: local.signer, AllowedPrivateOrigins: []string{remote.server.URL}, Attempts: 3}),
+			peeradapter.NewFactory(
+				peeradapter.ClientOptions{
+					RootCAs:               remote.server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
+					Signer:                local.signer,
+					AllowedPrivateOrigins: []string{remote.server.URL},
+					Attempts:              3,
+				},
+			),
 		)
 		local.service.Remote = peeradapter.CleanupRemote{Factory: factory}
 	}

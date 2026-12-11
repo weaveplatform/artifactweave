@@ -80,6 +80,8 @@
 //
 // # Status
 //
+// SEC-08 requires a verified HTTPS destination for peer grants and exchanges.
+//
 // Implemented P13 (PEER-03): the server middleware and the signing client.
 // Implemented P13 (PEER-02): /pair and the pairing transport. Implemented
 // P13 (#1949): /status and the status read. The other operations behind

@@ -126,6 +126,8 @@ type RuntimeOptions struct {
 	// trust, which SSL_CERT_FILE and SSL_CERT_DIR extend on Linux. Tests
 	// trust their directory container's own CA here.
 	LDAPRootCAs *x509.CertPool
+	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
+	PeerRootCAs *x509.CertPool
 	// DistributionTransport, when set, wraps the distribution transport
 	// the releases module sends through: a test instance's seam, so a
 	// scenario can change what a source appends (QUA-01's altered
@@ -168,7 +170,11 @@ func prepareRuntimeStorage(cfg config.Config) (*crypt.Keyring, error) {
 	if err := releaseBundleDirs(cfg); err != nil {
 		return nil, err
 	}
-	return Keyring(cfg)
+	keys, err := Keyring(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return keys, prepareStoreDirectory(cfg)
 }
 
 // OpenRuntime opens the store (applying pending migrations), builds both
@@ -187,6 +193,16 @@ func OpenRuntime(
 	if err != nil {
 		return nil, err
 	}
+	return openRuntime(ctx, cfg, log, opts, keys)
+}
+
+func openRuntime(
+	ctx context.Context,
+	cfg config.Config,
+	log *slog.Logger,
+	opts RuntimeOptions,
+	keys *crypt.Keyring,
+) (*Runtime, error) {
 	opts = opts.withDefaults()
 	logs := logging.New(log)
 	log = logs.Logger("artifactweave")
@@ -194,7 +210,7 @@ func OpenRuntime(
 	// work queue's workers included, so it is set before they start.
 	xzfile.SetBudget(int64(cfg.XZ.DictionaryBudget))
 	settings := cfg.Artifacts()
-	st, err := OpenStore(ctx, cfg, appsql.Options{Keyring: keys})
+	st, err := openStore(ctx, cfg, appsql.Options{Keyring: keys})
 	if err != nil {
 		return nil, err
 	}
@@ -289,8 +305,8 @@ func OpenRuntime(
 	}
 	transport := &boundTransport{}
 	mods, err := buildModules(cfg, moduleDeps{
-		meters: telemetry.Meters(),
-		store:  st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
+		meters: telemetry.Meters(), telemetry: telemetry,
+		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
 		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
@@ -370,7 +386,7 @@ func OpenRuntime(
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
-		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
+		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, peerRoots: opts.PeerRootCAs, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
 		probeInterval: cfg.Federation.PeerProbeInterval, items: art.API().FederatedItems, feed: st, identityFeed: st,
 		distribution: mods.releases.API().Distribution, distributionSink: distributionSink(opts, mods),
 	}); err != nil {

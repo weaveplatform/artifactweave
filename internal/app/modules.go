@@ -22,11 +22,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	"github.com/weaveplatform/artifactweave/internal/federation"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
+	"github.com/weaveplatform/artifactweave/internal/operations"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
+	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	"github.com/weaveplatform/artifactweave/internal/retention"
@@ -38,6 +40,7 @@ import (
 // modules are the modules app builds, which the runtime holds for serve and
 // close.
 type modules struct {
+	operations    *operations.Module
 	access        *access.Module
 	artifacts     *artifacts.Module
 	configuration *configuration.Module
@@ -109,8 +112,9 @@ type moduleStore interface {
 // moduleDeps is what OpenRuntime opens before the modules and buildModules
 // builds them over.
 type moduleDeps struct {
-	meters metric.MeterProvider
-	store  moduleStore
+	meters    metric.MeterProvider
+	telemetry *observe.Telemetry
+	store     moduleStore
 	// keys is the master key's keyring, nil without a master key.
 	keys *crypt.Keyring
 	// instanceID is the instance's jfrt@<uuid> identity, which openTokens
@@ -286,8 +290,12 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	// Likewise the token gate (HOOK-08): access's contract, workers'
 	// implementation.
 	acc.RegisterTokenGate(wrk.TokenGate())
+	ops := operations.New(operations.Deps{
+		Telemetry: d.telemetry, Authorizer: accessAPI.Authorizer, Log: d.logging.Logger("artifactweave.operations"),
+	})
 	return modules{
-		access: acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
+		operations: ops,
+		access:     acc, artifacts: art, configuration: conf, retention: ret, federation: fed, releases: rel,
 		events: d.events, notifications: notify, workers: wrk, sandbox: pool,
 	}, nil
 }

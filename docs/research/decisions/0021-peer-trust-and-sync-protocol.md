@@ -100,6 +100,11 @@ two instances is artifactweave's own:
    `?force=true` the local record goes even when the peer cannot be reached. It answers
    `{"message":"Trust with service federated-repo was canceled successfully"}`. A peer with no
    use cases left is removed and its outbox cursors are dropped.
+   If an existing record names an HTTP endpoint, outbound exchanges stop before connection.
+   Configure each instance's advertised URL and private-origin grants for its verified HTTPS
+   endpoint. As an administrator, remove the old grant on each side using the recorded
+   base URL and `?force=true` for each use case, then issue and redeem fresh tokens
+   through the pairing endpoints above. Verify the resulting URLs with `GET .../pairings/{usecase}`.
 6. `DELETE .../revoke/{usecase}` revokes the caller's own credential in 7.x when its scope
    names the use case. artifactweave gives peers no bearer credential, so no caller's token
    carries the scope, and it answers 200 `{"message":"Token was successfully revoked"}`

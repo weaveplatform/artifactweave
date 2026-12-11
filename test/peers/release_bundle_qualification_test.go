@@ -83,7 +83,7 @@ func newBundleQualification(t *testing.T, driver peers.Driver) *bundleQualificat
 	if err := os.Mkdir(filepath.Join(q.home, "tmp"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	target, err := url.Parse(q.src.URL)
+	target, err := url.Parse(q.src.HTTPURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func (q *bundleQualification) delete(t *testing.T) {
 
 func (q *bundleQualification) edgeRestrictions(t *testing.T) {
 	upload := q.write(t, "edge.txt", "edge upload")
-	rtURL := q.selected.URL + "/artifactory/"
+	rtURL := q.selected.HTTPURL + "/artifactory/"
 	if out, err := q.jf(t, q.selected, rtURL, "rt", "upload", upload, "dist/", "--flat=true", "--retries=0"); err == nil || !strings.Contains(out, "403") {
 		t.Fatalf("upload to ordinary edge repository: %v\n%s", err, out)
 	}

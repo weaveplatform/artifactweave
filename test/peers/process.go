@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/app"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/test/peertls"
 )
 
 // InstanceTest is the test every instance process runs: the test binary
@@ -27,16 +29,22 @@ const instanceConfigEnv = "ARTIFACTWEAVE_PEER_INSTANCE_CONFIG"
 // RunInstance is the body of InstanceTest. In the scenario's own process it
 // returns at once. In an instance process it loads the configuration Start
 // wrote, through config.Load with no environment or flags, so the host's
-// ARTIFACTWEAVE_* variables cannot reach it, and runs app.Run, serve's own
-// runtime, router and production costs, until Start closes its standard
-// input.
+// ARTIFACTWEAVE_* variables cannot reach it. It opens the production runtime
+// with only the peer trust pool supplied by the fixture, then serves until Start
+// closes its standard input.
 func RunInstance(t *testing.T) {
-	RunInstanceWith(t, app.Run)
+	RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
+		rt, err := app.OpenRuntime(ctx, cfg, log, opts)
+		if err != nil {
+			return err
+		}
+		return app.RunRuntime(ctx, cfg, rt)
+	})
 }
 
 // RunInstanceWith keeps RunInstance's strict configuration and stdin shutdown
 // while allowing a fixture to register its stream before production serving.
-func RunInstanceWith(t *testing.T, run func(context.Context, config.Config, *slog.Logger) error) {
+func RunInstanceWith(t *testing.T, run func(context.Context, config.Config, *slog.Logger, app.RuntimeOptions) error) {
 	path := os.Getenv(instanceConfigEnv)
 	if path == "" {
 		return
@@ -55,7 +63,11 @@ func RunInstanceWith(t *testing.T, run func(context.Context, config.Config, *slo
 		stop()
 	}()
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	if err := run(ctx, cfg, log); err != nil {
+	roots, err := peertls.LoadRoots(filepath.Join(filepath.Dir(filepath.Dir(path)), "peer.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := run(ctx, cfg, log, app.RuntimeOptions{PeerRootCAs: roots}); err != nil {
 		t.Fatal(err)
 	}
 }

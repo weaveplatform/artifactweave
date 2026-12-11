@@ -44,6 +44,9 @@ artifactweave has three configuration layers (decision
 | `listen` | `--listen` | `ARTIFACTWEAVE_LISTEN` | `:8081` | HTTP listen address |
 | `base_url` | `--base-url` | `ARTIFACTWEAVE_BASE_URL` | derived from the request | Public base URL used in embedded links when no override header is present |
 | `data_dir` | `--data-dir` | `ARTIFACTWEAVE_DATA_DIR` | `./data` | Default root for the SQLite database, filesystem blobs and generated first-start admin password |
+| `server.read_header_timeout` | | `ARTIFACTWEAVE_SERVER_READ_HEADER_TIMEOUT` | `10s` | Time allowed to read HTTP request headers, `1s`–`5m`. The closest 7.x service setting is Tomcat's `connectionTimeout`, inferred to default to `60s` **[I]**. The 7.x Router's client-facing deadline is unverified. [Research](../research/06-system-configuration-and-descriptor.md#server-limits-and-lifecycle) |
+| `server.idle_timeout` | | `ARTIFACTWEAVE_SERVER_IDLE_TIMEOUT` | `0s` | Time to wait for the next request on an idle keep-alive connection. Accepts `0s` for no idle deadline, or `1s`–`24h`. Tomcat's `keepAliveTimeout` in 7.x appears to inherit `60s` without an override **[I]**. The 7.x Router's idle deadline is unverified. [Research](../research/06-system-configuration-and-descriptor.md#server-limits-and-lifecycle) |
+| `server.max_header_bytes` | | `ARTIFACTWEAVE_SERVER_MAX_HEADER_BYTES` | `1MiB` | Maximum request header bytes including the request line, `8KiB`–`16MiB`. Go allows 4,096 bytes of buffer slack and answers 431 when the request exceeds that budget. 7.x documents 8 KB for the service, 16 KB for the UI and 64 KB for the Router, and exposes Tomcat's `maxHttpHeaderSize` through `extraConfig` **[D]**. [Research](../research/06-system-configuration-and-descriptor.md#server-limits-and-lifecycle) |
 | `compat.artifactory_version` | | `ARTIFACTWEAVE_COMPAT_ARTIFACTORY_VERSION` | `7.155.0` | Version string reported to clients (decision 0005) |
 | `database.driver` | | `ARTIFACTWEAVE_DATABASE_DRIVER` | `sqlite` | `sqlite` or `postgres` |
 | `database.dsn` | | `ARTIFACTWEAVE_DATABASE_DSN` | `<data_dir>/artifactweave.db` | SQLite file path (an optional `file:` prefix is ignored) or PostgreSQL connection URL |
@@ -203,6 +206,12 @@ valid on the host OS, `?` belong to that filename; they do not supply URI query
 options. The driver quotes the path separately from its fixed connection settings.
 `:memory:` (also `file::memory:` in configuration) retains the private in-memory
 database contract. Relative paths stay relative to the process working directory.
+
+One server process can use a local SQLite file at a time. A second server using
+the same file, including through a symbolic or hard link, exits at startup with
+`another artifactweave server owns this SQLite database. Stop that server or configure a different database.dsn`.
+A successor can start after the owner shuts down. Separate database files and
+private in-memory databases can serve concurrently.
 
 Existing deployments affected by URI aliasing may have data at the old decoded
 or truncated filename. The corrected driver selects the literal configured file.
