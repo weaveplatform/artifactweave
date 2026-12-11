@@ -632,6 +632,181 @@ func TestUnitPoolAnswersContextCalls(t *testing.T) {
 	}
 }
 
+// Each service stays in Call until the test answers it or the execution ends.
+// This lets the test observe exactly which calls crossed the pool boundary.
+type controlledContextCalls chan contextCall
+
+type contextCall struct {
+	service  string
+	finish   chan error
+	returned chan struct{}
+}
+
+func (calls controlledContextCalls) Call(ctx context.Context, service, _ string, _ json.RawMessage) (json.RawMessage, error) {
+	call := contextCall{service: service, finish: make(chan error, 1), returned: make(chan struct{})}
+	defer close(call.returned)
+	select {
+	case calls <- call:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	select {
+	case err := <-call.finish:
+		return json.RawMessage(`{"status":200}`), err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+type contextRunResult struct {
+	out model.RunOutput
+	err error
+}
+
+func startContextRun(ctx context.Context, p *sandbox.Pool, prog model.Program, id string, calls controlledContextCalls) <-chan contextRunResult {
+	done := make(chan contextRunResult, 1)
+	go func() {
+		out, err := p.Run(ctx, prog, model.RunInput{ExecutionID: id}, calls)
+		done <- contextRunResult{out: out, err: err}
+	}()
+	return done
+}
+
+func eightContextCalls(t *testing.T, ctx context.Context, entered controlledContextCalls) []contextCall {
+	t.Helper()
+	var calls []contextCall
+	for range 8 {
+		select {
+		case call := <-entered:
+			calls = append(calls, call)
+		case <-ctx.Done():
+			t.Fatalf("only %d of eight context calls started: %v", len(calls), ctx.Err())
+		}
+	}
+	return calls
+}
+
+// The fixtures use both asynchronous clients; every reply comes from the
+// controlled service, and no HTTP request is made.
+const eightRequests = `const calls = Array.from({length: 8}, (_, i) =>
+	(i % 2 ? ctx.clients.platformHttp : ctx.clients.axios).get("/fixture")
+		.then(response => response.status, error => error.message));`
+
+const oneRequest = `export default async (ctx) => (await ctx.clients.platformHttp.get("/fixture")).status`
+
+func healthyContextRun(t *testing.T, p *sandbox.Pool) {
+	t.Helper()
+	answer := func(string, json.RawMessage) (json.RawMessage, error) {
+		return json.RawMessage(`{"status":200}`), nil
+	}
+	succeeded(t, run(t, p, compile(t, oneRequest), "healthy", "", answer), "200")
+}
+
+func TestUnitWorkerContextCallBound(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	opts := relaxed()
+	opts.Hosts = 2
+	p, rec := newPool(t, opts, "1")
+	replied := make(chan struct{})
+	var firstReply sync.Once
+	sandbox.ObservePool(p, func(e sandbox.PoolEvent) {
+		rec.add(e)
+		if e.Kind == "send" && e.Frame == sandbox.TypeReply {
+			firstReply.Do(func() { close(replied) })
+		}
+	})
+	prog := compile(t, `export default async (ctx) => {`+eightRequests+`
+		const extra = await ctx.clients.platformHttp.get("/extra").then(() => "admitted", error => error.message);
+		return [extra, await Promise.all(calls)];
+	}`)
+	entered := make(controlledContextCalls)
+	done := startContextRun(ctx, p, prog, "at-capacity", entered)
+	calls := eightContextCalls(t, ctx, entered)
+	count := map[string]int{}
+	for _, call := range calls {
+		count[call.service]++
+	}
+	if count["platform"] != 4 || count["axios"] != 4 {
+		t.Fatalf("admitted calls by service: %v", count)
+	}
+	select {
+	case <-replied: // All eight services are held, so only the refusal can have been sent.
+	case call := <-entered:
+		t.Fatalf("additional %s service call started at capacity", call.service)
+	case <-ctx.Done():
+		t.Fatal("no reply while all eight services were held")
+	}
+	healthyContextRun(t, p) // Another execution has its own capacity.
+	for _, call := range calls {
+		call.finish <- nil
+	}
+	result := <-done
+	if result.err != nil {
+		t.Fatal(result.err)
+	}
+	succeeded(t, result.out, `["too many requests in flight",[200,200,200,200,200,200,200,200]]`)
+}
+
+func TestUnitWorkerContextCallCapacityRecovery(t *testing.T) {
+	t.Parallel()
+	opts := relaxed()
+	opts.Hosts = 1
+	p, _ := newPool(t, opts, "1")
+	p.SetActive(true)
+	prog := compile(t, `export default async (ctx) => {`+eightRequests+`
+		const first = await Promise.race(calls);
+		const next = await ctx.clients.platformHttp.get("/replacement");
+		await Promise.all(calls);
+		return [first, next.status];
+	}`)
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"success", nil, `[200,200]`},
+		{"service error", errors.New("service failed"), `["service failed",200]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			defer cancel()
+			entered := make(controlledContextCalls)
+			done := startContextRun(ctx, p, prog, tc.name, entered)
+			calls := eightContextCalls(t, ctx, entered)
+			calls[0].finish <- tc.err
+			select {
+			case replacement := <-entered:
+				replacement.finish <- nil
+			case <-ctx.Done():
+				t.Fatal("the next call could not reuse the released slot")
+			}
+			for _, call := range calls[1:] {
+				call.finish <- nil
+			}
+			result := <-done
+			if result.err != nil {
+				t.Fatal(result.err)
+			}
+			succeeded(t, result.out, tc.want)
+		})
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	entered := make(controlledContextCalls)
+	done := startContextRun(ctx, p, prog, "cancelled", entered)
+	calls := eightContextCalls(t, ctx, entered)
+	cancel()
+	if result := <-done; !errors.Is(result.err, context.Canceled) {
+		t.Fatalf("cancelled execution: %v", result.err)
+	}
+	for _, call := range calls {
+		<-call.returned
+	}
+	healthyContextRun(t, p)
+}
+
 func TestUnitPoolConcurrentContextCalls(t *testing.T) {
 	t.Parallel()
 	opts := relaxed()

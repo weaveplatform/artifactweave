@@ -141,6 +141,8 @@
 // Idempotency-Key gate over the operation table. DIST-01 (#2084) passes the
 // distribution section to the federation module. SEC-10 (#2391) verifies
 // ingress refuses peer requests before reading their bodies when all permits are held.
+// RUN-01 (#2362) configures the HTTP server's header deadline, header size and
+// keep-alive idle timeout.
 //
 // SEC-14 verifies the creator's execution authority over worker revisions and
 // keyed tests through the public routes on SQLite and PostgreSQL.
