@@ -413,6 +413,7 @@
       "lock_events_test.go",
       "native_login_fault_test.go",
       "native_login_test.go",
+      "oidc_group_patterns_test.go",
       "oidc_test.go",
       "permissions_fault_test.go",
       "permissions_test.go",
