@@ -7,7 +7,7 @@
   ".github/workflows/quality-gate.yml": "8406bb4b90397aaf6a1fed5723f28482f2115ee2d348c50f3022e07912f0935e",
   "deploy/check.sh": "5fa0317146e921d1551e63cac7111142c8f979a530be11617e7b56f1a7d19576",
   "docs/research/39-vcs-legacy.md": "a9e3360f764be13eaf0a27b97f1343108048085b19a8d2ee7a9ae5a946b86136",
-  "go.mod": "7eace525286d9b7ef166693d4f87a82f5e3446b54f7adb15584eedf78d761daa",
+  "go.mod": "3cd63c70b4c5fa0fb14f9e85b2366c9793b9f284424f676a62d3a49f5747a174",
   "internal/access/adapters/http/authn_middleware.go": "32bfc004790fe81e6b10e7cdeeacb20281a2d67b7b257d66cc7fec969fe4f74f",
   "internal/access/core/authn/token.go": "0ac7903e62826b288ddd74c88d02373f729cb8c3b0e4fb7f82f9eaafee42474e",
   "internal/access/core/authn/token_test.go": "f938bc246161c84e57e91880fe75d7edfa84e1652ab48e61fa8afa04a7ad6cb2",
