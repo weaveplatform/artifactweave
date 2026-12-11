@@ -64,8 +64,11 @@ a store's own error can carry a database host and user, a file path or a bucket 
 cause goes to the access log with the request. Whether 7.x's reason text carries such
 detail is **[I]**.
 
-P18 will make `/artifactory/api/v1/metrics` serve Prometheus text with request, storage,
-cache, upstream and scheduler metrics; it currently answers `501`. Logs are already
+`GET /artifactory/api/v1/metrics` serves HTTP request and persistent work-queue metrics
+in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
+or a token with `system:metrics:r` receives 200, with an empty body when metrics are
+disabled. Storage, cache, upstream, scheduler and worker families follow in OBS-04 through
+OBS-06. Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam

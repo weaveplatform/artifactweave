@@ -251,7 +251,7 @@ reload for each keyed operation; most actions are natural, so few need one.
 
 ### Cost classes and how admission finds them
 
-`x-cost` takes one of four values:
+`x-cost` takes one of five values:
 
 - **`ordinary`**: the shared authentication, global and principal allowances, and
   the repository and project allowances where the boundary resolves them. Policy
@@ -272,6 +272,11 @@ reload for each keyed operation; most actions are natural, so few need one.
   `recovery`. This fourth value is added because those operations bypass the shared
   allowances on purpose; declaring them `ordinary` or `expensive` would state an
   allowance they are never charged.
+- **`telemetry`**: metrics scrapes take no process permit and spend no request budget.
+  Admission still charges the authentication allowance before checking credentials.
+  A permitted scrape can therefore succeed with all process permits and request budgets
+  spent. Once the authentication allowance runs out, even a valid scrape receives 429.
+  The telemetry sinks (`postSystemUsage` and the jfconnect metrics log) stay `ordinary`.
 
 `x-cost-expensive-query` lists the query parameters whose presence makes an
 `ordinary` operation expensive. Today that is `list` on the storage paths (the file
@@ -333,6 +338,15 @@ The cost is a radix-tree lookup in each of the two admission steps, ingress and
 principal, and a tree built once per process.
 
 #### Classes moved since
+
+**The metrics operations, from `ordinary` to `telemetry`**
+([#2351](https://github.com/weaveplatform/artifactweave/issues/2351), 2026-12-10).
+`getOpenMetricsForArtifactory` can report current work while every process permit is
+held. Ordinary requests return 429 when the process is at capacity. Scrapes bypass
+that permit and the global and principal budgets. They still return 429 when the
+authentication allowance is exhausted and 503 when its store is unavailable. A
+served scrape carries no rate headers.
+`getOpenMetricsForDistribution` joins this class with [OBS-07](https://github.com/weaveplatform/artifactweave/issues/2371).
 
 **The telemetry sinks, from `expensive` to `ordinary`**
 ([#1597](https://github.com/weaveplatform/artifactweave/issues/1597), 2026-11-16):

@@ -41,7 +41,7 @@ var (
 	idempotencyReasons = []string{
 		"secret-response", "protocol-reconciliation", "external-effect", "read-or-write",
 	}
-	costClasses       = []string{"ordinary", "expensive", "exempt", "recovery"}
+	costClasses       = []string{"ordinary", "expensive", "exempt", "recovery", "telemetry"}
 	paginationClasses = []string{"cursor", "offset", "page", "native", "complete"}
 )
 

@@ -75,13 +75,16 @@ func (s requestLimiter) limitIngress(o limitOptions) func(http.Handler) http.Han
 				defer release()
 				next.ServeHTTP(w, r)
 				return
+			case costTelemetry:
+				// Scrapes share the authentication allowance even while every permit is held.
+			default:
+				release, err := o.Limits.Enter(r.Context())
+				if err != nil {
+					writeLimitError(w, r, err)
+					return
+				}
+				defer release()
 			}
-			release, err := o.Limits.Enter(r.Context())
-			if err != nil {
-				writeLimitError(w, r, err)
-				return
-			}
-			defer release()
 			decision, err := o.Limits.Authentication(r.Context())
 			if err != nil {
 				writeLimitError(w, r, err)
@@ -107,7 +110,7 @@ func (s requestLimiter) limitPrincipal(o limitOptions) func(http.Handler) http.H
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cost := o.cost(r)
-			if cost == costExempt || cost == costRecovery {
+			if cost == costExempt || cost == costRecovery || cost == costTelemetry {
 				next.ServeHTTP(w, r)
 				return
 			}

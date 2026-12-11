@@ -126,7 +126,8 @@
 //
 // Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
 //
-// P18 wires the telemetry provider into the work queue and modules, and drains it before closing the store.
+// P18 wires the telemetry provider into the work queue and modules, serves the authorized
+// Artifactory metrics scrape, and drains the provider before closing the store.
 //
 // Implemented P0 to P9c. Moved here in P9d (WEB-18); WEB-19 added the module
 // settings, WEB-20 the module constructors, which took over the remote wiring

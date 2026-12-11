@@ -303,8 +303,8 @@ func openRuntime(
 	}
 	transport := &boundTransport{}
 	mods, err := buildModules(cfg, moduleDeps{
-		meters: telemetry.Meters(),
-		store:  st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
+		meters: telemetry.Meters(), telemetry: telemetry,
+		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
 		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
