@@ -929,8 +929,24 @@ func TestUnitPoolMessageFaultRecovery(t *testing.T) {
 	opts.Hosts = 1
 	p, rec := newPool(t, opts, "fake")
 	killed := make(chan int, 2)
+	replyRecorded := make(chan struct{}, 1)
+	publishReply := make(chan struct{})
+	releaseReply := sync.OnceFunc(func() { close(publishReply) })
+	defer releaseReply()
 	sandbox.ObservePool(p, func(e sandbox.PoolEvent) {
+		reply := e.Kind == "send" && e.Frame == sandbox.TypeReply
+		if reply {
+			// The helper has the frame already. Delay only the test's
+			// observation so the result can arrive before the event.
+			<-publishReply
+		}
 		rec.add(e)
+		if reply {
+			select {
+			case replyRecorded <- struct{}{}:
+			default:
+			}
+		}
 		if e.Kind == "kill" {
 			select {
 			case killed <- e.PID:
@@ -947,13 +963,20 @@ func TestUnitPoolMessageFaultRecovery(t *testing.T) {
 	}
 	limitFailed(t, run(t, p, prog, "first", `"unassociated-call"`, svc), sandbox.CodeKilled)
 	succeeded(t, run(t, p, prog, "next", `"call:echo"`, svc), `"ok"`)
+	if replies := rec.find("send", sandbox.TypeReply); len(replies) != 0 {
+		t.Fatalf("recorded context replies before releasing the observer: %+v", replies)
+	}
+	t.Log("the next execution returned its reply value before the observer recorded it")
+	releaseReply()
+	select {
+	case <-replyRecorded:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the next execution's reply was not recorded; events: %+v", rec.all())
+	}
 	if got := calls.Load(); got != 1 {
 		t.Fatalf("context service called %d times, want once in the next execution", got)
 	}
 	first, next := rec.runSent(t, "first"), rec.runSent(t, "next")
-	if replies := rec.find("send", sandbox.TypeReply); len(replies) != 1 || replies[0].PID != next.PID {
-		t.Fatalf("context replies = %+v, want only the next execution's reply", replies)
-	}
 	if kills := rec.find("kill", ""); len(kills) != 1 || kills[0].PID != first.PID || first.PID == next.PID {
 		t.Fatalf("kills = %+v, first PID %d, next PID %d, want only the first helper replaced", kills, first.PID, next.PID)
 	}
@@ -968,6 +991,17 @@ func TestUnitPoolMessageFaultRecovery(t *testing.T) {
 		t.Fatal("the idle helper's second result went undetected")
 	}
 	succeeded(t, run(t, p, prog, "after-idle-fault", `"ok"`), `"ok"`)
+	// Close joins all reply senders before we count, so a late extra
+	// observation cannot escape the exact count.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := p.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if replies := rec.find("send", sandbox.TypeReply); len(replies) != 1 || replies[0].PID != next.PID {
+		t.Fatalf("context replies = %+v, want only the next execution's reply", replies)
+	}
+	t.Logf("recorded exactly one reply from the next helper (PID %d)", next.PID)
 }
 
 func TestUnitPoolResultCarriesLogs(t *testing.T) {
