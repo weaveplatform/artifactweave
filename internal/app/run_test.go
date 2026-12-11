@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -34,6 +35,180 @@ func fakeHandler(t *testing.T, body string) {
 		})
 	}
 	t.Cleanup(func() { newHandler = orig })
+}
+
+func TestUnitNewHTTPServer(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	handler := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	for _, tc := range []struct {
+		name string
+		in   config.Server
+		want config.Server
+	}{
+		{
+			name: "configured",
+			in: config.Server{
+				ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 64 << 10,
+			},
+			want: config.Server{
+				ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 64 << 10,
+			},
+		},
+		{
+			name: "zero settings",
+			want: config.Server{ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: http.DefaultMaxHeaderBytes},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := newHTTPServer(tc.in, handler, t.Context(), log)
+			got := config.Server{
+				ReadHeaderTimeout: srv.ReadHeaderTimeout,
+				IdleTimeout:       srv.IdleTimeout,
+				MaxHeaderBytes:    config.ByteSize(srv.MaxHeaderBytes),
+			}
+			if got != tc.want {
+				t.Errorf("server limits %+v, want %+v", got, tc.want)
+			}
+			if srv.ReadTimeout != 0 || srv.WriteTimeout != 0 {
+				t.Errorf("whole-request timeouts: read %s, write %s", srv.ReadTimeout, srv.WriteTimeout)
+			}
+		})
+	}
+}
+
+func TestAccRunRefusesOversizedHeaders(t *testing.T) {
+	fakeHandler(t, "pong")
+	cfg := testConfig(t)
+	cfg.Server.MaxHeaderBytes = 8 << 10
+	limited := startRunForTest(t, cfg)
+	defaults := startRunForTest(t, testConfig(t))
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	for _, tc := range []struct {
+		name string
+		addr string
+		size int
+		want int
+	}{
+		{name: "8KiB limit accepts 4KiB", addr: limited, size: 4 << 10, want: http.StatusOK},
+		{name: "8KiB limit refuses 16KiB", addr: limited, size: 16 << 10, want: http.StatusRequestHeaderFieldsTooLarge},
+		{name: "default accepts 16KiB", addr: defaults, size: 16 << 10, want: http.StatusOK},
+		{
+			name: "default refuses headers above 1MiB plus padding",
+			addr: defaults, size: (1 << 20) + (8 << 10), want: http.StatusRequestHeaderFieldsTooLarge,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+tc.addr, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("X-Test-Header", strings.Repeat("a", tc.size))
+			req.Close = true
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			if resp.StatusCode != tc.want {
+				t.Fatalf("HTTP status %d, want %d", resp.StatusCode, tc.want)
+			}
+			t.Logf("HTTP status %d", resp.StatusCode)
+		})
+	}
+}
+
+func TestAccRunClosesIdleConnections(t *testing.T) {
+	fakeHandler(t, "pong")
+	cfg := testConfig(t)
+	cfg.Server.IdleTimeout = 200 * time.Millisecond
+	limitedAddr := startRunForTest(t, cfg)
+	defaultAddr := startRunForTest(t, testConfig(t))
+
+	dial := func(addr string) net.Conn {
+		t.Helper()
+		dialer := net.Dialer{Timeout: 5 * time.Second}
+		conn, err := dialer.DialContext(t.Context(), "tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = conn.Close() })
+		if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			t.Fatal(err)
+		}
+		return conn
+	}
+	send := func(conn net.Conn) {
+		t.Helper()
+		if _, err := io.WriteString(conn, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkResponse := func(reader *bufio.Reader) {
+		t.Helper()
+		resp, err := http.ReadResponse(reader, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		if resp.StatusCode != http.StatusOK || resp.Close {
+			t.Fatalf("want HTTP 200 and keep-alive, got %s (close=%t)", resp.Status, resp.Close)
+		}
+		if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	control, limited := dial(defaultAddr), dial(limitedAddr)
+	controlReader, limitedReader := bufio.NewReader(control), bufio.NewReader(limited)
+	send(control)
+	send(limited)
+	checkResponse(controlReader)
+	checkResponse(limitedReader)
+
+	if _, err := limitedReader.ReadByte(); !errors.Is(err, io.EOF) {
+		t.Fatalf("idle connection: want EOF, got %v", err)
+	}
+	t.Log("200ms idle timeout: EOF")
+	// The control has been idle alongside the limited connection. Wait for
+	// the limited connection to close before reusing the control.
+	send(control)
+	checkResponse(controlReader)
+	t.Log("default idle timeout: HTTP 200 on the same connection after EOF")
+}
+
+func startRunForTest(t *testing.T, cfg config.Config) string {
+	t.Helper()
+	cfg.Listen = "127.0.0.1:0"
+	ctx, cancel := context.WithCancel(t.Context())
+	ready := make(chan string, 1)
+	done := make(chan struct{})
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	var runErr error
+	go func() {
+		runErr = run(ctx, cfg, log, ready)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-done:
+			if runErr != nil {
+				t.Errorf("run: %v", runErr)
+			}
+		case <-time.After(30 * time.Second):
+			t.Error("run did not finish before temporary store cleanup")
+		}
+	})
+	select {
+	case addr := <-ready:
+		return addr
+	case <-done:
+		t.Fatalf("run returned before listening: %v", runErr)
+	case <-time.After(30 * time.Second):
+		t.Fatal("run did not start listening")
+	}
+	return ""
 }
 
 func TestAccRunServesAndDrains(t *testing.T) {

@@ -17,15 +17,9 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/buildinfo"
 )
 
-const (
-	// readHeaderTimeout bounds slowloris-style clients. There is deliberately
-	// no WriteTimeout: artifact downloads stream for as long as the client
-	// needs, and per-request deadlines belong in the handlers.
-	readHeaderTimeout = 10 * time.Second
-	// drainTimeout is how long in-flight requests get after a shutdown
-	// signal before they are cancelled and their connections closed.
-	drainTimeout = 10 * time.Second
-)
+// drainTimeout is how long in-flight requests get after a shutdown
+// signal before they are cancelled and their connections closed.
+const drainTimeout = 10 * time.Second
 
 // newHandler builds the HTTP handler. It is a variable so tests can run the
 // server lifecycle without the real router.
@@ -98,8 +92,9 @@ func serve(
 	// the modules, which were built with the same ones.
 	accessAPI, artifactsSettings := rt.modules.access.API(), cfg.Artifacts()
 	art := rt.modules.artifacts
-	srv := &http.Server{
-		Handler: newHandler(RouterConfig{
+	srv := newHTTPServer(
+		cfg.Server,
+		newHandler(RouterConfig{
 			RequestLimits:  limits,
 			Keys:           rt.Keys,
 			BaseURL:        cfg.BaseURL,
@@ -164,10 +159,9 @@ func serve(
 			AfterHook:                      art.AfterHook(),
 			RemoteHooks:                    art.RemoteHooks(),
 		}),
-		ReadHeaderTimeout: readHeaderTimeout,
-		BaseContext:       func(net.Listener) context.Context { return reqCtx },
-		ErrorLog:          stdlog.New(serverLog{log}, "", 0),
-	}
+		reqCtx,
+		log,
+	)
 	// A worker's platformHttp runs its requests through this router
 	// in-process, which exists only now that the modules are built; it is
 	// bound before the listener serves, so no worker runs before it.
@@ -208,4 +202,26 @@ func serve(
 		return fmt.Errorf("serve: %w", err)
 	}
 	return nil
+}
+
+// newHTTPServer limits how long a client gets to finish the headers.
+// There is deliberately no WriteTimeout or whole-request ReadTimeout:
+// downloads and uploads stream for as long as the client needs, and
+// per-request deadlines belong in the handlers.
+func newHTTPServer(s config.Server, h http.Handler, base context.Context, log *slog.Logger) *http.Server {
+	// RunRuntime callers can assemble a Config without config.Default.
+	if s.ReadHeaderTimeout == 0 {
+		s.ReadHeaderTimeout = config.DefaultServerReadHeaderTimeout
+	}
+	if s.MaxHeaderBytes == 0 {
+		s.MaxHeaderBytes = config.DefaultServerMaxHeaderBytes
+	}
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: s.ReadHeaderTimeout,
+		IdleTimeout:       s.IdleTimeout,
+		MaxHeaderBytes:    int(s.MaxHeaderBytes),
+		BaseContext:       func(net.Listener) context.Context { return base },
+		ErrorLog:          stdlog.New(serverLog{log}, "", 0),
+	}
 }

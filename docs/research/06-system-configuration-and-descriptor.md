@@ -1011,3 +1011,48 @@ https://docs.jfrog.com/installation/docs/advanced-configurations-in-artifactory-
 https://docs.jfrog.com/installation/docs/delete-an-existing-element-in-artifactory-yaml.md,
 https://docs.jfrog.com/installation/docs/artifactory-bootstrap-yaml-file.md,
 https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd.
+
+## Server limits and lifecycle
+
+The [7.161.26 OSS distribution ZIP][server-dist] ships the HTTP connectors in
+`app/misc/tomcat/server.xml.template` and `app/misc/tomcat/server.xml.rt.template`
+(line 20 in each). Both leave `connectionTimeout`, `keepAliveTimeout`,
+`maxKeepAliveRequests` and `maxHttpHeaderSize` unset and substitute an empty
+`artifactory.tomcat.connector.extraConfig` by default **[S]**.
+`app/artifactory/tomcat/RELEASE-NOTES` (line 19) identifies the embedded Tomcat
+as 11.0.25 **[S]**.
+
+| Limit | Artifactory 7.x behavior | Source | Mark |
+|---|---|---|---|
+| Request-header timeout | The 7.161.26 service connector appears to inherit Tomcat's 60 s `connectionTimeout` without an override. This is a socket read timeout that can also apply to the request body. The JFrog Router's effective client-facing header or read deadline is unverified. | [7.161.26 connector templates][server-dist], Tomcat 11.0.25's [timeout constant][server-tomcat-connection-timeout] and [socket read handling][server-tomcat-read], [JFrog KB on stalled uploads][server-jfrog-upload], and [RTFACT-19116][server-jira-ui]. | **[I]** |
+| Idle keep-alive timeout | The 7.161.26 service connector appears to inherit the 60 s `connectionTimeout` for `keepAliveTimeout` and Tomcat's 100 requests per keep-alive connection without overrides. The JFrog Router's effective client-facing idle deadline is unverified. | [7.161.26 connector templates][server-dist], Tomcat 11.0.25's [keep-alive timeout fallback][server-tomcat-keep-alive] and [request cap][server-tomcat-request-cap], and [JFrog system.yaml reference][server-jfrog-yaml]. | **[I]** |
+| Request-header size | JFrog documents 8 KB for the service, 16 KB for the UI, 64 KB for the Router, and 8 KB for Nginx. Oversized requests can receive 400 or 431. The KB shows how to set `maxHttpHeaderSize` through `extraConfig` on the Artifactory and Access connectors. | [JFrog KB on large request headers][server-jfrog-size]; [Tomcat 11.0.25 connector reference][server-tomcat] gives the service default as 8,192 bytes. | **[D]** |
+
+The [system.yaml reference][server-jfrog-yaml] gives a `connectionTimeout`
+example under `artifactory.tomcat.connector.extraConfig`. Its
+`router.entrypoints` lists the port settings and `externalHost`, which lets the
+Router listen on a specific interface for the external port. It lists no
+client read or idle timeout settings there. The [JFrog upload
+troubleshooting KB][server-jfrog-upload-tuning] also documents a Tomcat
+`connectionTimeout` override, and its keep-alive example is for Apache HTTP
+Server. Jira's search moved from REST v2 (HTTP 410) to
+[REST v3][server-jira-search]. The `connectionTimeout` hits include the
+historical [RTFACT-19116][server-jira-ui] report. A `keepAliveTimeout` search
+returned no hits, and the `idle timeout` hit [RTFACT-25200][server-jira-idle]
+describes intermediary or client timeouts while an active download waits.
+The timeout rows are for runtime confirmation in P19
+([#216](https://github.com/weaveplatform/artifactweave/issues/216)).
+
+[server-dist]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-windows.zip
+[server-jfrog-yaml]: https://docs.jfrog.com/installation/docs/artifactory-system-yaml
+[server-jfrog-size]: https://jfrog.com/help/r/artifactory-how-to-resolve-large-request-header-errors-and-increase-limit
+[server-jfrog-upload]: https://jfrog.com/help/r/artifactory-how-to-fix-s3-upload-acquire-timeouts-caused-by-stalled-client-uploads
+[server-jfrog-upload-tuning]: https://jfrog.com/help/r/artifactory-failures-while-uploading-large-files-to-artifactory
+[server-jira-search]: https://jfrog.atlassian.net/rest/api/3/search/jql
+[server-jira-ui]: https://jfrog.atlassian.net/browse/RTFACT-19116
+[server-jira-idle]: https://jfrog.atlassian.net/browse/RTFACT-25200
+[server-tomcat]: https://github.com/apache/tomcat/blob/11.0.25/webapps/docs/config/http.xml#L433-L556
+[server-tomcat-connection-timeout]: https://github.com/apache/tomcat/blob/11.0.25/java/org/apache/coyote/http11/Constants.java#L24-L28
+[server-tomcat-read]: https://github.com/apache/tomcat/blob/11.0.25/java/org/apache/coyote/http11/Http11InputBuffer.java#L312-L325
+[server-tomcat-keep-alive]: https://github.com/apache/tomcat/blob/11.0.25/java/org/apache/tomcat/util/net/AbstractEndpoint.java#L1242-L1258
+[server-tomcat-request-cap]: https://github.com/apache/tomcat/blob/11.0.25/java/org/apache/tomcat/util/net/AbstractEndpoint.java#L1502-L1518
