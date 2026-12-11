@@ -511,7 +511,7 @@ type AccessVersion struct {
 	Version string `json:"version"`
 }
 
-// Actions Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and, for release bundles, EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
+// Actions Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
 type Actions struct {
 	// Groups Optional within this object. Map from group name to its action list.
 	Groups *map[string][]string `json:"groups,omitempty"`
@@ -1373,13 +1373,19 @@ type PermissionCreateRequest struct {
 	// Name Required within this object. Unique name, at most 64 characters.
 	Name string `json:"name"`
 
-	// Resources Optional within this object. One section per resource type. A permission with no sections grants nothing. destination and pipeline_source sections are also accepted, stored and echoed without effect.
+	// Resources Optional within this object. One section per resource type. A permission with no sections grants nothing.
 	Resources *struct {
 		// Artifact Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		Artifact *PermissionResource `json:"artifact,omitempty"`
 
 		// Build Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		Build *PermissionResource `json:"build,omitempty"`
+
+		// Destination Optional within this object. Grants and target patterns for Distribution destinations.
+		Destination *json.RawMessage `json:"destination,omitempty"`
+
+		// PipelineSource Optional within this object. Pipeline source grants and targets. Stored and returned without affecting authorization.
+		PipelineSource *json.RawMessage `json:"pipeline_source,omitempty"`
 
 		// ReleaseBundle Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		ReleaseBundle *PermissionResource `json:"release_bundle,omitempty"`
@@ -1388,6 +1394,9 @@ type PermissionCreateRequest struct {
 
 // PermissionDetails A stored permission.
 type PermissionDetails struct {
+	// Description Optional within this object. Free text for administrators. Omitted when empty.
+	Description *string `json:"description,omitempty"`
+
 	// Name Required within this object. The permission name.
 	Name string `json:"name"`
 
@@ -1398,6 +1407,12 @@ type PermissionDetails struct {
 
 		// Build Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		Build *PermissionResource `json:"build,omitempty"`
+
+		// Destination Optional within this object. Stored grants and target patterns for Distribution destinations.
+		Destination *PermissionResource `json:"destination,omitempty"`
+
+		// PipelineSource Optional within this object. Stored pipeline source grants and targets.
+		PipelineSource *PermissionResource `json:"pipeline_source,omitempty"`
 
 		// ReleaseBundle Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		ReleaseBundle *PermissionResource `json:"release_bundle,omitempty"`
@@ -1419,9 +1434,9 @@ type PermissionListResponse struct {
 	} `json:"permissions"`
 }
 
-// PermissionResource The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
+// PermissionResource Which principals get which actions on which targets. Target keys depend on the resource type.
 type PermissionResource struct {
-	// Actions Optional within this object. Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and, for release bundles, EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
+	// Actions Optional within this object. Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
 	Actions *Actions `json:"actions,omitempty"`
 
 	// Targets Optional within this object. Map from target key to its include and exclude patterns. A target without patterns means include everything.
