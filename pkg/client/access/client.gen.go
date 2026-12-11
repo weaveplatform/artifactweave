@@ -17,6 +17,7 @@ import (
 
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/weaveplatform/artifactweave/internal/kernel/wire"
 )
 
 // Defines values for FederationTargetEntities.
@@ -1215,6 +1216,9 @@ type OidcConfiguration struct {
 	UseDefaultProxy *bool `json:"use_default_proxy,omitempty"`
 }
 
+// OidcGroupPatterns defines model for OidcGroupPatterns.
+type OidcGroupPatterns = wire.OIDCGroupPatterns
+
 // OidcIdentityMapping A rule that turns a matching ID token into an access token of a given shape.
 type OidcIdentityMapping struct {
 	// Claims Optional within this object. Claims an ID token must carry, as an object of claim name to expected value. Every listed claim must match.
@@ -2025,9 +2029,9 @@ type TokenResponse struct {
 	TokenType string `json:"token_type"`
 }
 
-// TokenSpec The shape of the access token an identity mapping issues. When the mapping names a user, through username or username_pattern, the issued scope also holds applied-permissions/user, unless it holds project roles or applied-permissions/admin. An admin scope combines with no other scope or pattern; username_pattern combines with neither username nor an applied-permissions/user scope; groups_pattern does not combine with a groups scope; resource_pattern does not combine with artifact entries in scope; every other combination is accepted. A mapping without username or username_pattern needs a groups scope, a project roles scope or groups_pattern, and its scope holds nothing but groups and project roles.
+// TokenSpec The shape of the access token an identity mapping issues. When the mapping names a user, through username or username_pattern, the issued scope also holds applied-permissions/user, unless it holds project roles or applied-permissions/admin. An admin scope combines with no other scope or pattern; username_pattern combines with neither username nor an applied-permissions/user scope; neither form of dynamic groups combines with a groups scope; resource_pattern does not combine with artifact entries in scope; every other combination is accepted. A mapping without username or username_pattern needs a groups scope, a project roles scope or a dynamic groups pattern, and its scope holds nothing but groups and project roles.
 //
-// The three patterns share one syntax: parts separated by |, at most 16. The first part names one claim as {{claim}} and is a regular expression, whitespace ignored, in which {{claim}} stands for a capture group; each value of the claim must match it whole. Each later part is one of: op:replaceAll("from","to"), op:replaceFirst("from","to") or op:replaceLast("from","to"), which replace literal text in the value; a regular expression the value must match; or a replacement that rebuilds the value from the groups of the latest expression, matched again against the current value, where $0 is the whole match, $1 the first group and ${name} a named group. Among the later parts that are not operators, a part is an expression when another such part follows it and the one before it, if any, is not an expression; every other such part is a replacement, and without an expression before it a replacement uses the first part. A claim that is missing, that does not match, or whose values are not strings, numbers or booleans fails the exchange with 400. A list claim yields one value per element, at most 100, and each value is limited to 1024 bytes.
+// The patterns share one syntax: parts separated by |, at most 16. The first part names one claim as {{claim}} and is a regular expression, whitespace ignored, in which {{claim}} stands for a capture group; each value of the claim must match it whole. Each later part is one of: op:replaceAll("from","to"), op:replaceFirst("from","to") or op:replaceLast("from","to"), which replace literal text in the value; a regular expression the value must match; or a replacement that rebuilds the value from the groups of the latest expression, matched again against the current value, where $0 is the whole match, $1 the first group and ${name} a named group. Among the later parts that are not operators, a part is an expression when another such part follows it and the one before it, if any, is not an expression; every other such part is a replacement, and without an expression before it a replacement uses the first part. A claim that is missing, that does not match, or whose values are not strings, numbers or booleans fails the exchange with 400. A list claim yields one value per element, at most 100, and each value is limited to 1024 bytes.
 type TokenSpec struct {
 	// Audience Optional within this object. Audience of the issued token. Omitted means every service.
 	Audience *string `json:"audience,omitempty"`
@@ -2035,8 +2039,11 @@ type TokenSpec struct {
 	// ExpiresIn Optional within this object. Lifetime of the issued token in seconds.
 	ExpiresIn *int64 `json:"expires_in,omitempty"`
 
-	// GroupsPattern Optional within this object. Pattern applied to every value of its claim. The issued token's scope carries the resulting group names.
+	// GroupsPattern Optional within this object. Pattern applied to every value of its claim. The issued token's scope carries the resulting group names. Send only one form of dynamic groups per mapping.
 	GroupsPattern *string `json:"groups_pattern,omitempty"`
+
+	// GroupsPatterns Optional within this object. Group patterns in evaluation order. Every pattern must resolve at least one group. The issued token carries the results in one groups scope. Up to ten distinct patterns may be supplied. Blank values and duplicates after trimming are invalid. An update to a stored list must include this field. Send an empty array to clear it. The same update may set a singular pattern or a static groups scope.
+	GroupsPatterns *OidcGroupPatterns `json:"groups_patterns,omitempty"`
 
 	// ResourcePattern Optional within this object. Pattern whose values limit the repositories the issued token reaches. A value that is a repository key becomes artifact:<key>/**:r; any other value must be a single artifact scope entry naming one repository without wildcards. These entries narrow the artifact access of the token's user or groups and never extend it. Any other value fails the exchange with 400.
 	ResourcePattern *string `json:"resource_pattern,omitempty"`

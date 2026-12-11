@@ -32,7 +32,23 @@ Each claim is labelled:
   `GET|PUT|DELETE .../identity_mappings/{mapping_name}`. A mapping has `name`,
   `description`, `claims` (a free-form object), `priority` and `token_spec`
   (`username`, `scope`, `audience`, `expires_in`, `username_pattern`, `groups_pattern`,
-  `self_revocable`); the response adds `project_key` (`createoidcidentitymapping`).
+  `groups_patterns`, `self_revocable`); the response adds `project_key` (`createoidcidentitymapping`).
+- **[D]** The operation schemas checked on 2026-12-11 document two forms of dynamic groups.
+  A singular `groups_pattern` reads back as a string. A `groups_patterns` array reads back
+  exactly as submitted, including a one-element list. A list accepts at most ten non-null,
+  non-blank strings of up to 2,048 characters each. Uniqueness is checked after trimming.
+  A non-empty list conflicts with a non-blank singular pattern and with a static groups scope.
+  A blank singular field beside a list is treated as unset. Invalid elements produce HTTP 400
+  with the element index, and an oversized list reports both its size and the limit.
+  [Create OIDC identity mapping](https://docs.jfrog.com/administration/reference/createoidcidentitymapping.md).
+- **[D]** Updating replaces the whole `token_spec`. When a list is stored, omission or JSON
+  null for `groups_patterns` returns HTTP 400 and preserves the mapping. Send `[]` to clear
+  the list, optionally with a replacement `groups_pattern`. To switch from singular to list,
+  omit the singular field and send the list. A stored document with both forms uses the
+  list during exchange. Every list entry must resolve at least one group. The groups are
+  merged into one scope, and failure of any entry returns HTTP 400 with its index before
+  issuance. Older nodes can discard or ignore the list during a rolling upgrade.
+  [Update OIDC identity mapping](https://docs.jfrog.com/administration/reference/updateoidcidentitymapping.md).
 - **[D]** The exchange, `POST /access/api/v1/oidc/token`: request `grant_type`,
   `subject_token_type`, `subject_token`, `provider_name`, `project_key`,
   `application_key`, `identity_mapping_name`, `include_reference_token`,
