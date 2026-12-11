@@ -255,7 +255,7 @@ func printable(s string) bool {
 }
 
 // mappedScope is the scope of a mapping's token: its token_spec.scope, the
-// groups its groups_pattern yields, the repositories its resource_pattern
+// groups its configured patterns yield, the repositories its resource_pattern
 // yields and, when the mapping names a user, applied-permissions/user, so
 // the token also acts through the auto-join groups ("Transient Users in OIDC
 // Token Exchange"). A project roles scope takes no user scope (JA-19609),
@@ -269,20 +269,25 @@ func mappedScope(ts *TokenSpec, claims map[string]any, named bool) (kernel.Scope
 		}
 		sc = parsed
 	}
-	if str(ts.GroupsPattern) != "" {
-		groups, err := applyPattern(*ts.GroupsPattern, claims)
+	switch {
+	case len(ts.GroupsPatterns) != 0:
+		// A manually edited document may contain both forms. The list is authoritative.
+		sc.Entries = append(sc.Entries, kernel.ScopeEntry{Kind: kernel.ScopeGroups})
+		entry := &sc.Entries[len(sc.Entries)-1]
+		for i, pattern := range ts.GroupsPatterns {
+			groups, err := groupNames(pattern, claims)
+			if err != nil {
+				return kernel.Scope{}, fmt.Errorf("groups_patterns[%d]: %w", i, err)
+			}
+			entry.Names = append(entry.Names, groups...)
+			if err := issuable(sc); err != nil {
+				return kernel.Scope{}, fmt.Errorf("groups_patterns[%d]: %w", i, err)
+			}
+		}
+	case str(ts.GroupsPattern) != "":
+		groups, err := groupNames(*ts.GroupsPattern, claims)
 		if err != nil {
 			return kernel.Scope{}, err
-		}
-		groups = slices.DeleteFunc(groups, func(g string) bool { return g == "" })
-		if len(groups) == 0 {
-			return kernel.Scope{}, fmt.Errorf("%w: groups_pattern yields no group", ErrNoMatch)
-		}
-		for _, g := range groups {
-			// The scope grammar has no escape for a quote in a group name.
-			if !printable(g) || strings.Contains(g, `"`) {
-				return kernel.Scope{}, invalidf("groups_pattern yields the group name %q", g)
-			}
 		}
 		sc.Entries = append(sc.Entries, kernel.ScopeEntry{Kind: kernel.ScopeGroups, Names: groups})
 	}
@@ -304,6 +309,24 @@ func mappedScope(ts *TokenSpec, claims map[string]any, named bool) (kernel.Scope
 		sc.Entries = append(sc.Entries, kernel.ScopeEntry{Kind: kernel.ScopeUser})
 	}
 	return sc, issuable(sc)
+}
+
+func groupNames(pattern string, claims map[string]any) ([]string, error) {
+	groups, err := applyPattern(pattern, claims)
+	if err != nil {
+		return nil, err
+	}
+	groups = slices.DeleteFunc(groups, func(g string) bool { return g == "" })
+	if len(groups) == 0 {
+		return nil, fmt.Errorf("%w: groups_pattern yields no group", ErrNoMatch)
+	}
+	for _, group := range groups {
+		// The scope grammar has no escape for a quote in a group name.
+		if !printable(group) || strings.Contains(group, `"`) {
+			return nil, invalidf("groups_pattern yields the group name %q", group)
+		}
+	}
+	return groups, nil
 }
 
 // resourceEntry is the artifact scope entry one value of a resource_pattern
