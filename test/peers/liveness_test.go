@@ -3,6 +3,7 @@ package peers_test
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"net/http"
 	"testing"
 	"time"
 
@@ -91,9 +92,37 @@ func testPeerLiveness(t *testing.T, driver peers.Driver) {
 		}
 	}
 
+	const serviceIDPath = "/artifactory/api/system/service_id"
+	directions := [][2]int{{0, 1}, {1, 0}}
+	ids := []string{aID.InstanceID, bID.InstanceID}
+	for _, dir := range directions {
+		from, to := dir[0], dir[1]
+		status, id, err := c.DoFrom(from, to, http.MethodGet, serviceIDPath, "")
+		if err != nil || status != http.StatusOK || id != ids[to] {
+			t.Fatalf("%s to %s before partition: got HTTP %d %q (%v), want 200 %q",
+				c.Instances[from].Name, c.Instances[to].Name, status, id, err, ids[to])
+		}
+	}
+
 	// A partition: neither answers the other, and both go OFFLINE.
+	holdUntil := time.Now().Add(livenessWait).Truncate(time.Microsecond)
+	releaseA := a.HoldPeerProbe(t, holdUntil)
+	releaseB := b.HoldPeerProbe(t, holdUntil)
 	c.Partition(0, 1)
 	cut := time.Now()
+	if !cut.Before(holdUntil) {
+		t.Fatal("scheduled probe holds expired before the partition was established")
+	}
+	releaseA()
+	releaseB()
+	for _, dir := range directions {
+		from, to := dir[0], dir[1]
+		status, body, err := c.DoFrom(from, to, http.MethodGet, serviceIDPath, "")
+		if err == nil || status != 0 {
+			t.Errorf("%s to %s across partition: got HTTP %d %q (%v), want a transport error",
+				c.Instances[from].Name, c.Instances[to].Name, status, body, err)
+		}
+	}
 	awaitPeer(t, a, bID.InstanceID, "OFFLINE across a partition", hasStatus(model.PeerOffline))
 	awaitPeer(t, b, aID.InstanceID, "OFFLINE across a partition", hasStatus(model.PeerOffline))
 	for in, id := range map[*peers.Instance]string{a: bID.InstanceID, b: aID.InstanceID} {
