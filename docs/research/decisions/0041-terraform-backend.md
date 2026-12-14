@@ -2,6 +2,10 @@
 
 Status: Proposed
 
+Implementation status (2026-12-14): **implemented in P8 (Done 2026-10-21)** ([build status](../../implementation/plan.md#build-status)).
+Terraform exercises local execution against the remote state backend, including state history, locking and encrypted storage. P28 owns cloud execution, state-version outputs and legacy-backend migration proof, P28/P41 own OpenTofu proof, P35 owns multi-process locking, P36 owns state migration tooling, and P37 owns advanced replication.
+Stays Proposed (2026-12-14 review): the design describes streaming raw state uploads. The backend buffers state for validation. The P18 request-body review owns the open upload contract ([#2363](https://github.com/weaveplatform/artifactweave/issues/2363)).
+
 Checked against: **Artifactory 7.161.32** on 2026-10-19 ([research 32 section 9](../32-terraform-backend.md#9-artifactory-7x-check), [#531](https://github.com/weaveplatform/artifactweave/issues/531)).
 
 ## Context
@@ -31,8 +35,7 @@ format, [0018](0018-package-index.md) the package index, and
 OpenTofu's, which asks for the same services (research 32 section 1.8), for Terraform 1.0
 and later as JFrog supports. Currently unserved: the `cloud` block's needs (runs,
 configuration versions, variables, projects, tags), remote operations and state-version
-outputs, owned by P28 as separate contracts; `login.v1` belongs to P21/#262 (until
-then, see "`terraform login` until #262" below). Remote, virtual and federated
+outputs, owned by P28 as separate contracts. Native browser approval and the default pasted-token fallback are described below. Remote, virtual and federated
 `terraformbackend` repositories stay refused at create, as 7.x documents.
 
 **Discovery.** The discovery document of decision 0040
@@ -145,7 +148,7 @@ state version answers 404.
   - Without `state` (Terraform 1.6 and later, and OpenTofu): 201 with `status` `"pending"`
     and the upload URL `<base><tfe>state-versions/<sv>/content?token=<token>`. Nothing is
     stored. The token is an HMAC, under a key derived from the master key, of the state
-    version ID, the caller, `md5`, `serial` and an expiry ten minutes on **[I]**. The PUT,
+    version ID, the caller, `md5`, `serial` and an expiry at the earlier of ten minutes or the issuing token’s expiry **[I]**. The PUT,
     which carries no `Authorization` (research 32 section 1.6), is authorised by the token: it
     checks the body's MD5 and serial against the token's, that the caller still has Deploy,
     the lock rule below, and that the state version is not already written, then writes as
@@ -200,16 +203,14 @@ state version answers 404.
   way to clear it **[I]**.
 - Deleting a workspace that another user has locked answers 409.
 
-**`terraform login` until #262.** While the discovery document has `tfe.v2` and no
+**`terraform login`.** With native login enabled and a valid configured origin, discovery advertises `login.v1` for the authorization-code flow with PKCE ([decision 0019](0019-human-authentication-tiers.md#native-approval-contract-262)). When the discovery document has `tfe.v2` and no
 `login.v1`, `terraform login <host>` takes Terraform Enterprise's path (research 32 section
 1.9): it opens `https://<host>/app/settings/tokens`, which artifactweave does not serve,
 asks for a token to paste, checks it with `GET <tfe>account/details`, and stores it.
-artifactweave serves that one route, so the interim `terraform login` stores an artifactweave
+artifactweave serves that one route, so the pasted-token fallback stores an artifactweave
 access token the user created through the Access API or the JFrog CLI, after checking that it
 is valid: "Retrieved token for user <name>", or "Token is invalid: unauthorized" for a token
-that is not. The tokens page stays a 404. Once #262 adds `login.v1`, Terraform uses it
-instead and never calls `account/details`; the route stays, harmless. #262 decides whether
-`/app/settings/tokens` should lead to its approval page.
+that is not. The tokens page answers 404. Clients using `login.v1` take the separate browser approval route.
 
 **Permissions**, summarised:
 
@@ -224,8 +225,8 @@ instead and never calls `account/details`; the route stays, harmless. #262 decid
 - A deploy, a checksum deploy, a folder create, and a copy or move whose target is in a
   `terraformbackend` repository answer 400 in the Artifactory envelope: "Repository '<key>'
   is a Terraform backend repository; its content is written only through the Terraform
-  backend API" **[I]**. Such a write would pass the lock and the seal. Replication and
-  federation between artifactweave instances are not client writes and are not refused.
+  backend API" **[I]**. Such a write would pass the lock and the seal. Replication is a separate
+  operation. Terraform backend repositories cannot be federated (decision [0022](0022-federated-repositories.md)).
 - Deletes are allowed with Delete, into the trash can, as 7.x allows **[I]**. Deleting
   `state.latest.json` leaves the workspace with no current state, so Terraform then sees an
   empty workspace; a restore from the trash can puts it back. Deleting `workspace.json` or
@@ -327,9 +328,9 @@ or SaaS 7.80 to 7.174.0 changes the backend otherwise.
   points that would change this decision are which upload form 7.x answers, its error bodies
   and statuses, the permissions each operation needs, whether it refuses item-route writes
   and writes without the lock, and what an item download of an encrypted state serves.
-- `keys rotate` must reseal state blobs before an old key version is retired; until it does,
-  rotation keeps the old version.
-- The `cloud` block discovers `tfe.v2` and is not served; it fails at the first call it needs
+- `keys rotate` reseals state blobs under the active key and reports any state it cannot open. `TestUnitRotationReseals` reads both the current and historical versions with the new key alone.
+- **Not delivered (owner: P28).** Cloud execution requires the broader TFE services.
+  The `cloud` block discovers `tfe.v2` and is not served; it fails at the first call it needs
   that this API does not answer.
 - One process (decision [0004](0004-storage-sql-metadata-and-blobs.md)): the lock's
   transaction is the store's.
@@ -362,13 +363,12 @@ It separately owns the bounded investigation and implementation of cloud executi
 runs, configuration versions, variables, projects and tags, with an execution-service
 design dependency. These are not supplied by remote state with local execution.
 P20/P28 must distinguish the Artifactory backend contract from broader TFE service
-capabilities and keep each retained capability assigned through completion. P21 owns
-`login.v1` and browser approval (#262); P28/P41 own native OpenTofu proof. P11/P37 own
+capabilities and keep each retained capability assigned through completion. P28/P41 own native OpenTofu proof. P11/P37 own
 backend replication, including encryption restrictions, and P35 multi-process locks.
 
 JFrog [retires the old generic-repository Artifactory backend in favor of the dedicated Terraform backend](https://docs.jfrog.com/releases/docs/artifactory-deprecations).
 That narrow supersession calls for state migration to the dedicated `remote` backend
-(P36), preserving state identity and contents; it does not supersede this backend or
+(P36), with migration proof in P28, preserving state identity and contents; it does not supersede this backend or
 the unimplemented cloud/output capabilities. The local-only repository-class rule
 remains target compatibility, not a promised remote/virtual backend.
 
