@@ -3,7 +3,7 @@
 //
 // # Role
 //
-// Test support, outside the modules. The acceptance-peers job runs its
+// Test support, outside the modules. Two required jobs run the peer
 // scenarios on Linux with go test directly (plan P13, QUA-01); the package
 // acceptance lane leaves it out.
 //
@@ -109,4 +109,6 @@
 // copy while the original continues delivering, and access target recovery
 // through an operator full broadcast. The stream scenario waits for the
 // pull acknowledgement before testing automatic recovery from a pruned gap.
+// The acceptance-peers-restore job runs all repository and Access Federation
+// restore cases. The acceptance-peers job runs the rest of this package.
 package peers

@@ -385,35 +385,40 @@ jobs:
   # ingress address that is its base URL and reaching the others through an
   # egress proxy of its own that partitions and heals. The binary passes its
   # -test.gocoverdir to every instance, so their counters land here beside
-  # its own. Plain go
-  # test, with no make target or wrapper, so the lane runs the same on any
-  # host with Docker. Selected on full runs and for test/peers and the
-  # federation module (tools/citestselection, peers.go).
+  # its own. Both jobs run go test directly on the same package.
+  # One top-level filter gives each restore scenario and all its subtests
+  # a separate time budget from the rest of the suite (#2358).
   acceptance-peers:
     name: 'Go acceptance (Linux, multi-instance peers)'
     needs: [impact]
-    if: needs.impact.outputs.peers == 'true'
+    if: &peers-selected needs.impact.outputs.peers == 'true'
+    env: &peer-selection
+      PEER_RESTORE_TESTS: '^TestAcc(FederatedRestore|AccessFederationRestore)(SQLite|Postgres)$'
     runs-on: ubuntu-latest
     # The Go suite has its own timeout. Leave time for the pinned client
     # images, compilation, and artifact uploads around that test budget.
     timeout-minutes: 45
     steps:
-      - name: Harden Runner
+      - &peer-harden
+        name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
-      - name: Check Out
+      - &peer-checkout
+        name: Check Out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Set up Go
+      - &peer-go
+        name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
 
-      - name: Download Go modules
+      - &peer-modules
+        name: Download Go modules
         uses: ./.github/actions/go-mod-download
 
       - name: Prepare pinned Maven tools
@@ -442,7 +447,7 @@ jobs:
           mkdir -p cover/accept-peers
           go test -race -shuffle=on -count=1 -timeout=30m -v \
             -cover -covermode=atomic -coverpkg=github.com/weaveplatform/artifactweave/... \
-            ./test/peers/... -args -test.gocoverdir="$PWD/cover/accept-peers"
+            -skip "$PEER_RESTORE_TESTS" ./test/peers/... -args -test.gocoverdir="$PWD/cover/accept-peers"
 
       # A failing scenario prints each instance's log in the job output;
       # these are the complete files.
@@ -460,6 +465,49 @@ jobs:
         with:
           name: cover-accept-peers
           path: cover/accept-peers
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+  acceptance-peers-restore:
+    name: 'Go acceptance (Linux, peer restores)'
+    needs: [impact]
+    if: *peers-selected
+    env: *peer-selection
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - *peer-harden
+      - *peer-checkout
+      - *peer-go
+      - *peer-modules
+
+      - name: Peer restore scenarios (race, shuffle, coverage)
+        env:
+          ARTIFACTWEAVE_REQUIRE_DOCKER: '1'
+          ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR: ${{ runner.temp }}/peer-restore-logs
+        run: |
+          mkdir -p cover/accept-peers-restore
+          go test -race -shuffle=on -count=1 -timeout=30m -v \
+            -cover -covermode=atomic -coverpkg=github.com/weaveplatform/artifactweave/... \
+            -run "$PEER_RESTORE_TESTS" ./test/peers/... -args -test.gocoverdir="$PWD/cover/accept-peers-restore"
+
+      # A failing scenario prints each instance's log in the job output;
+      # these are the complete files.
+      - name: Upload instance server logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: peer-restore-logs
+          path: ${{ runner.temp }}/peer-restore-logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload multi-instance coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cover-accept-peers-restore
+          path: cover/accept-peers-restore
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
@@ -1563,7 +1611,7 @@ jobs:
     # package TestAcc, all four required native partitions, optional Gradle,
     # the Terraform run, OCI conformance and the multi-instance scenarios,
     # all from this workflow revision.
-    needs: [impact, unit-linux, unit-macos, unit-windows, acceptance-go, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, acceptance-gradle, terraform, oci-conformance, acceptance-peers]
+    needs: [impact, unit-linux, unit-macos, unit-windows, acceptance-go, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, acceptance-gradle, terraform, oci-conformance, acceptance-peers, acceptance-peers-restore]
     # Gradle is informational, so a failure there must not prevent the
     # required sources from being checked or the merged gate from running.
     if: always() && needs.impact.result == 'success' && needs.impact.outputs.profile == 'full'
@@ -1587,10 +1635,11 @@ jobs:
           TERRAFORM_RESULT: ${{ needs.terraform.result }}
           OCI_RESULT: ${{ needs['oci-conformance'].result }}
           PEERS_RESULT: ${{ needs['acceptance-peers'].result }}
+          PEERS_RESTORE_RESULT: ${{ needs['acceptance-peers-restore'].result }}
         run: |
           for result in "$UNIT_LINUX_RESULT" "$UNIT_MACOS_RESULT" "$UNIT_WINDOWS_RESULT" "$GO_ACCEPTANCE_RESULT" \
             "$ACCEPTANCE_RESULT" "$CONAN_RESULT" "$NUGET_RESULT" "$JVM_RESULT" "$TERRAFORM_RESULT" "$OCI_RESULT" \
-            "$PEERS_RESULT"; do
+            "$PEERS_RESULT" "$PEERS_RESTORE_RESULT"; do
             [ "$result" = success ] || { echo "required coverage source: $result"; exit 1; }
           done
 
@@ -1612,6 +1661,14 @@ jobs:
         with:
           pattern: cover-*
           path: cover
+
+      - name: Require both peer coverage artifacts
+        run: |
+          for source in cover/cover-accept-peers cover/cover-accept-peers-restore; do
+            compgen -G "$source/covmeta.*" >/dev/null && compgen -G "$source/covcounters.*" >/dev/null || {
+              echo "missing peer coverage in $source"; exit 1;
+            }
+          done
 
       - name: Merge and enforce the gate
         run: |
@@ -1721,7 +1778,7 @@ jobs:
   gate:
     name: 'Quality gate'
     if: always()
-    needs: [impact, docs, unit-linux, unit-macos, unit-windows, sqlite-windows, acceptance-go, lint, vuln, build, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, coverage, affected-coverage, parity, terraform, oci-conformance, deploy-terraform, acceptance-peers, release-image]
+    needs: [impact, docs, unit-linux, unit-macos, unit-windows, sqlite-windows, acceptance-go, lint, vuln, build, acceptance, acceptance-conan, acceptance-nuget, acceptance-jvm, coverage, affected-coverage, parity, terraform, oci-conformance, deploy-terraform, acceptance-peers, acceptance-peers-restore, release-image]
     runs-on: ubuntu-latest
     steps:
       - name: Required jobs match the selected profile
@@ -1754,6 +1811,7 @@ jobs:
           RELEASE_IMAGE: ${{ needs['release-image'].result }}
           DEPLOY_SELECTED: ${{ needs.impact.outputs.terraform_deployment }}
           PEERS: ${{ needs['acceptance-peers'].result }}
+          PEERS_RESTORE: ${{ needs['acceptance-peers-restore'].result }}
           PEERS_SELECTED: ${{ needs.impact.outputs.peers }}
         run: |
           [ "$IMPACT" = success ] || { echo "impact planner did not succeed"; exit 1; }
@@ -1763,6 +1821,7 @@ jobs:
           peers=skipped
           if [ "$PEERS_SELECTED" = true ]; then peers=success; fi
           require acceptance-peers "$PEERS" "$peers"
+          require acceptance-peers-restore "$PEERS_RESTORE" "$peers"
           case "$PROFILE" in
             docs)
               require docs "$DOCS" success
