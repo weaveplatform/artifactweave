@@ -26,6 +26,7 @@ import (
 )
 
 type receiverOptions struct {
+	certificate                       *tls.Certificate
 	implicit, startTLS, noAck, noQuit bool
 	reject, stall                     string
 }
@@ -80,6 +81,9 @@ func newReceiver(t *testing.T, options receiverOptions) *receiver {
 	r := &receiver{
 		listener: listener, tls: &tls.Config{Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS12},
 		roots: x509.NewCertPool(), options: options, messages: make(chan []byte, 20), done: make(chan struct{}), conns: map[net.Conn]bool{},
+	}
+	if options.certificate != nil {
+		r.tls.Certificates = []tls.Certificate{*options.certificate}
 	}
 	r.roots.AddCert(parsed)
 	r.wg.Go(func() {

@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"time"
+
+	"go.opentelemetry.io/otel/metric"
 
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
@@ -26,6 +29,10 @@ func TestMail(
 	sender system.MailSender,
 	w io.Writer,
 ) error {
+	return testMail(ctx, cfg, recipient, sender, w, nil, nil)
+}
+
+func testMail(ctx context.Context, cfg config.Config, recipient string, sender system.MailSender, w io.Writer, meters metric.MeterProvider, log *slog.Logger) error {
 	if err := cfg.RequireMasterKey(); err != nil {
 		return fmt.Errorf("mail test: %w", err)
 	}
@@ -39,7 +46,11 @@ func TestMail(
 	}
 	defer func() { _ = st.Close() }()
 	if sender == nil {
-		sender = mail.Sender{}
+		set, err := loadRevocation(cfg, meters, log)
+		if err != nil {
+			return fmt.Errorf("mail test: %w", err)
+		}
+		sender = mail.Sender{Revocation: set}
 	}
 	confirmation, err := system.MailTest{
 		Mail: configurationOver(st, cfg.Configuration()).Mail, Sender: sender, InTx: st.InTx, Now: time.Now,

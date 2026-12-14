@@ -10,6 +10,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/cleanup"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -41,7 +42,7 @@ func connectCleanupMesh(t *testing.T, nodes ...*signedCleanupNode) {
 		factory := storekit.Get[*peeradapter.Factory](
 			t,
 		)(
-			peeradapter.NewFactory(peeradapter.ClientOptions{RootCAs: roots, Signer: local.signer, AllowedPrivateOrigins: origins, Attempts: 1}),
+			peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), RootCAs: roots, Signer: local.signer, AllowedPrivateOrigins: origins, Attempts: 1}),
 		)
 		local.service.Remote = peeradapter.CleanupRemote{Factory: factory}
 	}

@@ -19,6 +19,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 var (
@@ -53,8 +55,9 @@ type Message struct {
 // thirty seconds; nil RootCAs uses system trust. RootCAs must not be mutated
 // while a Send is running.
 type Sender struct {
-	Timeout time.Duration
-	RootCAs *x509.CertPool
+	Revocation *revocation.Set
+	Timeout    time.Duration
+	RootCAs    *x509.CertPool
 }
 
 // Send calls beforeData after connecting, negotiating encryption and preparing
@@ -83,7 +86,7 @@ func (s Sender) Send(ctx context.Context, server Server, message Message, before
 	if err := conn.SetDeadline(deadline); err != nil {
 		return deliveryError(ctx, "deadline")
 	}
-	tlsConfig := &tls.Config{ServerName: server.Host, RootCAs: s.RootCAs, MinVersion: tls.VersionTLS12}
+	tlsConfig := s.Revocation.Apply(&tls.Config{ServerName: server.Host, RootCAs: s.RootCAs, MinVersion: tls.VersionTLS12}, "mail")
 	transport := conn
 	if server.SSL {
 		encrypted := tls.Client(conn, tlsConfig)

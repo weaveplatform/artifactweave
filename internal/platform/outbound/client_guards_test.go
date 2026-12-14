@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 type refusedBody struct {
@@ -44,6 +46,7 @@ func TestUnitFixedOriginClientRefusesMissingPolicyAndUnsafeRequests(t *testing.T
 		{Base: base, Policy: policy, Proxy: parsed(t, "ftp://proxy.example")},
 		{Base: base, Policy: policy, Proxy: parsed(t, "https://proxy.example/nested")},
 	} {
+		options.Revocation, options.Family = revocation.Off(), "peer"
 		if client, err := NewClient(options); !errors.Is(err, ErrConfiguration) || client != nil {
 			t.Fatal("unsafe client configuration accepted")
 		}

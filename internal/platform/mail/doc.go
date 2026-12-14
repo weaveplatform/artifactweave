@@ -33,6 +33,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Configured CRLs are checked for implicit TLS and STARTTLS on every message.
+//
 // Implemented P11: bounded SMTP, STARTTLS, implicit TLS and pre-DATA checks.
 // Full P12 mail administration remains owned by the configuration module.
 //

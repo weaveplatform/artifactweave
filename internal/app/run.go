@@ -107,6 +107,7 @@ func serve(
 	srv := newHTTPServer(
 		cfg.Server,
 		newHandler(RouterConfig{
+			Revocation:     rt.Revocation,
 			RequestLimits:  limits,
 			Keys:           rt.Keys,
 			BaseURL:        cfg.BaseURL,

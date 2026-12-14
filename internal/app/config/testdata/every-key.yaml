@@ -147,6 +147,9 @@ distribution:
 metrics:
   enabled: false
   collect_interval: 13s
+outbound_tls:
+  crl_files: [/trust/authority.crl]
+  crl_issuer_files: [/trust/authority.pem]
 workers:
   timeout: 45s
   call_timeout: 3s
