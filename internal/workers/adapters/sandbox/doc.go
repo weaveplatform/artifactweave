@@ -120,6 +120,7 @@
 // bounds a run's wait for a helper by RunInput.QueueDeadline. P18 SEC-12
 // checks each helper message's execution and order before dispatch.
 // SEC-15 (#2412) bounds outstanding server-side context calls per execution.
+// SEC-02 distinguishes a truncated frame body from an orderly end of the pipe.
 //
 // # Testing
 //

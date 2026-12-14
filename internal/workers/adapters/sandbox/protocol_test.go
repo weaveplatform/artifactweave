@@ -12,9 +12,9 @@ import (
 	"time"
 )
 
-func TestUnitProtocolFramesRoundTrip(t *testing.T) {
+func sampleMessages() []Message {
 	at := time.Date(2026, 12, 7, 10, 0, 0, 123, time.UTC)
-	messages := []Message{
+	return []Message{
 		&Load{Hash: "abc", JS: "(function(){ return {}; })(); // ü"},
 		&Run{
 			ExecutionID: "e1",
@@ -52,6 +52,10 @@ func TestUnitProtocolFramesRoundTrip(t *testing.T) {
 			StagedState:  map[string]string{"k": "w"},
 		},
 	}
+}
+
+func TestUnitProtocolFramesRoundTrip(t *testing.T) {
+	messages := sampleMessages()
 	r, w := io.Pipe()
 	go func() {
 		for _, m := range messages {
@@ -124,12 +128,13 @@ func TestUnitProtocolRefusesOversizedFrame(t *testing.T) {
 	}
 }
 
-func TestUnitProtocolRefusesMalformedFrames(t *testing.T) {
-	frame := func(body string) []byte {
-		b := binary.BigEndian.AppendUint32(nil, uint32(len(body))) //nolint:gosec // short test bodies
-		return append(b, body...)
-	}
-	for name, in := range map[string][]byte{
+func frame(body string) []byte {
+	b := binary.BigEndian.AppendUint32(nil, uint32(len(body))) //nolint:gosec // short test bodies
+	return append(b, body...)
+}
+
+func malformedFrames() map[string][]byte {
+	return map[string][]byte{
 		"partial length": {0, 0},
 		"partial body":   frame(`{"type":"shutdown"}`)[:10],
 		"not JSON":       frame(`{"type":`),
@@ -137,7 +142,11 @@ func TestUnitProtocolRefusesMalformedFrames(t *testing.T) {
 		"no type":        frame(`{}`),
 		"unknown type":   frame(`{"type":"exec"}`),
 		"wrong member":   frame(`{"type":"run","execution_id":5}`),
-	} {
+	}
+}
+
+func TestUnitProtocolRefusesMalformedFrames(t *testing.T) {
+	for name, in := range malformedFrames() {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ReadFrame(bytes.NewReader(in)); !errors.Is(err, ErrProtocol) {
 				t.Fatalf("ReadFrame = %v, want ErrProtocol", err)
@@ -146,6 +155,14 @@ func TestUnitProtocolRefusesMalformedFrames(t *testing.T) {
 	}
 	if _, err := ReadFrame(bytes.NewReader(nil)); !errors.Is(err, io.EOF) || errors.Is(err, ErrProtocol) {
 		t.Fatalf("ReadFrame at the end = %v, want io.EOF alone", err)
+	}
+	var buf bytes.Buffer
+	if err := WriteFrame(&buf, Shutdown{}); err != nil {
+		t.Fatal(err)
+	}
+	buf.Truncate(frameHeader)
+	if _, err := ReadFrame(&buf); !errors.Is(err, ErrProtocol) || !errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		t.Fatalf("end of input inside a frame = %v, want protocol error with unexpected EOF", err)
 	}
 }
 

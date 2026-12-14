@@ -1025,6 +1025,8 @@ Alternatives considered (by the owner):
   `robfig/cron/v3`'s (`TestUnitCronToQuartz`); it runs once a minute, skips a blocked
   worker, does not retry a script failure, runs once after downtime and once across two
   instances (`TestAccWorkersScheduledOverStores`, `TestAccWorkersScheduledTwoInstances`).
+- `FuzzReadFrame` checks frame length bounds, distinguishes a clean end of the pipe
+  from a protocol error and checks that re-encoding a decoded frame is stable.
 
 ## References
 
