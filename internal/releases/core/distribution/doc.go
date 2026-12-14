@@ -126,6 +126,9 @@
 //
 // # Status
 //
+// The abort proof verifies the public tracker reports the aborted result
+// before and after the terminal edge status arrives (#2477).
+//
 // P15: the system operations (RB-01), the destination Authoriser (RB-09,
 // #2091), the edge's receiver (DIST-03, #2095) and distribution with its
 // trackers, abort and status (DIST-05, #2099), remote delete from the
