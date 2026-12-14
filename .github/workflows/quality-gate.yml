@@ -342,12 +342,50 @@ jobs:
           ACC_PACKAGES: ${{ needs.impact.outputs.acceptance_packages }}
           ACC_RUN: ${{ needs.impact.outputs.acceptance_run }}
           FORMAT_COVERPKG: ${{ needs.impact.outputs.coverpkg }}
+        shell: bash
         run: |
-          if [ "$PROFILE" = full ]; then
-            make accept-go ACC_PKGS="$ACC_PACKAGES" ACC_RUN="$ACC_RUN"
-          else
-            make accept-go ACC_PKGS="$ACC_PACKAGES" ACC_RUN="$ACC_RUN" COVERPKG="$FORMAT_COVERPKG"
+          make_args=(ACC_RUN="$ACC_RUN")
+          if [ "$PROFILE" != full ]; then
+            make_args+=(COVERPKG="$FORMAT_COVERPKG")
           fi
+
+          read -ra packages <<< "$ACC_PACKAGES"
+          app_selected=false
+          other_packages=()
+          for package in "${packages[@]}"; do
+            if [ "$package" = ./internal/app ]; then
+              app_selected=true
+            else
+              other_packages+=("$package")
+            fi
+          done
+
+          require_coverage() {
+            local source=$1
+            compgen -G "$source/covmeta.*" >/dev/null && compgen -G "$source/covcounters.*" >/dev/null || {
+              echo "missing package acceptance coverage in $source" >&2
+              exit 1
+            }
+          }
+
+          if [ "$app_selected" = true ] && [ "${#other_packages[@]}" -gt 0 ]; then
+            # Keep the app's SQL and server fixtures from competing with the other packages.
+            partitions=cover/accept-go-partitions
+            app_cover="$partitions/app/accept-go"
+            other_cover="$partitions/other/accept-go"
+            make accept-go "${make_args[@]}" ACC_PKGS=./internal/app COVER_DIR="$partitions/app"
+            require_coverage "$app_cover"
+            make accept-go "${make_args[@]}" ACC_PKGS="${other_packages[*]}" COVER_DIR="$partitions/other"
+            require_coverage "$other_cover"
+
+            rm -rf cover/accept-go
+            mkdir -p cover/accept-go
+            go tool covdata merge -i="$app_cover,$other_cover" -o=cover/accept-go
+            rm -rf "$partitions"
+          else
+            make accept-go "${make_args[@]}" ACC_PKGS="$ACC_PACKAGES"
+          fi
+          require_coverage cover/accept-go
 
       - name: Verify MinIO archive lifecycle ran on both databases
         shell: bash
