@@ -1,4 +1,3 @@
-// Command goversion preserves the module's Go minimum during dependency refreshes.
 package main
 
 import (
