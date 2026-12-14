@@ -83,10 +83,18 @@ func FuzzParseSignature(f *testing.F) {
 	const good = `peer=("@method");created=1;keyid="k";alg="ed25519";nonce="n";tag="t";expires=2;other=?1`
 	const value = "peer=:AAAA:"
 	for _, seed := range [][2]string{
-		{rfcInput, rfcSignature}, {good, value}, {"", value}, {good, ""},
-		{good + `, b=("@method")`, value + ", b=:AAAA:"}, {good, "other=:AAAA:"},
-		{`peer="x"`, value}, {good, `peer="x"`}, {"peer=(method)", value},
-		{`peer=("x";sf)`, value}, {`peer=();created="1"`, value}, {"peer=();keyid=1", value},
+		{rfcInput, rfcSignature},
+		{good, value},
+		{"", value},
+		{good, ""},
+		{good + `, b=("@method")`, value + ", b=:AAAA:"},
+		{good, "other=:AAAA:"},
+		{`peer="x"`, value},
+		{good, `peer="x"`},
+		{"peer=(method)", value},
+		{`peer=("x";sf)`, value},
+		{`peer=();created="1"`, value},
+		{"peer=();keyid=1", value},
 		{"peer=(", value},
 	} {
 		f.Add(seed[0], seed[1])
