@@ -7,7 +7,7 @@
 # for it keeps it below Node 25, which an entry shared with node.Dockerfile
 # would do to that image too. While they shared one, #934 moved this image
 # to Node 26 (#1119). The job builds it as artifactweave-accept-npm12.
-FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 RUN npm install --global npm@12.2.1 && npm cache clean --force
 
 # Retain the installed client identity in the native image build log.
