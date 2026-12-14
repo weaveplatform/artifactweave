@@ -6,6 +6,9 @@ import (
 
 // AllowedLabels documents the bound on each permitted label's cardinality.
 var AllowedLabels = map[string]string{
+	"family": "seven outbound TLS client families",
+	"reason": "three outbound TLS refusal reasons",
+	"index":  "positions in the configured CRL files",
 	// OBS-03
 	"service":      "mounted service prefixes or other",
 	"method":       "standard HTTP methods or OTHER",
