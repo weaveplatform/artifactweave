@@ -32,11 +32,11 @@ import (
 type fakeStreams struct {
 	caller  model.Peer
 	batch   streamsync.Batch
-	receive func(streamsync.Batch) (int64, error)
-	events  func(after int64, limit int) (streamsync.Page, error)
+	receive func(streamsync.Batch) (outbox.StreamPosition, error)
+	events  func(at outbox.StreamPosition, limit int) (streamsync.Page, error)
 	blob    func(sha string) (io.ReadSeekCloser, blob.Info, error)
 	// snapshot answers GET snapshot; stream is the stream asked for.
-	snapshot func(stream, cursor string, limit int) (streamsync.SnapshotPage, error)
+	snapshot func(stream, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error)
 	// fullSync answers POST resync: the caller's id, the stream and forced.
 	fullSync func(peerID, stream string, forced bool) (model.FullSyncRun, error)
 }
@@ -45,19 +45,19 @@ func (f *fakeStreams) FullSync(_ context.Context, peerID, stream string, forced 
 	return f.fullSync(peerID, stream, forced)
 }
 
-func (f *fakeStreams) Snapshot(_ context.Context, caller model.Peer, stream, cursor string, limit int) (streamsync.SnapshotPage, error) {
+func (f *fakeStreams) Snapshot(_ context.Context, caller model.Peer, stream, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
 	f.caller = caller
-	return f.snapshot(stream, cursor, limit)
+	return f.snapshot(stream, cursor, at, limit)
 }
 
-func (f *fakeStreams) Receive(_ context.Context, caller model.Peer, b streamsync.Batch) (int64, error) {
+func (f *fakeStreams) Receive(_ context.Context, caller model.Peer, b streamsync.Batch) (outbox.StreamPosition, error) {
 	f.caller, f.batch = caller, b
 	return f.receive(b)
 }
 
-func (f *fakeStreams) Events(_ context.Context, caller model.Peer, _ string, after int64, limit int) (streamsync.Page, error) {
+func (f *fakeStreams) Events(_ context.Context, caller model.Peer, _ string, at outbox.StreamPosition, limit int) (streamsync.Page, error) {
 	f.caller = caller
-	return f.events(after, limit)
+	return f.events(at, limit)
 }
 
 func (f *fakeStreams) Blob(_ context.Context, caller model.Peer, sha string) (io.ReadSeekCloser, blob.Info, error) {
@@ -115,27 +115,53 @@ func streamRemote(t *testing.T, f *fakeStreams) (*remote, peeradapter.StreamRemo
 
 var hlc = outbox.HLC{Wall: time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC).UnixMilli(), Logical: 1}
 
+const (
+	wireStreamID = "000000000000000000000000000000ab"
+	oldStreamID  = "000000000000000000000000000000cd"
+)
+
+func wirePosition(seq int64) outbox.StreamPosition {
+	return outbox.StreamPosition{StreamID: wireStreamID, Seq: seq, ID: fmt.Sprintf("%032x", seq)}
+}
+
 func entry(seq int64, payload string) outbox.OutboxEntry {
-	return outbox.OutboxEntry{Seq: seq, Time: hlc, EventType: "put", Payload: []byte(payload)}
+	return outbox.OutboxEntry{ID: wirePosition(seq).ID, Seq: seq, Time: hlc, EventType: "put", Payload: []byte(payload)}
 }
 
 func TestUnitStreamPush(t *testing.T) {
-	f := &fakeStreams{receive: func(b streamsync.Batch) (int64, error) { return b.FromSeq + int64(len(b.Entries)) - 1, nil }}
+	f := &fakeStreams{receive: func(b streamsync.Batch) (outbox.StreamPosition, error) {
+		return wirePosition(b.FromSeq + int64(len(b.Entries)) - 1), nil
+	}}
 	rm, sr := streamRemote(t, f)
 	// An integer past 2^53 is carried as the origin wrote it.
 	const payload = `{"n":12345678901234567891,"s":"x"}`
 	sum := strings.Repeat("ab", 32)
-	b := streamsync.Batch{Origin: callerID, Stream: "test:s", FromSeq: 3, Entries: []outbox.OutboxEntry{
-		entry(3, payload),
-		{Seq: 4, Time: hlc, EventType: "put", BlobSHA256: sum, BlobSize: 9},
-	}}
+	b := streamsync.Batch{
+		Origin:           callerID,
+		Stream:           "test:s",
+		FromSeq:          3,
+		StreamID:         wireStreamID,
+		PreviousStreamID: oldStreamID,
+		PreviousID:       wirePosition(2).ID,
+		Entries: []outbox.OutboxEntry{
+			entry(3, payload),
+			{ID: wirePosition(4).ID, Seq: 4, Time: hlc, EventType: "put", BlobSHA256: sum, BlobSize: 9},
+		},
+	}
 	applied, err := sr.Push(t.Context(), rm.peer, b)
-	if err != nil || applied != 4 {
-		t.Fatalf("push: %d, %v", applied, err)
+	if err != nil || applied != wirePosition(4) {
+		t.Fatalf("push: %+v, %v", applied, err)
 	}
 	got := f.batch
 	if f.caller.InstanceID != callerID || got.Origin != callerID || got.Stream != "test:s" || got.FromSeq != 3 {
 		t.Fatalf("received %+v from %s", got, f.caller.InstanceID)
+	}
+	if len(got.Entries) != 2 {
+		t.Fatalf("received %d entries, want 2", len(got.Entries))
+	}
+	if got.StreamID != b.StreamID || got.PreviousStreamID != b.PreviousStreamID || got.PreviousID != b.PreviousID || got.Entries[0].ID != b.Entries[0].ID ||
+		got.Entries[1].ID != b.Entries[1].ID {
+		t.Fatalf("push identities: %+v", got)
 	}
 	if string(got.Entries[0].Payload) != payload || got.Entries[0].Time != hlc {
 		t.Fatalf("entry %+v, payload %s", got.Entries[0], got.Entries[0].Payload)
@@ -150,18 +176,18 @@ func TestUnitStreamPush(t *testing.T) {
 		err    error
 		status string
 	}{
-		{&streamsync.ConflictError{Expected: 7}, ""},
+		{&streamsync.ConflictError{Expected: 7, At: wirePosition(6)}, ""},
 		{streamsync.ErrNoStream, "404"},
 		{streamsync.ErrRefused, "403"},
 		{fmt.Errorf("bad: %w", kernel.ErrInvalid), "400"},
 		{errors.New("disk"), "500"},
 	} {
-		f.receive = func(streamsync.Batch) (int64, error) { return 0, c.err }
+		f.receive = func(streamsync.Batch) (outbox.StreamPosition, error) { return outbox.StreamPosition{}, c.err }
 		_, err := sr.Push(t.Context(), rm.peer, b)
 		var conflict *streamsync.ConflictError
 		switch {
 		case c.status == "":
-			if !errors.As(err, &conflict) || conflict.Expected != 7 {
+			if !errors.As(err, &conflict) || conflict.Expected != 7 || conflict.At != wirePosition(6) {
 				t.Errorf("conflict: %v", err)
 			}
 		case c.err == streamsync.ErrNoStream || c.err == streamsync.ErrRefused:
@@ -175,20 +201,33 @@ func TestUnitStreamPush(t *testing.T) {
 }
 
 func TestUnitStreamPull(t *testing.T) {
-	f := &fakeStreams{events: func(after int64, limit int) (streamsync.Page, error) {
+	checkpoint := wirePosition(5)
+	checkpoint.Receipt = "authorized-snapshot"
+	f := &fakeStreams{events: func(at outbox.StreamPosition, limit int) (streamsync.Page, error) {
+		if at != checkpoint {
+			return streamsync.Page{}, fmt.Errorf("position %+v: %w", at, kernel.ErrInvalid)
+		}
+		after := at.Seq
 		if limit != 2 {
 			return streamsync.Page{}, fmt.Errorf("limit %d: %w", limit, kernel.ErrInvalid)
 		}
-		return streamsync.Page{Origin: serverID, Entries: []outbox.OutboxEntry{
-			entry(after+1, `{"a":1}`), {Seq: after + 2, Time: hlc, EventType: "x", BlobSHA256: strings.Repeat("0", 64), BlobSize: 1},
+		return streamsync.Page{Origin: serverID, StreamID: wireStreamID, PreviousStreamID: oldStreamID, PreviousID: at.ID, Entries: []outbox.OutboxEntry{
+			entry(after+1, `{"a":1}`), {ID: wirePosition(after + 2).ID, Seq: after + 2, Time: hlc, EventType: "x", BlobSHA256: strings.Repeat("0", 64), BlobSize: 1},
 		}, NextAfter: after + 2}, nil
 	}}
 	rm, sr := streamRemote(t, f)
-	page, err := sr.Pull(t.Context(), rm.peer, "test:s", 5, 2)
+	page, err := sr.Pull(t.Context(), rm.peer, "test:s", checkpoint, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page.Origin != serverID || len(page.Entries) != 2 || page.NextAfter != 7 {
+	if len(page.Entries) != 2 {
+		t.Fatalf("received %d entries, want 2", len(page.Entries))
+	}
+	if page.StreamID != wireStreamID || page.PreviousStreamID != oldStreamID || page.PreviousID != checkpoint.ID || page.Entries[0].ID != wirePosition(6).ID ||
+		page.Entries[1].ID != wirePosition(7).ID {
+		t.Fatalf("pull identities: %+v", page)
+	}
+	if page.Origin != serverID || page.NextAfter != 7 {
 		t.Fatalf("page %+v", page)
 	}
 	if e := page.Entries[0]; e.Seq != 6 || e.Origin != serverID || e.Stream != "test:s" || string(e.Payload) != `{"a":1}` {
@@ -199,40 +238,104 @@ func TestUnitStreamPull(t *testing.T) {
 	}
 	// The last page has no next position, and an empty page names this
 	// instance.
-	f.events = func(int64, int) (streamsync.Page, error) { return streamsync.Page{Origin: serverID}, nil }
-	if page, err := sr.Pull(t.Context(), rm.peer, "test:s", 5, 2); err != nil || page.NextAfter != 0 || len(page.Entries) != 0 {
+	f.events = func(outbox.StreamPosition, int) (streamsync.Page, error) {
+		return streamsync.Page{Origin: serverID, StreamID: wireStreamID}, nil
+	}
+	if page, err := sr.Pull(t.Context(), rm.peer, "test:s", checkpoint, 2); err != nil || page.NextAfter != 0 || len(page.Entries) != 0 {
 		t.Fatalf("empty page %+v, %v", page, err)
 	}
 	// A page naming another origin is not this peer's.
-	f.events = func(int64, int) (streamsync.Page, error) { return streamsync.Page{Origin: "jfrt@other"}, nil }
-	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", 5, 2); err == nil {
+	f.events = func(outbox.StreamPosition, int) (streamsync.Page, error) {
+		return streamsync.Page{Origin: "jfrt@other", StreamID: wireStreamID}, nil
+	}
+	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", checkpoint, 2); err == nil {
 		t.Fatal("a page of another origin was taken")
 	}
-	f.events = func(int64, int) (streamsync.Page, error) { return streamsync.Page{}, streamsync.ErrGone }
-	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", 5, 2); !errors.Is(err, streamsync.ErrGone) {
+	f.events = func(outbox.StreamPosition, int) (streamsync.Page, error) {
+		return streamsync.Page{}, streamsync.ErrGone
+	}
+	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", checkpoint, 2); !errors.Is(err, streamsync.ErrGone) {
 		t.Fatalf("410: %v", err)
 	}
-	f.events = func(int64, int) (streamsync.Page, error) { return streamsync.Page{}, streamsync.ErrRefused }
-	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", 5, 2); err == nil || !strings.Contains(err.Error(), "403") {
+	f.events = func(outbox.StreamPosition, int) (streamsync.Page, error) {
+		return streamsync.Page{}, streamsync.ErrRefused
+	}
+	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", checkpoint, 2); err == nil || !strings.Contains(err.Error(), "403") {
 		t.Fatalf("403: %v", err)
 	}
 	// A limit outside the peer's range is the peer's 400.
-	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", 5, 2000); err == nil || !strings.Contains(err.Error(), "400") {
+	if _, err := sr.Pull(t.Context(), rm.peer, "test:s", checkpoint, 2000); err == nil || !strings.Contains(err.Error(), "400") {
 		t.Fatalf("limit 2000: %v", err)
 	}
 	// Without the parameters the peer reads from 0 with its default.
 	var asked []any
-	f.events = func(after int64, limit int) (streamsync.Page, error) {
-		asked = []any{after, limit}
-		return streamsync.Page{Origin: serverID}, nil
+	f.events = func(at outbox.StreamPosition, limit int) (streamsync.Page, error) {
+		asked = []any{at, limit}
+		return streamsync.Page{Origin: serverID, StreamID: wireStreamID}, nil
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	ctx := corepeer.WithCaller(req.Context(), model.Peer{InstanceID: callerID})
 	if _, err := (peeradapter.StreamServer{Streams: f}).PullEvents(ctx, peergen.PullEventsRequestObject{Stream: "test:s"}); err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(asked) != fmt.Sprint([]any{int64(0), streamsync.DefaultBatch}) {
+	if fmt.Sprint(asked) != fmt.Sprint([]any{outbox.StreamPosition{}, streamsync.DefaultBatch}) {
 		t.Fatalf("asked %v", asked)
+	}
+}
+
+func TestUnitStreamDivergenceOverSignedTransport(t *testing.T) {
+	at := wirePosition(5)
+	f := &fakeStreams{
+		receive: func(b streamsync.Batch) (outbox.StreamPosition, error) {
+			if !b.DivergenceNotice || len(b.Entries) != 0 || b.StreamID != wireStreamID {
+				return outbox.StreamPosition{}, errors.New("expected an empty divergence notice for the stream")
+			}
+			return outbox.StreamPosition{}, &streamsync.DivergedError{At: at}
+		},
+		events: func(outbox.StreamPosition, int) (streamsync.Page, error) {
+			return streamsync.Page{}, &streamsync.DivergedError{At: at}
+		},
+		snapshot: func(string, string, outbox.StreamPosition, int) (streamsync.SnapshotPage, error) {
+			return streamsync.SnapshotPage{}, &streamsync.DivergedError{At: at}
+		},
+	}
+	rm, sr := streamRemote(t, f)
+	_, push := sr.Push(t.Context(), rm.peer, streamsync.Batch{Origin: callerID, Stream: "test:s", StreamID: wireStreamID, FromSeq: 6, DivergenceNotice: true})
+	_, pull := sr.Pull(t.Context(), rm.peer, "test:s", at, 3)
+	_, snapshot := sr.Snapshot(t.Context(), rm.peer, "test:s", "", at, 3)
+	for name, err := range map[string]error{"push": push, "pull": pull, "snapshot": snapshot} {
+		var d *streamsync.DivergedError
+		if !errors.As(err, &d) || d.At != at {
+			t.Errorf("%s: %v, want divergence at %+v", name, err, at)
+		}
+	}
+}
+
+func TestUnitStreamRequiresCheckpointIdentities(t *testing.T) {
+	rm, sr := streamRemote(t, &fakeStreams{})
+	batch := streamsync.Batch{Origin: callerID, Stream: "test:s", StreamID: wireStreamID, FromSeq: 1}
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"sequence_only_ack", http.StatusOK, `{"origin":"` + callerID + `","stream":"test:s","applied_seq":0}`},
+		{"sequence_only_conflict", http.StatusConflict, `{"code":"CONFLICT","message":"sequence conflict","expected_seq":1}`},
+		{"incomplete_divergence", http.StatusConflict, `{"code":"DIVERGED","message":"divergence","expected_seq":1,"applied_id":""}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rm.handler = func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tc.status)
+				_, _ = w.Write([]byte(tc.body))
+			}
+			_, err := sr.Push(t.Context(), rm.peer, batch)
+			var c *streamsync.ConflictError
+			var d *streamsync.DivergedError
+			if err == nil || errors.As(err, &c) || errors.As(err, &d) {
+				t.Fatalf("incomplete checkpoint produced %v", err)
+			}
+		})
 	}
 }
 
@@ -323,7 +426,7 @@ func TestUnitStreamBlobFetch(t *testing.T) {
 	if _, err := sr.Push(t.Context(), bad, streamsync.Batch{}); err == nil {
 		t.Fatal("an ftp peer was pushed to")
 	}
-	if _, err := sr.Pull(t.Context(), bad, "test:s", 0, 1); err == nil {
+	if _, err := sr.Pull(t.Context(), bad, "test:s", outbox.StreamPosition{}, 1); err == nil {
 		t.Fatal("an ftp peer was pulled from")
 	}
 }
@@ -338,13 +441,45 @@ func TestUnitStreamServerRefusals(t *testing.T) {
 	if _, err := s.PullEvents(t.Context(), peergen.PullEventsRequestObject{}); statusOf(t, err) != 401 {
 		t.Error("unsigned pull")
 	}
+	after := int64(5)
+	if _, err := s.PullEvents(signed, peergen.PullEventsRequestObject{
+		Params: peergen.PullEventsParams{After: &after},
+	}); statusOf(t, err) != http.StatusBadRequest {
+		t.Error("positive pull position accepted without identities")
+	}
+	if _, err := s.GetSnapshot(signed, peergen.GetSnapshotRequestObject{
+		Params: peergen.GetSnapshotParams{After: &after},
+	}); statusOf(t, err) != http.StatusBadRequest {
+		t.Error("positive snapshot position accepted without identities")
+	}
 	if _, err := s.GetBlob(t.Context(), peergen.GetBlobRequestObject{}); statusOf(t, err) != 401 {
 		t.Error("unsigned blob")
 	}
 	if _, err := s.PushEvents(signed, peergen.PushEventsRequestObject{}); statusOf(t, err) != 400 {
 		t.Error("no body")
 	}
-	bad := &peergen.PushEventsJSONRequestBody{Origin: callerID, FromSeq: 1, Events: []peergen.Event{{Seq: 1, Hlc: "now", Type: "put"}}}
+	for _, tc := range []struct {
+		name string
+		body peergen.PushEventsJSONRequestBody
+	}{
+		{"missing_stream", peergen.EventBatch{Origin: callerID, FromSeq: 1, Events: []peergen.Event{}}},
+		{"missing_events", peergen.EventBatch{Origin: callerID, FromSeq: 1, StreamId: wireStreamID}},
+		{"missing_entry_id", peergen.EventBatch{Origin: callerID, FromSeq: 1, StreamId: wireStreamID, Events: []peergen.Event{{Seq: 1, Hlc: hlc.String(), Type: "put"}}}},
+		{"nonempty_notice", peergen.EventBatch{Origin: callerID, FromSeq: 1, StreamId: wireStreamID, DivergenceNotice: new(true), Events: []peergen.Event{{Seq: 1, Hlc: hlc.String(), Id: wirePosition(1).ID, Type: "put"}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := s.PushEvents(signed, peergen.PushEventsRequestObject{Body: &tc.body}); statusOf(t, err) != http.StatusBadRequest {
+				t.Fatalf("expected bad request, got %v", err)
+			}
+		})
+	}
+
+	bad := &peergen.PushEventsJSONRequestBody{
+		Origin:   callerID,
+		FromSeq:  1,
+		StreamId: wireStreamID,
+		Events:   []peergen.Event{{Id: wirePosition(1).ID, Seq: 1, Hlc: "now", Type: "put"}},
+	}
 	if _, err := s.PushEvents(signed, peergen.PushEventsRequestObject{Body: bad}); statusOf(t, err) != 400 {
 		t.Error("bad hlc")
 	}
@@ -354,7 +489,9 @@ func TestUnitStreamServerRefusals(t *testing.T) {
 	if _, err := s.GetBlob(signed, peergen.GetBlobRequestObject{Sha256: "x"}); statusOf(t, err) != 400 {
 		t.Error("bad sha")
 	}
-	f.events = func(int64, int) (streamsync.Page, error) { return streamsync.Page{}, streamsync.ErrGone }
+	f.events = func(outbox.StreamPosition, int) (streamsync.Page, error) {
+		return streamsync.Page{}, streamsync.ErrGone
+	}
 	if _, err := s.PullEvents(signed, peergen.PullEventsRequestObject{}); statusOf(t, err) != 410 {
 		t.Error("gone")
 	}

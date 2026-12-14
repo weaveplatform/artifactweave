@@ -155,6 +155,45 @@ func refusal(t *testing.T, err error, want string) {
 	}
 }
 
+func TestUnitPairingRequiresHTTPSDestination(t *testing.T) {
+	n := newNetwork()
+	a, b := n.add(t, "https://issuer.example"), n.add(t, "https://redeemer.example")
+	ctx := t.Context()
+	const bad = "http://fixture-user:fixture-password@fixture-host/fixture-path?fixture-query#fixture-fragment"
+	use := model.UseFederatedRepo
+	raw := must(a.svc.Issue(ctx, use, a.base))
+	altered := must(pairing.Parse(raw))
+	altered.Token.BaseURL = bad
+	insecure := must(altered.Token.Sign(a.store.identity().PrivateKey))
+	for name, attempt := range map[string]func() error{
+		"issuer in token":   func() error { return b.svc.Redeem(ctx, use, insecure, b.base) },
+		"redeemer address":  func() error { return b.svc.Redeem(ctx, use, raw, bad) },
+		"follower override": func() error { return b.svc.AddFollower(ctx, "a", bad, raw, b.base) },
+		"presented grant": func() error {
+			id := b.store.identity()
+			_, err := a.svc.Accept(ctx, pairing.Request{
+				InstanceID: id.InstanceID, PublicKey: id.PublicKey,
+				Nonce: altered.Nonce, ProtocolVersion: pairing.Version(id.ProtocolVersion), BaseURL: bad,
+			}, a.base)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := attempt()
+			if err == nil || !strings.Contains(err.Error(), "verified HTTPS") || strings.Contains(err.Error(), "fixture-") {
+				t.Fatalf("expected sanitized HTTPS guidance, got %v", err)
+			}
+			if len(n.calls) != 0 || len(a.store.peers(t)) != 0 || len(b.store.peers(t)) != 0 {
+				t.Fatal("refusal attempted an exchange or stored a grant")
+			}
+		})
+	}
+	// An invalid presented address must leave the original nonce redeemable.
+	if err := b.svc.Redeem(ctx, use, raw, b.base); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUnitPairBothUseCases(t *testing.T) {
 	net := newNetwork()
 	a, b := net.add(t, "https://a.example.com"), net.add(t, "https://b.example.com")
@@ -462,7 +501,7 @@ func TestUnitAccept(t *testing.T) {
 	ans := must(a.svc.Accept(t.Context(), req, a.base+"/artifactory"))
 	aid := a.store.identity()
 	if ans.InstanceID != aid.InstanceID || ans.BaseURL != a.base || !ans.PublicKey.Equal(aid.PublicKey) ||
-		ans.ProtocolVersion != "1.2" || ans.UseCase != model.UseFederatedRepo {
+		ans.ProtocolVersion != "1.3" || ans.UseCase != model.UseFederatedRepo {
 		t.Errorf("answer = %+v", ans)
 	}
 	// A repeat by the same instance with the same key answers again; the
@@ -502,9 +541,7 @@ func TestUnitUnpair(t *testing.T) {
 			if n == a {
 				other = b
 			}
-			if err := n.store.Outbox().PutCursor(t.Context(), outbox.PeerCursor{
-				PeerInstanceID: other.store.identity().InstanceID, Stream: "repo:libs", AckedSeq: 3,
-			}); err != nil {
+			if err := n.store.Outbox().MoveCursor(t.Context(), other.store.identity().InstanceID, "repo:libs", 3, t0); err != nil {
 				t.Fatal(err)
 			}
 			if err := n.store.Resyncs().Flag(t.Context(), model.StreamResync{
@@ -702,7 +739,7 @@ func TestUnitAuthorityAndStoreFaults(t *testing.T) {
 }
 
 func TestUnitVersions(t *testing.T) {
-	if pairing.Version(1) != "1.2" {
+	if pairing.Version(1) != "1.3" {
 		t.Error(pairing.Version(1))
 	}
 	for v, want := range map[string]int{"1.0": 1, "12.7": 12} {

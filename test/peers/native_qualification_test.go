@@ -11,6 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 	"github.com/weaveplatform/artifactweave/test/clienttest"
 	"github.com/weaveplatform/artifactweave/test/peers"
@@ -41,7 +45,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 			t.Skip("configure pinned native clients to run this scenario")
 		}
 	}
-	_, all := federation(t, driver)
+	cluster, all := federation(t, driver)
 	for _, format := range []string{"generic", "npm", "maven", "docker"} {
 		federate(t, all, "native-"+format, format)
 	}
@@ -82,7 +86,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 			}
 			write(dir, "payload.txt", "native payload "+origin.Name)
 			jf := func(in *peers.Instance, args ...string) *exec.Cmd {
-				return clienttest.JF(t.Context(), dir, home, "", nil, append(args, "--url="+in.URL+"/artifactory", "--user=admin", "--password="+in.AdminPassword))
+				return clienttest.JF(t.Context(), dir, home, "", nil, append(args, "--url="+in.HTTPURL+"/artifactory", "--user=admin", "--password="+in.AdminPassword))
 			}
 			path := fmt.Sprintf("native-generic/origin%d/payload.txt", i)
 			run(jf(origin, "rt", "upload", "payload.txt", path, "--flat=true"), true)
@@ -112,17 +116,20 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 			if err := os.WriteFile(filepath.Join(dir, "package.tgz"), tarball, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			npmrc := func(in *peers.Instance) string {
-				host := strings.TrimPrefix(in.URL, "http://")
-				return "registry=" + in.URL + "/artifactory/api/npm/native-npm/\n//" + host + "/artifactory/api/npm/native-npm/:_auth=" + base64.StdEncoding.EncodeToString(
-					[]byte("admin:"+in.AdminPassword),
-				) + "\n"
+			configureNPM := func(dir string, in *peers.Instance) {
+				t.Helper()
+				// The packument advertises an absolute HTTPS tarball URL. Use the
+				// same origin for npm credentials and trust only this cluster's certificate.
+				registry := in.URL + "/artifactory/api/npm/native-npm/"
+				write(dir, "peer.pem", string(cluster.PeerCertificate))
+				write(dir, ".npmrc", "registry="+registry+"\ncafile=/work/peer.pem\n"+
+					strings.TrimPrefix(registry, "https:")+":_auth="+base64.StdEncoding.EncodeToString([]byte("admin:"+in.AdminPassword))+"\n")
 			}
-			write(dir, ".npmrc", npmrc(origin))
+			configureNPM(dir, origin)
 			run(clienttest.NPM(t.Context(), dir, os.Getenv("ARTIFACTWEAVE_NODE_IMAGE"), nil, []string{"publish", "package.tgz", "--ignore-scripts"}), true)
 			for _, in := range all {
 				consumer := t.TempDir()
-				write(consumer, ".npmrc", npmrc(in))
+				configureNPM(consumer, in)
 				eventually(t, in, "npm version", func() (bool, string) {
 					status, body := in.Do(t, http.MethodGet, "/artifactory/api/npm/native-npm/"+name, "")
 					return status == 200 && strings.Contains(body, `"1.0.0"`), fmt.Sprint(status)
@@ -151,7 +158,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 				write(
 					dir,
 					fmt.Sprintf("settings%d.xml", j),
-					"<settings><servers><server><id>aw</id><username>admin</username><password>"+in.AdminPassword+"</password></server></servers><mirrors><mirror><id>aw</id><mirrorOf>central</mirrorOf><url>"+in.URL+"/artifactory/native-maven</url></mirror></mirrors></settings>",
+					"<settings><servers><server><id>aw</id><username>admin</username><password>"+in.AdminPassword+"</password></server></servers><mirrors><mirror><id>aw</id><mirrorOf>central</mirrorOf><url>"+in.HTTPURL+"/artifactory/native-maven</url></mirror></mirrors></settings>",
 				)
 			}
 			artifact := fmt.Sprintf("origin%d", i)
@@ -166,7 +173,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 					"-Dversion=1.0.0",
 					"-Dpackaging=jar",
 					"-DrepositoryId=aw",
-					"-Durl="+origin.URL+"/artifactory/native-maven",
+					"-Durl="+origin.HTTPURL+"/artifactory/native-maven",
 				),
 				true,
 			)
@@ -182,7 +189,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 						"org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
 						"-Dtransitive=false",
 						"-Dartifact=org.artifactweave.qualification:"+artifact+":1.0.0",
-						"-DremoteRepositories=aw::default::"+in.URL+"/artifactory/native-maven",
+						"-DremoteRepositories=aw::default::"+in.HTTPURL+"/artifactory/native-maven",
 					),
 					true,
 				)
@@ -202,7 +209,7 @@ func testPeerClients(t *testing.T, driver peers.Driver) {
 					"org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
 					"-Dtransitive=false",
 					"-Dartifact=org.artifactweave.qualification:"+artifact+":1.0.0",
-					"-DremoteRepositories=aw::default::"+origin.URL+"/artifactory/native-maven",
+					"-DremoteRepositories=aw::default::"+origin.HTTPURL+"/artifactory/native-maven",
 				),
 				false,
 			)
@@ -225,7 +232,7 @@ func qualifyDockerClients(t *testing.T, all []*peers.Instance, origin *peers.Ins
 	dir := t.TempDir()
 	var layer bytes.Buffer
 	tw := tar.NewWriter(&layer)
-	content := "peer " + origin.Name + " " + origin.URL
+	content := "peer " + origin.Name + " " + origin.HTTPURL
 	if err := tw.WriteHeader(&tar.Header{Name: "qualification.txt", Mode: 0o644, Size: int64(len(content))}); err != nil {
 		t.Fatal(err)
 	}
@@ -250,13 +257,32 @@ func qualifyDockerClients(t *testing.T, all []*peers.Instance, origin *peers.Ins
 		})
 	}
 	cleanup(image)
+	// Keep the registry's Bearer challenge and upload locations on the same
+	// loopback origin that Docker and crane authenticate to. Peer traffic and
+	// the npm tarball URLs continue to use the instance's advertised HTTPS URL.
+	registryHosts := make(map[*peers.Instance]string, len(all))
+	for _, in := range all {
+		backend, err := url.Parse(in.HTTPURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		registry := httptest.NewUnstartedServer(nil)
+		host := registry.Listener.Addr().String()
+		registry.Config.Handler = &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(backend)
+			r.Out.Header.Set(baseurl.OverrideHeader, "http://"+host)
+		}}
+		registry.Start()
+		t.Cleanup(registry.Close)
+		registryHosts[in] = host
+	}
 	login := func(in *peers.Instance) {
-		cmd := docker("login", strings.TrimPrefix(in.URL, "http://"), "--username", "admin", "--password-stdin")
+		cmd := docker("login", registryHosts[in], "--username", "admin", "--password-stdin")
 		cmd.Stdin = strings.NewReader(in.AdminPassword)
 		run(cmd, true)
 	}
 	ref := func(in *peers.Instance) string {
-		return strings.TrimPrefix(in.URL, "http://") + fmt.Sprintf("/native-docker/qualification:origin%d", index)
+		return registryHosts[in] + fmt.Sprintf("/native-docker/qualification:origin%d", index)
 	}
 	login(origin)
 	run(docker("tag", image, ref(origin)), true)

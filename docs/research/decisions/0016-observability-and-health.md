@@ -64,8 +64,13 @@ a store's own error can carry a database host and user, a file path or a bucket 
 cause goes to the access log with the request. Whether 7.x's reason text carries such
 detail is **[I]**.
 
-P18 will make `/artifactory/api/v1/metrics` serve Prometheus text with request, storage,
-cache, upstream and scheduler metrics; it currently answers `501`. Logs are already
+`GET /artifactory/api/v1/metrics` serves HTTP request, persistent work-queue, storage,
+database pool, garbage collection, disk, Go runtime and process metrics
+in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
+or a token with `system:metrics:r` receives 200, with an empty body when metrics are
+disabled. Storage collection attempts run every `metrics.collect_interval`. A failed
+collection retains the last successful sample and the endpoint reports its age.
+Cache, upstream, scheduler and worker families follow in OBS-05 and OBS-06. Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam
@@ -170,6 +175,10 @@ already scrapes. Reusing the hostweave seam keeps the platform consistent.
 
 - Metrics never contain repository paths or principals as labels; cardinality is bounded
   to repository keys and package types.
+- The Prometheus exporter reserves `otel_metric_overflow="true"` for points carrying
+  the SDK's standalone Boolean `otel.metric.overflow=true` marker. The aggregate
+  shares its instrument's family and type. Ordinary points retain their common label
+  schema, and the exporter rejects the reserved label as an instrument attribute.
 
 ## Verification
 

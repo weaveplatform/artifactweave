@@ -474,6 +474,18 @@ components:
             default proxy.
           type: boolean
       type: object
+    OidcGroupPatterns:
+      type: array
+      nullable: true
+      maxItems: 10
+      uniqueItems: true
+      items:
+        type: string
+        minLength: 1
+        maxLength: 2048
+      x-go-type: wire.OIDCGroupPatterns
+      x-go-type-import:
+        path: github.com/weaveplatform/artifactweave/internal/kernel/wire
     OidcIdentityMapping:
       description: A rule that turns a matching ID token into an access token of a given shape.
       properties:
@@ -909,13 +921,13 @@ components:
       description: 'The shape of the access token an identity mapping issues. When the mapping names a user, through
         username or username_pattern, the issued scope also holds applied-permissions/user, unless it holds project
         roles or applied-permissions/admin. An admin scope combines with no other scope or pattern; username_pattern
-        combines with neither username nor an applied-permissions/user scope; groups_pattern does not combine with
+        combines with neither username nor an applied-permissions/user scope; neither form of dynamic groups combines with
         a groups scope; resource_pattern does not combine with artifact entries in scope; every other combination
         is accepted. A mapping without username or username_pattern needs a groups scope, a project roles scope
-        or groups_pattern, and its scope holds nothing but groups and project roles.
+        or a dynamic groups pattern, and its scope holds nothing but groups and project roles.
 
 
-        The three patterns share one syntax: parts separated by |, at most 16. The first part names one claim as
+        The patterns share one syntax: parts separated by |, at most 16. The first part names one claim as
         {{claim}} and is a regular expression, whitespace ignored, in which {{claim}} stands for a capture group;
         each value of the claim must match it whole. Each later part is one of: op:replaceAll("from","to"),
         op:replaceFirst("from","to") or op:replaceLast("from","to"), which replace literal text in the value; a
@@ -937,8 +949,16 @@ components:
           type: integer
         groups_pattern:
           description: Optional within this object. Pattern applied to every value of its claim. The issued token's
-            scope carries the resulting group names.
+            scope carries the resulting group names. Send only one form of dynamic groups per mapping.
           type: string
+        groups_patterns:
+          allOf:
+          - $ref: '#/components/schemas/OidcGroupPatterns'
+          description: Optional within this object. Group patterns in evaluation order. Every pattern must resolve
+            at least one group. The issued token carries the results in one groups scope. Up to ten distinct
+            patterns may be supplied. Blank values and duplicates after trimming are invalid. An update to a
+            stored list must include this field. Send an empty array to clear it. The same update may set a
+            singular pattern or a static groups scope.
         resource_pattern:
           description: 'Optional within this object. Pattern whose values limit the repositories the issued token
             reaches. A value that is a repository key becomes artifact:<key>/**:r; any other value must be a single

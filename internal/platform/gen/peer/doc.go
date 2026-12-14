@@ -86,6 +86,8 @@
 //
 // # Status
 //
+// REC-04: Generated stream request and response types carry protocol 1.3 checkpoints, notices and snapshot receipts.
+//
 // Implemented P13 (PEER-01): the document and its generated server. The
 // router's peer service embeds UnimplementedStrict and serves POST and
 // DELETE /pair (PEER-02); every other operation a paired peer signs answers

@@ -212,7 +212,7 @@ func runDiagnosticFailure(t *testing.T, tc diagnosticCase) {
 
 func faultDiagnosticResponse(t *testing.T, in *peers.Instance, tc diagnosticCase, token string) {
 	t.Helper()
-	target, err := url.Parse(in.URL)
+	target, err := url.Parse(in.HTTPURL)
 	if err != nil {
 		t.Fatal(err)
 	}

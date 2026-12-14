@@ -329,7 +329,7 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 			for name, script := range map[string]string{
 				"make": "#!/bin/sh\nif [ \"$EXPECT_PREFLIGHT\" = 1 ] && [ ! -f \"$OBSERVED/probed\" ]; then exit 99; fi\n" +
 					"printf started > \"$OBSERVED/started\"\nexit \"$ACCEPT_EXIT\"\n",
-				"go": "#!/bin/sh\n[ \"$(cat \"$CLIENT_IMAGES_STATUS\")\" = 0 ] || exit 98\n" +
+				"go": "#!/bin/sh\nif [ \"$2\" != ./test/clienttest ]; then exec make \"$@\"; fi\n[ \"$(cat \"$CLIENT_IMAGES_STATUS\")\" = 0 ] || exit 98\n" +
 					"touch \"$OBSERVED/probed\"\nif [ \"$PREFLIGHT_EXIT\" != 0 ]; then echo 'wrong npm image'; fi\nexit \"$PREFLIGHT_EXIT\"\n",
 				"grep": "#!/bin/sh\ncat >/dev/null\n" +
 					"if [ ! -f \"$CLIENT_IMAGES_STATUS\" ]; then touch \"$OBSERVED/premature\"; fi\nexit 1\n",
@@ -351,6 +351,7 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 			if tc.buildStatus == "0" && tc.npmClients != "maven" {
 				expectPreflight = "1"
 			}
+			cmd.Dir = observed
 			cmd.Env = append(env, "OBSERVED="+observed, "BUILD_STATUS="+tc.buildStatus,
 				"ACCEPT_EXIT="+tc.acceptExit, "ARTIFACTWEAVE_NPM_PREFLIGHT_CLIENTS="+tc.npmClients,
 				"EXPECT_PREFLIGHT="+expectPreflight, "PREFLIGHT_EXIT="+tc.preflightExit)
@@ -450,29 +451,12 @@ func TestUnitWorkflowKeepsOneRequiredGateForSelectedProfiles(t *testing.T) {
 			t.Errorf("%s is not selected by its own Terraform impact flag", name)
 		}
 	}
-	// The multi-instance lane runs go test on test/peers itself, with the
-	// race detector, shuffled order and a coverage directory of its own that
-	// the merged gate reads, and the required gate waits for it.
-	peers := workflow.Jobs["acceptance-peers"]
-	if !contains(peers.Needs, "impact") || peers.If != "needs.impact.outputs.peers == 'true'" ||
-		!contains(workflow.Jobs["coverage"].Needs, "acceptance-peers") ||
-		!contains(workflow.Jobs["gate"].Needs, "acceptance-peers") {
-		t.Error("acceptance-peers must be selected by its impact flag and feed the coverage gate and the required gate")
-	}
-	var peersRun, peersUpload bool
-	for _, step := range peers.Steps {
-		if strings.Contains(step.Run, "go test -race -shuffle=on") &&
-			strings.Contains(step.Run, "./test/peers/...") &&
-			strings.Contains(step.Run, `-test.gocoverdir="$PWD/cover/accept-peers"`) &&
-			!strings.Contains(step.Run, "make ") {
-			peersRun = true
+	for _, id := range []string{"acceptance-peers", "acceptance-peers-restore"} {
+		peers := workflow.Jobs[id]
+		if !contains(peers.Needs, "impact") || peers.If != "needs.impact.outputs.peers == 'true'" ||
+			!contains(workflow.Jobs["coverage"].Needs, id) || !contains(workflow.Jobs["gate"].Needs, id) {
+			t.Errorf("%s must be selected by the peers impact flag and feed both required gates", id)
 		}
-		if step.Name == "Upload multi-instance coverage" {
-			peersUpload = true
-		}
-	}
-	if !peersRun || !peersUpload {
-		t.Error("acceptance-peers must run go test on ./test/peers/... directly and upload cover-accept-peers")
 	}
 	if job := workflow.Jobs["acceptance-go"]; !contains(job.Needs, "impact") ||
 		!strings.Contains(job.If, "has_acceptance == 'true'") ||
@@ -554,7 +538,8 @@ func TestUnitWorkflowKeepsOneRequiredGateForSelectedProfiles(t *testing.T) {
 				t.Errorf("%s runs unrelated shared-package TestAcc suites", tc.job)
 			}
 			if tc.full && (!strings.Contains(step.Run, `if [ "$PROFILE" = full ]`) ||
-				!strings.Contains(step.Run, "setsid make accept ACCEPT_TIMEOUT=45m &\n") ||
+				!strings.Contains(step.Run, "setsid go test -json -count=1 -timeout=45m") ||
+				!strings.Contains(step.Run, `-run '^TestAcc' -skip "$NATIVE_TERRAFORM_TESTS" ./test/acceptance/...`) ||
 				!strings.Contains(step.Run, `wait "$accept_pid"`)) {
 				t.Error("full qualification must run the other native TestAcc entry points once")
 			}
@@ -758,7 +743,7 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		"AFFECTED_COVERAGE": "skipped", "PARITY": "skipped", "JVM": "skipped",
 		"TERRAFORM": "skipped", "PROVIDER_SELECTED": "false", "OCI": "skipped",
 		"DEPLOY": "skipped", "DEPLOY_SELECTED": "false",
-		"PEERS": "skipped", "PEERS_SELECTED": "false",
+		"PEERS": "skipped", "PEERS_RESTORE": "skipped", "PEERS_SELECTED": "false",
 	}
 	full := map[string]string{
 		"RELEASE_IMAGE": "success",
@@ -769,7 +754,7 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		"JVM":      "success",
 		"COVERAGE": "success", "PARITY": "success", "TERRAFORM": "success",
 		"PROVIDER_SELECTED": "true", "OCI": "success", "DEPLOY": "success",
-		"DEPLOY_SELECTED": "true", "PEERS": "success", "PEERS_SELECTED": "true",
+		"DEPLOY_SELECTED": "true", "PEERS": "success", "PEERS_RESTORE": "success", "PEERS_SELECTED": "true",
 	}
 	fullWith := func(key, value string) map[string]string {
 		values := maps.Clone(full)
@@ -841,6 +826,13 @@ func TestUnitRequiredGateExecutesTheFourLanePolicy(t *testing.T) {
 		}, false},
 		{"full rejects failed multi-instance peers", "success", fullWith("PEERS", "failure"), false},
 		{"full rejects skipped multi-instance peers", "success", fullWith("PEERS", "skipped"), false},
+		{"full rejects cancelled multi-instance peers", "success", fullWith("PEERS", "cancelled"), false},
+		{"full rejects failed peer restores", "success", fullWith("PEERS_RESTORE", "failure"), false},
+		{"full rejects skipped peer restores", "success", fullWith("PEERS_RESTORE", "skipped"), false},
+		{"full rejects cancelled peer restores", "success", fullWith("PEERS_RESTORE", "cancelled"), false},
+		{"docs rejects unexpected peer restores", "", map[string]string{
+			"DOCS": "success", "PEERS_RESTORE": "success",
+		}, false},
 		{"full rejects an unselected multi-instance lane", "success", fullWith("PEERS_SELECTED", "false"), false},
 		{"docs rejects unexpected multi-instance peers", "", map[string]string{
 			"DOCS": "success", "PEERS": "success",
@@ -1023,6 +1015,8 @@ func TestUnitAffectedCoverageCountsOnlySelectedSameRunSources(t *testing.T) {
 		{"missing selected acceptance", "bower", false, true, true},
 		{"Conan includes native client coverage", "conan", true, false, false},
 		{"Conan rejects missing client coverage", "conan", true, false, true},
+		{"Terraform includes snapshot coverage", "terraform", true, true, false},
+		{"Terraform rejects missing snapshot coverage", "terraform", true, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -1036,9 +1030,19 @@ func TestUnitAffectedCoverageCountsOnlySelectedSameRunSources(t *testing.T) {
 			if tc.owner == "conan" && !tc.omitSource {
 				names = append(names, "cover-conan")
 			}
+			if tc.owner == "terraform" && !tc.omitSource {
+				names = append(names, "cover-native-terraform")
+			}
 			for _, name := range names {
 				if err := os.MkdirAll(filepath.Join(root, "cover", name), 0o755); err != nil {
 					t.Fatal(err)
+				}
+			}
+			if tc.owner == "terraform" && !tc.omitSource {
+				for _, file := range []string{"covmeta.fixture", "covcounters.fixture"} {
+					if err := os.WriteFile(filepath.Join(root, "cover/cover-native-terraform", file), []byte("fixture"), 0o600); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 			cmd := exec.Command("bash", "-e", "-c", countScript)
@@ -1048,6 +1052,7 @@ func TestUnitAffectedCoverageCountsOnlySelectedSameRunSources(t *testing.T) {
 				"HAS_UNIT=" + boolText(tc.unit),
 				"HAS_ACCEPTANCE=" + boolText(tc.acc),
 				"OWNER=" + tc.owner,
+				"NATIVE_TERRAFORM=" + boolText(tc.owner == "terraform"),
 			}
 			out, err := cmd.CombinedOutput()
 			if (err == nil) == tc.omitSource {

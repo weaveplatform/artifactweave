@@ -62,6 +62,8 @@ const (
 	DefaultWorkMaxAttempts = 10
 	// DefaultOutboxRetention is decision 0021's outbox retention window.
 	DefaultOutboxRetention = 7 * 24 * time.Hour
+	// DefaultFutureEventAllowance matches the stream engine's default.
+	DefaultFutureEventAllowance = 5 * time.Minute
 	// DefaultPeerProbeInterval is pairing.DefaultProbeInterval: two of
 	// them are the ten minutes a peer may go unseen before it is OFFLINE.
 	DefaultPeerProbeInterval = 5 * time.Minute
@@ -123,6 +125,7 @@ type Config struct {
 	Virtual           Virtual          `yaml:"virtual"`
 	Distribution      Distribution     `yaml:"distribution"`
 	Metrics           Metrics          `yaml:"metrics"`
+	OutboundTLS       OutboundTLS      `yaml:"outbound_tls"`
 	Workers           Workers          `yaml:"workers"`
 	Server            Server           `yaml:"server"`
 }
@@ -133,13 +136,18 @@ type Federation struct {
 	// that has not acknowledged it; a peer still behind it then needs a full
 	// sync.
 	OutboxRetention time.Duration `yaml:"outbox_retention"`
+	// FutureEventAllowance bounds the wall component of incoming HLCs.
+	FutureEventAllowance time.Duration `yaml:"future_event_allowance"`
 	// PeerProbeInterval is how often this instance reads every paired
 	// peer's signed status; a peer unseen for two intervals is OFFLINE.
 	PeerProbeInterval time.Duration `yaml:"peer_probe_interval"`
 }
 
 func (f *Federation) set(key, value string) error {
-	if key == "federation.peer_probe_interval" {
+	switch key {
+	case "federation.future_event_allowance":
+		return setDuration(&f.FutureEventAllowance, key, value)
+	case "federation.peer_probe_interval":
 		return setDuration(&f.PeerProbeInterval, key, value)
 	}
 	return setDuration(&f.OutboxRetention, key, value)
@@ -147,6 +155,11 @@ func (f *Federation) set(key, value string) error {
 
 func (f Federation) validate() []error {
 	var errs []error
+	// A remote HLC has millisecond precision.
+	if f.FutureEventAllowance < time.Millisecond {
+		errs = append(errs, fmt.Errorf("%w: federation.future_event_allowance %s must be at least 1ms",
+			ErrInvalidValue, f.FutureEventAllowance))
+	}
 	// A retention under a minute would prune entries a dispatcher's next
 	// run is about to send, flagging every peer for a full sync.
 	if f.OutboxRetention < time.Minute {
@@ -400,8 +413,11 @@ func Default() Config {
 			Lease:       DefaultWorkLease,
 			MaxAttempts: DefaultWorkMaxAttempts,
 		},
-		Build:      Build{BlockDuplicateEntries: true},
-		Federation: Federation{OutboxRetention: DefaultOutboxRetention, PeerProbeInterval: DefaultPeerProbeInterval},
+		Build: Build{BlockDuplicateEntries: true},
+		Federation: Federation{
+			OutboxRetention: DefaultOutboxRetention, PeerProbeInterval: DefaultPeerProbeInterval,
+			FutureEventAllowance: DefaultFutureEventAllowance,
+		},
 		NPM: NPM{
 			MaxPublishSize: DefaultNPMMaxPublishSize,
 			NPMLogin:       NPMLogin{LoginTokenExpiry: DefaultNPMLoginTokenExpiry},
@@ -530,6 +546,7 @@ var keys = append(append(append(append([]string{
 	"work.lease",
 	"work.max_attempts",
 	"federation.outbox_retention",
+	"federation.future_event_allowance",
 	"federation.peer_probe_interval",
 	"build.block_duplicate_entries",
 	"npm.max_publish_size",
@@ -566,6 +583,7 @@ var keys = append(append(append(append([]string{
 	"distribution.import_dir",
 	"metrics.enabled",
 	"metrics.collect_interval",
+	"outbound_tls.crl_files", "outbound_tls.crl_issuer_files",
 }, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...), serverKeys...)
 
 func envName(key string) string {
@@ -628,7 +646,7 @@ func set(cfg *Config, key, value string) error {
 		return setDuration(&cfg.Work.Lease, key, value)
 	case "work.max_attempts":
 		return setInt(&cfg.Work.MaxAttempts, key, value)
-	case "federation.outbox_retention", "federation.peer_probe_interval":
+	case "federation.outbox_retention", "federation.peer_probe_interval", "federation.future_event_allowance":
 		return cfg.Federation.set(key, value)
 	case "npm.max_publish_size":
 		return setByteSize(&cfg.NPM.MaxPublishSize, key, value)
@@ -684,6 +702,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"remote.":       func(sub, key, value string) error { return setRemote(&cfg.Remote, sub, key, value) },
 		"xz.":           func(sub, key, value string) error { return setXZ(&cfg.XZ, sub, key, value) },
 		"distribution.": func(sub, key, value string) error { return setDistribution(&cfg.Distribution, sub, key, value) },
+		"outbound_tls.": cfg.OutboundTLS.set,
 		"workers.":      func(sub, key, value string) error { return setWorkers(&cfg.Workers, sub, key, value) },
 		"server.":       func(sub, key, value string) error { return setServer(&cfg.Server, sub, key, value) },
 		"virtual.": func(sub, key, value string) error {
@@ -812,6 +831,9 @@ func (c Config) Validate() error {
 	errs = append(errs, c.NuGet.validate()...)
 	errs = append(errs, c.Virtual.validate()...)
 	errs = append(errs, c.Distribution.validate()...)
+	if len(c.OutboundTLS.CRLIssuerFiles) > 0 && len(c.OutboundTLS.CRLFiles) == 0 {
+		errs = append(errs, fmt.Errorf("%w: outbound_tls.crl_issuer_files requires outbound_tls.crl_files", ErrInvalidValue))
+	}
 	errs = append(errs, c.Workers.validate()...)
 	errs = append(errs, c.Server.validate()...)
 

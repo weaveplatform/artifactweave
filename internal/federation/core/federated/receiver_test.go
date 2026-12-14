@@ -70,10 +70,10 @@ func TestUnitReceiverLocalWritesAndAuthority(t *testing.T) {
 		t.Fatalf("receiver supplied stream: %v %v", ok, err)
 	}
 	p := caller(model.UseFederatedRepo)
-	if _, err := f.e.Events(ctx, p, "repo:fed", 0, 1); !errors.Is(err, streamsync.ErrRefused) {
+	if _, err := f.e.Events(ctx, p, "repo:fed", outbox.StreamPosition{}, 1); !errors.Is(err, streamsync.ErrRefused) {
 		t.Fatalf("receiver served events: %v", err)
 	}
-	if _, err := f.e.Snapshot(ctx, p, "repo:fed", "", 1); !errors.Is(err, streamsync.ErrRefused) {
+	if _, err := f.e.Snapshot(ctx, p, "repo:fed", "", outbox.StreamPosition{}, 1); !errors.Is(err, streamsync.ErrRefused) {
 		t.Fatalf("receiver served snapshot: %v", err)
 	}
 	for _, change := range []func(*repo.Config){
@@ -111,7 +111,7 @@ func TestUnitReceiverPeerAuthorizationIgnoresMaliciousMode(t *testing.T) {
 		t.Fatalf("/r redeemer pushed: %v", err)
 	}
 	p.ReceivesFederationOnly = true
-	if _, err := f.e.Events(t.Context(), p, "repo:fed", 0, 1); !errors.Is(err, streamsync.ErrRefused) {
+	if _, err := f.e.Events(t.Context(), p, "repo:fed", outbox.StreamPosition{}, 1); !errors.Is(err, streamsync.ErrRefused) {
 		t.Fatalf("/r redeemer supplied events: %v", err)
 	}
 	ms := f.s.members(t, "fed")
@@ -224,7 +224,7 @@ func TestUnitReceiverConnectionModeAndHealth(t *testing.T) {
 	if err != nil || rows[0].Status != "HEALTHY" || rows[0].QueuedEvents != 1 {
 		t.Fatalf("pending event: %+v %v", rows, err)
 	}
-	if err := f.s.Outbox().PutCursor(ctx, outbox.PeerCursor{PeerInstanceID: "b", Stream: "repo:fed", LastError: "unreachable"}); err != nil {
+	if err := f.s.Outbox().FailCursor(ctx, "b", "repo:fed", 0, "unreachable"); err != nil {
 		t.Fatal(err)
 	}
 	rows, err = ops.Connections(ctx, "fed")

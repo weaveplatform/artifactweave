@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	retentionapi "github.com/weaveplatform/artifactweave/internal/retention/api"
 )
 
@@ -25,7 +27,7 @@ func sizeEvent(t *testing.T, origin, path, sum string, size, seq int64) outbox.O
 		t.Fatal(err)
 	}
 	return outbox.OutboxEntry{
-		Origin: origin, Stream: repoStream, Seq: seq, EventType: "item.put", Payload: payload,
+		ID: fmt.Sprintf("%032x", seq), Origin: origin, Stream: repoStream, Seq: seq, EventType: "item.put", Payload: payload,
 		Time: outbox.HLC{Wall: 1900000000000 + seq}, BlobSHA256: sum, BlobSize: size,
 	}
 }
@@ -61,6 +63,7 @@ func testBlobSizeReceiveKind(t *testing.T, driver string, dsn func() string, kin
 			}
 			a.members(model.FederationMember{PeerInstanceID: b.id, BaseURL: b.url, RemoteRepoKey: "fed", Enabled: true})
 			b.members(model.FederationMember{PeerInstanceID: a.id, BaseURL: a.url, RemoteRepoKey: "fed", Enabled: true})
+			streamID := outbox.NewID()
 			bad := sizeEvent(t, a.id, path("wrong-size"), sum, int64(len(body))+1, 1)
 			if cached {
 				// Pending metadata, its diagnostic and cursor must roll back
@@ -68,7 +71,7 @@ func testBlobSizeReceiveKind(t *testing.T, driver string, dsn func() string, kin
 				boom := errors.New("rollback size mismatch")
 				err := b.runtime.Store.Tx(t.Context(), func(ctx context.Context) error {
 					if _, err := b.engine.Receive(ctx, b.peer(a.id), streamsync.Batch{
-						Origin: a.id, Stream: repoStream, FromSeq: 1, Entries: []outbox.OutboxEntry{bad},
+						Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: 1, Entries: []outbox.OutboxEntry{bad},
 					}); err != nil {
 						return err
 					}
@@ -86,10 +89,10 @@ func testBlobSizeReceiveKind(t *testing.T, driver string, dsn func() string, kin
 			}
 			good := sizeEvent(t, a.id, path("after"), sum, int64(len(body)), 2)
 			seq, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-				Origin: a.id, Stream: repoStream, FromSeq: 1, Entries: []outbox.OutboxEntry{bad, good},
+				Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: 1, Entries: []outbox.OutboxEntry{bad, good},
 			})
-			if err != nil || seq != 2 {
-				t.Fatalf("signed size-mismatch batch: seq=%d err=%v, want acknowledged 2", seq, err)
+			if err != nil || seq.Seq != 2 {
+				t.Fatalf("signed size-mismatch batch: seq=%d err=%v, want acknowledged 2", seq.Seq, err)
 			}
 			if b.hasItem(path("wrong-size")) {
 				t.Fatal("inconsistent item published")
@@ -205,6 +208,41 @@ func TestAccBlobSizeSnapshotPostgres(t *testing.T) {
 	testBlobSizeSnapshot(t, "postgres", func() string { return sqltest.ScratchDSN(t, dsn) })
 }
 
+func holdMixedFetchRetry(t *testing.T, b *streamInstance, sum string) {
+	t.Helper()
+	const kind = streamsync.FetchKind
+	key := repoStream + " " + sum
+	store := b.runtime.Store
+	queue := store.WorkQueue()
+	var lease work.WorkItem
+	var held bool
+	eventually(t, func() string { return "waiting for failed-fetch retry " + key + " to settle" }, func() bool {
+		// The app store's project guard serializes the read with scheduler leasing.
+		// Wait for pending work because LeaseKey can reclaim an expired lease
+		// while its previous handler is still running.
+		err := store.Tx(t.Context(), func(ctx context.Context) error {
+			now := time.Now()
+			item, err := queue.Get(ctx, kind, key)
+			if err != nil || item.State != work.WorkPending {
+				return err
+			}
+			lease, held, err = queue.LeaseKey(ctx, kind, key, work.WorkLease{
+				Holder: "mixed blob retry fixture", Now: now, Until: now.Add(time.Hour),
+			})
+			return err
+		})
+		if err != nil {
+			t.Fatalf("hold failed-fetch retry %q: %v", key, err)
+		}
+		return held
+	})
+	t.Cleanup(func() {
+		if err := queue.Release(context.WithoutCancel(t.Context()), kind, key, lease.Generation, time.Now()); err != nil {
+			t.Errorf("release failed-fetch retry %q: %v", key, err)
+		}
+	})
+}
+
 func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 	for _, badFirst := range []bool{false, true} {
 		t.Run(fmt.Sprintf("bad-first=%t", badFirst), func(t *testing.T) {
@@ -227,6 +265,7 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 				}
 				return false
 			})
+			streamID := outbox.NewID()
 			good := sizeEvent(t, a.id, goodPath, sum, int64(len(body)), 1)
 			badSize := int64(len(body)) + 1
 			if badFirst {
@@ -236,7 +275,7 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			}
 			bad := sizeEvent(t, a.id, badPath, sum, badSize, 2)
 			if _, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-				Origin: a.id, Stream: repoStream, FromSeq: 1, Entries: []outbox.OutboxEntry{good, bad},
+				Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: 1, Entries: []outbox.OutboxEntry{good, bad},
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -245,6 +284,8 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 					t.Fatalf("missing pending item %s: %+v", path, pending)
 				}
 			}
+			// Let any in-flight retry finish while the blob is still unavailable.
+			holdMixedFetchRetry(t, b, sum)
 			// A separate valid deploy makes the digest available, just as another
 			// repository or stream can, without changing either pending event.
 			b.members()
@@ -257,11 +298,21 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 				} else if !errors.Is(err, streamsync.ErrFetchUnavailable) {
 					return fmt.Errorf("partial publication: %w", err)
 				}
+				if _, err := b.runtime.Store.Items().Get(ctx, "fed", false, goodPath); err != nil {
+					return fmt.Errorf("read matching item %q inside the rollback transaction: %w", goodPath, err)
+				}
+				t.Logf("matching item %q is visible inside the rollback transaction", goodPath)
 				return boom
 			})
-			if !errors.Is(err, boom) || b.hasItem(goodPath) || b.hasItem(badPath) {
-				t.Fatalf("partial publication did not roll back: %v", err)
+			if !errors.Is(err, boom) {
+				t.Fatalf("partial publication transaction did not reach deliberate rollback: %v", err)
 			}
+			goodVisible, badVisible := b.hasItem(goodPath), b.hasItem(badPath)
+			if goodVisible || badVisible {
+				t.Fatalf("partial publication did not roll back: %v; matching %q visible=%t, mismatched %q visible=%t",
+					err, goodPath, goodVisible, badPath, badVisible)
+			}
+			t.Logf("both pending paths %q and %q are absent after rollback", goodPath, badPath)
 			if err := b.engine.RetryFetch(t.Context(), repoStream, sum); !errors.Is(err, streamsync.ErrFetchUnavailable) ||
 				!strings.Contains(err.Error(), "size") {
 				t.Fatalf("mixed-size retry: %v, want remaining size mismatch", err)
@@ -272,22 +323,20 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			if got := b.call(http.MethodGet, "/artifactory/fed/known", "", http.StatusOK); got != body {
 				t.Fatalf("existing content changed: %q", got)
 			}
-			// The retry above proved the size mismatch remains. LastError is not
-			// checked here: a background retry can meet the hook's unsigned 503
-			// from a and overwrite the size message before this read (#2025).
 			failed, err := b.runtime.Store.Outbox().FailedFetches(t.Context(), repoStream)
 			if err != nil || len(failed) != 1 || failed[0].SHA256 != sum || failed[0].Failures == 0 {
 				t.Fatalf("mixed-size task was lost: %+v, %v", failed, err)
 			}
+			t.Logf("normal retry published %q, retained the size mismatch for %q, and preserved known content", goodPath, badPath)
 			for _, step := range []struct {
 				path string
 				seq  int64
 			}{{"after", 3}, {badPath, 4}} {
 				en := sizeEvent(t, a.id, step.path, sum, int64(len(body)), step.seq)
 				if seq, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-					Origin: a.id, Stream: repoStream, FromSeq: en.Seq, Entries: []outbox.OutboxEntry{en},
-				}); err != nil || seq != en.Seq {
-					t.Fatalf("later valid entry %s: seq=%d err=%v", step.path, seq, err)
+					Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: en.Seq, PreviousID: fmt.Sprintf("%032x", en.Seq-1), Entries: []outbox.OutboxEntry{en},
+				}); err != nil || seq.Seq != en.Seq {
+					t.Fatalf("later valid entry %s: seq=%d err=%v", step.path, seq.Seq, err)
 				}
 				if got := b.call(http.MethodGet, "/artifactory/fed/"+step.path, "", http.StatusOK); got != body {
 					t.Fatalf("later entry %s serves %q", step.path, got)
@@ -299,6 +348,7 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			if failed, err := b.runtime.Store.Outbox().FailedFetches(t.Context(), repoStream); err != nil || len(failed) != 0 {
 				t.Fatalf("corrected size retained failed task: %+v, %v", failed, err)
 			}
+			t.Logf("corrected size serves %q and clears the failed-fetch record", badPath)
 		})
 	}
 }

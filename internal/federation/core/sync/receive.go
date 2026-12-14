@@ -23,46 +23,72 @@ import (
 // the expected sequence also queues a probe (Resync): the caller pushes
 // from past this instance's position when the entries in between are
 // pruned, and only a full sync can bring those back.
-func (e *Engine) Receive(ctx context.Context, caller model.Peer, b Batch) (int64, error) {
+func (e *Engine) Receive(ctx context.Context, caller model.Peer, b Batch) (outbox.StreamPosition, error) {
+	var empty outbox.StreamPosition
 	k, err := e.authorize(ctx, caller, b.Stream, Receive)
 	if err != nil {
-		return 0, err
+		return empty, err
 	}
 	if b.Origin != caller.InstanceID {
-		return 0, ErrRefused
+		return empty, ErrRefused
 	}
-	if err := consecutive(b.FromSeq, b.Entries); err != nil {
-		return 0, err
+	if b.FromSeq < 1 || b.DivergenceNotice && len(b.Entries) != 0 {
+		return empty, fmt.Errorf("invalid batch start or divergence notice: %w", kernel.ErrInvalid)
+	}
+	if len(b.Entries) != 0 {
+		if err := consecutive(b.FromSeq, b.Entries); err != nil {
+			return empty, err
+		}
 	}
 	self, err := e.self(ctx)
 	if err != nil {
-		return 0, err
+		return empty, err
 	}
 	if _, busy, err := e.flagged(ctx, b.Origin, self, b.Stream); err != nil {
-		return 0, err
+		return empty, err
 	} else if busy {
-		return 0, ErrBusy
+		return empty, ErrBusy
 	}
 	m, err := e.Store.Outbox().Applied(ctx, b.Origin, b.Stream)
 	if err != nil {
-		return 0, fmt.Errorf("applied position on %s: %w", b.Stream, err)
+		return empty, fmt.Errorf("applied position on %s: %w", b.Stream, err)
+	}
+	if b.DivergenceNotice {
+		// A delayed notice from before an authorized snapshot must never
+		// mark its new stream identity. A clone may meanwhile have advanced
+		// this same identity with entries which followed.
+		if m.StreamID == b.StreamID && m.Expect() >= b.FromSeq {
+			return empty, e.markReceiver(ctx, k, b.Origin, b.Stream, &DivergedError{At: m.Position()})
+		}
+		return empty, &ConflictError{Expected: m.Expect(), At: m.Position()}
 	}
 	if b.FromSeq != m.Expect() {
 		if b.FromSeq > m.Expect() {
 			if err := e.enqueue(ctx, FullSyncKind, item{Peer: b.Origin, Stream: b.Stream}); err != nil {
-				return 0, err
+				return empty, err
 			}
 		}
-		return 0, &ConflictError{Expected: m.Expect()}
+		return empty, &ConflictError{Expected: m.Expect(), At: m.Position()}
 	}
-	if err := e.applyFrom(ctx, caller, k, b.Stream, b.Entries, false); err != nil {
-		return 0, err
+	if len(b.Entries) == 0 {
+		if !follows(m, b.StreamID, b.PreviousStreamID, b.PreviousID) {
+			return empty, e.markReceiver(ctx, k, b.Origin, b.Stream, &DivergedError{At: m.Position()})
+		}
+		return m.Position(), nil
+	}
+	page := Page{Entries: b.Entries, StreamID: b.StreamID, PreviousStreamID: b.PreviousStreamID, PreviousID: b.PreviousID}
+	if err := e.applyFrom(ctx, caller, k, b.Stream, page, false); err != nil {
+		return empty, err
 	}
 	m, err = e.Store.Outbox().Applied(ctx, b.Origin, b.Stream)
 	if err != nil {
-		return 0, fmt.Errorf("applied position on %s: %w", b.Stream, err)
+		return empty, fmt.Errorf("applied position on %s: %w", b.Stream, err)
 	}
-	return m.LastSeq, nil
+	return m.Position(), nil
+}
+
+func follows(m outbox.AppliedMarker, streamID, previousStreamID, previousID string) bool {
+	return m.LastID == previousID && (m.StreamID == streamID || m.StreamID == "" && m.LastSeq == 0 || m.StreamID == previousStreamID)
 }
 
 // consecutive checks a batch or page: at least one entry, at most
@@ -91,18 +117,30 @@ func consecutive(first int64, entries []outbox.OutboxEntry) error {
 // full sync's own catch-up, an entry of a stream flagged for a full sync
 // from from is refused with ErrBusy: applied after the snapshot, an entry
 // older than it would undo what the snapshot set.
-func (e *Engine) applyFrom(ctx context.Context, from model.Peer, k Kind, stream string, entries []outbox.OutboxEntry, resync bool) error {
+func (e *Engine) applyFrom(ctx context.Context, from model.Peer, k Kind, stream string, page Page, resync bool) error {
+	// Each entry commits separately. Check even the last timestamp before
+	// fetching the first blob or observing the first entry.
+	limit := e.eventTimeLimit()
+	for _, en := range page.Entries {
+		if en.Time.Wall > limit {
+			return e.refuseEventTime(ctx, from.InstanceID, stream)
+		}
+	}
 	self, err := e.self(ctx)
 	if err != nil {
 		return err
 	}
-	for _, en := range entries {
+	previousID := page.PreviousID
+	for _, en := range page.Entries {
 		en.Origin, en.Stream = from.InstanceID, stream
 		held, reason, err := e.ensureBlob(ctx, []model.Peer{from}, en.BlobSHA256, en.BlobSize)
 		if err != nil {
 			return err
 		}
 		err = e.Store.Tx(ctx, func(ctx context.Context) error {
+			if err := lockDelivery(ctx, k, en.Origin, stream, Receive); err != nil {
+				return err
+			}
 			m, err := e.Store.Outbox().LockApplied(ctx, en.Origin, stream)
 			switch {
 			case err != nil:
@@ -110,7 +148,9 @@ func (e *Engine) applyFrom(ctx context.Context, from model.Peer, k Kind, stream 
 			case m.LastSeq >= en.Seq:
 				return errApplied
 			case m.LastSeq != en.Seq-1:
-				return &ConflictError{Expected: m.Expect()}
+				return &ConflictError{Expected: m.Expect(), At: m.Position()}
+			case !follows(m, page.StreamID, page.PreviousStreamID, previousID):
+				return &DivergedError{At: m.Position()}
 			}
 			if _, err := e.regrant(ctx, from.InstanceID, stream, Receive); err != nil {
 				return err
@@ -134,15 +174,16 @@ func (e *Engine) applyFrom(ctx context.Context, from model.Peer, k Kind, stream 
 					return err
 				}
 			}
-			m.LastSeq = en.Seq
+			m.LastSeq, m.StreamID, m.LastID, m.Receipt = en.Seq, page.StreamID, en.ID, ""
 			if err := e.Store.Outbox().SetApplied(ctx, m); err != nil {
 				return fmt.Errorf("record applied position on %s: %w", stream, err)
 			}
 			return nil
 		})
 		if err != nil && !errors.Is(err, errApplied) {
-			return err //nolint:wrapcheck // the callback names its failures
+			return e.markReceiver(ctx, k, from.InstanceID, stream, err)
 		}
+		previousID = en.ID
 	}
 	return nil
 }

@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 func testClient(t *testing.T, base, proxy *url.URL, roots *x509.CertPool, timeout time.Duration, lookup func(context.Context, string) ([]net.IPAddr, error)) *Client {
@@ -27,7 +29,7 @@ func testClient(t *testing.T, base, proxy *url.URL, roots *x509.CertPool, timeou
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, err := NewClient(ClientOptions{Base: base, Proxy: proxy, Policy: policy, RootCAs: roots, SocketTimeout: timeout})
+	client, err := NewClient(ClientOptions{Revocation: revocation.Off(), Family: "peer", Base: base, Proxy: proxy, Policy: policy, RootCAs: roots, SocketTimeout: timeout})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -55,6 +55,13 @@ func (s faultyStreams) Get(ctx context.Context, stream string) (model.Distributi
 	return s.DistributionStreamStore.Get(ctx, stream) //nolint:wrapcheck // the fault fixture
 }
 
+func (s faultyStreams) Lock(ctx context.Context, stream string) (model.DistributionJob, error) {
+	if err := s.f.err("Get"); err != nil {
+		return model.DistributionJob{}, err
+	}
+	return s.DistributionStreamStore.Lock(ctx, stream) //nolint:wrapcheck // the fault fixture
+}
+
 func (s faultyStreams) List(ctx context.Context) ([]model.DistributionJob, error) {
 	if err := s.f.err("List"); err != nil {
 		return nil, err

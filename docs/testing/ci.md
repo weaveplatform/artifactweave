@@ -43,7 +43,8 @@ and runs the reviewed `Fuzz` seed corpora separately. The Linux package acceptan
 lane executes `^TestAcc`; native feature partitions execute the exact
 `TestAccFeatures` entry point and use godog tags to select format scenarios.
 The full core native job runs the other acceptance-harness `TestAcc` entry
-points once. The package selector uses reviewed ownership and the reverse
+points once. Two Terraform controls run in a second Go process with its own
+deadline. The package selector uses reviewed ownership and the reverse
 import graph. In a shared directory of the [ownership inventory](server-test-ownership.md),
 one that is a `shared_files` key, a narrow PR selects only the entry points in
 the files that `format_dependencies` lists for the changed format. Today those
@@ -156,10 +157,9 @@ no selected `TestUnit` entry point or fuzz seed skips the three unit jobs.
 A format PR with no selected package `TestAcc` entry point skips the package
 acceptance job while still running its native feature partition. A deployment
 PR runs the three unit jobs for the Terraform harness guard tests and the lint
-job, and skips package acceptance. Narrow native
-partitions run only `TestAccFeatures`, so unrelated tests in the shared
-acceptance harness do not join a format PR. Each selected Go
-job verifies that its anchored prefix finds runnable tests on that runner.
+job, and skips package acceptance. Narrow native feature partitions run only
+`TestAccFeatures`. Formats that select the Terraform clients also run the
+snapshot and clone controls in their dedicated step. Each selected Go job verifies that its anchored prefix finds runnable tests on that runner.
 The provider and deployment checks are selected by owning paths rather than
 Go test prefixes. The release-please candidate and manual dispatch run all
 four lanes and all required native, OCI, security and generation checks.
@@ -286,12 +286,13 @@ tests run as part of `make deploy-check`.
 | `parity` | `ubuntu-latest` | P0 | Restores or fetches the gitignored `.specoracle` cache of JFrog's published OpenAPI blocks and runs `TestAccSpecParity` against `api/parity-baseline.json`. Required since P1 (in the gate's `needs`): the baseline records unimplemented product contracts and explicitly assigned gaps, including the project-scoped remote fields and admin endpoints in [#487](https://github.com/weaveplatform/artifactweave/issues/487). Passing parity means no unrecorded drift, not that every operation is implemented. docs.jfrog.com is contacted only on a cache miss. The cache key carries the ISO week as well as the hash of the discovery code and committed inventory, so the first run of each week crawls afresh and a page JFrog changed reaches the check within a week ([#419](https://github.com/weaveplatform/artifactweave/issues/419)); a new family in the index list is crawled at once. A local `.specoracle` is never refreshed by itself: run `make oracle-fetch` again after the index list changes. When a family's own `llms.txt` fails, the fetch takes the family's pages from the section of its parent index that lists the pages `api/oracle-inventory.json` records for it. Groups, Artifactory System, AWS IAM and Access Federation instead follow evidenced current pages to their endorsed full definitions when old indexes fail; only verified current operation membership establishes their canonical ownership (#1988). The last three of those indexes are retired, so the fetch reports their 404s as notes, not a failure; the definition file each page names is pinned, and a renamed file leaves the family missing until the fetch follows it ([#2270](https://github.com/weaveplatform/artifactweave/issues/2270)). Manifest-backed loads ignore orphan files from older publications and reject unsafe, absent, corrupt or checksum-mismatched declared blocks. A family that still has no page in the cache fails `TestAccSpecParity`, which names the family and its index URL, and `make parity-baseline` and `make oracle-inventory` refuse that cache; `actions/cache` saves only after a passing job, so such a crawl is not kept for the week ([#1308](https://github.com/weaveplatform/artifactweave/issues/1308)) |
 | `oci-conformance` (`OCI conformance`) | `ubuntu-latest` | P6 | Builds `opencontainers/distribution-spec`'s conformance suite at the commit of tag `v1.1.1`, starts one `-cover` binary on SQLite and the fs blob store with two local `docker` repositories and a user with Read, Deploy and Delete on both, and runs the categories switched on in the Makefile; see [OCI conformance](#oci-conformance). Uploads the JUnit and HTML reports as `oci-conformance-report` and the coverage as `cover-oci` |
 | `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 19 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform` |
-| `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs `go test -race -shuffle=on` with whole-module `-cover` on `./test/peers/...` directly, with no make target or wrapper. Each scenario starts two or three instances of serve's runtime as separate processes on their own ports, data directories and databases, each reached at one ingress address that is its base URL and reaching the others through an egress proxy of its own that partitions and heals; see [Multi-instance scenarios](#multi-instance-scenarios-acceptance-peers). Selected on full runs and for changes under `test/peers/`, `internal/federation/`, `test/server/federation/`, `internal/access/` or `internal/releases/`. Uploads `cover-accept-peers`, and the instances' complete server logs as `peer-logs` when it fails |
+| `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs all [multi-instance scenarios](#multi-instance-scenarios-acceptance-peers) outside the restore group, including native client tests. Uploads `cover-accept-peers` and, on failure, `peer-logs` |
+| `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
 | `deploy-terraform` | `ubuntu-latest` | P4b | `make deploy-check`: the `prove-matrix` table test and the reference-deployment contract lint, then over every Terraform root in `deploy/` and `test/terraform`: `terraform fmt -check`, `terraform validate`, tflint with the aws, google and azurerm rulesets, `trivy config`, `terraform test` against mocked providers, and the terraform-docs drift check (#124, decision 0030). Needs no cloud credentials |
 | `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) and all 19 Terraform scenarios against the GoReleaser snapshot and supplies its result to the full-profile gate |
 
 The required native acceptance partitions, `oci-conformance`, `terraform` and
-`acceptance-peers` are listed in the coverage job's `needs` and in the `gate` job's
+both peer jobs are listed in the coverage job's `needs` and in the `gate` job's
 `needs`. The coverage job waits
 for informational Gradle too, then checks each required source succeeded and merges
 any Gradle coverage artifact alongside the required same-run artifacts. A failure
@@ -351,9 +352,19 @@ missing behaviors to phases through P41.
 
 `test/peers` (QUA-01, [#1924](https://github.com/weaveplatform/artifactweave/issues/1924))
 holds the scenarios that need more than one artifactweave instance, and the
-harness they share. The hosted job gives the race-enabled, coverage-instrumented
-Go suite 30 minutes and the job 45 minutes, including preparation and uploads
+harness they share. Full runs and code changes under `test/peers/`,
+`internal/federation/`, `test/server/federation/`, `internal/access/` or
+`internal/releases/` select both peer jobs. Each runs `go test -race -shuffle=on`
+once on `./test/peers/...` with whole-module atomic coverage. Each keeps the
+30-minute Go limit and the 45-minute job limit including preparation and uploads
 ([#2172](https://github.com/weaveplatform/artifactweave/issues/2172)).
+
+Both jobs use `^TestAcc(FederatedRestore|AccessFederationRestore)(SQLite|Postgres)$`.
+`acceptance-peers-restore` passes this pattern to `-run` and includes every subtest.
+`acceptance-peers` passes it to `-skip`, so new peer tests outside the group run
+there automatically. The full coverage gate requires metadata and counters from
+each job before `make cover` merges them ([#2358](https://github.com/weaveplatform/artifactweave/issues/2358)).
+
 `peers.Start(t, peers.Options{Instances: n, Driver: d})`
 starts a cluster and these conventions hold for every scenario, and for the
 Terraform federated scenario that reuses them (QUA-02):
@@ -510,6 +521,21 @@ starts once per run. The harness itself is excluded from the per-package
 coverage floor like the server harness; the instances' production coverage is
 gated.
 
+`TestAccFederatedRestoreSQLite` and `TestAccFederatedRestorePostgres` restore one
+federation member from a stopped backup and exercise ordered delivery, retained
+checkpoints, and operator full sync. In `pull_member_unreachable` and
+`pull_member_unreachable_forced`, the sender cannot contact the puller.
+Before restoring that route, the tests check the puller's run mode and
+whether it kept or discarded its later files. In `clone`, a second process restores
+the backup on a separate HTTPS listener and uses the original's saved egress.
+The peer refuses the conflicting copy and accepts the original's next entry
+while retaining its divergence mark. The test stops both writers and restores
+the refused copy at the paired address before the two operator full syncs.
+`TestAccAccessFederationRestoreSQLite` and
+`TestAccAccessFederationRestorePostgres` exercise an access target's automatic
+snapshot request and the operator's full broadcast. Each repository subtest
+starts a fresh cluster.
+
 ## Restore drill
 
 The `@restore @storage` feature runs the real binary against filesystem hot and
@@ -579,7 +605,7 @@ until a later explicit run; it is never converted into a pass by an assertion re
 | Classic Helm | podinfo 6.7.1 index/chart, pinned SHA-256 | Pinned Helm `pull`; public fixture has no provenance, signed pull remains controlled acceptance |
 | Docker, OCI (two cases) | busybox 1.37.0 linux/amd64 immutable manifest, config and one layer | Pinned crane `pull` through each repository type |
 | Helm OCI | podinfo 6.7.1 immutable manifest/config/chart digests | Pinned Helm OCI `pull`; tag resolution must still produce the pinned chart hash |
-| Terraform module | cloudposse/label/null 0.25.0, immutable Git commit and archive SHA-256 | Pinned Terraform `init`, no apply/cloud resources |
+| Terraform module | cloudposse/label/null 0.25.0, immutable upstream archive SHA-256 and complete signed archive comparison | Pinned Terraform `init`, no apply/cloud resources |
 | Terraform provider | hashicorp/null 3.3.2 linux/amd64 original ZIP/SHA256SUMS/signature and signer | Pinned Terraform `init`, original GPG verification and lockfile hash |
 
 All cases run **cold** and **warm**. Native commands run before HTTP probes in
@@ -587,13 +613,23 @@ each phase, with a fresh client home/cache; warm native success cannot come from
 the previous client's installation. Public cache directives are honored: `no-store`
 or an unmodelled `Vary` can require a warmed read to refetch, so these phases do
 not claim every source is durably cacheable. Offline reuse remains proven by the
-controlled fixtures; the public suite does not override cache policy to require it. HTTP checks compare original artifact bytes to
+controlled fixtures; the public suite does not override cache policy to require it. HTTP checks verify original artifact bytes against
 [`pins.json`](../../test/acceptance/testdata/upstreams/pins.json). Mutable discovery
 metadata is checked for the pinned identity; its actual representation hash is
 recorded, not confused with an immutable metadata pin. Native binary installs reuse
 [the existing digest-pinned client action](../../.github/actions/registry-clients/action.yml)
 and record executed client versions. HTTP-only cases explicitly emit
 `protocol_only`; an absent required native binary fails instead of skipping.
+
+The Terraform module case fetches the pinned Git commit archive directly once,
+with a 30-second deadline inside the family budget, and verifies its original
+SHA-256. Alongside native `init`, each phase checks version discovery and the
+signed download, then compares every TAR entry's path, type, mode and contents
+with the verified original. The only allowed file edits route eight sources in
+`examples/complete/compatibility.tf` and one in `exports/context.tf` through the
+local gateway and repository namespace. The report records the original digest,
+both signed download digests, and the archive comparison in each phase.
+The offline controls run with `go test ./test/acceptance -run '^TestAccUpstreamConformanceTerraformArchive'`.
 
 The suite permits at most **160 local gateway requests per family**, including
 native requests and rewritten links, **16 MiB per HTTP response**, **two minutes
@@ -642,13 +678,17 @@ parts into `cover/unit`, the flat directory that each `Go unit tests` job upload
 `cover-unit-linux`, `cover-unit-macos` or `cover-unit-windows` and that `make cover` reads.
 
 `make accept-go` runs selected package `TestAcc` entry points on Linux with
-the same coverage mechanism and writes `cover/accept-go`. Native `make accept`
-continues to run the pinned clients and writes `cover/accept`; the separate
-NuGet partition writes `cover/accept-nuget`, and the full-run JVM recipe partition
+the same coverage mechanism and writes `cover/accept-go`. The native feature
+binary writes `cover/accept`. The full gate requires its metadata and counters
+before any other step adds coverage. The native Terraform step writes atomic
+coverage from the in-process registry and both database fixtures to
+`cover/native-terraform`. The merge requires both `cover-accept` and
+`cover-native-terraform` from the current run. The separate NuGet partition writes `cover/accept-nuget`, and the full-run JVM recipe partition
 writes `cover/accept-jvm`. Full coverage merges all of
 these same-run artifacts with the three OS unit, Terraform provider and OCI
 coverage. A narrowed format run merges its native acceptance artifact, three
-unit artifacts when selected, and the package acceptance artifact when selected.
+unit artifacts when selected, the package acceptance artifact when selected, and
+the native Terraform artifact when its clients are selected.
 
 Each unit-test binary has an explicit 15-minute timeout. The growing server route
 and permission matrices exhausted Go's default 10-minute package deadline on
@@ -684,8 +724,19 @@ former 30-minute watchdog while still progressing through late scenarios. The
 P13 merged-main run [46344224411](https://github.com/weaveplatform/artifactweave/actions/runs/46344224411)
 passed all 611 scenarios in 32m21s, then reached the former 35-minute timeout in
 a later test. Recent green runs had already used 1764–2034s of its 2100s, so the
-budget rose by ten minutes ([#1995](https://github.com/weaveplatform/artifactweave/issues/1995)). All scenarios and failure checks
-remain required. Selected format runs use the default 15-minute Go watchdog. The separate required NuGet job has a 15-minute job
+budget rose by ten minutes. PR #2431 then passed 676 scenarios and 16,650 steps
+in 43m34s before the shared timer expired two seconds into a PostgreSQL snapshot
+subtest. [#1995](https://github.com/weaveplatform/artifactweave/issues/1995) · [#2431 native job](https://github.com/weaveplatform/artifactweave/actions/runs/48645612860/job/149508258455)
+
+The full feature command runs `^TestAcc` and skips exactly
+`TestAccTerraformGitHubSnapshots` and `TestAccTerraformGitCloneDepthControl`.
+The same job runs both once under the existing **10-minute** Go timeout. The
+snapshot step requires a pass from each pinned Terraform and OpenTofu client
+on SQLite and PostgreSQL through both remote and virtual repositories, and a
+pass from each client's clone control. The full feature step records the godog
+scenario and step counts and requires `TestAccFeatures` to pass. Selected format
+runs keep their tagged `TestAccFeatures` selection and default 15-minute timeout.
+The separate required NuGet job has a 15-minute job
 deadline. The full-run core filter is
 `~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes`; NuGet uses
 `@nuget&&~@gradle`, and the required JVM recipe partition uses `@jvmrecipes`.

@@ -118,6 +118,8 @@
 // # Status
 //
 // RUN-02 (#2363) configures the metadata and multipart management routes' body limit.
+// P18 OBS-04 records manual passes on either the runtime's collector or the
+// adapter's own collector.
 //
 // Implemented P1 to P9c as the server root's management handlers; P9d made
 // them the ArtifactoryAPI partial (WEB-08), moved them here (WEB-12) and

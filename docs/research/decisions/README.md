@@ -57,16 +57,16 @@ Status values: Proposed, Accepted, Superseded.
 | 0028 | [Mirroring blobs across stores, clouds and regions](0028-blob-mirroring.md) | Proposed |
 | 0029 | [CDN delivery and download redirect](0029-cdn-delivery-and-download-redirect.md) | Proposed |
 | 0030 | [Reference deployments and platform testing](0030-reference-deployments.md) | Accepted |
-| 0031 | [Docker and OCI registry protocol and storage layout](0031-docker-oci-registry.md) | Proposed |
+| 0031 | [Docker and OCI registry protocol and storage layout](0031-docker-oci-registry.md) | Accepted |
 | 0032 | [Package format handlers](0032-package-format-handlers.md) | Accepted |
 | 0033 | [Persistent work queue](0033-persistent-work-queue.md) | Accepted |
-| 0034 | [npm local repositories](0034-npm.md) | Proposed |
-| 0035 | [Go modules](0035-go-modules.md) | Proposed |
+| 0034 | [npm local repositories](0034-npm.md) | Accepted |
+| 0035 | [Go modules](0035-go-modules.md) | Accepted |
 | 0036 | [Maven, Gradle, Ivy and SBT](0036-maven.md) | Accepted |
-| 0037 | [PyPI local repositories](0037-pypi.md) | Proposed |
-| 0038 | [NuGet local repositories](0038-nuget.md) | Proposed |
-| 0039 | [Helm and Helm OCI](0039-helm.md) | Proposed |
-| 0040 | [Terraform registry: modules and providers](0040-terraform.md) | Proposed |
+| 0037 | [PyPI local repositories](0037-pypi.md) | Accepted |
+| 0038 | [NuGet repositories](0038-nuget.md) | Accepted |
+| 0039 | [Helm and Helm OCI](0039-helm.md) | Accepted |
+| 0040 | [Terraform registry: modules and providers](0040-terraform.md) | Accepted |
 | 0041 | [Terraform backend](0041-terraform-backend.md) | Proposed |
 | 0042 | [Capability scope and supersession](0042-capability-scope-and-supersession.md) | Accepted |
 | 0043 | [API retry safety and bounded execution](0043-api-reliability.md) | Proposed |

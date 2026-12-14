@@ -50,7 +50,7 @@ contracts and provider access.
 | POST | `/artifactory/api/storageinfo/calculate` | admin | 202 | |
 | POST | `/artifactory/api/system/storage/gc` | admin | 200 | |
 | GET | `/artifactory/api/tasks` | admin | 200 | background tasks; currently 501, P38 |
-| GET | `/artifactory/api/v1/metrics` | admin | 200 | OpenMetrics text; self-managed only in Artifactory; currently 501. P18 baseline, P38 operational extensions. [7.x metrics contract](41-open-metrics-7x.md) |
+| GET | `/artifactory/api/v1/metrics` | admin or `system:metrics:r` | 200 | Metrics text; self-managed only in Artifactory; implemented in P18; P38 operational extensions. [7.x metrics contract](41-open-metrics-7x.md) |
 | GET | `/artifactory/api/v1/metrics/application` | admin | 200 | Cloud only in Artifactory; currently 501, P38; to observe on #216 |
 | GET | `/artifactory/api/system/configuration` | admin | 200 | `application/xml`, current delivered descriptor sections (P12 CFG-01) |
 | POST | `/artifactory/api/system/configuration` | admin | 200 | full XML replace; currently 501, P36 |

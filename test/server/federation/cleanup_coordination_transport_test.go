@@ -2,6 +2,7 @@ package federation_test
 
 import (
 	"context"
+	"crypto/x509"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -9,6 +10,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/cleanup"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -19,6 +21,7 @@ func connectCleanupMesh(t *testing.T, nodes ...*signedCleanupNode) {
 		cfg.Members = []repo.Member{{URL: repo.SelfMemberURL(local.key), Enabled: repo.Flex(true)}}
 		var members []model.FederationMember
 		var origins []string
+		roots := x509.NewCertPool()
 		for _, remote := range nodes {
 			if remote == local {
 				continue
@@ -32,10 +35,15 @@ func connectCleanupMesh(t *testing.T, nodes ...*signedCleanupNode) {
 			cfg.Members = append(cfg.Members, repo.Member{URL: remote.server.URL + "/artifactory/" + remote.key, Enabled: repo.Flex(true)})
 			members = append(members, model.FederationMember{PeerInstanceID: id.InstanceID, BaseURL: remote.server.URL + "/artifactory", RemoteRepoKey: remote.key, Enabled: true})
 			origins = append(origins, remote.server.URL)
+			roots.AddCert(remote.server.Certificate())
 		}
 		storekit.Must(t, local.artifacts.Repos().Update(t.Context(), cfg))
 		storekit.Must(t, local.store.Federation().SetMembers(t.Context(), local.key, members))
-		factory := storekit.Get[*peeradapter.Factory](t)(peeradapter.NewFactory(peeradapter.ClientOptions{Signer: local.signer, AllowedPrivateOrigins: origins, Attempts: 1}))
+		factory := storekit.Get[*peeradapter.Factory](
+			t,
+		)(
+			peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), RootCAs: roots, Signer: local.signer, AllowedPrivateOrigins: origins, Attempts: 1}),
+		)
 		local.service.Remote = peeradapter.CleanupRemote{Factory: factory}
 	}
 }

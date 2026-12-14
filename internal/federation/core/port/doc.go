@@ -96,6 +96,9 @@
 //
 // # Status
 //
+// DistributionStreamStore.Lock lets delivery and retirement lock the
+// registration before accessing its cursor (QUA-15, #2476).
+//
 // Implemented P2: ReplicationStore, PeerStore, FederationStore and
 // PlatformStore, with the metadata store's in-memory, SQLite and PostgreSQL
 // stores (pull request 3). Moved here in P9d, where Store is declared. The
@@ -106,6 +109,7 @@
 // access target pause and resume, the access sources and the held identity
 // changes to PlatformStore. P15 DIST-01 (#2084) adds
 // PeerStore.SetDistributionSite.
+// REC-04 adds SnapshotFor to look up a retained checkpoint by receiver and stream.
 //
 // # Testing
 //

@@ -75,6 +75,7 @@
 // # Status
 //
 // RUN-02 (#2363) lets a router select its management body limit.
+// P18 records request counts, duration and requests in flight across mounted services.
 //
 // Implemented P0 to P9c, as the server root's middleware.go: request IDs,
 // the access log, recovery, the body limit, content-type normalisation and

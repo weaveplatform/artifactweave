@@ -206,7 +206,11 @@ dir=
 tf() {
 	if [ -n "$server_ready" ]; then require_server; fi
 	local status=0
-	TF_DATA_DIR="$dir/.terraform" terraform -chdir="$dir" "$@" || status=$?
+	if [ -n "${TERRAFORM_PEER_CERT:-}" ] && [ "$dir" = "$work/scenarios/deploy/artifactweave/terraform/federated-repositories" ]; then
+		SSL_CERT_FILE="$TERRAFORM_PEER_CERT" TF_DATA_DIR="$dir/.terraform" terraform -chdir="$dir" "$@" || status=$?
+	else
+		TF_DATA_DIR="$dir/.terraform" terraform -chdir="$dir" "$@" || status=$?
+	fi
 	if [ -n "$server_ready" ]; then require_server; fi
 	return "$status"
 }
@@ -917,7 +921,8 @@ for scenario in "${scenarios[@]}"; do
 	fi
 	if [ "$scenario" = deploy/artifactweave/terraform/federated-repositories ]; then
 		python3 -I "$here/check-p13.py" --step destroy
-		python3 -I "$here/check-p13.py" --deleted
+		"$work/imagefixture" federation deleted
+		export TF_VAR_url=$url
 		tf state list >"$work/p13-remaining-resources.txt"
 		test ! -s "$work/p13-remaining-resources.txt"
 		unset TF_VAR_description TF_VAR_name_prefix
@@ -987,6 +992,10 @@ done
 python3 -I "$here/check-p12.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"
 
 python3 -I "$here/check-p13.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"
+
+if [ -n "${TERRAFORM_PEER_CERT:-}" ]; then
+	"$work/imagefixture" evidence "$root" "${GOCOVERDIR:-$work/cover}/p13-provider-evidence.json"
+fi
 
 python3 -I "$here/check-p15.py" --complete "$root" "$mirror" "$work" "${GOCOVERDIR:-$work/cover}" "${scenarios[@]}"
 

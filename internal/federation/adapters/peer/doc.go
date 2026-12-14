@@ -80,6 +80,10 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Peer and pairing clients enforce the shared outbound CRL policy.
+//
+// SEC-08 requires a verified HTTPS destination for peer grants and exchanges.
+//
 // Implemented P13 (PEER-03): the server middleware and the signing client.
 // Implemented P13 (PEER-02): /pair and the pairing transport. Implemented
 // P13 (#1949): /status and the status read. The other operations behind
@@ -87,7 +91,9 @@
 // bounded cleanup observations and durable exclusion coordination. P15
 // DIST-01 (#2084) carries the DistributionSite report in /pair and
 // /status (site.go). P15 KEY-04 (#2096) serves /trusted-keys
-// (trustedkeys.go).
+// (trustedkeys.go). P18 REC-04 (#2358) carries stream positions on pushes,
+// pulls and snapshots, signed divergence notices and an authorized reset's
+// mode and receipt on each snapshot page.
 //
 // # Testing
 //

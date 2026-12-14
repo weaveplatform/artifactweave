@@ -72,7 +72,7 @@ func testDistributionRemoteDelete(t *testing.T, driver peers.Driver) {
 	jf := func(args ...string) (string, error) {
 		t.Helper()
 		cmd := clienttest.JF(t.Context(), dir, home, "", nil,
-			append(args, "--url="+src.URL+"/distribution/", "--user=admin", "--password="+src.AdminPassword))
+			append(args, "--url="+src.HTTPURL+"/distribution/", "--user=admin", "--password="+src.AdminPassword))
 		out, err := cmd.CombinedOutput()
 		text := strings.ReplaceAll(string(out), src.AdminPassword, "[redacted]")
 		if err != nil {

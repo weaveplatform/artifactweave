@@ -41,7 +41,7 @@ func TestUnitStatusOverSignedTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.InstanceID != a.id(t).InstanceID || st.ProtocolVersion != "1.2" || st.Version != "1.2.3" ||
+	if st.InstanceID != a.id(t).InstanceID || st.ProtocolVersion != "1.3" || st.Version != "1.2.3" ||
 		st.Time.Before(before.Add(-time.Second)) || !slices.Equal(st.UseCases, []model.UseCase{model.UseFederatedRepo}) {
 		t.Fatalf("status %+v", st)
 	}
@@ -73,9 +73,9 @@ func TestUnitStatusOverSignedTransport(t *testing.T) {
 
 func TestUnitStatusRemoteErrors(t *testing.T) {
 	b := newNode(t)
-	closed := httptest.NewServer(http.NotFoundHandler())
+	closed := httptest.NewTLSServer(http.NotFoundHandler())
 	closed.Close()
-	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	gateway := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
 	}))
 	t.Cleanup(gateway.Close)
@@ -151,7 +151,7 @@ func newStatusNode(t *testing.T, caller *instanceNode, svc peeradapter.StatusSer
 			ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 		},
 	)
-	out := &statusNode{srv: httptest.NewServer(r), id: n.id(t)}
+	out := &statusNode{srv: httptest.NewTLSServer(r), id: n.id(t)}
 	t.Cleanup(out.srv.Close)
 	return out
 }

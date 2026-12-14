@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqlite"
 )
 
 // testConfig is the default configuration with its data directory, and so
@@ -281,6 +282,13 @@ func TestAccRunListenFailure(t *testing.T) {
 	err = Run(context.Background(), cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err == nil || !strings.Contains(err.Error(), "listen on") {
 		t.Fatalf("want listen error, got %v", err)
+	}
+	release, err := sqlite.LockServerFile(cfg.SQLitePath())
+	if err != nil {
+		t.Fatalf("ownership after listener failure: %v", err)
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
 	}
 }
 

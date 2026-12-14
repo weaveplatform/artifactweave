@@ -511,10 +511,10 @@ func (r remote) to(peer model.Peer) (*node, model.Peer, error) {
 	return to, caller, nil
 }
 
-func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (int64, error) {
+func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (outbox.StreamPosition, error) {
 	to, caller, err := r.to(peer)
 	if err != nil {
-		return 0, err
+		return outbox.StreamPosition{}, err
 	}
 	r.w.mu.Lock()
 	r.w.pushed = append(r.w.pushed, b.Stream)
@@ -528,7 +528,7 @@ func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (
 	return to.engine.Receive(ctx, caller, b) //nolint:wrapcheck // the fake peer API
 }
 
-func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after int64, limit int) (streamsync.Page, error) {
+func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after outbox.StreamPosition, limit int) (streamsync.Page, error) {
 	to, caller, err := r.to(peer)
 	if err != nil {
 		return streamsync.Page{}, err
@@ -536,12 +536,12 @@ func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after int64
 	return to.engine.Events(ctx, caller, s, after, limit) //nolint:wrapcheck // the fake peer API
 }
 
-func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string, limit int) (streamsync.SnapshotPage, error) {
+func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
 	to, caller, err := r.to(peer)
 	if err != nil {
 		return streamsync.SnapshotPage{}, err
 	}
-	return to.engine.Snapshot(ctx, caller, s, cursor, limit) //nolint:wrapcheck // the fake peer API
+	return to.engine.Snapshot(ctx, caller, s, cursor, at, limit) //nolint:wrapcheck // the fake peer API
 }
 
 func (r remote) FetchBlob(ctx context.Context, peer model.Peer, sha string, into func(io.Reader) error) error {

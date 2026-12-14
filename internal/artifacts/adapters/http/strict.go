@@ -78,6 +78,8 @@ type Deps struct {
 	// /api/system/storage/gc runs the same one. Nil builds one per request,
 	// for tests.
 	GC *gc.Collector
+	// GCOnPass records a manual pass when the adapter builds its collector.
+	GCOnPass func(gc.Report, time.Duration, error)
 	// Multipart serves the JFrog CLI's multipart upload protocol; nil
 	// reports it unsupported, so the CLI uploads in one request.
 	Multipart *multipart.Service

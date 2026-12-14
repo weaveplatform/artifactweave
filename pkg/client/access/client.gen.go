@@ -17,6 +17,7 @@ import (
 
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/weaveplatform/artifactweave/internal/kernel/wire"
 )
 
 // Defines values for FederationTargetEntities.
@@ -511,7 +512,7 @@ type AccessVersion struct {
 	Version string `json:"version"`
 }
 
-// Actions Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and, for release bundles, EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
+// Actions Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
 type Actions struct {
 	// Groups Optional within this object. Map from group name to its action list.
 	Groups *map[string][]string `json:"groups,omitempty"`
@@ -1215,6 +1216,9 @@ type OidcConfiguration struct {
 	UseDefaultProxy *bool `json:"use_default_proxy,omitempty"`
 }
 
+// OidcGroupPatterns defines model for OidcGroupPatterns.
+type OidcGroupPatterns = wire.OIDCGroupPatterns
+
 // OidcIdentityMapping A rule that turns a matching ID token into an access token of a given shape.
 type OidcIdentityMapping struct {
 	// Claims Optional within this object. Claims an ID token must carry, as an object of claim name to expected value. Every listed claim must match.
@@ -1373,13 +1377,19 @@ type PermissionCreateRequest struct {
 	// Name Required within this object. Unique name, at most 64 characters.
 	Name string `json:"name"`
 
-	// Resources Optional within this object. One section per resource type. A permission with no sections grants nothing. destination and pipeline_source sections are also accepted, stored and echoed without effect.
+	// Resources Optional within this object. One section per resource type. A permission with no sections grants nothing.
 	Resources *struct {
 		// Artifact Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		Artifact *PermissionResource `json:"artifact,omitempty"`
 
 		// Build Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		Build *PermissionResource `json:"build,omitempty"`
+
+		// Destination Optional within this object. Grants and target patterns for Distribution destinations.
+		Destination *json.RawMessage `json:"destination,omitempty"`
+
+		// PipelineSource Optional within this object. Pipeline source grants and targets. Stored and returned without affecting authorization.
+		PipelineSource *json.RawMessage `json:"pipeline_source,omitempty"`
 
 		// ReleaseBundle Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		ReleaseBundle *PermissionResource `json:"release_bundle,omitempty"`
@@ -1388,6 +1398,9 @@ type PermissionCreateRequest struct {
 
 // PermissionDetails A stored permission.
 type PermissionDetails struct {
+	// Description Optional within this object. Free text for administrators. Omitted when empty.
+	Description *string `json:"description,omitempty"`
+
 	// Name Required within this object. The permission name.
 	Name string `json:"name"`
 
@@ -1398,6 +1411,12 @@ type PermissionDetails struct {
 
 		// Build Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		Build *PermissionResource `json:"build,omitempty"`
+
+		// Destination Optional within this object. Stored grants and target patterns for Distribution destinations.
+		Destination *PermissionResource `json:"destination,omitempty"`
+
+		// PipelineSource Optional within this object. Stored pipeline source grants and targets.
+		PipelineSource *PermissionResource `json:"pipeline_source,omitempty"`
 
 		// ReleaseBundle Optional within this object. The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
 		ReleaseBundle *PermissionResource `json:"release_bundle,omitempty"`
@@ -1419,9 +1438,9 @@ type PermissionListResponse struct {
 	} `json:"permissions"`
 }
 
-// PermissionResource The grants for one resource type: which principals get which actions on which targets. Targets are repository keys (artifact), the build-info repository (build, exactly one target) or release bundle repositories, plus the special keys ANY, ANY LOCAL, ANY REMOTE and ANY DISTRIBUTION for artifact. ANY REMOTE also covers the remote repositories' caches.
+// PermissionResource Which principals get which actions on which targets. Target keys depend on the resource type.
 type PermissionResource struct {
-	// Actions Optional within this object. Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and, for release bundles, EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
+	// Actions Optional within this object. Actions granted per principal. Values are upper-case action names: READ, ANNOTATE, WRITE, DELETE, MANAGE, SCAN and EXECUTE. These map one to one onto the legacy codes r, n, w, d, m, mxm and x. DELETE implies the ability to overwrite.
 	Actions *Actions `json:"actions,omitempty"`
 
 	// Targets Optional within this object. Map from target key to its include and exclude patterns. A target without patterns means include everything.
@@ -2010,9 +2029,9 @@ type TokenResponse struct {
 	TokenType string `json:"token_type"`
 }
 
-// TokenSpec The shape of the access token an identity mapping issues. When the mapping names a user, through username or username_pattern, the issued scope also holds applied-permissions/user, unless it holds project roles or applied-permissions/admin. An admin scope combines with no other scope or pattern; username_pattern combines with neither username nor an applied-permissions/user scope; groups_pattern does not combine with a groups scope; resource_pattern does not combine with artifact entries in scope; every other combination is accepted. A mapping without username or username_pattern needs a groups scope, a project roles scope or groups_pattern, and its scope holds nothing but groups and project roles.
+// TokenSpec The shape of the access token an identity mapping issues. When the mapping names a user, through username or username_pattern, the issued scope also holds applied-permissions/user, unless it holds project roles or applied-permissions/admin. An admin scope combines with no other scope or pattern; username_pattern combines with neither username nor an applied-permissions/user scope; neither form of dynamic groups combines with a groups scope; resource_pattern does not combine with artifact entries in scope; every other combination is accepted. A mapping without username or username_pattern needs a groups scope, a project roles scope or a dynamic groups pattern, and its scope holds nothing but groups and project roles.
 //
-// The three patterns share one syntax: parts separated by |, at most 16. The first part names one claim as {{claim}} and is a regular expression, whitespace ignored, in which {{claim}} stands for a capture group; each value of the claim must match it whole. Each later part is one of: op:replaceAll("from","to"), op:replaceFirst("from","to") or op:replaceLast("from","to"), which replace literal text in the value; a regular expression the value must match; or a replacement that rebuilds the value from the groups of the latest expression, matched again against the current value, where $0 is the whole match, $1 the first group and ${name} a named group. Among the later parts that are not operators, a part is an expression when another such part follows it and the one before it, if any, is not an expression; every other such part is a replacement, and without an expression before it a replacement uses the first part. A claim that is missing, that does not match, or whose values are not strings, numbers or booleans fails the exchange with 400. A list claim yields one value per element, at most 100, and each value is limited to 1024 bytes.
+// The patterns share one syntax: parts separated by |, at most 16. The first part names one claim as {{claim}} and is a regular expression, whitespace ignored, in which {{claim}} stands for a capture group; each value of the claim must match it whole. Each later part is one of: op:replaceAll("from","to"), op:replaceFirst("from","to") or op:replaceLast("from","to"), which replace literal text in the value; a regular expression the value must match; or a replacement that rebuilds the value from the groups of the latest expression, matched again against the current value, where $0 is the whole match, $1 the first group and ${name} a named group. Among the later parts that are not operators, a part is an expression when another such part follows it and the one before it, if any, is not an expression; every other such part is a replacement, and without an expression before it a replacement uses the first part. A claim that is missing, that does not match, or whose values are not strings, numbers or booleans fails the exchange with 400. A list claim yields one value per element, at most 100, and each value is limited to 1024 bytes.
 type TokenSpec struct {
 	// Audience Optional within this object. Audience of the issued token. Omitted means every service.
 	Audience *string `json:"audience,omitempty"`
@@ -2020,8 +2039,11 @@ type TokenSpec struct {
 	// ExpiresIn Optional within this object. Lifetime of the issued token in seconds.
 	ExpiresIn *int64 `json:"expires_in,omitempty"`
 
-	// GroupsPattern Optional within this object. Pattern applied to every value of its claim. The issued token's scope carries the resulting group names.
+	// GroupsPattern Optional within this object. Pattern applied to every value of its claim. The issued token's scope carries the resulting group names. Send only one form of dynamic groups per mapping.
 	GroupsPattern *string `json:"groups_pattern,omitempty"`
+
+	// GroupsPatterns Optional within this object. Group patterns in evaluation order. Every pattern must resolve at least one group. The issued token carries the results in one groups scope. Up to ten distinct patterns may be supplied. Blank values and duplicates after trimming are invalid. An update to a stored list must include this field. Send an empty array to clear it. The same update may set a singular pattern or a static groups scope.
+	GroupsPatterns *OidcGroupPatterns `json:"groups_patterns,omitempty"`
 
 	// ResourcePattern Optional within this object. Pattern whose values limit the repositories the issued token reaches. A value that is a repository key becomes artifact:<key>/**:r; any other value must be a single artifact scope entry naming one repository without wildcards. These entries narrow the artifact access of the token's user or groups and never extend it. Any other value fails the exchange with 400.
 	ResourcePattern *string `json:"resource_pattern,omitempty"`

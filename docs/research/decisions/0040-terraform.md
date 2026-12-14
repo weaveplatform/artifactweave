@@ -1,6 +1,10 @@
 # 0040: Terraform registry: modules and providers
 
-Status: Proposed
+Status: Accepted (2026-12-14)
+
+Implementation status (2026-12-14): **virtual behaviour delivered in P10** ([P10 sign-off](../../testing/phase10-signoff.md)).
+Local modules and providers are implemented in P8 (Done 2026-10-21), and remote registry and mirror reads in P9 (Done 2026-10-22) ([build status](../../implementation/plan.md#build-status), [P9 sign-off](../../testing/phase9-signoff.md)).
+P10 reports “Implementation delivered; qualification in progress”. P20/P28 own additional registry contracts, P28 owns outstanding getter qualification, and P28/P41 own remaining OpenTofu coverage.
 
 Checked against: **Artifactory 7.161.32** (SaaS 7.174.0) on 2026-10-19 ([research 31 section 16](../31-terraform.md#16-artifactory-7x-check), [#530](https://github.com/weaveplatform/artifactweave/issues/530)).
 
@@ -43,7 +47,7 @@ parsing, the index hooks and the hashes are `internal/artifacts/ecosystem/terraf
 | `POST` | `<repo>/reindex` | The JFrog operation ([#516](https://github.com/weaveplatform/artifactweave/issues/516)) |
 
 Paths are relative to `/artifactory/api/terraform/` unless marked. The backend's paths are
-decision 0041's. Any other path answers 404, and any other method on a listed path 405.
+decision 0041's. Unrecognized module paths answer 404 and other methods on valid module operations answer 405. The virtual provider and mirror exceptions are listed under Errors.
 
 A request is dispatched in this order:
 1. A request carrying a `sig` query parameter is a signed file download.
@@ -69,11 +73,8 @@ refused for that.
 - `<base>` comes from the base URL resolver (decision
   [0002](0002-spec-first-flat-crud-handwritten-item-paths.md)), so the values are absolute
   and end in a slash.
-- **`login.v1` is omitted until
-  [#262](https://github.com/weaveplatform/artifactweave/issues/262)** (maintainer decision,
-  2026-10-19), owned by P21: the browser approval page is shared with npm web login.
-  Until then, decision
-  0041's `tfe.v2` service supports Terraform's pasted-token login and account check. Tokens
+- **Optional browser approval.** With the native-login service enabled and a valid configured origin, discovery advertises `login.v1` for Terraform's authorization-code flow with PKCE ([decision 0019](0019-human-authentication-tiers.md#native-approval-contract-262)).
+  With native login off (the default), decision 0041's `tfe.v2` service supports Terraform's pasted-token login and account check. Tokens
   also reach Terraform through `credentials.tfrc.json`, a `credentials` block or
   `TF_TOKEN_<host>` (R31 6).
 - Decision 0041 adds the backend's services to the same handler.
@@ -284,10 +285,10 @@ The `h1:` hash is computed when the package is indexed, in the `Inspect` stage o
   today, the field is valid on local and federated repositories only.
 - Once set, it cannot change: an update with another value answers 400. An update may set it
   on a repository that has none, which queues a reindex.
-- A repository without it stores files as any repository does, and every Terraform route on
-  it answers 404 saying the repository has no Terraform registry type.
-- The module routes on a PROVIDER repository, and the provider and mirror routes on a MODULE
-  repository, answer 404 in the registry's `errors` envelope. The module route names
+- A local or federated repository without a registry type stores files but cannot serve
+  module or provider reads. A remote selects its adapter by route. A virtual resolves the
+  request against members of the appropriate type.
+- On local and federated repositories, module routes on a PROVIDER and provider or mirror routes on a MODULE answer 404 in the registry's `errors` envelope. The module route names
   the required MODULE type; an unsupported provider route uses the not-found message.
 - A module zip deployed into a PROVIDER repository, or provider files into a MODULE
   repository, answers 201 and is stored and not indexed.
@@ -335,7 +336,7 @@ beside npm's registry do (decision [0034](0034-npm.md)) **[I]** (amended 2026-10
 | 404 | an unknown repository or none in the namespace, a repository of another package type, a route that does not fit `terraformType` or a repository without it, an unknown or invisible module, provider, version or platform, no version the caller can read, and a path that is no operation |
 | 405 | another method on a listed path |
 | 409 | a provider `download` whose repository has no GPG key pair, whose `SHA256SUMS` lacks the package or names another SHA-256, or whose signature does not verify |
-| 501 | unsupported virtual operations, including provider writes and malformed provider operations |
+| 501 | unsigned virtual provider and mirror writes and unrecognized provider or mirror operations. A non-read method on a valid signed provider download answers 405. P28 owns remaining provider compatibility |
 
 ### Permissions
 
@@ -376,8 +377,7 @@ Acceptance scenarios ([#556](https://github.com/weaveplatform/artifactweave/issu
     scenario skips on macOS and Windows until Terraform is built with Go 1.27.
   - The mirror's token is in a `credentials` block for `127.0.0.1:<front port>`.
 - `terraform_backend.feature` (#559) exercises pasted-token `terraform login`, its
-  `account/details` check and reuse of the saved credential. The `login.v1` browser approval
-  flow remains #262.
+  `account/details` check and reuse of the saved credential. `native_login.feature` separately exercises browser approval and backend initialization.
 
 #556 records this arrangement in `docs/testing/ci.md`.
 
@@ -490,12 +490,11 @@ Remote implementation follows the [shared retrieval contract](../../implementati
 refresh, typed source errors and transient no-store responses. Retain raw upstream
 metadata independently of local indexes, rewrite only the client representation and
 preserve signed bytes. Its adapter/field matrix assigns this format's P9 tickets and
-P10/later handoffs. These are planned remote rules; the local behavior and current class
-gates for remaining adapters retain their implementation tickets. #631 adds the remote module behavior described below.
+P10/later handoffs. The module and provider adapters use the retrieval rules described below.
 
 ## P9 remote module implementation (#631)
 
-Status remains **Proposed**. The [operations guide](../../operations/terraform-remote-modules.md)
+The [operations guide](../../operations/terraform-remote-modules.md)
 records exact source forms, limits, authorization, original-byte integrity and native proof.
 Remote repositories do not take `terraformType`: the module route selects this adapter,
 and provider remotes are implemented by #632. Raw registry metadata is separate from cached archives;
@@ -520,7 +519,7 @@ native client recognizes its syntax.
 
 ### Additional module getter implementation (#668)
 
-Status remains **Proposed**. The
+The
 [version-pinned source audit](../terraform-additional-getters-contract-audit.md)
 distinguishes documented/source behavior, bounded local choices and outstanding
 live-vendor captures. The implementation admits bounded HTTP(S) header/HTML vanity
@@ -565,24 +564,24 @@ vendor captures under #216/P19.
   TLS in front of artifactweave, as it does for Docker and Go.
 - **Short-lived URLs.** A signed URL lives 90 seconds from the answer. A client that waits
   longer runs again.
-- **`terraform login`.** The `login.v1` approval flow waits for #262. Decision 0041's
-  `tfe.v2` service supports the interim pasted-token flow: Terraform attempts to open
+- **`terraform login`.** With native approval disabled, decision 0041's
+  `tfe.v2` service supports the pasted-token flow: Terraform attempts to open
   `https://<host>/app/settings/tokens` and checks the pasted token through `account/details`.
   artifactweave supplies no browser token page; mint an Access token separately. The native
   backend exit checks verify validation, saving and reuse of that token (R31 6).
-- **Remote modules/providers** are implemented by #631/#632; P10 #1550 implements virtual module resolution. P10 #1564 implements virtual providers/network mirrors. Additional source-getter qualification is P28/#668.
+- **Remote and virtual registries.** The sections below describe their module, provider and
+  mirror reads. P28 owns additional source-getter qualification (#668).
 - **Reindex cost.** A reindex reads every provider package to recompute its `h1:` hash.
 - **Unconfirmed points.** What 7.x answers in R31 section 14 is inferred, and on the
   live-capture list (#216) for P19.
 
 ## Owned follow-up
 
-P21 owns `login.v1`, PKCE and the shared browser approval flow (#262). P28 owns
+P28 owns
 module-details/latest-download/search/listing contract discovery and implementation;
 absence from Terraform CLI traffic alone does not remove these APIs from scope.
-P9/P10 supply remote/virtual registry behavior. P28/P41 must add native OpenTofu
-registry, mirror and backend proof; its source audit is not a native executable
-acceptance result. State-version outputs and cloud execution remain the separate
+P28/P41 own the remaining OpenTofu provider, mirror and backend qualification. The native
+module getter cases are recorded in `terraform_getters.feature`. State-version outputs and cloud execution remain the separate
 work items in decision [0041](0041-terraform-backend.md#owned-follow-up).
 
 The [capability roadmap](../../implementation/capability-roadmap.md) records the
@@ -605,7 +604,7 @@ These assignments describe planned work, not current runtime support.
   - the key resolver over keys containing `__` and `-rt-ns-`, capitals, and a key `v1`;
   - signed URLs that are expired, tampered with, outlived by an overwrite, or whose
     principal lost Read;
-  - each 409, and 501 for deferred virtual provider operations; remote module/provider paths have their P9 fault and integrity tests;
+  - each 409, and the 501 and signed-download 405 cases in `TestAccVirtualProviderDeferredControls`; remote module/provider paths have their P9 fault and integrity tests;
   - the `terraformType` mismatches.
 - **Acceptance**, as "Testing against a plain-HTTP host" says (#556):
   - `terraform init` of a module deployed by `PUT` and of one deployed by
@@ -635,7 +634,7 @@ These assignments describe planned work, not current runtime support.
 
 ## P9 remote provider implementation (#632)
 
-Status remains **Proposed**. The [provider operations guide](../../operations/terraform-remote-providers.md)
+The [provider operations guide](../../operations/terraform-remote-providers.md)
 records origin-registry and network-mirror behavior. Remote provider responses preserve
 upstream public-key identity and the exact checksum/signature/archive bytes; local signing
 keys are not consulted. A registry package is advertised only after its complete bundle

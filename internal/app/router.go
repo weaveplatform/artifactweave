@@ -15,6 +15,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"go.opentelemetry.io/otel/metric"
 
 	"github.com/weaveplatform/artifactweave/api"
 	accessmodule "github.com/weaveplatform/artifactweave/internal/access"
@@ -77,6 +78,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
 	notificationshttp "github.com/weaveplatform/artifactweave/internal/notifications/adapters/http"
+	operationshttp "github.com/weaveplatform/artifactweave/internal/operations/adapters/http"
 	"github.com/weaveplatform/artifactweave/internal/platform/apilimit"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/buildinfo"
@@ -98,6 +100,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
@@ -153,6 +156,9 @@ var _ RouterStore = (*appsql.Store)(nil)
 type RouterConfig struct {
 	// ManagementBodyLimit bounds management requests. Zero uses the middleware package's ManagementBodyLimit.
 	ManagementBodyLimit int64
+	Revocation          *revocation.Set
+	Metrics             *operationshttp.MetricsAPI
+	Meters              metric.MeterProvider
 	// EdgeRole is distribution.edge_role: the item routes and the registry
 	// refuse a client's write into every local or federated repository but
 	// artifactory-edge-uploads, and the repositories API applies the edge's
@@ -220,6 +226,8 @@ type RouterConfig struct {
 	// /api/system/storage/gc runs the same one. Nil builds one per request,
 	// for tests.
 	GC *gc.Collector
+	// GCOnPass records a manual pass when the adapter builds its collector.
+	GCOnPass func(gc.Report, time.Duration, error)
 	// BlobLocation describes the hot blob store in the storage summary.
 	BlobLocation usage.Location
 	// Auth verifies credentials. Nil serves every route without
@@ -700,6 +708,7 @@ func artifactsDeps(cfg RouterConfig) artifactshttp.Deps {
 		RemoteHTTP:                  cfg.RemoteHTTP,
 		RemoteStatus:                cfg.RemoteStatus,
 		GC:                          cfg.GC,
+		GCOnPass:                    cfg.GCOnPass,
 		Multipart:                   cfg.Multipart,
 		Mirrors:                     cfg.Mirrors,
 		BlobLocation:                cfg.BlobLocation,
@@ -766,7 +775,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	cfg = withConfiguration(withFederation(withAccess(cfg)))
 	if cfg.LDAP == nil && cfg.Store != nil {
-		cfg.LDAP = accessldap.Client{}
+		cfg.LDAP = accessldap.Client{Revocation: cfg.Revocation}
 	}
 	if cfg.Notifications == nil && cfg.Store != nil {
 		// New refuses only a nil store and performs no I/O.
@@ -868,6 +877,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		Logger:        routerLogger(cfg, "artifactweave.configuration"),
 	})
 	accessHTTP := accesshttp.New(accesshttp.Deps{
+		Revocation:    cfg.Revocation,
 		API:           cfg.Access,
 		Store:         cfg.Store,
 		Authenticator: cfg.Auth,
@@ -894,6 +904,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		middleware.RequestID,
 		middleware.RecoverPanic(routerLogger(cfg, "artifactweave.http"), redactLoggedPath),
 		middleware.AccessLog(routerLogger(cfg, "artifactweave.http"), redactLoggedPath),
+		middleware.Metrics(cfg.Meters, metricsService),
 		baseurl.Dynamic(configuredBaseURL(cfg)),
 		remote.OriginTrace,
 		smart.SmartTrace,
@@ -1062,6 +1073,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			artgen.NewStrictHandlerWithOptions(artifactoryServer{
 				SecurityAPI:          accessHTTP.Security,
 				SystemAPI:            sysAPI,
+				MetricsAPI:           metricsAPI(cfg),
 				ArtifactoryAPI:       &artAPI,
 				VCSAPI:               &vcsOps,
 				NPMAPI:               &npmOps,
@@ -1196,6 +1208,41 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	registerHandwrittenStubs(r, logger)
 
 	return r
+}
+
+// metricsAPI supplies an authorization-aware empty scrape for routers built without runtime telemetry.
+func metricsAPI(cfg RouterConfig) *operationshttp.MetricsAPI {
+	if cfg.Metrics != nil {
+		return cfg.Metrics
+	}
+	return operationshttp.NewMetrics(nil, cfg.Access.Authorizer, routerLogger(cfg, "artifactweave.operations"))
+}
+
+// metricsService bounds request labels to the first segment of the mounted services.
+func metricsService(r *http.Request) string {
+	name, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+	switch name {
+	case "artifactory",
+		"access",
+		"artifactweave",
+		"distribution",
+		"worker",
+		"event",
+		"pfed",
+		"grid",
+		"router",
+		"jfconnect",
+		"xray",
+		"lifecycle",
+		"apptrust",
+		"evidence",
+		"mc",
+		"v2",
+		".well-known",
+		"ui":
+		return name
+	}
+	return "other"
 }
 
 // keepContentType reports the requests that keep their vendor media type
@@ -1673,6 +1720,7 @@ type artifactoryStubs struct{ artgen.UnimplementedStrict }
 // embeds the same item kit, whose methods sit at depth 2 beside the stubs
 // and are named after no operation.
 type artifactoryServer struct {
+	*operationshttp.MetricsAPI
 	*accesshttp.SecurityAPI
 	*configurationhttp.SystemAPI
 	*artifactshttp.ArtifactoryAPI

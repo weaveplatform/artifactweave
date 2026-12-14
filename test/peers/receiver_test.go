@@ -120,7 +120,7 @@ func testFederatedReceiver(t *testing.T, driver peers.Driver) {
 	// of what a malicious sender might claim for mode in its own database.
 	id := r.Identity(t)
 	target := a.URL + "/artifactweave/peer/v1/streams/repo:fed/events"
-	payload := `{"origin":"` + id.InstanceID + `","from_seq":1,"events":[{"seq":1,"hlc":"0000010000000000.00000000","event_type":"item.delete","payload":{"path":"a.txt"}}]}`
+	payload := `{"origin":"` + id.InstanceID + `","stream_id":"00000000000000000000000000000001","from_seq":1,"events":[{"id":"00000000000000000000000000000002","seq":1,"hlc":"0000010000000000.00000000","type":"item.delete","payload":{"path":"a.txt"}}]}`
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, target, strings.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func testFederatedReceiver(t *testing.T, driver peers.Driver) {
 	if err := (corepeer.Signer{KeyID: id.InstanceID, Key: id.PrivateKey}).SignRequest(http.MethodPost, target, req.Header, []byte(payload)); err != nil {
 		t.Fatal(err)
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Transport: a.HTTPClient().Transport, Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func testFederatedReceiver(t *testing.T, driver peers.Driver) {
 	// while this scenario's isolated processes are still alive.
 	if checker := os.Getenv("ARTIFACTWEAVE_RECEIVER_PROVIDER_CHECK"); checker != "" {
 		cmd := exec.CommandContext(t.Context(), "python3", checker)
-		cmd.Env = append(os.Environ(), "AW_RECEIVER_URL="+a.URL, "AW_RECEIVER_KEY=fed", "AW_RECEIVER_PASSWORD="+a.AdminPassword)
+		cmd.Env = append(os.Environ(), "AW_RECEIVER_URL="+a.HTTPURL, "AW_RECEIVER_KEY=fed", "AW_RECEIVER_PASSWORD="+a.AdminPassword)
 		if output, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("native receiver provider qualification: %v\n%s", err, output)
 		} else {

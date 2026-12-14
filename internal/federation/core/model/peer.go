@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +18,18 @@ import (
 
 // ErrInvalidStream reports a stream name with an unknown form.
 var ErrInvalidStream = errors.New("invalid stream name")
+
+// ErrPeerDestination gives the corrective action without exposing the supplied URL.
+var ErrPeerDestination = errors.New("pair the instances using a verified HTTPS peer URL")
+
+// PeerDestination parses the address used to establish or exercise a peer grant.
+func PeerDestination(base string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimRight(base, "/"))
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return nil, ErrPeerDestination
+	}
+	return u, nil
+}
 
 // UseCase is a reason two instances are paired.
 type UseCase string
@@ -358,12 +371,13 @@ func (e SnapshotEntry) Stamp() Stamp { return Stamp{Time: e.Time, Origin: e.Orig
 // stay consistent while the stream moves on. Read is when a page was last
 // served; a snapshot unread for long is pruned, and its cursor answers 410.
 type StreamSnapshot struct {
-	ID       int64
-	Stream   string
-	Receiver string
-	Sequence int64
-	Taken    time.Time
-	Read     time.Time
+	StreamID, SequenceID, Receipt string
+	ID                            int64
+	Stream                        string
+	Receiver                      string
+	Sequence                      int64
+	Taken                         time.Time
+	Read                          time.Time
 }
 
 // StreamKind is the family of an outbox stream.

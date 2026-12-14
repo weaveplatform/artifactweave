@@ -3,6 +3,7 @@ package federation_test
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -24,6 +25,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/test/peertls"
 	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
@@ -37,6 +39,7 @@ type streamInstance struct {
 	t       *testing.T
 	runtime *app.Runtime
 	url     string
+	client  *http.Client
 	id      string
 	kind    *streamtest.Kind
 	engine  *streamsync.Engine
@@ -52,6 +55,15 @@ type streamInstance struct {
 // instances yet; the scenario moves there with #1946.
 func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecordsA model.Delivery) (a, b *streamInstance) {
 	t.Helper()
+	cert, certPEM, err := peertls.Certificate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := harness.AppOptions()
+	opts.PeerRootCAs, err = peertls.Roots(certPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
 	listeners := make([]net.Listener, 2)
 	origins := make([]string, 2)
 	for i := range listeners {
@@ -59,12 +71,12 @@ func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecords
 		if err != nil {
 			t.Fatal(err)
 		}
-		listeners[i], origins[i] = l, "http://"+l.Addr().String()
+		listeners[i], origins[i] = l, "https://"+l.Addr().String()
 	}
 	open := func(l net.Listener, dsn string) *streamInstance {
 		cfg := pushConfig(t, driver, dsn)
 		cfg.Remote.AllowedPrivateOrigins = origins
-		runtime, err := app.OpenRuntime(t.Context(), cfg, slog.New(slog.DiscardHandler), harness.AppOptions())
+		runtime, err := app.OpenRuntime(t.Context(), cfg, slog.New(slog.DiscardHandler), opts)
 		if err != nil {
 			t.Fatal("open runtime", err)
 		}
@@ -82,7 +94,8 @@ func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecords
 		}))
 		_ = server.Listener.Close()
 		server.Listener = l
-		server.Start()
+		server.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
+		server.StartTLS()
 		t.Cleanup(func() {
 			server.Close()
 			if err := runtime.Close(context.Background()); err != nil {
@@ -90,6 +103,7 @@ func newStreamWorld(t *testing.T, driver, dsnA, dsnB string, aRecordsB, bRecords
 			}
 		})
 		in.url = server.URL
+		in.client = server.Client()
 		id, err := runtime.Store.Instance().Get(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -263,9 +277,13 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		head, err := a.runtime.Store.Outbox().Head(t.Context(), a.id, testStream)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, from := range []int64{1, 8} {
 			_, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-				Origin: a.id, Stream: testStream, FromSeq: from, Entries: renumber(entries[:1], from),
+				Origin: a.id, Stream: testStream, StreamID: head.StreamID, FromSeq: from, Entries: renumber(entries[:1], from),
 			})
 			var conflict *streamsync.ConflictError
 			if !errors.As(err, &conflict) || conflict.Expected != 7 {
@@ -274,12 +292,7 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		}
 		// A sender that lost its cursor resumes from the expected
 		// sequence without loss or duplication.
-		c, err := a.runtime.Store.Outbox().Cursor(t.Context(), b.id, testStream)
-		if err != nil {
-			t.Fatal(err)
-		}
-		c.AckedSeq = 2
-		if err := a.runtime.Store.Outbox().PutCursor(t.Context(), c); err != nil {
+		if err := a.runtime.Store.Outbox().MoveCursor(t.Context(), b.id, testStream, 2, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 		a.put("k", "7")
@@ -447,7 +460,11 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		batch := streamsync.Batch{Origin: a.id, Stream: testStream, FromSeq: 2, Entries: renumber(entries, 2)}
+		head, err := a.runtime.Store.Outbox().Head(t.Context(), a.id, testStream)
+		if err != nil {
+			t.Fatal(err)
+		}
+		batch := streamsync.Batch{Origin: a.id, Stream: testStream, StreamID: head.StreamID, PreviousID: head.LastID, FromSeq: 2, Entries: renumber(entries, 2)}
 		remote := a.engine.Remote
 
 		// Without the stream's use case: 403 on push and pull, and the
@@ -456,7 +473,10 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		a.record(b, []model.UseCase{model.UseDistribution}, model.DeliveryPush)
 		calls := map[string]func() error{
 			"push": func() error { _, err := remote.Push(t.Context(), a.peer(b.id), batch); return err },
-			"pull": func() error { _, err := remote.Pull(t.Context(), a.peer(b.id), testStream, 0, 10); return err },
+			"pull": func() error {
+				_, err := remote.Pull(t.Context(), a.peer(b.id), testStream, outbox.StreamPosition{}, 10)
+				return err
+			},
 			"blob": func() error {
 				return remote.FetchBlob(t.Context(), a.peer(b.id), sum, func(r io.Reader) error { _, err := io.Copy(io.Discard, r); return err })
 			},
@@ -515,7 +535,7 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		// nothing across the gap, recovers from a snapshot (PEER-05) and
 		// goes on pulling from its sequence.
 		b.record(a, []model.UseCase{model.UseFederatedRepo}, model.DeliveryPull)
-		if _, err := b.engine.Remote.Pull(t.Context(), b.peer(a.id), testStream, 0, 10); !errors.Is(err, streamsync.ErrGone) {
+		if _, err := b.engine.Remote.Pull(t.Context(), b.peer(a.id), testStream, outbox.StreamPosition{}, 10); !errors.Is(err, streamsync.ErrGone) {
 			t.Fatalf("pull below the floor: %v, want 410", err)
 		}
 		b.sweep()

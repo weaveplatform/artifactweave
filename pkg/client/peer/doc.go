@@ -35,6 +35,8 @@
 //
 // # Status
 //
+// REC-04: Generated stream requests and responses carry protocol 1.3 checkpoints, notices and snapshot receipts.
+//
 // Implemented P13 (PEER-01). make generate rewrites client.gen.go whenever
 // the document changes, and make verify-generate fails while it is stale.
 package peer
