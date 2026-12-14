@@ -71,5 +71,5 @@
 // Implemented P0, with the proxy-chain and configured base URL fixes of issues
 // 249 and 313, and with the probes (issue 403), the service id and the
 // descriptor PATCH in later phases. P9d moved the tests out of the server
-// root.
+// root. RUN-03 (#2364) checks the shutdown responses and store reads.
 package configuration

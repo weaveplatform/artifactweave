@@ -442,6 +442,7 @@ func Default() Config {
 		Server: Server{
 			ReadHeaderTimeout: DefaultServerReadHeaderTimeout,
 			MaxHeaderBytes:    DefaultServerMaxHeaderBytes,
+			DrainTimeout:      DefaultServerDrainTimeout,
 		},
 	}
 }

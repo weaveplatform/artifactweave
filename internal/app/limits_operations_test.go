@@ -300,25 +300,43 @@ func TestAccAPILimitExemptProbes(t *testing.T) {
 			}
 		})
 	}
-	worlds["unavailable"] = newItemWorld(t, false, func(c *RouterConfig) {
-		var err error
-		withWorkers(c)
-		c.RequestLimits, err = apilimit.New(unavailableBudgetStore{}, apilimit.Default(), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-	})
+	for _, name := range []string{"unavailable", "draining"} {
+		worlds[name] = newItemWorld(t, false, func(c *RouterConfig) {
+			var err error
+			withWorkers(c)
+			c.Draining = func() bool { return name == "draining" }
+			c.RequestLimits, err = apilimit.New(unavailableBudgetStore{}, apilimit.Default(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 	for name, w := range worlds {
-		// Spend every allowance first, the shared authentication one too.
-		_ = w.do(http.MethodGet, "/artifactory/api/search/spent", "admin", "")
-		for _, probe := range probes {
-			for range 3 {
-				rec := w.do(http.MethodGet, probe, "", "")
-				if rec.Code != http.StatusOK || rec.Header().Get("RateLimit-Policy") != "" {
-					t.Errorf("%s: GET %s: %d %v %s", name, probe, rec.Code, rec.Header(), rec.Body)
+		t.Run(name, func(t *testing.T) {
+			// Spend every allowance first, the shared authentication one too.
+			_ = w.do(http.MethodGet, "/artifactory/api/search/spent", "admin", "")
+			for _, probe := range probes {
+				want := http.StatusOK
+				if name == "draining" {
+					switch probe {
+					case "/worker/api/v1/system/readiness":
+						want = http.StatusServiceUnavailable
+					case "/artifactory/api/system/ping", "/access/api/v1/system/ping",
+						"/artifactory/api/v1/system/readiness", "/access/api/v1/system/readiness", "/router/api/v1/system/readiness":
+						want = http.StatusInternalServerError
+					}
+				}
+				for range 3 {
+					rec := w.do(http.MethodGet, probe, "", "")
+					if rec.Code != want || rec.Header().Get("RateLimit-Policy") != "" {
+						t.Errorf("%s: GET %s: %d %v %s", name, probe, rec.Code, rec.Header(), rec.Body)
+					}
+					if want == http.StatusServiceUnavailable && !strings.Contains(rec.Body.String(), "workers are not ready") {
+						t.Errorf("GET %s: want Workers readiness, got %s", probe, rec.Body)
+					}
 				}
 			}
-		}
+		})
 	}
 	// Artifactory's three, Access's three and the Workers service's two
 	// besides the router's three hand-written ones.

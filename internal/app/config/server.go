@@ -12,17 +12,25 @@ const DefaultServerReadHeaderTimeout = 10 * time.Second
 // the limit serve used before.
 const DefaultServerMaxHeaderBytes ByteSize = 1 << 20
 
-// Server holds the HTTP connection and request-header limits.
+// DefaultServerDrainTimeout must equal the 10 s constant it replaces so
+// existing deployments retain their shutdown budget.
+const DefaultServerDrainTimeout = 10 * time.Second
+
+// Server holds HTTP connection, request-header and shutdown limits.
 type Server struct {
 	ReadHeaderTimeout time.Duration `yaml:"read_header_timeout"`
 	IdleTimeout       time.Duration `yaml:"idle_timeout"`
 	MaxHeaderBytes    ByteSize      `yaml:"max_header_bytes"`
+	DrainTimeout      time.Duration `yaml:"drain_timeout"`
+	ShutdownDelay     time.Duration `yaml:"shutdown_delay"`
 }
 
 var serverKeys = []string{
 	"server.read_header_timeout",
 	"server.idle_timeout",
 	"server.max_header_bytes",
+	"server.drain_timeout",
+	"server.shutdown_delay",
 }
 
 func setServer(s *Server, sub, key, value string) error {
@@ -33,6 +41,10 @@ func setServer(s *Server, sub, key, value string) error {
 		return setDuration(&s.IdleTimeout, key, value)
 	case "max_header_bytes":
 		return setByteSize(&s.MaxHeaderBytes, key, value)
+	case "drain_timeout":
+		return setDuration(&s.DrainTimeout, key, value)
+	case "shutdown_delay":
+		return setDuration(&s.ShutdownDelay, key, value)
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownKey, key)
 	}
@@ -55,6 +67,14 @@ func (s Server) validate() []error {
 	// connection may buffer.
 	if s.MaxHeaderBytes < 8<<10 || s.MaxHeaderBytes > 16<<20 {
 		errs = append(errs, fmt.Errorf("%w: server.max_header_bytes must be between 8KiB and 16MiB", ErrInvalidValue))
+	}
+	// A zero drain would cancel every active request immediately. A zero
+	// delay just closes the listener without waiting for load balancers.
+	if s.DrainTimeout < time.Second || s.DrainTimeout > time.Hour {
+		errs = append(errs, fmt.Errorf("%w: server.drain_timeout must be between 1s and 1h", ErrInvalidValue))
+	}
+	if s.ShutdownDelay < 0 || s.ShutdownDelay > 5*time.Minute {
+		errs = append(errs, fmt.Errorf("%w: server.shutdown_delay must be between 0s and 5m", ErrInvalidValue))
 	}
 	return errs
 }

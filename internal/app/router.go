@@ -154,6 +154,9 @@ var _ RouterStore = (*appsql.Store)(nil)
 // Artifactory 7.x's default. The caller owns every store and service here
 // and closes them only after the handler has drained.
 type RouterConfig struct {
+	// Draining reports a stop signal to the readiness and ping handlers.
+	// Nil means this router never drains.
+	Draining   func() bool
 	Revocation *revocation.Set
 	Metrics    *operationshttp.MetricsAPI
 	Meters     metric.MeterProvider
@@ -862,6 +865,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	cranOps := cranhttp.CranAPI{Kit: kit, ArchiveMoverEnabled: cfg.CranArchiveMoverEnabled}
 	rpmOps := rpmhttp.RPMAPI{Kit: kit}
 	sysAPI := configurationhttp.New(configurationhttp.Deps{
+		Draining:      cfg.Draining,
 		Store:         cfg.Store,
 		Blobs:         cfg.Blobs,
 		CompatVersion: cfg.CompatVersion,
@@ -1802,7 +1806,9 @@ func workersAPI(cfg RouterConfig) *workershttp.WorkersAPI {
 	if cfg.Workers == nil {
 		return &workershttp.WorkersAPI{}
 	}
-	return cfg.Workers.HTTP()
+	api := *cfg.Workers.HTTP()
+	api.Draining = cfg.Draining
+	return &api
 }
 
 // workerStubs keeps the generated 501 for the Workers operations the

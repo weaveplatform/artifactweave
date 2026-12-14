@@ -251,3 +251,5 @@ server:
     read_header_timeout: 25s
     idle_timeout: 2m0s
     max_header_bytes: 64KiB
+    drain_timeout: 35s
+    shutdown_delay: 15s

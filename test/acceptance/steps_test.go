@@ -256,6 +256,8 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerStorageQuota(sc)
 	sc.Step(`^the registry is running$`, w.start)
 	sc.Step(`^the registry is running with environment "([^"]*)"$`, w.startWith)
+	sc.Step(`^I signal the registry to stop$`, w.signalStop)
+	sc.Step(`^the registry exits cleanly$`, w.exitsCleanly)
 	sc.Step(`^I GET "([^"]*)"$`, w.get)
 	sc.Step(`^I GET "([^"]*)" as admin$`, w.getAsAdmin)
 	sc.Step(`^I GET "([^"]*)" as admin until the response status is (\d+)$`, w.getAsAdminUntil)
@@ -493,16 +495,39 @@ func (w *world) stop() {
 	if w.server == nil || w.server.Process == nil {
 		return
 	}
-	_ = w.server.Process.Signal(syscall.SIGTERM)
-	done := make(chan struct{})
-	go func() { _ = w.server.Wait(); close(done) }()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		_ = w.server.Process.Kill()
-		<-done
+	_ = w.signalStop()
+	_ = w.waitForExit(10 * time.Second)
+}
+
+func (w *world) signalStop() error {
+	if w.server == nil || w.server.Process == nil {
+		return errors.New("registry is not running")
 	}
+	return w.server.Process.Signal(syscall.SIGTERM)
+}
+
+// The scenario has already sent SIGTERM. Allow the configured 15 s delay
+// and both default 10 s drain budgets before reaping a stuck process.
+func (w *world) exitsCleanly() error {
+	if w.server == nil {
+		return errors.New("registry already stopped")
+	}
+	return w.waitForExit(40 * time.Second)
+}
+
+func (w *world) waitForExit(timeout time.Duration) error {
+	cmd := w.server
 	w.server = nil
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(timeout):
+		_ = cmd.Process.Kill()
+		<-done
+		return fmt.Errorf("registry did not exit within %v", timeout)
+	}
 }
 
 func (w *world) stopCleanly() error {

@@ -1,6 +1,7 @@
 // Package app wires configuration, the stores, the modules and the HTTP
 // router together. cmd/artifactweave stays a thin cobra shim that calls Run
-// and the other commands' functions; tests drive Run with a fake handler.
+// and the other commands' functions. The lifecycle tests exercise Run with
+// both the real router and controlled request handlers.
 //
 // # Role
 //
@@ -9,7 +10,8 @@
 // builds the access, artifacts and configuration modules over them in
 // buildModules, has the artifacts module open its remote sources, and
 // builds over all of it the single chi router that serves every JFrog path
-// prefix (NewRouter). It may import any package, and only
+// prefix (NewRouter). Run signals the probes before closing the listener
+// and gives active requests time to finish. It may import any package, and only
 // cmd/artifactweave and the server test harness
 // (test/server/support/harness) import it.
 //
@@ -26,8 +28,8 @@
 //
 // # Outputs
 //
-//   - Run: serves until its context is cancelled, then drains the HTTP
-//     server and closes what it opened.
+//   - Run: on cancellation, withdraws readiness, serves through any
+//     configured delay, drains the HTTP server and closes what it opened.
 //   - Migrate: the up, down and version actions over the schema migrations,
 //     and ErrUnknownMigration for any other action.
 //   - RotateKeys: re-seals every sealed value under the newest master key.
@@ -64,8 +66,8 @@
 //     store-only bindings, as the bootstrap does.
 //   - The store opens, and its migrations finish, before the listener
 //     accepts a request.
-//   - Requests run on a context that the shutdown signal does not cancel, so
-//     the drain lets them finish; they are cancelled only once it expires.
+//   - Request contexts survive the stop signal and any shutdown delay.
+//     Once the listener closes, only expiry of the drain cancels active requests.
 //   - NewRouter installs its middleware in one order: the error profiles,
 //     the request ID, panic recovery, the access log, the base URL, the
 //     Smart Remote trace, the Docker API version header and registry
@@ -154,7 +156,8 @@
 // distribution section to the federation module. SEC-10 (#2391) verifies
 // ingress refuses peer requests before reading their bodies when all permits are held.
 // RUN-01 (#2362) configures the HTTP server's header deadline, header size and
-// keep-alive idle timeout.
+// keep-alive idle timeout. RUN-03 (#2364) gives readiness and ping the
+// stop signal and configures the shutdown delay and drain budgets.
 //
 // SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
 //
