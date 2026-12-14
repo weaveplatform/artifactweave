@@ -3,6 +3,7 @@ package peer_test
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"net/http"
@@ -149,7 +150,7 @@ func newNode(t *testing.T, observers ...peeradapter.CleanupReceiver) *instanceNo
 			ErrorHandlerFunc: middleware.BindingError(http.StatusBadRequest),
 		},
 	)
-	n.srv = httptest.NewServer(r)
+	n.srv = httptest.NewTLSServer(r)
 	t.Cleanup(n.srv.Close)
 	n.signer = signer
 	return n
@@ -160,15 +161,17 @@ func newNode(t *testing.T, observers ...peeradapter.CleanupReceiver) *instanceNo
 func connect(t *testing.T, nodes ...*instanceNode) {
 	t.Helper()
 	var origins []string
+	roots := x509.NewCertPool()
 	for _, n := range nodes {
 		origins = append(origins, n.srv.URL)
+		roots.AddCert(n.srv.Certificate())
 	}
 	for _, n := range nodes {
 		if n.svc == nil {
 			continue
 		}
 		f, err := peeradapter.NewFactory(peeradapter.ClientOptions{
-			Signer: n.signer, AllowedPrivateOrigins: origins, Attempts: 1,
+			Signer: n.signer, RootCAs: roots, AllowedPrivateOrigins: origins, Attempts: 1,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -221,9 +224,9 @@ func TestUnitPairOverSignedTransport(t *testing.T) {
 
 func TestUnitPairRemoteErrors(t *testing.T) {
 	a, b := newNode(t), newNode(t)
-	closed := httptest.NewServer(http.NotFoundHandler())
+	closed := httptest.NewTLSServer(http.NotFoundHandler())
 	closed.Close()
-	forged := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	forged := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"instance_id":"jfrt@x","base_url":"x","public_key":"` +
 			base64.StdEncoding.EncodeToString(make([]byte, ed25519.PublicKeySize)) +

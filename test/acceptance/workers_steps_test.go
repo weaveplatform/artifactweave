@@ -1,12 +1,14 @@
 package acceptance
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,6 +46,10 @@ func (w *world) registerWorkers(sc *godog.ScenarioContext) {
 	sc.Step(`^I POST "([^"]*)" as admin (\d+) times, each answered (\d+), with body:$`, w.postRepeatedly)
 	sc.Step(`^I POST "([^"]*)" as admin (\d+) times at once, each answered (\d+), with body:$`, w.postConcurrently)
 	sc.Step(`^within (\d+) seconds POST "([^"]*)" as admin answers (\d+) with body:$`, w.eventuallyPost)
+	sc.Step(
+		`^within (\d+) seconds GET "([^"]*)" shows "([^"]*)" and worker "([^"]*)" records two successful executions$`,
+		w.waitForWorkerRecoveryHistory,
+	)
 	sc.Step(`^the response is a JSON array of (\d+) entries$`, w.arrayLen)
 	sc.Step(`^the server log does not contain "([^"]*)"$`, w.logLacks)
 	sc.Step(`^I keep the JSON path "([^"]*)" of the response as "([^"]*)"$`, w.keepJSONPath)
@@ -159,6 +165,12 @@ func (w *world) startOutbound() error {
 
 func (o *outboundServer) letGo() { o.once.Do(func() { close(o.release) }) }
 
+func (o *outboundServer) heldRequests() int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.held
+}
+
 // nonLoopbackIPv4 returns an IPv4 address of an interface that is up and
 // not loopback or link-local, which every CI runner and workstation with
 // a network has.
@@ -196,9 +208,7 @@ func (w *world) outboundHeld(seconds, want int) error {
 	}
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
 	for {
-		w.outbound.mu.Lock()
-		held := w.outbound.held
-		w.outbound.mu.Unlock()
+		held := w.outbound.heldRequests()
 		if held == want {
 			return nil
 		}
@@ -338,6 +348,106 @@ func (w *world) eventuallyPost(seconds int, path string, want int, body *godog.D
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+// waitForWorkerRecoveryHistory uses the second artifact's existing budget
+// for both observations. The property commits before the worker's script
+// returns, and the engine records history after the return.
+func (w *world) waitForWorkerRecoveryHistory(seconds int, propertyPath, stamp, worker string) error {
+	ctx, cancel := context.WithTimeout(w.t.Context(), time.Duration(seconds)*time.Second)
+	defer cancel()
+	if w.outbound == nil {
+		return errors.New("no outbound test server is running")
+	}
+	if err := pollWorkerRecovery(ctx, func() (bool, error) {
+		if err := w.getWorkerRecoveryEvidence(ctx, propertyPath); err != nil {
+			return false, err
+		}
+		held := w.outbound.heldRequests()
+		if held > 2 {
+			return false, fmt.Errorf("outbound server held %d requests, want the crash holder and second execution", held)
+		}
+		return held == 2 && w.status == http.StatusOK && w.bodyContains(stamp) == nil, nil
+	}); err != nil {
+		return fmt.Errorf("second stamp %q and held execution: %w; status %d; body: %s", stamp, err, w.status, w.body)
+	}
+	historyPath := "/worker/api/v1/execution_history?workerKey=" + url.QueryEscape(worker)
+	count, err := w.successfulWorkerHistory(ctx, historyPath)
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return fmt.Errorf("second artifact is stamped but its execution is held: history has %d entries, want 1: %s", count, w.body)
+	}
+	w.t.Logf("worker %s stamped the second artifact while its execution was held and history had one success", worker)
+	w.outbound.letGo()
+
+	if err := pollWorkerRecovery(ctx, func() (bool, error) {
+		count, err = w.successfulWorkerHistory(ctx, historyPath)
+		if err != nil {
+			return false, err
+		}
+		if count > 2 {
+			return false, fmt.Errorf("history has %d successful entries, want exactly 2", count)
+		}
+		return count == 2, nil
+	}); err != nil {
+		return fmt.Errorf("worker %s history has %d successful entries, want exactly 2: %w; body: %s", worker, count, err, w.body)
+	}
+	w.t.Logf("worker %s published both successful executions after the second run was released", worker)
+	return nil
+}
+
+func pollWorkerRecovery(ctx context.Context, check func() (bool, error)) error {
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		ready, err := check()
+		if err != nil {
+			return err
+		}
+		if ready {
+			break
+		}
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
+	}
+	return ctx.Err()
+}
+
+func (w *world) getWorkerRecoveryEvidence(ctx context.Context, path string) error {
+	return w.sendContext(ctx, http.MethodGet, w.expand(path), "", func(r *http.Request) {
+		r.SetBasicAuth("admin", w.adminPassword())
+	})
+}
+
+func (w *world) successfulWorkerHistory(ctx context.Context, path string) (int, error) {
+	if err := w.getWorkerRecoveryEvidence(ctx, path); err != nil {
+		return 0, err
+	}
+	if err := w.statusIs(http.StatusOK); err != nil {
+		return 0, err
+	}
+	var entries []struct {
+		Status  string `json:"executionStatus"`
+		TraceID string `json:"traceId"`
+	}
+	if err := json.Unmarshal(w.body, &entries); err != nil {
+		return 0, fmt.Errorf("decode worker execution history: %w; body: %s", err, w.body)
+	}
+	if entries == nil {
+		return 0, fmt.Errorf("worker execution history is not an array: %s", w.body)
+	}
+	seen := make(map[string]bool, len(entries))
+	for _, entry := range entries {
+		if entry.Status != "STATUS_SUCCESS" || entry.TraceID == "" || seen[entry.TraceID] {
+			return 0, fmt.Errorf("worker history contains a failed, incomplete or duplicate execution: %s", w.body)
+		}
+		seen[entry.TraceID] = true
+	}
+	return len(entries), nil
 }
 
 // arrayLen checks that the response is a JSON array of want entries, such

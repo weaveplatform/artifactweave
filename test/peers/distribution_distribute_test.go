@@ -67,8 +67,9 @@ func (t tamperingTransport) Append(ctx context.Context, stream string, e release
 // (RuntimeOptions.DistributionTransport); releases' own distribution is
 // the status sink.
 func TestAccDistributionDistributeInstance(t *testing.T) {
-	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
 		rt, err := app.OpenRuntime(ctx, cfg, log, app.RuntimeOptions{
+			PeerRootCAs: opts.PeerRootCAs,
 			DistributionTransport: func(t releasesapi.DistributionTransport) releasesapi.DistributionTransport {
 				return tamperingTransport{t}
 			},
@@ -154,7 +155,7 @@ func testDistributionDistribute(t *testing.T, driver peers.Driver) {
 	jf := func(in *peers.Instance, args ...string) (string, error) {
 		t.Helper()
 		cmd := clienttest.JF(t.Context(), dir, home, "", nil,
-			append(args, "--url="+in.URL+"/distribution/", "--user=admin", "--password="+in.AdminPassword))
+			append(args, "--url="+in.HTTPURL+"/distribution/", "--user=admin", "--password="+in.AdminPassword))
 		out, err := cmd.CombinedOutput()
 		text := strings.ReplaceAll(string(out), in.AdminPassword, "[redacted]")
 		if err != nil {

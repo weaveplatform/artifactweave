@@ -145,10 +145,10 @@ type RequestDetails struct {
 // DetailRules returns the access contributions: the policy writes, whose
 // string-spelled booleans and numbers become JSON types (rewritePolicyBody),
 // and the raw bodies of Access v2 permission creates (keepsPermissionBody)
-// and group updates (keepsGroupUpdateBody).
+// and group updates and LDAP connection order writes.
 func DetailRules() RequestDetails {
 	return RequestDetails{
 		Rewrite: []func(*http.Request) error{rewritePolicyBody},
-		RawBody: []func(*http.Request) bool{keepsPermissionBody, keepsGroupUpdateBody},
+		RawBody: []func(*http.Request) bool{keepsPermissionBody, keepsGroupUpdateBody, keepsLDAPReorderBody},
 	}
 }

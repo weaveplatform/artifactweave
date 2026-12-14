@@ -87,6 +87,30 @@ func TestAccReleaseBundleSigningOverStores(t *testing.T) {
 	}
 }
 
+func releaseSigningRuntime(t *testing.T, backend, password string, logger *slog.Logger) (*Runtime, http.Handler) {
+	t.Helper()
+	cfg := testConfig(t)
+	cfg.Bootstrap.AdminPassword = password
+	if backend == "postgres" {
+		cfg.Database.Driver = "postgres"
+		cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
+	}
+	rt, err := OpenRuntime(t.Context(), cfg, logger, RuntimeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := rt.Close(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
+	h := NewRouter(RouterConfig{
+		Store: rt.Store, Blobs: rt.Blobs, Auth: rt.Auth, Tokens: rt.Tokens, Logger: logger,
+		Access: rt.modules.access.API(), Releases: rt.modules.releases, OnClose: t.Cleanup,
+	})
+	return rt, h
+}
+
 // failAfter enqueues through the queue and then fails, so the signing
 // transaction has written both its record and its work item when it rolls
 // back.
@@ -115,27 +139,9 @@ func (f failAfter) Enqueue(ctx context.Context, kind, key string, payload []byte
 // sources. No answer, log line or work item carries the passphrase.
 func testReleaseBundleSigning(t *testing.T, backend string) {
 	const password = "rb-sign-password"
-	cfg := testConfig(t)
-	cfg.Bootstrap.AdminPassword = password
-	if backend == "postgres" {
-		cfg.Database.Driver = "postgres"
-		cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
-	}
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	rt, err := OpenRuntime(t.Context(), cfg, logger, RuntimeOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := rt.Close(context.Background()); err != nil {
-			t.Error(err)
-		}
-	})
-	h := NewRouter(RouterConfig{
-		Store: rt.Store, Blobs: rt.Blobs, Auth: rt.Auth, Tokens: rt.Tokens, Logger: logger,
-		Access: rt.modules.access.API(), Releases: rt.modules.releases, OnClose: t.Cleanup,
-	})
+	rt, h := releaseSigningRuntime(t, backend, password, logger)
 	ctx := t.Context()
 	admin := map[string]string{"Authorization": basic("admin", password)["Authorization"], "Content-Type": "application/json"}
 	var answers strings.Builder

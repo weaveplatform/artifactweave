@@ -2,8 +2,8 @@
 
 Status: Proposed
 
-Implementation status (2026-12-10): **implemented in P2 and P3 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). P2 delivered the store contracts, SQL metadata and blob stores, and P3 delivered the item and storage routes. P18 owns SQLite startup exclusivity ([#2392](https://github.com/weaveplatform/artifactweave/issues/2392)), P34 owns MySQL, and P35 owns multi-node qualification.
-Stays Proposed (2026-12-10 review): the documented SQLite startup guarantee requires the exclusive file ownership tracked in #2392.
+Implementation status (2026-12-10): **implemented in P2 and P3 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). P2 delivered the store contracts, SQL metadata and blob stores, and P3 delivered the item and storage routes. P18 enforces SQLite startup exclusivity ([#2392](https://github.com/weaveplatform/artifactweave/issues/2392)), P34 owns MySQL, and P35 owns multi-node qualification.
+The 2026-12-10 review retained Proposed status and tracked the SQLite startup guarantee in #2392.
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378))
 
@@ -280,10 +280,10 @@ it is documented; a PUT of the checksum file fixes a missing checksum here. Six 
 ## Constraints
 
 - Every query is written for two dialects; the contract suite is the guard.
-- **Not delivered (owner: P18).** [#2392](https://github.com/weaveplatform/artifactweave/issues/2392)
-  owns startup enforcement.
-  SQLite supports one server process. Two processes against one SQLite file is a
-  configuration error the binary refuses.
+- SQLite supports one server process per local database file. The server
+  acquires ownership before opening the database, holds it through shutdown
+  and refuses a second process that opens the same file through any path.
+  [#2392](https://github.com/weaveplatform/artifactweave/issues/2392)
 - S3 multipart requires parts of at least 5 MiB; the s3 backend buffers to that size.
 - The items table is the hot path; indexes on `(repo_key, path, name)`, `actual_sha1`,
   `actual_sha256` and the EAV property table are part of the migrations.

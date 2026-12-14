@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/x509"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -123,15 +124,16 @@ type PeerClientStore interface {
 
 // newPeerClients is the signing peer client of decision 0021 over st: it
 // signs with this instance's key, goes through the platform default proxy
-// as single push does, verifies TLS against the system roots, and reaches
+// as single push does, verifies TLS against roots (the system roots when nil), and reaches
 // private addresses only where allowedPrivate grants them, as the remote
 // and push clients' remote.allowed_private_origins does.
-func newPeerClients(st PeerClientStore, allowedPrivate []string, now func() time.Time) (*peeradapter.Factory, error) {
+func newPeerClients(st PeerClientStore, allowedPrivate []string, roots *x509.CertPool, now func() time.Time) (*peeradapter.Factory, error) {
 	f, err := peeradapter.NewFactory(peeradapter.ClientOptions{
 		Signer: instanceSigner(st, now),
 		Proxy: func(ctx context.Context) (*url.URL, *outbound.NTLMProxy, error) {
 			return pushhttp.PlatformProxy(ctx, st.Configs())
 		},
+		RootCAs:               roots,
 		AllowedPrivateOrigins: allowedPrivate,
 		Now:                   now,
 	})

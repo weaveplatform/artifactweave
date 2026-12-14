@@ -239,3 +239,7 @@ workers:
     history_max_age: 360h0m0s
     history_max_entries: 100
     history_max_entry_size: 130KiB
+server:
+    read_header_timeout: 10s
+    idle_timeout: 0s
+    max_header_bytes: 1MiB

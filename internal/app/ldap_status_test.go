@@ -8,14 +8,15 @@ package app
 // directory answers 400 with the connect failure.
 func ldapStatusRows() []statusCase {
 	const (
-		list   = "GET /access/api/v1/ldap/settings"
-		create = "POST /access/api/v1/ldap/settings"
-		update = "PUT /access/api/v1/ldap/settings"
-		get    = "GET /access/api/v1/ldap/settings/{key}"
-		del    = "DELETE /access/api/v1/ldap/settings/{key}"
-		test   = "POST /access/api/v1/ldap/settings/test"
-		base   = "/access/api/v1/ldap/settings"
-		corp   = `{"key":"corp","ldap_url":"ldap://ldap.example.com","user_dn_pattern":"uid={0}"}`
+		list    = "GET /access/api/v1/ldap/settings"
+		create  = "POST /access/api/v1/ldap/settings"
+		reorder = "POST /access/api/v1/ldap/settings/reorder"
+		update  = "PUT /access/api/v1/ldap/settings"
+		get     = "GET /access/api/v1/ldap/settings/{key}"
+		del     = "DELETE /access/api/v1/ldap/settings/{key}"
+		test    = "POST /access/api/v1/ldap/settings/test"
+		base    = "/access/api/v1/ldap/settings"
+		corp    = `{"key":"corp","ldap_url":"ldap://ldap.example.com","user_dn_pattern":"uid={0}"}`
 	)
 	return []statusCase{
 		{list, base, "admin", "", 200},
@@ -27,6 +28,13 @@ func ldapStatusRows() []statusCase {
 		{create, base, "admin", `{"key":"bad","ldap_url":"http://h","user_dn_pattern":"uid={0}"}`, 400},
 		{create, base, "user", corp, 403},
 		{create, base, "", corp, 401},
+
+		{reorder, base + "/reorder", "admin", `["corp"]`, 204},
+		{reorder, base + "/reorder", "admin", `["corp","corp"]`, 400},
+		{reorder, base + "/reorder", "admin", `[]`, 400},
+		{reorder, base + "/reorder", "admin", `["missing"]`, 404},
+		{reorder, base + "/reorder", "user", `["corp"]`, 403},
+		{reorder, base + "/reorder", "", `["corp"]`, 401},
 
 		{get, base + "/corp", "admin", "", 200},
 		{get, base + "/missing", "admin", "", 404},

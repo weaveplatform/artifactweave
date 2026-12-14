@@ -2,7 +2,6 @@ package acceptance
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -10,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -36,7 +34,7 @@ type restoreDrill struct {
 func (w *world) registerRestore(sc *godog.ScenarioContext) {
 	sc.Step(`^the drill registry is running on "(sqlite|postgres)"$`, w.startDrill)
 	sc.Step(`^I record the recovery inputs$`, w.recordDrill)
-	sc.Step(`^the registry stops$`, w.stopDrill)
+	sc.Step(`^the registry stops$`, w.stopCleanly)
 	sc.Step(`^I back up the database$`, w.backupDrillDB)
 	sc.Step(`^I back up the blob stores$`, func() error {
 		if w.server != nil {
@@ -151,18 +149,6 @@ func (w *world) recordDrill() error {
 		return err
 	}
 	return copyDrillFile(w.drill.sourceDir, w.drill.backup, drillConfig)
-}
-
-func (w *world) stopDrill() error {
-	if w.server == nil {
-		return errors.New("registry already stopped")
-	}
-	cmd := w.server
-	w.stop()
-	if cmd.ProcessState == nil || !cmd.ProcessState.Success() {
-		return fmt.Errorf("registry did not drain cleanly: %v", cmd.ProcessState)
-	}
-	return nil
 }
 
 func (w *world) backupDrillDB() error {
@@ -321,47 +307,14 @@ func (w *world) restoreWrongKey() error {
 	if err := w.launchIn(dir); err != nil {
 		return err
 	}
-	cmd := w.server
-	exit := make(chan error, 1)
-	go func() { exit <- cmd.Wait() }()
-	defer func() { w.server = nil }()
-	ctx, cancel := context.WithTimeout(w.t.Context(), 20*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.url+"/artifactory/api/v1/system/readiness", nil)
-	if err != nil {
-		_ = cmd.Process.Kill()
-		<-exit
-		return err
+	state, err := w.waitForRefusal()
+	stderr := w.stderr.String()[w.commandLog:]
+	if state == nil || state.ExitCode() <= 0 ||
+		!strings.Contains(stderr, "crypt: sealed under a different master key") ||
+		strings.Contains(stderr, "crypt: master key must be at least 32 bytes") {
+		return fmt.Errorf("unexpected wrong-key exit: %v, stderr %s", err, stderr)
 	}
-	tick := time.NewTicker(10 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		resp, err := http.DefaultClient.Do(req)
-		if err == nil {
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				_ = cmd.Process.Kill()
-				<-exit
-				return errors.New("wrong-key registry served readiness")
-			}
-		}
-		select {
-		case err := <-exit:
-			stderr := w.stderr.String()[w.commandLog:]
-			var status *exec.ExitError
-			if !errors.As(err, &status) || status.ExitCode() <= 0 ||
-				!strings.Contains(stderr, "crypt: sealed under a different master key") ||
-				strings.Contains(stderr, "crypt: master key must be at least 32 bytes") {
-				return fmt.Errorf("unexpected wrong-key exit: %v, stderr %s", err, stderr)
-			}
-			return nil
-		case <-ctx.Done():
-			_ = cmd.Process.Kill()
-			<-exit
-			return errors.New("wrong-key registry did not exit")
-		case <-tick.C:
-		}
-	}
+	return nil
 }
 
 func (w *world) drillUpstream(user, password string) {

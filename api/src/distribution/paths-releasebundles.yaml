@@ -249,7 +249,7 @@ paths:
       description: 'Creates a release bundle version: an immutable manifest of the artifacts selected by the spec''s
         AQL queries, each recorded with its repository path, sha256 checksum and any properties the query adds.
         When `sign_immediately` is true, or the X-GPG-PASSPHRASE header is sent, the version is also signed with
-        the default GPG key in the same call. With `dry_run` the queries are evaluated and the would-be version
+        the selected GPG signing key or the default key in the same call. With `dry_run` the queries are evaluated and the would-be version
         is returned without storing anything. A name and version pair is unique; creating an existing pair answers
         409. The artifacts stay in their repositories.'
       operationId: createReleaseBundleV1Version
@@ -274,13 +274,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReleaseBundleV1Version'
+                $ref: '#/components/schemas/ReleaseBundleV1WriteVersion'
           description: 'Dry run only: the version that would be created; nothing is stored.'
         '201':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReleaseBundleV1Version'
+                $ref: '#/components/schemas/ReleaseBundleV1WriteVersion'
           description: The version was created (and signed when sign_immediately was true).
           headers:
             X-Checksum-Sha256:
@@ -721,7 +721,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReleaseBundleV1Version'
+                $ref: '#/components/schemas/ReleaseBundleV1WriteVersion'
           description: The updated version.
           headers:
             X-Checksum-Sha256:
