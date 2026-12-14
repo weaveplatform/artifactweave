@@ -2335,6 +2335,14 @@ owns cross-peer convergence, while P20 retains the wider service inventory.
 P23/P24/P25 data models are prerequisites for evidence/release/governance recovery proof;
 the transfer and backup foundations may land before those producers.
 
+**P18 recovery groundwork** is three delivered items and nothing else: the recovery-point
+rules ([recovery-point-rules.md](../research/recovery-point-rules.md)), the automated restore
+drill (`test/acceptance/features/restore_drill.feature`) and the operator guide
+([backup-restore.md](../operations/backup-restore.md)). P18 delivers no backup command and no
+completeness scanner; both stay in this phase, with the open items the rules list. P18 also
+gives federation streams an identity, so a restored member and its peers refuse to sync a
+stream until a full sync resets it (decision 0021).
+
 **Tasks**
 1. Implement Artifactory repository/system import/export and Access backup import/export,
    Artifactory bootstrap-file compatibility and Access bootstrap migration, full system

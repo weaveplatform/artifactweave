@@ -76,7 +76,7 @@ artifactweave has three configuration layers (decision
 | `huggingface.xet_enabled` | | `ARTIFACTWEAVE_HUGGINGFACE_XET_ENABLED` | `false` | Enables native Hugging Face Xet CAS uploads, reconstruction and chunk downloads. Existing Hub and Git LFS operations remain available. Remote Xet derivation requires a persistent verified P9 artifact; no-store sources use ordinary Hub HTTP downloads ([client guide](../testing/huggingface.md)) |
 | `remote.allowed_private_origins` | | `ARTIFACTWEAVE_REMOTE_ALLOWED_PRIVATE_ORIGINS` | empty | Exact `http(s)://host[:port]` origins, comma-separated in the environment or a YAML list, that this node's shared outbound transport may contact on private addresses for remote sources and single replication. Each origin is an operator-granted network permit; repository source URL patterns and per-format checks still apply, and replication stays on its configured target origin. Used by CocoaPods HTTP archive redirects to a distinct private host ([client guide](../testing/cocoapods.md)) |
 | `log.level`, `log.format` | `--log-level`, `--log-format` | `ARTIFACTWEAVE_LOG_LEVEL`, `ARTIFACTWEAVE_LOG_FORMAT` | `info`, `json` | slog settings |
-| `gc.grace_period` | | `ARTIFACTWEAVE_GC_GRACE_PERIOD` | `1h` | How long content stays unreferenced before garbage collection deletes it. It must outlast the slowest upload, because content is written before the reference that keeps it. When passes run is the descriptor's `gcConfig.cronExp`, every four hours by default; `POST /api/system/storage/gc` runs a pass at any time (decision [0010](../research/decisions/0010-retention-trash-and-gc.md)) |
+| `gc.grace_period` | | `ARTIFACTWEAVE_GC_GRACE_PERIOD` | `1h` | For indexed hot blobs with no references, age is measured from creation. For unindexed hot bytes, age is measured from the collector's first observation. It must outlast the slowest upload, because content is written before the reference that keeps it. The descriptor's `gcConfig.cronExp` schedules passes every four hours by default. `POST /api/system/storage/gc` runs a pass at any time (decision [0010](../research/decisions/0010-retention-trash-and-gc.md)). See [the backup procedure and garbage-collection window](backup-restore.md#the-garbage-collection-window). |
 | `work.workers` | | `ARTIFACTWEAVE_WORK_WORKERS` | `4` | How many items of the persistent work queue run at once on this node (decision [0033](../research/decisions/0033-persistent-work-queue.md)). The queue runs derived work, such as package metadata, after the change that needs it |
 | `work.lease` | | `ARTIFACTWEAVE_WORK_LEASE` | `2m` | How long a run holds its work item before another node may take it over; a running item's lease is renewed every half lease. At least `1s` |
 | `work.max_attempts` | | `ARTIFACTWEAVE_WORK_MAX_ATTEMPTS` | `10` | How many runs a work item gets before it is parked. Retries wait from one second, doubling, up to ten minutes; a parked item runs again when its work is next asked for |
@@ -481,7 +481,7 @@ across restarts:
 The server opens values sealed under either key while both are configured. Configure any
 running instance with the new active key before the rotation, so concurrent writes do not
 continue using the old one. Keep retired key versions with backups that still need them
-([backup and restore](backup-restore.md)).
+([backup and restore](backup-restore.md#master-key-versions)).
 
 
 For generic remote HTTP retrieval, cache aliases, Read-only access and upstream error
