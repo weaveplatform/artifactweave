@@ -88,8 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          latest=$(go env GOVERSION | sed -E 's/^go([0-9]+\.[0-9]+).*/\1/')
-          go mod edit -go="$latest"
+          GOTOOLCHAIN=local go run ./tools/depsync/goversion
           go get -u ./... tool
           # Some modules' newest version is not "latest": gVisor, for one,
           # publishes its Go module on the go branch, and its default branch
