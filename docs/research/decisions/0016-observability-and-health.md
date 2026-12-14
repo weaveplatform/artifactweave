@@ -166,6 +166,10 @@ already scrapes. Reusing the hostweave seam keeps the platform consistent.
 
 - Metrics never contain repository paths or principals as labels; cardinality is bounded
   to repository keys and package types.
+- The Prometheus exporter reserves `otel_metric_overflow="true"` for points carrying
+  the SDK's standalone Boolean `otel.metric.overflow=true` marker. The aggregate
+  shares its instrument's family and type. Ordinary points retain their common label
+  schema, and the exporter rejects the reserved label as an instrument attribute.
 
 ## Verification
 
