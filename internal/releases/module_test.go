@@ -42,7 +42,7 @@ func (failingBundles) RetentionConfig(context.Context) (model.BundleRetentionCon
 // failure reaches the scheduler.
 func TestUnitScheduleHandlersRunRetention(t *testing.T) {
 	db := inmem.New()
-	m, err := New(Deps{Store: db})
+	m, err := New(t.Context(), Deps{Store: db})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestUnitScheduleHandlersRunRetention(t *testing.T) {
 	if _, rb := m.HTTP(); rb.Retention == nil {
 		t.Fatal("retention not served")
 	}
-	m, err = New(Deps{Store: failingConfig{db}})
+	m, err = New(t.Context(), Deps{Store: failingConfig{db}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,10 +70,10 @@ func TestUnitScheduleHandlersRunRetention(t *testing.T) {
 type nothingStore struct{ Store }
 
 func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
-	if _, err := New(Deps{}); !errors.Is(err, errNoStore) {
+	if _, err := New(t.Context(), Deps{}); !errors.Is(err, errNoStore) {
 		t.Fatalf("New without a store = %v", err)
 	}
-	m, err := New(Deps{Store: nothingStore{}, InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd"})
+	m, err := New(t.Context(), Deps{Store: nothingStore{}, InstanceID: "jfrt@01234567-89ab-4cde-8f01-23456789abcd"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	}
 
 	tokens := &accessapitest.Tokens{}
-	m, err = New(Deps{Store: nothingStore{}, Access: accessapi.API{Tokens: tokens}})
+	m, err = New(t.Context(), Deps{Store: nothingStore{}, Access: accessapi.API{Tokens: tokens}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if distributionAPI.Bundles != nil {
 		t.Fatal("versions served without bundle query resolution")
 	}
-	m, err = New(Deps{Store: nothingStore{}, BundleQueries: noQueries{}})
+	m, err = New(t.Context(), Deps{Store: nothingStore{}, BundleQueries: noQueries{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestUnitNewRefusesNilStoreAndDoesNoIO(t *testing.T) {
 	if releaseBundles.View != nil {
 		t.Fatal("the view served without bundle content writes")
 	}
-	m, err = New(Deps{Store: queueStore{}, BundleItems: noItems{}})
+	m, err = New(t.Context(), Deps{Store: queueStore{}, BundleItems: noItems{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func (noPush) Push(context.Context, string, []fedapi.PublicKey) error { return n
 // service and the verifier are access's, and the key service propagates
 // over federation's edges and push.
 func TestUnitModuleSigningKeys(t *testing.T) {
-	m, err := New(Deps{Store: nothingStore{}})
+	m, err := New(t.Context(), Deps{Store: nothingStore{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestUnitModuleSigningKeys(t *testing.T) {
 	}
 	access := accesstest.New(t).API()
 	edges, push := noEdges{}, noPush{}
-	m, err = New(Deps{
+	m, err = New(t.Context(), Deps{
 		Store: nothingStore{}, BundleKeys: access.BundleSigningKeys, TrustedKeys: access.TrustedKeys,
 		DistributionPeers: edges, TrustedKeyPush: push,
 	})
@@ -184,7 +184,7 @@ func (workStore) WorkQueue() work.WorkQueue { return nil }
 // the repositories and the queue; RegisterWork needs a queue and
 // BundleItems, and registers the store kind once.
 func TestUnitModuleSigning(t *testing.T) {
-	m, err := New(Deps{Store: nothingStore{}, BundleQueries: noQueries{}})
+	m, err := New(t.Context(), Deps{Store: nothingStore{}, BundleQueries: noQueries{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestUnitModuleSigning(t *testing.T) {
 		t.Fatalf("RegisterWork without BundleItems = %v", err)
 	}
 	access := accesstest.New(t).API()
-	m, err = New(Deps{
+	m, err = New(t.Context(), Deps{
 		Store: queueStore{}, BundleQueries: noQueries{}, BundleKeys: access.BundleSigningKeys,
 		Repositories: noRepositories{}, BundleItems: noItems{}, Work: queue,
 	})
@@ -229,7 +229,7 @@ type noRepositories struct{ artifactsapi.Repositories }
 // bound and only the store kind is registered.
 func TestUnitModuleReceives(t *testing.T) {
 	db := inmem.New()
-	m, err := New(Deps{Store: db, BundleItems: noItems{}})
+	m, err := New(t.Context(), Deps{Store: db, BundleItems: noItems{}})
 	if err != nil {
 		t.Fatal(err)
 	}

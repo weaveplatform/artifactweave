@@ -57,7 +57,7 @@ func releasesWith(t *testing.T, db *inmem.Store, tokens *token.Service, blobs bl
 	if err := releaseBundleDirs(cfg); err != nil {
 		t.Fatal(err)
 	}
-	mods, err := buildModules(cfg, moduleDeps{
+	mods, err := buildModules(t.Context(), cfg, moduleDeps{
 		store: db, instanceID: id, tokens: tokens, blobs: blobs, work: queue, transport: &boundTransport{},
 	})
 	if err != nil {

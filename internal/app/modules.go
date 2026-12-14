@@ -159,7 +159,7 @@ type moduleDeps struct {
 // settings, in that order, each over the APIs of the ones before it. The constructors do no I/O, so building them once the work
 // queue is open moves none of OpenRuntime's I/O; a constructor's refusal is
 // returned wrapped with its module's name.
-func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
+func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules, error) {
 	if d.logging == nil {
 		d.logging = logging.New(d.log)
 	}
@@ -258,7 +258,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		// the module's nil test and fail every status entry.
 		relDeps.Transport = d.transport
 	}
-	rel, err := releases.New(relDeps)
+	rel, err := releases.New(ctx, relDeps)
 	if err != nil {
 		return modules{}, fmt.Errorf("releases: %w", err)
 	}

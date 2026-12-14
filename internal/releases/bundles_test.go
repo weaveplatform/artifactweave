@@ -143,7 +143,7 @@ func TestUnitBundlesOf(t *testing.T) {
 	if _, _, err := BundlesOf(failingReads{db, false}).Releases(t.Context(), "", 1); !errors.Is(err, errConfig) {
 		t.Fatalf("a failing keep mark: %v", err)
 	}
-	m, err := New(Deps{Store: db})
+	m, err := New(t.Context(), Deps{Store: db})
 	if err != nil {
 		t.Fatal(err)
 	}

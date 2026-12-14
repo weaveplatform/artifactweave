@@ -18,7 +18,7 @@ type releaseMetrics struct {
 	maxArtifacts                                                             atomic.Int64
 }
 
-func newReleaseMetrics(provider metric.MeterProvider) (*releaseMetrics, error) {
+func newReleaseMetrics(ctx context.Context, provider metric.MeterProvider) (*releaseMetrics, error) {
 	meter := provider.Meter(releaseMeterScope)
 	m := new(releaseMetrics)
 	for _, spec := range []struct {
@@ -38,7 +38,7 @@ func newReleaseMetrics(provider metric.MeterProvider) (*releaseMetrics, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", spec.name, err)
 		}
-		counter.Add(context.Background(), 0)
+		counter.Add(ctx, 0)
 		*spec.dest = counter
 	}
 	var err error

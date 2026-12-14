@@ -22,7 +22,7 @@ import (
 // building the modules after the work queue moves none of OpenRuntime's I/O.
 // Without a store, the first constructor's refusal names its module.
 func TestUnitBuildModulesDoesNoIO(t *testing.T) {
-	mods, err := buildModules(config.Default(), moduleDeps{store: struct{ moduleStore }{}})
+	mods, err := buildModules(t.Context(), config.Default(), moduleDeps{store: struct{ moduleStore }{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestUnitBuildModulesDoesNoIO(t *testing.T) {
 	if err := (modules{}).closeSandbox(t.Context()); err != nil {
 		t.Fatalf("close without a pool: %v", err)
 	}
-	if _, err := buildModules(config.Default(), moduleDeps{}); err == nil ||
+	if _, err := buildModules(t.Context(), config.Default(), moduleDeps{}); err == nil ||
 		!strings.HasPrefix(err.Error(), "access: ") {
 		t.Fatalf("buildModules without a store = %v, want the access module's refusal", err)
 	}

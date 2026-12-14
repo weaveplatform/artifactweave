@@ -55,7 +55,7 @@ func metricsModule(t *testing.T, st Store) *Module {
 			t.Error(err)
 		}
 	})
-	m, err := New(Deps{Store: st, BundleQueries: metricsQueries{}, Telemetry: tel, Meters: tel.Meters()})
+	m, err := New(t.Context(), Deps{Store: st, BundleQueries: metricsQueries{}, Telemetry: tel, Meters: tel.Meters()})
 	if err != nil {
 		t.Fatal(err)
 	}

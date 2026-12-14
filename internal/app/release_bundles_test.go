@@ -348,7 +348,7 @@ func TestUnitReleaseBundleResolvesAsCaller(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	mods, err := buildModules(config.Default(), moduleDeps{store: db})
+	mods, err := buildModules(t.Context(), config.Default(), moduleDeps{store: db})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -332,7 +332,7 @@ func openRuntime(
 		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
 	transport := &boundTransport{}
-	mods, err := buildModules(cfg, moduleDeps{
+	mods, err := buildModules(ctx, cfg, moduleDeps{
 		revocation: set,
 		meters:     telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,

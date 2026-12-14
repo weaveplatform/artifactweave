@@ -124,7 +124,7 @@ func (m *Module) Authoriser() distribution.Authoriser {
 }
 
 // New constructs the module without reading or writing its dependencies.
-func New(d Deps) (*Module, error) {
+func New(ctx context.Context, d Deps) (*Module, error) {
 	if d.Meters == nil {
 		d.Meters = noop.NewMeterProvider()
 	}
@@ -136,7 +136,7 @@ func New(d Deps) (*Module, error) {
 	}
 	m := &Module{deps: d}
 	if d.Telemetry != nil && d.Telemetry.Enabled() {
-		metrics, err := newReleaseMetrics(d.Meters)
+		metrics, err := newReleaseMetrics(ctx, d.Meters)
 		if err != nil {
 			return nil, fmt.Errorf("register release metrics: %w", err)
 		}
