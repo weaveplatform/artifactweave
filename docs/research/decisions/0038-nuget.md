@@ -1,6 +1,10 @@
 # 0038: NuGet repositories
 
-Status: Proposed
+Status: Accepted (2026-12-14)
+
+Implementation status (2026-12-14): **virtual behaviour delivered in P10** ([P10 sign-off](../../testing/phase10-signoff.md)).
+Local v2/v3 feeds and symbols are implemented in P8 (Done 2026-10-21), and remote feeds, symbols and cache maintenance in P9 (Done 2026-10-22) ([build status](../../implementation/plan.md#build-status), [P9 sign-off](../../testing/phase9-signoff.md)).
+P10 reports “Implementation delivered; qualification in progress”. P19 owns the search limit (#1416), P28 owns the remaining queries, settings, layouts and symbol identities, P36 owns layout migration, and P28/P41 own the remaining native clients.
 
 Checked against: **Artifactory 7.161.32** (SaaS 7.174.0) on 2026-10-19 ([research 29 section 18](../29-nuget.md#18-artifactory-7x-check), [#528](https://github.com/weaveplatform/artifactweave/issues/528)).
 
@@ -128,8 +132,8 @@ the request's base URL (decision [0002](0002-spec-first-flat-crud-handwritten-it
   7.x's URL (R29 3). The flat container, autocomplete and publish URLs are not shown by any
   source and are chosen here **[I]**. The publish URL is the v2 root, where JFrog documents
   pushes and deletes (R29 2).
-- **Left out:** `Catalog/3.0.0` (nuget.org's own), `RepositorySignatures` (7.x serves it only
-  for remote repositories, and nothing here signs), `VulnerabilityInfo` (no data to serve),
+- **Absent from the local service index:** `Catalog/3.0.0` (nuget.org's own),
+  `RepositorySignatures` (remote repositories can proxy upstream signatures), `VulnerabilityInfo` (no data to serve),
   the URI templates (`ReportAbuseUriTemplate`, `PackageDetailsUriTemplate`,
   `ReadmeUriTemplate`, `OwnerDetailsUriTemplate`, which point at web pages artifactweave does
   not have), `PackageStaging/1.0.0` and every `/Versioned` entry. The client needs none of
@@ -221,8 +225,10 @@ the request's base URL (decision [0002](0002-spec-first-flat-crud-handwritten-it
   ordered, of packages with a visible version whose id starts with `q`, ignoring case
   **[I]**, which is how the client uses it (R29 6). With `id` it answers the visible versions
   of that id, ascending, in the same shape **[I]**. `skip` and `take` as for search.
-- **No rate limit.** 7.x rate-limits its NuGet search from 7.125.4 without documenting the
-  thresholds (R29 6); artifactweave applies none.
+- **No NuGet-specific rate limit.** 7.x rate-limits its NuGet search from 7.125.4 without documenting the
+  thresholds (R29 6). The shared request budgets apply. P19 owns capture and implementation in
+  [#1416](https://github.com/weaveplatform/artifactweave/issues/1416), with the vendor comparison on
+  [#216](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6285023419).
 
 ### Push
 
@@ -319,7 +325,7 @@ the request's base URL (decision [0002](0002-spec-first-flat-crud-handwritten-it
   password, an API key, or an access or reference token, with the same lock, suspension and
   expiry rules (decision [0005](0005-authentication-and-tokens.md)).
   - A value with no `:`, or with an empty user or secret, answers 401 with the Basic
-    challenge, as wrong credentials do (RTDEV-37982). JFrog does not support a key alone
+    challenge. A NuGet client's refused password has the separate 403 described below. JFrog does not support a key alone
     (RTFACT-20340, R29 9). The client then retries with its stored credentials, if any.
   - The key is never logged. The access log records the user it named.
 - **A NuGet client's refused password** answers 403 "Bad Credentials" with the Basic
@@ -448,11 +454,11 @@ and the setting is on NuGet local repositories in the UI and the Terraform provi
 
 ### Reindex
 
-`POST /api/nuget/{repoKey}/reindex` is the queued, Manage-gated operation of #516. For NuGet
-it rebuilds the index and the per-version documents from every `.nupkg` and `.snupkg` the
+`POST /api/nuget/{repoKey}/reindex` requires Manage. For local and federated repositories the queued operation
+rebuilds the index and the per-version documents from every `.nupkg` and `.snupkg` the
 repository holds, and sets each version's `nuget.*` properties from its nuspec again, as 7.x
 "re-annotate[s] the NuGet properties for each NuGet package according to its internal nuspec
-file" (R29 12). Legacy `.symbols.nupkg` files stay unindexed (RTDEV-54891).
+file" (R29 12). For remotes it rebuilds from the source's cached packages. A virtual returns 200 without queuing work on it or its members. Legacy `.symbols.nupkg` files stay unindexed (RTDEV-54891).
 
 ### Permissions
 
@@ -476,10 +482,8 @@ file" (R29 12). Legacy `.symbols.nupkg` files stay unindexed (RTDEV-54891).
   router kit's default for `/api/nuget/` is therefore right as it is, and research 10's row is
   corrected (R29 16). Every 401 carries the Basic challenge.
 - **Other repositories.** Remote v3 discovery/retrieval is implemented by #628 as described
-  below. Remote v2/symbol retrieval is implemented by #629. Virtual v3 reads are
-  implemented by #1548 as described below; #1569 adds virtual symbol reads and
-  publication through the deployment target. Other deferred operations retain
-  their original class-gate answer.
+  below. Remote v2/symbol retrieval is implemented by #629. Virtual v2 and v3 reads aggregate members, including symbols. Package and symbol PUT use the deployment target.
+  Virtual v2 DELETE and POST relist return 404. Other unsupported virtual v2 methods return 501.
 - **A repository keyed `v3`** is reached through its v3 tree only: `/api/nuget/v3/...` always
   routes to the v3 tree.
 - **Not served,** answering 404: the v2 queries under the v3 prefix
@@ -584,10 +588,9 @@ The decision follows 7.161.32 and SaaS 7.174.0 ([research 29 section 18](../29-n
   registration links (RTFACT-30380), the bearer token refused on NuGet routes (RTFACT-29362),
   `maxUniqueSnapshots` deleting nothing at the root (RTFACT-31210), the delay before a pushed
   version appears (R29 12), and the registration's missing `published` (RTFACT-27465).
-- **7.x features left out:** the search rate limit, `repository-signatures`
-  (remote only), the global "Normalize package version" setting (every repository is
-  normalised), the migration tool (nothing to migrate), and the newer handler's system
-  property.
+- Remote v3 feeds proxy upstream `repository-signatures` resources. The search rate limit,
+  global normalization switch and newer handler's system property remain absent. P28 owns the
+  settings and P36 owns migration from non-normalized repositories.
 
 ## P9 shared retrieval contract
 
@@ -751,9 +754,7 @@ fresh client caches, byte comparisons and native signature verification.
 ### P10 virtual V2 reads (#1562)
 
 GET/HEAD V2 discovery, EDMX, Packages, FindPackagesById, Search, counts,
-individual entries and Download now aggregate readable real members. Writes
-retain their original `501` class gate, before parsing/body admission and after
-forced authentication. V3 and direct local/remote responses retain controls.
+individual entries and Download now aggregate readable real members. Package PUT uses the deployment target. DELETE and POST relist return 404. Other unsupported v2 methods return 501 after forced authentication and before body admission. V3 and direct local/remote responses retain controls.
 
 The pure k-way merger reads sorted per-ID member cursors. Normal output retains
 only the requested page plus one lookahead, then writes 100 entries and a next

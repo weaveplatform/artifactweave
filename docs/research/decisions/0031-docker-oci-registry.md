@@ -1,6 +1,10 @@
 # 0031: Docker and OCI registry protocol and storage layout
 
-Status: Proposed
+Status: Accepted (2026-12-14)
+
+Implementation status (2026-12-14): **implemented in P6 (Done 2026-10-16)** ([Build status](../../implementation/plan.md#build-status)).
+Remote reads were implemented in P9 (Done 2026-10-22, [P9 sign-off](../../testing/phase9-signoff.md)). For virtual behaviour delivered in P10, the Build status reads “Implementation delivered; qualification in progress” ([P10 sign-off](../../testing/phase10-signoff.md)).
+P19 owns the outstanding Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216), P26 owns Xray scanning, P28 owns the remaining Docker settings, and P41 owns broader native-client qualification.
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 23 section 12](../23-docker-oci-registry.md#12-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
@@ -275,7 +279,7 @@ profile; registry errors and format policy refusals keep their codes and envelop
   `_uploads/`; otherwise it falls back to 202 with a new session. A `POST` with `mount` and
   no `from` opens a session (202): nothing is mounted automatically, so a client learns
   nothing about blobs in repositories it cannot name.
-- **Deleting a blob** answers 405 `UNSUPPORTED`. A blob's life follows the manifests that
+- **Deleting a blob** in a local or federated repository answers 405 `UNSUPPORTED`. A virtual returns 400 with an empty body (DKR-02). A blob's life follows the manifests that
   reference it: deleting a tag or manifest removes its folder, and the content is reclaimed
   by garbage collection when no item references it.
 
@@ -479,6 +483,8 @@ profile; registry errors and format policy refusals keep their codes and envelop
   comes from the properties.
 
 ### Deletes
+
+The following operations apply to local and federated repositories. A virtual refuses manifest and blob deletion and `DeleteDockerTag` as described under DKR-02.
 
 - `DELETE .../manifests/<tag>` removes the tag folder and answers 202.
 - `DELETE .../manifests/<digest>` removes every tag folder and the digest folder holding
@@ -686,7 +692,7 @@ raw tags/referrer listings remain independent of that index. Local behavior is u
 P28 owns port-per-repository routing (DV-009), complete list-manifest overwrite
 cleanup (DV-084) and discovery/implementation of any additional target digest
 algorithms, each with its global setting (#1904). P12 supplied native anonymous-access proof (#303);
-P9 supplies remote behavior; P10 DKR-01 supplies virtual pulls below. P41 broadens supported native clients.
+P9 supplies remote reads. The virtual repository sections below cover pulls, pushes, listings, referrers and foreign layers. P41 broadens supported native clients.
 
 Docker documents [Registry V1 removal and schema-1 removal](https://docs.docker.com/engine/deprecated/)
 with V2 and schema-2/OCI replacements. These specific old wire contracts may stay
@@ -696,7 +702,6 @@ clients still use them. This does not exclude classic Helm or other OCI artifact
 
 The [capability roadmap](../../implementation/capability-roadmap.md) records the
 phase boundaries under decision [0042](0042-capability-scope-and-supersession.md).
-These assignments describe planned work, not current runtime support.
 
 ## Verification
 
@@ -725,8 +730,8 @@ These assignments describe planned work, not current runtime support.
   `jf docker build` with `JFROG_RUN_NATIVE` set, whose build-info takes the base image's
   layers and the pushed platform layers from the exact paths `<name>/sha256:<hex>`
   (R23 5.1). `crane pull` of an image whose manifest and layers redirect to the fake
-  CloudFront edge of decision 0029. `jf docker buildx build` runs the same command. `jf docker scan` is not
-  covered, as it calls Xray's stub.
+  CloudFront edge of decision 0029. `jf docker buildx build` runs the same command.
+- **Not delivered (owner: P26).** `jf docker scan` calls the Xray scanning stub and has no registry round-trip proof.
 
 ## References
 
@@ -745,7 +750,7 @@ The Docker format obtains `virtual.Members` in resolve order: priority local/
 federated members, priority remote caches and upstreams, then the same groups for
 other members. Nested virtuals flatten once, their path filters included. The
 first readable member holding the resource wins; a priority member's miss does
-not end the walk. Tags always use this order and are never location-cache keys.
+not end the walk. Tag pulls use this order unless the virtual enables timestamp selection (DKR-04). Tags are never location-cache keys.
 
 The original virtual image scope is validated before member resolution. Read on
 real members makes the image readable through the virtual, as the shared engine
@@ -782,8 +787,7 @@ turn a hint into authority: the next request checks its current revision again.
 only that member for parents. A remote contributes its retained manifest tree,
 without enumerating unknown upstream tags; transient child reads are closed and
 are not counted as downloads. Existing direct REST behavior is retained.
-DKR-02 adds publishing and researched deletion refusals below. Tags, catalog and
-referrers retain 405. Promotion's existing virtual-target 400 remains unchanged.
+DKR-02 covers publishing and deletion refusals. DKR-03 serves virtual tags and catalogs, and DKR-04 merges referrers. Promotion to a virtual target returns 400.
 
 Primary sources checked 2026-11-17:
 [Additional Docker Information](https://docs.jfrog.com/artifactory/docs/additional-docker-information)
@@ -804,7 +808,7 @@ The Docker daemon scenario uses the existing Linux-only harness. Controlled-upst
 server tests cover all three types, nested members, duplicates, permissions,
 priority misses, policies, cache counts/invalidation, token scopes and parent lists.
 
-The same router probe on main `dbd75b7f7` and DKR-01 produces:
+The following results compare `dbd75b7f7` with DKR-01, before DKR-02 to DKR-04.
 
 | Request | Main | DKR-01 |
 |---|---|---|
@@ -864,7 +868,7 @@ Primary research and unresolved **[I]** choices are recorded in
 registry no-DDR envelope, current deletion bodies, remote-only imports, index-child
 import details, and write-only push/probe behavior. No live/trial capture was used.
 
-The identical router probe on main `75090fe97` and DKR-02 produces:
+The following results compare `75090fe97` with DKR-02, before DKR-03 and DKR-04.
 
 | Request | Main | DKR-02 |
 |---|---|---|
@@ -919,8 +923,7 @@ Primary sources and remaining inferences are in research 23's DKR-03 section and
 Cold/refresh cache-fill permissions retain the intended contract recorded in
 #1587: the cold scoped-Read test grants separate cache-fill authority, while the
 fresh-cache test grants only path-scoped Read after an administrator primes it.
-This permission rule is distinct from #1670's trusted-policy-path publication
-defect; that shared defect remains in its existing cross-kind ticket.
+The separate PyPI cache-publication defect in #1670 was fixed in [#1694](https://github.com/weaveplatform/artifactweave/pull/1694).
 
 ### P10 timestamp selection, referrers and foreign layers (DKR-04)
 
