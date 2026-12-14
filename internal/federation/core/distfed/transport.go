@@ -124,6 +124,11 @@ func (t Transport) Cancel(ctx context.Context, stream string) error {
 		if err := t.Append(ctx, stream, abort); err != nil {
 			return err
 		}
+		// A normal Close needs no further reply. Record the cancellation
+		// so Retire can still await the edge after pruning the abort.
+		if err := s.touch(ctx, stream); err != nil {
+			return err
+		}
 		if err := t.Wake(ctx, stream); err != nil {
 			return err
 		}

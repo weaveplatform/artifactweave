@@ -88,6 +88,13 @@ type faultyOutbox struct {
 	f faulty
 }
 
+func (o faultyOutbox) Applied(ctx context.Context, origin, stream string) (outbox.AppliedMarker, error) {
+	if err := o.f.err("Applied"); err != nil {
+		return outbox.AppliedMarker{}, err
+	}
+	return o.OutboxStore.Applied(ctx, origin, stream) //nolint:wrapcheck // the fault fixture
+}
+
 func (o faultyOutbox) Read(ctx context.Context, origin, stream string, after int64, limit int) ([]outbox.OutboxEntry, error) {
 	if err := o.f.err("Read"); err != nil {
 		return nil, err
@@ -224,6 +231,17 @@ func TestUnitDistributionStoreFaults(t *testing.T) {
 		_ = k
 	})
 
+	t.Run("cancelled source", func(t *testing.T) {
+		_, src, _, stream := cancelled(t)
+		for _, name := range []string{"Applied", "LastSeq", "Cursor"} {
+			k, _ := failing(src, name)
+			wantErr(t, "Retire "+name, k.Retire(ctx))
+		}
+		if len(src.jobs()) != 1 {
+			t.Fatalf("forgot %s on a failed read", stream)
+		}
+	})
+
 	t.Run("source reads", func(t *testing.T) {
 		_, src, edge, stream := delivered(t)
 		k, tr := failing(src, "Read")
@@ -237,6 +255,8 @@ func TestUnitDistributionStoreFaults(t *testing.T) {
 		wantErr(t, "Progress", err)
 		wantErr(t, "Cancel", tr.Cancel(ctx, stream))
 		_, tr = failing(src, "Withhold")
+		wantErr(t, "Cancel", tr.Cancel(ctx, stream))
+		_, tr = failing(src, "Touch")
 		wantErr(t, "Cancel", tr.Cancel(ctx, stream))
 		_, tr = failing(src, "PeerGet")
 		_, err = tr.Open(ctx, 2, edge.id, 0)

@@ -621,6 +621,11 @@ Two source-side gaps of the same kind close with it ([#2164](https://github.com/
   forgets the stream. Before, such a job read `In progress` for ever, and the
   maintenance stuck list covers only `In queue`.
 
+The source records an abort immediately. Acknowledgement and pruning of the abort
+entry leave the closed stream registered until the source applies the edge's status
+or the same two idle bounds elapse after the last push. Neither the reply nor expiry
+changes the aborted job ([#2477](https://github.com/weaveplatform/artifactweave/issues/2477)).
+
 When a source has already forgotten a job, its verified refusal of the edge's
 status push ends that edge's stream. The edge drops the stream records and receipt
 without changing the peer's liveness or its other jobs. An unverified reply

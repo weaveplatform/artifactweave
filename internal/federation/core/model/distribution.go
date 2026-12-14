@@ -21,9 +21,8 @@ const (
 	// DistributionOpen takes entries: the source's job is running, or the
 	// edge has not had its status entry acknowledged.
 	DistributionOpen DistributionState = "open"
-	// DistributionClosed takes none. Its stream stays listed until every
-	// entry is acknowledged and pruned, so its blobs stay fetchable and its
-	// entries reach pruning; then it is forgotten.
+	// DistributionClosed takes no new local entries. A cancelled source
+	// can still receive the edge's reply after pruning its own entries.
 	DistributionClosed DistributionState = "closed"
 )
 
@@ -43,9 +42,8 @@ type DistributionJob struct {
 	Priority int
 	State    DistributionState
 	Created  time.Time
-	// Touched is when the edge last applied an entry of the stream or
-	// received content a staged artifact of it waited for: Created until
-	// then, and on the source. An edge's open stream idle for the outbox
-	// retention window is one its source has lost (#2136).
+	// On the source Touched records cancellation and is otherwise zero.
+	// On the edge it dates the last entry, content arrival or status
+	// append that restarted the idle window (#2136).
 	Touched time.Time
 }

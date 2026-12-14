@@ -34,7 +34,8 @@ const GeneralLost = releasesapi.GeneralLost
 //     and the full-sync flags go (Engine.Forget) with every outbox record
 //     of the stream (its numbering, the applied positions and the failed
 //     blob fetches) and its registration, and on the edge the job's
-//     receipt (DistributionApplier.Discard).
+//     receipt (DistributionApplier.Discard). A cancelled source also waits
+//     for the edge's reply or the same lost-status window as an open job.
 //   - A source's open stream whose edge was flagged for a full sync, or
 //     that is no longer a distribution peer, fails its job with GeneralLost
 //     through the Sink and is forgotten with its remaining entries, so it
@@ -179,7 +180,7 @@ func (s Stream) expire(ctx context.Context, j model.DistributionJob) error {
 	return s.touch(ctx, j.Stream)
 }
 
-// silent reports whether the source's open job j has had every entry
+// silent reports whether the source's job j has had every entry
 // acknowledged and then heard nothing for twice the idle bound. An edge
 // reports within one bound of its last progress, its own expiry
 // included, and keeps that status for one more before it forgets the
@@ -282,6 +283,20 @@ func (s Stream) retire(ctx context.Context, stream string) error {
 	}
 	if len(held) > 0 {
 		return nil
+	}
+	if j.Role == model.DistributionSource && !j.Touched.IsZero() {
+		// The edge sends only its status. Its applied position commits
+		// with the sink call, independently of the abort acknowledgement.
+		m, err := s.Store.Outbox().Applied(ctx, j.Peer, stream)
+		if err != nil {
+			return fmt.Errorf("status position on %s: %w", stream, err)
+		}
+		if m.LastSeq == 0 {
+			lost, err := s.silent(ctx, self, j)
+			if err != nil || !lost {
+				return err
+			}
+		}
 	}
 	return s.forget(ctx, j)
 }
