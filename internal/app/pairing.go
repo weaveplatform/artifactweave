@@ -45,7 +45,7 @@ type federationOptions struct {
 // client (decision 0021) and registers the federation module's work, the
 // last federation steps OpenRuntime takes.
 func (rt *Runtime) openFederation(ctx context.Context, st PeerClientStore, queue *work.Queue, o federationOptions) error {
-	f, err := newPeerClients(st, o.allowedPrivate, o.peerRoots, time.Now)
+	f, err := newPeerClients(st, o.allowedPrivate, o.peerRoots, time.Now, rt.Revocation)
 	if err != nil {
 		return fmt.Errorf("peer transport: %w", err)
 	}

@@ -127,6 +127,8 @@
 // P18 OBS-06 exposes scheduler and worker metrics on the Artifactory scrape.
 // The worker sampler stops before the store closes.
 //
+// Implemented in P18 (SEC-06). The runtime shares one outbound CRL set across its clients and reloads it every minute.
+//
 // Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
 //
 // P18 wires the telemetry provider into the work queue and modules, serves the authorized

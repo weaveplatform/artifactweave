@@ -24,6 +24,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel/wire"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	platforminmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -77,6 +78,7 @@ func newNTLMWorld(t *testing.T, secureOrigin, secureProxy bool, options fakeupst
 		roots = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: origin.Certificate().Raw})
 	}
 	factory, err := New(store, Options{
+		Revocation:  revocation.Off(),
 		RevisionKey: bytes.Repeat([]byte{5}, 32), RootCAsPEM: roots, AllowedPrivateOrigins: []string{origin.URL, proxy.URL},
 	})
 	if err != nil {
@@ -362,7 +364,7 @@ func TestAccTargetNTLMProxyReconfigurationRetiresPools(t *testing.T) {
 
 func TestUnitTargetNTLMRevisionInputs(t *testing.T) {
 	store := platforminmem.New(memtx.New())
-	factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{6}, 32)})
+	factory, err := New(store, Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{6}, 32)})
 	if err != nil {
 		t.Fatal(err)
 	}

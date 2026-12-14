@@ -19,6 +19,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/definitions"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
@@ -119,11 +120,12 @@ func newFixture(t *testing.T, mutate func(*Deps)) fixture {
 	tokens := &fakeTokens{}
 	logs := &syncWriter{w: &bytes.Buffer{}}
 	d := Deps{
-		Tokens:   tokens,
-		Identity: fakeIdentity{users: map[string]string{"maker": "enabled", "caller": "", "gone": "disabled"}},
-		Store:    fakeStore{secrets: map[string]map[string]string{"w": {"k": "saved-MARKER-secret", "other": "x"}}},
-		BaseURL:  "https://reg.example:8443",
-		Log:      slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		Revocation: revocation.Off(),
+		Tokens:     tokens,
+		Identity:   fakeIdentity{users: map[string]string{"maker": "enabled", "caller": "", "gone": "disabled"}},
+		Store:      fakeStore{secrets: map[string]map[string]string{"w": {"k": "saved-MARKER-secret", "other": "x"}}},
+		BaseURL:    "https://reg.example:8443",
+		Log:        slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	}
 	if mutate != nil {
 		mutate(&d)

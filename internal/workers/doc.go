@@ -65,6 +65,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). The execution context receives the runtime’s outbound CRL set.
+//
 // P18 OBS-06 samples saved workers on the telemetry interval and exports
 // execution, skip and before-action metrics on the Artifactory scrape.
 //

@@ -30,6 +30,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // ResolverOptions is trusted application configuration, never upstream metadata.
@@ -37,6 +38,7 @@ import (
 // authorities private-network access without authorizing credential forwarding.
 // LookupIP is injectable for deterministic DNS/rebinding tests; nil uses net.Resolver.
 type ResolverOptions struct {
+	Revocation *revocation.Set
 	// RevisionKey is trusted, stable application key material for installations
 	// without a master key. It never comes from a repository or HTTP request.
 	RevisionKey           []byte
@@ -185,12 +187,12 @@ func (r *Resolver) Options(ctx context.Context, c repo.Config) (remote.Options, 
 		}
 	}
 	secure := &sourceSecurity{
-		base:               base,
-		config:             stored,
-		policy:             policy,
-		proxy:              proxy,
-		ntlm:               selected.ntlm,
-		roots:              r.roots,
+		base:   base,
+		config: stored,
+		policy: policy,
+		proxy:  proxy,
+		ntlm:   selected.ntlm,
+		roots:  r.roots, revocation: r.options.Revocation,
 		certificate:        certificate,
 		proxyRedirectHosts: redirectHosts,
 		proxyDomain:        proxyConfig.Domain,
@@ -211,7 +213,7 @@ func (r *Resolver) Options(ctx context.Context, c repo.Config) (remote.Options, 
 	_, _ = mac.Write(encoded)
 	opts := remote.Options{
 		ProxyURL: proxy, Revision: hex.EncodeToString(mac.Sum(nil)),
-		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: r.roots},
+		TLSConfig: r.options.Revocation.Apply(&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: r.roots}, "upstream"),
 		Prepare:   secure.prepare, CheckURL: secure.checkURL,
 		WrapTransport: secure.transport,
 	}
