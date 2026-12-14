@@ -46,6 +46,7 @@ type upstreamProbe struct {
 	pin           upstreamPin
 	pins          map[string]json.RawMessage
 	requests      *atomic.Int64
+	moduleArchive map[string]publicModuleEntry
 }
 
 func TestAccRealUpstreams(t *testing.T) {
@@ -161,6 +162,9 @@ func TestAccRealUpstreams(t *testing.T) {
 			}()
 			p.start()
 			p.configure()
+			if family == "terraform-module" {
+				p.preparePublicModuleArchive()
+			}
 			for _, phase := range []string{"cold", "warm"} {
 				p.phase = phase
 				p.native()
