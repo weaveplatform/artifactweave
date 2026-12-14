@@ -41,7 +41,7 @@ func TestUnitPausedPeerResumesFromItsPosition(t *testing.T) {
 	a.run(streamsync.SendKind)
 	wantApplied(t, b.applied(a), seqs(1, 1))
 	// A paused peer's pull gets no entries, and its acknowledgement holds.
-	page, err := a.engine.Events(t.Context(), a.record(b.id), stream, 1, 10)
+	page, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(1), 10)
 	if err != nil || len(page.Entries) != 0 || page.Origin != a.id {
 		t.Fatalf("paused pull = %+v, %v", page, err)
 	}
@@ -65,7 +65,7 @@ func TestUnitPausedPeerResumesFromItsPosition(t *testing.T) {
 	if err := a.engine.Dispatch(t.Context(), b.id, stream); !errors.Is(err, errBoom) {
 		t.Fatalf("dispatch = %v", err)
 	}
-	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, 3, 10); !errors.Is(err, errBoom) {
+	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(3), 10); !errors.Is(err, errBoom) {
 		t.Fatalf("events = %v", err)
 	}
 }

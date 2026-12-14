@@ -1,11 +1,15 @@
 package sync_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 )
 
 // snapshotWhilePushing arms the next push of a's stream to B so that,
@@ -97,7 +101,7 @@ func TestUnitPushRereadFailuresSurface(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		down bool
-	}{{"Outbox.LastSeq", false}, {"Outbox.Cursor", true}} {
+	}{{"Outbox.Head", false}, {"Outbox.FailCursor", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, a, b := pushed(t)
 			snapshotWhilePushing(t, w, a, b, func() {
@@ -111,6 +115,115 @@ func TestUnitPushRereadFailuresSurface(t *testing.T) {
 			c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream))
 			if c.AckedSeq != 5 || c.LastError != "" {
 				t.Fatalf("cursor %+v, want 5 and no failure", c)
+			}
+		})
+	}
+}
+
+func TestUnitPruneDuringSuccessfulPush(t *testing.T) {
+	w, a, b := pushed(t)
+	ctx := t.Context()
+	a.put("base", "acknowledged")
+	a.run(streamsync.SendKind)
+	a.put("in-flight", "received")
+	w.faults.afterPush = func() {
+		*a.clock = a.clock.Add(streamsync.DefaultRetention + time.Minute)
+		a.put("next", "still retained")
+		if err := a.engine.Prune(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if entries := must(a.store.Outbox().Read(ctx, a.id, stream, 0, 3)); len(entries) != 1 || entries[0].Seq != 3 {
+			t.Fatalf("unexpected retained entries: %+v", entries)
+		}
+	}
+	if err := a.engine.Dispatch(ctx, b.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	if c := must(a.store.Outbox().Cursor(ctx, b.id, stream)); !c.DivergedAt.IsZero() || c.AckedSeq != 3 || len(a.resyncs()) != 0 {
+		t.Fatalf("pruning invalidated an acknowledged in-flight entry: %+v", c)
+	}
+	converged(t, b, a)
+}
+
+type wrongAcknowledgement struct {
+	streamsync.Remote
+	field string
+}
+
+func (r wrongAcknowledgement) Push(ctx context.Context, p model.Peer, b streamsync.Batch) (outbox.StreamPosition, error) {
+	at, err := r.Remote.Push(ctx, p, b)
+	if err == nil {
+		switch r.field {
+		case "entry":
+			at.ID = outbox.NewID()
+		case "stream":
+			at.StreamID = outbox.NewID()
+		case "short":
+			at = outbox.StreamPosition{}
+		}
+	}
+	return at, err //nolint:wrapcheck // pass through the real refusal
+}
+
+func TestUnitSuccessfulPushMustMatchBatch(t *testing.T) {
+	for _, field := range []string{"entry", "stream", "short"} {
+		t.Run(field, func(t *testing.T) {
+			_, a, b := pushed(t)
+			a.engine.Remote = wrongAcknowledgement{a.engine.Remote, field}
+			a.put("one", "not acknowledged")
+			if err := a.engine.Dispatch(t.Context(), b.id, stream); err != nil {
+				t.Fatal(err)
+			}
+			if c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream)); c.DivergedAt.IsZero() || c.AckedSeq != 0 {
+				t.Fatalf("invalid successful reply moved cursor: %+v", c)
+			}
+		})
+	}
+}
+
+func TestUnitPrunedAcknowledgementOnConflict(t *testing.T) {
+	for _, path := range []string{"dispatch", "notify", "notify_success"} {
+		t.Run(path, func(t *testing.T) {
+			w, a, b := pushed(t)
+			ctx := t.Context()
+			a.put("base", "acknowledged")
+			a.run(streamsync.SendKind)
+			a.put("two", "answer lost")
+			if path != "notify_success" {
+				a.put("three", "answer lost")
+			}
+			w.faults.dropAnswer = 1
+			if err := a.engine.Dispatch(ctx, b.id, stream); !errors.Is(err, errDropped) {
+				t.Fatalf("first push: %v, want a lost answer", err)
+			}
+			if path == "notify_success" {
+				a.put("three", "not sent yet")
+			}
+			if path != "dispatch" {
+				if n := must(a.store.Outbox().Prune(ctx, a.id, stream, 2)); n != 2 {
+					t.Fatalf("pruned %d entries, want 2", n)
+				}
+			}
+			// Entry three is in the sent batch and matches the peer's reply,
+			// but is gone before the sender sees whether it was accepted.
+			w.faults.afterPush = func() {
+				a.put("next", "still retained")
+				if n := must(a.store.Outbox().Prune(ctx, a.id, stream, 3)); n == 0 {
+					t.Fatal("no entries pruned while the push was in flight")
+				}
+			}
+			if err := a.engine.Dispatch(ctx, b.id, stream); err != nil {
+				t.Fatal(err)
+			}
+			c := must(a.store.Outbox().Cursor(ctx, b.id, stream))
+			if path == "notify_success" {
+				if !c.DivergedAt.IsZero() || c.AckedSeq != 3 || len(a.resyncs()) != 0 {
+					t.Fatalf("notification was accepted: %+v", c)
+				}
+				a.run(streamsync.SendKind)
+				converged(t, b, a)
+			} else if c.DivergedAt.IsZero() || c.AckedSeq != 1 {
+				t.Fatalf("a 409 claimed a pruned entry beyond the acknowledgement: %+v", c)
 			}
 		})
 	}

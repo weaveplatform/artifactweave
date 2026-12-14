@@ -106,6 +106,7 @@
 // access target pause and resume, the access sources and the held identity
 // changes to PlatformStore. P15 DIST-01 (#2084) adds
 // PeerStore.SetDistributionSite.
+// REC-04 adds SnapshotFor to look up a retained checkpoint by receiver and stream.
 //
 // # Testing
 //

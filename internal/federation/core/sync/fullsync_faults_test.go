@@ -136,7 +136,7 @@ func TestUnitFullSyncFailuresSurface(t *testing.T) {
 		"Snapshots.SnapshotEntries", "Snapshots.ReadSnapshot", "Snapshots.PruneSnapshots",
 		"Federation.CreateFullSync", "Federation.FullSync", "Federation.UpdateFullSync",
 		"Resyncs.Get", "Resyncs.Flag", "Resyncs.Clear",
-		"Outbox.Read", "Outbox.LastSeq", "Outbox.Cursor", "Outbox.PutCursor", "Outbox.Applied",
+		"Outbox.Read", "Outbox.LastSeq", "Outbox.Cursor", "Outbox.RaiseCursor", "Outbox.Applied",
 		"Outbox.LockApplied", "Outbox.SetApplied", "Outbox.RecordFailedFetch",
 		// Blobs.BeginUpload is left out: a fetch that cannot be stored is a
 		// failed binary, which TestUnitFullSyncFailedFetchCompletesWithErrors

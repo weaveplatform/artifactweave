@@ -99,7 +99,7 @@ func TestUnitDistributionRefusesOthers(t *testing.T) {
 		if _, _, err := src.engine.Blob(ctx, caller, sha); !errors.Is(err, streamsync.ErrNoStream) {
 			t.Errorf("blob to %s: %v", n.id, err)
 		}
-		if _, err := src.engine.Events(ctx, caller, stream, 0, 10); err == nil {
+		if _, err := src.engine.Events(ctx, caller, stream, outbox.StreamPosition{}, 10); err == nil {
 			t.Errorf("events to %s", n.id)
 		}
 		if _, err := src.engine.Receive(ctx, caller, streamsync.Batch{
@@ -410,7 +410,8 @@ func TestUnitDistributionPriority(t *testing.T) {
 	}
 	w.down[edge.id] = false
 	src.run(streamsync.SendKind)
-	want := []string{streams[1], streams[2], streams[0]}
+	// Each stream has one data push followed by its startup position check.
+	want := []string{streams[1], streams[1], streams[2], streams[2], streams[0], streams[0]}
 	if !slices.Equal(w.pushed, want) {
 		t.Fatalf("pushed %v, want %v", w.pushed, want)
 	}
