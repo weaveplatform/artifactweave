@@ -73,8 +73,9 @@ func TestUnitOnPassReportsEveryPass(t *testing.T) {
 	}
 	for i, want := range []pass{{report: complete}, {report: failed, err: errBoom}, {report: skipped}} {
 		got := passes[i]
-		if got.report != want.report || !errors.Is(got.err, want.err) || got.duration <= 0 {
-			t.Errorf("pass %d callback: %+v, want %+v and a positive duration", i+1, got, want)
+		// A pass that finishes within one clock tick has zero elapsed time.
+		if got.report != want.report || !errors.Is(got.err, want.err) || got.duration < 0 {
+			t.Errorf("pass %d callback: %+v, want %+v and a nonnegative duration", i+1, got, want)
 		}
 	}
 	var out strings.Builder
@@ -89,6 +90,7 @@ func TestUnitOnPassReportsEveryPass(t *testing.T) {
 	}
 	for name, want := range map[string]float64{
 		"artifactweave_gc_pass_duration_seconds_count": 2,
+		"artifactweave_gc_pass_duration_seconds_sum":   passes[0].duration.Seconds() + passes[1].duration.Seconds(),
 		"artifactweave_gc_blobs_deleted_total":         1,
 		"artifactweave_gc_bytes_freed_bytes_total":     float64(complete.BytesFreed),
 		"artifactweave_gc_trash_purged_total":          0,
