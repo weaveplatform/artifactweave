@@ -54,6 +54,7 @@ func (p *Policy) missing(
 			if err != nil {
 				return out, retainedError(ctx, err)
 			}
+			out.result = "stale"
 			return out, nil
 		}
 	}

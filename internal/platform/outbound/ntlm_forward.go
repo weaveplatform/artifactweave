@@ -19,7 +19,9 @@ import (
 // Requests with bodies authenticate using HEAD first, then send the original body
 // once, preserving non-replayable Smart Remote writes. The origin sees the probe
 // only after authentication. The returned RoundTripper is safe for concurrent use.
-func (identity *NTLMProxy) ForwardTransport(tr *http.Transport, set *revocation.Set) Transport {
+// observe wraps the revocable pool inside negotiation so the caller can
+// distinguish the origin probe from the upload.
+func (identity *NTLMProxy) ForwardTransport(tr *http.Transport, set *revocation.Set, observe func(Transport) Transport) Transport {
 	f := &ntlmForward{identity: identity, gate: make(chan struct{}, 1)}
 	tr.MaxConnsPerHost = 1
 	dial := tr.DialContext
@@ -37,7 +39,7 @@ func (identity *NTLMProxy) ForwardTransport(tr *http.Transport, set *revocation.
 			return secureDial(ctx, network, address)
 		}
 	}
-	f.transport = RevocableTransport(tr, set)
+	f.transport = observe(RevocableTransport(tr, set))
 	return f
 }
 

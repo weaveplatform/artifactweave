@@ -270,6 +270,10 @@ func openRuntime(
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
+	if telemetry.Enabled() {
+		hot.meter(telemetry.Meters(), "hot")
+		cold.meter(telemetry.Meters(), "cold")
+	}
 	// JFrog CLI multipart uploads stage their parts under the data directory
 	// and append them to a hot-tier blob upload. Staging left by a crash
 	// after its session was dropped is swept now; the collector reaps

@@ -13,10 +13,11 @@ import (
 
 func TestUnitJFrogFamiliesAreListed(t *testing.T) {
 	t.Run("OBS-04", assertStorageFamiliesAreListed)
+	t.Run("OBS-05", assertRemoteFamiliesAreListed)
 	t.Run("OBS-06", assertWorkerFamiliesAreListed)
 }
 
-func assertJFrogFamiliesAreListed(t testing.TB, families observetest.Families, owner string) {
+func assertArtifactoryFamiliesAreListed(t testing.TB, families observetest.Families) {
 	t.Helper()
 	f, err := os.Open(filepath.Join(repopath.Root(t), "docs/research/41-open-metrics-7x.md"))
 	if err != nil {
@@ -41,12 +42,20 @@ func assertJFrogFamiliesAreListed(t testing.TB, families observetest.Families, o
 	}
 	for _, name := range families.Names() {
 		prefix, _, _ := strings.Cut(name, "_")
+		var owner string
 		switch prefix {
-		case "jfrt", "jfsh", "app", "jfwks", "jfds":
-			if listed := rows[name]; listed == owner {
-				continue
-			}
-			t.Errorf("JFrog-named family %s has no %s name-list row", name, owner)
+		case "jfrt", "jfsh", "app":
+			owner = "OBS-04"
+		case "jfwks":
+			owner = "OBS-06"
+		case "jfds":
+			t.Errorf("Distribution family %s in the Artifactory scrape", name)
+			continue
+		default:
+			continue
+		}
+		if listed := rows[name]; listed != owner {
+			t.Errorf("JFrog-named family %s belongs to %q, want %s", name, listed, owner)
 		}
 	}
 }

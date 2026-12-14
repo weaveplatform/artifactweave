@@ -84,6 +84,7 @@ func (s *sourceSecurity) prepare(req *http.Request) error {
 }
 
 type secureTransport struct {
+	metrics exchangeMetrics
 	source  *sourceSecurity
 	base    *http.Transport
 	mu      sync.Mutex
@@ -223,9 +224,9 @@ func (t *secureTransport) forAuthority(logical, proxy *url.URL, noAuth bool) (*h
 		t.pools = make(map[*http.Transport]outbound.Transport)
 	}
 	if t.source.ntlm != nil && proxy != nil && logical.Scheme == "http" && net.ParseIP(logical.Hostname()) != nil {
-		t.pools[tr] = t.source.ntlm.ForwardTransport(tr, t.source.revocation)
+		t.pools[tr] = t.source.ntlm.ForwardTransport(tr, t.source.revocation, t.metrics.forward)
 	} else {
-		t.pools[tr] = outbound.RevocableTransport(tr, t.source.revocation)
+		t.pools[tr] = t.metrics.pool(outbound.RevocableTransport(tr, t.source.revocation))
 	}
 	// Metadata can name many public authorities. Bound retained connection pools;
 	// an evicted pool's in-flight requests keep their own transport alive.

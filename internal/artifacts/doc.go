@@ -107,6 +107,8 @@
 //
 // # Status
 //
+// P18 records upstream exchanges, completed remote reads and circuit state.
+//
 // Implemented in P18 (SEC-06). Remote source resolution receives the runtime’s outbound CRL set.
 //
 // P18 supplies the shared metric provider to this module. OBS-04 registers

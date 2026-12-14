@@ -355,6 +355,7 @@ type pooledRegistry struct {
 // RegistryPool owns token and connection lifetimes. A changed repository
 // incarnation, source generation or credential revision starts an empty cache.
 type RegistryPool struct {
+	Recorder *remote.Recorder
 	mu       sync.Mutex
 	clients  map[string]pooledRegistry
 	isClosed bool
@@ -388,6 +389,9 @@ func (p *RegistryPool) Client(
 	if old, ok := p.clients[c.Key]; ok && old.fingerprint == fingerprint {
 		return old.registry, nil
 	}
+	if p.Recorder != nil {
+		opts.Transport.Recorder = p.Recorder
+	}
 	registry, err := NewRegistry(c, opts)
 	if err != nil {
 		return nil, err
@@ -407,6 +411,7 @@ func (p *RegistryPool) Client(
 func (p *RegistryPool) Remove(key string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.Recorder.Forget(key)
 	if old, ok := p.clients[key]; ok {
 		old.registry.Close()
 		delete(p.clients, key)
@@ -459,6 +464,9 @@ func (r *RegistryClients) Foreign(
 	opts remote.Options,
 	q remote.Request,
 ) (*http.Response, error) {
+	if r.Pool != nil && r.Pool.Recorder != nil {
+		opts.Recorder = r.Pool.Recorder
+	}
 	client, err := NewClient(c, opts)
 	if err != nil {
 		return nil, err

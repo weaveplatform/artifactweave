@@ -167,6 +167,7 @@
       "matrix_test.go",
       "metrics_capacity_test.go",
       "metrics_jfrog_guard_test.go",
+      "metrics_remote_test.go",
       "metrics_test.go",
       "metrics_workers_test.go",
       "modules_test.go",

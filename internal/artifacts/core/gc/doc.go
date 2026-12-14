@@ -107,6 +107,7 @@
 // # Status
 //
 // P18 OBS-04 adds the pass hook and garbage collection metrics.
+// P18 verifies that metered cold purge preserves mirror collection semantics.
 //
 // Implemented P3 to P9c. Moved here in P9d. P12 CFG-05 added Policies and
 // moved scheduled passes from a fixed interval to the shared Quartz

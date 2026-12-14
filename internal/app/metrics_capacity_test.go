@@ -397,5 +397,5 @@ func assertStorageFamiliesAreListed(t *testing.T) {
 			t.Errorf("guard fixture missing %s: %v", name, f.Names())
 		}
 	}
-	assertJFrogFamiliesAreListed(t, f, "OBS-04")
+	assertArtifactoryFamiliesAreListed(t, f)
 }

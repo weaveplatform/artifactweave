@@ -77,15 +77,16 @@ func checkMetricsAnswer(t *testing.T, rec *httptest.ResponseRecorder, status int
 	}
 }
 
-func testMetricsRouter(t *testing.T, enabled, postgres bool) (*Runtime, http.Handler) {
+func testMetricsRouter(t *testing.T, enabled, postgres bool, origins ...string) (*Runtime, http.Handler) {
 	t.Helper()
-	return metricsRouterWithClock(t, enabled, postgres, nil)
+	return metricsRouterWithClock(t, enabled, postgres, nil, origins...)
 }
 
-func metricsRouterWithClock(t *testing.T, enabled, postgres bool, clock *scheduleClock) (*Runtime, http.Handler) {
+func metricsRouterWithClock(t *testing.T, enabled, postgres bool, clock *scheduleClock, origins ...string) (*Runtime, http.Handler) {
 	t.Helper()
 	cfg := testConfig(t)
 	cfg.Metrics.Enabled = enabled
+	cfg.Remote.AllowedPrivateOrigins = origins
 	cfg.Metrics.CollectInterval = time.Second
 	cfg.Bootstrap.AdminPassword = "metrics-fixture-password"
 	if postgres {
@@ -103,20 +104,22 @@ func metricsRouterWithClock(t *testing.T, enabled, postgres bool, clock *schedul
 func metricsRouter(rt *Runtime) http.Handler {
 	return NewRouter(
 		RouterConfig{
-			Store:        rt.Store,
-			Blobs:        rt.Blobs,
-			Auth:         rt.Auth,
-			Access:       rt.modules.access.API(),
-			Tokens:       rt.Tokens,
-			Work:         rt.Work,
-			Logger:       rt.Logging.Logger("test"),
-			Metrics:      rt.modules.operations.HTTP(),
-			Workers:      rt.modules.workers,
-			Gate:         rt.Artifacts.Gate(),
-			Meters:       rt.Telemetry.Meters(),
-			GC:           rt.Artifacts.GC(),
-			GCOnPass:     rt.gcOnPass,
-			BlobLocation: rt.location,
+			Store:         rt.Store,
+			Blobs:         rt.Blobs,
+			Auth:          rt.Auth,
+			Access:        rt.modules.access.API(),
+			Tokens:        rt.Tokens,
+			Work:          rt.Work,
+			Logger:        rt.Logging.Logger("test"),
+			Metrics:       rt.modules.operations.HTTP(),
+			Workers:       rt.modules.workers,
+			Gate:          rt.Artifacts.Gate(),
+			Meters:        rt.Telemetry.Meters(),
+			RemoteSources: rt.modules.artifacts.RemoteSources(),
+			RemoteHTTP:    rt.modules.artifacts.RemoteHTTP(),
+			GC:            rt.Artifacts.GC(),
+			GCOnPass:      rt.gcOnPass,
+			BlobLocation:  rt.location,
 		},
 	)
 }
@@ -199,8 +202,10 @@ func waitForStorageMetrics(t *testing.T, rt *Runtime) {
 func TestAccMetricsExposition(t *testing.T) {
 	for _, driver := range []string{"sqlite", "postgres"} {
 		t.Run(driver, func(t *testing.T) {
+			up := metricsUpstream(t)
 			clock := &scheduleClock{now: scheduleStart}
-			rt, h := metricsRouterWithClock(t, true, driver == "postgres", clock)
+			rt, h := metricsRouterWithClock(t, true, driver == "postgres", clock, up.URL)
+			readMetricsRemote(t, h, up, false)
 			exerciseMetrics(t, rt, h)
 			exerciseWorkerMetrics(t, rt, h, clock)
 			runMetricsGC(t, h)
@@ -217,7 +222,7 @@ func TestAccMetricsExposition(t *testing.T) {
 				}
 			}
 			for _, v := range f.LabelValues() {
-				if strings.Contains(v, "/") || v == "admin" {
+				if strings.Contains(v, "/") || strings.Contains(v, "127.0.0.1") || strings.Contains(v, "fixture.bin") || v == "admin" {
 					t.Errorf("path or fixture principal in label %q", v)
 				}
 			}
@@ -235,6 +240,11 @@ func TestAccMetricsExposition(t *testing.T) {
 				// OBS-03
 				"artifactweave_http_server_requests_total", "artifactweave_http_server_request_duration_seconds", "artifactweave_http_server_active_requests",
 				"artifactweave_work_runs_total", "artifactweave_work_items", "artifactweave_work_oldest_pending_seconds",
+				// OBS-05
+				"artifactweave_upstream_requests_total", "artifactweave_upstream_request_duration_seconds", "artifactweave_upstream_active_requests",
+				"artifactweave_remote_cache_reads_total", "artifactweave_remote_offline_transitions_total", "artifactweave_remote_offline",
+				"artifactweave_blob_operations_total", "artifactweave_blob_operation_duration_seconds",
+				"artifactweave_blob_bytes_read_bytes_total", "artifactweave_blob_bytes_written_bytes_total",
 				// OBS-04
 				"jfrt_stg_summary_checkpoint_binaries_total", "jfrt_stg_summary_checkpoint_binaries_size_bytes",
 				"jfrt_stg_summary_checkpoint_time_total", "jfrt_stg_summary_files_total", "jfrt_stg_summary_folders_total", "jfrt_stg_summary_size_bytes",

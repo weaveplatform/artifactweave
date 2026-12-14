@@ -65,12 +65,19 @@ cause goes to the access log with the request. Whether 7.x's reason text carries
 detail is **[I]**.
 
 `GET /artifactory/api/v1/metrics` serves HTTP request, persistent work-queue, storage,
-database pool, garbage collection, disk, Go runtime, process, scheduler and worker metrics
-in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
-or a token with `system:metrics:r` receives 200, with an empty body when metrics are
-disabled. Storage collection attempts run every `metrics.collect_interval`. A failed
-collection retains the last successful sample and the endpoint reports its age.
-Cache and upstream families follow in OBS-05.
+database pool, garbage collection, disk, Go runtime, process, upstream request,
+remote cache, assumed-offline, blob, scheduler and worker metrics in the text format specified by
+[research 41](../41-open-metrics-7x.md). An administrator or a token with
+`system:metrics:r` receives 200, with an empty body when metrics are disabled. Storage
+collection attempts run every `metrics.collect_interval`. A failed collection retains
+the last successful sample and the endpoint reports its age.
+
+Upstream calls count each HTTP exchange, including HEAD probes and redirects.
+An NTLM upload counts the HEAD and POST sent to the origin and excludes proxy-only 407s.
+The remote gauge uses in-memory circuit state and disappears on repository removal.
+Counters retain their series until restart. `artifactweave_blob_operations_total`
+measures each hot or cold tier outside the mirror. Uploads count accepted bytes on
+each append, including after resume. Readers report bytes on close.
 
 Scheduler counters report fires and dispatch outcomes by registered kind, with
 histograms for handler time and lag from the scheduled fire. Worker metrics include

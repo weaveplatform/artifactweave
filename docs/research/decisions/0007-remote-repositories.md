@@ -62,6 +62,10 @@ and the path invalidation epoch after I/O. Cache-only callers cannot join an ups
 Reads eligible for remote Workers make their own upstream exchanges
 ([0026](0026-workers-runtime.md), [#2265](https://github.com/weaveplatform/artifactweave/issues/2265)).
 
+Each completed cache read increments `artifactweave_remote_cache_reads_total` once with
+`hit`, `negative_hit`, `miss`, `stale` or `error`, and committed circuit changes increment
+`artifactweave_remote_offline_transitions_total` with `to` set to `offline` or `online`.
+
 **Cache naming.** Cache entries are items with `cached = true` under the real repository
 key. `repo.ResolveKey` maps `<repo>-cache` to (`<repo>`, cached) on the way in.
 `Item.ReportedRepoKey` renders `<repo>-cache` on the way out.
