@@ -1,6 +1,6 @@
 module github.com/weaveplatform/artifactweave
 
-go 1.27
+go 1.27.5
 
 tool (
 	github.com/vladopajic/go-test-coverage/v2
