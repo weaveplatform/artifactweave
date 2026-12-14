@@ -159,4 +159,6 @@
 //   - served_copy_fault_test.go: a cached package document whose copy the
 //     server fails to read answers 500, logged once, and stays cached
 //     (#1488).
+//
+// The dist-tag PUT boundary is covered with a valid version at the limit (#2363).
 package npmhttp

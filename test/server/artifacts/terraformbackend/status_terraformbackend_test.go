@@ -181,3 +181,26 @@ func tfbeAPIStatusRows() []statusCase {
 	}
 	return append(authRows, rows...)
 }
+
+func TestAccWorkspaceActionsIgnoreRequestBody(t *testing.T) {
+	h := statusFixture(t, false)
+	const ws = tfbeAPI + "/workspaces/tfbe-local__api"
+	for _, tc := range []struct {
+		method, path string
+		status       int
+	}{
+		{"POST", ws + "/actions/lock", 200},
+		{"POST", ws + "/actions/unlock", 200},
+		{"POST", ws + "/actions/lock", 200},
+		{"POST", ws + "/actions/force-unlock", 200},
+		{"DELETE", ws, 204},
+		{"DELETE", tfbeAPI + "/organizations/tfbe-local/workspaces/app", 204},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			rec := support.DoWithBody(t, h, tc.method, tc.path, support.Basic("admin", "pw"), support.UnreadBody(t))
+			if rec.Code != tc.status {
+				t.Fatalf("status %d, want %d: %s", rec.Code, tc.status, rec.Body)
+			}
+		})
+	}
+}

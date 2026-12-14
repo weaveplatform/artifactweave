@@ -151,6 +151,8 @@ var _ RouterStore = (*appsql.Store)(nil)
 // Artifactory 7.x's default. The caller owns every store and service here
 // and closes them only after the handler has drained.
 type RouterConfig struct {
+	// ManagementBodyLimit bounds management requests. Zero uses the middleware package's ManagementBodyLimit.
+	ManagementBodyLimit int64
 	// EdgeRole is distribution.edge_role: the item routes and the registry
 	// refuse a client's write into every local or federated repository but
 	// artifactory-edge-uploads, and the repositories API applies the edge's
@@ -730,7 +732,9 @@ func releaseBundles(cfg RouterConfig) releasesapi.BundleReader {
 // newArtifactoryAPI returns the artifacts partial over cfg, whose item kit
 // NewRouter hands to the ecosystem partials as well.
 func newArtifactoryAPI(cfg RouterConfig) artifactshttp.ArtifactoryAPI {
-	return artifactshttp.New(artifactsDeps(cfg))
+	api := artifactshttp.New(artifactsDeps(cfg))
+	api.ManagementBodyLimit = cfg.ManagementBodyLimit
+	return api
 }
 
 func routerLogger(cfg RouterConfig, name string) *slog.Logger {
@@ -813,7 +817,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		restoreOps.Failures = cfg.Retention.RestoreFailures
 		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
 	}
-	replicationOps := federationhttp.ReplicationAPI{}
+	replicationOps := federationhttp.ReplicationAPI{ManagementBodyLimit: cfg.ManagementBodyLimit}
 	if cfg.Federation != nil {
 		configurations := cfg.Federation.Configurations()
 		replicationOps.Configurations = &configurations
@@ -826,6 +830,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	federatedOps, repoServer := federatedAPIs(cfg)
 	distributionOps, releaseBundleOps := releasesAPIs(cfg)
+	releaseBundleOps.ManagementBodyLimit = cfg.ManagementBodyLimit
 	serviceTrust, pairServer, statusServer := pairingAPIs(cfg)
 	logger := cfg.Logger
 	if logger == nil {
@@ -959,6 +964,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	r.NotFound(notFound)
 	r.MethodNotAllowed(methodNotAllowed)
 
+	managementLimit := middleware.ManagementLimit(cfg.ManagementBodyLimit)
 	nativeLogin.Mount(r)
 	// Hand-written routes go first so they win over anything a generated mux
 	// might later claim for the same prefix.
@@ -977,7 +983,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	r.Get("/router/api/v1/system/liveness", configurationhttp.Liveness)
 	r.Get("/router/api/v1/system/health", sysAPI.RouterHealth)
 	r.Get("/artifactory/api/artifactweave/remote-status/{repoKey}", artAPI.SmartStatus)
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).
+	r.With(middleware.BodyLimit(managementLimit)).
 		Patch("/artifactory/api/system/configuration", sysAPI.PatchConfiguration)
 	r.Get("/artifactory/api/system/configuration", sysAPI.GetConfiguration)
 	r.Put("/artifactory/api/system/configuration/baseUrl", sysAPI.PutBaseURL)
@@ -992,12 +998,12 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	cranOps.RegisterCranRoutes(r)
 	artAPI.RegisterTransferRoutes(r)
 	replicationOps.RegisterExecutionRoutes(r)
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).Group(serviceTrust.RegisterRoutes)
+	r.With(middleware.BodyLimit(managementLimit)).Group(serviceTrust.RegisterRoutes)
 	debianOps.RegisterDebianSnapshotRoutes(r)
 	artAPI.RegisterStorageRoutes(r)
 	artAPI.RegisterTrashRoutes(r)
 	artAPI.RegisterMultipartRoutes(r)
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).Group(accessHTTP.RegisterRoutes)
+	r.With(middleware.BodyLimit(managementLimit)).Group(accessHTTP.RegisterRoutes)
 	artAPI.RegisterSearchRoutes(r)
 	mavenhttp.MavenAPI{Kit: kit}.RegisterMavenRoutes(r)
 	// GitLab subgroup owners span path segments; the generated VCS routes
@@ -1045,7 +1051,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	keyed := newKeyedOperations(cfg, artAPI, cleanupOps, restoreOps, legacyArchiveRuns, smartArchiveRuns)
 	r.Group(func(g chi.Router) {
 		g.Use(
-			middleware.BodyLimit(middleware.ManagementBodyLimit),
+			middleware.BodyLimit(managementLimit),
 			requestDetails(newDetailOptions()),
 		)
 		strictOpts := artgen.StrictHTTPServerOptions{

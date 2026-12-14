@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"slices"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
@@ -725,4 +727,22 @@ func TestAccStoragePermissions(t *testing.T) {
 		),
 		http.StatusForbidden,
 	)
+}
+
+func TestAccStoragePropertiesIgnoreRequestBody(t *testing.T) {
+	w := storageWorld(t, false)
+	for _, path := range []string{"libs-local", "libs-local/top.txt", "libs-local/dir/a.txt"} {
+		t.Run(path, func(t *testing.T) {
+			for _, tc := range []struct{ method, query string }{
+				{http.MethodPut, "properties=release=test"},
+				{http.MethodDelete, "properties=release"},
+			} {
+				req := httptest.NewRequest(tc.method, "/artifactory/api/storage/"+path+"?"+tc.query+"&recursive=0", support.UnreadBody(t))
+				req.SetBasicAuth("admin", "pw")
+				rec := httptest.NewRecorder()
+				w.h.ServeHTTP(rec, req)
+				wantStatus(t, rec, http.StatusNoContent)
+			}
+		})
+	}
 }

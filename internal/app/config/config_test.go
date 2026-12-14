@@ -193,7 +193,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			HistoryEnabled: true, HistoryMaxAge: 48 * time.Hour, HistoryMaxEntries: 20, HistoryMaxEntrySize: 64 << 10,
 		},
 		Server: Server{
-			ReadHeaderTimeout: 25 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
+			ReadHeaderTimeout: 25 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ManagementBodyLimit: 8 << 20,
 		},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
@@ -234,6 +234,8 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 			env[envName(k)] = workerEnv[k]
 		case k == "server.read_header_timeout", k == "server.idle_timeout":
 			env[envName(k)] = "45s"
+		case k == "server.management_body_limit":
+			env[envName(k)] = "4MiB"
 		case k == "server.max_header_bytes":
 			env[envName(k)] = "64KiB"
 		default:
@@ -277,7 +279,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		cfg.Blob.GCS.CDN.CloudCDN.KeyName != "true" ||
 		cfg.ColdBlob.GCS.CDN.CloudCDN.KeyFile != "true" ||
 		cfg.Server.ReadHeaderTimeout != 45*time.Second || cfg.Server.IdleTimeout != 45*time.Second ||
-		cfg.Server.MaxHeaderBytes != 64<<10 {
+		cfg.Server.MaxHeaderBytes != 64<<10 || cfg.Server.ManagementBodyLimit != 4<<20 {
 		t.Fatalf("env keys not applied: %+v", cfg)
 	}
 	if cfg.Metrics != (Metrics{Enabled: false, CollectInterval: 45 * time.Second}) {

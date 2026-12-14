@@ -125,6 +125,7 @@ func serve(
 				MinSize: artifactsSettings.RedirectMinSize, TTL: artifactsSettings.RedirectTTL,
 				CDNMaxSize: cdnMaxSize(cfg.Blob),
 			},
+			ManagementBodyLimit:         int64(cfg.Server.ManagementBodyLimit),
 			FolderDownloadMaxConcurrent: artifactsSettings.FolderDownloadMaxConcurrent,
 			AQL: artifactshttp.AQLLimits{
 				MaxResults:    artifactsSettings.AQLMaxResults,

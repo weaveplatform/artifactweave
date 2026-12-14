@@ -117,6 +117,8 @@
 //
 // # Status
 //
+// RUN-02 (#2363) configures the metadata and multipart management routes' body limit.
+//
 // Implemented P1 to P9c as the server root's management handlers; P9d made
 // them the ArtifactoryAPI partial (WEB-08), moved them here (WEB-12) and
 // narrowed their store to Store (ART-22). P10 gave a virtual repository's

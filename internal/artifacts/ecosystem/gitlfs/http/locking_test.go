@@ -724,3 +724,37 @@ func TestAccGitLFSLockMediaTypeRejectionsPreserveState(t *testing.T) {
 		t.Fatalf("invalid media type changed locks: %+v, err=%v", rows, err)
 	}
 }
+
+// Each request fits the decoder when padded to its bound. One more trailing
+// space keeps the JSON valid and isolates the body limit from field validation.
+func TestAccLFSLockRequestBound(t *testing.T) {
+	f := lockFixture(t, repo.Local)
+	var id string
+	for _, tc := range []struct {
+		path, payload string
+		limit, ok     int
+	}{
+		{"/locks", `{"path":"asset.bin"}`, 16 << 10, http.StatusCreated},
+		{"/locks/verify", `{}`, 16 << 10, http.StatusOK},
+		{"/unlock", `{}`, 16 << 10, http.StatusOK},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			path := tc.path
+			if path == "/unlock" {
+				path = "/locks/" + id + "/unlock"
+			}
+			body := tc.payload + strings.Repeat(" ", tc.limit-len(tc.payload))
+			code, _ := lockCall(t, f, http.MethodPost, path, "alice", body+" ")
+			if code != http.StatusBadRequest {
+				t.Fatalf("above limit: status %d, want 400", code)
+			}
+			code, reply := lockCall(t, f, http.MethodPost, path, "alice", body)
+			if code != tc.ok {
+				t.Fatalf("at limit: status %d, want %d: %+v", code, tc.ok, reply)
+			}
+			if tc.path == "/locks" {
+				id = reply.Lock.ID
+			}
+		})
+	}
+}

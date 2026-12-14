@@ -72,6 +72,8 @@
 //
 // # Status
 //
+// RUN-02 (#2363) adds the management body limit to the server section.
+//
 // P18 adds metrics.enabled and metrics.collect_interval.
 //
 // Implemented P0 to P9c: each phase added the keys of what it built. Moved

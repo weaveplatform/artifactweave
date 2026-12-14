@@ -32,7 +32,7 @@
 //
 // # Outputs
 //
-//   - RequestID and RequestIDHeader, AccessLog, RecoverPanic, BodyLimit and
+//   - RequestID and RequestIDHeader, AccessLog, RecoverPanic, ManagementLimit, BodyLimit and
 //     BodyTooLarge, NormalizeContentType, BindingError, CollectionSlash,
 //     HeadAsGet and HeadLengthUnknown.
 //
@@ -73,6 +73,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/1069
 //
 // # Status
+//
+// RUN-02 (#2363) lets a router select its management body limit.
 //
 // Implemented P0 to P9c, as the server root's middleware.go: request IDs,
 // the access log, recovery, the body limit, content-type normalisation and

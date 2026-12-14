@@ -95,6 +95,8 @@
 //
 // # Status
 //
+// RUN-02 (#2363) applies the configured management body limit to replication execution.
+//
 // REP-01 configuration, durable single-target status and stored-config execute
 // are implemented. One-shot overrides and advanced, event-driven
 // and checksum replication retain their separate generated/deferred owners.

@@ -34,8 +34,8 @@ func (s *Kit) publicKeyContent(ctx context.Context, f Found) (io.ReadSeekCloser,
 		_ = content.Close()
 		return nil, errPublicKeyTooLarge
 	}
-	// A public field admitted through the management API fits this existing
-	// bound; an out-of-band artifact must not force an unbounded allocation.
+	// The key was already stored. Lowering the request limit must leave it
+	// readable, while an out-of-band artifact still needs a fixed bound.
 	body, err := io.ReadAll(io.LimitReader(content, middleware.ManagementBodyLimit+1))
 	if err == nil && len(body) > middleware.ManagementBodyLimit {
 		err = errPublicKeyTooLarge

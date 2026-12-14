@@ -10,7 +10,7 @@ import (
 func TestUnitServerConfig(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		cfg, err := Load(LoadOptions{})
-		want := Server{ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 0, MaxHeaderBytes: 1 << 20}
+		want := Server{ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 0, MaxHeaderBytes: 1 << 20, ManagementBodyLimit: 64 << 20}
 		if err != nil || cfg.Server != want {
 			t.Fatalf("defaults: %+v, want %+v (load error: %v)", cfg.Server, want, err)
 		}
@@ -26,17 +26,17 @@ func TestUnitServerConfig(t *testing.T) {
 				t.Fatalf("%s: %+v, want %+v (load error: %v)", layer, cfg.Server, want, err)
 			}
 		}
-		check("file", Server{ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10})
+		check("file", Server{ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10, ManagementBodyLimit: 64 << 20})
 
 		opts.Env = envOf(map[string]string{
 			"ARTIFACTWEAVE_SERVER_READ_HEADER_TIMEOUT": "40s",
 			"ARTIFACTWEAVE_SERVER_IDLE_TIMEOUT":        "50s",
 			"ARTIFACTWEAVE_SERVER_MAX_HEADER_BYTES":    "32KiB",
 		})
-		check("env", Server{ReadHeaderTimeout: 40 * time.Second, IdleTimeout: 50 * time.Second, MaxHeaderBytes: 32 << 10})
+		check("env", Server{ReadHeaderTimeout: 40 * time.Second, IdleTimeout: 50 * time.Second, MaxHeaderBytes: 32 << 10, ManagementBodyLimit: 64 << 20})
 
 		opts.Flags = map[string]string{"server.max_header_bytes": "64KiB"}
-		check("flags", Server{ReadHeaderTimeout: 40 * time.Second, IdleTimeout: 50 * time.Second, MaxHeaderBytes: 64 << 10})
+		check("flags", Server{ReadHeaderTimeout: 40 * time.Second, IdleTimeout: 50 * time.Second, MaxHeaderBytes: 64 << 10, ManagementBodyLimit: 64 << 20})
 	})
 
 	t.Run("refusals", func(t *testing.T) {
@@ -59,6 +59,31 @@ func TestUnitServerConfig(t *testing.T) {
 		cfg, err := Load(LoadOptions{Flags: map[string]string{"server.idle_timeout": "0s"}})
 		if err != nil || cfg.Server.IdleTimeout != 0 {
 			t.Fatalf("idle timeout 0s: %+v %v", cfg.Server, err)
+		}
+	})
+
+	t.Run("management_body_limit", func(t *testing.T) {
+		const key = "server.management_body_limit"
+		var opts LoadOptions
+		check := func(layer string, want ByteSize) {
+			t.Helper()
+			cfg, err := Load(opts)
+			if err != nil || cfg.Server.ManagementBodyLimit != want {
+				t.Fatalf("%s: management body limit %v, want %v (load error %v)", layer, cfg.Server.ManagementBodyLimit, want, err)
+			}
+		}
+		check("default", 64<<20)
+		opts.File = writeFile(t, "server:\n  management_body_limit: 1MiB\n")
+		check("file", 1<<20)
+		opts.Env = envOf(map[string]string{"ARTIFACTWEAVE_SERVER_MANAGEMENT_BODY_LIMIT": "8MiB"})
+		check("env", 8<<20)
+		opts.Flags = map[string]string{key: "1GiB"}
+		check("flags", 1<<30)
+		for _, value := range []string{"512KiB", "2GiB"} {
+			opts.Flags[key] = value
+			if _, err := Load(opts); !errors.Is(err, ErrInvalidValue) || !strings.Contains(err.Error(), key) {
+				t.Errorf("%s: want ErrInvalidValue for %s, got %v", value, key, err)
+			}
 		}
 	})
 

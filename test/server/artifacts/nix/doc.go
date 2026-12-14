@@ -45,4 +45,6 @@
 // # Status
 //
 // Implemented P9c. P9d moved the tests here from internal/app (TST-07).
+//
+// The binary-cache suite checks a successful NAR deletion with an unread request body (#2363).
 package nix

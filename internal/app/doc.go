@@ -124,6 +124,8 @@
 //
 // # Status
 //
+// RUN-02 (#2363) wires the configured management body limit into its routes.
+//
 // P18 wires the telemetry provider into the work queue and modules, and drains it before closing the store.
 //
 // Implemented P0 to P9c. Moved here in P9d (WEB-18); WEB-19 added the module

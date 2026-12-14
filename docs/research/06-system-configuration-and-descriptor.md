@@ -1028,6 +1028,22 @@ as 11.0.25 **[S]**.
 | Idle keep-alive timeout | The 7.161.26 service connector appears to inherit the 60 s `connectionTimeout` for `keepAliveTimeout` and Tomcat's 100 requests per keep-alive connection without overrides. The JFrog Router's effective client-facing idle deadline is unverified. | [7.161.26 connector templates][server-dist], Tomcat 11.0.25's [keep-alive timeout fallback][server-tomcat-keep-alive] and [request cap][server-tomcat-request-cap], and [JFrog system.yaml reference][server-jfrog-yaml]. | **[I]** |
 | Request-header size | JFrog documents 8 KB for the service, 16 KB for the UI, 64 KB for the Router, and 8 KB for Nginx. Oversized requests can receive 400 or 431. The KB shows how to set `maxHttpHeaderSize` through `extraConfig` on the Artifactory and Access connectors. | [JFrog KB on large request headers][server-jfrog-size]; [Tomcat 11.0.25 connector reference][server-tomcat] gives the service default as 8,192 bytes. | **[D]** |
 
+The 7.161.26 distribution's two service connector templates leave `maxPostSize`
+and `maxSwallowSize` unset **[S]**. Tomcat uses the first for converting form
+data to request parameters and the second for discarding an aborted upload.
+Neither imposes a management body cap on JSON. The OSS archive's
+`base/config/.../ConstantValues.java` and `web/rest/.../rest/filter` and
+`rest/common` filters expose no general JSON request size limit **[S]**.
+The system.yaml reference documents payload size settings for outgoing
+webhooks **[D]**. JFrog's Helm examples leave proxy body sizes unlimited
+**[S]**. JFrog's upload KB attributes its 413 to a reverse proxy **[KB]**,
+and the reporter in RTFACT-27350 resolved an artifact upload 413 at ingress
+**[J]**. A general management JSON limit and its refusal text remain
+unconfirmed at the public 7.x endpoint **[I]**. [Distribution][server-dist],
+[Tomcat connector settings][server-body-tomcat], [OSS source][server-body-source],
+[system.yaml][server-jfrog-yaml], [Helm values][server-body-helm],
+[JFrog upload KB][server-body-proxy], [RTFACT-27350][server-body-jira].
+
 The [system.yaml reference][server-jfrog-yaml] gives a `connectionTimeout`
 example under `artifactory.tomcat.connector.extraConfig`. Its
 `router.entrypoints` lists the port settings and `externalHost`, which lets the
@@ -1043,6 +1059,11 @@ describes intermediary or client timeouts while an active download waits.
 The timeout rows are for runtime confirmation in P19
 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)).
 
+[server-body-tomcat]: https://github.com/apache/tomcat/blob/11.0.25/webapps/docs/config/http.xml
+[server-body-source]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-sources.tar.gz
+[server-body-helm]: https://github.com/jfrog/charts/blob/master/stable/artifactory/values.yaml
+[server-body-proxy]: https://jfrog.com/help/r/how-do-i-solve-request-entity-too-large-response
+[server-body-jira]: https://jfrog.atlassian.net/browse/RTFACT-27350
 [server-dist]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-windows.zip
 [server-jfrog-yaml]: https://docs.jfrog.com/installation/docs/artifactory-system-yaml
 [server-jfrog-size]: https://jfrog.com/help/r/artifactory-how-to-resolve-large-request-header-errors-and-increase-limit

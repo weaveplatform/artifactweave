@@ -169,3 +169,4 @@ server:
   read_header_timeout: 25s
   idle_timeout: 2m
   max_header_bytes: 64KiB
+  management_body_limit: 8MiB

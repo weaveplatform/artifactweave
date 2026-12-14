@@ -143,6 +143,8 @@
 //
 // # Status
 //
+// RUN-02 checks the byte limits on batch requests and lock operations.
+//
 // Implemented P9c, which delivered the plan's P33 group (issues #782 to
 // #788). Moved here in P9d. P10 put virtual reads and writes on the shared
 // engine (ADP-07, #1540).

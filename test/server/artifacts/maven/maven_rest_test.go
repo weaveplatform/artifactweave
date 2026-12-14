@@ -8,10 +8,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
@@ -53,12 +56,7 @@ func TestAccCalculateMetadataOverHTTP(t *testing.T) {
 	wantStatus(t, w.do("DELETE", base+"maven-metadata.xml", "admin", ""), http.StatusNoContent)
 	wantStatus(t, w.do("GET", base+"maven-metadata.xml", "admin", ""), http.StatusNotFound)
 
-	rec := w.do(
-		"POST",
-		"/artifactory/api/maven/calculateMetadata/maven-local/com/acme",
-		"admin",
-		"",
-	)
+	rec := support.DoWithBody(t, w.h, http.MethodPost, "/artifactory/api/maven/calculateMetadata/maven-local/com", support.Basic("admin", "pw"), support.UnreadBody(t))
 	wantStatus(t, rec, http.StatusOK)
 	if rec.Body.Len() != 0 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
 		t.Fatalf("%q %q", rec.Header().Get("Content-Type"), rec.Body)
@@ -92,7 +90,12 @@ func TestAccGeneratePomOverHTTP(t *testing.T) {
 	base := "/artifactory/maven-local/com/acme/app/"
 	gen := "/artifactory/api/maven/generatePom/maven-local/com/acme/app/"
 	w.put(base+"1.0/app-1.0.jar", jar(mavenPOM("com.acme", "app", "1.0")))
-	rec := w.do("POST", gen+"1.0/app-1.0.jar", "admin", "")
+	const singleSegment = "/artifactory/api/maven/generatePom/maven-local/com%2Facme%2Fapp%2F1.0%2Fapp-1.0.jar"
+	router := w.h.(chi.Router)
+	if pattern := router.Find(chi.NewRouteContext(), http.MethodPost, singleSegment); pattern != "/artifactory/api/maven/generatePom/{repoKey}/{jarFilePath}" {
+		t.Fatalf("encoded jar matched %s", pattern)
+	}
+	rec := support.DoWithBody(t, w.h, http.MethodPost, singleSegment, support.Basic("admin", "pw"), support.UnreadBody(t))
 	wantStatus(t, rec, http.StatusOK)
 	if rec.Body.Len() != 0 {
 		t.Fatalf("body %q", rec.Body)

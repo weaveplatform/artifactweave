@@ -35,5 +35,7 @@
 //
 // # Status
 //
+// RUN-02 verifies workspace lock and delete operations ignore request bodies.
+//
 // Implemented P8; P9b moved the tests here from the server root (issue 673).
 package terraformbackend
