@@ -481,6 +481,13 @@ func TestUnitDistributeAbort(t *testing.T) {
 	if !slices.Equal(g.tr.canceled, []string{"distribution:7:jfrt@paris"}) {
 		t.Fatalf("canceled %v", g.tr.canceled)
 	}
+	before, err := g.d.Tracker(ctx, admin, "app", "1", 7)
+	if err != nil || len(before.Jobs) != 2 || before.Jobs[1].Status != model.JobAborted || before.Tracker.Finished.IsZero() {
+		t.Fatalf("before the edge reported the abort: %+v %v", before, err)
+	}
+	if status, general := before.Jobs[1].Wire(); status != model.JobFailed || general != model.GeneralAborted {
+		t.Fatalf("abort on the wire before the edge reported: %q %q", status, general)
+	}
 	must(t, g.d.Received(ctx, "jfrt@paris", "distribution:7:jfrt@paris", releasesapi.StatusEntry{
 		V: 1, Status: releasesapi.StatusFailed, GeneralError: releasesapi.GeneralAborted,
 	}))
