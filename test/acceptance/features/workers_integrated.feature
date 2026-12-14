@@ -423,7 +423,7 @@ Feature: Every produced worker action in one integrated session
     When I run jf "rt curl -XGET /qua-remote/stop/info-request/x.bin --server-id workers"
     Then the server answered 403 to GET "/artifactory/qua-remote/stop/info-request/x.bin" since the last command
     And the output contains "BEFORE_REMOTE_INFO_REQUEST refused by the integrated session"
-    When I run jf "rt curl -XGET /qua-remote/stop/download/x.bin --server-id workers"
+    When I run jf "rt curl -XGET /qua-remote/stop/download/x.bin --server-id workers" for the integrated remote download refusal
     Then the server answered 403 to GET "/artifactory/qua-remote/stop/download/x.bin" since the last command
     And the output contains "BEFORE_REMOTE_DOWNLOAD refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/alt-path/x.bin --server-id workers"
