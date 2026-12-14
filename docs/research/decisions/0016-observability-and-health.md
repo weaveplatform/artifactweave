@@ -64,11 +64,17 @@ a store's own error can carry a database host and user, a file path or a bucket 
 cause goes to the access log with the request. Whether 7.x's reason text carries such
 detail is **[I]**.
 
-`GET /artifactory/api/v1/metrics` serves HTTP request and persistent work-queue metrics
+`GET /artifactory/api/v1/metrics` serves HTTP request, persistent work-queue, scheduler
+and worker metrics
 in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
 or a token with `system:metrics:r` receives 200, with an empty body when metrics are
-disabled. Storage, cache, upstream, scheduler and worker families follow in OBS-04 through
-OBS-06. Logs are already
+disabled. Storage, cache and upstream families follow in OBS-04 and OBS-05.
+Scheduler counters report fires and dispatch outcomes by registered kind, with
+histograms for handler time and lag from the scheduled fire. Worker metrics include
+the aggregate families assigned in [section 7](../41-open-metrics-7x.md#7-workers),
+saved definitions by state, execution outcomes, time in the queue and on the helper,
+CPU time, last peak heap, skips and total before-action wait by gate decision.
+Test runs appear only in the local worker families. Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam
@@ -165,7 +171,11 @@ already scrapes. Reusing the hostweave seam keeps the platform consistent.
 ## Constraints
 
 - Metrics never contain repository paths or principals as labels; cardinality is bounded
-  to repository keys and package types.
+  to repository keys, package types and worker keys.
+- Every never-saved test program uses `worker="_unsaved"`. Saved keys beginning
+  with an underscore gain one leading underscore in metrics. Deleting a worker
+  removes its peak heap on the next scrape. Counters and histograms retain
+  cumulative values until restart.
 
 ## Verification
 

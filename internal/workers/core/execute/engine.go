@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
@@ -51,6 +53,7 @@ type Session interface {
 
 // Deps are the engine's collaborators.
 type Deps struct {
+	Meters   metric.MeterProvider
 	Store    port.Store
 	Compiler port.Compiler
 	Sandbox  port.Sandbox
@@ -83,6 +86,9 @@ type RunOptions struct {
 	// worker runs, platformHttp only reads, and no state or failure count
 	// changes (baseline rule 13).
 	TestRun bool
+	// Unsaved distinguishes a test of a named program before its first
+	// deploy from one using the definition stored under the same key.
+	Unsaved bool
 	// ForceRecord records the run whatever its outcome and the worker's
 	// debug, as a keyed test sent with debug=true is (EXE-02). The history
 	// must still be enabled.
@@ -125,9 +131,10 @@ type Target struct {
 // failures. It never holds a transaction across the sandbox (baseline rule
 // 13).
 type Engine struct {
-	d      Deps
-	limits workersapi.Limits
-	flight flight
+	d       Deps
+	limits  workersapi.Limits
+	flight  flight
+	metrics *recorder
 }
 
 // New returns an engine over d. It does no I/O.
@@ -155,7 +162,7 @@ func New(d Deps) *Engine {
 	if limits.HistoryMaxEntrySize <= 0 {
 		limits.HistoryMaxEntrySize = defaults.HistoryMaxEntrySize
 	}
-	return &Engine{d: d, limits: limits}
+	return &Engine{d: d, limits: limits, metrics: newRecorder(d.Meters)}
 }
 
 // Wants returns the enabled workers of action whose filter selects the
@@ -247,15 +254,16 @@ func (e *Engine) reaches(ctx context.Context, w model.Worker, t *Target) (bool, 
 
 // execution is one admitted run.
 type execution struct {
-	w       model.Worker
-	action  catalogue.Action
-	trigger model.WorkerTrigger
-	payload json.RawMessage
-	opts    RunOptions
-	chain   workersapi.Chain
-	trace   string
-	started time.Time
-	shared  *model.Chain
+	w        model.Worker
+	action   catalogue.Action
+	trigger  model.WorkerTrigger
+	payload  json.RawMessage
+	opts     RunOptions
+	chain    workersapi.Chain
+	trace    string
+	started  time.Time
+	shared   *model.Chain
+	finished bool
 	// Context calls can overlap. Keep values returned before a rotation until output is rendered.
 	seen sync.Map // map[string]struct{}
 }
@@ -292,6 +300,7 @@ func (e *Engine) Run(
 	proceed := model.Outcome{Decision: model.Proceed}
 	chain := workersapi.ChainFrom(ctx)
 	if w.Key != "" && chain.Contains(w.Key) {
+		e.metrics.skip(ctx, w.Action, "chain")
 		// The nested request comes from this worker's own execution, which
 		// holds its slot: waiting for it would only end in a queue timeout.
 		e.d.Log.DebugContext(ctx, "worker already on the call chain is not run",
@@ -299,24 +308,29 @@ func (e *Engine) Run(
 		return proceed, nil
 	}
 	if len(chain) >= e.limits.MaxCallDepth {
+		e.metrics.skip(ctx, w.Action, "depth")
 		e.d.Log.WarnContext(ctx, "worker call depth reached; worker not run",
 			"worker", w.Key, "chain", strings.Join(chain, ">"), "max_call_depth", e.limits.MaxCallDepth)
 		return proceed, nil
 	}
 	if !opts.TestRun {
 		if !w.Enabled {
+			e.metrics.skip(ctx, w.Action, "disabled")
 			return proceed, fmt.Errorf("worker %s: %w", w.Key, ErrNotRunnable)
 		}
 		if w.Blocked(e.d.Now()) {
+			e.metrics.skip(ctx, w.Action, "blocked")
 			return proceed, fmt.Errorf("worker %s until %s: %w", w.Key, w.BlockedUntil.UTC().Format(time.RFC3339), ErrBlocked)
 		}
 	}
 	if !selects(w, opts.Target) {
+		e.metrics.skip(ctx, w.Action, "filter")
 		return proceed, nil
 	}
 	if ok, err := e.reaches(ctx, w, opts.Target); err != nil {
 		return proceed, fmt.Errorf("%w: worker %s project reach: %w", ErrRetry, w.Key, err)
 	} else if !ok {
+		e.metrics.skip(ctx, w.Action, "project")
 		return proceed, nil
 	}
 	action, _ := catalogue.Lookup(string(w.Action))
@@ -327,7 +341,17 @@ func (e *Engine) Run(
 		w: w, action: action, trigger: t, payload: payload, opts: opts, chain: chain,
 		trace: newTraceID(), started: e.d.Now(),
 	}
-	return e.run(ctx, x)
+	if e.metrics == nil {
+		return e.run(ctx, x)
+	}
+	e.metrics.begin(ctx, x)
+	defer e.metrics.end(ctx, x)
+	out, err := e.run(ctx, x)
+	// Some finished runs also return ErrRetry, notably a queue timeout.
+	if err != nil && !x.finished {
+		e.metrics.count(ctx, x, "internal_error")
+	}
+	return out, err
 }
 
 // run admits x and runs it.
@@ -430,7 +454,11 @@ func (e *Engine) state(ctx context.Context, x *execution) (map[string]string, er
 	}
 	st, err := e.d.Store.Workers().State(ctx, x.w.Key)
 	if errors.Is(err, kernel.ErrNotFound) && x.opts.TestRun {
-		// A keyed test of a key never saved has no state.
+		// A keyed test uses empty state even when its saved definition was
+		// deleted between lookup and admission. It must not restore that gauge.
+		if !x.opts.Unsaved && e.metrics != nil {
+			e.metrics.dropWriter(x)
+		}
 		return map[string]string{}, nil
 	}
 	if err != nil {
@@ -575,6 +603,10 @@ func (e *Engine) saveState(ctx context.Context, x *execution, staged map[string]
 // observe writes the history and debug console, counts failures and returns
 // the protected console lines when the caller requested them.
 func (e *Engine) observe(ctx context.Context, x *execution, out model.RunOutput) []model.LogEntry {
+	x.finished = true
+	if e.metrics != nil {
+		e.metrics.record(ctx, x, out)
+	}
 	failed := out.ErrorCode != ""
 	record := e.records(x, failed)
 	if e.counts(x, out) {

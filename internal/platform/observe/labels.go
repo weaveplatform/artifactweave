@@ -11,10 +11,16 @@ var AllowedLabels = map[string]string{
 	"method":       "standard HTTP methods or OTHER",
 	"status":       "HTTP response codes or aborted",
 	"status_class": "HTTP response classes or aborted",
-	// OBS-02, persistent work queue and histogram boundaries.
-	"kind":    "work kinds are code constants",
-	"state":   "work queue states are code constants",
-	"outcome": "work run outcomes are code constants",
+	// OBS-06
+	"worker":   "saved workers and one unsaved bucket",
+	"action":   "worker catalogue actions or other",
+	"trigger":  "worker trigger constants or other",
+	"decision": "before-action gate decisions",
+	"reason":   "worker skip reasons",
+	// OBS-02 and OBS-06
+	"kind":    "work and registered schedule kinds or other",
+	"state":   "work queue and worker states",
+	"outcome": "work, schedule and worker run outcomes",
 	"le":      "bucket boundaries are fixed by the instrument",
 }
 

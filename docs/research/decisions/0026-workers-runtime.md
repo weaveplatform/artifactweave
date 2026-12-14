@@ -932,10 +932,12 @@ Alternatives considered (by the owner):
   support fail at save time with the compile error, and the supported subset is documented
   for authors.
 - Before-actions add latency to the hooked requests. A request no enabled worker selects
-  pays an index lookup and nothing else (`TestAccWorkersUnmatchedDownloadLatency`). Metrics
-  per worker, the execution time of before-actions among them, are P18's (decision
-  [0016](0016-observability-and-health.md)). P17 reports through logs and the execution
-  history.
+  pays an index lookup and nothing else (`TestAccWorkersUnmatchedDownloadLatency`).
+  `GET /artifactory/api/v1/metrics` reports executions, outcomes, duration, queue
+  time, CPU time and last peak heap per worker. Each before-action gate also reports
+  the operation's full wait across workers, including queueing, by action and final
+  decision ([0016](0016-observability-and-health.md)). Logs and execution history
+  continue to report individual runs.
 - The stop and warn result statuses per action are not documented beyond
   `DOWNLOAD_PROCEED`; artifactweave defines `<FAMILY>_PROCEED`, `<FAMILY>_STOP` and
   `<FAMILY>_WARN` per action, accepts the numbers and bare names beside them, and records

@@ -24,6 +24,8 @@
 //
 // # Outputs
 //
+//   - Before-action duration by action and final decision. One observation
+//     covers all candidate workers, including queueing.
 //   - Wants: whether any enabled, unblocked worker of the action could
 //     match, answered from memory.
 //   - Before: artapi.GateDecision, proceed, refuse with the first STOP's
@@ -56,6 +58,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2256 (HOOK-01).
 //
 // # Status
+//
+// P18 OBS-06 measures the time an artifact operation waits in Before.
 //
 // Implemented in HOOK-01: Wants, Before and the index's refresh. The item
 // routes, the native download routes, the Docker registry, VCS and P2 gate

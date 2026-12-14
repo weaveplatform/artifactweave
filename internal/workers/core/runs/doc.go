@@ -59,6 +59,9 @@
 //
 // # Status
 //
+// P18 OBS-06 distinguishes named unsaved tests from tests of saved workers
+// for metric labels without changing execution identity.
+//
 // Implemented P17 (EXE-02). SEC-13 (#2410) verifies exact-input replay
 // with current code and the refusal when truncation removed the input.
 //

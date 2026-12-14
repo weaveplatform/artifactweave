@@ -84,6 +84,8 @@ type Observer func(ctx context.Context, before, after *model.Worker)
 
 // Deps are the service's collaborators.
 type Deps struct {
+	// Forget removes a deleted worker's last reported peak heap.
+	Forget   func(string)
 	Store    port.Store
 	Compiler port.Compiler
 	// Projects tells whether a project exists. Nil means none does, so a
@@ -707,6 +709,9 @@ func (s *Service) Delete(ctx context.Context, key, project string) error {
 		}
 		if err := ws.Delete(tctx, key); err != nil {
 			return fmt.Errorf("delete worker %q: %w", key, err)
+		}
+		if s.d.Forget != nil {
+			s.d.Store.AfterCommit(tctx, func() { s.d.Forget(key) })
 		}
 		s.notify(tctx, ctx, &before, nil)
 		return nil

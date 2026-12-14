@@ -78,13 +78,23 @@ func checkMetricsAnswer(t *testing.T, rec *httptest.ResponseRecorder, status int
 
 func testMetricsRouter(t *testing.T, enabled, postgres bool) (*Runtime, http.Handler) {
 	t.Helper()
+	return metricsRouterWithClock(t, enabled, postgres, nil)
+}
+
+func metricsRouterWithClock(t *testing.T, enabled, postgres bool, clock *scheduleClock) (*Runtime, http.Handler) {
+	t.Helper()
 	cfg := testConfig(t)
 	cfg.Metrics.Enabled = enabled
 	cfg.Bootstrap.AdminPassword = "metrics-fixture-password"
 	if postgres {
 		cfg.Database.Driver, cfg.Database.DSN = "postgres", sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
 	}
-	rt, _ := cleanupRuntime(t, cfg)
+	var rt *Runtime
+	if clock == nil {
+		rt, _ = cleanupRuntime(t, cfg)
+	} else {
+		rt = openScheduleInstance(t, cfg, clock).rt
+	}
 	return rt, NewRouter(
 		RouterConfig{
 			Store:   rt.Store,
@@ -95,6 +105,8 @@ func testMetricsRouter(t *testing.T, enabled, postgres bool) (*Runtime, http.Han
 			Work:    rt.Work,
 			Logger:  rt.Logging.Logger("test"),
 			Metrics: rt.modules.operations.HTTP(),
+			Workers: rt.modules.workers,
+			Gate:    rt.Artifacts.Gate(),
 			Meters:  rt.Telemetry.Meters(),
 		},
 	)
@@ -167,8 +179,10 @@ func TestAccMetricsDisabled(t *testing.T) {
 func TestAccMetricsExposition(t *testing.T) {
 	for _, driver := range []string{"sqlite", "postgres"} {
 		t.Run(driver, func(t *testing.T) {
-			rt, h := testMetricsRouter(t, true, driver == "postgres")
+			clock := &scheduleClock{now: scheduleStart}
+			rt, h := metricsRouterWithClock(t, true, driver == "postgres", clock)
 			exerciseMetrics(t, rt, h)
+			exerciseWorkerMetrics(t, rt, h, clock)
 			rec := do(t, h, http.MethodGet, metricsPath, basic("admin", "metrics-fixture-password"), "")
 			checkMetricsAnswer(t, rec, http.StatusOK)
 			f := observetest.Parse(t, rec.Body.String())
@@ -186,6 +200,16 @@ func TestAccMetricsExposition(t *testing.T) {
 				}
 			}
 			wantFamilies := []string{
+				// OBS-06
+				"artifactweave_schedule_fires_total", "artifactweave_schedule_runs_total",
+				"artifactweave_schedule_run_duration_seconds", "artifactweave_schedule_lag_seconds",
+				"artifactweave_workers_executions_total", "artifactweave_workers_skipped_total",
+				"artifactweave_workers_execution_duration_seconds", "artifactweave_workers_execution_queued_seconds",
+				"artifactweave_workers_execution_cpu_seconds_total", "artifactweave_workers_execution_peak_heap_bytes",
+				"artifactweave_workers_saved", "artifactweave_workers_before_action_duration_seconds",
+				"jfwks_execution_count_count", "jfwks_execution_cpu_time_count", "jfwks_execution_time_count",
+				"jfwks_execution_failure_count", "jfwks_execution_success_count", "jfwks_execution_processing_count",
+				"jfwks_workers_count_total",
 				// OBS-03
 				"artifactweave_http_server_requests_total", "artifactweave_http_server_request_duration_seconds", "artifactweave_http_server_active_requests",
 				"artifactweave_work_runs_total", "artifactweave_work_items", "artifactweave_work_oldest_pending_seconds",

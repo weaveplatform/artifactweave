@@ -20,5 +20,5 @@
 //
 // # Status
 //
-// Implemented in P18.
+// Implemented in P18. OBS-06 bounds scheduler and worker labels.
 package observe

@@ -124,6 +124,9 @@
 //
 // # Status
 //
+// P18 OBS-06 exposes scheduler and worker metrics on the Artifactory scrape.
+// The worker sampler stops before the store closes.
+//
 // Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
 //
 // P18 wires the telemetry provider into the work queue and modules, serves the authorized
