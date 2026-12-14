@@ -1795,6 +1795,46 @@ components:
       x-go-type: repo.Config
       x-go-type-import:
         path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
+    PublicRemoteRepositoryConfiguration:
+      description: The remote repository fields visible to a reader without administrative access. The upstream URL and settings are omitted.
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - rclass
+      properties:
+        description:
+          type: string
+        excludesPattern:
+          type: string
+        includesPattern:
+          type: string
+        key:
+          type: string
+        notes:
+          description: Empty in the public response. The stored notes are visible only to administrators.
+          enum:
+          - ''
+          type: string
+        packageType:
+          $ref: '#/components/schemas/PackageTypeRemote'
+        rclass:
+          enum:
+          - remote
+          type: string
+        repoLayoutRef:
+          type: string
+      x-go-type: repo.Config
+      x-go-type-import:
+        path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
+    RemoteRepositoryReadConfiguration:
+      description: The administrator configuration with a required upstream URL, or the public subset without the upstream settings.
+      oneOf:
+      - $ref: '#/components/schemas/RemoteRepositoryConfiguration'
+      - $ref: '#/components/schemas/PublicRemoteRepositoryConfiguration'
+      x-go-type: repo.Config
+      x-go-type-import:
+        path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
     RemoveRepositoryFailureReport:
       description: Report returned when deleting a repository did not fully succeed. The configuration is kept whenever
         this shape is returned.
@@ -1886,8 +1926,7 @@ components:
       - statusMessage
       type: object
     RepositoryConfiguration:
-      description: A repository configuration of any class, discriminated by rclass. This is the shape every create,
-        update and read operation uses; the class-specific schemas list the fields each class honours.
+      description: A full repository configuration of any class, discriminated by rclass. The class-specific schemas list the fields each class honours.
       discriminator:
         mapping:
           federated: '#/components/schemas/FederatedRepositoryConfiguration'
@@ -1898,6 +1937,23 @@ components:
       oneOf:
       - $ref: '#/components/schemas/LocalRepositoryConfiguration'
       - $ref: '#/components/schemas/RemoteRepositoryConfiguration'
+      - $ref: '#/components/schemas/VirtualRepositoryConfiguration'
+      - $ref: '#/components/schemas/FederatedRepositoryConfiguration'
+      x-go-type: repo.Config
+      x-go-type-import:
+        path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
+    RepositoryReadConfiguration:
+      description: A repository configuration as visible to the caller, discriminated by rclass.
+      discriminator:
+        mapping:
+          federated: '#/components/schemas/FederatedRepositoryConfiguration'
+          local: '#/components/schemas/LocalRepositoryConfiguration'
+          remote: '#/components/schemas/RemoteRepositoryReadConfiguration'
+          virtual: '#/components/schemas/VirtualRepositoryConfiguration'
+        propertyName: rclass
+      oneOf:
+      - $ref: '#/components/schemas/LocalRepositoryConfiguration'
+      - $ref: '#/components/schemas/RemoteRepositoryReadConfiguration'
       - $ref: '#/components/schemas/VirtualRepositoryConfiguration'
       - $ref: '#/components/schemas/FederatedRepositoryConfiguration'
       x-go-type: repo.Config
@@ -3296,7 +3352,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RepositoryConfiguration'
+                $ref: '#/components/schemas/RepositoryReadConfiguration'
             application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json:
               schema:
                 $ref: '#/components/schemas/FederatedRepositoryConfiguration'
@@ -3305,7 +3361,7 @@ paths:
                 $ref: '#/components/schemas/LocalRepositoryConfiguration'
             application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json:
               schema:
-                $ref: '#/components/schemas/RemoteRepositoryConfiguration'
+                $ref: '#/components/schemas/RemoteRepositoryReadConfiguration'
             application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json:
               schema:
                 $ref: '#/components/schemas/VirtualRepositoryConfiguration'
@@ -3792,7 +3848,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RepositoryConfiguration'
+                $ref: '#/components/schemas/RepositoryReadConfiguration'
             application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json:
               schema:
                 $ref: '#/components/schemas/FederatedRepositoryConfiguration'
@@ -3801,7 +3857,7 @@ paths:
                 $ref: '#/components/schemas/LocalRepositoryConfiguration'
             application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json:
               schema:
-                $ref: '#/components/schemas/RemoteRepositoryConfiguration'
+                $ref: '#/components/schemas/RemoteRepositoryReadConfiguration'
             application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json:
               schema:
                 $ref: '#/components/schemas/VirtualRepositoryConfiguration'

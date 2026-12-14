@@ -140,6 +140,8 @@
       "distribution_test.go",
       "distribution_transport_test.go",
       "docker_list_errors_test.go",
+      "domain_converter_contract_test.go",
+      "domain_projection_contract_test.go",
       "edge_test.go",
       "error_profiles_p8_test.go",
       "federated_binaries_status_test.go",
