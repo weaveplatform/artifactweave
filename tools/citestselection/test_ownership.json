@@ -166,6 +166,7 @@
       "matrix_reindex_test.go",
       "matrix_test.go",
       "metrics_test.go",
+      "metrics_workers_test.go",
       "modules_test.go",
       "native_login_ledger_test.go",
       "npm_fixture_test.go",
