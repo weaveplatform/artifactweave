@@ -15,9 +15,11 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 type sourceSecurity struct {
+	revocation         *revocation.Set
 	base               *url.URL
 	config             repo.Config
 	policy             *destinationPolicy
@@ -82,11 +84,11 @@ func (s *sourceSecurity) prepare(req *http.Request) error {
 }
 
 type secureTransport struct {
-	source     *sourceSecurity
-	base       *http.Transport
-	mu         sync.Mutex
-	clients    map[string]*http.Transport
-	forwarders map[*http.Transport]http.RoundTripper
+	source  *sourceSecurity
+	base    *http.Transport
+	mu      sync.Mutex
+	clients map[string]*http.Transport
+	pools   map[*http.Transport]outbound.Transport
 }
 
 func (s *sourceSecurity) transport(base *http.Transport) (http.RoundTripper, func()) {
@@ -97,11 +99,11 @@ func (s *sourceSecurity) transport(base *http.Transport) (http.RoundTripper, fun
 func (t *secureTransport) close() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, tr := range t.clients {
+	for _, tr := range t.pools {
 		tr.CloseIdleConnections()
 	}
 	t.clients = make(map[string]*http.Transport)
-	t.forwarders = make(map[*http.Transport]http.RoundTripper)
+	clear(t.pools)
 	t.base.CloseIdleConnections()
 }
 
@@ -152,14 +154,8 @@ func (t *secureTransport) roundTrip(req *http.Request) (*http.Response, error) {
 			remote.Origin(req.URL) != remote.Origin(t.source.base)
 		// Eviction or credential rotation may close the pool after selection.
 		// Keep its authentication wrapper with the selected transport in flight.
-		tr, forward := t.forAuthority(req.URL, proxy, noAuth)
-		var res *http.Response
-		var roundErr error
-		if forward != nil {
-			res, roundErr = forward.RoundTrip(physical)
-		} else {
-			res, roundErr = tr.RoundTrip(physical)
-		}
+		_, pool := t.forAuthority(req.URL, proxy, noAuth)
+		res, roundErr := pool.RoundTrip(physical)
 		if errors.Is(roundErr, outbound.ErrSecurity) {
 			roundErr = remote.ErrSecurity
 		}
@@ -180,7 +176,7 @@ func (t *secureTransport) roundTrip(req *http.Request) (*http.Response, error) {
 	return nil, err
 }
 
-func (t *secureTransport) forAuthority(logical, proxy *url.URL, noAuth bool) (*http.Transport, http.RoundTripper) {
+func (t *secureTransport) forAuthority(logical, proxy *url.URL, noAuth bool) (*http.Transport, outbound.Transport) {
 	key := remote.Origin(logical)
 	if noAuth {
 		key += "|no-auth"
@@ -191,14 +187,14 @@ func (t *secureTransport) forAuthority(logical, proxy *url.URL, noAuth bool) (*h
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if tr := t.clients[key]; tr != nil {
-		return tr, t.forwarders[tr]
+		return tr, t.pools[tr]
 	}
 	tr := t.base.Clone()
-	tr.TLSClientConfig = &tls.Config{
+	tr.TLSClientConfig = t.source.revocation.Apply(&tls.Config{
 		MinVersion: tls.VersionTLS12,
 		RootCAs:    t.source.roots,
 		ServerName: logical.Hostname(),
-	}
+	}, "upstream")
 	if !noAuth && t.source.authorized(logical) && len(t.source.certificate.Certificate) > 0 {
 		tr.TLSClientConfig.Certificates = []tls.Certificate{t.source.certificate}
 	}
@@ -223,24 +219,26 @@ func (t *secureTransport) forAuthority(logical, proxy *url.URL, noAuth bool) (*h
 			}
 		}
 	}
+	if t.pools == nil {
+		t.pools = make(map[*http.Transport]outbound.Transport)
+	}
 	if t.source.ntlm != nil && proxy != nil && logical.Scheme == "http" && net.ParseIP(logical.Hostname()) != nil {
-		if t.forwarders == nil {
-			t.forwarders = make(map[*http.Transport]http.RoundTripper)
-		}
-		t.forwarders[tr] = t.source.ntlm.ForwardTransport(tr)
+		t.pools[tr] = t.source.ntlm.ForwardTransport(tr, t.source.revocation)
+	} else {
+		t.pools[tr] = outbound.RevocableTransport(tr, t.source.revocation)
 	}
 	// Metadata can name many public authorities. Bound retained connection pools;
 	// an evicted pool's in-flight requests keep their own transport alive.
 	if len(t.clients) >= 32 {
 		for old, client := range t.clients {
-			client.CloseIdleConnections()
+			t.pools[client].CloseIdleConnections()
 			delete(t.clients, old)
-			delete(t.forwarders, client)
+			delete(t.pools, client)
 			break
 		}
 	}
 	t.clients[key] = tr
-	return tr, t.forwarders[tr]
+	return tr, t.pools[tr]
 }
 
 // The proxy and destination use separate TLS identities. Repository client
@@ -257,13 +255,16 @@ func (t *secureTransport) dialProxy(
 	if proxy.Scheme != "https" {
 		return conn, nil
 	}
+	if t.source.revocation.Enabled() {
+		conn = outbound.GuardTLSConn(conn)
+	}
 	secure := tls.Client(
 		conn,
-		&tls.Config{
+		t.source.revocation.Apply(&tls.Config{
 			MinVersion: tls.VersionTLS12,
 			RootCAs:    t.source.roots,
 			ServerName: t.source.proxy.Hostname(),
-		},
+		}, "upstream"),
 	)
 	if err = secure.HandshakeContext(ctx); err != nil {
 		_ = conn.Close()

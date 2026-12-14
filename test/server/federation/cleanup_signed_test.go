@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -97,6 +98,7 @@ func connectCleanupNodes(t *testing.T, a, b *signedCleanupNode) {
 		)(
 			peeradapter.NewFactory(
 				peeradapter.ClientOptions{
+					Revocation:            revocation.Off(),
 					RootCAs:               remote.server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
 					Signer:                local.signer,
 					AllowedPrivateOrigins: []string{remote.server.URL},

@@ -24,7 +24,7 @@ func (c *Client) proxyConnection(ctx context.Context, network string, addresses 
 		}
 		// Authenticate the proxy's logical TLS name, never its checked physical
 		// address or the destination identity. No destination client cert is sent.
-		secure := tls.Client(conn, &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: c.roots, ServerName: c.proxy.Hostname()})
+		secure := tls.Client(conn, c.revocation.Apply(&tls.Config{MinVersion: tls.VersionTLS12, RootCAs: c.roots, ServerName: c.proxy.Hostname()}, c.family))
 		if err := secure.HandshakeContext(ctx); err != nil {
 			closeErr := conn.Close()
 			return nil, SafeError(errors.Join(err, closeErr))
