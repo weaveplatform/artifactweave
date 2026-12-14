@@ -98,9 +98,9 @@ func TestUnitAddFollower(t *testing.T) {
 		{" a", f1.base, "id must be at most 255 characters, without '/', control characters or surrounding spaces"},
 		{"a\x00", f1.base, "id must be at most 255 characters, without '/', control characters or surrounding spaces"},
 		{string(make([]byte, 256)), f1.base, "id must be at most 255 characters, without '/', control characters or surrounding spaces"},
-		{"a", "f1.example.com", "url must be an absolute http or https URL"},
-		{"a", "https://", "url must be an absolute http or https URL"},
-		{"a", "https://bad host/%zz", "url must be an absolute http or https URL"},
+		{"a", "f1.example.com", "pair the instances using a verified HTTPS peer URL"},
+		{"a", "https://", "pair the instances using a verified HTTPS peer URL"},
+		{"a", "https://bad host/%zz", "pair the instances using a verified HTTPS peer URL"},
 	} {
 		refusal(t, c.svc.AddFollower(ctx, bad.id, bad.url, "t", c.base), bad.reason)
 	}
@@ -186,7 +186,7 @@ func TestUnitUpdateFollower(t *testing.T) {
 	}
 	refusal(t, c.svc.UpdateFollower(ctx, "one", moved, "not-a-token", c.base), "The pairing token is malformed")
 	refusal(t, c.svc.UpdateFollower(ctx, "one", "ftp://f1.example.com", followerToken(t, f1), c.base),
-		"url must be an absolute http or https URL")
+		"pair the instances using a verified HTTPS peer URL")
 	if err := c.svc.UpdateFollower(ctx, "none", f1.base, followerToken(t, f1), c.base); !errors.Is(err, pairing.ErrNoFollower) {
 		t.Fatalf("an unknown follower: %v", err)
 	}

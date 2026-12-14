@@ -129,6 +129,8 @@ type RuntimeOptions struct {
 	// trust, which SSL_CERT_FILE and SSL_CERT_DIR extend on Linux. Tests
 	// trust their directory container's own CA here.
 	LDAPRootCAs *x509.CertPool
+	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
+	PeerRootCAs *x509.CertPool
 	// DistributionTransport, when set, wraps the distribution transport
 	// the releases module sends through: a test instance's seam, so a
 	// scenario can change what a source appends (QUA-01's altered
@@ -403,7 +405,7 @@ func openRuntime(
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
-		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
+		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, peerRoots: opts.PeerRootCAs, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
 		probeInterval: cfg.Federation.PeerProbeInterval, items: art.API().FederatedItems, feed: st, identityFeed: st,
 		distribution: mods.releases.API().Distribution, distributionSink: distributionSink(opts, mods),
 	}); err != nil {
