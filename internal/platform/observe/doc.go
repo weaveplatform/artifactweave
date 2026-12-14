@@ -20,5 +20,6 @@
 //
 // # Status
 //
-// Implemented in P18.
+// Implemented in P18. The label allow-list includes repository dimensions
+// and garbage collection pass outcomes from OBS-04.
 package observe

@@ -16,8 +16,9 @@ type Sampler struct {
 }
 
 type sample struct {
-	summary Summary
-	at      time.Time
+	summary      Summary
+	at           time.Time
+	repositories map[repositoryGroup]repositoryUsage
 }
 
 // NewSampler makes a sampler that does no I/O until Run starts.
@@ -49,7 +50,8 @@ func (s *Sampler) collect(ctx context.Context) {
 		s.log.WarnContext(ctx, "storage metric sample failed", "error", err)
 		return
 	}
-	s.last.Store(&sample{summary: sum, at: time.Now()})
+	repositories := groupRepositories(sum.Rows)
+	s.last.Store(&sample{summary: sum, at: time.Now(), repositories: repositories})
 }
 
 // Latest returns the last successful summary and its completion time, or

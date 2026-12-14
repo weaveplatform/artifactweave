@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
+	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 )
 
 func waitMetricsFixture(t *testing.T, condition func() bool) {
@@ -111,6 +113,137 @@ func TestAccMetricsStorage(t *testing.T) {
 	}
 	if f.Has("jfrt_storage_current_total_size_bytes") {
 		t.Error("unsupported JFrog storage-current-size family")
+	}
+	t.Run("repositories", func(t *testing.T) {
+		checkRepositoryMetrics(t, rt, h)
+	})
+}
+
+func checkRepositoryMetrics(t *testing.T, rt *Runtime, h http.Handler) {
+	t.Helper()
+	headers := basic("admin", "metrics-fixture-password")
+	headers["Content-Type"] = "application/json"
+	for _, row := range []struct {
+		path, body string
+		status     int
+	}{
+		{"/artifactory/api/repositories/metrics-second-local", `{"rclass":"local","packageType":"generic"}`, http.StatusOK},
+		{"/artifactory/api/repositories/metrics-npm-remote", `{"rclass":"remote","packageType":"npm","url":"https://example.invalid"}`, http.StatusOK},
+		{"/artifactory/metrics-second-local/folder/nested/one.txt", "longer", http.StatusCreated},
+		{"/artifactory/metrics-second-local/folder/two.txt", "12345678", http.StatusCreated},
+	} {
+		rec := do(t, h, http.MethodPut, row.path, headers, row.body)
+		if rec.Code != row.status {
+			t.Fatalf("PUT %s: %d %s", row.path, rec.Code, rec.Body)
+		}
+	}
+	expected, err := usage.Summarize(t.Context(), rt.Store, rt.location)
+	if err != nil || expected.ArtifactsCount != 3 {
+		t.Fatalf("repository fixture storage: %+v, %v", expected, err)
+	}
+	waitMetricsFixture(t, func() bool {
+		snapshot, _, ok := rt.usageSampler.Latest()
+		return ok && slices.Equal(snapshot.Rows, expected.Rows)
+	})
+	groups := make(map[[2]string]struct{})
+	for _, row := range expected.Rows {
+		if row.Type != "NA" {
+			groups[[2]string{row.Type, string(row.PackageType)}] = struct{}{}
+		}
+	}
+	rec := do(t, h, http.MethodGet, metricsPath, headers, "")
+	checkMetricsAnswer(t, rec, http.StatusOK)
+	body := rec.Body.String()
+	f := observetest.Parse(t, body)
+	for name, want := range map[string]float64{
+		"jfrt_stg_summary_repo_count_total":       2,
+		"jfrt_stg_summary_repo_files_total":       3,
+		"jfrt_stg_summary_repo_folders_total":     2,
+		"jfrt_stg_summary_repo_size_bytes":        21,
+		"jfrt_stg_summary_repo_max_files_total":   2,
+		"jfrt_stg_summary_repo_max_folders_total": 2,
+		"jfrt_stg_summary_repo_max_size_bytes":    14,
+	} {
+		checkRepositoryFamily(t, f, body, name, len(groups))
+		checkMetricValue(t, f, name, map[string]string{"type": "LOCAL", "package": "Generic"}, want)
+		remoteValue := float64(0)
+		if name == "jfrt_stg_summary_repo_count_total" {
+			remoteValue = 1
+		}
+		checkMetricValue(t, f, name, map[string]string{"type": "CACHE", "package": "npm"}, remoteValue)
+	}
+	const byType = "jfrt_repo_by_type_total"
+	checkRepositoryFamily(t, f, body, byType, len(groups))
+	checkMetricValue(t, f, byType, map[string]string{"type": "Local", "package": "Generic"}, 2)
+	checkMetricValue(t, f, byType, map[string]string{"type": "Remote", "package": "Npm"}, 1)
+}
+
+func checkRepositoryFamily(t *testing.T, f observetest.Families, body, name string, groups int) {
+	t.Helper()
+	if got := f.Type(name); got != "gauge" {
+		t.Errorf("%s: type %q, want gauge", name, got)
+	}
+	if count := strings.Count(body, "\n"+name+"{"); count != groups {
+		t.Errorf("%s: %d series, want %d type and package groups", name, count, groups)
+	}
+}
+
+func TestAccMetricsDatabasePool(t *testing.T) {
+	for _, driver := range []string{"sqlite", "postgres"} {
+		t.Run(driver, func(t *testing.T) {
+			cfg := testConfig(t)
+			wantMax := 0
+			if driver == "postgres" {
+				wantMax = 5
+				cfg.Database.Driver = driver
+				cfg.Database.DSN = sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
+				cfg.Database.MaxOpenConns = wantMax
+			}
+			stored, err := openStore(t.Context(), cfg, appsql.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := stored.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			db := stored.DB()
+			active, err := db.Conn(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer active.Close()
+			idle, err := db.Conn(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := idle.Close(); err != nil {
+				t.Fatal(err)
+			}
+			stats := db.Stats()
+			if stats.MaxOpenConnections != wantMax || stats.InUse < 1 || stats.Idle < 1 {
+				t.Fatalf("fixture pool: %+v, want maximum %d and active and idle connections", stats, wantMax)
+			}
+			telemetry := newMetricsProvider(t)
+			registerDatabaseMetrics(telemetry.Meters().Meter(artifactMetricsScope), db)
+			f := readMetricsProvider(t, telemetry)
+			for name, value := range map[string]int{
+				"jfrt_db_connections_active_total":     stats.InUse,
+				"jfrt_db_connections_idle_total":       stats.Idle,
+				"jfrt_db_connections_max_active_total": stats.MaxOpenConnections,
+			} {
+				checkMetricValue(t, f, name, nil, float64(value))
+				if got := f.Type(name); got != "gauge" {
+					t.Errorf("%s: type %q, want gauge", name, got)
+				}
+			}
+			if f.Has("jfrt_db_connections_min_idle_total") {
+				t.Error("unsupported JFrog DB pool minimum-idle family")
+			}
+			checkMetricValue(t, f, "artifactweave_db_connections_wait_total", nil, float64(stats.WaitCount))
+			checkMetricValue(t, f, "artifactweave_db_connections_wait_duration_seconds_total", nil, stats.WaitDuration.Seconds())
+		})
 	}
 }
 
@@ -258,41 +391,15 @@ func TestUnitJFrogFamiliesAreListed(t *testing.T) {
 
 func assertStorageFamiliesAreListed(t *testing.T) {
 	t.Helper()
-	provider := newMetricsProvider(t)
-	stored, err := openStore(t.Context(), testConfig(t), appsql.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := stored.Close(); err != nil {
-			t.Error(err)
+	rt, h := testMetricsRouter(t, true, false)
+	exerciseMetrics(t, rt, h)
+	runMetricsGC(t, h)
+	waitForStorageMetrics(t, rt)
+	f := readMetricsProvider(t, rt.Telemetry)
+	for _, name := range []string{"app_disk_used_bytes", "jfrt_stg_summary_checkpoint_binaries_total", "jfrt_repo_by_type_total"} {
+		if !f.Has(name) {
+			t.Errorf("guard fixture missing %s: %v", name, f.Names())
 		}
-	})
-	registerDatabaseMetrics(provider.Meters().Meter(artifactMetricsScope), stored.DB())
-	st := inmem.New()
-	sampler := usage.NewSampler(st, usage.Location{}, nil)
-	module, err := artifacts.New(artifacts.Deps{Meters: provider.Meters(), Store: st, UsageSampler: sampler, DataDir: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(module.Close)
-	ctx, cancel := context.WithCancel(t.Context())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		sampler.Run(ctx, time.Hour)
-	}()
-	defer func() {
-		cancel()
-		<-done
-	}()
-	waitMetricsFixture(t, func() bool {
-		_, _, ok := sampler.Latest()
-		return ok
-	})
-	f := readMetricsProvider(t, provider)
-	if !f.Has("app_disk_used_bytes") || !f.Has("jfrt_stg_summary_checkpoint_binaries_total") {
-		t.Fatalf("guard fixture exposed no storage/disk families: %v", f.Names())
 	}
 	assertJFrogFamiliesAreListed(t, f, "OBS-04")
 }

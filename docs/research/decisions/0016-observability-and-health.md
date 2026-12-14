@@ -68,7 +68,9 @@ detail is **[I]**.
 database pool, garbage collection, disk, Go runtime and process metrics
 in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
 or a token with `system:metrics:r` receives 200, with an empty body when metrics are
-disabled. Cache, upstream, scheduler and worker families follow in OBS-05 and OBS-06. Logs are already
+disabled. Storage collection attempts run every `metrics.collect_interval`. A failed
+collection retains the last successful sample and the endpoint reports its age.
+Cache, upstream, scheduler and worker families follow in OBS-05 and OBS-06. Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam

@@ -81,6 +81,8 @@ type Options struct {
 	// scheduled fire. Manual collection keeps its hot-tier scope.
 	ScheduledColdPurge func(context.Context) error
 	// OnPass receives a finished pass, including a skip or failure.
+	// It runs after the collector releases the lock and may run concurrently
+	// with a later pass.
 	OnPass func(Report, time.Duration, error)
 	// Now supplies the time; nil means time.Now.
 	Now func() time.Time
@@ -147,11 +149,14 @@ func New(st Store, blobs blob.Store, o Options) (*Collector, error) {
 // errors are joined.
 func (c *Collector) Run(ctx context.Context) (rep Report, err error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.onPass != nil {
-		start := time.Now()
-		defer func() { c.onPass(rep, time.Since(start), err) }()
-	}
+	start := time.Now()
+	defer func() {
+		elapsed := time.Since(start)
+		c.mu.Unlock()
+		if c.onPass != nil {
+			c.onPass(rep, elapsed, err)
+		}
+	}()
 	held, err := c.renew(ctx)
 	if err != nil || !held {
 		rep.Skipped = err == nil

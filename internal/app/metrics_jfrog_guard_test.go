@@ -41,9 +41,6 @@ func assertJFrogFamiliesAreListed(t testing.TB, families observetest.Families, o
 			if listed := rows[name]; listed == owner {
 				continue
 			}
-			if families.Type(name) == "histogram" && rows[name+"_bucket"] == owner {
-				continue
-			}
 			t.Errorf("JFrog-named family %s has no %s name-list row", name, owner)
 		}
 	}
