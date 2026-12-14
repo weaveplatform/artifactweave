@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel/wire"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	platforminmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -77,7 +78,10 @@ func TestAccTargetRedirectedHostsKeepProxyUseWithoutGrant(t *testing.T) {
 			}
 			store := platforminmem.New(memtx.New())
 			putProxy(t, store, "redirects", proxy, proxySecret)
-			factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{8}, 32), AllowedPrivateOrigins: []string{origin.URL, other.URL, proxyURL}})
+			factory, err := New(
+				store,
+				Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{8}, 32), AllowedPrivateOrigins: []string{origin.URL, other.URL, proxyURL}},
+			)
 			if err != nil {
 				t.Fatal(err)
 			}

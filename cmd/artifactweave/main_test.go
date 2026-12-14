@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,5 +84,24 @@ func TestUnitConfigValidateRedactsBlobEndpoints(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+func TestUnitOutboundTLSFlags(t *testing.T) {
+	t.Setenv("ARTIFACTWEAVE_OUTBOUND_TLS_CRL_FILES", "env.crl")
+	t.Setenv("ARTIFACTWEAVE_OUTBOUND_TLS_CRL_ISSUER_FILES", "env.pem")
+	cmd := newRoot()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"config", "validate", "--outbound_tls.crl_files", "first.crl, second.crl", "--outbound_tls.crl_issuer_files", "issuer.pem"})
+	if err := cmd.ExecuteContext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var result config.Config
+	if err := yaml.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(result.OutboundTLS.CRLFiles, []string{"first.crl", "second.crl"}) || !slices.Equal(result.OutboundTLS.CRLIssuerFiles, []string{"issuer.pem"}) {
+		t.Fatalf("effective TLS file settings: %+v", result.OutboundTLS)
 	}
 }

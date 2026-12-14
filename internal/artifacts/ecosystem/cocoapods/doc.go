@@ -93,7 +93,8 @@
 // # Status
 //
 // Implemented P9c, which delivered the plan's P31 group (issues #770 to
-// #775). Moved here in P9d.
+// #775). Moved here in P9d. P18 verifies the shared upstream client's
+// configured CRLs during a Git fetch.
 //
 // Delivered virtual mechanism and retained client/server evidence are mapped
 // in docs/operations/virtual-repositories.md and the generated type matrix.
