@@ -223,6 +223,9 @@ distribution:
 metrics:
     enabled: true
     collect_interval: 1m0s
+outbound_tls:
+    crl_files: []
+    crl_issuer_files: []
 workers:
     timeout: 20s
     call_timeout: 5s

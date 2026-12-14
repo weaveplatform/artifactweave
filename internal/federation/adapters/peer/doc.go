@@ -80,6 +80,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Peer and pairing clients enforce the shared outbound CRL policy.
+//
 // SEC-08 requires a verified HTTPS destination for peer grants and exchanges.
 //
 // Implemented P13 (PEER-03): the server middleware and the signing client.

@@ -82,6 +82,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Worker axios connections enforce the configured CRL policy.
+//
 // Implemented P17 (RT-04). The engine that builds and closes Services per
 // execution arrives with EXE-01; the pool that calls them with RT-03.
 // The platformToken's issue and revocation ask no token worker (HOOK-08,

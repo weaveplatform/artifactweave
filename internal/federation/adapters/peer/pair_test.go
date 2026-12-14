@@ -25,6 +25,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	platforminmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -171,7 +172,8 @@ func connect(t *testing.T, nodes ...*instanceNode) {
 			continue
 		}
 		f, err := peeradapter.NewFactory(peeradapter.ClientOptions{
-			Signer: n.signer, RootCAs: roots, AllowedPrivateOrigins: origins, Attempts: 1,
+			Revocation: revocation.Off(),
+			Signer:     n.signer, RootCAs: roots, AllowedPrivateOrigins: origins, Attempts: 1,
 		})
 		if err != nil {
 			t.Fatal(err)

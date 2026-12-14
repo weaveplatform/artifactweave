@@ -17,12 +17,14 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/replication"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // PushOptions is immutable trusted HTTP policy supplied by the application.
 // Empty trust roots use system trust. Private origins are exact operator grants.
 type PushOptions struct {
+	Revocation            *revocation.Set
 	RootCAsPEM            []byte
 	AllowedPrivateOrigins []string
 	LookupIP              func(context.Context, string) ([]net.IPAddr, error)
@@ -62,6 +64,7 @@ func (m *Module) OpenPush(ctx context.Context, source artifactsapi.TransferSourc
 		return err
 	}
 	connections, err := pushhttp.New(store, pushhttp.Options{
+		Revocation:  options.Revocation,
 		RevisionKey: key, RootCAsPEM: options.RootCAsPEM,
 		AllowedPrivateOrigins: options.AllowedPrivateOrigins, LookupIP: options.LookupIP,
 	})
