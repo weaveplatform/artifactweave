@@ -24,6 +24,11 @@
 //
 // # Outputs
 //
+//   - Execution counts, duration, queue delay, CPU time and last peak heap
+//     by worker, skip counts by reason and aggregate JFrog metrics for
+//     non-test runs. Never-saved programs share _unsaved. Saved keys starting
+//     with an underscore gain another. Forget drops the peak heap on the
+//     next scrape. Counters and histograms remain until restart.
 //   - Engine with Run and Wants, the trigger's cheap filter pre-check.
 //   - model.Outcome: the decision (Proceed, Stop or Warn), the message, the
 //     extras the action defines, GENERIC_EVENT's data, the script's value
@@ -78,6 +83,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/2253 (EXE-01).
 //
 // # Status
+//
+// P18 OBS-06 reports runs independently of debug logging and execution history.
 //
 // Implemented P17 (EXE-01). EXE-02 (#2254) calls it for execute, rerun
 // and the test runs; EXE-03, HOOK-01 and HOOK-02 add the other triggers.

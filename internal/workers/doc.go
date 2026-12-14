@@ -67,7 +67,8 @@
 //
 // Implemented in P18 (SEC-06). The execution context receives the runtime’s outbound CRL set.
 //
-// P18 supplies the shared metric provider to this module.
+// P18 OBS-06 samples saved workers on the telemetry interval and exports
+// execution, skip and before-action metrics on the Artifactory scrape.
 //
 // P17: the module is assembled and serves the probes, the action catalogue,
 // the scaffold tsconfig and the options document (API-02, #2247); the

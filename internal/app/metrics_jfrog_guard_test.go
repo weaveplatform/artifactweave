@@ -15,6 +15,7 @@ import (
 func TestUnitJFrogFamiliesAreListed(t *testing.T) {
 	t.Run("OBS-04", assertStorageFamiliesAreListed)
 	t.Run("OBS-05", assertRemoteFamiliesAreListed)
+	t.Run("OBS-06", assertWorkerFamiliesAreListed)
 }
 
 func scrapeArtifactory(t *testing.T, h http.Handler) observetest.Families {

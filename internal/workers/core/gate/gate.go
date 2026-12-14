@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
 	"golang.org/x/net/http/httpguts"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
@@ -38,6 +39,7 @@ type Runner interface {
 
 // Deps are the gate's collaborators.
 type Deps struct {
+	Meters metric.MeterProvider
 	// Store lists the enabled workers the index holds.
 	Store port.Store
 	// Runner runs the matching workers; the module passes its engine.
@@ -56,8 +58,9 @@ type Deps struct {
 // wants reads no store and starts no helper, and runs the matching workers
 // through the engine in Before.
 type Gate struct {
-	d  Deps
-	ix atomic.Pointer[index]
+	metrics *beforeMetrics
+	d       Deps
+	ix      atomic.Pointer[index]
 	// mu orders refreshes, so a slow read that started before a commit
 	// never replaces the index a later one built.
 	mu sync.Mutex
@@ -83,7 +86,7 @@ func New(d Deps) *Gate {
 	if d.Interval <= 0 {
 		d.Interval = RefreshInterval
 	}
-	g := &Gate{d: d}
+	g := &Gate{d: d, metrics: newBeforeMetrics(d.Meters)}
 	g.ix.Store(&index{})
 	return g
 }
@@ -286,11 +289,16 @@ func (e *entry) selects(repoKey string, class repo.Class, itemPath string) bool 
 // chain does not refuse: the operation proceeds [I], and a failure or a
 // block is a WARN line naming the worker and the trace id. The engine
 // records the failure (EXE-01).
-func (g *Gate) Before(ctx context.Context, req artapi.GateRequest) (artapi.GateDecision, error) {
-	decision := artapi.GateDecision{}
+func (g *Gate) Before(ctx context.Context, req artapi.GateRequest) (decision artapi.GateDecision, err error) {
 	list := g.ix.Load().byAction[req.Action]
 	if len(list) == 0 {
 		return decision, nil
+	}
+	if g.metrics != nil {
+		start := time.Now()
+		defer func() {
+			g.metrics.record(ctx, req.Action, decision, err, time.Since(start))
+		}()
 	}
 	var class repo.Class
 	if t, ok := req.Payload.(artapi.GateTarget); ok {

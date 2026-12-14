@@ -11,6 +11,8 @@ import (
 	"maps"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -30,8 +32,12 @@ type Backend interface {
 // Service schedules bounded catch-up passes. Now is injected for deterministic
 // calculations; nil uses UTC time.Now. Existing fixed-interval jobs are separate.
 type Service struct {
-	Store Backend
-	Now   func() time.Time
+	Store  Backend
+	Now    func() time.Time
+	Meters metric.MeterProvider
+
+	handlers    map[string]Handler
+	instruments *instruments
 }
 
 func (s *Service) now() time.Time {
@@ -150,6 +156,9 @@ func (s *Service) Tick(ctx context.Context, limit int) (int, error) {
 		}
 		if queued {
 			count++
+			if m := s.metrics(); m != nil {
+				m.fires.Add(ctx, 1, metric.WithAttributes(kindLabel(candidate.Kind, s.handlers)))
+			}
 		}
 	}
 	return count, nil
@@ -196,6 +205,8 @@ func (s *Service) Register(queue *work.Queue, handlers map[string]Handler) error
 	}); err != nil {
 		return fmt.Errorf("register schedule dispatcher: %w", err)
 	}
+	s.handlers = bound
+	s.instruments = s.metrics()
 	return nil
 }
 
@@ -203,11 +214,16 @@ func (s *Service) Register(queue *work.Queue, handlers map[string]Handler) error
 // Disabled/deleted/replaced schedules finish stale work without executing it.
 func (s *Service) Execute(ctx context.Context, item work.WorkItem, handlers map[string]Handler) error {
 	var trigger Trigger
-	if err := json.Unmarshal(item.Payload, &trigger); err != nil || item.Kind != WorkKind || trigger.ID != item.Key || trigger.Fire.IsZero() {
+	decodeErr := json.Unmarshal(item.Payload, &trigger)
+	m := s.metrics()
+	kind := kindLabel(trigger.Reference.Kind, handlers)
+	if decodeErr != nil || item.Kind != WorkKind || trigger.ID != item.Key || trigger.Fire.IsZero() {
+		m.recordRun(ctx, kind, "invalid")
 		return fmt.Errorf("invalid schedule occurrence: %w", work.ErrPermanent)
 	}
 	expected := State{Reference: trigger.Reference, Revision: trigger.Revision, Next: trigger.Fire}
 	if ValidateReference(trigger.Reference) != nil || triggerFor(expected).ID != item.Key {
+		m.recordRun(ctx, kind, "invalid")
 		return fmt.Errorf("invalid schedule occurrence identity: %w", work.ErrPermanent)
 	}
 	admitted := false
@@ -241,10 +257,12 @@ func (s *Service) Execute(ctx context.Context, item work.WorkItem, handlers map[
 		return fmt.Errorf("admit scheduled work: %w", err)
 	}
 	if !admitted {
+		m.recordRun(ctx, kind, "stale")
 		return nil
 	}
 	run := handlers[trigger.Reference.Kind]
 	if run == nil {
+		m.recordRun(ctx, kind, "invalid")
 		return fmt.Errorf("schedule owner has no handler: %w", work.ErrPermanent)
 	}
 	trigger.Fence = func(ctx context.Context) error {
@@ -257,8 +275,20 @@ func (s *Service) Execute(ctx context.Context, item work.WorkItem, handlers map[
 		}
 		return ctx.Err()
 	}
-	if err := run(ctx, trigger); err != nil {
+	if m != nil {
+		start := s.now()
+		err = run(ctx, trigger)
+		elapsed := s.now().Sub(start)
+		attrs := metric.WithAttributes(kind)
+		m.lag.Record(ctx, start.Sub(trigger.Fire).Seconds(), attrs)
+		m.duration.Record(ctx, elapsed.Seconds(), attrs)
+	} else {
+		err = run(ctx, trigger)
+	}
+	if err != nil {
+		m.recordRun(ctx, kind, "failed")
 		return fmt.Errorf("scheduled work: %w", err)
 	}
+	m.recordRun(ctx, kind, "completed")
 	return nil
 }

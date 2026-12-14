@@ -311,7 +311,7 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 	// The request's action is the one whose types the test exercises.
 	w.Action = model.WorkerAction(action.Name)
 	out, err := s.d.Engine.Run(ctx, w, model.TriggerTest, in.Data, execute.RunOptions{
-		TriggeredBy: c.p.Name, TestRun: true, ForceRecord: saved && in.Debug, KeepLogs: in.Debug,
+		TriggeredBy: c.p.Name, TestRun: true, Unsaved: !saved, ForceRecord: saved && in.Debug, KeepLogs: in.Debug,
 		StagedSecrets: in.StagedSecrets, StagedProperties: in.StagedProperties, Code: in.Code,
 		ChainKey: chain,
 	})

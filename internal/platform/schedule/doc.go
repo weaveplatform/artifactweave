@@ -21,6 +21,9 @@
 // Parsed expressions and next-fire times; versioned schedule snapshots;
 // distinct durable Trigger occurrences; bounded polling and admitted handlers.
 // Invalid input wraps kernel.ErrInvalid; expiry returns ErrNoFuture.
+// Metrics count committed fires and dispatch outcomes, and measure handler
+// time and lag from the scheduled fire. Only registered kinds label them.
+// Unknown or missing kinds use other. Keys never appear.
 //
 // # Invariants
 //
@@ -62,6 +65,8 @@
 //   - https://www.quartz-scheduler.org/documentation/quartz-2.3.0/tutorials/crontrigger.html
 //
 // # Status
+//
+// P18 OBS-06 exports scheduler metrics through the runtime meter provider.
 //
 // Implemented for P11 CLN-01; P12 CFG-05 moved garbage collection onto it
 // and accepted the bare increment

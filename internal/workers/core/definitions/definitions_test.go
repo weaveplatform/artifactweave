@@ -883,3 +883,25 @@ func TestUnitStoreFailures(t *testing.T) {
 		t.Fatalf("compiler failure: %v", err)
 	}
 }
+
+func TestUnitDeleteForgetsMetrics(t *testing.T) {
+	f := newFixture(t)
+	var forgotten []string
+	svc := definitions.New(definitions.Deps{Store: f.store, Forget: func(key string) { forgotten = append(forgotten, key) }})
+	ctx := admin(t.Context())
+	if err := f.svc.Create(ctx, valid("_unsaved")); err != nil {
+		t.Fatal(err)
+	}
+	rollback := errors.New("rollback")
+	if err := f.store.Tx(ctx, func(ctx context.Context) error {
+		if err := svc.Delete(ctx, "_unsaved", ""); err != nil {
+			return err
+		}
+		return rollback
+	}); !errors.Is(err, rollback) || len(forgotten) != 0 {
+		t.Fatalf("rolled back delete = %v, forgot %v", err, forgotten)
+	}
+	if err := svc.Delete(ctx, "_unsaved", ""); err != nil || !slices.Equal(forgotten, []string{"_unsaved"}) {
+		t.Fatalf("committed delete = %v, forgot %v", err, forgotten)
+	}
+}

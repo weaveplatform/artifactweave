@@ -117,6 +117,7 @@ type Module struct {
 	// downloads is the after-download hook (HOOK-09); nil without a
 	// Sandbox and a work queue.
 	downloads *afteraction.Downloads
+	sampler   *savedSampler
 }
 
 // New constructs the module without reading or writing its dependencies.
@@ -143,7 +144,6 @@ func New(d Deps) (*Module, error) {
 	if d.Repositories != nil && d.Projects != nil {
 		reach = definitions.Reach{Repositories: d.Repositories, Projects: d.Projects}
 	}
-	defs := definitions.New(definitions.Deps{Store: d.Store, Compiler: d.Compiler, Projects: d.Projects, Reach: reach})
 	contexts, err := runctx.New(runctx.Deps{
 		Revocation: d.Revocation,
 		Tokens:     d.Tokens, Identity: d.Identity, Store: d.Store, BaseURL: d.BaseURL,
@@ -152,15 +152,22 @@ func New(d Deps) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("workers: %w", err)
 	}
-	m := &Module{deps: d, definitions: defs, contexts: contexts}
+	m := &Module{deps: d, contexts: contexts}
+	defDeps := definitions.Deps{Store: d.Store, Compiler: d.Compiler, Projects: d.Projects, Reach: reach}
 	if d.Sandbox != nil {
 		m.engine = execute.New(execute.Deps{
-			Store: d.Store, Compiler: d.Compiler, Sandbox: d.Sandbox, BaseURL: d.BaseURL, Limits: d.Limits, Reach: reach,
+			Meters: d.Meters,
+			Store:  d.Store, Compiler: d.Compiler, Sandbox: d.Sandbox, BaseURL: d.BaseURL, Limits: d.Limits, Reach: reach,
 			Log: d.Log, Services: func(e runctx.Execution) execute.Session { return contexts.Services(e) },
 		})
+		defDeps.Forget = m.engine.Forget
+	}
+	defs := definitions.New(defDeps)
+	m.definitions = defs
+	if m.engine != nil {
 		m.activation = &execute.Activation{Store: d.Store, Sandbox: d.Sandbox, Log: d.Log}
 		defs.Observe(m.activation.Observe)
-		m.gate = gate.New(gate.Deps{Store: d.Store, Runner: m.engine, Log: d.Log})
+		m.gate = gate.New(gate.Deps{Store: d.Store, Runner: m.engine, Log: d.Log, Meters: d.Meters})
 		defs.Observe(m.gate.Observe)
 		m.schedules = &wschedule.Scheduler{Store: d.Store, Engine: m.engine, Now: d.Now, Log: d.Log}
 		defs.Observe(m.schedules.Observe)
@@ -334,6 +341,10 @@ func (m *Module) Contexts() *runctx.Runtime { return m.contexts }
 // queue writes, and stops the workers' fire-and-forget requests and
 // closes their outbound clients.
 func (m *Module) Close() {
+	if m.sampler != nil {
+		m.sampler.cancel()
+		<-m.sampler.done
+	}
 	if m.gate != nil {
 		m.gate.Stop()
 	}

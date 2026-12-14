@@ -362,7 +362,7 @@ func openRuntime(
 		mods.releases.RegisterWork, mods.startWorkers(ctx)); err != nil {
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
-	scheduler := &schedule.Service{Store: st, Now: opts.ScheduleClock}
+	scheduler := &schedule.Service{Store: st, Now: opts.ScheduleClock, Meters: telemetry.Meters()}
 	scheduleHandlers, err := applicationSchedules(ctx, st, &mods, opts.ScheduleClock)
 	if err != nil {
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
@@ -452,6 +452,9 @@ func openRuntime(
 	// Stopping hands back the leases of runs it cuts short, so another node
 	// or the next start picks them up at once.
 	rt.startCRLReload(lctx, set, opts.crlReloadInterval)
+	if telemetry.Enabled() {
+		mods.workers.StartMetrics(lctx, telemetry.CollectInterval())
+	}
 	rt.loops.Go(func() { _ = queue.Run(lctx) })
 	rt.loops.Go(func() { runSchedules(lctx, scheduler, log) })
 	monitor := quota.Monitor{
