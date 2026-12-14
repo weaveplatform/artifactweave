@@ -44,6 +44,11 @@ func (d distributionStore) Get(ctx context.Context, stream string) (model.Distri
 	return out, err
 }
 
+// The in-memory transaction already serialises all writers.
+func (d distributionStore) Lock(ctx context.Context, stream string) (model.DistributionJob, error) {
+	return d.Get(ctx, stream)
+}
+
 func (d distributionStore) List(ctx context.Context) ([]model.DistributionJob, error) {
 	var out []model.DistributionJob
 	err := d.s.Do(ctx, func() error {

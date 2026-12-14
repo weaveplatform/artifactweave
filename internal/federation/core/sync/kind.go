@@ -70,6 +70,22 @@ type Kind interface {
 	References(ctx context.Context, stream, sha256 string) (bool, error)
 }
 
+// DeliveryLocker is implemented by kinds whose stream records can be
+// retired. Take the registration lock before any outbox or applied marker
+// locks in the transaction. ErrNoStream means the exchange has ended.
+type DeliveryLocker interface {
+	LockDelivery(ctx context.Context, peer, stream string, d Direction) error
+}
+
+func lockDelivery(ctx context.Context, k Kind, peer, stream string, d Direction) error {
+	if owner, ok := k.(DeliveryLocker); ok {
+		if err := owner.LockDelivery(ctx, peer, stream, d); err != nil {
+			return fmt.Errorf("lock delivery: %w", err)
+		}
+	}
+	return nil
+}
+
 // FailureDetails supplies a kind's optional SHA-1 for the public failed-binary
 // controls. It runs in the transaction that keeps the pending change and its
 // failed fetch, so the checksum survives a later replacement or deletion.
