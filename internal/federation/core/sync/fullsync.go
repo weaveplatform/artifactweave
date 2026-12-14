@@ -251,6 +251,17 @@ func (e *Engine) currentRun(ctx context.Context, f model.StreamResync) (model.Fu
 	return e.startResync(ctx, f.Origin, f.Stream, false, false)
 }
 
+// Check the entire remote page, including items the diff would skip.
+func (e *Engine) checkSnapshotTimes(ctx context.Context, origin, stream string, entries []model.SnapshotEntry) error {
+	limit := e.eventTimeLimit()
+	for _, en := range entries {
+		if en.Time.Wall > limit {
+			return e.refuseEventTime(ctx, origin, stream)
+		}
+	}
+	return nil
+}
+
 // snapshotPage reads the run's next snapshot page from p and applies it.
 // Content the page refers to is fetched before the apply transaction; the
 // transaction applies the differences and stores the run's position, so a
@@ -283,12 +294,8 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 	if err := validSnapshot(lower, page.Entries); err != nil {
 		return fmt.Errorf("snapshot of %s from %s: %w", run.Stream, p.InstanceID, err)
 	}
-	// Check the entire remote page, including items the diff would skip.
-	limit := e.eventTimeLimit()
-	for _, en := range page.Entries {
-		if en.Time.Wall > limit {
-			return e.refuseEventTime(ctx, p.InstanceID, run.Stream)
-		}
+	if err := e.checkSnapshotTimes(ctx, p.InstanceID, run.Stream, page.Entries); err != nil {
+		return err
 	}
 	last := page.NextCursor == ""
 	if !last && len(page.Entries) == 0 {
