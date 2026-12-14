@@ -107,5 +107,6 @@
 // (#2358) exercises stopped database backups, restored repository members,
 // normal and forced recovery of pull-only members, refusal of a conflicting
 // copy while the original continues delivering, and access target recovery
-// through an operator full broadcast.
+// through an operator full broadcast. The stream scenario waits for the
+// pull acknowledgement before testing automatic recovery from a pruned gap.
 package peers

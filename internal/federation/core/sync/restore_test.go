@@ -451,6 +451,61 @@ func TestUnitResetRequestFromBackupIsNotHonoured(t *testing.T) {
 	}
 }
 
+func TestUnitPullAfterUnacknowledgedPositionIsPruned(t *testing.T) {
+	w, a, b := pushed(t)
+	ctx := t.Context()
+	for i := 1; i <= 5; i++ {
+		a.put("value", fmt.Sprint(i))
+	}
+	a.run(streamsync.SendKind)
+	pair(t, a, b, fed, model.DeliveryPulled, model.DeliveryPull)
+	a.put("value", "pulled-6")
+	if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	// B applied 6 but went offline before the next pull acknowledged it.
+	before := must(a.store.Outbox().Cursor(ctx, b.id, stream))
+	at := must(b.store.Outbox().Applied(ctx, a.id, stream)).Position()
+	if before.LastSent.IsZero() || before.AckedSeq != 5 || before.SentSeq != 6 || at.Seq != 6 {
+		t.Fatalf("before pruning: cursor %+v, position %+v", before, at)
+	}
+	a.put("value", "expired-7")
+	*a.clock = a.clock.Add(streamsync.DefaultRetention + time.Minute)
+	if err := a.engine.Prune(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if entries := must(a.store.Outbox().Read(ctx, a.id, stream, 0, 1)); len(entries) != 0 {
+		t.Fatalf("entries still held after pruning: %+v", entries)
+	}
+	checkPaused := func() {
+		t.Helper()
+		err := b.engine.PullFrom(ctx, a.id, stream)
+		var d *streamsync.DivergedError
+		if !errors.As(err, &d) || d.At != at {
+			t.Fatalf("pull returned %v, want DIVERGED at %+v", err, at)
+		}
+		c := must(a.store.Outbox().Cursor(ctx, b.id, stream))
+		m := must(b.store.Outbox().Applied(ctx, a.id, stream))
+		if c.DivergedAt.IsZero() || m.DivergedAt.IsZero() || c.AckedSeq != before.AckedSeq || m.Position() != at ||
+			len(b.runs()) != 0 || w.snapshots != 0 || b.state(a).Items["value"].Value != "pulled-6" {
+			t.Fatalf("pruned pull changed state or started a snapshot: cursor %+v, marker %+v", c, m)
+		}
+		wantApplied(t, b.applied(a), seqs(1, 6))
+		t.Logf("DIVERGED: sender acknowledgement unchanged at %d, receiver applied position unchanged at %d, snapshots %d", c.AckedSeq, m.LastSeq, w.snapshots)
+	}
+	checkPaused()
+	a.put("value", "retained-8")
+	checkPaused()
+
+	authorizeReset(t, a, b)
+	if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	b.run(streamsync.FullSyncKind)
+	assertReset(t, a, b)
+	converged(t, b, a)
+}
+
 func TestUnitResetReachesUnreachablePuller(t *testing.T) {
 	w, a, b := restoredPair(t)
 	ctx := t.Context()
