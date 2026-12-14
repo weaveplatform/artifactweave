@@ -256,26 +256,35 @@ type DistributionSite struct {
 
 // ErrorResponse The flat error envelope of every peer answer other than a success. Version 1.0; a later minor version may add fields, which callers ignore.
 type ErrorResponse struct {
-	// Code Required within this object. A symbolic code naming the status, such as BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, GONE or NOT_IMPLEMENTED.
+	// AppliedId Optional within this object. The last applied entry identity on a stream conflict or divergence.
+	AppliedId *string `json:"applied_id,omitempty"`
+
+	// Code Required within this object. A symbolic code naming the status, such as BAD_REQUEST, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, DIVERGED, GONE or NOT_IMPLEMENTED.
 	Code string `json:"code"`
 
 	// Details Optional within this object. Field-level details, one string each, when a request is invalid.
 	Details *[]string `json:"details,omitempty"`
 
-	// ExpectedSeq Optional within this object. Present only on the 409 of an event batch: the sequence the next batch on that stream must start at, one more than the highest sequence applied from the origin. The sender resumes from it.
+	// ExpectedSeq Optional within this object. On a stream conflict or divergence, one more than the last applied sequence.
 	ExpectedSeq *int64 `json:"expected_seq,omitempty"`
 
 	// Message Required within this object. Human readable explanation.
 	Message string `json:"message"`
+
+	// StreamId Optional within this object. The applied stream identity on a stream conflict or divergence.
+	StreamId *string `json:"stream_id,omitempty"`
 }
 
-// Event One outbox entry. Version 1.0; a later minor version may add fields, which the receiver ignores.
+// Event One outbox entry. Version 1.3; a later minor version may add fields, which the receiver ignores.
 type Event struct {
 	// Blob Optional within this object. Present on content events: the content the change refers to. A receiver that does not hold it fetches it with GET /blobs/{sha256} from the origin before applying the event; a failed fetch is recorded and retried, and the stream moves on.
 	Blob *BlobReference `json:"blob,omitempty"`
 
 	// Hlc Required within this object. The change's hybrid logical clock time: 16 lowercase hexadecimal digits of Unix milliseconds, a dot and 8 of logical counter. For the same item the later time wins and the higher origin instance id breaks a tie.
 	Hlc string `json:"hlc"`
+
+	// Id Required within this object. The random identity assigned to this entry when it was appended.
+	Id string `json:"id"`
 
 	// Payload Optional within this object. The change itself, in the form the event type defines.
 	Payload *json.RawMessage `json:"payload,omitempty"`
@@ -287,8 +296,11 @@ type Event struct {
 	Type string `json:"type"`
 }
 
-// EventAck What the receiver holds after a batch. Version 1.0; a later minor version may add fields, which the sender ignores.
+// EventAck What the receiver holds after a batch. Version 1.3; a later minor version may add fields, which the sender ignores.
 type EventAck struct {
+	// AppliedId Required within this object. The last applied entry identity, empty at sequence zero.
+	AppliedId *string `json:"applied_id"`
+
 	// AppliedSeq Required within this object. The highest sequence from origin on the stream that this instance has applied and committed. The sender stores it as this peer's acknowledged position and sends from the next sequence.
 	AppliedSeq int64 `json:"applied_seq"`
 
@@ -297,11 +309,17 @@ type EventAck struct {
 
 	// Stream Required within this object. The stream the batch was pushed to.
 	Stream string `json:"stream"`
+
+	// StreamId Required within this object. The receiver's applied stream identity, empty for a fresh receiver.
+	StreamId *string `json:"stream_id"`
 }
 
-// EventBatch Events pushed from the sender's outbox. Version 1.0; a later minor version may add fields, which the receiver ignores.
+// EventBatch Events pushed from the sender's outbox. Version 1.3; a later minor version may add fields, which the receiver ignores.
 type EventBatch struct {
-	// Events Required within this object. The events, in sequence from from_seq without a gap, at most 1000.
+	// DivergenceNotice Optional within this object. True for an empty batch asking the receiver to record divergence.
+	DivergenceNotice *bool `json:"divergence_notice,omitempty"`
+
+	// Events Required within this object. The events, in sequence from from_seq without a gap, at most 1000. An empty array checks the receiver's position or delivers a divergence notice.
 	Events []Event `json:"events"`
 
 	// FromSeq Required within this object. The sequence of the first event. It must be the sequence this instance expects next from origin on the stream: one more than the highest applied, or 1 on a stream it has not applied from.
@@ -309,9 +327,18 @@ type EventBatch struct {
 
 	// Origin Required within this object. The `jfrt@<uuid>` id of the instance whose outbox holds the events. It is the calling instance.
 	Origin string `json:"origin"`
+
+	// PreviousId Optional within this object. The identity of the entry immediately before these events.
+	PreviousId *string `json:"previous_id,omitempty"`
+
+	// PreviousStreamId Optional within this object. The stream identity immediately before the last authorized reset.
+	PreviousStreamId *string `json:"previous_stream_id,omitempty"`
+
+	// StreamId Required within this object. The identity of the origin's stream.
+	StreamId string `json:"stream_id"`
 }
 
-// EventPage Events read from this instance's outbox by a peer that pulls. Version 1.0; a later minor version may add fields, which the caller ignores.
+// EventPage Events read from this instance's outbox by a peer that pulls. Version 1.3; a later minor version may add fields, which the caller ignores.
 type EventPage struct {
 	// Events Required within this object. The events after the requested position, in sequence, at most limit; empty when the caller is up to date.
 	Events []Event `json:"events"`
@@ -322,8 +349,17 @@ type EventPage struct {
 	// Origin Required within this object. This instance's `jfrt@<uuid>` id, the origin of every event.
 	Origin string `json:"origin"`
 
+	// PreviousId Optional within this object. The identity of the entry immediately before these events.
+	PreviousId *string `json:"previous_id,omitempty"`
+
+	// PreviousStreamId Optional within this object. The stream identity immediately before the last authorized reset.
+	PreviousStreamId *string `json:"previous_stream_id,omitempty"`
+
 	// Stream Required within this object. The stream read.
 	Stream string `json:"stream"`
+
+	// StreamId Required within this object. The identity of the origin's stream.
+	StreamId string `json:"stream_id"`
 }
 
 // PairRequest The redeeming instance's identity, sent to the instance that issued the pairing token. Version 1.0; a later minor version may add fields, which the receiver ignores.
@@ -443,7 +479,7 @@ type SnapshotEntry struct {
 	Payload *json.RawMessage `json:"payload,omitempty"`
 }
 
-// SnapshotPage One page of a snapshot of a stream's current state. Version 1.0; a later minor version may add fields, which the caller ignores.
+// SnapshotPage One page of a snapshot of a stream's current state. Version 1.3; a later minor version may add fields, which the caller ignores.
 type SnapshotPage struct {
 	// Entries Required within this object. Items in the order of key, at most limit.
 	Entries []SnapshotEntry `json:"entries"`
@@ -454,11 +490,23 @@ type SnapshotPage struct {
 	// Origin Required within this object. This instance's `jfrt@<uuid>` id.
 	Origin string `json:"origin"`
 
+	// Receipt Optional within this object. One-time receipt to return on the pull after adopting an authorized snapshot.
+	Receipt *string `json:"receipt,omitempty"`
+
+	// ResetForced Optional within this object. Present exactly when receipt is present. Whether the operator requested a forced reset, including for a peer that only pulls.
+	ResetForced *bool `json:"reset_forced,omitempty"`
+
 	// Sequence Required within this object. The stream sequence the snapshot was taken at, the same on every page of one snapshot. Having applied the snapshot, the caller resumes the stream after this sequence.
 	Sequence int64 `json:"sequence"`
 
+	// SequenceId Required within this object. The entry identity at the snapshot sequence, empty at sequence zero.
+	SequenceId *string `json:"sequence_id"`
+
 	// Stream Required within this object. The stream the snapshot covers.
 	Stream string `json:"stream"`
+
+	// StreamId Required within this object. The stream identity at the snapshot checkpoint.
+	StreamId string `json:"stream_id"`
 }
 
 // TokenKey One public key that verifies the sending instance's access tokens. Version 1.1. It never carries a private key.
@@ -487,6 +535,15 @@ type TrustedPublicKey struct {
 
 // UseCase A use case a pair of instances holds: `federated-repo/*` for two-way federated repository trust and `federated-repo/r` for receiving-only trust, where the issuing instance sends events to the redeeming instance and accepts none from it; since 1.1, `access-federation` for Access Federation, whose pairing exchanges both instances' public token keys, and `platform-federation` for platform federation followers; since 1.2, `distribution` for release bundle distribution, whose pairing and status reads carry each instance's DistributionSite. Later minor versions add use cases.
 type UseCase string
+
+// AppliedID defines model for AppliedID.
+type AppliedID = string
+
+// AppliedSequence defines model for AppliedSequence.
+type AppliedSequence = int64
+
+// AppliedStream defines model for AppliedStream.
+type AppliedStream = string
 
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
@@ -674,7 +731,16 @@ type GetPeerStatusParams struct {
 // PullEventsParams defines parameters for PullEvents.
 type PullEventsParams struct {
 	// After Optional query parameter. The highest sequence the caller has applied from this instance on the stream; the answer starts at the next one. 0 when absent.
-	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+	After *AppliedSequence `form:"after,omitempty" json:"after,omitempty"`
+
+	// StreamId Optional query parameter. The stream identity at the applied position. Required when after is positive.
+	StreamId *AppliedStream `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+
+	// AfterId Optional query parameter. The last applied entry identity. Required when after is positive.
+	AfterId *AppliedID `form:"after_id,omitempty" json:"after_id,omitempty"`
+
+	// Receipt Optional query parameter. One-time receipt for the authorized snapshot the caller adopted at this position.
+	Receipt *string `form:"receipt,omitempty" json:"receipt,omitempty"`
 
 	// Limit Optional query parameter. The most items one answer holds, 1 to 1000; 100 when absent. A value outside that range answers 400.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -732,6 +798,15 @@ type RequestResyncParams struct {
 type GetSnapshotParams struct {
 	// Cursor Optional query parameter. The opaque next_cursor of the previous page; absent to take a new snapshot. A cursor continues only the snapshot, stream and caller it was issued for.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// After Optional query parameter. The highest sequence the caller has applied from this instance on the stream; the answer starts at the next one. 0 when absent.
+	After *AppliedSequence `form:"after,omitempty" json:"after,omitempty"`
+
+	// StreamId Optional query parameter. The stream identity at the applied position. Required when after is positive.
+	StreamId *AppliedStream `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+
+	// AfterId Optional query parameter. The last applied entry identity. Required when after is positive.
+	AfterId *AppliedID `form:"after_id,omitempty" json:"after_id,omitempty"`
 
 	// Limit Optional query parameter. The most items one answer holds, 1 to 1000; 100 when absent. A value outside that range answers 400.
 	Limit *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -985,7 +1060,7 @@ type ClientInterface interface {
 
 	// PullEvents Pull events
 	//
-	// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. The after value also acknowledges: this instance records it as the caller's acknowledged position on the stream, which never moves backwards.
+	// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. Once verified, the position acknowledges the caller's progress. An adopted authorized snapshot receipt acknowledges its checkpoint.
 	//
 	// Corresponds with GET /streams/{stream}/events (the `PullEvents` operationId).
 	PullEvents(ctx context.Context, stream Stream, params *PullEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1028,7 +1103,7 @@ type ClientInterface interface {
 
 	// GetSnapshot Read a stream snapshot
 	//
-	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, takes the snapshot, replacing the caller's earlier one of the stream; the following pages continue it and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 	//
 	// Corresponds with GET /streams/{stream}/snapshot (the `GetSnapshot` operationId).
 	GetSnapshot(ctx context.Context, stream Stream, params *GetSnapshotParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1292,7 +1367,7 @@ func (c *Client) GetPeerStatus(ctx context.Context, params *GetPeerStatusParams,
 
 // PullEvents Pull events
 //
-// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. The after value also acknowledges: this instance records it as the caller's acknowledged position on the stream, which never moves backwards.
+// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. Once verified, the position acknowledges the caller's progress. An adopted authorized snapshot receipt acknowledges its checkpoint.
 //
 // Corresponds with GET /streams/{stream}/events (the `PullEvents` operationId).
 func (c *Client) PullEvents(ctx context.Context, stream Stream, params *PullEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1385,7 +1460,7 @@ func (c *Client) RequestResync(ctx context.Context, stream Stream, params *Reque
 
 // GetSnapshot Read a stream snapshot
 //
-// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, takes the snapshot, replacing the caller's earlier one of the stream; the following pages continue it and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 //
 // Corresponds with GET /streams/{stream}/snapshot (the `GetSnapshot` operationId).
 func (c *Client) GetSnapshot(ctx context.Context, stream Stream, params *GetSnapshotParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2268,6 +2343,42 @@ func NewPullEventsRequest(server string, stream Stream, params *PullEventsParams
 
 		}
 
+		if params.StreamId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stream_id", *params.StreamId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AfterId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_id", *params.AfterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Receipt != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "receipt", *params.Receipt, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
@@ -2564,6 +2675,42 @@ func NewGetSnapshotRequest(server string, stream Stream, params *GetSnapshotPara
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StreamId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stream_id", *params.StreamId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AfterId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_id", *params.AfterId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -2971,7 +3118,7 @@ type ClientWithResponsesInterface interface {
 
 	// PullEventsWithResponse Pull events
 	//
-	// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. The after value also acknowledges: this instance records it as the caller's acknowledged position on the stream, which never moves backwards.
+	// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. Once verified, the position acknowledges the caller's progress. An adopted authorized snapshot receipt acknowledges its checkpoint.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -3016,7 +3163,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetSnapshotWithResponse Read a stream snapshot
 	//
-	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, takes the snapshot, replacing the caller's earlier one of the stream; the following pages continue it and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -3895,6 +4042,8 @@ type PullEventsResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON410 the response for an HTTP 410 `application/json` response
 	JSON410 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -3932,6 +4081,11 @@ func (r PullEventsResponse) GetJSON403() *ErrorResponse {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r PullEventsResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PullEventsResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
 }
 
 // GetJSON410 returns the response for an HTTP 410 `application/json` response
@@ -4226,6 +4380,8 @@ type GetSnapshotResponse struct {
 	JSON403 *ErrorResponse
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *ErrorResponse
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *ErrorResponse
 	// JSON410 the response for an HTTP 410 `application/json` response
 	JSON410 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
@@ -4263,6 +4419,11 @@ func (r GetSnapshotResponse) GetJSON403() *ErrorResponse {
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
 func (r GetSnapshotResponse) GetJSON404() *ErrorResponse {
 	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetSnapshotResponse) GetJSON409() *ErrorResponse {
+	return r.JSON409
 }
 
 // GetJSON410 returns the response for an HTTP 410 `application/json` response
@@ -4691,7 +4852,7 @@ func (c *ClientWithResponses) GetPeerStatusWithResponse(ctx context.Context, par
 
 // PullEventsWithResponse Pull events
 //
-// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. The after value also acknowledges: this instance records it as the caller's acknowledged position on the stream, which never moves backwards.
+// Reads this instance's events on the stream after a position, for a peer that cannot be pushed to. Once verified, the position acknowledges the caller's progress. An adopted authorized snapshot receipt acknowledges its checkpoint.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -4766,7 +4927,7 @@ func (c *ClientWithResponses) RequestResyncWithResponse(ctx context.Context, str
 
 // GetSnapshotWithResponse Read a stream snapshot
 //
-// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, takes the snapshot, replacing the caller's earlier one of the stream; the following pages continue it and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -5846,6 +6007,13 @@ func ParsePullEventsResponse(rsp *http.Response) (*PullEventsResponse, error) {
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -6233,6 +6401,13 @@ func ParseGetSnapshotResponse(rsp *http.Response) (*GetSnapshotResponse, error) 
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
 		var dest ErrorResponse

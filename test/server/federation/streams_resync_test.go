@@ -13,6 +13,7 @@ import (
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/sync/streamtest"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	retentionapi "github.com/weaveplatform/artifactweave/internal/retention/api"
@@ -191,7 +192,7 @@ func testStreamResync(t *testing.T, driver string, dsn func() string) {
 			seq    int64 = -1
 		)
 		for {
-			page, err := b.engine.Remote.Snapshot(t.Context(), peer, testStream, cursor, 5)
+			page, err := b.engine.Remote.Snapshot(t.Context(), peer, testStream, cursor, outbox.StreamPosition{}, 5)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -234,23 +235,23 @@ func testStreamResync(t *testing.T, driver string, dsn func() string) {
 		// gone, 410; unpaired, 401.
 		b.record(a, []model.UseCase{model.UseFederatedRepo}, model.DeliveryPush)
 		a.record(b, []model.UseCase{model.UseDistribution}, model.DeliveryPush)
-		if _, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "", 5); err == nil ||
+		if _, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "", outbox.StreamPosition{}, 5); err == nil ||
 			!strings.Contains(err.Error(), "403") {
 			t.Fatalf("snapshot without the use case: %v, want 403", err)
 		}
 		a.record(b, []model.UseCase{model.UseFederatedRepo}, model.DeliveryPush)
-		page, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "", 5)
+		page, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "", outbox.StreamPosition{}, 5)
 		if err != nil || len(page.Entries) != 1 {
 			t.Fatalf("snapshot: %+v, %v", page, err)
 		}
 		// {"s":999,"k":""}, a snapshot A never took.
-		if _, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "eyJzIjo5OTksImsiOiIifQ", 5); !errors.Is(err, streamsync.ErrGone) {
+		if _, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "eyJzIjo5OTksImsiOiIifQ", outbox.StreamPosition{}, 5); !errors.Is(err, streamsync.ErrGone) {
 			t.Fatalf("a gone snapshot's cursor: %v, want 410", err)
 		}
 		if err := a.runtime.Store.Peers().Delete(t.Context(), b.id); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "", 5); err == nil ||
+		if _, err := b.engine.Remote.Snapshot(t.Context(), b.peer(a.id), testStream, "", outbox.StreamPosition{}, 5); err == nil ||
 			!strings.Contains(err.Error(), "401") {
 			t.Fatalf("unpaired snapshot: %v, want 401", err)
 		}

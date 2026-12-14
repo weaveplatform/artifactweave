@@ -98,6 +98,9 @@
 // P11 EVT-01 adds module-event consumers, compare-and-advance acknowledgements
 // and a retained floor, without changing peer cursors or applied markers.
 //
+// REC-04: The in-memory outbox implements the same entry chains, field-wise cursor
+// writes, durable divergence, reset modes and one-time snapshot acknowledgements as SQL.
+//
 // # Testing
 //
 // inmem_test.go: TestUnitContract runs the platform contract

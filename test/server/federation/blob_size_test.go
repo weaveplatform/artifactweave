@@ -25,7 +25,7 @@ func sizeEvent(t *testing.T, origin, path, sum string, size, seq int64) outbox.O
 		t.Fatal(err)
 	}
 	return outbox.OutboxEntry{
-		Origin: origin, Stream: repoStream, Seq: seq, EventType: "item.put", Payload: payload,
+		ID: fmt.Sprintf("%032x", seq), Origin: origin, Stream: repoStream, Seq: seq, EventType: "item.put", Payload: payload,
 		Time: outbox.HLC{Wall: 1900000000000 + seq}, BlobSHA256: sum, BlobSize: size,
 	}
 }
@@ -61,6 +61,7 @@ func testBlobSizeReceiveKind(t *testing.T, driver string, dsn func() string, kin
 			}
 			a.members(model.FederationMember{PeerInstanceID: b.id, BaseURL: b.url, RemoteRepoKey: "fed", Enabled: true})
 			b.members(model.FederationMember{PeerInstanceID: a.id, BaseURL: a.url, RemoteRepoKey: "fed", Enabled: true})
+			streamID := outbox.NewID()
 			bad := sizeEvent(t, a.id, path("wrong-size"), sum, int64(len(body))+1, 1)
 			if cached {
 				// Pending metadata, its diagnostic and cursor must roll back
@@ -68,7 +69,7 @@ func testBlobSizeReceiveKind(t *testing.T, driver string, dsn func() string, kin
 				boom := errors.New("rollback size mismatch")
 				err := b.runtime.Store.Tx(t.Context(), func(ctx context.Context) error {
 					if _, err := b.engine.Receive(ctx, b.peer(a.id), streamsync.Batch{
-						Origin: a.id, Stream: repoStream, FromSeq: 1, Entries: []outbox.OutboxEntry{bad},
+						Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: 1, Entries: []outbox.OutboxEntry{bad},
 					}); err != nil {
 						return err
 					}
@@ -86,10 +87,10 @@ func testBlobSizeReceiveKind(t *testing.T, driver string, dsn func() string, kin
 			}
 			good := sizeEvent(t, a.id, path("after"), sum, int64(len(body)), 2)
 			seq, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-				Origin: a.id, Stream: repoStream, FromSeq: 1, Entries: []outbox.OutboxEntry{bad, good},
+				Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: 1, Entries: []outbox.OutboxEntry{bad, good},
 			})
-			if err != nil || seq != 2 {
-				t.Fatalf("signed size-mismatch batch: seq=%d err=%v, want acknowledged 2", seq, err)
+			if err != nil || seq.Seq != 2 {
+				t.Fatalf("signed size-mismatch batch: seq=%d err=%v, want acknowledged 2", seq.Seq, err)
 			}
 			if b.hasItem(path("wrong-size")) {
 				t.Fatal("inconsistent item published")
@@ -227,6 +228,7 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 				}
 				return false
 			})
+			streamID := outbox.NewID()
 			good := sizeEvent(t, a.id, goodPath, sum, int64(len(body)), 1)
 			badSize := int64(len(body)) + 1
 			if badFirst {
@@ -236,7 +238,7 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			}
 			bad := sizeEvent(t, a.id, badPath, sum, badSize, 2)
 			if _, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-				Origin: a.id, Stream: repoStream, FromSeq: 1, Entries: []outbox.OutboxEntry{good, bad},
+				Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: 1, Entries: []outbox.OutboxEntry{good, bad},
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -285,9 +287,9 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			}{{"after", 3}, {badPath, 4}} {
 				en := sizeEvent(t, a.id, step.path, sum, int64(len(body)), step.seq)
 				if seq, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-					Origin: a.id, Stream: repoStream, FromSeq: en.Seq, Entries: []outbox.OutboxEntry{en},
-				}); err != nil || seq != en.Seq {
-					t.Fatalf("later valid entry %s: seq=%d err=%v", step.path, seq, err)
+					Origin: a.id, Stream: repoStream, StreamID: streamID, FromSeq: en.Seq, PreviousID: fmt.Sprintf("%032x", en.Seq-1), Entries: []outbox.OutboxEntry{en},
+				}); err != nil || seq.Seq != en.Seq {
+					t.Fatalf("later valid entry %s: seq=%d err=%v", step.path, seq.Seq, err)
 				}
 				if got := b.call(http.MethodGet, "/artifactory/fed/"+step.path, "", http.StatusOK); got != body {
 					t.Fatalf("later entry %s serves %q", step.path, got)

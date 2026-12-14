@@ -68,6 +68,7 @@
 // (replication), P13 (peer trust and federated repositories) and P14
 // (platform federation and topology). P15 DIST-01 (#2084) adds
 // SetDistributionSite.
+// REC-04 looks up retained snapshots by receiver and stream.
 //
 // # Testing
 //

@@ -277,9 +277,13 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		head, err := a.runtime.Store.Outbox().Head(t.Context(), a.id, testStream)
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, from := range []int64{1, 8} {
 			_, err := a.engine.Remote.Push(t.Context(), a.peer(b.id), streamsync.Batch{
-				Origin: a.id, Stream: testStream, FromSeq: from, Entries: renumber(entries[:1], from),
+				Origin: a.id, Stream: testStream, StreamID: head.StreamID, FromSeq: from, Entries: renumber(entries[:1], from),
 			})
 			var conflict *streamsync.ConflictError
 			if !errors.As(err, &conflict) || conflict.Expected != 7 {
@@ -288,12 +292,7 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		}
 		// A sender that lost its cursor resumes from the expected
 		// sequence without loss or duplication.
-		c, err := a.runtime.Store.Outbox().Cursor(t.Context(), b.id, testStream)
-		if err != nil {
-			t.Fatal(err)
-		}
-		c.AckedSeq = 2
-		if err := a.runtime.Store.Outbox().PutCursor(t.Context(), c); err != nil {
+		if err := a.runtime.Store.Outbox().MoveCursor(t.Context(), b.id, testStream, 2, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 		a.put("k", "7")
@@ -461,7 +460,11 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		batch := streamsync.Batch{Origin: a.id, Stream: testStream, FromSeq: 2, Entries: renumber(entries, 2)}
+		head, err := a.runtime.Store.Outbox().Head(t.Context(), a.id, testStream)
+		if err != nil {
+			t.Fatal(err)
+		}
+		batch := streamsync.Batch{Origin: a.id, Stream: testStream, StreamID: head.StreamID, PreviousID: head.LastID, FromSeq: 2, Entries: renumber(entries, 2)}
 		remote := a.engine.Remote
 
 		// Without the stream's use case: 403 on push and pull, and the
@@ -470,7 +473,10 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		a.record(b, []model.UseCase{model.UseDistribution}, model.DeliveryPush)
 		calls := map[string]func() error{
 			"push": func() error { _, err := remote.Push(t.Context(), a.peer(b.id), batch); return err },
-			"pull": func() error { _, err := remote.Pull(t.Context(), a.peer(b.id), testStream, 0, 10); return err },
+			"pull": func() error {
+				_, err := remote.Pull(t.Context(), a.peer(b.id), testStream, outbox.StreamPosition{}, 10)
+				return err
+			},
 			"blob": func() error {
 				return remote.FetchBlob(t.Context(), a.peer(b.id), sum, func(r io.Reader) error { _, err := io.Copy(io.Discard, r); return err })
 			},
@@ -529,7 +535,7 @@ func testStreams(t *testing.T, driver string, dsn func() string) {
 		// nothing across the gap, recovers from a snapshot (PEER-05) and
 		// goes on pulling from its sequence.
 		b.record(a, []model.UseCase{model.UseFederatedRepo}, model.DeliveryPull)
-		if _, err := b.engine.Remote.Pull(t.Context(), b.peer(a.id), testStream, 0, 10); !errors.Is(err, streamsync.ErrGone) {
+		if _, err := b.engine.Remote.Pull(t.Context(), b.peer(a.id), testStream, outbox.StreamPosition{}, 10); !errors.Is(err, streamsync.ErrGone) {
 			t.Fatalf("pull below the floor: %v, want 410", err)
 		}
 		b.sweep()
