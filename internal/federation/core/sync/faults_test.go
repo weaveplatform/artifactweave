@@ -31,6 +31,7 @@ type faultSet struct {
 	hits int
 	// paused is the peers the kind pauses sending to (streamsync.Pauser).
 	paused map[string]bool
+	trace  []string
 }
 
 func (f *faultSet) arm(name string, skip int) {
@@ -45,6 +46,9 @@ func (f *faultSet) check(name string) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.trace != nil {
+		f.trace = append(f.trace, name)
+	}
 	if name != f.name {
 		return nil
 	}
@@ -154,11 +158,39 @@ func (o faultOutbox) Prune(ctx context.Context, origin, s string, upTo int64) (i
 	return o.OutboxStore.Prune(ctx, origin, s, upTo) //nolint:wrapcheck // passed through
 }
 
-func (o faultOutbox) PutCursor(ctx context.Context, c outbox.PeerCursor) error {
-	if err := o.f.check("Outbox.PutCursor"); err != nil {
+func (o faultOutbox) MoveCursor(ctx context.Context, peer, stream string, acked int64, at time.Time) error {
+	if err := o.f.check("Outbox.MoveCursor"); err != nil {
 		return err
 	}
-	return o.OutboxStore.PutCursor(ctx, c) //nolint:wrapcheck // passed through
+	return o.OutboxStore.MoveCursor(ctx, peer, stream, acked, at) //nolint:wrapcheck // passed through
+}
+
+func (o faultOutbox) FailCursor(ctx context.Context, peer, stream string, acked int64, msg string) error {
+	if err := o.f.check("Outbox.FailCursor"); err != nil {
+		return err
+	}
+	return o.OutboxStore.FailCursor(ctx, peer, stream, acked, msg) //nolint:wrapcheck // passed through
+}
+
+func (o faultOutbox) RaiseCursorSent(ctx context.Context, peer, stream string, sent int64) error {
+	if err := o.f.check("Outbox.RaiseCursorSent"); err != nil {
+		return err
+	}
+	return o.OutboxStore.RaiseCursorSent(ctx, peer, stream, sent) //nolint:wrapcheck // passed through
+}
+
+func (o faultOutbox) RaiseCursor(ctx context.Context, peer, stream string, acked, sent int64, at time.Time) error {
+	if err := o.f.check("Outbox.RaiseCursor"); err != nil {
+		return err
+	}
+	return o.OutboxStore.RaiseCursor(ctx, peer, stream, acked, sent, at) //nolint:wrapcheck // passed through
+}
+
+func (o faultOutbox) Head(ctx context.Context, origin, stream string) (outbox.StreamHead, error) {
+	if err := o.f.check("Outbox.Head"); err != nil {
+		return outbox.StreamHead{}, err
+	}
+	return o.OutboxStore.Head(ctx, origin, stream) //nolint:wrapcheck // passed through
 }
 
 func (o faultOutbox) Cursor(ctx context.Context, peer, s string) (outbox.PeerCursor, error) {
@@ -311,7 +343,7 @@ func TestUnitStoreFailuresSurface(t *testing.T) {
 	}
 	var all []fault
 	for _, name := range []string{
-		"Outbox.Append", "Outbox.Read", "Outbox.LastSeq", "Outbox.Prune", "Outbox.PutCursor",
+		"Outbox.Append", "Outbox.Read", "Outbox.LastSeq", "Outbox.Prune", "Outbox.Head", "Outbox.MoveCursor", "Outbox.FailCursor", "Outbox.RaiseCursorSent", "Outbox.RaiseCursor",
 		"Outbox.Cursor", "Outbox.Applied", "Outbox.LockApplied", "Outbox.SetApplied",
 		"Outbox.RecordFailedFetch", "Outbox.RetryFailedFetch", "Outbox.FailedFetches", "Outbox.ClearFailedFetch",
 		"Peers.Get", "Resyncs.Flag", "Resyncs.Clear", "Instance.ID",
@@ -349,7 +381,7 @@ func TestUnitStoreFailuresSurface(t *testing.T) {
 					return err
 				},
 				"events": func() error {
-					_, err := a.engine.Events(t.Context(), a.record(b.id), stream, 1, 10)
+					_, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(1), 10)
 					return err
 				},
 				"blob": func() error {

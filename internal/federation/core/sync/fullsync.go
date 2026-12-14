@@ -7,6 +7,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	retentionapi "github.com/weaveplatform/artifactweave/internal/retention/api"
 )
 
@@ -46,21 +47,29 @@ func (e *Engine) FullSync(ctx context.Context, peerID, stream string, forced boo
 	return e.startResync(ctx, peerID, stream, forced, renew)
 }
 
-// startResync flags peerID's stream on this instance for a full sync and
-// starts its run, or returns the run already going, made forced when
-// forced is, and queues the run's work, in one transaction. renew stops
-// the run already going and starts another from a new snapshot.
-func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced, renew bool) (model.FullSyncRun, error) {
+func (e *Engine) snapshotMode(ctx context.Context, stream string, forced bool) (bool, error) {
 	if k, ok := e.Kinds.For(stream); ok {
 		if policy, ok := k.(interface {
 			AuthoritativeSnapshot(context.Context, string) (bool, error)
 		}); ok {
 			authoritative, err := policy.AuthoritativeSnapshot(ctx, stream)
 			if err != nil {
-				return model.FullSyncRun{}, fmt.Errorf("full-sync authority for %s: %w", stream, err)
+				return false, fmt.Errorf("full-sync authority for %s: %w", stream, err)
 			}
 			forced = forced || authoritative
 		}
+	}
+	return forced, nil
+}
+
+// startResync flags peerID's stream on this instance for a full sync and
+// starts its run, or returns the run already going, made forced when
+// forced is, and queues the run's work, in one transaction. renew stops
+// the run already going and starts another from a new snapshot.
+func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced, renew bool) (model.FullSyncRun, error) {
+	forced, err := e.snapshotMode(ctx, stream, forced)
+	if err != nil {
+		return model.FullSyncRun{}, err
 	}
 	self, err := e.self(ctx)
 	if err != nil {
@@ -193,6 +202,10 @@ func (e *Engine) Resync(ctx context.Context, peerID, stream string) error {
 			}
 			continue
 		}
+		var d *DivergedError
+		if run.Phase == model.FullSyncSnapshot && errors.As(err, &d) {
+			return e.stop(ctx, f, d.Error())
+		}
 		if err != nil {
 			return e.note(ctx, run, err)
 		}
@@ -211,13 +224,14 @@ func (e *Engine) probe(ctx context.Context, p model.Peer, stream string) error {
 	if err != nil {
 		return fmt.Errorf("applied position on %s: %w", stream, err)
 	}
-	_, err = e.Remote.Pull(ctx, p, stream, m.LastSeq, 1)
+	_, err = e.Remote.Pull(ctx, p, stream, m.Position(), 1)
 	if errors.Is(err, ErrGone) {
 		_, err = e.startResync(ctx, p.InstanceID, stream, false, false)
 		return err
 	}
 	if err != nil {
-		return fmt.Errorf("probe %s at %s: %w", stream, p.InstanceID, err)
+		k, _ := e.Kinds.For(stream)
+		return e.markReceiver(ctx, k, p.InstanceID, stream, fmt.Errorf("probe %s at %s: %w", stream, p.InstanceID, err))
 	}
 	return nil
 }
@@ -244,14 +258,23 @@ func (e *Engine) currentRun(ctx context.Context, f model.StreamResync) (model.Fu
 // applied position becomes the snapshot's sequence and the run moves on
 // to the stream.
 func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, run *model.FullSyncRun) error {
-	page, err := e.Remote.Snapshot(ctx, p, run.Stream, run.Cursor, e.batch())
+	var at outbox.StreamPosition
+	if run.Cursor == "" {
+		m, err := e.Store.Outbox().Applied(ctx, p.InstanceID, run.Stream)
+		if err != nil {
+			return fmt.Errorf("snapshot applied marker: %w", err)
+		}
+		at = m.Position()
+	}
+	page, err := e.Remote.Snapshot(ctx, p, run.Stream, run.Cursor, at, e.batch())
 	if errors.Is(err, ErrGone) || err == nil && run.Cursor != "" && page.Sequence != run.SnapshotSeq {
 		// The snapshot is gone, or another replaced it: start over, which
 		// applies again only what differs.
 		return e.restart(ctx, run)
 	}
 	if err != nil {
-		return fmt.Errorf("snapshot of %s from %s: %w", run.Stream, p.InstanceID, err)
+		k, _ := e.Kinds.For(run.Stream)
+		return e.markReceiver(ctx, k, p.InstanceID, run.Stream, fmt.Errorf("snapshot of %s from %s: %w", run.Stream, p.InstanceID, err))
 	}
 	lower := ""
 	if run.Cursor != "" {
@@ -265,7 +288,19 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		return fmt.Errorf("snapshot of %s from %s: %w: a page before the last has no entries",
 			run.Stream, p.InstanceID, kernel.ErrInvalid)
 	}
-	ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, run.Forced, lower, last, page.Entries)
+	// A pull-only peer may never receive the sender's resync request. Use
+	// the mode bound to this reset before diffing even the first page.
+	forced := run.Forced
+	if page.Receipt != "" {
+		forced, err = e.snapshotMode(ctx, run.Stream, page.ResetForced)
+		if err != nil {
+			return err
+		}
+		if run.Cursor != "" && forced != run.Forced {
+			return fmt.Errorf("snapshot of %s changed reset mode: %w", run.Stream, kernel.ErrInvalid)
+		}
+	}
+	ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, forced, lower, last, page.Entries)
 	if err != nil {
 		return err
 	}
@@ -274,6 +309,7 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		return err
 	}
 	next := *run
+	next.Forced = forced
 	next.SnapshotSeq, next.Cursor = page.Sequence, page.NextCursor
 	if n := len(page.Entries); n > 0 {
 		next.LastKey = page.Entries[n-1].Key
@@ -290,7 +326,7 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		}
 		// Decided again inside the transaction: the receiver's own writes,
 		// and other origins' entries, may have changed an item since.
-		ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, run.Forced, lower, last, page.Entries)
+		ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, forced, lower, last, page.Entries)
 		if err != nil {
 			return err
 		}
@@ -302,7 +338,12 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 			next.Status = retentionapi.RunInProgressWithErrors
 		}
 		if last {
-			if err := e.resumeAt(ctx, p.InstanceID, run.Stream, page.Sequence); err != nil {
+			if err := e.resumeAt(
+				ctx,
+				p.InstanceID,
+				run.Stream,
+				outbox.StreamPosition{StreamID: page.StreamID, ID: page.SequenceID, Seq: page.Sequence, Receipt: page.Receipt},
+			); err != nil {
 				return err
 			}
 		}
@@ -396,20 +437,19 @@ func (e *Engine) applyPage(
 	return failed, nil
 }
 
-// resumeAt makes seq origin's applied position on stream, so the stream
-// resumes after the snapshot's sequence; a position already past it, which
-// nothing here produces, is kept.
-func (e *Engine) resumeAt(ctx context.Context, origin, stream string, seq int64) error {
+// resumeAt adopts the snapshot even if the receiver has applied a later
+// entry from the origin's former history.
+func (e *Engine) resumeAt(ctx context.Context, origin, stream string, at outbox.StreamPosition) error {
 	m, err := e.Store.Outbox().LockApplied(ctx, origin, stream)
 	if err != nil {
 		return fmt.Errorf("applied position on %s: %w", stream, err)
 	}
-	if m.LastSeq >= seq {
-		return nil
-	}
-	m.LastSeq = seq
+	m.LastSeq, m.StreamID, m.LastID, m.Receipt = at.Seq, at.StreamID, at.ID, at.Receipt
 	if err := e.Store.Outbox().SetApplied(ctx, m); err != nil {
 		return fmt.Errorf("record applied position on %s: %w", stream, err)
+	}
+	if err := e.Store.Outbox().ClearAppliedDiverged(ctx, origin, stream); err != nil {
+		return fmt.Errorf("clear applied divergence on %s: %w", stream, err)
 	}
 	return nil
 }
@@ -423,19 +463,19 @@ func (e *Engine) catchUp(ctx context.Context, p model.Peer, k Kind, run *model.F
 	if err != nil {
 		return false, fmt.Errorf("applied position on %s: %w", run.Stream, err)
 	}
-	page, err := e.Remote.Pull(ctx, p, run.Stream, m.LastSeq, e.batch())
+	page, err := e.Remote.Pull(ctx, p, run.Stream, m.Position(), e.batch())
 	if errors.Is(err, ErrGone) {
 		// Pruned again before this instance caught up: another snapshot.
 		return false, e.restart(ctx, run)
 	}
 	if err != nil {
-		return false, fmt.Errorf("pull %s from %s: %w", run.Stream, p.InstanceID, err)
+		return false, e.markReceiver(ctx, k, p.InstanceID, run.Stream, fmt.Errorf("pull %s from %s: %w", run.Stream, p.InstanceID, err))
 	}
 	if len(page.Entries) > 0 {
 		if err := consecutive(m.Expect(), page.Entries); err != nil {
 			return false, fmt.Errorf("pull %s from %s: %w", run.Stream, p.InstanceID, err)
 		}
-		if err := e.applyFrom(ctx, p, k, run.Stream, page.Entries, true); err != nil {
+		if err := e.applyFrom(ctx, p, k, run.Stream, page, true); err != nil {
 			return false, err
 		}
 	}

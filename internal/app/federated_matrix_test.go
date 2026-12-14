@@ -11,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
@@ -107,15 +108,15 @@ func withStreams(t *testing.T, cfg *RouterConfig, blobs blob.Store) {
 // with no one, so nothing calls it.
 type unreachablePeers struct{}
 
-func (unreachablePeers) Push(context.Context, model.Peer, streamsync.Batch) (int64, error) {
-	return 0, io.ErrUnexpectedEOF
+func (unreachablePeers) Push(context.Context, model.Peer, streamsync.Batch) (outbox.StreamPosition, error) {
+	return outbox.StreamPosition{}, io.ErrUnexpectedEOF
 }
 
-func (unreachablePeers) Pull(context.Context, model.Peer, string, int64, int) (streamsync.Page, error) {
+func (unreachablePeers) Pull(context.Context, model.Peer, string, outbox.StreamPosition, int) (streamsync.Page, error) {
 	return streamsync.Page{}, io.ErrUnexpectedEOF
 }
 
-func (unreachablePeers) Snapshot(context.Context, model.Peer, string, string, int) (streamsync.SnapshotPage, error) {
+func (unreachablePeers) Snapshot(context.Context, model.Peer, string, string, outbox.StreamPosition, int) (streamsync.SnapshotPage, error) {
 	return streamsync.SnapshotPage{}, io.ErrUnexpectedEOF
 }
 

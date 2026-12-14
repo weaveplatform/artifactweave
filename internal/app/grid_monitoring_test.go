@@ -155,7 +155,7 @@ func testGridMonitoring(t *testing.T, backend string) {
 	same("before any delivery", statuses(""), map[string]string{"u1": "pending", "u2": "pending", "u3": "pending"})
 
 	cursor := outbox.PeerCursor{PeerInstanceID: berlin, Stream: model.AccessStream, AckedSeq: 1, SentSeq: 2, LastSent: time.Now()}
-	if err := rt.Store.Outbox().PutCursor(ctx, cursor); err != nil {
+	if err := rt.Store.Outbox().RaiseCursor(ctx, cursor.PeerInstanceID, cursor.Stream, cursor.AckedSeq, cursor.SentSeq, cursor.LastSent); err != nil {
 		t.Fatal(err)
 	}
 	same("acknowledged, sent, queued", statuses(""), map[string]string{"u1": "success", "u2": "in_progress", "u3": "pending"})
@@ -166,7 +166,7 @@ func testGridMonitoring(t *testing.T, backend string) {
 	}
 
 	cursor.LastError = "connection refused"
-	if err := rt.Store.Outbox().PutCursor(ctx, cursor); err != nil {
+	if err := rt.Store.Outbox().FailCursor(ctx, cursor.PeerInstanceID, cursor.Stream, cursor.AckedSeq, cursor.LastError); err != nil {
 		t.Fatal(err)
 	}
 	same("a delivery error", statuses(""), map[string]string{"u1": "success", "u2": "failure", "u3": "failure"})

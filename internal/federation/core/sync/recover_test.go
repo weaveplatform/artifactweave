@@ -12,6 +12,7 @@ import (
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/sync/streamtest"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	retentionapi "github.com/weaveplatform/artifactweave/internal/retention/api"
 )
 
@@ -211,7 +212,7 @@ func TestUnitPruneEvery(t *testing.T) {
 // back-off, as any run's is. Once the failure clears, recovery delivers.
 func TestUnitRecoverAndForgetFailuresSurface(t *testing.T) {
 	for _, name := range []string{
-		"Instance.ID", "Peers.Get", "Kind.Subscribers", "Outbox.Cursor", "Outbox.PutCursor",
+		"Instance.ID", "Peers.Get", "Kind.Subscribers", "Outbox.Cursor", "Outbox.RaiseCursor",
 		"Resyncs.Clear", "Outbox.DeleteCursor",
 	} {
 		for skip := range 3 {
@@ -230,7 +231,7 @@ func TestUnitRecoverAndForgetFailuresSurface(t *testing.T) {
 					b.engine.Forget(t.Context(), a.id, stream),
 					a.engine.Forget(t.Context(), b.id, stream),
 				}
-				own := skip == 0 && name != "Outbox.PutCursor"
+				own := skip == 0 && name != "Outbox.RaiseCursor"
 				if own && w.inject.hit() > 0 && !slices.ContainsFunc(errs, func(err error) bool { return errors.Is(err, errBoom) }) {
 					t.Fatalf("%s failed %d calls and nothing reported it: %v", name, w.inject.hit(), errs)
 				}
@@ -278,7 +279,7 @@ func TestUnitRequestedFullSyncKeepsTheFlagARacingPushStartedBefore(t *testing.T)
 			t.Error(err)
 			return
 		}
-		if _, err := (remote{w: w, from: b}).Snapshot(t.Context(), p, stream, "", streamsync.MaxBatch); err != nil {
+		if _, err := (remote{w: w, from: b}).Snapshot(t.Context(), p, stream, "", outbox.StreamPosition{}, streamsync.MaxBatch); err != nil {
 			t.Error(err)
 		}
 	}
@@ -298,4 +299,39 @@ func TestUnitRequestedFullSyncKeepsTheFlagARacingPushStartedBefore(t *testing.T)
 	a.put("after", "the run")
 	a.run(streamsync.SendKind)
 	converged(t, b, a)
+}
+
+func TestUnitPullAndRemovalLockCursorBeforeResync(t *testing.T) {
+	w, a, b := pushed(t)
+	ctx := t.Context()
+	pair(t, a, b, fed, model.DeliveryPulled, model.DeliveryPull)
+	a.put("one", "retained on removal")
+	if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	checkOrder := func(cursor string) {
+		t.Helper()
+		trace := w.inject.trace
+		if i, j := slices.Index(trace, cursor), slices.Index(trace, "Resyncs.Clear"); i < 0 || j <= i {
+			t.Fatalf("expected %s before Resyncs.Clear, got %v", cursor, trace)
+		}
+	}
+	w.inject.trace = []string{}
+	if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	checkOrder("Outbox.Cursor")
+	if a.cursor(b) != 1 {
+		t.Fatal("pull did not acknowledge the entry")
+	}
+	must(a.engine.Snapshot(ctx, a.record(b.id), stream, "", a.position(1), 1))
+	a.kind.Subscribe(stream)
+	w.inject.trace = []string{}
+	if err := a.store.Tx(ctx, func(ctx context.Context) error { return a.engine.Forget(ctx, b.id, stream) }); err != nil {
+		t.Fatal(err)
+	}
+	checkOrder("Outbox.DeleteCursor")
+	if len(a.resyncs()) != 0 || len(must(a.store.Outbox().Cursors(ctx, b.id))) != 0 || len(b.applied(a)) != 1 {
+		t.Fatal("removal should clear the cursor and snapshot flag while retaining the receiver position")
+	}
 }

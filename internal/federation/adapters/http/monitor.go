@@ -81,6 +81,9 @@ func repositoryStatusWire(view federated.RepositoryStatus, v2 bool) artgen.Feder
 }
 
 func mirrorStatusV2(row federated.MemberStatus) string {
+	if row.Diverged {
+		return "ERROR_OUT_OF_SYNC"
+	}
 	switch row.Status {
 	case "HEALTHY":
 		if row.Mode == "Receiving_Only" {

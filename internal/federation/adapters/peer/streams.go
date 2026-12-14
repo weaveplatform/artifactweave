@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	corepeer "github.com/weaveplatform/artifactweave/internal/federation/core/peer"
@@ -22,9 +23,9 @@ import (
 // StreamService is the delivery engine the peer API's stream and blob
 // operations call (streamsync.Engine).
 type StreamService interface {
-	Receive(ctx context.Context, caller model.Peer, b streamsync.Batch) (int64, error)
-	Events(ctx context.Context, caller model.Peer, stream string, after int64, limit int) (streamsync.Page, error)
-	Snapshot(ctx context.Context, caller model.Peer, stream, cursor string, limit int) (streamsync.SnapshotPage, error)
+	Receive(ctx context.Context, caller model.Peer, b streamsync.Batch) (outbox.StreamPosition, error)
+	Events(ctx context.Context, caller model.Peer, stream string, at outbox.StreamPosition, limit int) (streamsync.Page, error)
+	Snapshot(ctx context.Context, caller model.Peer, stream, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error)
 	Blob(ctx context.Context, caller model.Peer, sha256 string) (io.ReadSeekCloser, blob.Info, error)
 	FullSync(ctx context.Context, peerID, stream string, forced bool) (model.FullSyncRun, error)
 }
@@ -48,8 +49,24 @@ func (s StreamServer) PushEvents(
 	if req.Body == nil {
 		return nil, apierror.New(http.StatusBadRequest, "The body is required")
 	}
-	b := streamsync.Batch{Origin: req.Body.Origin, Stream: req.Stream, FromSeq: req.Body.FromSeq}
+	if req.Body.Origin == "" || req.Body.FromSeq < 1 || req.Body.StreamId == "" || req.Body.Events == nil {
+		return nil, apierror.New(http.StatusBadRequest, "origin, a positive from_seq, stream_id and events are required")
+	}
+	b := streamsync.Batch{
+		Origin: req.Body.Origin, Stream: req.Stream, FromSeq: req.Body.FromSeq,
+		StreamID: req.Body.StreamId, PreviousStreamID: deref(req.Body.PreviousStreamId), PreviousID: deref(req.Body.PreviousId),
+		DivergenceNotice: req.Body.DivergenceNotice != nil && *req.Body.DivergenceNotice,
+	}
+	if b.DivergenceNotice && len(req.Body.Events) != 0 {
+		return nil, apierror.New(http.StatusBadRequest, "A divergence notice must contain no events")
+	}
 	for _, ev := range req.Body.Events {
+		if ev.Seq < 1 || ev.Type == "" {
+			return nil, apierror.New(http.StatusBadRequest, "An event requires a positive seq and a type")
+		}
+		if !validEntryID(ev.Id) {
+			return nil, apierror.New(http.StatusBadRequest, "An event id must be 32 lowercase hexadecimal digits")
+		}
 		en, ok := entryOf(ev)
 		if !ok {
 			return nil, apierror.New(http.StatusBadRequest,
@@ -71,15 +88,19 @@ func (s StreamServer) PushEvents(
 		}}, nil
 	}
 	if errors.As(err, &conflict) {
-		return peergen.PushEvents409JSONResponse{
-			Code: "CONFLICT", Message: "The batch must start at sequence " + strconv.FormatInt(conflict.Expected, 10),
-			ExpectedSeq: &conflict.Expected,
-		}, nil
+		message := "The batch must start at sequence " + strconv.FormatInt(conflict.Expected, 10)
+		return peergen.PushEvents409JSONResponse(positionError("CONFLICT", message, conflict.Expected, conflict.At)), nil
+	}
+	if refusal, ok := divergedResponse(err); ok {
+		return peergen.PushEvents409JSONResponse(refusal), nil
 	}
 	if err != nil {
 		return nil, streamError(err)
 	}
-	return peergen.PushEvents200JSONResponse{Origin: b.Origin, Stream: b.Stream, AppliedSeq: applied}, nil
+	return peergen.PushEvents200JSONResponse{
+		Origin: b.Origin, Stream: b.Stream,
+		AppliedSeq: applied.Seq, StreamId: &applied.StreamID, AppliedId: &applied.ID,
+	}, nil
 }
 
 // PullEvents serves a peer that pulls.
@@ -91,15 +112,19 @@ func (s StreamServer) PullEvents(
 	if !ok {
 		return nil, apierror.New(http.StatusUnauthorized, notSigned)
 	}
-	var after int64
-	if req.Params.After != nil {
-		after = *req.Params.After
+	at, err := queryPosition(req.Params.StreamId, req.Params.After, req.Params.AfterId)
+	if err != nil {
+		return nil, err
 	}
+	at.Receipt = deref(req.Params.Receipt)
 	limit := streamsync.DefaultBatch
 	if req.Params.Limit != nil {
 		limit = *req.Params.Limit
 	}
-	page, err := s.Streams.Events(ctx, caller, req.Stream, after, limit)
+	page, err := s.Streams.Events(ctx, caller, req.Stream, at, limit)
+	if refusal, ok := divergedResponse(err); ok {
+		return peergen.PullEvents409JSONResponse(refusal), nil
+	}
 	if err != nil {
 		return nil, streamError(err)
 	}
@@ -107,11 +132,40 @@ func (s StreamServer) PullEvents(
 	for _, en := range page.Entries {
 		events = append(events, eventOf(en))
 	}
-	out := peergen.PullEvents200JSONResponse{Origin: page.Origin, Stream: req.Stream, Events: events}
+	out := peergen.PullEvents200JSONResponse{
+		Origin: page.Origin, Stream: req.Stream, Events: events, StreamId: page.StreamID,
+		PreviousStreamId: optional(page.PreviousStreamID), PreviousId: optional(page.PreviousID),
+	}
 	if page.NextAfter > 0 {
 		out.NextAfter = &page.NextAfter
 	}
 	return out, nil
+}
+
+func queryPosition(streamID *string, after *int64, id *string) (outbox.StreamPosition, error) {
+	at := outbox.StreamPosition{StreamID: deref(streamID), ID: deref(id)}
+	if after != nil {
+		at.Seq = *after
+	}
+	if at.Seq > 0 && (at.StreamID == "" || at.ID == "") {
+		return outbox.StreamPosition{}, apierror.New(http.StatusBadRequest, "A positive after requires stream_id and after_id")
+	}
+	return at, nil
+}
+
+func positionError(code, message string, expected int64, at outbox.StreamPosition) peergen.ErrorResponse {
+	return peergen.ErrorResponse{
+		Code: code, Message: message, ExpectedSeq: &expected,
+		StreamId: &at.StreamID, AppliedId: &at.ID,
+	}
+}
+
+func divergedResponse(err error) (peergen.ErrorResponse, bool) {
+	var d *streamsync.DivergedError
+	if !errors.As(err, &d) {
+		return peergen.ErrorResponse{}, false
+	}
+	return positionError("DIVERGED", d.Error(), d.At.Seq+1, d.At), true
 }
 
 // busyRetryAfter is the Retry-After, in seconds, of a push refused while a
@@ -135,7 +189,18 @@ func (s StreamServer) GetSnapshot(
 	if req.Params.Limit != nil {
 		limit = *req.Params.Limit
 	}
-	page, err := s.Streams.Snapshot(ctx, caller, req.Stream, cursor, limit)
+	var at outbox.StreamPosition
+	if cursor == "" {
+		var err error
+		at, err = queryPosition(req.Params.StreamId, req.Params.After, req.Params.AfterId)
+		if err != nil {
+			return nil, err
+		}
+	}
+	page, err := s.Streams.Snapshot(ctx, caller, req.Stream, cursor, at, limit)
+	if refusal, ok := divergedResponse(err); ok {
+		return peergen.GetSnapshot409JSONResponse(refusal), nil
+	}
 	switch {
 	case errors.Is(err, streamsync.ErrGone):
 		return nil, apierror.New(http.StatusGone, "The snapshot is no longer available; take a new one without a cursor")
@@ -150,6 +215,10 @@ func (s StreamServer) GetSnapshot(
 	}
 	out := peergen.GetSnapshot200JSONResponse{
 		Origin: page.Origin, Stream: req.Stream, Sequence: page.Sequence, Entries: entries,
+		StreamId: page.StreamID, SequenceId: &page.SequenceID, Receipt: optional(page.Receipt),
+	}
+	if page.Receipt != "" {
+		out.ResetForced = &page.ResetForced
 	}
 	if page.NextCursor != "" {
 		out.NextCursor = &page.NextCursor
@@ -273,6 +342,10 @@ func streamError(err error) error {
 // names only the request's numbers and fields.
 func invalidMessage(err error) string { return err.Error() }
 
+func validEntryID(id string) bool {
+	return len(id) == 32 && strings.Trim(id, "0123456789abcdef") == ""
+}
+
 // entryOf reads one wire event into an outbox entry; false when its clock
 // time does not parse.
 func entryOf(ev peergen.Event) (outbox.OutboxEntry, bool) {
@@ -280,7 +353,7 @@ func entryOf(ev peergen.Event) (outbox.OutboxEntry, bool) {
 	if err != nil {
 		return outbox.OutboxEntry{}, false
 	}
-	en := outbox.OutboxEntry{Seq: ev.Seq, Time: t, EventType: ev.Type}
+	en := outbox.OutboxEntry{ID: ev.Id, Seq: ev.Seq, Time: t, EventType: ev.Type}
 	if ev.Payload != nil && string(*ev.Payload) != "null" {
 		en.Payload = []byte(*ev.Payload)
 	}
@@ -292,7 +365,7 @@ func entryOf(ev peergen.Event) (outbox.OutboxEntry, bool) {
 
 // eventOf writes an outbox entry as a wire event.
 func eventOf(en outbox.OutboxEntry) peergen.Event {
-	ev := peergen.Event{Seq: en.Seq, Hlc: en.Time.String(), Type: en.EventType}
+	ev := peergen.Event{Id: en.ID, Seq: en.Seq, Hlc: en.Time.String(), Type: en.EventType}
 	if len(en.Payload) > 0 {
 		p := json.RawMessage(en.Payload)
 		ev.Payload = &p

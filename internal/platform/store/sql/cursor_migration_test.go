@@ -34,7 +34,7 @@ func TestAccPeerCursorSentSeqMigration(t *testing.T) {
 			storekit.Same(t, "cursor after the upgrade", want,
 				storekit.Get[outbox.PeerCursor](t)(st.Outbox().Cursor(ctx, "peer-one", "access")))
 			want.SentSeq = 9
-			storekit.Must(t, st.Outbox().PutCursor(ctx, want))
+			storekit.Must(t, st.Outbox().RaiseCursorSent(ctx, want.PeerInstanceID, want.Stream, want.SentSeq))
 			storekit.Same(t, "cursor with a sent sequence", want,
 				storekit.Get[outbox.PeerCursor](t)(st.Outbox().Cursor(ctx, "peer-one", "access")))
 			_, err = dialect.Rollback(ctx, db.DB(), db.Dialect(), []dialect.Module{platsql.Module}, "platform", 3)

@@ -24,4 +24,5 @@
 //
 // Implemented in P18. The label allow-list includes repository dimensions
 // and garbage collection pass outcomes from OBS-04.
+// The Prometheus exporter labels SDK overflow aggregates (OBS-09).
 package observe

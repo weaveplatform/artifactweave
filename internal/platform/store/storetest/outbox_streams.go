@@ -82,7 +82,7 @@ func testDeleteStream(t *testing.T, s Store) {
 			storekit.Get[outbox.OutboxEntry](t)(ob.Append(ctx, entry(self, stream, i)))
 		}
 		storekit.Get[outbox.OutboxEntry](t)(ob.Append(ctx, entry(edge, stream, 3)))
-		storekit.Must(t, ob.PutCursor(ctx, outbox.PeerCursor{PeerInstanceID: edge, Stream: stream, AckedSeq: 2, SentSeq: 2}))
+		storekit.Must(t, ob.RaiseCursor(ctx, edge, stream, 2, 2, storekit.At(2)))
 		storekit.Must(t, ob.SetApplied(ctx, outbox.AppliedMarker{Origin: edge, Stream: stream, LastSeq: 1}))
 		storekit.Get[outbox.FailedBlobFetch](t)(ob.RecordFailedFetch(ctx, outbox.FailedBlobFetch{
 			Stream: stream, SHA256: entry(self, stream, 1).BlobSHA256, FirstFailed: storekit.At(1), LastError: "gone",

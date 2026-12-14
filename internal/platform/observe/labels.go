@@ -4,6 +4,8 @@ import (
 	"slices"
 )
 
+const overflowLabel = "otel_metric_overflow"
+
 // AllowedLabels documents the bound on each permitted label's cardinality.
 var AllowedLabels = map[string]string{
 	"family": "seven outbound TLS client families",
@@ -22,9 +24,12 @@ var AllowedLabels = map[string]string{
 	"state":   "work queue states are code constants",
 	"outcome": "work run and garbage collection outcomes are code constants",
 	"le":      "bucket boundaries are fixed by the instrument",
+	// OBS-09
+	overflowLabel: "reserved for the SDK overflow aggregate with the fixed value true",
 }
 
-// CheckLabels returns the sorted distinct label names outside the allow-list.
+// CheckLabels returns the sorted distinct label names outside the exposition
+// allow-list, which includes the exporter's reserved overflow label.
 func CheckLabels(families interface{ Labels() []string }) []string {
 	var unknown []string
 	for _, label := range families.Labels() {
