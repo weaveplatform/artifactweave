@@ -47,21 +47,29 @@ func (e *Engine) FullSync(ctx context.Context, peerID, stream string, forced boo
 	return e.startResync(ctx, peerID, stream, forced, renew)
 }
 
-// startResync flags peerID's stream on this instance for a full sync and
-// starts its run, or returns the run already going, made forced when
-// forced is, and queues the run's work, in one transaction. renew stops
-// the run already going and starts another from a new snapshot.
-func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced, renew bool) (model.FullSyncRun, error) {
+func (e *Engine) snapshotMode(ctx context.Context, stream string, forced bool) (bool, error) {
 	if k, ok := e.Kinds.For(stream); ok {
 		if policy, ok := k.(interface {
 			AuthoritativeSnapshot(context.Context, string) (bool, error)
 		}); ok {
 			authoritative, err := policy.AuthoritativeSnapshot(ctx, stream)
 			if err != nil {
-				return model.FullSyncRun{}, fmt.Errorf("full-sync authority for %s: %w", stream, err)
+				return false, fmt.Errorf("full-sync authority for %s: %w", stream, err)
 			}
 			forced = forced || authoritative
 		}
+	}
+	return forced, nil
+}
+
+// startResync flags peerID's stream on this instance for a full sync and
+// starts its run, or returns the run already going, made forced when
+// forced is, and queues the run's work, in one transaction. renew stops
+// the run already going and starts another from a new snapshot.
+func (e *Engine) startResync(ctx context.Context, peerID, stream string, forced, renew bool) (model.FullSyncRun, error) {
+	forced, err := e.snapshotMode(ctx, stream, forced)
+	if err != nil {
+		return model.FullSyncRun{}, err
 	}
 	self, err := e.self(ctx)
 	if err != nil {
@@ -280,7 +288,19 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		return fmt.Errorf("snapshot of %s from %s: %w: a page before the last has no entries",
 			run.Stream, p.InstanceID, kernel.ErrInvalid)
 	}
-	ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, run.Forced, lower, last, page.Entries)
+	// A pull-only peer may never receive the sender's resync request. Use
+	// the mode bound to this reset before diffing even the first page.
+	forced := run.Forced
+	if page.Receipt != "" {
+		forced, err = e.snapshotMode(ctx, run.Stream, page.ResetForced)
+		if err != nil {
+			return err
+		}
+		if run.Cursor != "" && forced != run.Forced {
+			return fmt.Errorf("snapshot of %s changed reset mode: %w", run.Stream, kernel.ErrInvalid)
+		}
+	}
+	ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, forced, lower, last, page.Entries)
 	if err != nil {
 		return err
 	}
@@ -289,6 +309,7 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		return err
 	}
 	next := *run
+	next.Forced = forced
 	next.SnapshotSeq, next.Cursor = page.Sequence, page.NextCursor
 	if n := len(page.Entries); n > 0 {
 		next.LastKey = page.Entries[n-1].Key
@@ -305,7 +326,7 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 		}
 		// Decided again inside the transaction: the receiver's own writes,
 		// and other origins' entries, may have changed an item since.
-		ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, run.Forced, lower, last, page.Entries)
+		ops, err := e.diff(ctx, rc, p.InstanceID, run.Stream, forced, lower, last, page.Entries)
 		if err != nil {
 			return err
 		}

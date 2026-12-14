@@ -335,7 +335,7 @@ func (s Targets) Broadcast(ctx context.Context, name string) (BroadcastOutcome, 
 		}
 		if queued || behind || t.BroadcastAt.IsZero() {
 			requested = s.now().UTC().Truncate(time.Microsecond)
-			if err := s.Store.Outbox().RequestCursorReset(ctx, peer.InstanceID, model.AccessStream, requested); err != nil {
+			if err := s.Store.Outbox().RequestCursorReset(ctx, peer.InstanceID, model.AccessStream, requested, true); err != nil {
 				return fmt.Errorf("authorize full broadcast: %w", err)
 			}
 		}

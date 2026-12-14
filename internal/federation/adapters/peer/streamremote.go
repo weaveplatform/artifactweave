@@ -198,9 +198,13 @@ func (r StreamRemote) Snapshot(
 	if resp.JSON200.StreamId == "" || resp.JSON200.SequenceId == nil {
 		return streamsync.SnapshotPage{}, fmt.Errorf("%w: snapshot %s from %s: missing checkpoint identity", errAnswer, stream, peer.InstanceID)
 	}
+	if (resp.JSON200.ResetForced != nil) != (deref(resp.JSON200.Receipt) != "") {
+		return streamsync.SnapshotPage{}, fmt.Errorf("%w: snapshot %s from %s: reset mode and receipt must occur together", errAnswer, stream, peer.InstanceID)
+	}
 	page := streamsync.SnapshotPage{
 		Origin: peer.InstanceID, Stream: stream, Sequence: resp.JSON200.Sequence,
 		StreamID: resp.JSON200.StreamId, SequenceID: *resp.JSON200.SequenceId, Receipt: deref(resp.JSON200.Receipt),
+		ResetForced: resp.JSON200.ResetForced != nil && *resp.JSON200.ResetForced,
 	}
 	for _, w := range resp.JSON200.Entries {
 		en, ok := snapshotEntryFrom(peergenSnapshotEntry(w))

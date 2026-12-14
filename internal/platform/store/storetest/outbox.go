@@ -562,9 +562,9 @@ func testCursorWritesAreFieldWise(t *testing.T, s Store) {
 		t.Fatalf("old write: %+v", c)
 	}
 	storekit.Must(t, ob.MoveCursor(ctx, peer, stream, 3, at))
-	storekit.Must(t, ob.RequestCursorReset(ctx, peer, stream, at))
+	storekit.Must(t, ob.RequestCursorReset(ctx, peer, stream, at, true))
 	storekit.Must(t, ob.RaiseCursor(ctx, peer, stream, 2, 7, at))
-	if c := curs(); !c.ResetRequestedAt.IsZero() || c.AckedSeq != 3 || c.SentSeq != 9 {
+	if c := curs(); !c.ResetRequestedAt.IsZero() || c.ResetForced || c.AckedSeq != 3 || c.SentSeq != 9 {
 		t.Fatalf("healthy pull: %+v", c)
 	}
 	checkpoint := outbox.StreamPosition{StreamID: "stream", Seq: 2, ID: "entry", Receipt: "receipt"}
@@ -572,9 +572,12 @@ func testCursorWritesAreFieldWise(t *testing.T, s Store) {
 		storekit.Get[bool](t)(ob.MarkCursorDiverged(ctx, peer, stream, at, "again", checkpoint)) {
 		t.Fatal("expected just one detection")
 	}
-	storekit.Must(t, ob.RequestCursorReset(ctx, peer, stream, at))
+	storekit.Must(t, ob.RequestCursorReset(ctx, peer, stream, at, true))
 	storekit.Must(t, ob.BindSnapshotReceipt(ctx, peer, stream, checkpoint))
 	before := curs()
+	if !before.ResetForced {
+		t.Fatal("operator force mode was lost")
+	}
 	storekit.Must(t, ob.FailCursor(ctx, peer, stream, 10, "failed"))
 	storekit.Must(t, ob.MoveCursor(ctx, peer, stream, 0, at))
 	storekit.Must(t, ob.RaiseCursor(ctx, peer, stream, 20, 20, at))
@@ -600,7 +603,7 @@ func testCursorWritesAreFieldWise(t *testing.T, s Store) {
 	if !storekit.Get[bool](t)(ob.AcknowledgeSnapshot(ctx, peer, stream, checkpoint, at)) || storekit.Get[bool](t)(ob.AcknowledgeSnapshot(ctx, peer, stream, checkpoint, at)) {
 		t.Fatal("receipt was not consumed exactly once")
 	}
-	if c := curs(); !c.DivergedAt.IsZero() || !c.ResetRequestedAt.IsZero() || c.AckedSeq != 2 || c.SentSeq != 9 || c.LastError != "" {
+	if c := curs(); !c.DivergedAt.IsZero() || !c.ResetRequestedAt.IsZero() || c.ResetForced || c.AckedSeq != 2 || c.SentSeq != 9 || c.LastError != "" {
 		t.Fatalf("receipt acknowledgement: %+v", c)
 	}
 	m := outbox.AppliedMarker{Origin: peer, Stream: stream, StreamID: "old", LastID: "one", LastSeq: 1}

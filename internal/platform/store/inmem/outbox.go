@@ -208,7 +208,7 @@ func (o outboxStore) RaiseCursor(ctx context.Context, peer, stream string, acked
 		if c.DivergedAt.IsZero() {
 			c.AckedSeq, c.LastSent, c.LastError = max(c.AckedSeq, acked), at, ""
 			c.Sent(sent)
-			c.ResetRequestedAt = time.Time{}
+			c.ResetRequestedAt, c.ResetForced = time.Time{}, false
 		}
 	})
 }
@@ -244,7 +244,7 @@ func (o outboxStore) ConfirmDivergenceNotice(ctx context.Context, peer, stream s
 func (o outboxStore) CancelCursorReset(ctx context.Context, peer, stream string, requested time.Time) error {
 	return o.changeExistingCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
 		if c.ResetRequestedAt.Equal(requested) {
-			c.ResetRequestedAt, c.ResetCheckpoint = time.Time{}, outbox.StreamPosition{}
+			c.ResetRequestedAt, c.ResetForced, c.ResetCheckpoint = time.Time{}, false, outbox.StreamPosition{}
 		}
 	})
 }
@@ -269,7 +269,7 @@ func (o outboxStore) AcknowledgeSnapshot(ctx context.Context, peer, stream strin
 	err := o.changeExistingCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
 		if at.Receipt != "" && c.ResetCheckpoint == at && !c.ResetRequestedAt.IsZero() {
 			c.AckedSeq, c.LastSent = at.Seq, now
-			c.ResetRequestedAt, c.DivergedAt = time.Time{}, time.Time{}
+			c.ResetRequestedAt, c.DivergedAt, c.ResetForced = time.Time{}, time.Time{}, false
 			c.LastError, c.NoticePending, c.ResetCheckpoint = "", false, outbox.StreamPosition{}
 			ok = true
 		}
@@ -277,8 +277,10 @@ func (o outboxStore) AcknowledgeSnapshot(ctx context.Context, peer, stream strin
 	return ok, err
 }
 
-func (o outboxStore) RequestCursorReset(ctx context.Context, peer, stream string, at time.Time) error {
-	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) { c.ResetRequestedAt, c.ResetCheckpoint = at, outbox.StreamPosition{} })
+func (o outboxStore) RequestCursorReset(ctx context.Context, peer, stream string, at time.Time, forced bool) error {
+	return o.changeCursor(ctx, peer, stream, func(c *outbox.PeerCursor) {
+		c.ResetRequestedAt, c.ResetCheckpoint, c.ResetForced = at, outbox.StreamPosition{}, forced
+	})
 }
 
 func (o outboxStore) Cursor(ctx context.Context, peer, stream string) (outbox.PeerCursor, error) {

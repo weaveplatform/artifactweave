@@ -31,6 +31,7 @@ type faultSet struct {
 	hits int
 	// paused is the peers the kind pauses sending to (streamsync.Pauser).
 	paused map[string]bool
+	trace  []string
 }
 
 func (f *faultSet) arm(name string, skip int) {
@@ -45,6 +46,9 @@ func (f *faultSet) check(name string) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.trace != nil {
+		f.trace = append(f.trace, name)
+	}
 	if name != f.name {
 		return nil
 	}

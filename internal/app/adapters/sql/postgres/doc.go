@@ -46,7 +46,7 @@
 //
 // # Status
 //
-// REC-04: The schema golden includes stream and snapshot identity, reset receipts and divergence notices.
+// REC-04: The schema golden includes stream and snapshot identity, reset modes and receipts, and divergence notices.
 //
 // Implemented P2 (pull request 3). Moved here in P9d: the pool comes from the
 // platform/sql/postgres driver (issue 995), and the package moved under app

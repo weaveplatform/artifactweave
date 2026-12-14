@@ -13,6 +13,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
+	retentionapi "github.com/weaveplatform/artifactweave/internal/retention/api"
 	"github.com/weaveplatform/artifactweave/test/peers"
 )
 
@@ -29,7 +30,7 @@ func TestAccFederatedRestorePostgres(t *testing.T) {
 func testFederatedRestore(t *testing.T, driver peers.Driver) {
 	for _, name := range []string{
 		"push_head_past_peer", "push_head_below_peer", "pull_member", "quiet_member", "quiet_member_peer_down_at_start",
-		"pull_member_unreachable", "reset_before_detection", "receiver_member", "forced_from_restored_member",
+		"pull_member_unreachable", "pull_member_unreachable_forced", "reset_before_detection", "receiver_member", "clone", "forced_from_restored_member",
 		"readded_member_entry_held", "readded_member_entry_pruned", "lagging_member_on_stream", "lagging_member_diverged",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -94,6 +95,15 @@ func expectRestoreWarning(t *testing.T, in *peers.Instance, message string) {
 
 func expectDivergedStream(t *testing.T, source, receiver *peers.Instance, stream string, at outbox.AppliedMarker) {
 	t.Helper()
+	expectDivergenceDiagnostics(t, source, receiver, stream, at)
+	if stream == restoredRepoStream {
+		expectMirrorStatus(t, source, receiver, "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC")
+		expectMirrorStatus(t, receiver, source, "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC")
+	}
+}
+
+func expectDivergenceDiagnostics(t *testing.T, source, receiver *peers.Instance, stream string, at outbox.AppliedMarker) {
+	t.Helper()
 	sourceID, receiverID := source.Identity(t).InstanceID, receiver.Identity(t).InstanceID
 	senderMessage := fmt.Sprintf(
 		"stream %s has diverged from peer %s: the peer holds entry %d (%s) of stream id %s, which this instance never sent; run a full sync of the stream",
@@ -113,14 +123,11 @@ func expectDivergedStream(t *testing.T, source, receiver *peers.Instance, stream
 	)
 	expectRestoreWarning(t, source, senderMessage)
 	expectRestoreWarning(t, receiver, receiverMessage)
+	t.Logf("%s WARN %s\n%s WARN %s", source.Name, senderMessage, receiver.Name, receiverMessage)
 	c := source.StreamCursor(t, receiverID, stream)
 	m := receiver.AppliedMarker(t, sourceID, stream)
 	if c.LastError != senderMessage || c.DivergedAt.IsZero() || m.DivergedMessage != receiverMessage || m.DivergedAt.IsZero() || m.Position() != at.Position() {
 		t.Fatalf("restore refusal for %s at %+v: cursor %+v marker %+v", stream, at.Position(), c, m)
-	}
-	if stream == restoredRepoStream {
-		expectMirrorStatus(t, source, receiver, "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC")
-		expectMirrorStatus(t, receiver, source, "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC")
 	}
 }
 
@@ -146,6 +153,7 @@ func expectMirrorStatus(t *testing.T, in, other *peers.Instance, v1, v2 string) 
 			return false, body
 		})
 	}
+	t.Logf("%s reports %s on legacy and %s on v2 for %s", in.Name, v1, v2, other.Name)
 }
 
 func expectSnapshotAdopted(t *testing.T, source, receiver *peers.Instance, stream, previousID string) {
@@ -221,6 +229,10 @@ func testRepositoryRestore(t *testing.T, driver peers.Driver, scenario string) {
 	if at.StreamID == "" || at.LastID == "" {
 		t.Fatalf("no identity at receiver checkpoint %+v", at)
 	}
+	if scenario == "clone" {
+		testCloneRestore(t, c, backup, at, later)
+		return
+	}
 
 	c.Partition(0, 1)
 	if scenario == "quiet_member_peer_down_at_start" {
@@ -248,7 +260,8 @@ func testRepositoryRestore(t *testing.T, driver peers.Driver, scenario string) {
 		})
 		c.Restart(1)
 	}
-	if scenario == "pull_member_unreachable" {
+	unreachable := strings.HasPrefix(scenario, "pull_member_unreachable")
+	if unreachable {
 		c.Restore(1, 0)
 	} else {
 		c.Heal(0, 1)
@@ -275,13 +288,12 @@ func testRepositoryRestore(t *testing.T, driver peers.Driver, scenario string) {
 		}
 	}
 
-	forced := scenario == "forced_from_restored_member" || scenario == "receiver_member"
+	forceRequested := scenario == "forced_from_restored_member" || scenario == "pull_member_unreachable_forced"
+	forced := forceRequested || scenario == "receiver_member"
 	switch {
-	case forced:
-		syncFrom(t, a, scenario == "forced_from_restored_member")
+	case forced || unreachable:
+		syncFrom(t, a, forceRequested)
 	case scenario == "reset_before_detection":
-	case scenario == "pull_member_unreachable":
-		syncFrom(t, a, false)
 	default:
 		syncFrom(t, b, false)
 		for _, key := range later {
@@ -290,15 +302,30 @@ func testRepositoryRestore(t *testing.T, driver peers.Driver, scenario string) {
 		syncFrom(t, a, false)
 	}
 	expectSnapshotAdopted(t, a, b, restoredRepoStream, at.StreamID)
+	if unreachable {
+		run := b.LatestRestoreRun(t, a.Identity(t).InstanceID, restoredRepoStream)
+		if run.ID == 0 || run.Forced != forceRequested {
+			t.Fatalf("pull-only reset forced=%v, want %v (run %d)", run.Forced, forceRequested, run.ID)
+		}
+		// Check the result before the queued sender request can reach the
+		// peer or the reverse sync can bring the missing keys back.
+		for _, key := range later {
+			if forceRequested {
+				if _, ok := file(t, b, "fed/"+key); ok {
+					t.Fatalf("forced pull-only reset kept %s", key)
+				}
+			} else {
+				expectRestoredFile(t, []*peers.Instance{b}, key)
+			}
+		}
+		c.Restore(0, 1)
+	}
 	if forced {
 		for _, key := range later {
 			awaitFile(t, all, "fed/"+key, "")
 		}
 	} else {
-		if scenario == "pull_member_unreachable" {
-			c.Restore(0, 1)
-		}
-		if scenario == "pull_member_unreachable" || scenario == "reset_before_detection" {
+		if unreachable || scenario == "reset_before_detection" {
 			syncFrom(t, b, false)
 		}
 		for _, key := range append(later, newFiles...) {
@@ -313,6 +340,114 @@ func testRepositoryRestore(t *testing.T, driver peers.Driver, scenario string) {
 	}
 	expectMirrorStatus(t, a, b, "SYNCED", v2)
 	expectMirrorStatus(t, b, a, "SYNCED", "HEALTHY")
+}
+
+func testCloneRestore(t *testing.T, c *peers.Cluster, backup peers.Backup, at outbox.AppliedMarker, later []string) {
+	all := c.Instances
+	a, b := all[0], all[1]
+	origin, peer := a.Identity(t).InstanceID, b.Identity(t).InstanceID
+	eventually(t, a, "original dispatch completed", func() (bool, string) {
+		cursor := a.StreamCursor(t, peer, restoredRepoStream)
+		return cursor.AckedSeq == at.LastSeq && a.StreamDispatchSettled(t, peer, restoredRepoStream), fmt.Sprint(cursor.AckedSeq)
+	})
+	// Both writers use the proxy in the backup. Hold their outbound traffic
+	// until the copy has a different entry at the very same sequence.
+	c.Cut(0, 1)
+	clone := c.StartCopy(0, backup)
+	if clone.URL == a.URL || clone.Identity(t).InstanceID != origin {
+		t.Fatal("copy must have a separate address and the original instance identity")
+	}
+	other := []string{"copy-1", "copy-2", "copy-3"}
+	for _, key := range other {
+		uploadRestoredFile(t, clone, key)
+	}
+	h := clone.StreamHead(t, restoredRepoStream)
+	if h.StreamID != at.StreamID || h.LastSeq != at.LastSeq || h.LastID == "" || h.LastID == at.LastID {
+		t.Fatalf("expected conflicting entries at the same position: copy %+v, peer %+v", h, at)
+	}
+	logStart, err := os.Stat(b.LogPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Restore(0, 1)
+	expectDivergenceDiagnostics(t, clone, b, restoredRepoStream, at)
+	expectMirrorStatus(t, clone, b, "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC")
+	// The receiver has one member row for the shared origin, at its paired URL.
+	expectMirrorStatus(t, b, a, "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC")
+	marked := b.AppliedMarker(t, origin, restoredRepoStream)
+	refused := clone.StreamCursor(t, peer, restoredRepoStream)
+	uploadRestoredFile(t, clone, "copy-after-refusal")
+	other = append(other, "copy-after-refusal")
+	eventually(t, clone, "dispatch settled after refusal", func() (bool, string) {
+		return clone.StreamDispatchSettled(t, peer, restoredRepoStream), peer
+	})
+	expectCloneRefusal(t, b, logStart.Size())
+	uploadRestoredFile(t, a, "original-next")
+	expectRestoredFile(t, all, "original-next")
+	next := a.StreamHead(t, restoredRepoStream)
+	m := b.AppliedMarker(t, origin, restoredRepoStream)
+	if m.LastSeq != at.LastSeq+1 || m.LastID != next.LastID || m.StreamID != at.StreamID ||
+		m.DivergedAt != marked.DivergedAt || m.DivergedMessage != marked.DivergedMessage {
+		t.Fatalf("expected the original's next entry with the same divergence mark: before %+v, after %+v, head %+v", marked, m, next)
+	}
+	cursor := clone.StreamCursor(t, peer, restoredRepoStream)
+	if cursor.DivergedAt != refused.DivergedAt || cursor.SentSeq != refused.SentSeq || cursor.AckedSeq != refused.AckedSeq || cursor.NoticePending {
+		t.Fatalf("refused writer still sending: before %+v, after %+v", refused, cursor)
+	}
+	for _, key := range other {
+		if _, ok := file(t, b, "fed/"+key); ok {
+			t.Fatalf("peer applied %s from the refused copy", key)
+		}
+	}
+	expectMirrorStatus(t, b, a, "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC")
+
+	// Take both writers offline and keep the refused copy at the paired
+	// address. Only the operator's second full sync may clear the mark.
+	c.Rewind(0, c.Backup(2))
+	c.Restart(0)
+	prior := a.LatestRestoreRun(t, peer, restoredRepoStream)
+	syncFrom(t, b, false)
+	eventually(t, a, "completed full sync from the peer", func() (bool, string) {
+		run := a.LatestRestoreRun(t, peer, restoredRepoStream)
+		return run.ID > prior.ID && run.Status == retentionapi.RunCompleted, fmt.Sprint(run.Status)
+	})
+	if b.AppliedMarker(t, origin, restoredRepoStream) != m || a.StreamCursor(t, peer, restoredRepoStream).DivergedAt != refused.DivergedAt {
+		t.Fatal("restart or reverse full sync cleared divergence")
+	}
+	syncFrom(t, a, false)
+	expectSnapshotAdopted(t, a, b, restoredRepoStream, at.StreamID)
+	allFiles := append([]string{"before", "original-next"}, later...)
+	for _, key := range append(allFiles, other...) {
+		expectRestoredFile(t, all, key)
+	}
+	uploadRestoredFile(t, a, "after-reset")
+	expectRestoredFile(t, all, "after-reset")
+	expectMirrorStatus(t, a, b, "SYNCED", "HEALTHY")
+	expectMirrorStatus(t, b, a, "SYNCED", "HEALTHY")
+	t.Logf("original advanced %d to %d while marked, both histories recovered, after-reset delivered", at.LastSeq, next.LastSeq)
+}
+
+// Only the copy has outstanding sends in this window. Its first push and
+// the empty notice both answer 409. The post-refusal write sends nothing.
+func expectCloneRefusal(t *testing.T, receiver *peers.Instance, offset int64) {
+	t.Helper()
+	data, err := os.ReadFile(receiver.LogPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pushes int
+	for line := range bytes.Lines(data[offset:]) {
+		if !bytes.Contains(line, []byte("method=POST")) || !bytes.Contains(line, []byte("/streams/repo:fed/events")) {
+			continue
+		}
+		if !bytes.Contains(line, []byte("status=409")) {
+			t.Fatalf("unexpected response to the copy's push %d", pushes+1)
+		}
+		pushes++
+	}
+	if pushes != 2 {
+		t.Fatalf("copy made %d pushes, want only the refused batch and the divergence notice", pushes)
+	}
 }
 
 func testReaddedRestoreMember(t *testing.T, driver peers.Driver, pruned bool) {

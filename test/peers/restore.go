@@ -1,12 +1,42 @@
 package peers
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
+
+// StreamDispatchSettled reports completion only after the worker retired
+// the dispatch. A parked failure would also stop sending, but fails the test.
+func (in *Instance) StreamDispatchSettled(t testing.TB, peer, stream string) bool {
+	t.Helper()
+	it, err := in.openStore(t).WorkQueue().Get(t.Context(), streamsync.SendKind, peer+" "+stream)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return true
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it.State == work.WorkParked {
+		t.Fatalf("%s parked dispatch to %s on %s", in.Name, peer, stream)
+	}
+	return false
+}
+
+// StreamHead reads the sender's committed checkpoint, even after pruning.
+func (in *Instance) StreamHead(t testing.TB, stream string) outbox.StreamHead {
+	t.Helper()
+	h, err := in.openStore(t).Outbox().Head(t.Context(), in.Identity(t).InstanceID, stream)
+	if err != nil {
+		t.Fatalf("read %s stream head for %s: %v", in.Name, stream, err)
+	}
+	return h
+}
 
 // AppliedMarker reads the receiver's committed position for one origin.
 func (in *Instance) AppliedMarker(t testing.TB, origin, stream string) outbox.AppliedMarker {

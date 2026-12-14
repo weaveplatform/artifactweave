@@ -24,12 +24,13 @@ func TestUnitStreamSnapshot(t *testing.T) {
 	f := &fakeStreams{snapshot: func(stream, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
 		asked = []any{stream, cursor, at, limit}
 		return streamsync.SnapshotPage{
-			Origin:     serverID,
-			Stream:     stream,
-			StreamID:   wireStreamID,
-			SequenceID: wirePosition(42).ID,
-			Receipt:    "authorized-snapshot",
-			Sequence:   42,
+			Origin:      serverID,
+			Stream:      stream,
+			StreamID:    wireStreamID,
+			SequenceID:  wirePosition(42).ID,
+			Receipt:     "authorized-snapshot",
+			ResetForced: true,
+			Sequence:    42,
 			Entries: []model.SnapshotEntry{
 				{Key: "a", Time: hlc, Origin: serverID, Payload: []byte(payload), BlobSHA256: sum, BlobSize: 3},
 				{Key: "b", Time: hlc, Origin: callerID, Deleted: true},
@@ -45,7 +46,7 @@ func TestUnitStreamSnapshot(t *testing.T) {
 	if fmt.Sprint(asked) != fmt.Sprint([]any{"test:s", "", wirePosition(4), 2}) || f.caller.InstanceID != callerID {
 		t.Fatalf("asked %v by %s", asked, f.caller.InstanceID)
 	}
-	if page.StreamID != wireStreamID || page.SequenceID != wirePosition(42).ID || page.Receipt != "authorized-snapshot" {
+	if page.StreamID != wireStreamID || page.SequenceID != wirePosition(42).ID || page.Receipt != "authorized-snapshot" || !page.ResetForced {
 		t.Fatalf("snapshot identities %+v", page)
 	}
 	if page.Origin != serverID || page.Stream != "test:s" || page.Sequence != 42 || page.NextCursor != "next" || len(page.Entries) != 2 {
@@ -61,9 +62,17 @@ func TestUnitStreamSnapshot(t *testing.T) {
 	// The cursor is passed on as it was given, and the last page has none.
 	f.snapshot = func(stream, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
 		asked = []any{stream, cursor, at, limit}
-		return streamsync.SnapshotPage{Origin: serverID, Stream: stream, StreamID: wireStreamID, SequenceID: wirePosition(42).ID, Receipt: "authorized-snapshot", Sequence: 42}, nil
+		return streamsync.SnapshotPage{
+			Origin:      serverID,
+			Stream:      stream,
+			StreamID:    wireStreamID,
+			SequenceID:  wirePosition(42).ID,
+			Receipt:     "authorized-snapshot",
+			ResetForced: true,
+			Sequence:    42,
+		}, nil
 	}
-	if page, err := sr.Snapshot(t.Context(), rm.peer, "test:s", "next", wirePosition(4), 5); err != nil || page.NextCursor != "" || len(page.Entries) != 0 {
+	if page, err := sr.Snapshot(t.Context(), rm.peer, "test:s", "next", wirePosition(4), 5); err != nil || page.NextCursor != "" || len(page.Entries) != 0 || !page.ResetForced {
 		t.Fatalf("last page %+v, %v", page, err)
 	}
 	if fmt.Sprint(asked) != fmt.Sprint([]any{"test:s", "next", outbox.StreamPosition{}, 5}) {

@@ -90,7 +90,8 @@
 // DIST-01 (#2084) carries the DistributionSite report in /pair and
 // /status (site.go). P15 KEY-04 (#2096) serves /trusted-keys
 // (trustedkeys.go). P18 REC-04 (#2358) carries stream positions on pushes,
-// pulls and snapshots, signed divergence notices and authorized snapshot receipts.
+// pulls and snapshots, signed divergence notices and an authorized reset's
+// mode and receipt on each snapshot page.
 //
 // # Testing
 //

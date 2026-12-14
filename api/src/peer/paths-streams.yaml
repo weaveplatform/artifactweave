@@ -264,6 +264,9 @@ components:
         receipt:
           type: string
           description: Optional within this object. One-time receipt to return on the pull after adopting an authorized snapshot.
+        reset_forced:
+          type: boolean
+          description: Optional within this object. Present exactly when receipt is present. Whether the operator requested a forced reset, including for a peer that only pulls.
         origin:
           type: string
           description: Required within this object. This instance's `jfrt@<uuid>` id.
@@ -512,7 +515,8 @@ paths:
         pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also
         stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's
         sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is
-        dropped.
+        dropped. For an operator reset, every page requires the current request and its exact receipt and
+        checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
       operationId: getSnapshot
       parameters:
         - $ref: '#/components/parameters/Stream'
@@ -565,13 +569,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: DIVERGED when the caller's position is on a different history and requires an operator reset.
+          description: >-
+            DIVERGED when the caller's position needs an operator reset, or when a reset page is no longer
+            authorized. Start a new operator full sync. Already committed pages remain applied.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '410':
-          description: The snapshot the cursor continues is no longer available; take a new one without a cursor.
+          description: The ordinary snapshot is no longer available. Take a new one without a cursor.
           content:
             application/json:
               schema:

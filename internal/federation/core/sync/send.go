@@ -183,7 +183,7 @@ func (e *Engine) dispatchTo(ctx context.Context, self string, p model.Peer, k Ki
 		case pushErr != nil:
 			return e.pushFailed(ctx, k, c, pushErr)
 		}
-		v, err := e.verify(ctx, self, peerID, stream, at)
+		v, err := e.verifyPush(ctx, peerID, batch, at, pushErr)
 		if err != nil {
 			return err
 		}
@@ -204,6 +204,25 @@ func (e *Engine) dispatchTo(ctx context.Context, self string, p model.Peer, k Ki
 	return e.enqueue(ctx, SendKind, item{Peer: peerID, Stream: stream})
 }
 
+// A successful push is direct evidence for its exact last entry even if
+// retention removed it in flight. A 409 is only the peer's claim and must
+// always be checked against the current head and retained history.
+func (e *Engine) verifyPush(ctx context.Context, peer string, b Batch, at outbox.StreamPosition, pushErr error) (verdict, error) {
+	if pushErr == nil && len(b.Entries) > 0 {
+		last := b.Entries[len(b.Entries)-1]
+		if at.Seq == last.Seq {
+			if at.StreamID != b.StreamID {
+				return foreign, nil
+			}
+			return compareID(at.ID, last.ID), nil
+		}
+		if at.Seq < last.Seq {
+			return foreign, nil
+		}
+	}
+	return e.verify(ctx, b.Origin, peer, b.Stream, at)
+}
+
 // notify pushes a peer behind the pruned floor the first entry this
 // instance still holds of c's stream. The peer refuses it with 409, since
 // it expects an earlier one, and that refusal makes it probe and resync. A
@@ -222,34 +241,39 @@ func (e *Engine) notify(ctx context.Context, p model.Peer, k Kind, c outbox.Peer
 	if c, err = e.sent(ctx, c, first); err != nil {
 		return err
 	}
-	applied, err := e.Remote.Push(
-		ctx,
-		p,
-		Batch{Origin: h.Origin, Stream: c.Stream, StreamID: h.StreamID, PreviousStreamID: h.PreviousStreamID, PreviousID: first[0].PrevID, FromSeq: first[0].Seq, Entries: first},
-	)
+	batch := Batch{
+		Origin:           h.Origin,
+		Stream:           c.Stream,
+		StreamID:         h.StreamID,
+		PreviousStreamID: h.PreviousStreamID,
+		PreviousID:       first[0].PrevID,
+		FromSeq:          first[0].Seq,
+		Entries:          first,
+	}
+	applied, err := e.Remote.Push(ctx, p, batch)
 	var conflict *ConflictError
 	var diverged *DivergedError
 	switch {
 	case errors.As(err, &diverged):
-		return e.refusePush(ctx, h.Origin, p, k, c, diverged.At)
+		applied = diverged.At
 	case errors.As(err, &conflict):
-		v, verr := e.verify(ctx, h.Origin, p.InstanceID, c.Stream, conflict.At)
-		if verr != nil {
-			return verr
-		}
-		if v == foreign {
-			return e.refusePush(ctx, h.Origin, p, k, c, conflict.At)
-		}
-		// A re-added peer can already hold the oldest retained entry. Its
-		// verified position closes the flagged gap without a snapshot.
-		if conflict.At.Seq < first[0].Seq {
-			return nil
-		}
 		applied = conflict.At
 	case errors.Is(err, ErrBusy):
 		return nil
 	case err != nil:
 		return e.pushFailed(ctx, k, c, err)
+	}
+	v, verr := e.verifyPush(ctx, p.InstanceID, batch, applied, err)
+	if verr != nil {
+		return verr
+	}
+	if v == foreign || diverged != nil {
+		return e.refusePush(ctx, h.Origin, p, k, c, applied)
+	}
+	// A re-added peer can already hold the oldest retained entry. Its
+	// verified position closes the flagged gap without a snapshot.
+	if applied.Seq < first[0].Seq {
+		return nil
 	}
 	if err := e.Store.Outbox().MoveCursor(ctx, c.PeerInstanceID, c.Stream, applied.Seq, e.now()); err != nil {
 		return fmt.Errorf("store peer %s cursor on %s: %w", c.PeerInstanceID, c.Stream, err)

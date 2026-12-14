@@ -300,3 +300,38 @@ func TestUnitRequestedFullSyncKeepsTheFlagARacingPushStartedBefore(t *testing.T)
 	a.run(streamsync.SendKind)
 	converged(t, b, a)
 }
+
+func TestUnitPullAndRemovalLockCursorBeforeResync(t *testing.T) {
+	w, a, b := pushed(t)
+	ctx := t.Context()
+	pair(t, a, b, fed, model.DeliveryPulled, model.DeliveryPull)
+	a.put("one", "retained on removal")
+	if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	checkOrder := func(cursor string) {
+		t.Helper()
+		trace := w.inject.trace
+		if i, j := slices.Index(trace, cursor), slices.Index(trace, "Resyncs.Clear"); i < 0 || j <= i {
+			t.Fatalf("expected %s before Resyncs.Clear, got %v", cursor, trace)
+		}
+	}
+	w.inject.trace = []string{}
+	if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	checkOrder("Outbox.Cursor")
+	if a.cursor(b) != 1 {
+		t.Fatal("pull did not acknowledge the entry")
+	}
+	must(a.engine.Snapshot(ctx, a.record(b.id), stream, "", a.position(1), 1))
+	a.kind.Subscribe(stream)
+	w.inject.trace = []string{}
+	if err := a.store.Tx(ctx, func(ctx context.Context) error { return a.engine.Forget(ctx, b.id, stream) }); err != nil {
+		t.Fatal(err)
+	}
+	checkOrder("Outbox.DeleteCursor")
+	if len(a.resyncs()) != 0 || len(must(a.store.Outbox().Cursors(ctx, b.id))) != 0 || len(b.applied(a)) != 1 {
+		t.Fatal("removal should clear the cursor and snapshot flag while retaining the receiver position")
+	}
+}

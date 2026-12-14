@@ -114,6 +114,7 @@ type Page struct {
 // after the last.
 type SnapshotPage struct {
 	StreamID, SequenceID, Receipt string
+	ResetForced                   bool
 	Origin                        string
 	Stream                        string
 	Sequence                      int64

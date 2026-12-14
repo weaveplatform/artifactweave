@@ -11,6 +11,7 @@ ALTER TABLE applied_markers ADD COLUMN diverged_message TEXT NOT NULL DEFAULT ''
 ALTER TABLE applied_markers ADD COLUMN snapshot_receipt TEXT NOT NULL DEFAULT '';
 ALTER TABLE peer_cursors ADD COLUMN diverged_at BIGINT;
 ALTER TABLE peer_cursors ADD COLUMN reset_requested_at BIGINT;
+ALTER TABLE peer_cursors ADD COLUMN reset_forced BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE peer_cursors ADD COLUMN notice_pending BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE peer_cursors ADD COLUMN reset_receipt TEXT NOT NULL DEFAULT '';
 ALTER TABLE peer_cursors ADD COLUMN reset_stream_id TEXT NOT NULL DEFAULT '';
@@ -26,6 +27,7 @@ ALTER TABLE peer_cursors DROP COLUMN reset_seq;
 ALTER TABLE peer_cursors DROP COLUMN reset_stream_id;
 ALTER TABLE peer_cursors DROP COLUMN reset_receipt;
 ALTER TABLE peer_cursors DROP COLUMN notice_pending;
+ALTER TABLE peer_cursors DROP COLUMN reset_forced;
 ALTER TABLE peer_cursors DROP COLUMN reset_requested_at;
 ALTER TABLE peer_cursors DROP COLUMN diverged_at;
 ALTER TABLE applied_markers DROP COLUMN snapshot_receipt;

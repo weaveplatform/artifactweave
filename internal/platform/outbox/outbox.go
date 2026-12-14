@@ -170,7 +170,7 @@ type StreamPosition struct {
 // and the highest sent to it. SentSeq can trail AckedSeq: a snapshot moves
 // AckedSeq past entries never sent one by one.
 type PeerCursor struct {
-	NoticePending                bool
+	ResetForced, NoticePending   bool
 	NoticeStreamID               string
 	NoticeSeq                    int64
 	ResetCheckpoint              StreamPosition

@@ -237,7 +237,7 @@ leaves it out. Its operations:
 | `PUT /trusted-keys` | 1.2: add a `distribution` caller's public bundle signing keys `{keys[{alias, public_key}]}`, 1 to 64 with distinct aliases, to the receiver's trusted keys ([0023](0023-release-bundles-and-distribution.md), KEY-04), all or none in one transaction; 204, 403 when the caller does not hold `distribution`, 409 naming the alias when another key is trusted under it. A key already trusted under its alias with the same fingerprint is kept, so the operation is natural on the body. |
 | `POST /streams/{stream}/events` | A signed batch identifies its stream and previous entry, and each event has an `id`. An empty batch checks the position. A 200 returns `applied_seq`, `stream_id` and `applied_id`. Both 409 codes, `CONFLICT` and `DIVERGED`, report `expected_seq`, `stream_id` and `applied_id`. An empty `divergence_notice` requests confirmation that the peer recorded divergence. |
 | `GET /streams/{stream}/events` | The signed query reports `after`, `stream_id`, `after_id` and an optional adoption `receipt`. The page identifies its stream, predecessor stream and preceding entry. A foreign position answers 409 `DIVERGED`. A pruned range or an operator-authorized reset answers 410. |
-| `GET /streams/{stream}/snapshot` | The first request reports the receiver’s `after`, `stream_id` and `after_id`. Later requests use the opaque page cursor. Every page names the same `stream_id`, `sequence` and `sequence_id`, with a one-time `receipt` for an authorized reset. A refused snapshot answers 409 `DIVERGED` and an expired snapshot answers 410. |
+| `GET /streams/{stream}/snapshot` | The first request reports the receiver’s `after`, `stream_id` and `after_id`. Later requests use the opaque page cursor. Every page names the same `stream_id`, `sequence` and `sequence_id`. Every authorized reset page also carries the one-time `receipt` and `reset_forced`. A refused or expired reset answers 409 `DIVERGED`. An expired ordinary snapshot answers 410. |
 | `POST /streams/{stream}/resync` | Ask the receiver to start a full sync of the stream from the caller, `{forced}`; 204 once started, or when one is already running, which `forced` makes forced. The caller's operator ran `fullSync` or `forceFullSync` ([0022](0022-federated-repositories.md)). |
 | `GET /blobs/{sha256}` | Pull one blob. |
 | `PUT /repositories/{repoKey}` | configSync ([0022](0022-federated-repositories.md)): the member creates or updates its copy. |
@@ -333,7 +333,10 @@ transaction, never inside it. A peer record's `delivery` is `push` (the default)
 (this instance pulls the peer's stream because the peer cannot reach it, and still pushes
 its own) or `pulled` (the peer pulls; nothing is pushed to it). A pull's `after` acknowledges after the position is judged, and
 ordinarily only raises the cursor. The sender checks a 409 against the current
-head, which includes appends made while a snapshot or push was in flight (#2122). A push that
+head, which includes appends made while a snapshot or push was in flight (#2122).
+For a successful push, the sender can still verify the last entry's exact
+sequence, stream and entry ids against the batch if retention pruned the entry
+in flight. A push that
 fails after the peer acknowledged past its start, through a full sync's catch-up pull,
 leaves that acknowledgement and records no failure on it. Retention is
 `federation.outbox_retention`; a peer whose position falls below what was pruned is
@@ -428,13 +431,21 @@ it renews the stream id, unless the reported id already names its predecessor.
 An authorized reset also renews the stream id when the snapshot would reuse the
 identity recorded in the peer's previous divergence notice. This retires a
 notice that is still in flight after the peer has acknowledged its delivery.
-All pages carry the same checkpoint. Adoption sets the receiver's marker to that
+All pages carry the same checkpoint. Before serving each reset page, the
+sender checks the current operator request and its exact receipt and checkpoint.
+If the sender restarts or the receipt expires between pages, it refuses the
+remainder with `DIVERGED`. The receiver keeps earlier committed changes and
+its divergence marker. The operator must start a new full sync.
+Adoption sets the receiver's marker to that
 checkpoint even when its sequence moves backwards. The receiver returns the
 one-time receipt on its catch-up pull. In one transaction the sender verifies the
 peer, receipt and checkpoint, records the acknowledgement and consumes the reset,
 receipt and pending notice. A matching position alone leaves the divergence set.
-An authorized pull-only member receives 410 and starts its own snapshot. A
-healthy peer can follow the renewed stream on its next matching entry.
+An authorized pull-only member receives 410 and starts its own snapshot.
+The sender saves the operator's force flag with the request. A full member
+uses that mode from the first reset page even if the sender cannot deliver
+the resync request. Ordinary catch-up stays non-forced. A healthy peer can
+follow the renewed stream on its next matching entry.
 
 | Operator action | Result | Data lost |
 | --- | --- | --- |
@@ -447,6 +458,7 @@ healthy peer can follow the renewed stream on its next matching entry.
 | A distribution is in progress. | This target's distribution stays refused. Other new distributions can proceed. | Nothing is deleted. |
 | Remove and re-add a diverged member. | Its saved divergence still requires an operator reset. | None. |
 | Request a reset before the sender restarts or before the backup. | Automatic replay of that request receives `DIVERGED`. Repeat the operator request after restart. | None. |
+| Restart the sender between reset pages. | The next page receives `DIVERGED`. Repeat the operator request after restart. | A forced run can already have discarded files on committed pages. |
 | Take no action. | Each side retains its history and reports the error. The restored sender's new entries stay undelivered. | Nothing is deleted. |
 
 Five limits apply to detection and reset.

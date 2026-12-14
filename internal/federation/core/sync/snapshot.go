@@ -20,7 +20,8 @@ import (
 // caller may not receive the stream from here; ErrNoSnapshot when the
 // stream's kind takes none; kernel.ErrInvalid for a limit outside 1 to
 // MaxBatch, or a cursor that is malformed or was issued for another stream
-// or caller; ErrGone when the cursor's snapshot is no longer kept.
+// or caller; ErrGone when an ordinary snapshot is no longer kept. A reset
+// that lost its authority or checkpoint returns a DivergedError.
 func (e *Engine) Snapshot(ctx context.Context, caller model.Peer, stream, cursor string, at outbox.StreamPosition, limit int) (SnapshotPage, error) {
 	k, err := e.authorize(ctx, caller, stream, Send)
 	if err != nil {
@@ -37,40 +38,105 @@ func (e *Engine) Snapshot(ctx context.Context, caller model.Peer, stream, cursor
 	if err != nil {
 		return SnapshotPage{}, err
 	}
-	var (
-		sn    model.StreamSnapshot
-		after string
-	)
+	var c snapshotCursor
 	if cursor == "" {
-		if sn, err = e.take(ctx, self, caller.InstanceID, stream, sp, k, at); err != nil {
+		sn, err := e.take(ctx, self, caller.InstanceID, stream, sp, k, at)
+		if err != nil {
 			return SnapshotPage{}, err
 		}
+		c.ID = sn.ID
+		if sn.Receipt == "" {
+			return e.readPage(ctx, self, sn, c, limit)
+		}
+		c.ResetReceipt, c.FromID, c.FromStream, c.FromSeq = sn.Receipt, at.ID, at.StreamID, at.Seq
 	} else {
-		c, ok := parseCursor(cursor)
+		c, ok = parseCursor(cursor)
 		if !ok {
 			return SnapshotPage{}, fmt.Errorf("the cursor is malformed: %w", kernel.ErrInvalid)
 		}
-		sn, err = e.Store.Snapshots().Snapshot(ctx, c.ID)
-		if errors.Is(err, kernel.ErrNotFound) {
-			return SnapshotPage{}, ErrGone
+		if c.ResetReceipt == "" {
+			sn, err := e.snapshotFor(ctx, caller.InstanceID, stream, c)
+			if err != nil {
+				return SnapshotPage{}, err
+			}
+			return e.readPage(ctx, self, sn, c, limit)
 		}
-		if err != nil {
-			return SnapshotPage{}, fmt.Errorf("read snapshot of %s: %w", stream, err)
-		}
-		if sn.Receiver != caller.InstanceID || sn.Stream != stream {
-			return SnapshotPage{}, fmt.Errorf("the cursor belongs to another stream or caller: %w", kernel.ErrInvalid)
-		}
-		after = c.After
 	}
+	return e.resetPage(ctx, self, caller.InstanceID, stream, k, c, limit)
+}
+
+func (e *Engine) snapshotFor(ctx context.Context, receiver, stream string, cursor snapshotCursor) (model.StreamSnapshot, error) {
+	sn, err := e.Store.Snapshots().Snapshot(ctx, cursor.ID)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return model.StreamSnapshot{}, ErrGone
+	}
+	if err != nil {
+		return model.StreamSnapshot{}, fmt.Errorf("read snapshot of %s: %w", stream, err)
+	}
+	if sn.Receiver != receiver || sn.Stream != stream || (sn.Receipt == "") != (cursor.ResetReceipt == "") {
+		return model.StreamSnapshot{}, fmt.Errorf("the cursor does not match the snapshot, stream or caller: %w", kernel.ErrInvalid)
+	}
+	return sn, nil
+}
+
+// The operator can cancel or replace a reset between pages. Lock its cursor
+// through the page read, including the first page after take commits. Commit
+// expiry before returning the refusal so it survives the failed run.
+func (e *Engine) resetPage(ctx context.Context, self, receiver, stream string, k Kind, cursor snapshotCursor, limit int) (SnapshotPage, error) {
+	var page SnapshotPage
+	var refused bool
+	err := e.Store.Tx(ctx, func(ctx context.Context) error {
+		c, err := e.cursor(ctx, receiver, stream)
+		if err != nil {
+			return err
+		}
+		active, err := e.requestCurrent(ctx, c)
+		if err != nil {
+			return err
+		}
+		sn, err := e.snapshotFor(ctx, receiver, stream, cursor)
+		if err != nil && !errors.Is(err, ErrGone) {
+			return err
+		}
+		checkpoint := outbox.StreamPosition{StreamID: sn.StreamID, Seq: sn.Sequence, ID: sn.SequenceID, Receipt: sn.Receipt}
+		if active && err == nil && c.ResetCheckpoint == checkpoint && cursor.ResetReceipt == sn.Receipt {
+			page, err = e.readPage(ctx, self, sn, cursor, limit)
+			if !errors.Is(err, ErrGone) {
+				page.ResetForced = c.ResetForced
+				return err
+			}
+		}
+		refused = true
+		// A superseded cursor must not revoke a newer operator's request.
+		if active && c.ResetCheckpoint.Receipt == cursor.ResetReceipt {
+			if err := e.Store.Outbox().CancelCursorReset(ctx, receiver, stream, c.ResetRequestedAt); err != nil {
+				return fmt.Errorf("cancel expired snapshot on %s: %w", stream, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return SnapshotPage{}, fmt.Errorf("serve reset page of %s: %w", stream, err)
+	}
+	if refused {
+		at := outbox.StreamPosition{StreamID: cursor.FromStream, Seq: cursor.FromSeq, ID: cursor.FromID}
+		return SnapshotPage{}, &DivergedError{At: at, Message: divergenceMessage(senderDivergence, k, stream, receiver, at)}
+	}
+	return page, nil
+}
+
+func (e *Engine) readPage(ctx context.Context, self string, sn model.StreamSnapshot, cursor snapshotCursor, limit int) (SnapshotPage, error) {
+	stream := sn.Stream
 	// One more than the page says whether another follows.
-	entries, err := e.Store.Snapshots().SnapshotEntries(ctx, sn.ID, after, limit+1)
+	entries, err := e.Store.Snapshots().SnapshotEntries(ctx, sn.ID, cursor.After, limit+1)
 	if err != nil {
 		return SnapshotPage{}, fmt.Errorf("read snapshot of %s: %w", stream, err)
 	}
 	page := SnapshotPage{Origin: self, Stream: stream, Sequence: sn.Sequence, StreamID: sn.StreamID, SequenceID: sn.SequenceID, Receipt: sn.Receipt, Entries: entries}
 	if len(entries) > limit {
 		page.Entries = entries[:limit]
-		page.NextCursor = snapshotCursor{ID: sn.ID, After: entries[limit-1].Key}.String()
+		cursor.After = entries[limit-1].Key
+		page.NextCursor = cursor.String()
 	}
 	if err := e.Store.Snapshots().ReadSnapshot(ctx, sn.ID, e.now()); errors.Is(err, kernel.ErrNotFound) {
 		// Pruned while this page was read: its next cursor would be gone.
@@ -266,6 +332,12 @@ func validSnapshotEntry(en model.SnapshotEntry) error {
 type snapshotCursor struct {
 	ID    int64  `json:"s"`
 	After string `json:"k"`
+	// The original position is for a continuation's DIVERGED response.
+	// Authority always comes from the sender's stored receipt and checkpoint.
+	ResetReceipt string `json:"r,omitempty"`
+	FromID       string `json:"i,omitempty"`
+	FromStream   string `json:"o,omitempty"`
+	FromSeq      int64  `json:"n,omitempty"`
 }
 
 func (c snapshotCursor) String() string {

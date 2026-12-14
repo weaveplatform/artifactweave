@@ -99,7 +99,7 @@
 // and a retained floor, without changing peer cursors or applied markers.
 //
 // REC-04: The in-memory outbox implements the same entry chains, field-wise cursor
-// writes, durable divergence and one-time snapshot acknowledgements as SQL.
+// writes, durable divergence, reset modes and one-time snapshot acknowledgements as SQL.
 //
 // # Testing
 //

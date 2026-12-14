@@ -135,7 +135,8 @@
 //
 // REC-04: A peer position identifies its stream and last entry. Foreign positions stop
 // event delivery and persist a divergence notice. Only an operator-authorized
-// snapshot and its checkpoint receipt clear divergence.
+// snapshot and its checkpoint receipt clear divergence. The sender checks
+// authorization on every reset page and carries the operator's mode to pullers.
 //
 // # Testing
 //

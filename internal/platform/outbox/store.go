@@ -62,7 +62,9 @@ type OutboxStore interface {
 	// AcknowledgeSnapshot consumes the matching peer, stream and checkpoint receipt
 	// and records the adopted position in the same operation.
 	AcknowledgeSnapshot(ctx context.Context, peer, stream string, at StreamPosition, now time.Time) (bool, error)
-	RequestCursorReset(ctx context.Context, peer, stream string, at time.Time) error
+	// RequestCursorReset saves an operator request and its reconciliation
+	// mode for this receiver. It invalidates any earlier snapshot receipt.
+	RequestCursorReset(ctx context.Context, peer, stream string, at time.Time, forced bool) error
 	CancelCursorReset(ctx context.Context, peer, stream string, requested time.Time) error
 	// Cursor returns a peer's position in a stream; kernel.ErrNotFound when
 	// the peer has none there.

@@ -88,7 +88,8 @@
 //
 // # Status
 //
-// REC-04: Operator full syncs authorize resets for selected members. Monitoring records divergence on either side.
+// REC-04: Operator full syncs authorize resets for selected members and
+// preserve the requested mode for pullers. Monitoring records divergence on either side.
 //
 // Members and configuration sync implemented (FED-01, issue #1930); change
 // propagation implemented (FED-02, issue #1931); full sync and the member

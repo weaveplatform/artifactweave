@@ -68,7 +68,8 @@
 //
 // # Status
 //
-// REC-04: Operator full broadcasts authorize stream resets. Automatic target registration and updates preserve divergence.
+// REC-04: Operator full broadcasts authorize forced stream resets. Automatic
+// target registration and updates preserve divergence.
 //
 // The access stream and the target service implemented (AFED-03, issue
 // #2006); the Access Federation REST operations call it (AFED-04, #2007).

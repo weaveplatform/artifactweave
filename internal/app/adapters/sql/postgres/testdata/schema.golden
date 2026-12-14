@@ -972,6 +972,7 @@ column peer_cursors.last_error text NOT NULL DEFAULT ''::text
 column peer_cursors.sent_seq bigint NOT NULL DEFAULT 0
 column peer_cursors.diverged_at bigint
 column peer_cursors.reset_requested_at bigint
+column peer_cursors.reset_forced boolean NOT NULL DEFAULT false
 column peer_cursors.notice_pending bigint NOT NULL DEFAULT 0
 column peer_cursors.reset_receipt text NOT NULL DEFAULT ''::text
 column peer_cursors.reset_stream_id text NOT NULL DEFAULT ''::text

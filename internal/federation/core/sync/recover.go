@@ -118,6 +118,11 @@ func (e *Engine) Forget(ctx context.Context, peer, stream string) error {
 	if err != nil {
 		return err
 	}
+	// Events holds the cursor while clearing the corresponding resync.
+	// Reversing those locks here can deadlock a concurrent PostgreSQL pull.
+	if err := e.Store.Outbox().DeleteCursor(ctx, peer, stream); err != nil {
+		return fmt.Errorf("delete %s's cursor on %s: %w", peer, stream, err)
+	}
 	if f, ok, err := e.flagged(ctx, peer, self, stream); err != nil {
 		return err
 	} else if ok {
@@ -127,9 +132,6 @@ func (e *Engine) Forget(ctx context.Context, peer, stream string) error {
 	}
 	if err := e.Store.Resyncs().Clear(ctx, self, peer, stream); err != nil {
 		return fmt.Errorf("clear %s's full-sync flag on %s: %w", peer, stream, err)
-	}
-	if err := e.Store.Outbox().DeleteCursor(ctx, peer, stream); err != nil {
-		return fmt.Errorf("delete %s's cursor on %s: %w", peer, stream, err)
 	}
 	return nil
 }

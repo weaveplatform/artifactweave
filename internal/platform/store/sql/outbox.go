@@ -193,14 +193,14 @@ func (o outboxStore) DeleteStream(ctx context.Context, stream string) error {
 	})
 }
 
-const peerCursorCols = "peer, stream, acked_seq, sent_seq, last_sent_at, last_error, diverged_at, reset_requested_at, notice_pending, reset_receipt, reset_stream_id, reset_seq, reset_id, notice_stream_id, notice_seq"
+const peerCursorCols = "peer, stream, acked_seq, sent_seq, last_sent_at, last_error, diverged_at, reset_requested_at, reset_forced, notice_pending, reset_receipt, reset_stream_id, reset_seq, reset_id, notice_stream_id, notice_seq"
 
 func scanPeerCursor(r dialect.PeersScanner) (outbox.PeerCursor, error) {
 	var (
 		c                     outbox.PeerCursor
 		sent, diverged, reset sql.NullInt64
 	)
-	err := r.Scan(&c.PeerInstanceID, &c.Stream, &c.AckedSeq, &c.SentSeq, &sent, &c.LastError, &diverged, &reset, &c.NoticePending,
+	err := r.Scan(&c.PeerInstanceID, &c.Stream, &c.AckedSeq, &c.SentSeq, &sent, &c.LastError, &diverged, &reset, &c.ResetForced, &c.NoticePending,
 		&c.ResetCheckpoint.Receipt, &c.ResetCheckpoint.StreamID, &c.ResetCheckpoint.Seq, &c.ResetCheckpoint.ID, &c.NoticeStreamID, &c.NoticeSeq)
 	c.LastSent, c.DivergedAt, c.ResetRequestedAt = dialect.FromMicros(sent), dialect.FromMicros(diverged), dialect.FromMicros(reset)
 	return c, err //nolint:wrapcheck // wrapped by the caller
@@ -226,7 +226,7 @@ func (o outboxStore) RaiseCursor(ctx context.Context, peer, stream string, acked
 		"INSERT INTO peer_cursors(peer, stream, acked_seq, sent_seq, last_sent_at) VALUES(?,?,?,?,?) ON CONFLICT(peer, stream) DO UPDATE SET "+
 			"acked_seq = CASE WHEN excluded.acked_seq > peer_cursors.acked_seq THEN excluded.acked_seq ELSE peer_cursors.acked_seq END, "+
 			"sent_seq = CASE WHEN excluded.sent_seq > peer_cursors.sent_seq THEN excluded.sent_seq ELSE peer_cursors.sent_seq END, "+
-			"last_sent_at = excluded.last_sent_at, last_error = '', reset_requested_at = NULL WHERE peer_cursors.diverged_at IS NULL",
+			"last_sent_at = excluded.last_sent_at, last_error = '', reset_requested_at = NULL, reset_forced = FALSE WHERE peer_cursors.diverged_at IS NULL",
 		peer, stream, acked, sent, dialect.Micros(at))
 	return err
 }
@@ -253,17 +253,17 @@ func (o outboxStore) ConfirmDivergenceNotice(ctx context.Context, peer, stream s
 	return err
 }
 
-func (o outboxStore) RequestCursorReset(ctx context.Context, peer, stream string, at time.Time) error {
+func (o outboxStore) RequestCursorReset(ctx context.Context, peer, stream string, at time.Time, forced bool) error {
 	_, err := o.s.Exec(ctx, "request stream reset",
-		"INSERT INTO peer_cursors(peer, stream, reset_requested_at) VALUES(?,?,?) ON CONFLICT(peer, stream) DO UPDATE "+
-			"SET reset_requested_at = excluded.reset_requested_at, reset_receipt = '', reset_stream_id = '', reset_seq = 0, reset_id = ''",
-		peer, stream, dialect.Micros(at))
+		"INSERT INTO peer_cursors(peer, stream, reset_requested_at, reset_forced) VALUES(?,?,?,?) ON CONFLICT(peer, stream) DO UPDATE "+
+			"SET reset_requested_at = excluded.reset_requested_at, reset_forced = excluded.reset_forced, reset_receipt = '', reset_stream_id = '', reset_seq = 0, reset_id = ''",
+		peer, stream, dialect.Micros(at), forced)
 	return err
 }
 
 func (o outboxStore) CancelCursorReset(ctx context.Context, peer, stream string, requested time.Time) error {
 	_, err := o.s.Exec(ctx, "cancel stream reset",
-		"UPDATE peer_cursors SET reset_requested_at = NULL, reset_receipt = '', reset_stream_id = '', reset_seq = 0, reset_id = '' "+
+		"UPDATE peer_cursors SET reset_requested_at = NULL, reset_forced = FALSE, reset_receipt = '', reset_stream_id = '', reset_seq = 0, reset_id = '' "+
 			"WHERE peer = ? AND stream = ? AND reset_requested_at = ?", peer, stream, dialect.Micros(requested))
 	return err
 }
@@ -277,7 +277,7 @@ func (o outboxStore) BindSnapshotReceipt(ctx context.Context, peer, stream strin
 
 func (o outboxStore) AcknowledgeSnapshot(ctx context.Context, peer, stream string, at outbox.StreamPosition, now time.Time) (bool, error) {
 	n, err := o.s.Exec(ctx, "acknowledge adopted snapshot",
-		"UPDATE peer_cursors SET acked_seq = ?, last_sent_at = ?, last_error = '', diverged_at = NULL, reset_requested_at = NULL, "+
+		"UPDATE peer_cursors SET acked_seq = ?, last_sent_at = ?, last_error = '', diverged_at = NULL, reset_requested_at = NULL, reset_forced = FALSE, "+
 			"notice_pending = 0, reset_receipt = '', reset_stream_id = '', reset_seq = 0, reset_id = '' "+
 			"WHERE peer = ? AND stream = ? AND reset_requested_at IS NOT NULL AND reset_receipt <> '' "+
 			"AND reset_receipt = ? AND reset_stream_id = ? AND reset_seq = ? AND reset_id = ?",

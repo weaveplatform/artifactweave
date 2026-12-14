@@ -201,7 +201,7 @@ func TestUnitMonitorReportsDivergedMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("ERROR")
-	if err := ob.RequestCursorReset(ctx, peer, stream, t0); err != nil {
+	if err := ob.RequestCursorReset(ctx, peer, stream, t0, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := ob.BindSnapshotReceipt(ctx, peer, stream, at); err != nil {

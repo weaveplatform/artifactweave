@@ -111,7 +111,8 @@
 //
 // REC-04: Stream heads retain their current and previous ids. Entries link to their
 // predecessor. Field-wise cursor operations retain divergence across retries
-// and acknowledge adoption with a peer-bound snapshot receipt.
+// and acknowledge adoption with a peer-bound snapshot receipt. Reset
+// requests preserve the operator's choice of normal or forced reconciliation.
 //
 // # Testing
 //

@@ -178,7 +178,7 @@ func (o Operations) FullSync(ctx context.Context, key, mirror string, forced boo
 			}
 		}
 		for _, m := range members {
-			if err := o.Membership.Store.Outbox().RequestCursorReset(ctx, m.PeerInstanceID, model.RepositoryStream(key), o.Membership.now()); err != nil {
+			if err := o.Membership.Store.Outbox().RequestCursorReset(ctx, m.PeerInstanceID, model.RepositoryStream(key), o.Membership.now(), forced); err != nil {
 				return fmt.Errorf("authorize full sync: %w", err)
 			}
 			if err := o.Membership.QueueFullSync(ctx, key, m.PeerInstanceID, forced); err != nil {

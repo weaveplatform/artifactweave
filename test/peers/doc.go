@@ -23,8 +23,10 @@
 // # Outputs
 //
 //   - A Cluster: Instances, each on its own loopback port, with its own
-//     data directory, database, instance identity and administrator
-//     password. Each instance advertises a verified HTTPS ingress for peers.
+//     data directory and database. Start gives each member a distinct identity
+//     and administrator password. StartCopy preserves a backup's identity
+//     and leaves the original at the paired address.
+//     Each instance advertises a verified HTTPS ingress for peers.
 //     Its plain loopback ingress also serves independent native clients and
 //     remote protocols. The instance's egress proxy routes both ingresses; Cut and Restore, Partition and Heal,
 //     which refuse destinations at the egress; DoFrom; DoHeader, for a
@@ -103,5 +105,7 @@
 // Options.Distribution, SetDistribution, PairDistribution and
 // DistributionPeers, and the distribution pairing scenarios. P18 REC-04
 // (#2358) exercises stopped database backups, restored repository members,
-// and access target recovery through an operator full broadcast.
+// normal and forced recovery of pull-only members, refusal of a conflicting
+// copy while the original continues delivering, and access target recovery
+// through an operator full broadcast.
 package peers

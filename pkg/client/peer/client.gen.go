@@ -493,6 +493,9 @@ type SnapshotPage struct {
 	// Receipt Optional within this object. One-time receipt to return on the pull after adopting an authorized snapshot.
 	Receipt *string `json:"receipt,omitempty"`
 
+	// ResetForced Optional within this object. Present exactly when receipt is present. Whether the operator requested a forced reset, including for a peer that only pulls.
+	ResetForced *bool `json:"reset_forced,omitempty"`
+
 	// Sequence Required within this object. The stream sequence the snapshot was taken at, the same on every page of one snapshot. Having applied the snapshot, the caller resumes the stream after this sequence.
 	Sequence int64 `json:"sequence"`
 
@@ -1100,7 +1103,7 @@ type ClientInterface interface {
 
 	// GetSnapshot Read a stream snapshot
 	//
-	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 	//
 	// Corresponds with GET /streams/{stream}/snapshot (the `GetSnapshot` operationId).
 	GetSnapshot(ctx context.Context, stream Stream, params *GetSnapshotParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1457,7 +1460,7 @@ func (c *Client) RequestResync(ctx context.Context, stream Stream, params *Reque
 
 // GetSnapshot Read a stream snapshot
 //
-// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 //
 // Corresponds with GET /streams/{stream}/snapshot (the `GetSnapshot` operationId).
 func (c *Client) GetSnapshot(ctx context.Context, stream Stream, params *GetSnapshotParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3160,7 +3163,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetSnapshotWithResponse Read a stream snapshot
 	//
-	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+	// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -4924,7 +4927,7 @@ func (c *ClientWithResponses) RequestResyncWithResponse(ctx context.Context, str
 
 // GetSnapshotWithResponse Read a stream snapshot
 //
-// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped.
+// Lists the current state of every item on this instance's stream, tombstones included, as of one stated sequence, for a peer that has fallen behind the outbox retention window or was asked to resync. The first request, without a cursor, compares the caller's stream_id, after and after_id before taking the snapshot, replacing the caller's earlier one of the stream; the following pages ignore position parameters, continue that snapshot and stay as they were at its sequence while the stream moves on. Taking a snapshot also stops this instance pushing the stream to the caller until the caller reads the events after the snapshot's sequence with GET /streams/{stream}/events, which acknowledges them. A snapshot not read for an hour is dropped. For an operator reset, every page requires the current request and its exact receipt and checkpoint. The caller applies the reset mode from the first page throughout that snapshot.
 //
 // Returns a wrapper object for the known response body format(s).
 //

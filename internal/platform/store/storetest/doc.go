@@ -76,7 +76,8 @@
 //
 // # Status
 //
-// REC-04: The outbox contract verifies identity chains, field-wise cursor updates and atomic receipt acknowledgement.
+// REC-04: The outbox contract verifies identity chains, field-wise cursor
+// updates, reset modes and atomic receipt acknowledgement.
 //
 // Implemented P2: the settings, lease, configuration document, instance,
 // outbox and upload cases, in the metadata store's contract (pull request

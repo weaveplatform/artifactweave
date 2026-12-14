@@ -217,6 +217,9 @@ func (s StreamServer) GetSnapshot(
 		Origin: page.Origin, Stream: req.Stream, Sequence: page.Sequence, Entries: entries,
 		StreamId: page.StreamID, SequenceId: &page.SequenceID, Receipt: optional(page.Receipt),
 	}
+	if page.Receipt != "" {
+		out.ResetForced = &page.ResetForced
+	}
 	if page.NextCursor != "" {
 		out.NextCursor = &page.NextCursor
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/sync/streamtest"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -293,8 +294,13 @@ func restoredPair(t *testing.T) (*world, *node, *node) {
 
 func authorizeReset(t *testing.T, a, b *node) {
 	t.Helper()
+	authorizeResetMode(t, a, b, false)
+}
+
+func authorizeResetMode(t *testing.T, a, b *node, forced bool) {
+	t.Helper()
 	*a.clock = a.clock.Add(time.Second)
-	if err := a.store.Outbox().RequestCursorReset(t.Context(), b.id, stream, *a.clock); err != nil {
+	if err := a.store.Outbox().RequestCursorReset(t.Context(), b.id, stream, *a.clock, forced); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -355,7 +361,7 @@ func TestUnitResetBeforeDetection(t *testing.T) {
 func TestUnitForcedResetDiscards(t *testing.T) {
 	_, a, b := restoredPair(t)
 	observeDivergence(t, a, b)
-	authorizeReset(t, a, b)
+	authorizeResetMode(t, a, b, true)
 	if r := resyncPeer(t, a, b, true); r.Status != retentionapi.RunCompleted || !r.Forced {
 		t.Fatalf("forced run: %+v", r)
 	}
@@ -807,7 +813,7 @@ func TestUnitRefusedResetRequestIsConsumed(t *testing.T) {
 	if err := a.store.Federation().SetMembers(ctx, "archive", []model.FederationMember{member}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.store.Outbox().RequestCursorReset(ctx, b.id, repo, t0.Add(time.Second)); err != nil {
+	if err := a.store.Outbox().RequestCursorReset(ctx, b.id, repo, t0.Add(time.Second), false); err != nil {
 		t.Fatal(err)
 	}
 	r := federated.Resyncer{Membership: federated.Membership{Store: resetStore{a.store}}, Remote: refusedResync{}}
@@ -869,6 +875,154 @@ func TestUnitResetEitherOrder(t *testing.T) {
 			if len(got) != 5 || !equalItems(got, b.state(a).Items) {
 				t.Fatalf("restored %v, healthy %v; both must hold all five", got, b.state(a).Items)
 			}
+		})
+	}
+}
+
+func TestUnitOrdinarySnapshotIgnoresPendingForce(t *testing.T) {
+	_, a, b := pushed(t)
+	a.put("a", "first page")
+	a.put("b", "last page")
+	authorizeResetMode(t, a, b, true)
+	b.engine.Batch = 1
+	if r := resyncPeer(t, a, b, false); r.Forced || r.Status != retentionapi.RunCompleted {
+		t.Fatalf("ordinary catch-up picked up reset authority: %+v", r)
+	}
+	converged(t, b, a)
+}
+
+type changedResetMode struct{ streamsync.Remote }
+
+func (r changedResetMode) Snapshot(ctx context.Context, p model.Peer, s, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
+	page, err := r.Remote.Snapshot(ctx, p, s, cursor, at, limit)
+	if cursor != "" {
+		page.ResetForced = !page.ResetForced
+	}
+	return page, err //nolint:wrapcheck // simulate a changed mode in an otherwise valid reply
+}
+
+func TestUnitResetModeCannotChangeOnContinuation(t *testing.T) {
+	_, a, b := restoredPair(t)
+	ctx := t.Context()
+	a.put("a", "first page")
+	observeDivergence(t, a, b)
+	authorizeReset(t, a, b)
+	b.engine.Batch = 1
+	b.engine.Remote = changedResetMode{b.engine.Remote}
+	run := must(b.engine.FullSync(ctx, a.id, stream, false))
+	if err := b.engine.Resync(ctx, a.id, stream); !errors.Is(err, kernel.ErrInvalid) {
+		t.Fatalf("changed mode on last page: %v", err)
+	}
+	mid := must(b.store.Federation().FullSync(ctx, run.ID))
+	if mid.Forced || mid.Cursor == "" || len(b.state(a).Items) != 5 {
+		t.Fatalf("changed mode applied: %+v, items %v", mid, b.state(a).Items)
+	}
+}
+
+func TestUnitSupersededSnapshotKeepsNewApproval(t *testing.T) {
+	w, a, b := restoredPair(t)
+	ctx := t.Context()
+	a.put("a", "first page")
+	observeDivergence(t, a, b)
+	authorizeResetMode(t, a, b, true)
+	// The replacement drops the old snapshot. Replaying its cursor must
+	// refuse the old request without revoking its successor.
+	at := must(b.store.Outbox().Applied(ctx, a.id, stream)).Position()
+	old := must(a.engine.Snapshot(ctx, a.record(b.id), stream, "", at, 1))
+	if old.NextCursor == "" || old.Receipt == "" || !old.ResetForced {
+		t.Fatalf("first reset: %+v", old)
+	}
+	authorizeReset(t, a, b)
+	b.engine.Batch = 1
+	var checked bool
+	w.onSnapshot = func(cursor string) {
+		if cursor == "" {
+			return
+		}
+		current := must(a.store.Outbox().Cursor(ctx, b.id, stream))
+		if current.ResetCheckpoint.Receipt == "" || current.ResetCheckpoint.Receipt == old.Receipt || current.ResetForced {
+			t.Fatalf("replacement reset: %+v", current)
+		}
+		_, err := a.engine.Snapshot(ctx, a.record(b.id), stream, old.NextCursor, outbox.StreamPosition{}, 1)
+		var d *streamsync.DivergedError
+		if !errors.As(err, &d) || d.At != at {
+			t.Fatalf("stale continuation: %v", err)
+		}
+		if got := must(a.store.Outbox().Cursor(ctx, b.id, stream)); got != current {
+			t.Fatalf("stale continuation changed the replacement: %+v, want %+v", got, current)
+		}
+		checked = true
+	}
+	if r := resyncPeer(t, a, b, false); !checked || r.Forced || r.Status != retentionapi.RunCompleted || len(b.state(a).Items) != 5 {
+		t.Fatalf("replacement reset: %+v, checked %v, items %v", r, checked, b.state(a).Items)
+	}
+	assertReset(t, a, b)
+}
+
+func TestUnitInterruptedForcedResetRequiresNewApproval(t *testing.T) {
+	for _, cause := range []string{"sender_restart", "snapshot_pruned", "cancelled", "checkpoint_changed"} {
+		t.Run(cause, func(t *testing.T) {
+			w, a, b := restoredPair(t)
+			ctx := t.Context()
+			a.put("a", "committed on the first page")
+			observeDivergence(t, a, b)
+			authorizeResetMode(t, a, b, true)
+			b.engine.Batch = 1
+			// The first request is already connected. Interrupt the next one
+			// before the final page can discard the peer's three later keys.
+			w.onSnapshot = func(string) { w.faults.down[a.id] = true }
+			run := must(b.engine.FullSync(ctx, a.id, stream, true))
+			if err := b.engine.Resync(ctx, a.id, stream); err == nil {
+				t.Fatal("expected interrupted snapshot")
+			}
+			w.onSnapshot = nil
+			delete(w.faults.down, a.id)
+			mid := must(b.store.Federation().FullSync(ctx, run.ID))
+			before := b.state(a)
+			if mid.Cursor == "" || !mid.Forced || len(before.Items) != 5 || before.Items["a"].Value != "committed on the first page" {
+				t.Fatalf("first page not committed: %+v, %v", mid, before.Items)
+			}
+			c := must(a.store.Outbox().Cursor(ctx, b.id, stream))
+			switch cause {
+			case "sender_restart":
+				a = w.startAt(t, a.store, a.blobs, a.clock.Add(time.Second))
+				a.kind.Subscribe(stream, b.id)
+			case "snapshot_pruned":
+				if n := must(a.store.Snapshots().PruneSnapshots(ctx, a.clock.Add(time.Hour))); n != 1 {
+					t.Fatalf("pruned %d snapshots, want 1", n)
+				}
+			case "cancelled":
+				if err := a.store.Outbox().CancelCursorReset(ctx, b.id, stream, c.ResetRequestedAt); err != nil {
+					t.Fatal(err)
+				}
+			case "checkpoint_changed":
+				checkpoint := c.ResetCheckpoint
+				checkpoint.ID = outbox.NewID()
+				if err := a.store.Outbox().BindSnapshotReceipt(ctx, b.id, stream, checkpoint); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := b.engine.Resync(ctx, a.id, stream); err != nil {
+				t.Fatal(err)
+			}
+			failed := must(b.store.Federation().FullSync(ctx, run.ID))
+			m := must(b.store.Outbox().Applied(ctx, a.id, stream))
+			if failed.Status != retentionapi.RunFailed || failed.Message != m.DivergedMessage || m.DivergedAt.IsZero() ||
+				len(b.resyncs()) != 0 || !equalItems(b.state(a).Items, before.Items) {
+				t.Fatalf("expired page changed the receiver or stayed runnable: %+v, items %v", failed, b.state(a).Items)
+			}
+			if got := must(a.store.Outbox().Cursor(ctx, b.id, stream)); got.DivergedAt.IsZero() || !got.ResetRequestedAt.IsZero() {
+				t.Fatalf("unexpected cursor after expired page: %+v", got)
+			}
+			if r := resyncPeer(t, a, b, true); r.Status != retentionapi.RunFailed || !equalItems(b.state(a).Items, before.Items) {
+				t.Fatalf("retry without a new operator request: %+v", r)
+			}
+			authorizeResetMode(t, a, b, true)
+			if r := resyncPeer(t, a, b, true); r.Status != retentionapi.RunCompleted || !r.Forced || r.ID == run.ID {
+				t.Fatalf("new operator reset: %+v", r)
+			}
+			assertReset(t, a, b)
+			converged(t, b, a)
 		})
 	}
 }

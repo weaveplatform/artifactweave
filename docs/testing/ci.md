@@ -512,7 +512,15 @@ gated.
 
 `TestAccFederatedRestoreSQLite` and `TestAccFederatedRestorePostgres` restore one
 federation member from a stopped backup and exercise ordered delivery, retained
-checkpoints, and operator full sync. `TestAccAccessFederationRestoreSQLite` and
+checkpoints, and operator full sync. In `pull_member_unreachable` and
+`pull_member_unreachable_forced`, the sender cannot contact the puller.
+Before restoring that route, the tests check the puller's run mode and
+whether it kept or discarded its later files. In `clone`, a second process restores
+the backup on a separate HTTPS listener and uses the original's saved egress.
+The peer refuses the conflicting copy and accepts the original's next entry
+while retaining its divergence mark. The test stops both writers and restores
+the refused copy at the paired address before the two operator full syncs.
+`TestAccAccessFederationRestoreSQLite` and
 `TestAccAccessFederationRestorePostgres` exercise an access target's automatic
 snapshot request and the operator's full broadcast. Each repository subtest
 starts a fresh cluster.
