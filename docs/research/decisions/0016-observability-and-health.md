@@ -176,6 +176,10 @@ already scrapes. Reusing the hostweave seam keeps the platform consistent.
   with an underscore gain one leading underscore in metrics. Deleting a worker
   removes its peak heap on the next scrape. Counters and histograms retain
   cumulative values until restart.
+- The Prometheus exporter reserves `otel_metric_overflow="true"` for points carrying
+  the SDK's standalone Boolean `otel.metric.overflow=true` marker. The aggregate
+  shares its instrument's family and type. Ordinary points retain their common label
+  schema, and the exporter rejects the reserved label as an instrument attribute.
 
 ## Verification
 
