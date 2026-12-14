@@ -57,6 +57,8 @@
 //
 // # Status
 //
+// REC-04: Migration 0007 persists stream and entry identity, applied markers, reset authority and pending notices.
+//
 // Implemented P9d: the baseline (issue 994). 0004 adds peer_cursors.sent_seq,
 // the highest sequence sent to a peer (P14 TOPO-05, issue 2011). 0005, on
 // SQLite only, drops request_budget_guard and request_budgets, which SQLite

@@ -93,7 +93,7 @@ func TestUnitDispatchCatchesUpAPeerAtTheFloor(t *testing.T) {
 	// A forgot that B acknowledged 3 to 5, and they expire.
 	c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream))
 	c.AckedSeq = 2
-	if err := a.store.Outbox().PutCursor(t.Context(), c); err != nil {
+	if err := a.store.Outbox().MoveCursor(t.Context(), c.PeerInstanceID, c.Stream, c.AckedSeq, c.LastSent); err != nil {
 		t.Fatal(err)
 	}
 	*a.clock = t0.Add(streamsync.DefaultRetention + time.Hour)
@@ -186,18 +186,18 @@ func TestUnitSnapshotRefusesItemsTheWireCannotCarry(t *testing.T) {
 		"tombstone blob":     {Key: "k", Time: at, Origin: a.id, Deleted: true, BlobSHA256: sha},
 	} {
 		items = []model.SnapshotEntry{en}
-		if _, err := a.engine.Snapshot(t.Context(), a.record(b.id), "plain:s", "", 10); !errors.Is(err, kernel.ErrInvalid) {
+		if _, err := a.engine.Snapshot(t.Context(), a.record(b.id), "plain:s", "", outbox.StreamPosition{}, 10); !errors.Is(err, kernel.ErrInvalid) {
 			t.Errorf("%s: %v, want invalid", name, err)
 		}
 	}
 	later := ok
 	later.Key = "l"
 	items = []model.SnapshotEntry{later, ok}
-	if _, err := a.engine.Snapshot(t.Context(), a.record(b.id), "plain:s", "", 10); !errors.Is(err, kernel.ErrInvalid) {
+	if _, err := a.engine.Snapshot(t.Context(), a.record(b.id), "plain:s", "", outbox.StreamPosition{}, 10); !errors.Is(err, kernel.ErrInvalid) {
 		t.Errorf("keys out of order: %v, want invalid", err)
 	}
 	items = []model.SnapshotEntry{ok, later}
-	if page, err := a.engine.Snapshot(t.Context(), a.record(b.id), "plain:s", "", 10); err != nil || len(page.Entries) != 2 {
+	if page, err := a.engine.Snapshot(t.Context(), a.record(b.id), "plain:s", "", outbox.StreamPosition{}, 10); err != nil || len(page.Entries) != 2 {
 		t.Fatalf("valid items: %+v, %v", page, err)
 	}
 }
