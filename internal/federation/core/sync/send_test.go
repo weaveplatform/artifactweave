@@ -128,6 +128,7 @@ func TestUnitPruneDuringSuccessfulPush(t *testing.T) {
 	a.put("in-flight", "received")
 	w.faults.afterPush = func() {
 		*a.clock = a.clock.Add(streamsync.DefaultRetention + time.Minute)
+		*b.clock = *a.clock
 		a.put("next", "still retained")
 		if err := a.engine.Prune(ctx); err != nil {
 			t.Fatal(err)

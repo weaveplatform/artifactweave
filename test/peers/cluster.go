@@ -89,6 +89,8 @@ type Options struct {
 	// past the window sets the minimum, a minute, and the instance then
 	// prunes every ten seconds.
 	Retention time.Duration
+	// FutureEventAllowance sets federation.future_event_allowance on every member.
+	FutureEventAllowance time.Duration
 	// GCGrace is each instance's gc.grace_period; zero keeps the default
 	// of an hour. A scenario that checks garbage collection takes content
 	// sets it short.
@@ -191,6 +193,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			cluster:       c,
 			probe:         opts.PeerProbeInterval,
 			retention:     opts.Retention,
+			allowance:     opts.FutureEventAllowance,
 			gcGrace:       opts.GCGrace,
 			coldStorage:   opts.ColdStorage,
 			distribution:  distributionOf(opts, i),
@@ -367,7 +370,7 @@ func (c *Cluster) StartCopy(i int, b Backup) *Instance {
 	in := &Instance{
 		Name: filepath.Base(work), work: work, cluster: c, original: src,
 		instanceTest: src.instanceTest, AdminPassword: src.AdminPassword, masterKey: src.masterKey,
-		probe: src.probe, retention: src.retention, gcGrace: src.gcGrace,
+		probe: src.probe, retention: src.retention, allowance: src.allowance, gcGrace: src.gcGrace,
 		coldStorage: src.coldStorage, distribution: src.distribution,
 		ingress: listenRelay(c.t), egress: src.egress, via: src.via,
 	}
@@ -615,10 +618,10 @@ type Instance struct {
 	original     *Instance
 	cluster      *Cluster
 	instanceTest string
-	// probe and retention are the configuration's federation section:
-	// peer_probe_interval and outbox_retention, left out when zero.
+	// Zero values leave the corresponding federation keys out of the YAML.
 	probe     time.Duration
 	retention time.Duration
+	allowance time.Duration
 	// gcGrace is the configuration's gc.grace_period, left out when zero.
 	gcGrace     time.Duration
 	coldStorage bool
@@ -963,6 +966,9 @@ func (in *Instance) writeConfig() error {
 	}
 	if in.retention > 0 {
 		federation["outbox_retention"] = in.retention.String()
+	}
+	if in.allowance > 0 {
+		federation["future_event_allowance"] = in.allowance.String()
 	}
 	gc := map[string]string{}
 	if in.gcGrace > 0 {

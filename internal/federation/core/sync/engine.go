@@ -24,6 +24,8 @@ import (
 const (
 	// DefaultRetention is decision 0021's outbox retention window.
 	DefaultRetention = 7 * 24 * time.Hour
+	// DefaultFutureEventAllowance is independent of signature freshness.
+	DefaultFutureEventAllowance = 5 * time.Minute
 	// DefaultBatch is the peer API's default page size; MaxBatch its
 	// largest batch and page (api/src/peer, EventBatch.events maxItems).
 	DefaultBatch = 100
@@ -166,6 +168,8 @@ type Engine struct {
 	// Retention is how long an entry is kept for a peer that has not
 	// acknowledged it; zero is DefaultRetention.
 	Retention time.Duration
+	// FutureEventAllowance bounds incoming HLC wall times. Zero uses DefaultFutureEventAllowance.
+	FutureEventAllowance time.Duration
 	// Batch is the entries one push or pull carries; zero is DefaultBatch.
 	Batch int
 	// Priority orders dispatch: a stream with a higher value is dispatched
@@ -193,6 +197,29 @@ func (e *Engine) retention() time.Duration {
 		return e.Retention
 	}
 	return DefaultRetention
+}
+
+// Read the receiver's wall clock once per page. An earlier observation must
+// never move the admission limit for a later event.
+func (e *Engine) eventTimeLimit() int64 {
+	allowance := e.FutureEventAllowance
+	if allowance == 0 {
+		allowance = DefaultFutureEventAllowance
+	}
+	return e.now().Add(allowance).UnixMilli()
+}
+
+func (e *Engine) refuseEventTime(ctx context.Context, origin, stream string) error {
+	action := "restore a known-good source checkpoint and run fullSync"
+	switch kind, _, _ := model.ParseStream(stream); kind {
+	case model.StreamAccess:
+		action = "restore a known-good source checkpoint and run full_broadcast"
+	case model.StreamDistribution:
+		action = "wait until the saved time is within the allowance before retrying distribution"
+	}
+	message := "peer event time exceeds the future allowance. Correct the source clock. For saved events still outside the allowance, " + action
+	e.warn(ctx, fmt.Sprintf("stream %s from peer %s refused: %s", stream, origin, message))
+	return fmt.Errorf("%s: %w", message, kernel.ErrInvalid)
 }
 
 func (e *Engine) batch() int {
