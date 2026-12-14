@@ -115,6 +115,7 @@ curl -fsS http://127.0.0.1:8081/artifactory/api/v1/system/readiness
 
 The server returns `{"code":"OK"}` when ready. Then mint the first administrator
 token. [First start and authentication](configuration-reference.md#first-start-and-authentication)
+· [Monitoring and health](monitoring.md#health-probes)
 
 For TLS setup, see the [reverse proxy guide](reverse-proxy.md).
 
