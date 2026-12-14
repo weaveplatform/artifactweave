@@ -92,6 +92,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). The default ID-token verifier receives outbound revocation policy.
+//
 // Implemented P4 as the server root's access handlers: the legacy security
 // and Access APIs, permissions, tokens and the OIDC exchange; API
 // restrictions came with retry safety and bounded API execution (pull
