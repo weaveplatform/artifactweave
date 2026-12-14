@@ -224,6 +224,8 @@ type RouterConfig struct {
 	// /api/system/storage/gc runs the same one. Nil builds one per request,
 	// for tests.
 	GC *gc.Collector
+	// GCOnPass records a manual pass when the adapter builds its collector.
+	GCOnPass func(gc.Report, time.Duration, error)
 	// BlobLocation describes the hot blob store in the storage summary.
 	BlobLocation usage.Location
 	// Auth verifies credentials. Nil serves every route without
@@ -704,6 +706,7 @@ func artifactsDeps(cfg RouterConfig) artifactshttp.Deps {
 		RemoteHTTP:                  cfg.RemoteHTTP,
 		RemoteStatus:                cfg.RemoteStatus,
 		GC:                          cfg.GC,
+		GCOnPass:                    cfg.GCOnPass,
 		Multipart:                   cfg.Multipart,
 		Mirrors:                     cfg.Mirrors,
 		BlobLocation:                cfg.BlobLocation,

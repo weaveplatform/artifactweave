@@ -64,17 +64,22 @@ a store's own error can carry a database host and user, a file path or a bucket 
 cause goes to the access log with the request. Whether 7.x's reason text carries such
 detail is **[I]**.
 
-`GET /artifactory/api/v1/metrics` serves HTTP request, persistent work-queue, scheduler
-and worker metrics
+`GET /artifactory/api/v1/metrics` serves HTTP request, persistent work-queue, storage,
+database pool, garbage collection, disk, Go runtime, process, scheduler and worker metrics
 in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
 or a token with `system:metrics:r` receives 200, with an empty body when metrics are
-disabled. Storage, cache and upstream families follow in OBS-04 and OBS-05.
+disabled. Storage collection attempts run every `metrics.collect_interval`. A failed
+collection retains the last successful sample and the endpoint reports its age.
+Cache and upstream families follow in OBS-05.
+
 Scheduler counters report fires and dispatch outcomes by registered kind, with
 histograms for handler time and lag from the scheduled fire. Worker metrics include
 the aggregate families assigned in [section 7](../41-open-metrics-7x.md#7-workers),
 saved definitions by state, execution outcomes, time in the queue and on the helper,
 CPU time, last peak heap, skips and total before-action wait by gate decision.
-Test runs appear only in the local worker families. Logs are already
+Test runs appear only in the local worker families.
+
+Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam

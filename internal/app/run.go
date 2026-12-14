@@ -121,6 +121,7 @@ func serve(
 			Auth:           rt.Auth,
 			LDAP:           rt.LDAP,
 			GC:             art.GC(),
+			GCOnPass:       rt.gcOnPass,
 			BlobLocation:   rt.location,
 			Mirrors:        rt.mirrorsAdmin(),
 			Multipart:      rt.multipart,

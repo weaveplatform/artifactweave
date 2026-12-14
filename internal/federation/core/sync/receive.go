@@ -130,6 +130,9 @@ func (e *Engine) applyFrom(ctx context.Context, from model.Peer, k Kind, stream 
 			return err
 		}
 		err = e.Store.Tx(ctx, func(ctx context.Context) error {
+			if err := lockDelivery(ctx, k, en.Origin, stream, Receive); err != nil {
+				return err
+			}
 			m, err := e.Store.Outbox().LockApplied(ctx, en.Origin, stream)
 			switch {
 			case err != nil:

@@ -90,10 +90,6 @@ func exerciseWorkerMetrics(t *testing.T, rt *Runtime, h http.Handler, clock *sch
 	f.CheckValue(t, "artifactweave_workers_skipped_total", map[string]string{"action": "BEFORE_UPLOAD", "reason": "chain"}, 1)
 }
 
-func TestUnitJFrogFamiliesAreListed(t *testing.T) {
-	t.Run("OBS-06", assertWorkerFamiliesAreListed)
-}
-
 func assertWorkerFamiliesAreListed(t *testing.T) {
 	// A view sees registrations even when a counter has no samples yet.
 	registered := make(map[string]bool)

@@ -10,6 +10,9 @@ const overflowLabel = "otel_metric_overflow"
 var AllowedLabels = map[string]string{
 	"family": "seven outbound TLS client families",
 	"index":  "positions in the configured CRL files",
+	// OBS-04
+	"type":    "configured repository classes or storage-view types",
+	"package": "supported repository package types",
 	// OBS-03
 	"service":      "mounted service prefixes or other",
 	"method":       "standard HTTP methods or OTHER",
@@ -21,10 +24,10 @@ var AllowedLabels = map[string]string{
 	"trigger":  "worker trigger constants or other",
 	"decision": "before-action gate decisions",
 	"reason":   "six worker skip reasons and three outbound TLS refusal reasons",
-	// OBS-02 and OBS-06
+	// OBS-02, OBS-04 and OBS-06
 	"kind":    "work and registered schedule kinds or other",
 	"state":   "work queue and worker states",
-	"outcome": "work, schedule and worker run outcomes",
+	"outcome": "work, garbage collection, schedule and worker run outcomes",
 	"le":      "bucket boundaries are fixed by the instrument",
 	// OBS-09
 	overflowLabel: "reserved for the SDK overflow aggregate with the fixed value true",

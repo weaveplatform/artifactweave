@@ -75,7 +75,7 @@ func (s Stream) Retire(ctx context.Context) error {
 func (s Stream) PushRefused(ctx context.Context, peer, stream string) (bool, error) {
 	var handled bool
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
-		j, ok, err := s.job(ctx, stream)
+		j, ok, err := s.lockJob(ctx, stream)
 		if err != nil {
 			return err
 		}
@@ -228,7 +228,7 @@ func (s Stream) touch(ctx context.Context, stream string) error {
 }
 
 func (s Stream) retire(ctx context.Context, stream string) error {
-	j, ok, err := s.job(ctx, stream)
+	j, ok, err := s.lockJob(ctx, stream)
 	if err != nil || !ok {
 		return err
 	}
@@ -366,6 +366,23 @@ func (s Stream) forget(ctx context.Context, j model.DistributionJob) error {
 	}
 	if err := s.Store.DistributionStreams().Delete(ctx, j.Stream); err != nil {
 		return fmt.Errorf("forget distribution stream %s: %w", j.Stream, err)
+	}
+	return nil
+}
+
+// LockDelivery serialises the engine's local work with retirement. Closed
+// jobs still send until pruned. A first incoming entry can register a new
+// job, subject to the usual grant check in the apply transaction.
+func (s Stream) LockDelivery(ctx context.Context, peer, stream string, d streamsync.Direction) error {
+	j, ok, err := s.lockJob(ctx, stream)
+	if err != nil {
+		return err
+	}
+	if !ok && d == streamsync.Receive {
+		return nil
+	}
+	if !ok || j.Peer != peer {
+		return streamsync.ErrNoStream
 	}
 	return nil
 }

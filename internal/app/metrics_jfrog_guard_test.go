@@ -1,0 +1,52 @@
+package app
+
+import (
+	"bufio"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
+)
+
+func TestUnitJFrogFamiliesAreListed(t *testing.T) {
+	t.Run("OBS-04", assertStorageFamiliesAreListed)
+	t.Run("OBS-06", assertWorkerFamiliesAreListed)
+}
+
+func assertJFrogFamiliesAreListed(t testing.TB, families observetest.Families, owner string) {
+	t.Helper()
+	f, err := os.Open(filepath.Join(repopath.Root(t), "docs/research/41-open-metrics-7x.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	rows := make(map[string]string)
+	lines := bufio.NewScanner(f)
+	for lines.Scan() {
+		line, ok := strings.CutPrefix(lines.Text(), "| `")
+		if !ok {
+			continue
+		}
+		name, _, ok := strings.Cut(line, "`")
+		if ok {
+			cells := strings.Split(strings.TrimSuffix(strings.TrimSpace(line), "|"), "|")
+			rows[name] = strings.TrimSpace(cells[len(cells)-1])
+		}
+	}
+	if err := lines.Err(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range families.Names() {
+		prefix, _, _ := strings.Cut(name, "_")
+		switch prefix {
+		case "jfrt", "jfsh", "app", "jfwks", "jfds":
+			if listed := rows[name]; listed == owner {
+				continue
+			}
+			t.Errorf("JFrog-named family %s has no %s name-list row", name, owner)
+		}
+	}
+}
