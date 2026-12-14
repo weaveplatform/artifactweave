@@ -55,6 +55,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Push clients enforce the shared outbound CRL policy.
+//
 // P11 REP-02 single-push target adapter; P12 #1848 adds NTLMv2 proxies. The
 // federation module opens its factory at application startup and closes it after
 // the owning workers stop.

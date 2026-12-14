@@ -32,6 +32,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). The resolver fixture explicitly selects disabled CRL checks.
+//
 // Implemented P9 (the pool and resolver it builds). Moved here in P9d.
 //
 // # Testing

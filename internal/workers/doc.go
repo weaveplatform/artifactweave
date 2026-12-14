@@ -65,6 +65,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). The execution context receives the runtime’s outbound CRL set.
+//
 // P18 supplies the shared metric provider to this module.
 //
 // P17: the module is assembled and serves the probes, the action catalogue,

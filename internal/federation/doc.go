@@ -95,6 +95,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Push connections receive the runtime’s outbound CRL policy.
+//
 // REP-01 configuration and REP-02/03 bounded direction drivers are implemented.
 // REP-04 binds durable manual/Quartz admission and generation-fenced workers to
 // actual transfer checkpoints and path evidence. Public stored-config execute

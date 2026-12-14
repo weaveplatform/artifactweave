@@ -41,6 +41,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Signed peer fixtures explicitly select their outbound CRL policy.
+//
 // SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
 // Stream scenarios also verify administrative requests against the fixture's TLS certificate.
 //
