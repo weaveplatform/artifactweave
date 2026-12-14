@@ -3,7 +3,7 @@
 //
 // # Role
 //
-// Test support, outside the modules. The acceptance-peers job runs its
+// Test support, outside the modules. Two required jobs run the peer
 // scenarios on Linux with go test directly (plan P13, QUA-01); the package
 // acceptance lane leaves it out.
 //
@@ -23,11 +23,12 @@
 // # Outputs
 //
 //   - A Cluster: Instances, each on its own loopback port, with its own
-//     data directory, database, instance identity and administrator
-//     password; an ingress per instance, a forwarder whose address is its
-//     base URL, the one address every other instance and the scenario
-//     reach it at; an egress per instance, the forward proxy its server
-//     reaches the others through; Cut and Restore, Partition and Heal,
+//     data directory and database. Start gives each member a distinct identity
+//     and administrator password. StartCopy preserves a backup's identity
+//     and leaves the original at the paired address.
+//     Each instance advertises a verified HTTPS ingress for peers.
+//     Its plain loopback ingress also serves independent native clients and
+//     remote protocols. The instance's egress proxy routes both ingresses; Cut and Restore, Partition and Heal,
 //     which refuse destinations at the egress; DoFrom; DoHeader, for a
 //     request that needs its own headers; Stop, which stops one instance;
 //     Restart, which reuses its configuration, identity and data; Close and Leftovers; on each Instance, Identity, Peer and SetPeerKey
@@ -90,6 +91,14 @@
 //
 // # Status
 //
+// P18 SEC-07 exercises clock refusal, restart with the saved timestamp,
+// operator reset and ordered deployment history on SQLite and PostgreSQL.
+//
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+// Native npm clients verify tarball downloads with the cluster certificate.
+// Each Docker test registry advertises its own loopback token and upload URLs.
+// Follower updates cover HTTP configuration errors and unreachable HTTPS peers.
+//
 // Implemented P13 (QUA-01, issue 1924): the harness and the acceptance-peers
 // job; issue 1946 gave each instance one ingress address and moved PEER-02's
 // pairing scenarios here; FED-01 (issue 1930), FED-02 (issue 1931), issue
@@ -97,5 +106,12 @@
 // scenarios come with their tickets. P14 QUA-01 (issue 2013) added the
 // integrated platform federation scenarios. P15 DIST-01 (issue 2084) added
 // Options.Distribution, SetDistribution, PairDistribution and
-// DistributionPeers, and the distribution pairing scenarios.
+// DistributionPeers, and the distribution pairing scenarios. P18 REC-04
+// (#2358) exercises stopped database backups, restored repository members,
+// normal and forced recovery of pull-only members, refusal of a conflicting
+// copy while the original continues delivering, and access target recovery
+// through an operator full broadcast. The stream scenario waits for the
+// pull acknowledgement before testing automatic recovery from a pruned gap.
+// The acceptance-peers-restore job runs all repository and Access Federation
+// restore cases. The acceptance-peers job runs the rest of this package.
 package peers

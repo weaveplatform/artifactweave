@@ -4,11 +4,14 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -24,11 +27,14 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app"
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
+	"github.com/weaveplatform/artifactweave/internal/federation"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/postgres"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/pkg/containertest"
+	"github.com/weaveplatform/artifactweave/test/peertls"
 )
 
 // Driver is the metadata database every instance of a cluster opens.
@@ -83,6 +89,8 @@ type Options struct {
 	// past the window sets the minimum, a minute, and the instance then
 	// prunes every ten seconds.
 	Retention time.Duration
+	// FutureEventAllowance sets federation.future_event_allowance on every member.
+	FutureEventAllowance time.Duration
 	// GCGrace is each instance's gc.grace_period; zero keeps the default
 	// of an hour. A scenario that checks garbage collection takes content
 	// sets it short.
@@ -108,8 +116,11 @@ type Cluster struct {
 	// Instances are in start order; Cut, Partition, DoFrom and their kin
 	// take their indexes.
 	Instances []*Instance
+	// PeerCertificate is the public PEM certificate for this cluster's HTTPS ingresses.
+	PeerCertificate []byte
 
-	t *testing.T
+	t           *testing.T
+	ingressCert tls.Certificate
 	// ingresses maps each instance's ingress address to its index: the
 	// only destinations the egress proxies carry connections to.
 	ingresses map[string]int
@@ -141,11 +152,25 @@ func Start(t *testing.T, opts Options) *Cluster {
 	// TempDir registers its removal now, so it runs after the log dump
 	// registered next: cleanups run last-registered first.
 	work := t.TempDir()
+	cert, certPEM, err := peertls.Certificate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := peertls.WritePublic(filepath.Join(work, "peer.pem"), certPEM); err != nil {
+		t.Fatal(err)
+	}
+	roots, err := peertls.Roots(certPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots}
 	c := &Cluster{
-		t:         t,
-		ingresses: map[string]int{},
-		client:    &http.Client{Transport: transport, Timeout: time.Minute},
+		t:               t,
+		PeerCertificate: certPEM,
+		ingressCert:     cert,
+		ingresses:       map[string]int{},
+		client:          &http.Client{Transport: transport, Timeout: time.Minute},
 	}
 	t.Cleanup(c.dumpLogsOnFailure)
 	t.Cleanup(c.Close)
@@ -168,31 +193,30 @@ func Start(t *testing.T, opts Options) *Cluster {
 			cluster:       c,
 			probe:         opts.PeerProbeInterval,
 			retention:     opts.Retention,
+			allowance:     opts.FutureEventAllowance,
 			gcGrace:       opts.GCGrace,
 			coldStorage:   opts.ColdStorage,
 			distribution:  distributionOf(opts, i),
 			work:          filepath.Join(work, name),
 			done:          make(chan struct{}),
-			// Both relays listen before any instance starts: the ingress
-			// is the base URL the instance's configuration names, and the
-			// egress and the other ingresses are the origins it may reach.
-			// They serve once the instances have their final addresses.
+			// Allocate relay addresses before startup so every instance can
+			// load its private-origin policy before opening its own listener.
 			ingress: listenRelay(t),
 			egress:  listenRelay(t),
 		}
-		in.URL = "http://" + in.ingress.addr
+		in.serveHTTPS(t)
+		c.ingresses[in.secure.Listener.Addr().String()] = i
 		c.ingresses[in.ingress.addr] = i
 		proxied := transport.Clone()
 		proxied.Proxy = http.ProxyURL(&url.URL{Scheme: "http", Host: in.egress.addr})
-		// A fresh connection per request, as the egress serves a plain
-		// HTTP request, so a cut never meets a pooled connection.
+		// Use a fresh tunnel per probe so cuts are observed immediately.
 		proxied.DisableKeepAlives = true
 		in.via = &http.Client{Transport: proxied, Timeout: time.Minute}
 		if err := os.MkdirAll(in.DataDir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		if opts.Driver == Postgres {
-			in.dsn = c.createDatabase(t, name)
+			in.dsn = c.createDatabase(t, name, "")
 		}
 		c.Instances = append(c.Instances, in)
 	}
@@ -217,6 +241,26 @@ func Start(t *testing.T, opts Options) *Cluster {
 		in.holdBundleEvents(t)
 	}
 	return c
+}
+
+func (in *Instance) serveHTTPS(t *testing.T) {
+	in.HTTPURL = "http://" + in.ingress.addr
+	target := &url.URL{Scheme: "http", Host: in.ingress.addr}
+	proxyTransport := http.DefaultTransport.(*http.Transport).Clone()
+	proxyTransport.Proxy = nil
+	proxy := &httputil.ReverseProxy{Transport: proxyTransport, Rewrite: func(p *httputil.ProxyRequest) {
+		p.SetURL(target)
+		p.Out.Host = p.In.Host
+		p.SetXForwarded()
+	}}
+	in.secure = httptest.NewUnstartedServer(proxy)
+	in.peerListener = &ownedListener{Listener: in.secure.Listener}
+	in.secure.Listener = in.peerListener
+	in.secure.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{in.cluster.ingressCert}}
+	in.secure.StartTLS()
+	t.Cleanup(in.secure.Close)
+	t.Cleanup(proxyTransport.CloseIdleConnections)
+	in.URL = in.secure.URL
 }
 
 // Cut stops instance from's server reaching instance to: its egress resets
@@ -257,6 +301,101 @@ func (c *Cluster) Stop(i int) {
 	c.instance(i).stop()
 }
 
+// Backup is a stopped instance's data directory and, for PostgreSQL, a
+// separate template database on the cluster's disposable server.
+type Backup struct {
+	source   *Instance
+	data     string
+	template string
+}
+
+// Backup stops instance i and copies its committed state. Restart(i)
+// continues the source. The same backup can then be restored repeatedly.
+func (c *Cluster) Backup(i int) Backup {
+	c.t.Helper()
+	in := c.instance(i)
+	c.Stop(i)
+	in.closeStore()
+	b := Backup{source: in, data: c.copyData(in, in.DataDir)}
+	if in.dsn != "" {
+		src, err := url.Parse(in.dsn)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		b.template = "backup_" + strings.ToLower(rand.Text())
+		c.createDatabase(c.t, b.template, strings.TrimPrefix(src.Path, "/"))
+	}
+	return b
+}
+
+// Rewind stops instance i and prepares a fresh working copy of its backup.
+// Restart(i) starts it at the same address. Both the backup and the previous
+// working copy survive until the disposable cluster closes.
+func (c *Cluster) Rewind(i int, b Backup) {
+	c.t.Helper()
+	in := c.instance(i)
+	if b.source != in && (b.source == nil || b.source.original != in) {
+		c.t.Fatalf("peers: backup does not belong to %s", in.Name)
+	}
+	c.Stop(i)
+	in.closeStore()
+	c.restoreData(in, b)
+	if err := in.writeConfig(); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c *Cluster) restoreData(in *Instance, b Backup) {
+	c.t.Helper()
+	in.DataDir = c.copyData(in, b.data)
+	if b.template != "" {
+		in.dsn = c.createDatabase(c.t, "rewind_"+strings.ToLower(rand.Text()), b.template)
+	}
+}
+
+// StartCopy starts another process from i's stopped backup. It gets a
+// separate HTTPS listener for the scenario, but no new pairing. Peers still
+// reach the original, and both processes use the egress saved in the backup.
+// After stopping both, Rewind can restore the copy at the paired address.
+func (c *Cluster) StartCopy(i int, b Backup) *Instance {
+	c.t.Helper()
+	src := c.instance(i)
+	if b.source != src {
+		c.t.Fatalf("peers: backup does not belong to %s", src.Name)
+	}
+	work, err := os.MkdirTemp(filepath.Dir(src.work), src.Name+"-copy-")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	in := &Instance{
+		Name: filepath.Base(work), work: work, cluster: c, original: src,
+		instanceTest: src.instanceTest, AdminPassword: src.AdminPassword, masterKey: src.masterKey,
+		probe: src.probe, retention: src.retention, allowance: src.allowance, gcGrace: src.gcGrace,
+		coldStorage: src.coldStorage, distribution: src.distribution,
+		ingress: listenRelay(c.t), egress: src.egress, via: src.via,
+	}
+	in.serveHTTPS(c.t)
+	c.restoreData(in, b)
+	c.Instances = append(c.Instances, in)
+	if err := in.start(src.origins); err != nil {
+		c.t.Fatal(err)
+	}
+	in.ingress.serveIngress(in.addr)
+	return in
+}
+
+func (c *Cluster) copyData(in *Instance, source string) string {
+	c.t.Helper()
+	dir, err := os.MkdirTemp(in.work, "data-copy-")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if err := os.CopyFS(dir, os.DirFS(source)); err != nil {
+		c.t.Fatalf("peers: copy %s's stopped data directory: %v", in.Name, err)
+	}
+	return dir
+}
+
 // Restart starts a stopped instance with its original address, identity and
 // data. It reports the previous exit before another child can overwrite it.
 func (c *Cluster) Restart(i int) {
@@ -284,6 +423,9 @@ func (c *Cluster) Restart(i int) {
 		c.t.Fatal(err)
 	}
 }
+
+// HTTPClient returns a client trusting this fixture's HTTPS ingress.
+func (in *Instance) HTTPClient() *http.Client { return in.cluster.client }
 
 // DoFrom sends a request to instance to's base URL as to's administrator,
 // the way from's server reaches it: through from's egress. It returns a
@@ -321,9 +463,12 @@ func (c *Cluster) Close() {
 		wg.Wait()
 		for _, in := range c.Instances {
 			in.closeStore()
+			in.secure.Close()
 			in.ingress.close()
-			in.egress.close()
-			in.via.CloseIdleConnections()
+			if in.original == nil {
+				in.egress.close()
+				in.via.CloseIdleConnections()
+			}
 		}
 		c.client.CloseIdleConnections()
 		if c.stopPG != nil {
@@ -355,10 +500,14 @@ func (c *Cluster) Leftovers(ctx context.Context) []string {
 		default:
 			left = append(left, in.Name+" process is still running")
 		}
-		for _, r := range []*relay{in.ingress, in.egress} {
-			if r.listening() {
-				left = append(left, r.addr+" still accepts connections")
-			}
+		if !in.peerListener.closed.Load() {
+			left = append(left, in.URL+" still accepts connections")
+		}
+		if in.ingress.listening() {
+			left = append(left, in.ingress.addr+" still accepts connections")
+		}
+		if in.original == nil && in.egress.listening() {
+			left = append(left, in.egress.addr+" still accepts connections")
 		}
 	}
 	if c.postgres.ContainerID != "" {
@@ -379,7 +528,7 @@ func (c *Cluster) originsFrom(i int) []string {
 	origins := []string{"http://" + c.Instances[i].egress.addr}
 	for j, in := range c.Instances {
 		if j != i {
-			origins = append(origins, in.URL)
+			origins = append(origins, in.URL, in.HTTPURL)
 		}
 	}
 	slices.Sort(origins)
@@ -388,14 +537,18 @@ func (c *Cluster) originsFrom(i int) []string {
 
 // createDatabase gives one instance a database of its own on the cluster's
 // server and returns its DSN. The container's removal drops it.
-func (c *Cluster) createDatabase(t *testing.T, name string) string {
+func (c *Cluster) createDatabase(t *testing.T, name, template string) string {
 	t.Helper()
 	admin, err := postgres.OpenDB(c.postgres.DSN, postgres.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = admin.Close() }()
-	if _, err := admin.ExecContext(t.Context(), "CREATE DATABASE "+name); err != nil {
+	query := "CREATE DATABASE " + name
+	if template != "" {
+		query += " TEMPLATE " + template
+	}
+	if _, err := admin.ExecContext(t.Context(), query); err != nil {
 		t.Fatalf("peers: create database %s: %v", name, err)
 	}
 	u, err := url.Parse(c.postgres.DSN)
@@ -450,23 +603,25 @@ var logName = regexp.MustCompile(`[^A-Za-z0-9_.-]+`)
 type Instance struct {
 	// Name is peer1, peer2 and so on, in start order.
 	Name string
-	// URL is the instance's ingress, http://127.0.0.1:<port>, a forwarder to
-	// the port the instance listens on, and its configured base_url: the
-	// one address every other instance and the scenario reach it at, and so
-	// the one that pairing records for it.
+	// URL is the verified HTTPS base URL recorded by peer pairing.
 	URL string
+	// HTTPURL is the existing loopback ingress for independent remote protocols and native clients.
+	HTTPURL      string
+	secure       *httptest.Server
+	peerListener *ownedListener
 	// DataDir is the instance's data directory; with SQLite it holds the
 	// database too.
 	DataDir string
-	// AdminPassword is AdminUser's password, different on every instance.
+	// AdminPassword is AdminUser's password, preserved across restores.
 	AdminPassword string
 
+	original     *Instance
 	cluster      *Cluster
 	instanceTest string
-	// probe and retention are the configuration's federation section:
-	// peer_probe_interval and outbox_retention, left out when zero.
+	// Zero values leave the corresponding federation keys out of the YAML.
 	probe     time.Duration
 	retention time.Duration
+	allowance time.Duration
 	// gcGrace is the configuration's gc.grace_period, left out when zero.
 	gcGrace     time.Duration
 	coldStorage bool
@@ -551,6 +706,65 @@ func (in *Instance) Peer(t testing.TB, instanceID string) (model.Peer, bool) {
 		t.Fatalf("peers: read %s's record of %s: %v", in.Name, instanceID, err)
 	}
 	return p, true
+}
+
+// HoldPeerProbe waits for the current scheduled probe to settle and leases
+// its queue item until release or the shared cut deadline. The probe handler
+// returns only after its peer status writes finish.
+func (in *Instance) HoldPeerProbe(t testing.TB, deadline time.Time) func() {
+	t.Helper()
+	const key = "probe"
+	const kind = federation.PeerProbeKind
+	st := in.openStore(t)
+	queue := st.WorkQueue()
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	defer cancel()
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	var lease work.WorkItem
+	var held bool
+	for {
+		// The app store's transaction guard also serializes the scheduler's
+		// lease acquisition. LeaseKey alone could reclaim an expired item
+		// while its old handler was still writing.
+		err := st.Tx(ctx, func(ctx context.Context) error {
+			item, err := queue.Get(ctx, kind, key)
+			if err != nil || item.State != work.WorkPending {
+				return err
+			}
+			lease, held, err = queue.LeaseKey(ctx, kind, key, work.WorkLease{
+				Holder: "peer partition fixture", Now: time.Now(), Until: deadline,
+			})
+			return err
+		})
+		if err != nil {
+			t.Fatalf("peers: hold %s's scheduled probe: %v", in.Name, err)
+		}
+		if held {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("peers: waiting for %s's scheduled probe to settle: %v", in.Name, ctx.Err())
+		case <-tick.C:
+		}
+	}
+	release := func() {
+		t.Helper()
+		if !held {
+			return
+		}
+		// Testing cancels t.Context before running its cleanups.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
+		defer cancel()
+		if err := queue.Release(ctx, kind, key, lease.Generation, time.Now()); err != nil {
+			t.Errorf("peers: release %s's scheduled probe: %v", in.Name, err)
+			return
+		}
+		held = false
+	}
+	t.Cleanup(release)
+	return release
 }
 
 // SetPeerKey replaces the public key in the instance's record of the peer
@@ -752,6 +966,9 @@ func (in *Instance) writeConfig() error {
 	}
 	if in.retention > 0 {
 		federation["outbox_retention"] = in.retention.String()
+	}
+	if in.allowance > 0 {
+		federation["future_event_allowance"] = in.allowance.String()
 	}
 	gc := map[string]string{}
 	if in.gcGrace > 0 {

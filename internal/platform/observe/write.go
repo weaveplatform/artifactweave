@@ -19,6 +19,9 @@ const (
 	counter   = "counter"
 	gauge     = "gauge"
 	histogram = "histogram"
+
+	// The SDK defines this key internally in sdk/metric/internal/aggregate/limit.go.
+	sdkOverflowKey = "otel.metric.overflow"
 )
 
 var (
@@ -27,6 +30,8 @@ var (
 	validFamily = regexp.MustCompile(`^[a-zA-Z_:][a-zA-Z0-9_:]*$`)
 	validLabel  = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 	errFamily   = errors.New("invalid metric family")
+
+	exportedOverflowSet = attribute.NewSet(attribute.Bool(overflowLabel, true))
 )
 
 type series struct {
@@ -41,6 +46,7 @@ type series struct {
 type family struct {
 	name, kind, help, scope string
 	labels                  []string
+	labelScope              string
 	points                  []series
 }
 
@@ -116,23 +122,43 @@ func instrument(data metricdata.Aggregation) (string, []series) {
 }
 
 func (f *family) add(scope, kind string, points []series) error {
+	if len(points) > 0 && f.kind != kind {
+		return fmt.Errorf("%w %q: scopes %q and %q have conflicting types", errFamily, f.name, f.scope, scope)
+	}
 	for _, p := range points {
-		labels := make([]string, 0, p.attrs.Len())
-		for it := p.attrs.Iter(); it.Next(); {
-			name := string(it.Attribute().Key)
-			if !validLabel.MatchString(name) || (kind == histogram && name == "le") {
-				return fmt.Errorf("%w %q: label %q from scope %q", errFamily, f.name, name, scope)
-			}
-			labels = append(labels, name)
-		}
-		if f.labels == nil {
-			f.labels = labels
-		}
-		if f.kind != kind || !slices.Equal(f.labels, labels) {
-			return fmt.Errorf("%w %q: scopes %q and %q have conflicting types or labels", errFamily, f.name, f.scope, scope)
+		if isSDKOverflow(p.attrs) {
+			// The overflow aggregate has its own label, independent of the instrument's schema.
+			p.attrs = exportedOverflowSet
+		} else if err := f.checkInstrumentLabels(scope, p.attrs); err != nil {
+			return err
 		}
 		p.scope = scope
 		f.points = append(f.points, p)
+	}
+	return nil
+}
+
+func isSDKOverflow(attrs attribute.Set) bool {
+	if attrs.Len() != 1 {
+		return false
+	}
+	marker, _ := attrs.Get(0)
+	return marker.Key == sdkOverflowKey && marker.Value.Type() == attribute.BOOL && marker.Value.AsBool()
+}
+
+func (f *family) checkInstrumentLabels(scope string, attrs attribute.Set) error {
+	labels := make([]string, 0, attrs.Len())
+	for it := attrs.Iter(); it.Next(); {
+		name := string(it.Attribute().Key)
+		if !validLabel.MatchString(name) || name == overflowLabel || (f.kind == histogram && name == "le") {
+			return fmt.Errorf("%w %q: label %q from scope %q", errFamily, f.name, name, scope)
+		}
+		labels = append(labels, name)
+	}
+	if f.labels == nil {
+		f.labels, f.labelScope = labels, scope
+	} else if !slices.Equal(f.labels, labels) {
+		return fmt.Errorf("%w %q: scopes %q and %q have conflicting labels", errFamily, f.name, f.labelScope, scope)
 	}
 	return nil
 }
@@ -177,14 +203,17 @@ func writeFamilies(w io.Writer, rm metricdata.ResourceMetrics, keep func(string)
 }
 
 func compareSeries(a, b series) int {
-	for i := range a.attrs.Len() {
+	for i := range min(a.attrs.Len(), b.attrs.Len()) {
 		x, _ := a.attrs.Get(i)
 		y, _ := b.attrs.Get(i)
+		if n := cmp.Compare(x.Key, y.Key); n != 0 {
+			return n
+		}
 		if n := cmp.Compare(x.Value.String(), y.Value.String()); n != 0 {
 			return n
 		}
 	}
-	return 0
+	return cmp.Compare(a.attrs.Len(), b.attrs.Len())
 }
 
 // prepare checks the identities the receiver sees after removing scopes and

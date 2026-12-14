@@ -18,12 +18,14 @@ import (
 // flagKeys maps flags to the dotted config keys they override.
 // Secrets have no flags on purpose: they would end up in shell history.
 var flagKeys = map[string]string{
-	"listen":     "listen",
-	"base-url":   "base_url",
-	"data-dir":   "data_dir",
-	"log-level":  "log.level",
-	"log-format": "log.format",
-	"bootstrap":  "bootstrap.descriptor",
+	"listen":                        "listen",
+	"base-url":                      "base_url",
+	"data-dir":                      "data_dir",
+	"log-level":                     "log.level",
+	"log-format":                    "log.format",
+	"bootstrap":                     "bootstrap.descriptor",
+	"outbound_tls.crl_files":        "outbound_tls.crl_files",
+	"outbound_tls.crl_issuer_files": "outbound_tls.crl_issuer_files",
 }
 
 func main() {
@@ -48,6 +50,8 @@ func newRoot() *cobra.Command {
 	pf.String("data-dir", "", "data directory (default "+config.DefaultDataDir+")")
 	pf.String("log-level", "", "debug, info, warn or error")
 	pf.String("log-format", "", "json or text")
+	pf.String("outbound_tls.crl_files", "", "comma-separated paths to outbound TLS revocation lists")
+	pf.String("outbound_tls.crl_issuer_files", "", "comma-separated paths to the CA certificates that sign the revocation lists")
 
 	load := func(cmd *cobra.Command, file string) (config.Config, error) {
 		if file == "" {

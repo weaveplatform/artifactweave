@@ -16,8 +16,8 @@ import (
 func (s DistributionAPI) GetOpenMetricsForDistribution(ctx context.Context, _ distributiongen.GetOpenMetricsForDistributionRequestObject) (distributiongen.GetOpenMetricsForDistributionResponseObject, error) {
 	p, err := kernel.RequireAuthenticated(ctx)
 	if err != nil {
-		return nil, err
-	} //nolint:wrapcheck // typed refusal
+		return nil, err //nolint:wrapcheck // typed refusal
+	}
 	d, ok := accessapi.DeciderFrom(ctx)
 	if !ok {
 		if s.Authorizer == nil {

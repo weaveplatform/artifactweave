@@ -107,6 +107,7 @@ func serve(
 	srv := newHTTPServer(
 		cfg.Server,
 		newHandler(RouterConfig{
+			Revocation:     rt.Revocation,
 			RequestLimits:  limits,
 			Keys:           rt.Keys,
 			BaseURL:        cfg.BaseURL,
@@ -120,6 +121,7 @@ func serve(
 			Auth:           rt.Auth,
 			LDAP:           rt.LDAP,
 			GC:             art.GC(),
+			GCOnPass:       rt.gcOnPass,
 			BlobLocation:   rt.location,
 			Mirrors:        rt.mirrorsAdmin(),
 			Multipart:      rt.multipart,

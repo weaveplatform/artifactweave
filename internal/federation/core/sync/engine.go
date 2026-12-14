@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"slices"
 	gosync "sync"
 	"time"
@@ -23,6 +24,8 @@ import (
 const (
 	// DefaultRetention is decision 0021's outbox retention window.
 	DefaultRetention = 7 * 24 * time.Hour
+	// DefaultFutureEventAllowance is independent of signature freshness.
+	DefaultFutureEventAllowance = 5 * time.Minute
 	// DefaultBatch is the peer API's default page size; MaxBatch its
 	// largest batch and page (api/src/peer, EventBatch.events maxItems).
 	DefaultBatch = 100
@@ -63,13 +66,27 @@ var (
 	errApplied = errors.New("entry already applied")
 	// errSize reports content of another size than its reference gives.
 	errSize = errors.New("blob size mismatch")
-	// errAhead reports a peer that expects entries this outbox never held.
-	errAhead = errors.New("peer is ahead of this outbox")
 )
 
 // ConflictError refuses a batch that does not start at the sequence the
 // receiver expects next: 409 with expected_seq.
-type ConflictError struct{ Expected int64 }
+type ConflictError struct {
+	Expected int64
+	At       outbox.StreamPosition
+}
+
+// DivergedError identifies the receiver's checkpoint when the two histories disagree.
+type DivergedError struct {
+	At      outbox.StreamPosition
+	Message string
+}
+
+func (e *DivergedError) Error() string {
+	if e.Message != "" {
+		return e.Message
+	}
+	return "the peer's stream has diverged"
+}
 
 func (e *ConflictError) Error() string {
 	return fmt.Sprintf("the next batch must start at sequence %d", e.Expected)
@@ -77,29 +94,34 @@ func (e *ConflictError) Error() string {
 
 // Batch is one push: consecutive entries of origin's stream from FromSeq.
 type Batch struct {
-	Origin  string
-	Stream  string
-	FromSeq int64
-	Entries []outbox.OutboxEntry
+	StreamID, PreviousStreamID, PreviousID string
+	DivergenceNotice                       bool
+	Origin                                 string
+	Stream                                 string
+	FromSeq                                int64
+	Entries                                []outbox.OutboxEntry
 }
 
 // Page is one pull answer: the origin, entries after the position asked
 // for, and the position to ask from next, 0 when none remain.
 type Page struct {
-	Origin    string
-	Entries   []outbox.OutboxEntry
-	NextAfter int64
+	StreamID, PreviousStreamID, PreviousID string
+	Origin                                 string
+	Entries                                []outbox.OutboxEntry
+	NextAfter                              int64
 }
 
 // SnapshotPage is one page of a peer's snapshot of a stream: entries in
 // order of key, taken at Sequence, and the cursor of the next page, ""
 // after the last.
 type SnapshotPage struct {
-	Origin     string
-	Stream     string
-	Sequence   int64
-	Entries    []model.SnapshotEntry
-	NextCursor string
+	StreamID, SequenceID, Receipt string
+	ResetForced                   bool
+	Origin                        string
+	Stream                        string
+	Sequence                      int64
+	Entries                       []model.SnapshotEntry
+	NextCursor                    string
 }
 
 // Remote calls a peer's stream and blob operations through the signed peer
@@ -108,13 +130,13 @@ type Remote interface {
 	// Push sends b and returns the highest sequence the peer has applied
 	// from b.Origin on the stream; a *ConflictError carries a 409's
 	// expected sequence.
-	Push(ctx context.Context, peer model.Peer, b Batch) (int64, error)
+	Push(ctx context.Context, peer model.Peer, b Batch) (outbox.StreamPosition, error)
 	// Pull reads the peer's entries on stream after after; ErrGone on 410.
-	Pull(ctx context.Context, peer model.Peer, stream string, after int64, limit int) (Page, error)
+	Pull(ctx context.Context, peer model.Peer, stream string, at outbox.StreamPosition, limit int) (Page, error)
 	// Snapshot reads a page of the peer's snapshot of stream: a new
 	// snapshot when cursor is "", otherwise the page cursor continues;
 	// ErrGone on 410.
-	Snapshot(ctx context.Context, peer model.Peer, stream, cursor string, limit int) (SnapshotPage, error)
+	Snapshot(ctx context.Context, peer model.Peer, stream, cursor string, at outbox.StreamPosition, limit int) (SnapshotPage, error)
 	// FetchBlob streams the peer's blob sha256 to into once the answer's
 	// signature verifies. into's error is returned as it is.
 	FetchBlob(ctx context.Context, peer model.Peer, sha256 string, into func(io.Reader) error) error
@@ -146,6 +168,8 @@ type Engine struct {
 	// Retention is how long an entry is kept for a peer that has not
 	// acknowledged it; zero is DefaultRetention.
 	Retention time.Duration
+	// FutureEventAllowance bounds incoming HLC wall times. Zero uses DefaultFutureEventAllowance.
+	FutureEventAllowance time.Duration
 	// Batch is the entries one push or pull carries; zero is DefaultBatch.
 	Batch int
 	// Priority orders dispatch: a stream with a higher value is dispatched
@@ -154,6 +178,9 @@ type Engine struct {
 	Priority func(ctx context.Context, stream string) int
 	Now      func() time.Time
 
+	Log     *slog.Logger
+	started time.Time
+	checked gosync.Map // item -> struct{} once this process checked the pushing peer's position
 	clockMu gosync.Mutex
 	clock   outbox.HLC
 }
@@ -170,6 +197,29 @@ func (e *Engine) retention() time.Duration {
 		return e.Retention
 	}
 	return DefaultRetention
+}
+
+// Read the receiver's wall clock once per page. An earlier observation must
+// never move the admission limit for a later event.
+func (e *Engine) eventTimeLimit() int64 {
+	allowance := e.FutureEventAllowance
+	if allowance == 0 {
+		allowance = DefaultFutureEventAllowance
+	}
+	return e.now().Add(allowance).UnixMilli()
+}
+
+func (e *Engine) refuseEventTime(ctx context.Context, origin, stream string) error {
+	action := "restore a known-good source checkpoint and run fullSync"
+	switch kind, _, _ := model.ParseStream(stream); kind {
+	case model.StreamAccess:
+		action = "restore a known-good source checkpoint and run full_broadcast"
+	case model.StreamDistribution:
+		action = "wait until the saved time is within the allowance before retrying distribution"
+	}
+	message := "peer event time exceeds the future allowance. Correct the source clock. For saved events still outside the allowance, " + action
+	e.warn(ctx, fmt.Sprintf("stream %s from peer %s refused: %s", stream, origin, message))
+	return fmt.Errorf("%s: %w", message, kernel.ErrInvalid)
 }
 
 func (e *Engine) batch() int {

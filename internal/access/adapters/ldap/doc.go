@@ -65,6 +65,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). LDAPS checks configured CRLs on each session.
+//
 // Implemented P12: password checks and connection tests (LDAP-02, #1833);
 // user lookups and group reads by STATIC, DYNAMIC and HIERARCHICAL
 // strategy (LDAP-03, #1834), in groups.go.

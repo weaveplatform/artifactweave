@@ -29,8 +29,8 @@ const qualificationStream = "test:p13"
 // TestAccStreamInstance adds only a test kind and a private control endpoint.
 // The application listener, workers, limits and shutdown are Run's own path.
 func TestAccStreamInstance(t *testing.T) {
-	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-		rt, err := app.OpenRuntime(ctx, cfg, log, app.RuntimeOptions{})
+	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
+		rt, err := app.OpenRuntime(ctx, cfg, log, opts)
 		if err != nil {
 			return err
 		}
@@ -201,7 +201,14 @@ func testPeerStream(t *testing.T, driver peers.Driver) {
 	all[0].SetPeerDelivery(t, ids[1], "pulled")
 	all[1].SetPeerDelivery(t, ids[0], "pull")
 	commit(0, "pulled-6")
-	awaitHistory(1, 0, 6)
+	// The next pull acknowledges 6. Disconnecting before that pull would
+	// leave an unacknowledged position that pruning makes unverifiable.
+	eventually(t, all[1], "origin 0 history and pull acknowledgement through 6", func() (bool, string) {
+		got := state(1, 0).Applied
+		acked := all[0].StreamCursor(t, ids[1], qualificationStream).AckedSeq
+		return slices.Equal(got, []string{"1", "2", "3", "4", "5", "6"}) && acked == 6,
+			fmt.Sprintf("applied %v, acknowledged %d", got, acked)
+	})
 
 	// Exhaust retention while B is disconnected. Inspecting the outbox
 	// proves actual pruning instead of assuming a sleep caused it.

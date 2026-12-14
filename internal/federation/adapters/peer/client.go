@@ -13,13 +13,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	corepeer "github.com/weaveplatform/artifactweave/internal/federation/core/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/gen/operations"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	peerclient "github.com/weaveplatform/artifactweave/pkg/client/peer"
 )
 
@@ -60,6 +60,7 @@ func (e *UnverifiedAnswerError) Unwrap() error { return e.Err }
 
 // ClientOptions is the peer client's trusted configuration.
 type ClientOptions struct {
+	Revocation *revocation.Set
 	// Signer returns this instance's signer.
 	Signer func(context.Context) (corepeer.Signer, error)
 	// Proxy returns the outbound proxy and its NTLM identity, nil for a
@@ -153,9 +154,9 @@ type Client struct {
 // Client returns a client for p. Its answers are verified with p's recorded
 // key unless WithAnswerKey supplies another way.
 func (f *Factory) Client(ctx context.Context, p model.Peer) (*Client, error) {
-	base, err := url.Parse(strings.TrimRight(p.BaseURL, "/"))
-	if err != nil || base.Host == "" || base.Scheme != "http" && base.Scheme != "https" {
-		return nil, fmt.Errorf("peer %s base URL: %w", p.InstanceID, outbound.ErrConfiguration)
+	base, err := model.PeerDestination(p.BaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", outbound.ErrConfiguration, err)
 	}
 	var (
 		proxy *url.URL
@@ -167,6 +168,7 @@ func (f *Factory) Client(ctx context.Context, p model.Peer) (*Client, error) {
 		}
 	}
 	hc, err := outbound.NewClient(outbound.ClientOptions{
+		Revocation: f.o.Revocation, Family: "peer",
 		Base: base, Proxy: proxy, NTLM: ntlm, Policy: f.policy, RootCAs: f.o.RootCAs,
 		SocketTimeout: f.o.SocketTimeout,
 	})

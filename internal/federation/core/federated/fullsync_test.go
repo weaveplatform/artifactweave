@@ -13,7 +13,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
-	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
@@ -179,7 +178,7 @@ func TestUnitOperationsRecovery(t *testing.T) {
 
 func TestUnitOperationsRemoveMember(t *testing.T) {
 	f, ops := fullSyncOps(t)
-	if err := f.s.Outbox().PutCursor(t.Context(), outbox.PeerCursor{PeerInstanceID: "c", Stream: "repo:fed", AckedSeq: 3}); err != nil {
+	if err := f.s.Outbox().MoveCursor(t.Context(), "c", "repo:fed", 3, t0); err != nil {
 		t.Fatal(err)
 	}
 	n, err := ops.RemoveMember(t.Context(), "https://c.example")

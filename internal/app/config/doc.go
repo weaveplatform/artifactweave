@@ -72,6 +72,11 @@
 //
 // # Status
 //
+// P18 SEC-07 validates federation.future_event_allowance from YAML,
+// the environment and dotted overrides. The default is five minutes.
+//
+// Implemented in P18 (SEC-06). Strict YAML, environment values and dotted overrides configure outbound CRL and issuer files.
+//
 // P18 adds metrics.enabled and metrics.collect_interval.
 //
 // Implemented P0 to P9c: each phase added the keys of what it built. Moved

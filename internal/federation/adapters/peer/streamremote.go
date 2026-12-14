@@ -38,38 +38,61 @@ type StreamRemote struct{ Factory *Factory }
 
 var _ streamsync.Remote = StreamRemote{}
 
-// Push sends a batch; a 409 is a *streamsync.ConflictError with the
-// sequence the peer expects.
-func (r StreamRemote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (int64, error) {
+// Push returns the verified receiver's position, including on a sequence conflict or divergence.
+func (r StreamRemote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (outbox.StreamPosition, error) {
 	api, done, err := r.api(ctx, peer)
 	if err != nil {
-		return 0, err
+		return outbox.StreamPosition{}, err
 	}
 	defer done()
-	body := peerclient.EventBatch{Origin: b.Origin, FromSeq: b.FromSeq, Events: make([]peerclient.Event, 0, len(b.Entries))}
+	body := peerclient.EventBatch{
+		Origin: b.Origin, FromSeq: b.FromSeq, StreamId: b.StreamID,
+		PreviousStreamId: optional(b.PreviousStreamID), PreviousId: optional(b.PreviousID),
+		Events: make([]peerclient.Event, 0, len(b.Entries)),
+	}
+	if b.DivergenceNotice {
+		body.DivergenceNotice = &b.DivergenceNotice
+	}
 	for _, en := range b.Entries {
 		body.Events = append(body.Events, wireEvent(en))
 	}
 	resp, err := api.PushEventsWithResponse(ctx, b.Stream, &peerclient.PushEventsParams{}, body)
 	if err != nil {
-		return 0, fmt.Errorf("push %s to %s: %w", b.Stream, peer.InstanceID, err)
+		return outbox.StreamPosition{}, fmt.Errorf("push %s to %s: %w", b.Stream, peer.InstanceID, err)
 	}
 	switch {
 	case resp.StatusCode() == http.StatusOK && resp.JSON200 != nil:
-		return resp.JSON200.AppliedSeq, nil
-	case resp.StatusCode() == http.StatusConflict && resp.JSON409 != nil && resp.JSON409.ExpectedSeq != nil:
-		return 0, &streamsync.ConflictError{Expected: *resp.JSON409.ExpectedSeq}
+		ack := resp.JSON200
+		if ack.Origin != b.Origin || ack.Stream != b.Stream || ack.StreamId == nil || ack.AppliedId == nil {
+			return outbox.StreamPosition{}, fmt.Errorf("%w: push %s to %s: invalid acknowledgement", errAnswer, b.Stream, peer.InstanceID)
+		}
+		return outbox.StreamPosition{StreamID: *ack.StreamId, Seq: ack.AppliedSeq, ID: *ack.AppliedId}, nil
+	case resp.StatusCode() == http.StatusConflict:
+		return outbox.StreamPosition{}, positionRefusal("push "+b.Stream, peer, resp.JSON409, resp.Body, true)
 	case resp.StatusCode() == http.StatusNotFound && streamRefusal(resp.JSON404, resp.Body, http.StatusNotFound, unknownStreamMessage):
-		return 0, fmt.Errorf("%w: %w", streamsync.ErrNoStream, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
+		return outbox.StreamPosition{}, fmt.Errorf("%w: %w", streamsync.ErrNoStream, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
 	case resp.StatusCode() == http.StatusForbidden && streamRefusal(resp.JSON403, resp.Body, http.StatusForbidden, refusedStreamMessage):
-		return 0, fmt.Errorf("%w: %w", streamsync.ErrRefused, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
+		return outbox.StreamPosition{}, fmt.Errorf("%w: %w", streamsync.ErrRefused, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
 	case resp.StatusCode() == http.StatusServiceUnavailable:
 		// Resynchronising the stream from this instance, or briefly unable
 		// to admit the batch: either way the dispatcher backs off.
-		return 0, fmt.Errorf("%w: %w", streamsync.ErrBusy, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
+		return outbox.StreamPosition{}, fmt.Errorf("%w: %w", streamsync.ErrBusy, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body))
 	default:
-		return 0, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body)
+		return outbox.StreamPosition{}, answerError("push "+b.Stream, peer, resp.StatusCode(), resp.Body)
 	}
+}
+
+func positionRefusal(operation string, peer model.Peer, body *peerclient.ErrorResponse, raw []byte, allowConflict bool) error {
+	if body != nil && body.ExpectedSeq != nil && *body.ExpectedSeq > 0 && body.StreamId != nil && body.AppliedId != nil {
+		at := outbox.StreamPosition{StreamID: *body.StreamId, Seq: *body.ExpectedSeq - 1, ID: *body.AppliedId}
+		switch {
+		case body.Code == "DIVERGED":
+			return &streamsync.DivergedError{At: at}
+		case allowConflict && body.Code == "CONFLICT":
+			return &streamsync.ConflictError{Expected: *body.ExpectedSeq, At: at}
+		}
+	}
+	return answerError(operation, peer, http.StatusConflict, raw)
 }
 
 func streamRefusal(flat *peerclient.ErrorResponse, body []byte, status int, message string) bool {
@@ -87,29 +110,44 @@ func streamRefusal(flat *peerclient.ErrorResponse, body []byte, status int, mess
 }
 
 // Pull reads a page of the peer's entries; a 410 is streamsync.ErrGone.
-func (r StreamRemote) Pull(ctx context.Context, peer model.Peer, stream string, after int64, limit int) (streamsync.Page, error) {
+func (r StreamRemote) Pull(ctx context.Context, peer model.Peer, stream string, at outbox.StreamPosition, limit int) (streamsync.Page, error) {
 	api, done, err := r.api(ctx, peer)
 	if err != nil {
 		return streamsync.Page{}, err
 	}
 	defer done()
-	resp, err := api.PullEventsWithResponse(ctx, stream, &peerclient.PullEventsParams{After: &after, Limit: &limit})
+	params := &peerclient.PullEventsParams{
+		After: &at.Seq, StreamId: optional(at.StreamID), AfterId: optional(at.ID),
+		Receipt: optional(at.Receipt), Limit: &limit,
+	}
+	resp, err := api.PullEventsWithResponse(ctx, stream, params)
 	if err != nil {
 		return streamsync.Page{}, fmt.Errorf("pull %s from %s: %w", stream, peer.InstanceID, err)
 	}
 	switch {
 	case resp.StatusCode() == http.StatusOK && resp.JSON200 != nil:
+	case resp.StatusCode() == http.StatusConflict:
+		return streamsync.Page{}, positionRefusal("pull "+stream, peer, resp.JSON409, resp.Body, false)
 	case resp.StatusCode() == http.StatusGone:
 		return streamsync.Page{}, streamsync.ErrGone
 	default:
 		return streamsync.Page{}, answerError("pull "+stream, peer, resp.StatusCode(), resp.Body)
 	}
-	page := streamsync.Page{Origin: resp.JSON200.Origin}
+	page := streamsync.Page{
+		Origin: resp.JSON200.Origin, StreamID: resp.JSON200.StreamId,
+		PreviousStreamID: deref(resp.JSON200.PreviousStreamId), PreviousID: deref(resp.JSON200.PreviousId),
+	}
+	if page.StreamID == "" || resp.JSON200.Stream != stream {
+		return streamsync.Page{}, fmt.Errorf("%w: pull %s from %s: invalid stream identity", errAnswer, stream, peer.InstanceID)
+	}
 	if resp.JSON200.Origin != peer.InstanceID {
 		return streamsync.Page{}, fmt.Errorf("%w: pull %s from %s: the page names origin %s",
 			errAnswer, stream, peer.InstanceID, resp.JSON200.Origin)
 	}
 	for _, ev := range resp.JSON200.Events {
+		if !validEntryID(ev.Id) {
+			return streamsync.Page{}, fmt.Errorf("%w: pull %s from %s: event %d has an invalid id", errAnswer, stream, peer.InstanceID, ev.Seq)
+		}
 		en, ok := entryOfClient(ev)
 		if !ok {
 			return streamsync.Page{}, fmt.Errorf("%w: pull %s from %s: event %d has hlc %q",
@@ -127,7 +165,7 @@ func (r StreamRemote) Pull(ctx context.Context, peer model.Peer, stream string, 
 // Snapshot reads a page of the peer's snapshot of stream; a 410 is
 // streamsync.ErrGone.
 func (r StreamRemote) Snapshot(
-	ctx context.Context, peer model.Peer, stream, cursor string, limit int,
+	ctx context.Context, peer model.Peer, stream, cursor string, at outbox.StreamPosition, limit int,
 ) (streamsync.SnapshotPage, error) {
 	api, done, err := r.api(ctx, peer)
 	if err != nil {
@@ -137,6 +175,8 @@ func (r StreamRemote) Snapshot(
 	params := &peerclient.GetSnapshotParams{Limit: &limit}
 	if cursor != "" {
 		params.Cursor = &cursor
+	} else {
+		params.After, params.StreamId, params.AfterId = &at.Seq, optional(at.StreamID), optional(at.ID)
 	}
 	resp, err := api.GetSnapshotWithResponse(ctx, stream, params)
 	if err != nil {
@@ -144,6 +184,8 @@ func (r StreamRemote) Snapshot(
 	}
 	switch {
 	case resp.StatusCode() == http.StatusOK && resp.JSON200 != nil:
+	case resp.StatusCode() == http.StatusConflict:
+		return streamsync.SnapshotPage{}, positionRefusal("snapshot "+stream, peer, resp.JSON409, resp.Body, false)
 	case resp.StatusCode() == http.StatusGone:
 		return streamsync.SnapshotPage{}, streamsync.ErrGone
 	default:
@@ -153,7 +195,17 @@ func (r StreamRemote) Snapshot(
 		return streamsync.SnapshotPage{}, fmt.Errorf("%w: snapshot %s from %s: the page names origin %s and stream %s",
 			errAnswer, stream, peer.InstanceID, resp.JSON200.Origin, resp.JSON200.Stream)
 	}
-	page := streamsync.SnapshotPage{Origin: peer.InstanceID, Stream: stream, Sequence: resp.JSON200.Sequence}
+	if resp.JSON200.StreamId == "" || resp.JSON200.SequenceId == nil {
+		return streamsync.SnapshotPage{}, fmt.Errorf("%w: snapshot %s from %s: missing checkpoint identity", errAnswer, stream, peer.InstanceID)
+	}
+	if (resp.JSON200.ResetForced != nil) != (deref(resp.JSON200.Receipt) != "") {
+		return streamsync.SnapshotPage{}, fmt.Errorf("%w: snapshot %s from %s: reset mode and receipt must occur together", errAnswer, stream, peer.InstanceID)
+	}
+	page := streamsync.SnapshotPage{
+		Origin: peer.InstanceID, Stream: stream, Sequence: resp.JSON200.Sequence,
+		StreamID: resp.JSON200.StreamId, SequenceID: *resp.JSON200.SequenceId, Receipt: deref(resp.JSON200.Receipt),
+		ResetForced: resp.JSON200.ResetForced != nil && *resp.JSON200.ResetForced,
+	}
 	for _, w := range resp.JSON200.Entries {
 		en, ok := snapshotEntryFrom(peergenSnapshotEntry(w))
 		if !ok {
@@ -248,7 +300,7 @@ func answerError(what string, peer model.Peer, status int, body []byte) error {
 // wireEvent writes an outbox entry as the client's wire event.
 func wireEvent(en outbox.OutboxEntry) peerclient.Event {
 	ev := eventOf(en)
-	out := peerclient.Event{Seq: ev.Seq, Hlc: ev.Hlc, Type: ev.Type, Payload: ev.Payload}
+	out := peerclient.Event{Id: ev.Id, Seq: ev.Seq, Hlc: ev.Hlc, Type: ev.Type, Payload: ev.Payload}
 	if ev.Blob != nil {
 		out.Blob = &peerclient.BlobReference{Sha256: ev.Blob.Sha256, Size: ev.Blob.Size}
 	}
@@ -261,7 +313,7 @@ func entryOfClient(ev peerclient.Event) (outbox.OutboxEntry, bool) {
 }
 
 func peergenEvent(ev peerclient.Event) peergen.Event {
-	out := peergen.Event{Seq: ev.Seq, Hlc: ev.Hlc, Type: ev.Type, Payload: ev.Payload}
+	out := peergen.Event{Id: ev.Id, Seq: ev.Seq, Hlc: ev.Hlc, Type: ev.Type, Payload: ev.Payload}
 	if ev.Blob != nil {
 		out.Blob = &peergen.BlobReference{Sha256: ev.Blob.Sha256, Size: ev.Blob.Size}
 	}

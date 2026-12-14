@@ -195,14 +195,13 @@ func (s Service) Create(ctx context.Context, name, version, projectKey string, c
 	if err := s.Store.Tx(ctx, func(ctx context.Context) error {
 		if s.Metrics != nil {
 			if err := s.Store.Bundles().LockName(ctx, name); err != nil {
-				return err
-			} //nolint:wrapcheck // a store error
-			_, err := s.Store.Bundles().Latest(ctx, name)
-			first := errors.Is(err, kernel.ErrNotFound)
-			if err != nil && !first {
-				return err
-			} //nolint:wrapcheck // a store error
-			s.Store.AfterCommit(ctx, func() { s.Metrics.Created(ctx, b.Spec, len(artifacts), first) })
+				return err //nolint:wrapcheck // a store error
+			}
+			hasSource, err := s.Store.Bundles().HasSourceVersion(ctx, name)
+			if err != nil {
+				return err //nolint:wrapcheck // a store error
+			}
+			s.Store.AfterCommit(ctx, func() { s.Metrics.Created(ctx, b.Spec, len(artifacts), !hasSource) })
 		}
 		if err := s.Store.Bundles().Create(ctx, b, artifacts); err != nil {
 			return err //nolint:wrapcheck // a store sentinel

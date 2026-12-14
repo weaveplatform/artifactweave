@@ -114,11 +114,22 @@ func (b bundleStore) insertArtifacts(
 // PostgreSQL cannot lock a row for a bundle's first version. SQLite already
 // holds its writer lock for the entire transaction (BEGIN IMMEDIATE).
 func (b bundleStore) LockName(ctx context.Context, name string) error {
+	if !b.s.InTx(ctx) {
+		return fmt.Errorf("lock release bundle name outside transaction: %w", kernel.ErrStore)
+	}
 	if b.s.Dialect().Name != "postgres" {
 		return nil
 	}
 	_, err := b.s.Exec(ctx, "lock release bundle name", "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "releases/bundle/"+name)
 	return err
+}
+
+func (b bundleStore) HasSourceVersion(ctx context.Context, name string) (bool, error) {
+	var exists bool
+	err := b.s.Q(ctx).QueryRowContext(ctx, b.s.Dialect().Rebind(
+		"SELECT EXISTS(SELECT 1 FROM release_bundles WHERE name = ? AND origin = ?)"),
+		name, string(model.BundleSource)).Scan(&exists)
+	return exists, b.s.Wrap("check for a local source release bundle version", err)
 }
 
 func (b bundleStore) Create(

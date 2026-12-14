@@ -100,6 +100,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	releaseshttp "github.com/weaveplatform/artifactweave/internal/releases/adapters/http"
@@ -153,8 +154,9 @@ var _ RouterStore = (*appsql.Store)(nil)
 // Artifactory 7.x's default. The caller owns every store and service here
 // and closes them only after the handler has drained.
 type RouterConfig struct {
-	Metrics *operationshttp.MetricsAPI
-	Meters  metric.MeterProvider
+	Revocation *revocation.Set
+	Metrics    *operationshttp.MetricsAPI
+	Meters     metric.MeterProvider
 	// EdgeRole is distribution.edge_role: the item routes and the registry
 	// refuse a client's write into every local or federated repository but
 	// artifactory-edge-uploads, and the repositories API applies the edge's
@@ -222,6 +224,8 @@ type RouterConfig struct {
 	// /api/system/storage/gc runs the same one. Nil builds one per request,
 	// for tests.
 	GC *gc.Collector
+	// GCOnPass records a manual pass when the adapter builds its collector.
+	GCOnPass func(gc.Report, time.Duration, error)
 	// BlobLocation describes the hot blob store in the storage summary.
 	BlobLocation usage.Location
 	// Auth verifies credentials. Nil serves every route without
@@ -702,6 +706,7 @@ func artifactsDeps(cfg RouterConfig) artifactshttp.Deps {
 		RemoteHTTP:                  cfg.RemoteHTTP,
 		RemoteStatus:                cfg.RemoteStatus,
 		GC:                          cfg.GC,
+		GCOnPass:                    cfg.GCOnPass,
 		Multipart:                   cfg.Multipart,
 		Mirrors:                     cfg.Mirrors,
 		BlobLocation:                cfg.BlobLocation,
@@ -766,7 +771,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	cfg = withConfiguration(withFederation(withAccess(cfg)))
 	if cfg.LDAP == nil && cfg.Store != nil {
-		cfg.LDAP = accessldap.Client{}
+		cfg.LDAP = accessldap.Client{Revocation: cfg.Revocation}
 	}
 	if cfg.Notifications == nil && cfg.Store != nil {
 		// New refuses only a nil store and performs no I/O.
@@ -867,6 +872,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		Logger:        routerLogger(cfg, "artifactweave.configuration"),
 	})
 	accessHTTP := accesshttp.New(accesshttp.Deps{
+		Revocation:    cfg.Revocation,
 		API:           cfg.Access,
 		Store:         cfg.Store,
 		Authenticator: cfg.Auth,

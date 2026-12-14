@@ -15,6 +15,9 @@ type DistributionStreamStore interface {
 	// Get returns the stream's registration; kernel.ErrNotFound when there
 	// is none.
 	Get(ctx context.Context, stream string) (model.DistributionJob, error)
+	// Lock is Get with the registration locked until commit. Delivery
+	// and retirement take this lock before the peer cursor.
+	Lock(ctx context.Context, stream string) (model.DistributionJob, error)
 	// List returns every registration ordered by stream.
 	List(ctx context.Context) ([]model.DistributionJob, error)
 	// Close marks the stream closed; kernel.ErrNotFound when it is not

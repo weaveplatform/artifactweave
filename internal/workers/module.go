@@ -15,6 +15,7 @@ import (
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/events"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	workershttp "github.com/weaveplatform/artifactweave/internal/workers/adapters/http"
@@ -40,6 +41,7 @@ type Store interface {
 // Deps supplies the module's store, compiler, the access module's
 // authorizer and projects, the workers.* limits and a logger.
 type Deps struct {
+	Revocation *revocation.Set
 	// Meters is where the module registers its metrics (decision 0016); nil registers none.
 	Meters metric.MeterProvider
 	Store  Store
@@ -143,7 +145,8 @@ func New(d Deps) (*Module, error) {
 	}
 	defs := definitions.New(definitions.Deps{Store: d.Store, Compiler: d.Compiler, Projects: d.Projects, Reach: reach})
 	contexts, err := runctx.New(runctx.Deps{
-		Tokens: d.Tokens, Identity: d.Identity, Store: d.Store, BaseURL: d.BaseURL,
+		Revocation: d.Revocation,
+		Tokens:     d.Tokens, Identity: d.Identity, Store: d.Store, BaseURL: d.BaseURL,
 		AllowList: d.Limits.HTTPAllowList, Log: d.Log,
 	})
 	if err != nil {

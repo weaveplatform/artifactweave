@@ -124,10 +124,20 @@
 //
 // # Status
 //
+// P18 wires the Distribution scrape to the shared telemetry provider.
+//
+// P18 SEC-07 passes the future event allowance to the federation stream engine.
+//
+// REC-04: Federation wiring supplies the component logger for durable stream divergence.
+//
+// Implemented in P18 (SEC-06). The runtime shares one outbound CRL set across its clients and reloads it every minute.
+//
 // Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
 //
 // P18 wires the telemetry provider into the work queue and modules, serves the authorized
 // Artifactory metrics scrape, and drains the provider before closing the store.
+// OBS-04 starts the storage sampler and supplies database pool, garbage collection,
+// application disk, runtime and process metrics.
 //
 // Implemented P0 to P9c. Moved here in P9d (WEB-18); WEB-19 added the module
 // settings, WEB-20 the module constructors, which took over the remote wiring
@@ -144,6 +154,8 @@
 // ingress refuses peer requests before reading their bodies when all permits are held.
 // RUN-01 (#2362) configures the HTTP server's header deadline, header size and
 // keep-alive idle timeout.
+//
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
 //
 // SEC-14 verifies the creator's execution authority over worker revisions and
 // keyed tests through the public routes on SQLite and PostgreSQL.

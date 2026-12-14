@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 )
 
 const distributionMetricsPath = "/distribution/api/v1/metrics"
+const distributionArtifactHistogram = "jfds_number_of_artifacts_in_release_bundle_version"
 
 func checkDistributionMetricsAnswer(t *testing.T, rec *httptest.ResponseRecorder, status int) {
 	t.Helper()
@@ -97,4 +99,66 @@ func scrapeDistribution(t *testing.T, h http.Handler) observetest.Families {
 		t.Errorf("unbounded labels %v", unknown)
 	}
 	return f
+}
+
+func assertDistributionFamiliesAreListed(t *testing.T) {
+	t.Helper()
+	_, h := testMetricsRouter(t, true, false)
+	signedMetricsBundle(t, h)
+	f := scrapeDistribution(t, h)
+	assertJFrogFamiliesAreListed(t, f, "OBS-07")
+	if got := len(f.Names()); got != 10 {
+		t.Errorf("Distribution exposed %d families, want all ten supported families: %v", got, f.Names())
+	}
+	assertDistributionArtifactBuckets(t, f)
+	assertUnsupportedDistributionFamiliesAbsent(t, f)
+	for _, name := range []string{
+		"jfds_total_number_of_release_bundles_total",
+		"jfds_number_of_signed_release_bundle_versions_total",
+		"jfds_number_of_artifactory_queries_total",
+		"jfds_number_of_artifacts_in_release_bundle_version_max",
+	} {
+		assertDistributionValue(t, f, name, 1)
+	}
+	assertDistributionValue(t, f, "jfds_size_of_release_bundle_versions_in_bytes_total", float64(len("metrics content")))
+	wantStatus(t, do(t, h, http.MethodDelete, bundlesRoute+"/metrics/1", basic("admin", "metrics-fixture-password"), ""), http.StatusNoContent)
+	f = scrapeDistribution(t, h)
+	assertDistributionValue(t, f, "jfds_number_of_deleted_release_bundle_versions_total", 1)
+	assertDistributionValue(t, f, "jfds_total_number_of_release_bundles_total", 1)
+	assertDistributionValue(t, f, "jfds_size_of_release_bundle_versions_in_bytes_total", float64(len("metrics content")))
+	t.Log("one signed version filled all documented histogram buckets; deletion preserved creation and signed-byte totals")
+}
+
+func assertDistributionValue(t *testing.T, f observetest.Families, name string, want float64) {
+	t.Helper()
+	if got, ok := f.Value(name, nil); !ok || got != want {
+		t.Errorf("%s = %v (present=%t), want %v", name, got, ok, want)
+	}
+}
+
+func assertDistributionArtifactBuckets(t *testing.T, f observetest.Families) {
+	t.Helper()
+	if got := f.Type(distributionArtifactHistogram); got != "histogram" {
+		t.Fatalf("artifact family type = %q, want histogram", got)
+	}
+	bounds := []string{"+Inf", "10", "100", "1000", "10000", "50", "500", "5000", "50000"}
+	if labels, values := f.Labels(), f.LabelValues(); !slices.Equal(labels, []string{"le"}) || !slices.Equal(values, bounds) {
+		t.Errorf("Distribution labels = %v, values = %v, want only le with %v", labels, values, bounds)
+	}
+	for _, bound := range bounds {
+		if count, ok := f.Value(distributionArtifactHistogram+"_bucket", map[string]string{"le": bound}); !ok || count != 1 {
+			t.Errorf("artifact bucket le=%q: count=%v, present=%t, want 1", bound, count, ok)
+		}
+	}
+}
+
+func assertUnsupportedDistributionFamiliesAbsent(t *testing.T, f observetest.Families) {
+	t.Helper()
+	for _, name := range f.Names() {
+		if strings.Contains(name, "_v2") || strings.Contains(name, "xray_scan") ||
+			name == "jfds_number_of_created_release_bundle_versions_total" ||
+			name == "jfds_number_of_distributions_per_status_total" {
+			t.Errorf("unsupported Distribution family %s", name)
+		}
+	}
 }

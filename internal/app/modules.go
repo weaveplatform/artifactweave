@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pkgindex"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/search"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	nimmodelhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nimmodel/http"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	"github.com/weaveplatform/artifactweave/internal/federation"
@@ -29,6 +30,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
 	"github.com/weaveplatform/artifactweave/internal/retention"
@@ -112,9 +114,10 @@ type moduleStore interface {
 // moduleDeps is what OpenRuntime opens before the modules and buildModules
 // builds them over.
 type moduleDeps struct {
-	meters    metric.MeterProvider
-	telemetry *observe.Telemetry
-	store     moduleStore
+	revocation *revocation.Set
+	meters     metric.MeterProvider
+	telemetry  *observe.Telemetry
+	store      moduleStore
 	// keys is the master key's keyring, nil without a master key.
 	keys *crypt.Keyring
 	// instanceID is the instance's jfrt@<uuid> identity, which openTokens
@@ -147,6 +150,8 @@ type moduleDeps struct {
 	stuckAfter time.Duration
 	// scheduleClock is RuntimeOptions.ScheduleClock, nil in production.
 	scheduleClock func() time.Time
+
+	usageSampler *usage.Sampler
 }
 
 // buildModules builds the access, federation, artifacts, configuration,
@@ -183,10 +188,12 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		return modules{}, fmt.Errorf("federation: %w", err)
 	}
 	art, err := artifacts.New(artifacts.Deps{
-		Meters: d.meters,
-		Store:  d.store, Blobs: d.blobs, ColdBlobs: d.coldBlobs, Keys: d.keys, Access: accessAPI,
+		Revocation: d.revocation,
+		Meters:     d.meters,
+		Store:      d.store, Blobs: d.blobs, ColdBlobs: d.coldBlobs, Keys: d.keys, Access: accessAPI,
 		RepositoryLifecycle: repositoryLifecycles{fed.RepositoryLifecycle(), configuration.RepositoryLifecycle(d.store)},
 		Work:                d.work, GC: d.gc, Settings: cfg.Artifacts(), Log: d.logging.Logger("artifactweave.artifacts"),
+		UsageSampler: d.usageSampler, DataDir: cfg.DataDir,
 		// The artifacts module root may not import an ecosystem's http
 		// package, where NIM's upload preparation lives; app may.
 		PrepareNIMModelUpload: nimmodelhttp.PrepareUpload,
@@ -261,8 +268,9 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 	// buildModules free of I/O.
 	pool := sandbox.NewPool(poolOptions(limits, workersLog))
 	wrk, err := workers.New(workers.Deps{
-		Meters: d.meters,
-		Store:  d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
+		Revocation: d.revocation,
+		Meters:     d.meters,
+		Store:      d.store, Compiler: sandbox.NewTranspiler(limits.SourceLimit), Authorizer: accessAPI.Authorizer,
 		Projects: accessAPI.Projects, Limits: limits, Sandbox: pool, Log: workersLog,
 		Tokens: accessAPI.Tokens, Identity: accessAPI.Identity, BaseURL: cfg.BaseURL, Now: d.scheduleClock,
 		Work: d.work, Repositories: artifactsAPI.Repositories, Properties: artifactsAPI.PropertyReader,

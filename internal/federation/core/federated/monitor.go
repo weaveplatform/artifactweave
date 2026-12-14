@@ -35,6 +35,7 @@ type MemberStatus struct {
 	Mode             string
 	Supported        bool
 	Disabled         bool
+	Diverged         bool
 	QueuedEvents     int64
 	LagInMS          int64
 	RegisteredAt     int64
@@ -276,6 +277,10 @@ func (m Monitoring) member(ctx context.Context, st monitorStore, self, selfBase 
 	if err != nil {
 		return row, false, fmt.Errorf("federation status: %w", err)
 	}
+	marker, err := m.Membership.Store.Outbox().Applied(ctx, peer.InstanceID, stream)
+	if err != nil {
+		return row, false, fmt.Errorf("federation status applied marker: %w", err)
+	}
 	cursor, gap := backlog.Cursor, backlog.Gap
 	row.QueuedEvents = backlog.Queued()
 	if backlog.Oldest.Seq != 0 {
@@ -308,7 +313,10 @@ func (m Monitoring) member(ctx context.Context, st monitorStore, self, selfBase 
 	if err != nil {
 		return row, false, err
 	}
+	row.Diverged = !cursor.DivergedAt.IsZero() || !marker.DivergedAt.IsZero()
 	switch {
+	case row.Diverged:
+		row.Status = "ERROR"
 	case row.Disabled:
 		row.Status = "DISABLED"
 	case !row.Supported:

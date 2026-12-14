@@ -29,6 +29,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/removal"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/transfer"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/cocoapods"
@@ -40,6 +41,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -73,6 +75,7 @@ type Store interface {
 // Deps is what app passes New: what the module's services and its remote
 // wiring use, all over one metadata store.
 type Deps struct {
+	Revocation *revocation.Set
 	// Meters is where the module registers its metrics (decision 0016); nil registers none.
 	Meters metric.MeterProvider
 	// Store is the metadata store, which the item service, the
@@ -102,6 +105,9 @@ type Deps struct {
 	// gcConfig's schedule. app builds it, because its reapers come from
 	// app's multipart and registry upload services.
 	GC *gc.Collector
+	// UsageSampler and DataDir supply the storage snapshot and disk metrics.
+	UsageSampler *usage.Sampler
+	DataDir      string
 	// Settings are the module's settings, from app/config's Artifacts.
 	Settings Settings
 	// Log receives the logs of the remote runtimes and of the scheduled
@@ -133,6 +139,7 @@ type Deps struct {
 // OpenRemoteSources opens. app calls its methods in OpenRuntime's order
 // from one goroutine; the services they open are safe for concurrent use.
 type Module struct {
+	revocation            *revocation.Set
 	meters                metric.MeterProvider
 	store                 Store
 	blobs                 blob.Store
@@ -204,8 +211,11 @@ func New(d Deps) (*Module, error) {
 		}
 	}
 	formats.TerraformBackend = terraformbackend.Settings{Keys: d.Keys}
+	if d.UsageSampler != nil {
+		registerCapacityMetrics(d.Meters, d.UsageSampler, &usage.Capacity{Root: d.DataDir})
+	}
 	m := &Module{
-		meters:                d.Meters,
+		meters: d.Meters, revocation: d.Revocation,
 		store:                 d.Store,
 		blobs:                 d.Blobs,
 		keys:                  d.Keys,
@@ -585,6 +595,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	}
 	accessAPI := m.access
 	resolver, err := upstream.NewResolver(m.store, m.keys, upstream.ResolverOptions{
+		Revocation:  m.revocation,
 		RevisionKey: key, AllowedPrivateOrigins: m.allowedPrivateOrigins,
 		Certificates: accessAPI.Keys,
 	})

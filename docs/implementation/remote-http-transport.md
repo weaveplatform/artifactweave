@@ -54,6 +54,8 @@ tests, not observed Artifactory responses; the contract's P19 capture cases rema
 
 ## Resolved source security (#618)
 
+Remote repositories (including CocoaPods Git), LDAP, SMTP, federation and pairing, replication push, OIDC and worker HTTP clients can check operator-supplied complete, direct CRLs after normal TLS verification. With no CRL files the check is off. This optional extension goes beyond Artifactory 7.x, which checks no revocation [S]. The registry reads local files at startup and every minute and fetches nothing. An unreadable file, invalid signature, missing issuer or list, missing expiry, issue time over five minutes ahead, delta, partitioned or indirect list, or unsupported critical extension refuses the load. A failed reload retains the previous lists. A changed list retires the old pools. Waiting requests use the new pool with their original context only before sending any bytes. Active exchanges may finish and are never replayed on reload. A stale list permits startup and refuses connections for its issuer. Each verified path checks every certificate below the anchor against its configured issuer by raw name and public key. One clean path suffices. A restart forgets CRL numbers, so an older list can be loaded then. An unconfigured issuer is unchecked, so supplying only a root’s list checks intermediates and leaves their leaf certificates unchecked. A certificate used as a trust anchor is itself unchecked.
+
 `NewResolver(store, keyring, ResolverOptions)` resolves each request's authoritative
 repository configuration, sealed secrets, selected/default proxy and client-certificate
 alias. `Options(ctx, config)` accepts an otherwise current masked configuration; stale

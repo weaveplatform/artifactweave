@@ -62,6 +62,10 @@ func TestAccDistributionMetricsServed(t *testing.T) {
 			if got, ok := f.Value("jfds_total_number_of_distribution_requests_total", nil); !ok || got != test.requests {
 				t.Errorf("%s: requests = %v (present %t), want %v", test.site.Name, got, ok, test.requests)
 			}
+			if f.Has("jfds_number_of_distributions_per_status_total") {
+				t.Errorf("%s exposes the unsupported per-status counter", test.site.Name)
+			}
 		}
+		t.Log("tracker completed, edge content matched, and the source and edge reported 1 and 0 requests")
 	})
 }

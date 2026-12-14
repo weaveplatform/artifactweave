@@ -77,9 +77,13 @@ func testPfedFollowers(t *testing.T, driver peers.Driver) {
 	w.expect(w.a, http.MethodPost, stPfedJPD, add("other", pfToken()), http.StatusConflict,
 		`{"code":"CONFLICT","message":"The instance is already a follower JPD under another id"}`)
 
-	// An unreachable URL is refused and changes nothing.
+	// Scheme validation and the failure to reach an HTTPS peer have distinct
+	// public errors. Neither refusal spends the token used for the valid update.
 	w.expect(w.a, http.MethodPut, stPfedJPD+"/follower-b",
-		`{"url":"http://127.0.0.1:9","pairing_token":"`+pfToken()+`"}`, http.StatusBadRequest,
+		`{"url":"http://127.0.0.1:9/private?token=fixture","pairing_token":"`+unspent+`"}`, http.StatusBadRequest,
+		`{"code":"BAD_REQUEST","message":"pair the instances using a verified HTTPS peer URL"}`)
+	w.expect(w.a, http.MethodPut, stPfedJPD+"/follower-b",
+		`{"url":"https://127.0.0.1:9","pairing_token":"`+unspent+`"}`, http.StatusBadRequest,
 		`{"code":"BAD_REQUEST","message":"Error exchanging token due to network failure"}`)
 	w.expect(w.a, http.MethodPut, stPfedJPD+"/follower-b",
 		`{"url":"`+w.b.URL+`/artifactory/","pairing_token":"`+unspent+`"}`, http.StatusNoContent, "")

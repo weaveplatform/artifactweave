@@ -37,6 +37,10 @@
 //
 //   - Report: what one pass did, or that it was skipped because another
 //     instance held the lease.
+//   - Options.OnPass receives each pass's Report, duration and error.
+//     NewPassRecorder uses these results for the pass outcome counter,
+//     the duration histogram and counters for deleted blobs, freed bytes,
+//     purged trash and reaped uploads.
 //   - DefaultGrace and DefaultUploadExpiry: what a zero Options field means.
 //   - Policies: the effective policy (Current), with Artifactory's defaults
 //     (DefaultCron, every four hours; the trash can on for 14 days); Plan
@@ -101,6 +105,8 @@
 //     (gcConfig.cronExp).
 //
 // # Status
+//
+// P18 OBS-04 adds the pass hook and garbage collection metrics.
 //
 // Implemented P3 to P9c. Moved here in P9d. P12 CFG-05 added Policies and
 // moved scheduled passes from a fixed interval to the shared Quartz

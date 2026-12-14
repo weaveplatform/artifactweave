@@ -81,6 +81,7 @@ artifactweave has three configuration layers (decision
 | `work.lease` | | `ARTIFACTWEAVE_WORK_LEASE` | `2m` | How long a run holds its work item before another node may take it over; a running item's lease is renewed every half lease. At least `1s` |
 | `work.max_attempts` | | `ARTIFACTWEAVE_WORK_MAX_ATTEMPTS` | `10` | How many runs a work item gets before it is parked. Retries wait from one second, doubling, up to ten minutes; a parked item runs again when its work is next asked for |
 | `federation.outbox_retention` | | `ARTIFACTWEAVE_FEDERATION_OUTBOX_RETENTION` | `168h` | How long this instance keeps an outbox entry for a paired peer that has not acknowledged it (decision [0021](../research/decisions/0021-peer-trust-and-sync-protocol.md#decision)). Entries every peer has acknowledged go sooner; a peer whose position the window passes is flagged for a full sync, and its next pull answers 410. At least `1m` ([#1928](https://github.com/weaveplatform/artifactweave/issues/1928)) |
+| `federation.future_event_allowance` | | `ARTIFACTWEAVE_FEDERATION_FUTURE_EVENT_ALLOWANCE` | `5m` | Maximum time a remote event or snapshot stamp may lead this receiver's wall clock. Use a Go duration such as `30s`, from `1ms` through `2562047h47m16.854775807s` inclusive. The signature freshness window stays fixed. See [Recovering from a future event](#recovering-from-a-future-event). |
 | `distribution.edge_role` | | `ARTIFACTWEAVE_DISTRIBUTION_EDGE_ROLE` | `false` | Whether this instance is an edge for release bundle distribution. This setting is the authority: the instance reports it, with the three keys below, to every instance it is paired with for `distribution` (peer protocol 1.2), at pairing and in each signed status read, and the source records the report; no operation on a source sets a peer's role or location ([decision 0023](../research/decisions/0023-release-bundles-and-distribution.md#decision), [#2084](https://github.com/weaveplatform/artifactweave/issues/2084)). A source lists as edges only the peers paired for `distribution` whose last report has it on. On, the instance follows JFrog Edge's restrictions ([#2094](https://github.com/weaveplatform/artifactweave/issues/2094)): it creates `artifactory-edge-uploads` at start and with each configuration patch that saves repositories, and refuses its delete with 403; a client's write into any other local or federated repository answers 403, while a release bundle's content is placed in any repository; creating a remote that is not a Smart Remote (`contentSynchronisation.enabled`), or updating one, answers 400, and so do creating a federated repository, converting one, and creating or updating a replication. Turning the role on never stops the instance from starting: a remote that is not smart, a replication and a federated repository it already holds stay stored, are logged at start and are blocked at use (a request through the remote answers 403, the replication does not run, the federated repository neither sends nor applies changes) |
 | `distribution.site_name` | | `ARTIFACTWEAVE_DISTRIBUTION_SITE_NAME` | the instance id | The site name this instance reports at `distribution` pairing and in its status reads; distribution rules match it with `site_name`. The Grid JPD and topology views name the instance by it, its own views as well as its peers' ([#2111](https://github.com/weaveplatform/artifactweave/issues/2111)). At most 255 bytes (decision 0023) |
 | `distribution.city_name` | | `ARTIFACTWEAVE_DISTRIBUTION_CITY_NAME` | unset | The city this instance reports alongside `distribution.site_name`; distribution rules match it with `city_name`, and the Grid views show it as the instance's `location.city_name`. At most 255 bytes (decision 0023) |
@@ -92,7 +93,9 @@ artifactweave has three configuration layers (decision
 | `virtual.metadata_cache.max_entries` | | `ARTIFACTWEAVE_VIRTUAL_METADATA_CACHE_MAX_ENTRIES` | `10000` | Most merged virtual repository metadata documents this node keeps in memory, each for its virtual repository's `virtualRetrievalCachePeriodSecs` (decision [0008](../research/decisions/0008-virtual-repositories.md), R8). When the cache is full the least recently used document is dropped and is merged again on its next request. Artifactory keeps this metadata in each virtual repository's storage with no such bound. At least `1` ([#1543](https://github.com/weaveplatform/artifactweave/issues/1543)) |
 | `virtual.metadata_cache.max_size` | | `ARTIFACTWEAVE_VIRTUAL_METADATA_CACHE_MAX_SIZE` | `256MiB` | Most bytes those documents hold, headers included. A document larger than this is merged on every request rather than kept. More than zero |
 | `metrics.enabled` | | `ARTIFACTWEAVE_METRICS_ENABLED` | `true` | Enable metric collection. With collection disabled, the OBS-03 `GET /artifactory/api/v1/metrics` endpoint returns HTTP 200 with an empty body to an authorized caller. |
-| `metrics.collect_interval` | | `ARTIFACTWEAVE_METRICS_COLLECT_INTERVAL` | `60s` | Refresh interval for background metric samplers. Minimum `1s`. |
+| `metrics.collect_interval` | | `ARTIFACTWEAVE_METRICS_COLLECT_INTERVAL` | `60s` | Refresh interval for background metric samplers. The storage figures are sampled this often. On failure, the endpoint serves the last successful sample and its current age. Minimum `1s`. |
+| `outbound_tls.crl_files` | `--outbound_tls.crl_files` | `ARTIFACTWEAVE_OUTBOUND_TLS_CRL_FILES` | empty | Local PEM or DER files containing complete, direct CRLs. Empty disables revocation checking. Environment and flag values are comma-separated paths. |
+| `outbound_tls.crl_issuer_files` | `--outbound_tls.crl_issuer_files` | `ARTIFACTWEAVE_OUTBOUND_TLS_CRL_ISSUER_FILES` | empty | Local PEM or DER CA certificates that sign the configured lists. Each issuer must have a list. Environment and flag values are comma-separated paths. |
 | `workers.timeout` | | `ARTIFACTWEAVE_WORKERS_TIMEOUT` | `20s` | Wall-clock limit of one worker execution, the calls it awaits included, counted from its start on a helper: time queued for one is not counted **[I]** ([decision 0026](../research/decisions/0026-workers-runtime.md#decision), Limits and defaults). More than zero |
 | `workers.call_timeout` | | `ARTIFACTWEAVE_WORKERS_CALL_TIMEOUT` | `5s` | Wall-clock limit of one call a worker makes (7.x `callTimeMillis`). More than zero |
 | `workers.memory_limit` | | `ARTIFACTWEAVE_WORKERS_MEMORY_LIMIT` | `64MiB` | Heap one execution may grow by; the helper is interrupted above it and killed at twice it (7.x `memoryMB`). At least `8MiB` |
@@ -239,6 +242,48 @@ request that finds the pool busy waits for a connection rather than failing. Kee
 defaults to the same 25, so a steady load reuses its connections instead of
 reconnecting for every burst, and `conn_max_idle_time` returns a quiet replica's
 connections to the server after five minutes ([#2061](https://github.com/weaveplatform/artifactweave/issues/2061)).
+
+### Recovering from a future event
+
+The receiver logs `peer event time exceeds the future allowance` at WARN under
+`artifactweave.federation` with the peer, stream and recovery action. On a refused
+repository push, the sender reports `OUT_OF_SYNC` at
+`GET /artifactory/api/federation/status/repo/{repoKey}` and `ERROR_GENERIC` at
+`GET /artifactory/api/v2/federation/status/repo/{repoKey}`. A full sync records
+the reason on its run. The receiver retains its last accepted position.
+
+1. Pause source writes, verify both clocks and correct the source clock. Preserve
+   a consistent backup and the intended changes, including files, properties and
+   deletes. A restart clears the in-memory logical clock. Queued events and item
+   stamps keep their saved times, which a later write to the same item can inherit.
+   Once those times are within the allowance, let delivery retry or request
+   `POST /artifactory/api/federation/recovery?repoKey={repoKey}` on the sender
+   to retry a failed repository push from the existing position.
+2. If a saved time is still too far ahead, stop the source and restore a known-good
+   backup from before the clock error, including its matching metadata, content,
+   identity and trust. Keep the receiver intact. Never edit timestamps, receipts
+   or cursors. Without a clean checkpoint, keep the saved state until its times
+   are admissible.
+3. For two full repository members, first run
+   `POST /artifactory/api/federation/fullSync/{repoKey}?mirror={restoredMemberURL}`
+   as an administrator on the healthy member. Wait for the restored member to
+   regain all accepted changes since the backup. Then run the same operation on
+   the restored source targeting the receiver. A foreign checkpoint requires
+   this fresh authorization to adopt the renewed stream. A matching checkpoint
+   uses ordinary full sync. Repeat for each affected member. Avoid `forceFullSync`,
+   which can discard receiver-only items.
+4. Verify the run completed and both full members report `SYNCED` in v1 and
+   `HEALTHY` in v2. Redeploy any missing legitimate changes in their original
+   order from the preserved data. Verify each checksum and subsequent update on
+   both members before resuming normal writes.
+
+A receiver-mode member cannot initiate sync. Save its later files and reinstate
+them on the clean source before the source requests its authoritative snapshot.
+For Access Federation, restore valid entities first and request `full_broadcast`
+on the source for each target. Distribution has no snapshot reset. Wait for the
+saved timestamp to enter the allowance before retrying that delivery. See
+[decision 0021](../research/decisions/0021-peer-trust-and-sync-protocol.md#decision)
+for reset authority and data-loss limits.
 
 ## Request cancellation diagnostics
 
