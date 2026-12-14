@@ -63,7 +63,15 @@ func TestAccCleanupSignedTransport(t *testing.T) {
 	factory := storekit.Get[*peeradapter.Factory](
 		t,
 	)(
-		peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), Signer: a.signer, AllowedPrivateOrigins: []string{b.srv.URL}, Attempts: 3}),
+		peeradapter.NewFactory(
+			peeradapter.ClientOptions{
+				Revocation:            revocation.Off(),
+				RootCAs:               b.srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
+				Signer:                a.signer,
+				AllowedPrivateOrigins: []string{b.srv.URL},
+				Attempts:              3,
+			},
+		),
 	)
 	remote := peeradapter.CleanupRemote{Factory: factory}
 	peer := storekit.Get[model.Peer](t)(a.store.Peers().Get(t.Context(), remoteID))

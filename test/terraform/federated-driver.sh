@@ -4,9 +4,11 @@ peer_servers=()
 peer_forwarders=()
 peer_dirs=()
 peer_coverage=()
+peer_https_dirs=()
 
 # exec preserves the background PID which cleanup signals and waits on.
 launch_fixture() {
+	if [ -n "${TERRAFORM_PEER_CERT:-}" ]; then export SSL_CERT_FILE="$TERRAFORM_PEER_CERT"; fi
 	if [ -n "${TERRAFORM_IMAGE:-}" ]; then
 		exec "$work/imagefixture" launch "$1" "$2"
 	fi
@@ -31,10 +33,21 @@ remove_fixture_container() {
 }
 
 federated_prepare() {
+	unset TERRAFORM_PEER_CERT
 	if printf '%s\n' "${scenarios[@]}" | grep -qx deploy/artifactweave/terraform/federated-repositories; then
 		read -r peer_port_one peer_port_two < <(python3 -I "$here/check-p13.py" --ports "$port")
-		export TERRAFORM_FIXTURE_ORIGINS
-		TERRAFORM_FIXTURE_ORIGINS=$(python3 -I "$here/check-p13.py" --origins "$port" "$peer_port_one" "$peer_port_two")
+		if [ ! -x "$work/imagefixture" ]; then
+			if [ -n "${GOCOVERDIR:-}" ]; then
+				mkdir -p "$GOCOVERDIR"
+				(cd "$root" && go build -cover -covermode=atomic -o "$work/imagefixture" ./test/terraform/imagefixture)
+			else
+				(cd "$root" && go build -o "$work/imagefixture" ./test/terraform/imagefixture)
+			fi
+		fi
+		"$work/imagefixture" certificate "$work"
+		read -r tls_port_primary tls_port_one tls_port_two < <("$work/imagefixture" ports "$port" "$peer_port_one" "$peer_port_two")
+		TERRAFORM_FIXTURE_ORIGINS=$("$work/imagefixture" origins "$tls_port_primary" "$tls_port_one" "$tls_port_two")
+		export TERRAFORM_FIXTURE_ORIGINS TERRAFORM_PEER_CERT="$work/peer.pem"
 	fi
 }
 
@@ -43,6 +56,9 @@ require_federated_servers() {
 	local pid path
 	for pid in "${peer_servers[@]}" ${peer_forwarders[@]+"${peer_forwarders[@]}"}; do
 		kill -0 "$pid" 2>/dev/null || { echo "Federated fixture child exited" >&2; exit 1; }
+	done
+	for path in ${peer_https_dirs[@]+"${peer_https_dirs[@]}"}; do
+		[ ! -f "$path/https.ready.failed" ] || { echo "Federated HTTPS frontend quarantined" >&2; exit 1; }
 	done
 	for path in ${peer_dirs[@]+"${peer_dirs[@]}"}; do
 		[ ! -f "$path/forwarder.failed" ] || { echo "Federated fixture frontend quarantined" >&2; exit 1; }
@@ -97,12 +113,33 @@ federated_cleanup() {
 	return "$result"
 }
 
+start_federated_https() {
+	local fixture=$1 port=$2 pid=$3 backend owner deadline
+	backend=$(python3 -I "$here/fixture-server.py" address "$fixture/server.log") || return 1
+	owner=$(fixture_owner "$fixture" "$pid") || return 1
+	"$work/imagefixture" https-forward "$work" "$owner" "$backend" "$port" "$fixture/https.ready" >"$fixture/https.log" 2>&1 &
+	peer_forwarders+=("$!")
+	peer_https_dirs+=("$fixture")
+	deadline=$((SECONDS + 10))
+	while [ "$SECONDS" -lt "$deadline" ]; do
+		require_server
+		if [ -f "$fixture/https.ready" ] && command curl --noproxy '*' --cacert "$TERRAFORM_PEER_CERT" --max-time 2 -fs "https://127.0.0.1:$port/artifactory/api/v1/system/readiness" >/dev/null; then return 0; fi
+		sleep .1
+	done
+	echo "Federated HTTPS frontend did not prove readiness" >&2
+	return 1
+}
+
 apply_federated_repositories() {
 	start_federated_fixture 1 "$peer_port_one"
 	start_federated_fixture 2 "$peer_port_two"
+	start_federated_https "$work" "$tls_port_primary" "$server"
+	start_federated_https "${peer_dirs[0]}" "$tls_port_one" "${peer_servers[0]}"
+	start_federated_https "${peer_dirs[1]}" "$tls_port_two" "${peer_servers[1]}"
+	export TF_VAR_url="https://127.0.0.1:$tls_port_primary"
 	export P13_MEMBERS_FILE="$work/federation-members.json" P13_LEDGER="$work/p13-steps.jsonl" \
 		P13_SERVER_LOG="$work/server.log" P13_UNPAIRED_RESULT="$work/p13-unpaired.json" TF_VAR_name_prefix=tf-fed
-	python3 -I "$here/check-p13.py" --setup "$dir"
+	"$work/imagefixture" federation setup "$dir"
 	for revision in 1 2; do
 		export TF_VAR_description="Three-member federation revision $revision"
 		tf apply -auto-approve
@@ -110,7 +147,7 @@ apply_federated_repositories() {
 		tf apply -refresh-only -auto-approve
 		tf plan -detailed-exitcode
 		python3 -I "$here/check-p13.py" --step "plan-$revision"
-		python3 -I "$here/check-p13.py" --check "$revision"
+		"$work/imagefixture" federation check "$revision"
 		require_server
 	done
 	cp "$here/federated-unpaired.tf.in" "$dir/unpaired.tf"
@@ -119,6 +156,6 @@ apply_federated_repositories() {
 		echo "Unpaired member create unexpectedly succeeded" >&2; exit 1
 	fi
 	tf state list >"$work/unpaired-state.txt"
-	python3 -I "$here/check-p13.py" --unpaired "$work/unpaired-apply.log" "$work/unpaired-state.txt"
+	"$work/imagefixture" federation unpaired "$work/unpaired-apply.log" "$work/unpaired-state.txt"
 	rm "$dir/unpaired.tf"
 }

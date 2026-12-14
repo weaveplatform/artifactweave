@@ -622,10 +622,8 @@ func (s SecurityAPI) DeletePermissionTargetV2(
 
 // --- Access v2 permissions ------------------------------------------------
 
-// accessJSON writes a permission document as stored. The generated Access
-// types only carry the artifact, build and release_bundle sections; the
-// platform provider also sends destination and pipeline_source, which must
-// read back as written.
+// accessJSON writes the converter's permission document directly, so the
+// same projection controls the fields in both details and expanded lists.
 type accessJSON struct {
 	status int
 	body   any
@@ -752,9 +750,8 @@ type accessPage struct {
 	Cursor      string `json:"cursor,omitempty"`
 }
 
-// readAccess decodes an Access permission document. The create body is read
-// raw, because the generated type drops the destination and
-// pipeline_source sections.
+// readAccess decodes the raw create body so destination and pipeline_source
+// are validated here, after the caller is authorized.
 func readAccess(ctx context.Context, body any) (wire.AccessPermission, error) {
 	var w wire.AccessPermission
 	if raw := httpkit.RawBody(ctx); raw != nil {

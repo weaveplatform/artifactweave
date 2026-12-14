@@ -30,7 +30,7 @@ func (in *streamInstance) call(method, path, body string, want int) string {
 	if strings.HasPrefix(path, "/artifactory/api/") {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := in.client.Do(req)
 	if err != nil {
 		in.t.Fatal(err)
 	}

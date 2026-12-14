@@ -117,7 +117,9 @@
 //
 // # Status
 //
-// P18 exports the existing work meters through the runtime telemetry provider.
+// P18 exports the work meters through the runtime telemetry provider. Their kind
+// labels encode "%" as "%25" and "/" as "%2F". The queue persists and dispatches
+// each item with its original kind.
 //
 // Implemented P2: LeaseStore and Lease, the named leases on background work
 // (pull request 3). P7: the persistent work queue with its port and rows,

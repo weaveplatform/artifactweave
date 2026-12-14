@@ -1,6 +1,8 @@
 # 0017: Sealed columns and master key
 
-Status: Proposed
+Status: Accepted (2026-12-10)
+
+Implementation status (2026-12-10): **implemented in P2 (Done 2026-10-13) and P8 (Done 2026-10-21)** ([Build status](../../implementation/plan.md#build-status)). The keyring and rotation cover sealed columns and encrypted Terraform backend state. The same sealing boundary covers [bundle signing keys](../../implementation/plan.md#p15-qualification-record) and [worker secrets](../../implementation/p17-qualification.md). P23 owns additional signing and key controls, P36 owns key-aware migration and recovery, and P38 owns external master-key sources and key integrations.
 
 Checked against: Artifactory 7.161.32
 
@@ -58,9 +60,9 @@ revision, together with the domain and workstation, and adds no stored material.
 ## Sensitive repository header checkpoint (#652)
 
 [Sensitive header storage](../../implementation/repository-header-sealing.md) now keeps
-values outside repository JSON, sealed against the repository/header identity. SQL
-migration 0016 and startup backfill convert existing documents atomically per repository;
-get/list joins reconstruct one consistent configuration snapshot. Rename/reorder,
+values outside repository JSON, sealed against the repository/header identity. The artifacts
+SQL baseline defines the secret table. Startup backfill converts unmarked documents atomically
+per repository, and get/list joins reconstruct one consistent configuration snapshot. Rename/reorder,
 masked update, removal, key rotation and source revision behavior are covered on both
 SQL stores. The upgrade cleans live documents; it does not erase historical database
 pages, WAL or backups. This checkpoint does not change the decision status.
@@ -84,9 +86,17 @@ keeps one audited implementation across the platform.
 
 ## Verification
 
-- Seal and unseal round trips, wrong-key and tampered-AAD failures.
-- Rotation test over a populated store.
-- Masking tests per endpoint against the research table.
+- `TestUnitSealOpenRoundTrip` covers seal and unseal round trips. `TestUnitOpenRejects`
+  and `TestUnitPurposeAndRowCannotBeShifted` cover wrong-key and tampered-AAD failures.
+- `TestAccRotateKeys` and the SQLite and PostgreSQL `TestAccKeyRotation` tests cover
+  rotation over populated stores. `TestAccSealedColumnsComplete` checks the sealed-column
+  inventory.
+- Masking tests per endpoint against the research table include `TestAccGetRepository`,
+  `TestAccProxyPasswordDescriptorSQL`, `TestAccMailConfigurationSealedSQLAndCoherentReplacement`,
+  `TestAccLDAPSettingsProviderShape`, `TestAccLDAPDescriptorSharesAccessConnections`,
+  `TestUnitWebhookHandlerReadBytesNeverContainSecretValues`, `TestAccKeypairReadByNonAdmin`
+  and `TestUnitBundleSigningRoundTrip`. `workers.feature` checks that worker secret listings
+  retain names and omit values.
 
 ## References
 

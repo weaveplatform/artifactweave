@@ -43,7 +43,8 @@ and runs the reviewed `Fuzz` seed corpora separately. The Linux package acceptan
 lane executes `^TestAcc`; native feature partitions execute the exact
 `TestAccFeatures` entry point and use godog tags to select format scenarios.
 The full core native job runs the other acceptance-harness `TestAcc` entry
-points once. The package selector uses reviewed ownership and the reverse
+points once. Two Terraform controls run in a second Go process with its own
+deadline. The package selector uses reviewed ownership and the reverse
 import graph. In a shared directory of the [ownership inventory](server-test-ownership.md),
 one that is a `shared_files` key, a narrow PR selects only the entry points in
 the files that `format_dependencies` lists for the changed format. Today those
@@ -156,10 +157,9 @@ no selected `TestUnit` entry point or fuzz seed skips the three unit jobs.
 A format PR with no selected package `TestAcc` entry point skips the package
 acceptance job while still running its native feature partition. A deployment
 PR runs the three unit jobs for the Terraform harness guard tests and the lint
-job, and skips package acceptance. Narrow native
-partitions run only `TestAccFeatures`, so unrelated tests in the shared
-acceptance harness do not join a format PR. Each selected Go
-job verifies that its anchored prefix finds runnable tests on that runner.
+job, and skips package acceptance. Narrow native feature partitions run only
+`TestAccFeatures`. Formats that select the Terraform clients also run the
+snapshot and clone controls in their dedicated step. Each selected Go job verifies that its anchored prefix finds runnable tests on that runner.
 The provider and deployment checks are selected by owning paths rather than
 Go test prefixes. The release-please candidate and manual dispatch run all
 four lanes and all required native, OCI, security and generation checks.
@@ -579,7 +579,7 @@ until a later explicit run; it is never converted into a pass by an assertion re
 | Classic Helm | podinfo 6.7.1 index/chart, pinned SHA-256 | Pinned Helm `pull`; public fixture has no provenance, signed pull remains controlled acceptance |
 | Docker, OCI (two cases) | busybox 1.37.0 linux/amd64 immutable manifest, config and one layer | Pinned crane `pull` through each repository type |
 | Helm OCI | podinfo 6.7.1 immutable manifest/config/chart digests | Pinned Helm OCI `pull`; tag resolution must still produce the pinned chart hash |
-| Terraform module | cloudposse/label/null 0.25.0, immutable Git commit and archive SHA-256 | Pinned Terraform `init`, no apply/cloud resources |
+| Terraform module | cloudposse/label/null 0.25.0, immutable upstream archive SHA-256 and complete signed archive comparison | Pinned Terraform `init`, no apply/cloud resources |
 | Terraform provider | hashicorp/null 3.3.2 linux/amd64 original ZIP/SHA256SUMS/signature and signer | Pinned Terraform `init`, original GPG verification and lockfile hash |
 
 All cases run **cold** and **warm**. Native commands run before HTTP probes in
@@ -587,13 +587,23 @@ each phase, with a fresh client home/cache; warm native success cannot come from
 the previous client's installation. Public cache directives are honored: `no-store`
 or an unmodelled `Vary` can require a warmed read to refetch, so these phases do
 not claim every source is durably cacheable. Offline reuse remains proven by the
-controlled fixtures; the public suite does not override cache policy to require it. HTTP checks compare original artifact bytes to
+controlled fixtures; the public suite does not override cache policy to require it. HTTP checks verify original artifact bytes against
 [`pins.json`](../../test/acceptance/testdata/upstreams/pins.json). Mutable discovery
 metadata is checked for the pinned identity; its actual representation hash is
 recorded, not confused with an immutable metadata pin. Native binary installs reuse
 [the existing digest-pinned client action](../../.github/actions/registry-clients/action.yml)
 and record executed client versions. HTTP-only cases explicitly emit
 `protocol_only`; an absent required native binary fails instead of skipping.
+
+The Terraform module case fetches the pinned Git commit archive directly once,
+with a 30-second deadline inside the family budget, and verifies its original
+SHA-256. Alongside native `init`, each phase checks version discovery and the
+signed download, then compares every TAR entry's path, type, mode and contents
+with the verified original. The only allowed file edits route eight sources in
+`examples/complete/compatibility.tf` and one in `exports/context.tf` through the
+local gateway and repository namespace. The report records the original digest,
+both signed download digests, and the archive comparison in each phase.
+The offline controls run with `go test ./test/acceptance -run '^TestAccUpstreamConformanceTerraformArchive'`.
 
 The suite permits at most **160 local gateway requests per family**, including
 native requests and rewritten links, **16 MiB per HTTP response**, **two minutes
@@ -642,13 +652,17 @@ parts into `cover/unit`, the flat directory that each `Go unit tests` job upload
 `cover-unit-linux`, `cover-unit-macos` or `cover-unit-windows` and that `make cover` reads.
 
 `make accept-go` runs selected package `TestAcc` entry points on Linux with
-the same coverage mechanism and writes `cover/accept-go`. Native `make accept`
-continues to run the pinned clients and writes `cover/accept`; the separate
-NuGet partition writes `cover/accept-nuget`, and the full-run JVM recipe partition
+the same coverage mechanism and writes `cover/accept-go`. The native feature
+binary writes `cover/accept`. The full gate requires its metadata and counters
+before any other step adds coverage. The native Terraform step writes atomic
+coverage from the in-process registry and both database fixtures to
+`cover/native-terraform`. The merge requires both `cover-accept` and
+`cover-native-terraform` from the current run. The separate NuGet partition writes `cover/accept-nuget`, and the full-run JVM recipe partition
 writes `cover/accept-jvm`. Full coverage merges all of
 these same-run artifacts with the three OS unit, Terraform provider and OCI
 coverage. A narrowed format run merges its native acceptance artifact, three
-unit artifacts when selected, and the package acceptance artifact when selected.
+unit artifacts when selected, the package acceptance artifact when selected, and
+the native Terraform artifact when its clients are selected.
 
 Each unit-test binary has an explicit 15-minute timeout. The growing server route
 and permission matrices exhausted Go's default 10-minute package deadline on
@@ -684,8 +698,19 @@ former 30-minute watchdog while still progressing through late scenarios. The
 P13 merged-main run [46344224411](https://github.com/weaveplatform/artifactweave/actions/runs/46344224411)
 passed all 611 scenarios in 32m21s, then reached the former 35-minute timeout in
 a later test. Recent green runs had already used 1764–2034s of its 2100s, so the
-budget rose by ten minutes ([#1995](https://github.com/weaveplatform/artifactweave/issues/1995)). All scenarios and failure checks
-remain required. Selected format runs use the default 15-minute Go watchdog. The separate required NuGet job has a 15-minute job
+budget rose by ten minutes. PR #2431 then passed 676 scenarios and 16,650 steps
+in 43m34s before the shared timer expired two seconds into a PostgreSQL snapshot
+subtest. [#1995](https://github.com/weaveplatform/artifactweave/issues/1995) · [#2431 native job](https://github.com/weaveplatform/artifactweave/actions/runs/48645612860/job/149508258455)
+
+The full feature command runs `^TestAcc` and skips exactly
+`TestAccTerraformGitHubSnapshots` and `TestAccTerraformGitCloneDepthControl`.
+The same job runs both once under the existing **10-minute** Go timeout. The
+snapshot step requires a pass from each pinned Terraform and OpenTofu client
+on SQLite and PostgreSQL through both remote and virtual repositories, and a
+pass from each client's clone control. The full feature step records the godog
+scenario and step counts and requires `TestAccFeatures` to pass. Selected format
+runs keep their tagged `TestAccFeatures` selection and default 15-minute timeout.
+The separate required NuGet job has a 15-minute job
 deadline. The full-run core filter is
 `~@nuget&&~@gradle&&~@bowerlive&&~@jvmrecipes`; NuGet uses
 `@nuget&&~@gradle`, and the required JVM recipe partition uses `@jvmrecipes`.

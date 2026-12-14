@@ -62,6 +62,22 @@ func Parse(tb testing.TB, text string) Families {
 	return f
 }
 
+// Names returns all family names in the scrape.
+func (f Families) Names() []string { return slices.Sorted(maps.Keys(f.types)) }
+
+// LabelValues returns every distinct sample label value, including histogram boundaries.
+func (f Families) LabelValues() []string {
+	values := map[string]bool{}
+	for _, samples := range f.points {
+		for _, sample := range samples {
+			for _, value := range sample.labels {
+				values[value] = true
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(values))
+}
+
 // Has reports whether the scrape contains the named family.
 func (f Families) Has(name string) bool { _, ok := f.types[name]; return ok }
 

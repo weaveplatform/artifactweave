@@ -438,3 +438,36 @@ func TestUnitCorruptDocuments(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+func TestUnitReorderConnectionLifecycle(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := t.Context()
+	if err := svc.Reorder(ctx, []string{}); err != nil {
+		t.Fatalf("empty order with no connections: %v", err)
+	}
+	for _, key := range []string{"west", "east"} {
+		must[accessapi.LDAPConnection](t)(svc.Create(ctx, searchChange(key)))
+	}
+	if err := svc.Reorder(ctx, []string{"west", "east"}); err != nil {
+		t.Fatal(err)
+	}
+	must[accessapi.LDAPConnection](t)(svc.Create(ctx, searchChange("central")))
+	must[accessapi.LDAPConnection](t)(svc.Replace(ctx, searchChange("east")))
+	check := func(want string) {
+		t.Helper()
+		snap := must[Snapshot](t)(svc.Snapshot(ctx))
+		var keys []string
+		for _, c := range snap.Connections {
+			keys = append(keys, c.Key)
+		}
+		if got := strings.Join(keys, ","); got != want {
+			t.Fatalf("order %s, want %s", got, want)
+		}
+	}
+	check("west,east,central")
+	if err := svc.Delete(ctx, "west"); err != nil {
+		t.Fatal(err)
+	}
+	must[accessapi.LDAPConnection](t)(svc.Create(ctx, searchChange("west")))
+	check("east,central,west")
+}

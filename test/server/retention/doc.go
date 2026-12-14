@@ -25,6 +25,8 @@
 //
 // Implemented in P18 (SEC-06). The signed execution fixture explicitly selects its outbound CRL policy.
 //
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+//
 // Implemented P11 CLN-02 acceptance. Candidate execution/report tests retain
 // their CLN-03/04 owners.
 package retention

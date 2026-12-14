@@ -125,6 +125,7 @@ type Config struct {
 	Metrics           Metrics          `yaml:"metrics"`
 	OutboundTLS       OutboundTLS      `yaml:"outbound_tls"`
 	Workers           Workers          `yaml:"workers"`
+	Server            Server           `yaml:"server"`
 }
 
 // Federation sizes stream delivery between peers (decision 0021).
@@ -423,6 +424,10 @@ func Default() Config {
 		Debian:  Debian{MetadataValidation: true},
 		Metrics: defaultMetrics(),
 		Workers: defaultWorkers(),
+		Server: Server{
+			ReadHeaderTimeout: DefaultServerReadHeaderTimeout,
+			MaxHeaderBytes:    DefaultServerMaxHeaderBytes,
+		},
 	}
 }
 
@@ -479,7 +484,7 @@ func loadFile(cfg *Config, path string) error {
 }
 
 // keys lists every settable dotted key. Order matters only for determinism.
-var keys = append(append(append([]string{
+var keys = append(append(append(append([]string{
 	"native_login.enabled",
 	"native_login.origin",
 	"listen",
@@ -562,7 +567,7 @@ var keys = append(append(append([]string{
 	"metrics.enabled",
 	"metrics.collect_interval",
 	"outbound_tls.crl_files", "outbound_tls.crl_issuer_files",
-}, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...)
+}, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...), serverKeys...)
 
 func envName(key string) string {
 	return EnvPrefix + strings.ToUpper(strings.ReplaceAll(key, ".", "_"))
@@ -682,6 +687,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"distribution.": func(sub, key, value string) error { return setDistribution(&cfg.Distribution, sub, key, value) },
 		"outbound_tls.": cfg.OutboundTLS.set,
 		"workers.":      func(sub, key, value string) error { return setWorkers(&cfg.Workers, sub, key, value) },
+		"server.":       func(sub, key, value string) error { return setServer(&cfg.Server, sub, key, value) },
 		"virtual.": func(sub, key, value string) error {
 			return setVirtual(&cfg.Virtual, sub, key, value)
 		},
@@ -812,6 +818,7 @@ func (c Config) Validate() error {
 		errs = append(errs, fmt.Errorf("%w: outbound_tls.crl_issuer_files requires outbound_tls.crl_files", ErrInvalidValue))
 	}
 	errs = append(errs, c.Workers.validate()...)
+	errs = append(errs, c.Server.validate()...)
 
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":

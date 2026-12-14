@@ -30,6 +30,7 @@ var implemented = routeUnion(append(
 // generatedRoutes are the generated operations with real handlers outside
 // the formats' parts.
 var generatedRoutes = map[string]bool{
+	"GET /artifactory/api/v1/metrics":                                                                                            true,
 	"POST /artifactory/api/retention/restore":                                                                                    true,
 	"GET /artifactory/api/retention/restore/executions":                                                                          true,
 	"GET /artifactory/api/federation/status":                                                                                     true,
@@ -508,6 +509,7 @@ var generatedRoutes = map[string]bool{
 	"PUT /access/api/v1/ldap/settings":          true,
 	"GET /access/api/v1/ldap/settings/{key}":    true,
 	"DELETE /access/api/v1/ldap/settings/{key}": true,
+	"POST /access/api/v1/ldap/settings/reorder": true,
 	"POST /access/api/v1/ldap/settings/test":    true,
 
 	// The LDAP group settings and their sync (#1834); test/server/access

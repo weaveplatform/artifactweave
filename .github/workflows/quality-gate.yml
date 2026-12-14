@@ -593,6 +593,7 @@ jobs:
       # Image extraction can exhaust the runner disk. Keep the build result
       # on tmpfs so the acceptance monitor can still report that failure.
       CLIENT_IMAGES_STATUS: /dev/shm/artifactweave-client-images.status
+      NATIVE_TERRAFORM_TESTS: '^TestAccTerraformGit(HubSnapshots|CloneDepthControl)$'
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -878,14 +879,21 @@ jobs:
               fi
               deadline=$((SECONDS + 3300))
               if [ "$PROFILE" = full ]; then
-                setsid make accept ACCEPT_TIMEOUT=45m &
+                # Keep every other harness TestAcc, including future additions.
+                mkdir -p cover/accept
+                ARTIFACTWEAVE_GOCOVERDIR="$PWD/cover/accept" setsid go test -json -count=1 -timeout=45m \
+                  -run '^TestAcc' -skip "$NATIVE_TERRAFORM_TESTS" ./test/acceptance/... > "$RUNNER_TEMP/native-features.jsonl" &
               else
                 setsid make accept ACCEPT_RUN='^TestAccFeatures\z' &
               fi
               accept_pid=$!
             fi
             if [[ -n "$accept_pid" ]] && (( ! accept_done )) && ! jobs -pr | grep -Fxq "$accept_pid"; then
-              wait "$accept_pid"
+              wait "$accept_pid" || {
+                status=$?
+                if [ "$PROFILE" = full ]; then cat "$RUNNER_TEMP/native-features.jsonl"; fi
+                exit "$status"
+              }
               accept_done=1
             fi
             if (( accept_done && images_done )); then
@@ -898,6 +906,17 @@ jobs:
             fi
             sleep 2
           done
+
+      # Later checks add counters from other binaries to this artifact.
+      - name: Require native feature coverage
+        if: needs.impact.outputs.profile == 'full'
+        run: |
+          report="$RUNNER_TEMP/native-features.jsonl"
+          jq -jr 'select(.Output? | strings | test("^[0-9]+ (scenarios|steps) ")) | .Output' "$report"
+          jq -e 'select(.Test == "TestAccFeatures" and .Action == "pass")' "$report" >/dev/null
+          compgen -G 'cover/accept/covmeta.*' >/dev/null && compgen -G 'cover/accept/covcounters.*' >/dev/null || {
+            echo 'missing native feature coverage'; exit 1;
+          }
 
       # Each Maven image pins a floating tag such as maven:3.9-eclipse-temurin
       # by digest, so only the image itself says which Maven and JDK releases
@@ -966,15 +985,35 @@ jobs:
             -count=1 -timeout=3m -v -args -test.gocoverdir="$PWD/cover/accept"
 
       - name: Terraform and OpenTofu GitHub snapshot native acceptance
-        if: needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,')
+        if: &native-terraform-selected needs.impact.outputs.profile == 'full' || contains(format(',{0},', needs.impact.outputs.clients), ',terraform,')
         env:
           SNAPSHOT_COVERPKG: ${{ needs.impact.outputs.coverpkg }}
           ARTIFACTWEAVE_GOCOVERDIR: ''
         run: |
-          mkdir -p cover/accept
-          go test -cover -covermode=atomic -coverpkg="${SNAPSHOT_COVERPKG:-github.com/weaveplatform/artifactweave/...}" \
-            ./test/acceptance -run '^TestAccTerraformGit(HubSnapshots|CloneDepthControl)$' \
-            -count=1 -timeout=10m -v -args -test.gocoverdir="$PWD/cover/accept"
+          mkdir -p cover/native-terraform
+          report="$RUNNER_TEMP/native-terraform.jsonl"
+          go test -json -cover -covermode=atomic -coverpkg="${SNAPSHOT_COVERPKG:-github.com/weaveplatform/artifactweave/...}" \
+            ./test/acceptance -run "$NATIVE_TERRAFORM_TESTS" \
+            -count=1 -timeout=10m -args -test.gocoverdir="$PWD/cover/native-terraform" > "$report" || { cat "$report"; exit 1; }
+          jq -jr '.Output // empty' "$report"
+          # Go exits successfully when a fixture skips or -run matches no tests.
+          jq -es '
+            map(select(.Action == "pass") | .Test) as $passed |
+            all(("Terraform", "OpenTofu") as $client |
+              "TestAccTerraformGitCloneDepthControl/\($client)",
+              (("sqlite", "postgres") as $backend | ("remote", "virtual") as $repo |
+                "TestAccTerraformGitHubSnapshots/\($client)/\($backend)/\($repo)");
+              . as $test | $passed | index($test) != null)
+          ' "$report"
+
+      - name: Upload native Terraform coverage
+        if: *native-terraform-selected
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cover-native-terraform
+          path: cover/native-terraform
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Record native client image identities
         if: always()
@@ -1575,7 +1614,13 @@ jobs:
           path: cover
 
       - name: Merge and enforce the gate
-        run: make cover
+        run: |
+          for source in cover/cover-accept cover/cover-native-terraform; do
+            compgen -G "$source/covmeta.*" >/dev/null && compgen -G "$source/covcounters.*" >/dev/null || {
+              echo "missing native coverage in $source"; exit 1;
+            }
+          done
+          make cover
 
   affected-coverage:
     name: 'Affected-package coverage (≥90% changed packages)'
@@ -1642,6 +1687,7 @@ jobs:
 
       - name: Merge and enforce changed-package floor
         env:
+          NATIVE_TERRAFORM: ${{ contains(format(',{0},', needs.impact.outputs.clients), ',terraform,') }}
           CHANGED_PACKAGES: ${{ needs.impact.outputs.changed_packages }}
           OWNER: ${{ needs.impact.outputs.owner }}
           HAS_UNIT: ${{ needs.impact.outputs.has_unit }}
@@ -1650,6 +1696,12 @@ jobs:
         run: |
           mapfile -t sources < <(find cover -mindepth 1 -maxdepth 1 -type d -name 'cover-*' | sort)
           expected=1
+          if [ "$NATIVE_TERRAFORM" = true ]; then
+            compgen -G 'cover/cover-native-terraform/covmeta.*' >/dev/null && compgen -G 'cover/cover-native-terraform/covcounters.*' >/dev/null || {
+              echo 'missing native Terraform coverage'; exit 1;
+            }
+            expected=$((expected + 1))
+          fi
           if [ "$HAS_UNIT" = true ]; then expected=$((expected + 3)); fi
           if [ "$HAS_ACCEPTANCE" = true ]; then expected=$((expected + 1)); fi
           if [ "$OWNER" = conan ]; then expected=$((expected + 1)); fi

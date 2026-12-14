@@ -11,11 +11,13 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/idtoken"
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/tx"
 )
 
 var (
@@ -156,14 +158,15 @@ func (p *Provider) validate() error {
 
 // TokenSpec shapes the access token a mapping issues.
 type TokenSpec struct {
-	Username        *string `json:"username,omitempty"`
-	UsernamePattern *string `json:"username_pattern,omitempty"`
-	GroupsPattern   *string `json:"groups_pattern,omitempty"`
-	ResourcePattern *string `json:"resource_pattern,omitempty"`
-	Scope           *string `json:"scope,omitempty"`
-	Audience        *string `json:"audience,omitempty"`
-	ExpiresIn       *int64  `json:"expires_in,omitempty"`
-	SelfRevocable   *bool   `json:"self_revocable,omitempty"`
+	Username        *string  `json:"username,omitempty"`
+	UsernamePattern *string  `json:"username_pattern,omitempty"`
+	GroupsPattern   *string  `json:"groups_pattern,omitempty"`
+	GroupsPatterns  []string `json:"groups_patterns,omitempty"`
+	ResourcePattern *string  `json:"resource_pattern,omitempty"`
+	Scope           *string  `json:"scope,omitempty"`
+	Audience        *string  `json:"audience,omitempty"`
+	ExpiresIn       *int64   `json:"expires_in,omitempty"`
+	SelfRevocable   *bool    `json:"self_revocable,omitempty"`
 }
 
 // Mapping is an identity mapping in its wire form. ProjectKey is set by the
@@ -203,6 +206,15 @@ func (m *Mapping) validate() error {
 	if ts == nil {
 		return invalidf("token_spec is required")
 	}
+	if err := ts.validateGroupPatterns(); err != nil {
+		return err
+	}
+	if len(ts.GroupsPatterns) > 0 && ts.GroupsPattern != nil {
+		canonical := *ts
+		canonical.GroupsPattern = nil
+		ts = &canonical
+		m.TokenSpec = ts
+	}
 	for _, p := range []*string{ts.UsernamePattern, ts.GroupsPattern, ts.ResourcePattern} {
 		if str(p) != "" {
 			if _, err := parsePattern(*p); err != nil {
@@ -227,9 +239,9 @@ func (m *Mapping) validate() error {
 	// A resource_pattern only narrows (mappedScope), so it too needs a user,
 	// groups or project roles whose permissions it narrows.
 	if !named && !hasKind(sc, kernel.ScopeGroups) && !hasKind(sc, kernel.ScopeRoles) &&
-		str(ts.GroupsPattern) == "" {
+		str(ts.GroupsPattern) == "" && len(ts.GroupsPatterns) == 0 {
 		return invalidf("token_spec needs username, username_pattern, a groups or project " +
-			"roles scope, or groups_pattern")
+			"roles scope, groups_pattern or groups_patterns")
 	}
 	m.ProjectKey = nil
 	for _, e := range sc.Entries {
@@ -258,6 +270,33 @@ func (m *Mapping) validate() error {
 	return nil
 }
 
+func (ts *TokenSpec) validateGroupPatterns() error {
+	const maxPatterns, maxChars = 10, 2048
+	if len(ts.GroupsPatterns) == 0 {
+		return nil
+	}
+	if len(ts.GroupsPatterns) > maxPatterns {
+		return invalidf("groups_patterns allows at most %d patterns, got %d", maxPatterns, len(ts.GroupsPatterns))
+	}
+	if strings.TrimSpace(str(ts.GroupsPattern)) != "" {
+		return invalidf("groups_pattern and groups_patterns cannot be combined")
+	}
+	seen := make(map[string]bool, len(ts.GroupsPatterns))
+	for i, pattern := range ts.GroupsPatterns {
+		key := strings.TrimSpace(pattern)
+		switch {
+		case key == "":
+			return invalidf("groups_patterns[%d] must be a non-blank string", i)
+		case utf8.RuneCountInString(pattern) > maxChars:
+			return invalidf("groups_patterns[%d] exceeds %d characters", i, maxChars)
+		case seen[key]:
+			return invalidf("groups_patterns[%d] duplicates an earlier pattern", i)
+		}
+		seen[key] = true
+	}
+	return nil
+}
+
 // combinable applies the page's table of the token scopes one mapping may
 // combine (research 21): admin combines with nothing, a user with a user
 // pattern and groups with a groups pattern do not combine, and every other
@@ -265,7 +304,7 @@ func (m *Mapping) validate() error {
 // scope.
 func combinable(ts *TokenSpec, sc kernel.Scope) error {
 	userDynamic := str(ts.UsernamePattern) != ""
-	groupsDynamic := str(ts.GroupsPattern) != ""
+	groupsDynamic := str(ts.GroupsPattern) != "" || len(ts.GroupsPatterns) != 0
 	resourceDynamic := str(ts.ResourcePattern) != ""
 	switch {
 	case hasKind(sc, kernel.ScopeAdmin) &&
@@ -275,7 +314,9 @@ func combinable(ts *TokenSpec, sc kernel.Scope) error {
 		return invalidf(
 			"token_spec: username_pattern combines with neither username nor a user scope",
 		)
-	case groupsDynamic && hasKind(sc, kernel.ScopeGroups):
+	case len(ts.GroupsPatterns) > 0 && hasKind(sc, kernel.ScopeGroups):
+		return invalidf("token_spec: groups_patterns does not combine with a groups scope")
+	case str(ts.GroupsPattern) != "" && hasKind(sc, kernel.ScopeGroups):
 		return invalidf("token_spec: groups_pattern does not combine with a groups scope")
 	case resourceDynamic && hasKind(sc, kernel.ScopeArtifact):
 		// A token's artifact entries allow the union of what they name, so a
@@ -295,7 +336,10 @@ func hasKind(sc kernel.Scope, kind kernel.ScopeKind) bool {
 type Service struct {
 	// Store holds the providers and mappings as configuration documents.
 	// Each call joins the transaction ctx carries.
-	Store  interface{ Configs() configdoc.ConfigStore }
+	Store interface {
+		tx.Runner
+		Configs() configdoc.ConfigStore
+	}
 	Tokens *token.Service
 	Keys   *idtoken.Verifier
 	// Now supplies the time; nil means time.Now.
@@ -535,15 +579,26 @@ func (s Service) UpdateMapping(
 	if err := m.validate(); err != nil {
 		return Mapping{}, err
 	}
-	old, err := s.storedMapping(ctx, provider, name)
+	// The application's guarded transaction serializes mapping writes. Read the
+	// old list under that guard so a concurrent save cannot be silently lost.
+	err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		old, err := s.storedMapping(ctx, provider, name)
+		if err != nil {
+			return err
+		}
+		if was, now := str(old.Mapping.ProjectKey), str(m.ProjectKey); was != now {
+			return invalidf("the project of identity mapping '%s' cannot change "+
+				"from '%s' to '%s'; its token_spec.scope must name the same project", name, was, now)
+		}
+		if prior := old.Mapping.TokenSpec; prior != nil && len(prior.GroupsPatterns) > 0 && m.TokenSpec.GroupsPatterns == nil {
+			return invalidf("send groups_patterns to update this mapping, or an empty array to clear it")
+		}
+		return s.putMapping(ctx, provider, stored{Mapping: m, Created: old.Created})
+	})
 	if err != nil {
-		return Mapping{}, err
+		return Mapping{}, err //nolint:wrapcheck // preserve the mapping validation message returned to clients
 	}
-	if was, now := str(old.Mapping.ProjectKey), str(m.ProjectKey); was != now {
-		return Mapping{}, invalidf("the project of identity mapping '%s' cannot change "+
-			"from '%s' to '%s'; its token_spec.scope must name the same project", name, was, now)
-	}
-	return m, s.putMapping(ctx, provider, stored{Mapping: m, Created: old.Created})
+	return m, nil
 }
 
 // DeleteMapping removes one mapping.

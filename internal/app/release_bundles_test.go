@@ -196,8 +196,20 @@ func TestUnitReleaseBundleVersions(t *testing.T) {
 		`{"checksum":"` + rbSHA + `","props":[{"key":"keep","values":["yes"]},` +
 		`{"key":"release","values":["1.0"]}],"repo_path":"libs-local/app/b.jar",` +
 		`"source_repo_path":"libs-local/app/b.jar","target_repo_path":"prod/b.jar"}]`
-	if got := jsonField(t, rec.Body.String(), "artifacts"); got != wantArtifacts {
-		t.Fatalf("artifacts = %s\nwant      %s", got, wantArtifacts)
+	var expected []map[string]any
+	if err := json.Unmarshal([]byte(wantArtifacts), &expected); err != nil {
+		t.Fatal(err)
+	}
+	id, err := db.Instance().ID(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range expected {
+		a["sourceRepoPath"], a["targetRepoPath"] = a["source_repo_path"], a["target_repo_path"]
+		a["source_artifactory_id"] = id
+	}
+	if got, want := jsonField(t, rec.Body.String(), "artifacts"), mustJSON(t, expected); got != want {
+		t.Fatalf("artifacts = %s\nwant      %s", got, want)
 	}
 	for _, path := range []string{bundlesRoute + "/app/1.0", bundlesRoute + "/app/LATEST"} {
 		read := do(t, h, http.MethodGet, path, admin, "")

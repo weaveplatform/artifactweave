@@ -77,6 +77,8 @@
 //
 // # Status
 //
+// LockServerFile enforces exclusive server ownership across processes and path aliases (issue 2392).
+//
 // Implemented P2: the SQLite store's open with WAL, the busy timeout and
 // IMMEDIATE transactions, the in-memory database on one connection and the
 // unique-violation test (pull request 3). Moved here in P9d: the migrations
