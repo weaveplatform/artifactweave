@@ -113,6 +113,37 @@ func TestUnitMonitoringAdapterPreservesDTOsAndProjectionCounts(t *testing.T) {
 	}
 }
 
+func TestUnitMonitoringAdapterProjectsStreamDivergence(t *testing.T) {
+	service := &monitoringService{view: federated.RepositoryStatus{Key: "fed", Members: []federated.MemberStatus{{}}}}
+	api := federationhttp.FederatedAPI{Monitoring: service}
+	for _, tc := range []struct {
+		state, mode, v1, v2 string
+		diverged            bool
+	}{
+		{"ERROR", "", "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC", true},
+		{"ERROR", "", "OUT_OF_SYNC", "ERROR_GENERIC", false},
+		{"HEALTHY", "", "SYNCED", "HEALTHY", false},
+		{"HEALTHY", "Receiving_Only", "SYNCED", "READ_ONLY", false},
+	} {
+		row := &service.view.Members[0]
+		row.Status, row.Mode, row.Diverged = tc.state, tc.mode, tc.diverged
+		v1, err := api.GetFederatedRepositoryStatus(t.Context(), artgen.GetFederatedRepositoryStatusRequestObject{RepoKey: "fed"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v2, err := api.GetFederatedRepositoryStatusV2(t.Context(), artgen.GetFederatedRepositoryStatusV2RequestObject{RepoKey: "fed"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		legacy := artgen.FederatedRepositoryStatus(v1.(artgen.GetFederatedRepositoryStatus200JSONResponse))
+		current := artgen.FederatedRepositoryStatus(v2.(artgen.GetFederatedRepositoryStatusV2200JSONResponse))
+		got1, got2 := *(*legacy.MirrorEventsStatusInfo)[0].Status, *(*current.MirrorEventsStatusInfo)[0].Status
+		if got1 != tc.v1 || got2 != tc.v2 {
+			t.Fatalf("%s diverged=%t: got %s/%s, want %s/%s", tc.state, tc.diverged, got1, got2, tc.v1, tc.v2)
+		}
+	}
+}
+
 func TestUnitMonitoringAdapterFiltersAndCountsCommonMemberStates(t *testing.T) {
 	service := &monitoringService{view: federated.RepositoryStatus{Key: "fed", Status: model.SyncOutOfSync, Priority: model.PriorityHigh}}
 	for _, state := range []string{"HEALTHY", "DELAYED", "ERROR", "DISABLED", "PENDING_FS", "FULL_SYNC_RUNNING", "UNSUPPORTED", "N/A"} {

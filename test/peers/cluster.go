@@ -117,7 +117,8 @@ type Cluster struct {
 	// PeerCertificate is the public PEM certificate for this cluster's HTTPS ingresses.
 	PeerCertificate []byte
 
-	t *testing.T
+	t           *testing.T
+	ingressCert tls.Certificate
 	// ingresses maps each instance's ingress address to its index: the
 	// only destinations the egress proxies carry connections to.
 	ingresses map[string]int
@@ -165,6 +166,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 	c := &Cluster{
 		t:               t,
 		PeerCertificate: certPEM,
+		ingressCert:     cert,
 		ingresses:       map[string]int{},
 		client:          &http.Client{Transport: transport, Timeout: time.Minute},
 	}
@@ -199,23 +201,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			ingress: listenRelay(t),
 			egress:  listenRelay(t),
 		}
-		in.HTTPURL = "http://" + in.ingress.addr
-		target := &url.URL{Scheme: "http", Host: in.ingress.addr}
-		proxyTransport := http.DefaultTransport.(*http.Transport).Clone()
-		proxyTransport.Proxy = nil
-		proxy := &httputil.ReverseProxy{Transport: proxyTransport, Rewrite: func(p *httputil.ProxyRequest) {
-			p.SetURL(target)
-			p.Out.Host = p.In.Host
-			p.SetXForwarded()
-		}}
-		in.secure = httptest.NewUnstartedServer(proxy)
-		in.peerListener = &ownedListener{Listener: in.secure.Listener}
-		in.secure.Listener = in.peerListener
-		in.secure.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
-		in.secure.StartTLS()
-		t.Cleanup(in.secure.Close)
-		t.Cleanup(proxyTransport.CloseIdleConnections)
-		in.URL = in.secure.URL
+		in.serveHTTPS(t)
 		c.ingresses[in.secure.Listener.Addr().String()] = i
 		c.ingresses[in.ingress.addr] = i
 		proxied := transport.Clone()
@@ -227,7 +213,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			t.Fatal(err)
 		}
 		if opts.Driver == Postgres {
-			in.dsn = c.createDatabase(t, name)
+			in.dsn = c.createDatabase(t, name, "")
 		}
 		c.Instances = append(c.Instances, in)
 	}
@@ -252,6 +238,26 @@ func Start(t *testing.T, opts Options) *Cluster {
 		in.holdBundleEvents(t)
 	}
 	return c
+}
+
+func (in *Instance) serveHTTPS(t *testing.T) {
+	in.HTTPURL = "http://" + in.ingress.addr
+	target := &url.URL{Scheme: "http", Host: in.ingress.addr}
+	proxyTransport := http.DefaultTransport.(*http.Transport).Clone()
+	proxyTransport.Proxy = nil
+	proxy := &httputil.ReverseProxy{Transport: proxyTransport, Rewrite: func(p *httputil.ProxyRequest) {
+		p.SetURL(target)
+		p.Out.Host = p.In.Host
+		p.SetXForwarded()
+	}}
+	in.secure = httptest.NewUnstartedServer(proxy)
+	in.peerListener = &ownedListener{Listener: in.secure.Listener}
+	in.secure.Listener = in.peerListener
+	in.secure.TLS = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{in.cluster.ingressCert}}
+	in.secure.StartTLS()
+	t.Cleanup(in.secure.Close)
+	t.Cleanup(proxyTransport.CloseIdleConnections)
+	in.URL = in.secure.URL
 }
 
 // Cut stops instance from's server reaching instance to: its egress resets
@@ -290,6 +296,101 @@ func (c *Cluster) Heal(a, b int) {
 func (c *Cluster) Stop(i int) {
 	c.t.Helper()
 	c.instance(i).stop()
+}
+
+// Backup is a stopped instance's data directory and, for PostgreSQL, a
+// separate template database on the cluster's disposable server.
+type Backup struct {
+	source   *Instance
+	data     string
+	template string
+}
+
+// Backup stops instance i and copies its committed state. Restart(i)
+// continues the source. The same backup can then be restored repeatedly.
+func (c *Cluster) Backup(i int) Backup {
+	c.t.Helper()
+	in := c.instance(i)
+	c.Stop(i)
+	in.closeStore()
+	b := Backup{source: in, data: c.copyData(in, in.DataDir)}
+	if in.dsn != "" {
+		src, err := url.Parse(in.dsn)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		b.template = "backup_" + strings.ToLower(rand.Text())
+		c.createDatabase(c.t, b.template, strings.TrimPrefix(src.Path, "/"))
+	}
+	return b
+}
+
+// Rewind stops instance i and prepares a fresh working copy of its backup.
+// Restart(i) starts it at the same address. Both the backup and the previous
+// working copy survive until the disposable cluster closes.
+func (c *Cluster) Rewind(i int, b Backup) {
+	c.t.Helper()
+	in := c.instance(i)
+	if b.source != in && (b.source == nil || b.source.original != in) {
+		c.t.Fatalf("peers: backup does not belong to %s", in.Name)
+	}
+	c.Stop(i)
+	in.closeStore()
+	c.restoreData(in, b)
+	if err := in.writeConfig(); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c *Cluster) restoreData(in *Instance, b Backup) {
+	c.t.Helper()
+	in.DataDir = c.copyData(in, b.data)
+	if b.template != "" {
+		in.dsn = c.createDatabase(c.t, "rewind_"+strings.ToLower(rand.Text()), b.template)
+	}
+}
+
+// StartCopy starts another process from i's stopped backup. It gets a
+// separate HTTPS listener for the scenario, but no new pairing. Peers still
+// reach the original, and both processes use the egress saved in the backup.
+// After stopping both, Rewind can restore the copy at the paired address.
+func (c *Cluster) StartCopy(i int, b Backup) *Instance {
+	c.t.Helper()
+	src := c.instance(i)
+	if b.source != src {
+		c.t.Fatalf("peers: backup does not belong to %s", src.Name)
+	}
+	work, err := os.MkdirTemp(filepath.Dir(src.work), src.Name+"-copy-")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	in := &Instance{
+		Name: filepath.Base(work), work: work, cluster: c, original: src,
+		instanceTest: src.instanceTest, AdminPassword: src.AdminPassword, masterKey: src.masterKey,
+		probe: src.probe, retention: src.retention, gcGrace: src.gcGrace,
+		coldStorage: src.coldStorage, distribution: src.distribution,
+		ingress: listenRelay(c.t), egress: src.egress, via: src.via,
+	}
+	in.serveHTTPS(c.t)
+	c.restoreData(in, b)
+	c.Instances = append(c.Instances, in)
+	if err := in.start(src.origins); err != nil {
+		c.t.Fatal(err)
+	}
+	in.ingress.serveIngress(in.addr)
+	return in
+}
+
+func (c *Cluster) copyData(in *Instance, source string) string {
+	c.t.Helper()
+	dir, err := os.MkdirTemp(in.work, "data-copy-")
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if err := os.CopyFS(dir, os.DirFS(source)); err != nil {
+		c.t.Fatalf("peers: copy %s's stopped data directory: %v", in.Name, err)
+	}
+	return dir
 }
 
 // Restart starts a stopped instance with its original address, identity and
@@ -361,8 +462,10 @@ func (c *Cluster) Close() {
 			in.closeStore()
 			in.secure.Close()
 			in.ingress.close()
-			in.egress.close()
-			in.via.CloseIdleConnections()
+			if in.original == nil {
+				in.egress.close()
+				in.via.CloseIdleConnections()
+			}
 		}
 		c.client.CloseIdleConnections()
 		if c.stopPG != nil {
@@ -397,10 +500,11 @@ func (c *Cluster) Leftovers(ctx context.Context) []string {
 		if !in.peerListener.closed.Load() {
 			left = append(left, in.URL+" still accepts connections")
 		}
-		for _, r := range []*relay{in.ingress, in.egress} {
-			if r.listening() {
-				left = append(left, r.addr+" still accepts connections")
-			}
+		if in.ingress.listening() {
+			left = append(left, in.ingress.addr+" still accepts connections")
+		}
+		if in.original == nil && in.egress.listening() {
+			left = append(left, in.egress.addr+" still accepts connections")
 		}
 	}
 	if c.postgres.ContainerID != "" {
@@ -430,14 +534,18 @@ func (c *Cluster) originsFrom(i int) []string {
 
 // createDatabase gives one instance a database of its own on the cluster's
 // server and returns its DSN. The container's removal drops it.
-func (c *Cluster) createDatabase(t *testing.T, name string) string {
+func (c *Cluster) createDatabase(t *testing.T, name, template string) string {
 	t.Helper()
 	admin, err := postgres.OpenDB(c.postgres.DSN, postgres.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = admin.Close() }()
-	if _, err := admin.ExecContext(t.Context(), "CREATE DATABASE "+name); err != nil {
+	query := "CREATE DATABASE " + name
+	if template != "" {
+		query += " TEMPLATE " + template
+	}
+	if _, err := admin.ExecContext(t.Context(), query); err != nil {
 		t.Fatalf("peers: create database %s: %v", name, err)
 	}
 	u, err := url.Parse(c.postgres.DSN)
@@ -501,9 +609,10 @@ type Instance struct {
 	// DataDir is the instance's data directory; with SQLite it holds the
 	// database too.
 	DataDir string
-	// AdminPassword is AdminUser's password, different on every instance.
+	// AdminPassword is AdminUser's password, preserved across restores.
 	AdminPassword string
 
+	original     *Instance
 	cluster      *Cluster
 	instanceTest string
 	// probe and retention are the configuration's federation section:
