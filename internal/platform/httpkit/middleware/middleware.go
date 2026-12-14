@@ -196,9 +196,9 @@ func BodyLimit(limit int64) func(http.Handler) http.Handler {
 	}
 }
 
-// BodyTooLarge is BodyLimit's 413. A handler that meets the MaxBytesReader
-// BodyLimit installs answers with it too, so a body over the limit gets the
-// same answer whether its length was declared or not.
+// BodyTooLarge is BodyLimit's 413 for a declared length above the cap.
+// The telemetry sinks use it for a read overrun too. Generated handlers
+// preserve the decoding error in BindingError's 413.
 func BodyTooLarge(limit int64) *apierror.Error {
 	return apierror.New(
 		http.StatusRequestEntityTooLarge,

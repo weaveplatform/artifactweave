@@ -47,8 +47,9 @@
 //     before the panic goes on to net/http.
 //   - A panic answers 500 "internal error" in the request's profile and is
 //     logged; http.ErrAbortHandler is re-raised, as net/http expects.
-//   - A body over BodyLimit's limit answers 413 with BodyTooLarge's text,
-//     whether its length was declared or not.
+//   - BodyLimit refuses an excessive declared length with BodyTooLarge's
+//     413 before a read. If a generated handler encounters the limit while
+//     decoding, BindingError returns 413 with the decoding error.
 //   - A HEAD that HeadAsGet answers sends its GET's status and header fields,
 //     with the length of the body it drops, and no body; every middleware
 //     between Enter and Route sees it as the GET, and the handler as a HEAD
