@@ -355,6 +355,9 @@ func (ArtifactoryAPI) isFile(
 	return err == nil && !it.Folder
 }
 
+// Allow the checksum followed by the file name, as in sha1sum output.
+const checksumSidecarLimit = 256
+
 // recordChecksum stores a checksum sidecar upload (Maven sends one after
 // each file) as the file's original checksum.
 func (s ArtifactoryAPI) recordChecksum(
@@ -365,7 +368,7 @@ func (s ArtifactoryAPI) recordChecksum(
 	alg item.Algorithm,
 ) {
 	// A checksum is at most 64 hex characters; anything longer is not one.
-	b, err := io.ReadAll(io.LimitReader(r.Body, 256))
+	b, err := io.ReadAll(io.LimitReader(r.Body, checksumSidecarLimit))
 	if err != nil {
 		httpkit.WriteErr(w, r, httpkit.BadRequestf("reading the checksum: %v", err))
 		return

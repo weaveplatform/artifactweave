@@ -3,6 +3,7 @@ package artifacts_test
 import (
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 func TestAccItemMutationsIgnoreRequestBody(t *testing.T) {
 	w := newItemWorld(t, false)
 	w.put("/artifactory/libs-local/original", "payload")
+	w.put("/artifactory/libs-local/team/original", "payload")
 	for _, tc := range []struct {
 		method, path string
 		status       int
@@ -24,10 +26,111 @@ func TestAccItemMutationsIgnoreRequestBody(t *testing.T) {
 		{http.MethodPost, "/artifactory/api/move/other-local/copied?to=/other-local/moved", http.StatusOK},
 		{http.MethodDelete, "/artifactory/other-local/moved", http.StatusNoContent},
 		{http.MethodPost, "/artifactory/api/zap/up-cache", http.StatusOK},
+		{http.MethodPost, "/artifactory/api/copy/libs-local/team/original?to=/other-local/team/copied", http.StatusOK},
+		{http.MethodPost, "/artifactory/api/move/other-local/team/copied?to=/other-local/team/moved", http.StatusOK},
+		{http.MethodDelete, "/artifactory/other-local/team/moved", http.StatusNoContent},
+		{http.MethodPost, "/artifactory/api/trash/restore/other-local/team/moved?to=other-local", http.StatusAccepted},
+		{http.MethodDelete, "/artifactory/api/trash/clean/other-local/moved", http.StatusNoContent},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			rec := support.DoWithBody(t, w.h, tc.method, tc.path, support.Basic("admin", "pw"), support.UnreadBody(t))
 			wantStatus(t, rec, tc.status)
+		})
+	}
+}
+
+// These mounts accept all verbs in chi but have no successful operation
+// for the listed methods. Confirm the actual handler's refusal with a store,
+// a caller and, where applicable, a repository of the right type.
+func TestAccRefusedMutationsIgnoreRequestBody(t *testing.T) {
+	w := newItemWorld(t, false)
+	for _, kind := range []repo.PackageType{repo.Composer, repo.Conan, repo.Docker, repo.Terraform} {
+		c := repo.Config{Key: string(kind) + "-body", Class: repo.Local, PackageType: kind}
+		if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&c)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const mutations = "POST PUT PATCH DELETE"
+	for _, tc := range []struct {
+		methods, path, pattern string
+		status                 int
+	}{
+		{mutations, "/.well-known/terraform.json", "/.well-known/terraform.json", 405},
+		{mutations, "/apptrust/example", "/apptrust/*", 501},
+		{mutations, "/evidence/example", "/evidence/*", 501},
+		{mutations, "/lifecycle/example", "/lifecycle/*", 501},
+		{mutations, "/mc/example", "/mc/*", 404},
+		{mutations, "/xray/example", "/xray/*", 501},
+		{mutations, "/v2", "/v2", 405},
+		{mutations, "/artifactory/api/conan/conan-body/", "/artifactory/api/conan/{repoKey}/", 404},
+		{mutations, "/artifactory/api/docker/docker-body/v2", "/artifactory/api/docker/{repoKey}/v2", 405},
+		{mutations, "/artifactory/api/docker/docker-body/v2/_catalog", "/artifactory/api/docker/{repo-key}/v2/_catalog", 405},
+		{mutations, "/artifactory/api/docker/docker-body/v2/app/tags/list", "/artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list", 405},
+		{mutations, "/artifactory/api/terraform/terraform-body/example", "/artifactory/api/terraform/*", 404},
+		{"POST", "/artifactory/api/system/configuration", "/artifactory/api/system/configuration", 501},
+		{"POST PATCH", "/artifactory/api/conan/conan-body/v2/ping", "/artifactory/api/conan/{repoKey}/*", 405},
+		{"DELETE PUT PATCH", "/artifactory/api/composer/composer-body/reindex", "/artifactory/api/composer/*", 405},
+	} {
+		for _, method := range strings.Fields(tc.methods) {
+			t.Run(method+" "+tc.path, func(t *testing.T) {
+				if got := w.h.(chi.Router).Find(chi.NewRouteContext(), method, tc.path); got != tc.pattern {
+					t.Fatalf("matched %q, want %q", got, tc.pattern)
+				}
+				rec := support.DoWithBody(t, w.h, method, tc.path, support.Basic("admin", "pw"), support.UnreadBody(t))
+				wantStatus(t, rec, tc.status)
+			})
+		}
+	}
+}
+
+func TestAccDockerCancellationIgnoresRequestBody(t *testing.T) {
+	w := newItemWorld(t, false)
+	c := repo.Config{Key: "docker-body", Class: repo.Local, PackageType: repo.Docker}
+	if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&c)); err != nil {
+		t.Fatal(err)
+	}
+	for _, prefix := range []string{"/v2/docker-body/", "/artifactory/api/docker/docker-body/v2/"} {
+		t.Run(prefix, func(t *testing.T) {
+			path := prefix + "app/blobs/uploads/"
+			started := w.do(http.MethodPost, path, "admin", "")
+			wantStatus(t, started, http.StatusAccepted)
+			location, err := url.Parse(started.Header().Get("Location"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := started.Header().Get("Docker-Upload-UUID")
+			if id == "" || !strings.HasSuffix(location.Path, "/"+id) {
+				t.Fatalf("unexpected upload location %q", location.Path)
+			}
+			rec := support.DoWithBody(t, w.h, http.MethodDelete, path+id, support.Basic("admin", "pw"), support.UnreadBody(t))
+			wantStatus(t, rec, http.StatusNoContent)
+		})
+	}
+}
+
+func TestAccDeploymentBodyBranches(t *testing.T) {
+	w := newItemWorld(t, false)
+	c := repo.Config{Key: "pypi-body", Class: repo.Local, PackageType: repo.PyPI}
+	if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&c)); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/artifactory/libs-local/simple", "/artifactory/libs-local/group/file", "/artifactory/api/pypi/pypi-body/group/file"} {
+		t.Run(path, func(t *testing.T) {
+			w.put(path, "payload")
+			headers := support.Basic("admin", "pw")
+			sum := sha1Hex("payload")
+			body := strings.NewReader(sum + "  " + strings.Repeat("x", 257-len(sum)-2))
+			rec := support.DoWithBody(t, w.h, http.MethodPut, path+".sha1", headers, body)
+			wantStatus(t, rec, http.StatusCreated)
+			if left := body.Len(); left != 1 {
+				t.Fatalf("sidecar left %d bytes unread, want 1", left)
+			}
+			rec = support.DoWithBody(t, w.h, http.MethodPut, path+"-folder/", headers, support.UnreadBody(t))
+			wantStatus(t, rec, http.StatusCreated)
+			headers["X-Checksum-Deploy"] = "true"
+			headers["X-Checksum-Sha1"] = sum
+			rec = support.DoWithBody(t, w.h, http.MethodPut, path+"-copy", headers, support.UnreadBody(t))
+			wantStatus(t, rec, http.StatusCreated)
 		})
 	}
 }
@@ -98,6 +201,7 @@ func TestAccPackageMetadataRequestReadBounds(t *testing.T) {
 		{Key: "bower-body", Class: repo.Virtual, PackageType: repo.Bower},
 		{Key: "gems-body", Class: repo.Local, PackageType: repo.Gems},
 		{Key: "hf-body", Class: repo.Local, PackageType: repo.HuggingFaceML},
+		{Key: "go-body", Class: repo.Local, PackageType: repo.Go},
 	} {
 		if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&c)); err != nil {
 			t.Fatal(err)
@@ -110,6 +214,7 @@ func TestAccPackageMetadataRequestReadBounds(t *testing.T) {
 		limit               int
 	}{
 		{"POST", "bower/bower-body/packages", form, 8192},
+		{"PUT", "go/go-body/example.org/demo/@v/v1.0.0.info", "application/json", 64 << 10},
 		{"DELETE", "gems/gems-body/api/v1/gems/yank", form, 4096},
 		{"DELETE", "gems/gems-body/api/v1/yank", form, 4096},
 		{"POST", hf + "api/artifactweave/migrations/legacy-layout", "application/json", 8192},

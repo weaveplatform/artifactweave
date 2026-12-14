@@ -67,4 +67,5 @@
 //
 // Implemented P9c (the plan's P32 group). P9d moved the tests here from the
 // server root (TST-06).
+// P18 RUN-02 (#2363) verifies the Hub commit and Xet shard read bounds.
 package huggingface

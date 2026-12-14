@@ -66,6 +66,8 @@ func TestAccCalculateMetadataOverHTTP(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "<release>1.0</release>") {
 		t.Fatalf("%s", rec.Body)
 	}
+	rec = support.DoWithBody(t, w.h, http.MethodPost, "/artifactory/api/maven/calculateMetadata/maven-local/com/acme", support.Basic("admin", "pw"), support.UnreadBody(t))
+	wantStatus(t, rec, http.StatusOK)
 }
 
 // generatePom writes the jar's own POM through the deploy rules, so a POM
@@ -105,6 +107,8 @@ func TestAccGeneratePomOverHTTP(t *testing.T) {
 	if rec.Body.String() != mavenPOM("com.acme", "app", "1.0") {
 		t.Fatalf("POM %s", rec.Body)
 	}
+	rec = support.DoWithBody(t, w.h, http.MethodPost, gen+"1.0/app-1.0.jar", support.Basic("admin", "pw"), support.UnreadBody(t))
+	wantStatus(t, rec, http.StatusOK)
 
 	w.put(base+"2.0/app-2.0.jar", jar(mavenPOM("com.acme", "app", "3.0")))
 	wantStatus(t, w.do("POST", gen+"2.0/app-2.0.jar", "admin", ""), http.StatusConflict)

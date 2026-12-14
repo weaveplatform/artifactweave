@@ -1,10 +1,11 @@
 package chef_test
 
 import (
-	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/test/server/support"
 	"net/http"
 	"testing"
+
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 func TestAccCookbookDeletesIgnoreRequestBody(t *testing.T) {

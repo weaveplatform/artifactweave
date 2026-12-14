@@ -54,6 +54,23 @@ func TestAccManagementBodyLimitIsConfigured(t *testing.T) {
 	})
 }
 
+func TestAccGeneratedBodyLimitWithoutLength(t *testing.T) {
+	h := NewRouter(RouterConfig{ManagementBodyLimit: 2048})
+	body := strings.NewReader(strings.Repeat(" ", 2048) + "{}")
+	req := httptest.NewRequest(http.MethodPut, "/artifactory/api/repositories/example", io.MultiReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	// The generated binder reports its decoding error after reading just one
+	// excess byte. An explicit Content-Length takes the earlier middleware path.
+	const message = "can't decode JSON body: http: request body too large"
+	var result struct{ Errors []struct{ Message string } }
+	if w.Code != http.StatusRequestEntityTooLarge || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result.Errors) != 1 || result.Errors[0].Message != message ||
+		body.Len() != 1 {
+		t.Fatalf("undeclared length: %d %s, left %d bytes, want 413 %q and one unread byte", w.Code, w.Body, body.Len(), message)
+	}
+}
+
 func checkDeclaredManagementLimit(t *testing.T, h http.Handler, method, path string, length int64, message string) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, &endlessBody{t: t})
@@ -73,14 +90,25 @@ type bodyRouteEvidence struct {
 
 type bodyRoute struct {
 	bodyRouteEvidence
+	// A single function can handle content, metadata and body-free operations.
+	branches map[string]bodyRouteEvidence
 	// Dispatchers beneath an opaque wildcard mount can have separate body policies.
 	readerPackage string
 	readers       map[string]bodyRouteEvidence
 }
 
 var (
-	storagePropertiesBody = bodyRoute{bodyRouteEvidence: bodyRouteEvidence{class: "none", testPackage: "test/server/artifacts", testName: "TestAccStoragePropertiesIgnoreRequestBody"}}
-	peerRequestBody       = bodyRoute{bodyRouteEvidence: bodyRouteEvidence{class: "own", bound: "peeradapter.Server.MaxRequestBody", testPackage: "internal/federation/adapters/peer", testName: "TestUnitMiddlewareRefusals"}}
+	storagePropertiesBody = bodyRoute{
+		bodyRouteEvidence: bodyRouteEvidence{class: "none", testPackage: "test/server/artifacts", testName: "TestAccStoragePropertiesIgnoreRequestBody"},
+	}
+	peerRequestBody = bodyRoute{
+		bodyRouteEvidence: bodyRouteEvidence{
+			class:       "own",
+			bound:       "peeradapter.Server.MaxRequestBody",
+			testPackage: "internal/federation/adapters/peer",
+			testName:    "TestUnitMiddlewareRefusals",
+		},
+	}
 )
 
 func storedBody(bound, reason string) bodyRoute {
@@ -108,106 +136,328 @@ func packageWildcard(row bodyRoute, pkg string, readers map[string]bodyRouteEvid
 	return row
 }
 
-var bodyRoutes = map[string]bodyRoute{
-	"POST /artifactory/api/composer/*":                                                                                packageWildcard(unreadRoute("test/server/artifacts", "TestAccComposerReindexIgnoresRequestBody"), "composer", nil),
-	"DELETE /artifactory/api/npm/{repoKey}/-/user/token/{token}":                                                      unreadRoute("test/server/artifacts/npm", "TestAccNPMLogoutTokenNotLogged"),
-	"POST /artifactory/api/maven/calculateMetadata/{repoKey}/{folderPath}":                                            unreadRoute("test/server/artifacts/maven", "TestAccCalculateMetadataOverHTTP"),
-	"POST /artifactory/api/maven/generatePom/{repoKey}/{jarFilePath}":                                                 unreadRoute("test/server/artifacts/maven", "TestAccGeneratePomOverHTTP"),
-	"POST /artifactory/api/oauth2/token":                                                                              boundedBody("loginFormBodyLimit", "internal/access/adapters/http/login", "TestUnitNativeLoginBodyLimits"),
-	"POST /ui/native-login":                                                                                           boundedBody("loginFormBodyLimit", "internal/access/adapters/http/login", "TestUnitNativeLoginBodyLimits"),
-	"POST /artifactory/api/npm/{repoKey}/-/v1/login":                                                                  boundedBody("npmLoginBodyLimit", "internal/access/adapters/http/login", "TestUnitNativeLoginBodyLimits"),
-	"PUT /artifactory/api/machinelearning/{repoKey}/model/entity-manifest/{namespace}/{name}/{version}/{transaction}": boundedBody("maxCommitBody", "internal/artifacts/ecosystem/machinelearning/http", "TestUnitModelCommitBodyLimit"),
-	"PUT /artifactory/api/machinelearning/{repoKey}/model/entity-manifest/{name}/{version}/{transaction}":             boundedBody("maxCommitBody", "internal/artifacts/ecosystem/machinelearning/http", "TestUnitModelCommitBodyLimit"),
-	"POST /artifactory/api/bower/{repoKey}/packages":                                                                  boundedBody("maxRegistrationBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"DELETE /artifactory/api/gems/{repoKey}/api/v1/gems/yank":                                                         boundedBody("maxYankBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"DELETE /artifactory/api/gems/{repoKey}/api/v1/yank":                                                              boundedBody("maxYankBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/api/artifactweave/migrations/legacy-layout":                        boundedBody("maxMigrationBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/api/repos/create":                                                  boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/api/models/{owner}/{name}/preupload/{revision}":                    boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/api/datasets/{owner}/{name}/preupload/{revision}":                  boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/api/models/{owner}/{name}/branch/{revision}":                       boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/api/datasets/{owner}/{name}/branch/{revision}":                     boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/{owner}/{name}.git/info/lfs/objects/batch":                         boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/datasets/{owner}/{name}.git/info/lfs/objects/batch":                boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds"),
-	"POST /artifactory/api/huggingfaceml/{repoKey}/xet/{kind}/{owner}/{name}/{revision}/v1/xorbs/default/{hash}":      storedBody("xet.MaxEncodedXorb", "The Xet upload stores the verified encoded Xorb as a blob."),
-	"PUT /artifactory/api/nuget/v3/{repoKey}/symbols":                                                                 nugetUpload,
-	"PUT /artifactory/api/nuget/v3/{repoKey}/symbols/":                                                                nugetUpload,
-	"PUT /artifactory/api/nuget/{repoKey}/":                                                                           nugetUpload,
-	"POST /artifactory/api/pypi/{repoKey}/":                                                                           pypiUpload,
-	"PUT /artifactory/api/nuget/{repoKey}/*":                                                                          packageWildcard(nugetUpload, "nuget", nil),
-	"POST /artifactory/api/pypi/{repoKey}/*":                                                                          packageWildcard(pypiUpload, "pypi", nil),
-	"POST /artifactory/api/nuget/{repoKey}/*":                                                                         packageWildcard(unreadRoute("test/server/artifacts/nuget", "TestAccNuGetClientWrites"), "nuget", nil),
-	"DELETE /artifactory/api/nuget/{repoKey}/*":                                                                       packageWildcard(unreadRoute("test/server/artifacts/nuget", "TestAccNuGetClientWrites"), "nuget", nil),
-	"PUT /artifactory/api/nix/{repoKey}/*":                                                                            packageWildcard(nixUpload, "nix", map[string]bodyRouteEvidence{"put": nixUpload.bodyRouteEvidence}),
-	"DELETE /artifactory/api/nix/{repoKey}/*":                                                                         packageWildcard(unreadRoute("test/server/artifacts/nix", "TestAccNixDeleteIgnoresRequestBody"), "nix", map[string]bodyRouteEvidence{"put": nixUpload.bodyRouteEvidence}),
-	"PUT /artifactory/api/swift/{repoKey}/*":                                                                          packageWildcard(swiftUpload, "swift", map[string]bodyRouteEvidence{"uploadRelease": swiftUpload.bodyRouteEvidence}),
+var (
+	unsupportedMethod = unreadRoute("test/server/artifacts", "TestAccRefusedMutationsIgnoreRequestBody")
+	itemMutation      = unreadRoute("test/server/artifacts", "TestAccItemMutationsIgnoreRequestBody")
+	artifactDeploy    = storedBody("", "The item service stores the submitted file or expands its archive into repository items.")
+	goUpload          = storedBody("", "Go stores immutable module zip and mod files.")
+	dockerBlob        = storedBody("", "The Docker registry stores a complete blob in one request.")
+	dockerChunk       = storedBody("chunk Content-Range length when supplied", "The Docker registry appends the upload chunk to a blob.")
+	dockerManifest    = storedBody("layout.MaxManifestSize", "The Docker registry stores the original bytes of a verified manifest.")
+	conanUpload       = storedBody("maxUpload", "Conan stores a recipe or package file.")
+	npmPublish        = storedBody("h.maxPublish", "npm stores the package tarball from the publish document.")
+	npmTag            = boundedBody("maxTagBody", "internal/artifacts/ecosystem/npm/http", "TestAccDistTagReadBound")
+	npmDelete         = unreadRoute("test/server/artifacts/npm", "TestAccNPMRemovalsIgnoreRequestBody")
+)
 
-	"POST /artifactory/api/copy/{srcRepoKey}/{srcFilePath}":                                                unreadRoute("test/server/artifacts", "TestAccItemMutationsIgnoreRequestBody"),
-	"POST /artifactory/api/move/{srcRepoKey}/{srcFilePath}":                                                unreadRoute("test/server/artifacts", "TestAccItemMutationsIgnoreRequestBody"),
-	"POST /artifactory/api/zap/{repoPath}":                                                                 unreadRoute("test/server/artifacts", "TestAccItemMutationsIgnoreRequestBody"),
-	"DELETE /artifactory/{repoKey:(?:[^a/][^/]*|a(?:[^p/][^/]*)?|ap(?:[^i/][^/]*)?|api[^/]+)}/{filePath}":  unreadRoute("test/server/artifacts", "TestAccItemMutationsIgnoreRequestBody"),
-	"POST /artifactory/api/machinelearning/{repoKey}/model/{namespace}/{name}/start-transaction/{version}": unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"POST /artifactory/api/machinelearning/{repoKey}/model/{namespace}/{name}/start-transaction":           unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"POST /artifactory/api/machinelearning/{repoKey}/model/{name}/start-transaction/{version}":             unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"POST /artifactory/api/machinelearning/{repoKey}/model/{name}/start-transaction":                       unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"POST /artifactory/api/chef/{repoKey}/reindex":                                                         unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"POST /artifactory/api/nix/{repoKey}/reindex":                                                          unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"POST /artifactory/api/puppet/{repoKey}/reindex":                                                       unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"POST /artifactory/api/helm/{repoKey}/{pathForPartialReindex}/reindex":                                 unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody"),
-	"DELETE /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}/versions/{version}":                    unreadRoute("test/server/artifacts/chef", "TestAccCookbookDeletesIgnoreRequestBody"),
-	"DELETE /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}/{version}":                             unreadRoute("test/server/artifacts/chef", "TestAccCookbookDeletesIgnoreRequestBody"),
-	"DELETE /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}":                                       unreadRoute("test/server/artifacts/chef", "TestAccCookbookDeletesIgnoreRequestBody"),
-	"POST /artifactory/api/terraform/remote/v2/workspaces/{id}/actions/lock":                               unreadRoute("test/server/artifacts/terraformbackend", "TestAccWorkspaceActionsIgnoreRequestBody"),
-	"POST /artifactory/api/terraform/remote/v2/workspaces/{id}/actions/unlock":                             unreadRoute("test/server/artifacts/terraformbackend", "TestAccWorkspaceActionsIgnoreRequestBody"),
-	"POST /artifactory/api/terraform/remote/v2/workspaces/{id}/actions/force-unlock":                       unreadRoute("test/server/artifacts/terraformbackend", "TestAccWorkspaceActionsIgnoreRequestBody"),
-	"DELETE /artifactory/api/terraform/remote/v2/workspaces/{id}":                                          unreadRoute("test/server/artifacts/terraformbackend", "TestAccWorkspaceActionsIgnoreRequestBody"),
-	"DELETE /artifactory/api/terraform/remote/v2/organizations/{repo}/workspaces/{name}":                   unreadRoute("test/server/artifacts/terraformbackend", "TestAccWorkspaceActionsIgnoreRequestBody"),
-	"DELETE /artifactory/api/cargo/{repoKey}/api/v1/crates/{name}/{version}/yank":                          unreadRoute("test/server/artifacts", "TestAccCargoYankIgnoresRequestBody"),
-	"PUT /artifactory/api/cargo/{repoKey}/api/v1/crates/{name}/{version}/unyank":                           unreadRoute("test/server/artifacts", "TestAccCargoYankIgnoresRequestBody"),
-	"POST /artifactory/api/retention/search":                                                               boundedBody("aqlBodyLimit", "test/server/artifacts", "TestAccAQLRequestReadBound"),
-	"POST /artifactory/api/search/aql":                                                                     boundedBody("aqlBodyLimit", "test/server/artifacts", "TestAccAQLRequestReadBound"),
-	"POST /artifactory/api/terraform/remote/v2/organizations/{repo}/workspaces":                            boundedBody("bodyLimit", "internal/artifacts/ecosystem/terraformbackend/http", "TestAccBodyLimitsAndDisconnect"),
-	"POST /artifactory/api/lfs/{repoKey}/locks":                                                            boundedBody("maxLockRequest", "internal/artifacts/ecosystem/gitlfs/http", "TestAccLFSLockRequestBound"),
-	"POST /artifactory/api/lfs/{repoKey}/locks/verify":                                                     boundedBody("maxLockRequest", "internal/artifacts/ecosystem/gitlfs/http", "TestAccLFSLockRequestBound"),
-	"POST /artifactory/api/lfs/{repoKey}/locks/{id}/unlock":                                                boundedBody("maxLockRequest", "internal/artifacts/ecosystem/gitlfs/http", "TestAccLFSLockRequestBound"),
-	"POST /artifactory/api/lfs/{repoKey}/objects/batch":                                                    boundedBody("maxBatchBytes", "internal/artifacts/ecosystem/gitlfs/http", "TestAccLFSBatchRequestBound"),
-	"PUT /artifactory/api/npm/{repoKey}/-/user/org.couchdb.user:{user}":                                    boundedBody("loginBodyMax", "internal/artifacts/ecosystem/npm/http", "TestAccLoginNames"),
-	"POST /artifactory/api/ansible/{repoKey}/api/v3/artifacts/collections":                                 storedBody("2*ansiblefmt.MaxArchiveBytes+maxPageBytes", "The multipart file contains the collection archive to publish."),
-	"POST /artifactory/api/ansible/{repoKey}/api/v3/artifacts/collections/":                                storedBody("2*ansiblefmt.MaxArchiveBytes+maxPageBytes", "The multipart file contains the collection archive to publish."),
-	"POST /artifactory/api/chef/{repoKey}/api/v1/cookbooks":                                                storedBody("2*cheffmt.MaxArchiveBytes", "The uploaded cookbook is stored as an artifact."),
-	"POST /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}":                                         storedBody("2*cheffmt.MaxArchiveBytes", "The uploaded cookbook is stored as an artifact."),
-	"POST /artifactory/api/gems/{repoKey}/api/v1/gems":                                                     storedBody("gemfmt.MaxGemBytes", "The request contains the gem to publish."),
-	"POST /artifactory/api/gems/{repoKey}/api/v1/gems/":                                                    storedBody("gemfmt.MaxGemBytes", "The request contains the gem to publish."),
-	"POST /artifactory/api/cran/{repoKey}/binaries":                                                        storedBody("cranUploadLimit", "CRAN spools the uploaded package archive before publishing it."),
-	"POST /artifactory/api/cran/{repoKey}/sources":                                                         storedBody("cranUploadLimit", "CRAN spools the uploaded package archive before publishing it."),
-	"POST /artifactory/api/pub/{repoKey}/api/packages/versions/new":                                        storedBody("maxMultipartBytes", "The multipart file contains the Dart package archive."),
-	"POST /artifactory/api/skills/{repoKey}/api/v1/skills":                                                 storedBody("skillsfmt.MaxArchiveBytes+maxPayloadBytes+(1<<20)", "The multipart upload contains a skill archive."),
-	"PUT /artifactory/api/agentpackages/{repoKey}/v1/packages/{owner}/{name}/versions/{version}":           storedBody("apmfmt.MaxArchiveBytes", "This request publishes the agent package archive."),
-	"PUT /artifactory/api/lfs/{repoKey}/objects/{oid}":                                                     storedBody("maxObjectBytes and the declared object size", "The body supplies the Git LFS object content."),
-	"PUT /artifactory/api/huggingfaceml/{repoKey}/lfs/upload/{oid}":                                        storedBody("size from the signed upload request", "The body supplies the Git LFS object content."),
-	"PUT /artifactory/api/cargo/{repoKey}/api/v1/crates/new":                                               storedBody("cargo.MaxCrate+maxPublishMetadata+16", "The publish request contains the crate archive and its metadata."),
-	"POST /artifactory/api/luarocks/{repoKey}/api/1/{key}/upload":                                          storedBody("pkgroute.maxFormFields (non-file fields)", "LuaRocks stores the multipart file and optional signature in blob storage."),
-	"POST /artifactory/api/luarocks/{repoKey}/api/1/{key}/upload_rock/{versionID}":                         storedBody("pkgroute.maxFormFields (non-file fields)", "LuaRocks stores the multipart file and optional signature in blob storage."),
-	"PUT /artifactory/api/system/configuration/baseUrl":                                                    boundedBody("configurationhttp.urlBaseBodyLimit", "internal/configuration/adapters/http", "TestAccPutBaseURL"),
-	"POST /artifactory/api/aieditorextensions/{repoKey}/_apis/public/gallery/extensionquery":               boundedBody("maxQueryBody", "internal/artifacts/ecosystem/aieditorextensions/http", "TestUnitGalleryQueryGrammarAndCacheSeparation"),
-	"PUT /artifactory/api/storage/{repoKey}":                                                               storagePropertiesBody,
-	"PUT /artifactory/api/storage/{repoKey}/{itemPath}":                                                    storagePropertiesBody,
-	"PUT /artifactory/api/storage/{repoKey}/*":                                                             storagePropertiesBody,
-	"DELETE /artifactory/api/storage/{repoKey}":                                                            storagePropertiesBody,
-	"DELETE /artifactory/api/storage/{repoKey}/{itemPath}":                                                 storagePropertiesBody,
-	"DELETE /artifactory/api/storage/{repoKey}/*":                                                          storagePropertiesBody,
-	"DELETE /artifactweave/peer/v1/pair":                                                                   peerRequestBody,
-	"POST /artifactweave/peer/v1/pair":                                                                     peerRequestBody,
-	"POST /artifactweave/peer/v1/repositories/{repoKey}/cleanup-exclusions":                                peerRequestBody,
-	"POST /artifactweave/peer/v1/repositories/{repoKey}/downloads":                                         peerRequestBody,
-	"POST /artifactweave/peer/v1/streams/{stream}/events":                                                  peerRequestBody,
-	"POST /artifactweave/peer/v1/streams/{stream}/resync":                                                  peerRequestBody,
-	"PUT /artifactweave/peer/v1/repositories/{repoKey}":                                                    peerRequestBody,
-	"PUT /artifactweave/peer/v1/token-keys":                                                                peerRequestBody,
-	"PUT /artifactweave/peer/v1/trusted-keys":                                                              peerRequestBody,
-	"POST /artifactory/api/system/usage":                                                                   {bodyRouteEvidence: bodyRouteEvidence{class: "own", bound: "configurationhttp.SinkBodyLimit", testPackage: "internal/app", testName: "TestAccTelemetrySinkBodyLimit"}},
-	"POST /jfconnect/api/v1/backoffice/metrics/log":                                                        {bodyRouteEvidence: bodyRouteEvidence{class: "own", bound: "configurationhttp.SinkBodyLimit", testPackage: "internal/app", testName: "TestAccTelemetrySinkBodyLimit"}},
-	"PUT /artifactory/api/v1/uploads/part":                                                                 {bodyRouteEvidence: bodyRouteEvidence{class: "streaming", bound: "multipart.MaxPartSize", reason: "The handler streams an artifact part into the multipart upload."}},
+func deployBody() bodyRoute {
+	row := artifactDeploy
+	row.branches = map[string]bodyRouteEvidence{
+		"recordChecksum":   boundedBody("checksumSidecarLimit", "test/server/artifacts", "TestAccDeploymentBodyBranches").bodyRouteEvidence,
+		"makeFolder":       unreadRoute("test/server/artifacts", "TestAccDeploymentBodyBranches").bodyRouteEvidence,
+		"deployByChecksum": unreadRoute("test/server/artifacts", "TestAccDeploymentBodyBranches").bodyRouteEvidence,
+	}
+	return row
+}
+
+func conanBody(row bodyRoute) bodyRoute {
+	row.branches = map[string]bodyRouteEvidence{
+		"upload manifest": boundedBody("maxManifest", "test/server/artifacts/conan", "TestAccConanManifestAndUploadRejections").bodyRouteEvidence,
+	}
+	return packageWildcard(row, "conan", map[string]bodyRouteEvidence{"upload": conanUpload.bodyRouteEvidence})
+}
+
+func dockerBody(row bodyRoute) bodyRoute {
+	return packageWildcard(row, "docker", map[string]bodyRouteEvidence{
+		"startUpload":  dockerBlob.bodyRouteEvidence,
+		"chunk":        dockerChunk.bodyRouteEvidence,
+		"readManifest": dockerManifest.bodyRouteEvidence,
+	})
+}
+
+func npmBody(row bodyRoute) bodyRoute {
+	const pkg = "internal/artifacts/ecosystem/npm/http"
+	row.branches = map[string]bodyRouteEvidence{
+		"publish metadata update": boundedBody("h.maxPublish", pkg, "TestAccPublishSizeLimits").bodyRouteEvidence,
+	}
+	return packageWildcard(row, "npm", map[string]bodyRouteEvidence{
+		"publish":           npmPublish.bodyRouteEvidence,
+		"unpublishVersions": boundedBody("h.maxPublish", pkg, "TestAccUnpublishRefusals").bodyRouteEvidence,
+		"addTag":            npmTag.bodyRouteEvidence,
+		"login":             boundedBody("loginBodyMax", pkg, "TestAccLoginNames").bodyRouteEvidence,
+	})
+}
+
+// Keep this list independent of the route walk. A newly mounted method
+// needs its own evidence even when the other methods share one dispatcher.
+var bodyRoutes = allBodyRoutes()
+
+func allBodyRoutes() map[string]bodyRoute {
+	rows := operationBodyRoutes()
+	for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
+		for _, pattern := range []string{
+			"/.well-known/terraform.json", "/apptrust/*", "/evidence/*", "/lifecycle/*", "/mc/*", "/xray/*",
+			"/artifactory/api/conan/{repoKey}/", "/v2", "/artifactory/api/docker/{repoKey}/v2",
+			"/artifactory/api/docker/{repo-key}/v2/_catalog", "/artifactory/api/docker/{repo-key}/v2/{imageName}/tags/list",
+		} {
+			rows[method+" "+pattern] = unsupportedMethod
+		}
+		rows[method+" /artifactory/api/terraform/*"] = packageWildcard(unsupportedMethod, "terraform", nil)
+	}
+	for _, prefix := range []string{"/v2/*", "/artifactory/api/docker/{repoKey}/v2/*"} {
+		rows["POST "+prefix] = dockerBody(dockerBlob)
+		rows["PATCH "+prefix] = dockerBody(dockerChunk)
+		rows["PUT "+prefix] = dockerBody(dockerManifest)
+		rows["DELETE "+prefix] = dockerBody(unreadRoute("test/server/artifacts", "TestAccDockerCancellationIgnoresRequestBody"))
+	}
+	return rows
+}
+
+func operationBodyRoutes() map[string]bodyRoute {
+	const item = "/artifactory/{repoKey:(?:[^a/][^/]*|a(?:[^p/][^/]*)?|ap(?:[^i/][^/]*)?|api[^/]+)}/"
+	const backend = "internal/artifacts/ecosystem/terraformbackend/http"
+	const hub = "test/server/artifacts/huggingface"
+	mavenCalculation := unreadRoute("test/server/artifacts/maven", "TestAccCalculateMetadataOverHTTP")
+	pomGeneration := unreadRoute("test/server/artifacts/maven", "TestAccGeneratePomOverHTTP")
+	loginForm := boundedBody("loginFormBodyLimit", "internal/access/adapters/http/login", "TestUnitNativeLoginBodyLimits")
+	modelCommit := boundedBody("maxCommitBody", "internal/artifacts/ecosystem/machinelearning/http", "TestUnitModelCommitBodyLimit")
+	gemYank := boundedBody("maxYankBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds")
+	hubMetadata := boundedBody("maxMetadataBody", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds")
+	nugetMutation := unreadRoute("test/server/artifacts/nuget", "TestAccNuGetClientWrites")
+	packageOperation := unreadRoute("test/server/artifacts", "TestAccPackageOperationsIgnoreRequestBody")
+	cookbookDeletion := unreadRoute("test/server/artifacts/chef", "TestAccCookbookDeletesIgnoreRequestBody")
+	workspaceAction := unreadRoute("test/server/artifacts/terraformbackend", "TestAccWorkspaceActionsIgnoreRequestBody")
+	cargoYank := unreadRoute("test/server/artifacts", "TestAccCargoYankIgnoresRequestBody")
+	aqlQuery := boundedBody("aqlBodyLimit", "test/server/artifacts", "TestAccAQLRequestReadBound")
+	lfsLock := boundedBody("maxLockRequest", "internal/artifacts/ecosystem/gitlfs/http", "TestAccLFSLockRequestBound")
+	ansibleUpload := storedBody("2*ansiblefmt.MaxArchiveBytes+maxPageBytes", "The multipart file contains the collection archive to publish.")
+	cookbookUpload := storedBody("2*cheffmt.MaxArchiveBytes", "The uploaded cookbook is stored as an artifact.")
+	gemUpload := storedBody("gemfmt.MaxGemBytes", "The request contains the gem to publish.")
+	cranUpload := storedBody("cranUploadLimit", "CRAN spools the uploaded package archive before publishing it.")
+	luaUpload := storedBody("pkgroute.maxFormFields (non-file fields)", "LuaRocks stores the multipart file and optional signature in blob storage.")
+	return map[string]bodyRoute{
+		"POST /artifactory/api/system/configuration":        unsupportedMethod,
+		"DELETE /artifactory/api/composer/*":                packageWildcard(unsupportedMethod, "composer", nil),
+		"PUT /artifactory/api/composer/*":                   packageWildcard(unsupportedMethod, "composer", nil),
+		"PATCH /artifactory/api/composer/*":                 packageWildcard(unsupportedMethod, "composer", nil),
+		"POST /artifactory/api/conan/{repoKey}/*":           conanBody(unsupportedMethod),
+		"PATCH /artifactory/api/conan/{repoKey}/*":          conanBody(unsupportedMethod),
+		"DELETE /artifactory/api/conan/{repoKey}/*":         conanBody(unreadRoute("test/server/artifacts/conan", "TestAccConanSearchAndPackageDeletion")),
+		"PUT /artifactory/api/conan/{repoKey}/*":            conanBody(conanUpload),
+		"PUT /artifactory/api/npm/{repoKey}/*":              npmBody(npmPublish),
+		"PUT /artifactory/api/npm/{repoKey}/-/package/*":    npmBody(npmTag),
+		"DELETE /artifactory/api/npm/{repoKey}/*":           npmBody(npmDelete),
+		"DELETE /artifactory/api/npm/{repoKey}/-/package/*": npmBody(npmDelete),
+		"PUT /artifactory/api/pypi/{repoKey}/*":             packageWildcard(deployBody(), "pypi", nil),
+		"PUT /artifactory/api/go/{repoKey}/*": packageWildcard(goUpload, "golang", map[string]bodyRouteEvidence{
+			"publish":   goUpload.bodyRouteEvidence,
+			"storeInfo": boundedBody("goformat.MaxInfo", "test/server/artifacts", "TestAccPackageMetadataRequestReadBounds").bodyRouteEvidence,
+		}),
+
+		"POST /artifactory/api/terraform/remote/v2/workspaces/{id}/state-versions":                     boundedBody("bodyLimit", backend, "TestAccBodyLimitsAndDisconnect"),
+		"PUT /artifactory/api/terraform/remote/v2/state-versions/{id}/content":                         boundedBody("rawStateLimit", backend, "TestAccRawStateUploadLimit"),
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/models/{owner}/{name}/commit/{revision}":    boundedBody("maxCommitBody", hub, "TestAccHubInstructionBodyBounds"),
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/datasets/{owner}/{name}/commit/{revision}":  boundedBody("maxCommitBody", hub, "TestAccHubInstructionBodyBounds"),
+		"POST /artifactory/api/huggingfaceml/{repoKey}/xet/{kind}/{owner}/{name}/{revision}/v1/shards": boundedBody("xet.MaxShard", hub, "TestAccHubInstructionBodyBounds"),
+		"POST /artifactory/api/huggingfaceml/{repoKey}/xet/{kind}/{owner}/{name}/{revision}/v2/shards": boundedBody("xet.MaxShard", hub, "TestAccHubInstructionBodyBounds"),
+
+		"POST /artifactory/api/copy/{srcRepoKey}/*":                 itemMutation,
+		"POST /artifactory/api/move/{srcRepoKey}/*":                 itemMutation,
+		"POST /artifactory/api/trash/restore/*":                     itemMutation,
+		"DELETE /artifactory/api/trash/clean/*":                     itemMutation,
+		"POST /artifactory/api/zap/*":                               unreadRoute("test/server/artifacts", "TestAccCacheMaintenancePermissionsAndAliases"),
+		"DELETE " + item + "*":                                      itemMutation,
+		"PUT " + item + "*":                                         deployBody(),
+		"PUT " + item + "{filePath}":                                deployBody(),
+		"POST /artifactory/api/maven/calculateMetadata/{repoKey}/*": packageWildcard(mavenCalculation, "maven", nil),
+		"POST /artifactory/api/maven/generatePom/{repoKey}/*":       packageWildcard(pomGeneration, "maven", nil),
+
+		"POST /artifactory/api/composer/*": packageWildcard(
+			unreadRoute("test/server/artifacts", "TestAccComposerReindexIgnoresRequestBody"),
+			"composer",
+			nil,
+		),
+		"DELETE /artifactory/api/npm/{repoKey}/-/user/token/{token}": unreadRoute(
+			"test/server/artifacts/npm",
+			"TestAccNPMLogoutTokenNotLogged",
+		),
+		"POST /artifactory/api/maven/calculateMetadata/{repoKey}/{folderPath}": mavenCalculation,
+		"POST /artifactory/api/maven/generatePom/{repoKey}/{jarFilePath}":      pomGeneration,
+		"POST /artifactory/api/oauth2/token":                                   loginForm,
+		"POST /ui/native-login":                                                loginForm,
+		"POST /artifactory/api/npm/{repoKey}/-/v1/login": boundedBody(
+			"npmLoginBodyLimit",
+			"internal/access/adapters/http/login",
+			"TestUnitNativeLoginBodyLimits",
+		),
+		"PUT /artifactory/api/machinelearning/{repoKey}/model/entity-manifest/{namespace}/{name}/{version}/{transaction}": modelCommit,
+		"PUT /artifactory/api/machinelearning/{repoKey}/model/entity-manifest/{name}/{version}/{transaction}":             modelCommit,
+		"POST /artifactory/api/bower/{repoKey}/packages": boundedBody(
+			"maxRegistrationBody",
+			"test/server/artifacts",
+			"TestAccPackageMetadataRequestReadBounds",
+		),
+		"DELETE /artifactory/api/gems/{repoKey}/api/v1/gems/yank": gemYank,
+		"DELETE /artifactory/api/gems/{repoKey}/api/v1/yank":      gemYank,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/artifactweave/migrations/legacy-layout": boundedBody(
+			"maxMigrationBody",
+			"test/server/artifacts",
+			"TestAccPackageMetadataRequestReadBounds",
+		),
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/repos/create":                                   hubMetadata,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/models/{owner}/{name}/preupload/{revision}":     hubMetadata,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/datasets/{owner}/{name}/preupload/{revision}":   hubMetadata,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/models/{owner}/{name}/branch/{revision}":        hubMetadata,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/api/datasets/{owner}/{name}/branch/{revision}":      hubMetadata,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/{owner}/{name}.git/info/lfs/objects/batch":          hubMetadata,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/datasets/{owner}/{name}.git/info/lfs/objects/batch": hubMetadata,
+		"POST /artifactory/api/huggingfaceml/{repoKey}/xet/{kind}/{owner}/{name}/{revision}/v1/xorbs/default/{hash}": storedBody(
+			"xet.MaxEncodedXorb",
+			"The Xet upload stores the verified encoded Xorb as a blob.",
+		),
+		"PUT /artifactory/api/nuget/v3/{repoKey}/symbols":  nugetUpload,
+		"PUT /artifactory/api/nuget/v3/{repoKey}/symbols/": nugetUpload,
+		"PUT /artifactory/api/nuget/{repoKey}/":            nugetUpload,
+		"POST /artifactory/api/pypi/{repoKey}/":            pypiUpload,
+		"PUT /artifactory/api/nuget/{repoKey}/*":           packageWildcard(nugetUpload, "nuget", nil),
+		"POST /artifactory/api/pypi/{repoKey}/*":           packageWildcard(pypiUpload, "pypi", nil),
+		"POST /artifactory/api/nuget/{repoKey}/*": packageWildcard(
+			nugetMutation,
+			"nuget",
+			nil,
+		),
+		"DELETE /artifactory/api/nuget/{repoKey}/*": packageWildcard(
+			nugetMutation,
+			"nuget",
+			nil,
+		),
+		"PUT /artifactory/api/nix/{repoKey}/*": packageWildcard(
+			nixUpload,
+			"nix",
+			map[string]bodyRouteEvidence{"put": nixUpload.bodyRouteEvidence},
+		),
+		"DELETE /artifactory/api/nix/{repoKey}/*": packageWildcard(
+			unreadRoute("test/server/artifacts/nix", "TestAccNixDeleteIgnoresRequestBody"),
+			"nix",
+			map[string]bodyRouteEvidence{"put": nixUpload.bodyRouteEvidence},
+		),
+		"PUT /artifactory/api/swift/{repoKey}/*": packageWildcard(
+			swiftUpload,
+			"swift",
+			map[string]bodyRouteEvidence{"uploadRelease": swiftUpload.bodyRouteEvidence},
+		),
+
+		"POST /artifactory/api/copy/{srcRepoKey}/{srcFilePath}":                                                itemMutation,
+		"POST /artifactory/api/move/{srcRepoKey}/{srcFilePath}":                                                itemMutation,
+		"POST /artifactory/api/zap/{repoPath}":                                                                 itemMutation,
+		"DELETE " + item + "{filePath}":                                                                        itemMutation,
+		"POST /artifactory/api/machinelearning/{repoKey}/model/{namespace}/{name}/start-transaction/{version}": packageOperation,
+		"POST /artifactory/api/machinelearning/{repoKey}/model/{namespace}/{name}/start-transaction":           packageOperation,
+		"POST /artifactory/api/machinelearning/{repoKey}/model/{name}/start-transaction/{version}":             packageOperation,
+		"POST /artifactory/api/machinelearning/{repoKey}/model/{name}/start-transaction":                       packageOperation,
+		"POST /artifactory/api/chef/{repoKey}/reindex":                                                         packageOperation,
+		"POST /artifactory/api/nix/{repoKey}/reindex":                                                          packageOperation,
+		"POST /artifactory/api/puppet/{repoKey}/reindex":                                                       packageOperation,
+		"POST /artifactory/api/helm/{repoKey}/{pathForPartialReindex}/reindex":                                 packageOperation,
+		"DELETE /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}/versions/{version}":                    cookbookDeletion,
+		"DELETE /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}/{version}":                             cookbookDeletion,
+		"DELETE /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}":                                       cookbookDeletion,
+		"POST /artifactory/api/terraform/remote/v2/workspaces/{id}/actions/lock":                               workspaceAction,
+		"POST /artifactory/api/terraform/remote/v2/workspaces/{id}/actions/unlock":                             workspaceAction,
+		"POST /artifactory/api/terraform/remote/v2/workspaces/{id}/actions/force-unlock":                       workspaceAction,
+		"DELETE /artifactory/api/terraform/remote/v2/workspaces/{id}":                                          workspaceAction,
+		"DELETE /artifactory/api/terraform/remote/v2/organizations/{repo}/workspaces/{name}":                   workspaceAction,
+		"DELETE /artifactory/api/cargo/{repoKey}/api/v1/crates/{name}/{version}/yank":                          cargoYank,
+		"PUT /artifactory/api/cargo/{repoKey}/api/v1/crates/{name}/{version}/unyank":                           cargoYank,
+		"POST /artifactory/api/retention/search":                                                               aqlQuery,
+		"POST /artifactory/api/search/aql":                                                                     aqlQuery,
+		"POST /artifactory/api/terraform/remote/v2/organizations/{repo}/workspaces": boundedBody(
+			"bodyLimit",
+			"internal/artifacts/ecosystem/terraformbackend/http",
+			"TestAccBodyLimitsAndDisconnect",
+		),
+		"POST /artifactory/api/lfs/{repoKey}/locks":             lfsLock,
+		"POST /artifactory/api/lfs/{repoKey}/locks/verify":      lfsLock,
+		"POST /artifactory/api/lfs/{repoKey}/locks/{id}/unlock": lfsLock,
+		"POST /artifactory/api/lfs/{repoKey}/objects/batch": boundedBody(
+			"maxBatchBytes",
+			"internal/artifacts/ecosystem/gitlfs/http",
+			"TestAccLFSBatchRequestBound",
+		),
+		"PUT /artifactory/api/npm/{repoKey}/-/user/org.couchdb.user:{user}": boundedBody(
+			"loginBodyMax",
+			"internal/artifacts/ecosystem/npm/http",
+			"TestAccLoginNames",
+		),
+		"POST /artifactory/api/ansible/{repoKey}/api/v3/artifacts/collections":  ansibleUpload,
+		"POST /artifactory/api/ansible/{repoKey}/api/v3/artifacts/collections/": ansibleUpload,
+		"POST /artifactory/api/chef/{repoKey}/api/v1/cookbooks":                 cookbookUpload,
+		"POST /artifactory/api/chef/{repoKey}/api/v1/cookbooks/{name}":          cookbookUpload,
+		"POST /artifactory/api/gems/{repoKey}/api/v1/gems":                      gemUpload,
+		"POST /artifactory/api/gems/{repoKey}/api/v1/gems/":                     gemUpload,
+		"POST /artifactory/api/cran/{repoKey}/binaries":                         cranUpload,
+		"POST /artifactory/api/cran/{repoKey}/sources":                          cranUpload,
+		"POST /artifactory/api/pub/{repoKey}/api/packages/versions/new": storedBody(
+			"maxMultipartBytes",
+			"The multipart file contains the Dart package archive.",
+		),
+		"POST /artifactory/api/skills/{repoKey}/api/v1/skills": storedBody(
+			"skillsfmt.MaxArchiveBytes+maxPayloadBytes+(1<<20)",
+			"The multipart upload contains a skill archive.",
+		),
+		"PUT /artifactory/api/agentpackages/{repoKey}/v1/packages/{owner}/{name}/versions/{version}": storedBody(
+			"apmfmt.MaxArchiveBytes",
+			"This request publishes the agent package archive.",
+		),
+		"PUT /artifactory/api/lfs/{repoKey}/objects/{oid}": storedBody(
+			"maxObjectBytes and the declared object size",
+			"The body supplies the Git LFS object content.",
+		),
+		"PUT /artifactory/api/huggingfaceml/{repoKey}/lfs/upload/{oid}": storedBody(
+			"size from the signed upload request",
+			"The body supplies the Git LFS object content.",
+		),
+		"PUT /artifactory/api/cargo/{repoKey}/api/v1/crates/new": storedBody(
+			"cargo.MaxCrate+maxPublishMetadata+16",
+			"The publish request contains the crate archive and its metadata.",
+		),
+		"POST /artifactory/api/luarocks/{repoKey}/api/1/{key}/upload":                  luaUpload,
+		"POST /artifactory/api/luarocks/{repoKey}/api/1/{key}/upload_rock/{versionID}": luaUpload,
+		"PUT /artifactory/api/system/configuration/baseUrl": boundedBody(
+			"configurationhttp.urlBaseBodyLimit",
+			"internal/configuration/adapters/http",
+			"TestAccPutBaseURL",
+		),
+		"POST /artifactory/api/aieditorextensions/{repoKey}/_apis/public/gallery/extensionquery": boundedBody(
+			"maxQueryBody",
+			"internal/artifacts/ecosystem/aieditorextensions/http",
+			"TestUnitGalleryQueryGrammarAndCacheSeparation",
+		),
+		"PUT /artifactory/api/storage/{repoKey}":                                storagePropertiesBody,
+		"PUT /artifactory/api/storage/{repoKey}/{itemPath}":                     storagePropertiesBody,
+		"PUT /artifactory/api/storage/{repoKey}/*":                              storagePropertiesBody,
+		"DELETE /artifactory/api/storage/{repoKey}":                             storagePropertiesBody,
+		"DELETE /artifactory/api/storage/{repoKey}/{itemPath}":                  storagePropertiesBody,
+		"DELETE /artifactory/api/storage/{repoKey}/*":                           storagePropertiesBody,
+		"DELETE /artifactweave/peer/v1/pair":                                    peerRequestBody,
+		"POST /artifactweave/peer/v1/pair":                                      peerRequestBody,
+		"POST /artifactweave/peer/v1/repositories/{repoKey}/cleanup-exclusions": peerRequestBody,
+		"POST /artifactweave/peer/v1/repositories/{repoKey}/downloads":          peerRequestBody,
+		"POST /artifactweave/peer/v1/streams/{stream}/events":                   peerRequestBody,
+		"POST /artifactweave/peer/v1/streams/{stream}/resync":                   peerRequestBody,
+		"PUT /artifactweave/peer/v1/repositories/{repoKey}":                     peerRequestBody,
+		"PUT /artifactweave/peer/v1/token-keys":                                 peerRequestBody,
+		"PUT /artifactweave/peer/v1/trusted-keys":                               peerRequestBody,
+		"POST /artifactory/api/system/usage": {
+			bodyRouteEvidence: bodyRouteEvidence{class: "own", bound: "configurationhttp.SinkBodyLimit", testPackage: "internal/app", testName: "TestAccTelemetrySinkBodyLimit"},
+		},
+		"POST /jfconnect/api/v1/backoffice/metrics/log": {
+			bodyRouteEvidence: bodyRouteEvidence{class: "own", bound: "configurationhttp.SinkBodyLimit", testPackage: "internal/app", testName: "TestAccTelemetrySinkBodyLimit"},
+		},
+		"PUT /artifactory/api/v1/uploads/part": {
+			bodyRouteEvidence: bodyRouteEvidence{class: "streaming", bound: "multipart.MaxPartSize", reason: "The handler streams an artifact part into the multipart upload."},
+		},
+	}
 }
 
 const probeBodyLimit = 1024
@@ -252,6 +502,10 @@ func checkBodyRoutes(t *testing.T, routers []bodyGuardRouter, table map[string]b
 			// A literal route can shadow a parameter or wildcard in the concrete URL.
 			// A response is evidence only for the route that actually ran.
 			matched := router.Find(chi.NewRouteContext(), method, path)
+			if matched != pattern && strings.HasSuffix(pattern, "/*") {
+				path += "/example"
+				matched = router.Find(chi.NewRouteContext(), method, path)
+			}
 			if matched != pattern {
 				problems = append(problems, fmt.Sprintf("%s: probe %s matches %s", key, path, matched))
 				continue
@@ -433,6 +687,9 @@ func validateBodyRoute(t *testing.T, packages bodyPackageCache, row bodyRoute) [
 		}
 	}
 	check("", row.bodyRouteEvidence)
+	for name, branch := range row.branches {
+		check(name+": ", branch)
+	}
 	if row.readerPackage == "" {
 		if len(row.readers) != 0 {
 			problems = append(problems, "missing reader package")
