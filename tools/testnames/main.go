@@ -36,6 +36,12 @@ var testMainOwners = map[string]string{
 }
 
 var fuzzOwners = map[string]string{
+	"internal/federation/core/peer/fuzz_test.go:FuzzStructuredFields":               "three-OS Go test matrix (seed corpus)",
+	"internal/federation/core/peer/fuzz_test.go:FuzzParseSignature":                 "three-OS Go test matrix (seed corpus)",
+	"internal/federation/core/peer/fuzz_test.go:FuzzContentDigest":                  "three-OS Go test matrix (seed corpus)",
+	"internal/federation/core/peer/fuzz_test.go:FuzzParseVersion":                   "three-OS Go test matrix (seed corpus)",
+	"internal/federation/core/pairing/fuzz_test.go:FuzzPairingTokenParse":           "three-OS Go test matrix (seed corpus)",
+	"internal/workers/adapters/sandbox/fuzz_test.go:FuzzReadFrame":                  "three-OS Go test matrix (seed corpus)",
 	"internal/artifacts/core/layout/fuzz_test.go:FuzzLayoutCompile":                 "three-OS Go test matrix (seed corpus)",
 	"internal/artifacts/core/layout/fuzz_test.go:FuzzLayoutTranslate":               "three-OS Go test matrix (seed corpus)",
 	"internal/artifacts/core/aql/fuzz_test.go:FuzzAQLParse":                         "three-OS Go test matrix (seed corpus)",

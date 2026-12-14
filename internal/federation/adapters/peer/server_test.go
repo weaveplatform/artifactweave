@@ -137,6 +137,68 @@ func TestUnitMiddlewareServesVerified(t *testing.T) {
 	}
 }
 
+func TestUnitMiddlewareSignedBodyIntegrity(t *testing.T) {
+	valid := []byte(`{"events":[]}`)
+	changed := []byte(`{"Events":[]}`)
+	signed := newFixture(t).request(t, http.MethodPost, path, valid)
+	pub, _ := key(1)
+	for _, tc := range []struct {
+		name    string
+		body    []byte
+		verdict error
+		status  int
+		calls   int32
+	}{
+		{"valid body", valid, nil, http.StatusOK, 1},
+		{"changed body", changed, corepeer.ErrDigest, http.StatusUnauthorized, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, origin+path, bytes.NewReader(tc.body))
+			r.Header = signed.Header.Clone()
+			version, err := corepeer.ParseVersion(r.Header.Get(corepeer.HeaderProtocol))
+			if err != nil || !version.Compatible() {
+				t.Fatal("expected a compatible protocol version")
+			}
+
+			// Both requests carry the same valid signature. It authenticates the
+			// digest header, so check the body bytes against that digest separately.
+			sig, err := corepeer.ParseSignature(r.Header)
+			msg := corepeer.Message{Method: r.Method, TargetURI: origin + path, Header: r.Header}
+			if err != nil || !sig.Covers(corepeer.Component{Name: "content-digest"}) || sig.Verify(msg, pub) != nil {
+				t.Fatal("expected a valid signature covering the digest")
+			}
+			digest, err := corepeer.DigestSHA256(r.Header.Get(corepeer.HeaderContentDigest))
+			sum := sha256.Sum256(tc.body)
+			if err != nil || bytes.Equal(digest, sum[:]) != (tc.verdict == nil) {
+				t.Fatal("unexpected signed body digest result")
+			}
+
+			// Transport verification records a nonce. Use a separate store so the
+			// middleware sees each request for the first time.
+			check := newFixture(t)
+			_, err = check.server.Verifier.VerifyRequest(t.Context(), corepeer.Request{
+				Method: r.Method, TargetURI: origin + path, Header: r.Header.Clone(), Body: tc.body,
+			})
+			if !errors.Is(err, tc.verdict) {
+				t.Fatal("unexpected transport verdict")
+			}
+			f := newFixture(t)
+			f.server.MaxRequestBody = 4096
+			w := f.serve(r)
+			if calls := f.calls.Load(); w.Code != tc.status || calls != tc.calls {
+				t.Fatalf("status %d, calls %d, want %d and %d", w.Code, calls, tc.status, tc.calls)
+			}
+			if w.Code == http.StatusUnauthorized {
+				var got struct{ Code, Message string }
+				if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Code != "UNAUTHORIZED" ||
+					got.Message != "Content-Digest does not match the request body" {
+					t.Error("expected the fixed digest refusal")
+				}
+			}
+		})
+	}
+}
+
 // TestUnitMiddlewareRefusals sends each refused request and checks that the
 // handler never ran, the status and flat envelope, and that the answer
 // repeats no signature or nonce.

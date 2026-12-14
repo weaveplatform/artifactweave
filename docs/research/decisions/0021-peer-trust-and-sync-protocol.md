@@ -541,6 +541,11 @@ The restore regressions in `core/sync` cover rewound and healthy peers, stream i
   middleware refusals with no handler effect, a tampered answer refused by the client,
   and two instances exchanging every peer operation signed
   (`TestAccPeerOperationsSignedBetweenInstances`).
+- `FuzzStructuredFields`, `FuzzParseSignature`, `FuzzContentDigest`, `FuzzParseVersion`
+  and `FuzzPairingTokenParse` exercise decoder refusals and round trips, while
+  [`TestUnitMiddlewareSignedBodyIntegrity`](../../../internal/federation/adapters/peer/server_test.go)
+  verifies the signed transport and checks that a one-byte body change returns 401
+  before the handler runs.
 - Handler tests for `pairings`, `pairing` (all three methods, with and without `force`),
   `revoke` and `exchange` answers and messages, and for both use cases, including a
   receiving-only peer's event batch refused with 403.
