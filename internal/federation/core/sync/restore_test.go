@@ -465,6 +465,7 @@ func TestUnitOrdinarySnapshotCheckpointSurvivesHeadAdvance(t *testing.T) {
 		pair(t, a, b, fed, model.DeliveryPulled, model.DeliveryPull)
 		a.put("value", "expired-7")
 		*a.clock = a.clock.Add(streamsync.DefaultRetention + time.Minute)
+		*b.clock = *a.clock
 		if err := a.engine.Prune(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -579,6 +580,7 @@ func TestUnitPullAfterUnacknowledgedPositionIsPruned(t *testing.T) {
 	}
 	a.put("value", "expired-7")
 	*a.clock = a.clock.Add(streamsync.DefaultRetention + time.Minute)
+	*b.clock = *a.clock
 	if err := a.engine.Prune(ctx); err != nil {
 		t.Fatal(err)
 	}

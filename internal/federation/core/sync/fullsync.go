@@ -283,6 +283,13 @@ func (e *Engine) snapshotPage(ctx context.Context, p model.Peer, rc Reconciler, 
 	if err := validSnapshot(lower, page.Entries); err != nil {
 		return fmt.Errorf("snapshot of %s from %s: %w", run.Stream, p.InstanceID, err)
 	}
+	// Check the entire remote page, including items the diff would skip.
+	limit := e.eventTimeLimit()
+	for _, en := range page.Entries {
+		if en.Time.Wall > limit {
+			return e.refuseEventTime(ctx, p.InstanceID, run.Stream)
+		}
+	}
 	last := page.NextCursor == ""
 	if !last && len(page.Entries) == 0 {
 		return fmt.Errorf("snapshot of %s from %s: %w: a page before the last has no entries",

@@ -91,6 +91,9 @@
 //
 // # Status
 //
+// P18 SEC-07 exercises clock refusal, restart with the saved timestamp,
+// operator reset and ordered deployment history on SQLite and PostgreSQL.
+//
 // SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
 // Native npm clients verify tarball downloads with the cluster certificate.
 // Each Docker test registry advertises its own loopback token and upload URLs.

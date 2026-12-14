@@ -127,6 +127,9 @@
 //
 // # Status
 //
+// P18 SEC-07 checks every remote HLC against one wall-clock reading per
+// batch or snapshot page before fetching content or changing receiver state.
+//
 // Implemented P13 (PEER-04, PEER-05); Pauser, Observe and Wake for the
 // repository stream (FED-02); recovery, Forget and priority (FED-04);
 // operator retry cancellation and same-stamp pending full-sync repair (FED-06);

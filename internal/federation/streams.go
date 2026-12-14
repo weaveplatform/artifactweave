@@ -36,6 +36,11 @@ type StreamOptions struct {
 	Queue *work.Queue
 	// Retention is federation.outbox_retention; zero is seven days.
 	Retention time.Duration
+	// FutureEventAllowance is federation.future_event_allowance.
+	FutureEventAllowance time.Duration
+	// Now supplies the stream engine's clock before any work is registered.
+	// Nil uses time.Now.
+	Now func() time.Time
 	// Items applies other members' changes to federated repositories (the
 	// artifacts module's FederatedItems). With it OpenStreams registers the
 	// repo:<key> stream kind; without it none is registered, for a test
@@ -77,6 +82,7 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 	e := &streamsync.Engine{
 		Store: store, Kinds: &streamsync.Registry{}, Blobs: o.Blobs, Remote: o.Remote,
 		Queue: o.Queue, Retention: o.Retention, Log: o.Log,
+		FutureEventAllowance: o.FutureEventAllowance, Now: o.Now,
 	}
 	// Each kind ranks its own streams; one set alone would overwrite
 	// another's.

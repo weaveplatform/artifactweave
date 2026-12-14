@@ -124,6 +124,8 @@
 //
 // # Status
 //
+// P18 SEC-07 passes the future event allowance to the federation stream engine.
+//
 // REC-04: Federation wiring supplies the component logger for durable stream divergence.
 //
 // Implemented in P18 (SEC-06). The runtime shares one outbound CRL set across its clients and reloads it every minute.
