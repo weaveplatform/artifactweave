@@ -133,6 +133,13 @@
 // Recipients, Selector and the withheld entry for the access stream (AFED-03).
 // P18 (SEC-09) verifies snapshot cursor stream binding at the engine.
 //
+// REC-04: A peer position identifies its stream and last entry. Foreign positions stop
+// event delivery and persist a divergence notice. Only an operator-authorized
+// snapshot and its checkpoint receipt clear divergence. The sender checks
+// authorization on every reset page and carries the operator's mode to pullers.
+// A pruned position beyond the last acknowledgement pauses delivery unless
+// the sender can verify it against that peer's retained snapshot checkpoint.
+//
 // # Testing
 //
 // The package's tests run two engines over in-memory stores joined by a

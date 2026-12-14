@@ -95,6 +95,8 @@
 //
 // # Status
 //
+// REC-04: The stream engine records and logs divergence, then recognizes operator-authorized snapshot adoption.
+//
 // Implemented in P18 (SEC-06). Push connections receive the runtime’s outbound CRL policy.
 //
 // REP-01 configuration and REP-02/03 bounded direction drivers are implemented.

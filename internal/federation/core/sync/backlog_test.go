@@ -19,14 +19,14 @@ func TestUnitPagesServedRecordTheSequenceSent(t *testing.T) {
 	for range 5 {
 		a.put("k", "v")
 	}
-	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, 1, 2); err != nil {
+	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(1), 2); err != nil {
 		t.Fatal(err)
 	}
 	c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream))
 	if c.SentSeq != 3 || c.Of(3) != outbox.DeliverySent || c.Of(4) != outbox.DeliveryQueued {
 		t.Fatalf("after a page: %+v", c)
 	}
-	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, 1, 1); err != nil {
+	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(1), 1); err != nil {
 		t.Fatal(err)
 	}
 	if c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream)); c.SentSeq != 3 {
@@ -56,7 +56,7 @@ func TestUnitPageServedWritesTheCursorOnce(t *testing.T) {
 		{3, 2, 3, 5},
 		{5, 3, 5, 5}, // the last acknowledgement, with nothing left to send
 	} {
-		if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, step.after, 2); err != nil {
+		if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(step.after), 2); err != nil {
 			t.Fatal(err)
 		}
 		c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream))
@@ -80,9 +80,9 @@ type countingOutbox struct {
 	puts *int
 }
 
-func (o countingOutbox) PutCursor(ctx context.Context, c outbox.PeerCursor) error {
+func (o countingOutbox) RaiseCursor(ctx context.Context, peer, stream string, acked, sent int64, at time.Time) error {
 	*o.puts++
-	return o.OutboxStore.PutCursor(ctx, c) //nolint:wrapcheck // the fake passes the store's own
+	return o.OutboxStore.RaiseCursor(ctx, peer, stream, acked, sent, at) //nolint:wrapcheck // the fake passes the store's own
 }
 
 // TestUnitBacklogReadsTheCursor reads a peer's backlog as the monitoring
@@ -110,7 +110,7 @@ func TestUnitBacklogReadsTheCursor(t *testing.T) {
 	if _, err := a.store.Outbox().Prune(ctx, a.id, stream, 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.store.Outbox().PutCursor(ctx, outbox.PeerCursor{PeerInstanceID: b.id, Stream: stream, LastError: "refused"}); err != nil {
+	if err := a.store.Outbox().FailCursor(ctx, b.id, stream, 0, "refused"); err != nil {
 		t.Fatal(err)
 	}
 	got = must(streamsync.ReadBacklog(ctx, a.store.Outbox(), a.id, b.id, stream))

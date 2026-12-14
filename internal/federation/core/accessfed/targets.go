@@ -309,8 +309,9 @@ func (s Targets) Validate(ctx context.Context, peer string) error {
 // target's refusal as *federated.RemoteRefusal.
 func (s Targets) Broadcast(ctx context.Context, name string) (BroadcastOutcome, error) {
 	var (
-		outcome BroadcastOutcome
-		peer    model.Peer
+		requested time.Time
+		outcome   BroadcastOutcome
+		peer      model.Peer
 	)
 	err := s.tx(ctx, func(ctx context.Context) error {
 		t, err := s.Store.Platform().AccessTarget(ctx, name)
@@ -331,6 +332,12 @@ func (s Targets) Broadcast(ctx context.Context, name string) (BroadcastOutcome, 
 		behind, err := s.behind(ctx, t.PeerInstanceID)
 		if err != nil {
 			return err
+		}
+		if queued || behind || t.BroadcastAt.IsZero() {
+			requested = s.now().UTC().Truncate(time.Microsecond)
+			if err := s.Store.Outbox().RequestCursorReset(ctx, peer.InstanceID, model.AccessStream, requested, true); err != nil {
+				return fmt.Errorf("authorize full broadcast: %w", err)
+			}
 		}
 		switch {
 		case queued:
@@ -358,6 +365,9 @@ func (s Targets) Broadcast(ctx context.Context, name string) (BroadcastOutcome, 
 		case err == nil:
 			return BroadcastSent, nil
 		case errors.As(err, &refusal) && refusal.Status < http.StatusInternalServerError:
+			if clearErr := s.Store.Outbox().CancelCursorReset(ctx, peer.InstanceID, model.AccessStream, requested); clearErr != nil {
+				return 0, fmt.Errorf("cancel refused full broadcast: %w", clearErr)
+			}
 			return 0, fmt.Errorf("full broadcast to %s: %w", name, err)
 		}
 		s.log().WarnContext(ctx, "access federation target unavailable; its full broadcast is queued",
@@ -408,7 +418,7 @@ func (s Targets) behind(ctx context.Context, peer string) (bool, error) {
 	case err != nil:
 		return false, fmt.Errorf("peer %s cursor on the access stream: %w", peer, err)
 	}
-	return c.AckedSeq < head, nil
+	return !c.DivergedAt.IsZero() || c.AckedSeq < head, nil
 }
 
 // SendBroadcast is BroadcastKind's handler: it asks the target to take a
@@ -437,12 +447,19 @@ func (s Targets) SendBroadcast(ctx context.Context, item work.WorkItem) error {
 	if s.Remote == nil {
 		return fmt.Errorf("%w: no peer client to broadcast to %s", work.ErrUnsettled, t.Name)
 	}
+	cursor, err := s.Store.Outbox().Cursor(ctx, p.InstanceID, model.AccessStream)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("read broadcast authorization: %w", err)
+	}
 	err = s.Remote.RequestResync(ctx, p, model.AccessStream, true)
 	var refusal *federated.RemoteRefusal
 	switch {
 	case err == nil:
 		return nil
 	case errors.As(err, &refusal) && refusal.Status < http.StatusInternalServerError:
+		if clearErr := s.Store.Outbox().CancelCursorReset(ctx, p.InstanceID, model.AccessStream, cursor.ResetRequestedAt); clearErr != nil {
+			return fmt.Errorf("cancel refused full broadcast: %w", clearErr)
+		}
 		s.log().ErrorContext(ctx, "access federation target refused a full broadcast",
 			"target", t.Name, "status", refusal.Status, "message", refusal.Message)
 		return fmt.Errorf("%w: full broadcast to %s: %w", work.ErrPermanent, t.Name, err)

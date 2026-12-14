@@ -205,7 +205,7 @@ func testFederationMonitoringHTTP(t *testing.T, driver string, dsn func() string
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.runtime.Store.Outbox().PutCursor(t.Context(), outbox.PeerCursor{PeerInstanceID: b.id, Stream: "repo:fed", AckedSeq: head}); err != nil {
+	if err := a.runtime.Store.Outbox().MoveCursor(t.Context(), b.id, "repo:fed", head, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	var caughtUp struct {

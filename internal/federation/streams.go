@@ -76,7 +76,7 @@ func (m *Module) OpenStreams(o StreamOptions) (*streamsync.Engine, error) {
 	}
 	e := &streamsync.Engine{
 		Store: store, Kinds: &streamsync.Registry{}, Blobs: o.Blobs, Remote: o.Remote,
-		Queue: o.Queue, Retention: o.Retention,
+		Queue: o.Queue, Retention: o.Retention, Log: o.Log,
 	}
 	// Each kind ranks its own streams; one set alone would overwrite
 	// another's.
