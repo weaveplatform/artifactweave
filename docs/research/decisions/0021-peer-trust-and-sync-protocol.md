@@ -300,6 +300,25 @@ payload and, for content events, the blob sha256 and size. The stream and each e
 have independent random 128-bit identifiers. Each entry links to the id of its
 predecessor. A withheld entry preserves both ids.
 
+**Event time admission (SEC-07, approved 2026-12-09).** For each incoming push,
+pull or full-sync catch-up batch and each remote snapshot page, the receiver
+reads its wall clock once. Every HLC wall component in Unix milliseconds must
+be at or before that time plus `federation.future_event_allowance` (default
+`5m`). This includes tombstones, entries the diff would ignore and forced or
+authorized reset pages. Older entries have no age limit. The signature checks
+on `Date` and `created` retain their independent five-minute window.
+
+The receiver refuses the entire batch or page if one timestamp exceeds the
+limit. It fetches no blobs, applies no changes and leaves its logical clock
+untouched. Earlier committed pages stand. Neither the applied
+position nor the snapshot cursor moves. The receiver logs the reason and action
+without event data. Push uses the existing signed 400 answer and sender cursor
+error. Full sync records the refusal on its run. Correcting the clock leaves saved
+timestamps intact. If they remain outside the allowance, use the
+[operator recovery procedure](../../operations/configuration-reference.md#recovering-from-a-future-event)
+from a known-good source checkpoint with the full-sync authorization below.
+Admitted changes retain the timestamp and origin conflict rule.
+
 - A batch names the stream id, its previous stream id after renewal, and the id preceding its first event. On each apply the receiver locks its marker and checks the next sequence, preceding id and stream id. A fresh receiver adopts the incoming id. A receiver on its predecessor adopts the new id when the entries still follow. A retry changes nothing.
 - A receiver reports its durable position as the stream id, sequence and last entry id. The sender judges a reported conflict before moving its cursor. A diverged marker still allows a following entry from the consistent history.
 - Content is pulled, not pushed: when an event references a blob the receiver does not

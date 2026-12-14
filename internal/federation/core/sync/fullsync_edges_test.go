@@ -68,6 +68,7 @@ func TestUnitFullSyncRestartsWhenTheStreamIsPrunedAgain(t *testing.T) {
 		w.onPull = nil
 		a.put("between", "pruned before B pulls it")
 		*a.clock = a.clock.Add(streamsync.DefaultRetention + time.Hour)
+		*b.clock = *a.clock
 		a.put("fresh", "kept")
 		if err := a.engine.Prune(t.Context()); err != nil {
 			t.Error(err)
@@ -97,6 +98,7 @@ func TestUnitDispatchCatchesUpAPeerAtTheFloor(t *testing.T) {
 		t.Fatal(err)
 	}
 	*a.clock = t0.Add(streamsync.DefaultRetention + time.Hour)
+	*b.clock = *a.clock
 	a.put("k", "6")
 	if err := a.engine.Prune(t.Context()); err != nil {
 		t.Fatal(err)
@@ -132,6 +134,7 @@ func TestUnitDispatchClearsAFlagItsPushOutran(t *testing.T) {
 	w.mu.Lock()
 	w.faults.beforePush = func() {
 		*a.clock = t0.Add(streamsync.DefaultRetention + time.Hour)
+		*b.clock = *a.clock
 		if err := a.engine.Prune(t.Context()); err != nil {
 			t.Error(err)
 		}

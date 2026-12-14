@@ -56,6 +56,7 @@ func behind(t *testing.T, w *world, a, b *node) {
 	a.commit(streamtest.Change{Type: streamtest.Put, Key: "blob", Content: body})
 	a.run(streamsync.SendKind)
 	*a.clock = t0.Add(streamsync.DefaultRetention + time.Hour)
+	*b.clock = *a.clock // The retention window elapsed on both members.
 	if err := a.engine.Prune(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -122,6 +123,7 @@ func TestUnitFullSyncRecoversPullReceiverOn410(t *testing.T) {
 		a.put(fmt.Sprint("k", i), "second")
 	}
 	*a.clock = t0.Add(streamsync.DefaultRetention + time.Hour)
+	*b.clock = *a.clock
 	if err := a.engine.Prune(t.Context()); err != nil {
 		t.Fatal(err)
 	}

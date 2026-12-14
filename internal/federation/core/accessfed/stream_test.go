@@ -371,6 +371,8 @@ func TestUnitAccessStreamPausesAStaleTargetUntilABroadcast(t *testing.T) {
 
 	w.down[dst.id] = true
 	src.advance(stale+time.Minute, false)
+	// A disconnected target's wall clock still advances during the outage.
+	dst.advance(stale+time.Minute, false)
 	src.write(group("devs"))
 	w.settle(t)
 	if !src.target("dr").Paused() {
@@ -378,6 +380,7 @@ func TestUnitAccessStreamPausesAStaleTargetUntilABroadcast(t *testing.T) {
 	}
 	delete(w.down, dst.id)
 	src.advance(time.Minute, true)
+	dst.advance(time.Minute, true)
 	src.write(group("ops"))
 	w.settle(t)
 	if got := dst.identity.has(accessapi.IdentityGroups); len(got) != 0 {
@@ -433,6 +436,7 @@ func TestUnitAccessStreamDeletesWhatTheSourceRemovedWhilePaused(t *testing.T) {
 
 	w.down[dst.id] = true
 	src.advance(stale+time.Minute, false)
+	dst.advance(stale+time.Minute, false)
 	src.write(del(group("gone")))
 	w.settle(t)
 	delete(w.down, dst.id)
