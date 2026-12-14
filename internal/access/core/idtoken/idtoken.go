@@ -116,8 +116,7 @@ func oidcTransport(tr *http.Transport, s *revocation.Set) http.RoundTripper {
 	}
 	tr.TLSClientConfig = s.Apply(&tls.Config{MinVersion: tls.VersionTLS12}, "oidc")
 	tr.ForceAttemptHTTP2 = true
-	pool, _ := outbound.RevocableTransport(tr, s)
-	return pool
+	return outbound.RevocableTransport(tr, s)
 }
 
 // Provider is what a token must agree with.

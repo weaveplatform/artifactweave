@@ -53,7 +53,7 @@
 //
 // # Status
 //
-// Implemented in P18 (SEC-06). The default discovery and key clients check configured CRLs and retire connections on reload.
+// Implemented in P18 (SEC-06). The default discovery and key clients check configured CRLs and retire connections on reload, including queued HTTP/2 requests.
 //
 // Implemented P4 with the OIDC token exchange (pull request 145). Moved here
 // in P9d.

@@ -2,9 +2,12 @@ package revocationtest
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"math/big"
+	"net/http/httptrace"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,4 +60,24 @@ func Cases(t *testing.T, f *Fixture, family string, build Exchange) {
 			}
 		})
 	}
+}
+
+// RevokeBeforeSend changes the list after connection acquisition but before
+// handing the socket to the request writer. Only a fresh handshake may follow.
+func (f *Fixture) RevokeBeforeSend(t *testing.T, set *revocation.Set) context.Context {
+	t.Helper()
+	f.Lists(t, 2, nil, []*big.Int{f.Leaf.Cert.SerialNumber}, f.Now.Add(time.Hour))
+	var acquired atomic.Int32
+	t.Cleanup(func() {
+		if got := acquired.Load(); got != 1 {
+			t.Errorf("acquired %d connections, want one before the refused handshake", got)
+		}
+	})
+	return httptrace.WithClientTrace(t.Context(), &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) {
+		if acquired.Add(1) == 1 {
+			if changed, err := set.Reload(); !changed || err != nil {
+				t.Errorf("reload at connection handover: changed=%t, error=%v", changed, err)
+			}
+		}
+	}})
 }

@@ -92,7 +92,7 @@
 //
 // # Status
 //
-// Implemented in P18 (SEC-06). Configured CRLs protect origin and HTTPS proxy handshakes. Changed lists retire the per-origin pools.
+// Implemented in P18 (SEC-06). Configured CRLs protect origin and HTTPS proxy handshakes. Changed lists retire the per-origin pools before waiting requests can send.
 //
 // Implemented P9 and P12 NTLMv2 proxy authentication. Moved here in P9d,
 // which narrowed the resolver's store to

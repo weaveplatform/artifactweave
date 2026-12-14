@@ -191,6 +191,7 @@ func (s *Set) Check(cs tls.ConnectionState, family string) error {
 }
 
 // OnChange subscribes to published changes and returns an idempotent cancellation.
+// Subscribers run concurrently. Reload waits for all of them before returning.
 func (s *Set) OnChange(f func()) func() {
 	if !s.Enabled() || f == nil {
 		return func() {}
@@ -224,9 +225,13 @@ func (s *Set) Reload() (bool, error) {
 		s.callbacksMu.Lock()
 		callbacks := slices.Collect(maps.Values(s.callbacks))
 		s.callbacksMu.Unlock()
+		// A pool can be finishing a first write. Every other pool must
+		// still stop accepting requests under the superseded policy.
+		var changes sync.WaitGroup
 		for _, f := range callbacks {
-			f()
+			changes.Go(f)
 		}
+		changes.Wait()
 	}
 	return changed, nil
 }

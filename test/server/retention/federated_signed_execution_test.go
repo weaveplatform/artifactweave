@@ -123,9 +123,13 @@ func signedExecutionPeer(t *testing.T, f *cleanupExecutorFixture) *cleanupSigned
 				SetMembers(f.ctx, cfg.Key, []fedmodel.FederationMember{{PeerInstanceID: side.peer.InstanceID, BaseURL: side.base + "/artifactory", RemoteRepoKey: cfg.Key, Enabled: true}}),
 		)
 	}
-	factory := storekit.Get[*peeradapter.Factory](t)(peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), Signer: func(context.Context) (corepeer.Signer, error) {
-		return corepeer.Signer{KeyID: localID.InstanceID, Key: localID.PrivateKey}, nil
-	}, RootCAs: server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs, AllowedPrivateOrigins: []string{server.URL}, Attempts: 3}))
+	factory := storekit.Get[*peeradapter.Factory](
+		t,
+	)(
+		peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), Signer: func(context.Context) (corepeer.Signer, error) {
+			return corepeer.Signer{KeyID: localID.InstanceID, Key: localID.PrivateKey}, nil
+		}, RootCAs: server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs, AllowedPrivateOrigins: []string{server.URL}, Attempts: 3}),
+	)
 	f.policies.Federation.(*fedcleanup.Service).Remote = peeradapter.CleanupRemote{Factory: factory}
 	f.executor.Policies = f.policies
 	return barrier

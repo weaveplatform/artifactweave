@@ -18,5 +18,5 @@
 //
 // # Status
 //
-// Implemented in P18 (SEC-06).
+// Implemented in P18 (SEC-06). Includes a reload between acquiring a connection and sending the request.
 package revocationtest

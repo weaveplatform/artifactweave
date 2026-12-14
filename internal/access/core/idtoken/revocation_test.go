@@ -34,6 +34,23 @@ func TestUnitVerifierRevocation(t *testing.T) {
 				return func() error { _, err := v.fetch(t.Context(), Provider{URL: dest.URL, UseProxy: proxy}); return err }
 			}
 		}
+		t.Run("queued before HTTP2 stream", func(t *testing.T) {
+			set := f.Load(t)
+			h := chi.NewRouter()
+			h.Get("/waiting", func(http.ResponseWriter, *http.Request) {
+				t.Error("waiting stream reached a revoked endpoint")
+			})
+			server := f.Server(t, h)
+			v := New(Options{Revocation: set})
+			req := storekit.Get[*http.Request](t)(http.NewRequestWithContext(f.RevokeBeforeSend(t, set), http.MethodGet, server.URL+"/waiting", nil))
+			res, err := v.direct.Do(req)
+			if res != nil {
+				_ = res.Body.Close()
+			}
+			if !errors.Is(err, revocation.ErrRevoked) {
+				t.Fatalf("waiting stream bypassed replacement CRL: %v", err)
+			}
+		})
 		t.Run("in-flight HTTP2 exchange", func(t *testing.T) {
 			f.Lists(t, 1, nil, nil, f.Now.Add(time.Hour))
 			set := f.Load(t)

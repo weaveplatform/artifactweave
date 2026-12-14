@@ -27,4 +27,5 @@
 //
 // Implemented in P18 (SEC-06). Stale issuers and distinct reload failures
 // have separate hourly error limits, including within a single PEM bundle.
+// A blocked pool cannot delay publication to the other subscribers.
 package revocation

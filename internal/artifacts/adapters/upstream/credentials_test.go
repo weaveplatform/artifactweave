@@ -517,12 +517,12 @@ func TestAccResolverTLSClientIdentityAndRotation(t *testing.T) {
 		body(t, getFor(t, cl, "redirect"))
 		secure := cl.http.Transport.(*secureTransport)
 		targetURL, _ := url.Parse(target.URL)
-		trusted, _, _ := secure.forAuthority(targetURL, nil, false)
+		trusted, _ := secure.forAuthority(targetURL, nil, false)
 		certs := trusted.TLSClientConfig.Certificates
 		if (len(certs) > 0) != allow {
 			t.Fatal("client certificate crossed origin unexpectedly")
 		}
-		untrusted, _, _ := secure.forAuthority(targetURL, nil, true)
+		untrusted, _ := secure.forAuthority(targetURL, nil, true)
 		if len(untrusted.TLSClientConfig.Certificates) != 0 {
 			t.Fatal("format-selected external child received a client certificate")
 		}
