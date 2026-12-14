@@ -25,6 +25,10 @@ task inspection and pruning controls. These are separate exits in the
 [capability roadmap](../../implementation/capability-roadmap.md); the existing persistent
 work queue and GC lease do not imply those features are complete.
 
+Each scheduled or manual garbage collection pass reports its result, duration and error
+through `gc.Options.OnPass`, including failed passes and passes skipped when another
+instance holds the lease.
+
 **Cleanup policies** follow the Appendix in
 [07-webhooks-retention-projects](../07-webhooks-retention-projects.md): the JSON shape,
 the rule that a policy is created disabled and enabled through `/enablement`, dry runs,

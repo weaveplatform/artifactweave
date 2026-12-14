@@ -229,3 +229,68 @@ func TestUnitPrunedAcknowledgementOnConflict(t *testing.T) {
 		})
 	}
 }
+
+type lockingKind struct {
+	streamsync.Kind
+	node *node
+	err  error
+}
+
+func (k *lockingKind) LockDelivery(ctx context.Context, _, _ string, _ streamsync.Direction) error {
+	if !k.node.store.InTx(ctx) {
+		k.node.t.Fatal("registration check outside transaction")
+	}
+	return k.err
+}
+
+func TestUnitDeliveryRegistrationFailure(t *testing.T) {
+	ctx := t.Context()
+	w, a, b := pushed(t)
+	lock := func(n *node) *lockingKind {
+		k := &lockingKind{Kind: n.kind, node: n}
+		n.engine.Kinds = &streamsync.Registry{}
+		if err := n.engine.Kinds.Register(k); err != nil {
+			t.Fatal(err)
+		}
+		return k
+	}
+	sender, receiver := lock(a), lock(b)
+	a.put("a", "one")
+	dispatch := func(want error) {
+		t.Helper()
+		if err := a.engine.Dispatch(ctx, b.id, stream); !errors.Is(err, want) {
+			t.Fatalf("dispatch: %v, want %v", err, want)
+		}
+	}
+	sender.err = streamsync.ErrNoStream
+	dispatch(nil)
+	if w.pushes != 0 {
+		t.Fatal("pushed after retirement")
+	}
+	sender.err = errBoom
+	dispatch(errBoom)
+	if _, err := a.engine.Events(ctx, a.record(b.id), stream, outbox.StreamPosition{}, 1); !errors.Is(err, errBoom) {
+		t.Fatalf("pull: %v", err)
+	}
+	sender.err, receiver.err = nil, errBoom
+	dispatch(errBoom)
+	wantApplied(t, b.applied(a), nil)
+	if c := must(a.store.Outbox().Cursor(ctx, b.id, stream)); c.AckedSeq != 0 || c.LastError == "" {
+		t.Fatal("failed active delivery did not record failure")
+	}
+
+	// The receiver commits before the sender loses its registration read.
+	// A retry must recover the acknowledgement without reapplying the entry.
+	receiver.err = nil
+	w.faults.afterPush = func() { sender.err = errBoom }
+	dispatch(errBoom)
+	if a.cursor(b) != 0 {
+		t.Fatal("acknowledged after a failed registration read")
+	}
+	sender.err = nil
+	dispatch(nil)
+	wantApplied(t, b.applied(a), seqs(1, 1))
+	if c := must(a.store.Outbox().Cursor(ctx, b.id, stream)); c.AckedSeq != 1 || c.LastError != "" {
+		t.Fatal("retry did not settle the active stream")
+	}
+}

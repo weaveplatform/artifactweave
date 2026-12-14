@@ -8,11 +8,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqltest"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	retentionapi "github.com/weaveplatform/artifactweave/internal/retention/api"
 )
 
@@ -206,6 +208,41 @@ func TestAccBlobSizeSnapshotPostgres(t *testing.T) {
 	testBlobSizeSnapshot(t, "postgres", func() string { return sqltest.ScratchDSN(t, dsn) })
 }
 
+func holdMixedFetchRetry(t *testing.T, b *streamInstance, sum string) {
+	t.Helper()
+	const kind = streamsync.FetchKind
+	key := repoStream + " " + sum
+	store := b.runtime.Store
+	queue := store.WorkQueue()
+	var lease work.WorkItem
+	var held bool
+	eventually(t, func() string { return "waiting for failed-fetch retry " + key + " to settle" }, func() bool {
+		// The app store's project guard serializes the read with scheduler leasing.
+		// Wait for pending work because LeaseKey can reclaim an expired lease
+		// while its previous handler is still running.
+		err := store.Tx(t.Context(), func(ctx context.Context) error {
+			now := time.Now()
+			item, err := queue.Get(ctx, kind, key)
+			if err != nil || item.State != work.WorkPending {
+				return err
+			}
+			lease, held, err = queue.LeaseKey(ctx, kind, key, work.WorkLease{
+				Holder: "mixed blob retry fixture", Now: now, Until: now.Add(time.Hour),
+			})
+			return err
+		})
+		if err != nil {
+			t.Fatalf("hold failed-fetch retry %q: %v", key, err)
+		}
+		return held
+	})
+	t.Cleanup(func() {
+		if err := queue.Release(context.WithoutCancel(t.Context()), kind, key, lease.Generation, time.Now()); err != nil {
+			t.Errorf("release failed-fetch retry %q: %v", key, err)
+		}
+	})
+}
+
 func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 	for _, badFirst := range []bool{false, true} {
 		t.Run(fmt.Sprintf("bad-first=%t", badFirst), func(t *testing.T) {
@@ -247,6 +284,8 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 					t.Fatalf("missing pending item %s: %+v", path, pending)
 				}
 			}
+			// Let any in-flight retry finish while the blob is still unavailable.
+			holdMixedFetchRetry(t, b, sum)
 			// A separate valid deploy makes the digest available, just as another
 			// repository or stream can, without changing either pending event.
 			b.members()
@@ -259,11 +298,21 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 				} else if !errors.Is(err, streamsync.ErrFetchUnavailable) {
 					return fmt.Errorf("partial publication: %w", err)
 				}
+				if _, err := b.runtime.Store.Items().Get(ctx, "fed", false, goodPath); err != nil {
+					return fmt.Errorf("read matching item %q inside the rollback transaction: %w", goodPath, err)
+				}
+				t.Logf("matching item %q is visible inside the rollback transaction", goodPath)
 				return boom
 			})
-			if !errors.Is(err, boom) || b.hasItem(goodPath) || b.hasItem(badPath) {
-				t.Fatalf("partial publication did not roll back: %v", err)
+			if !errors.Is(err, boom) {
+				t.Fatalf("partial publication transaction did not reach deliberate rollback: %v", err)
 			}
+			goodVisible, badVisible := b.hasItem(goodPath), b.hasItem(badPath)
+			if goodVisible || badVisible {
+				t.Fatalf("partial publication did not roll back: %v; matching %q visible=%t, mismatched %q visible=%t",
+					err, goodPath, goodVisible, badPath, badVisible)
+			}
+			t.Logf("both pending paths %q and %q are absent after rollback", goodPath, badPath)
 			if err := b.engine.RetryFetch(t.Context(), repoStream, sum); !errors.Is(err, streamsync.ErrFetchUnavailable) ||
 				!strings.Contains(err.Error(), "size") {
 				t.Fatalf("mixed-size retry: %v, want remaining size mismatch", err)
@@ -274,13 +323,11 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			if got := b.call(http.MethodGet, "/artifactory/fed/known", "", http.StatusOK); got != body {
 				t.Fatalf("existing content changed: %q", got)
 			}
-			// The retry above proved the size mismatch remains. LastError is not
-			// checked here: a background retry can meet the hook's unsigned 503
-			// from a and overwrite the size message before this read (#2025).
 			failed, err := b.runtime.Store.Outbox().FailedFetches(t.Context(), repoStream)
 			if err != nil || len(failed) != 1 || failed[0].SHA256 != sum || failed[0].Failures == 0 {
 				t.Fatalf("mixed-size task was lost: %+v, %v", failed, err)
 			}
+			t.Logf("normal retry published %q, retained the size mismatch for %q, and preserved known content", goodPath, badPath)
 			for _, step := range []struct {
 				path string
 				seq  int64
@@ -301,6 +348,7 @@ func testBlobSizeRetryMixed(t *testing.T, driver string, dsn func() string) {
 			if failed, err := b.runtime.Store.Outbox().FailedFetches(t.Context(), repoStream); err != nil || len(failed) != 0 {
 				t.Fatalf("corrected size retained failed task: %+v, %v", failed, err)
 			}
+			t.Logf("corrected size serves %q and clears the failed-fetch record", badPath)
 		})
 	}
 }

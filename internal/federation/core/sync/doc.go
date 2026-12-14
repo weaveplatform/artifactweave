@@ -127,8 +127,10 @@
 //
 // # Status
 //
-// P18 SEC-07 checks every remote HLC against one wall-clock reading per
-// batch or snapshot page before fetching content or changing receiver state.
+// For kinds implementing DeliveryLocker, push preparation and reply
+// handling lock the registration in separate transactions. Pulls and
+// entry application take the same lock before changing stream state
+// (QUA-15, #2476).
 //
 // Implemented P13 (PEER-04, PEER-05); Pauser, Observe and Wake for the
 // repository stream (FED-02); recovery, Forget and priority (FED-04);

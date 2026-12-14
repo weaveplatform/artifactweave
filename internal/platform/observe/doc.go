@@ -22,5 +22,7 @@
 //
 // Implemented in P18 (SEC-06). The outbound TLS refusal and CRL expiry series use bounded family, reason and index labels.
 //
-// Implemented in P18 (OBS-09). The Prometheus exporter labels SDK overflow aggregates.
+// Implemented in P18. The label allow-list includes repository dimensions
+// and garbage collection pass outcomes from OBS-04.
+// The Prometheus exporter labels SDK overflow aggregates (OBS-09).
 package observe
