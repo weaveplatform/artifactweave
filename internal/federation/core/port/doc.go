@@ -96,6 +96,9 @@
 //
 // # Status
 //
+// DistributionStreamStore.Lock lets delivery and retirement lock the
+// registration before accessing its cursor (QUA-15, #2476).
+//
 // Implemented P2: ReplicationStore, PeerStore, FederationStore and
 // PlatformStore, with the metadata store's in-memory, SQLite and PostgreSQL
 // stores (pull request 3). Moved here in P9d, where Store is declared. The

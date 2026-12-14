@@ -103,6 +103,15 @@ func (s Stream) Streams(ctx context.Context) ([]string, error) {
 // job is stream's registration; ok is false when it has none.
 func (s Stream) job(ctx context.Context, stream string) (model.DistributionJob, bool, error) {
 	j, err := s.Store.DistributionStreams().Get(ctx, stream)
+	return registration(stream, j, err)
+}
+
+func (s Stream) lockJob(ctx context.Context, stream string) (model.DistributionJob, bool, error) {
+	j, err := s.Store.DistributionStreams().Lock(ctx, stream)
+	return registration(stream, j, err)
+}
+
+func registration(stream string, j model.DistributionJob, err error) (model.DistributionJob, bool, error) {
 	if errors.Is(err, kernel.ErrNotFound) {
 		return model.DistributionJob{}, false, nil
 	}

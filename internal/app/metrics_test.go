@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -81,12 +82,17 @@ func testMetricsRouter(t *testing.T, enabled, postgres bool, origins ...string) 
 	cfg := testConfig(t)
 	cfg.Metrics.Enabled = enabled
 	cfg.Remote.AllowedPrivateOrigins = origins
+	cfg.Metrics.CollectInterval = time.Second
 	cfg.Bootstrap.AdminPassword = "metrics-fixture-password"
 	if postgres {
 		cfg.Database.Driver, cfg.Database.DSN = "postgres", sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
 	}
 	rt, _ := cleanupRuntime(t, cfg)
-	return rt, NewRouter(
+	return rt, metricsRouter(rt)
+}
+
+func metricsRouter(rt *Runtime) http.Handler {
+	return NewRouter(
 		RouterConfig{
 			Store:         rt.Store,
 			Blobs:         rt.Blobs,
@@ -99,6 +105,9 @@ func testMetricsRouter(t *testing.T, enabled, postgres bool, origins ...string) 
 			Meters:        rt.Telemetry.Meters(),
 			RemoteSources: rt.modules.artifacts.RemoteSources(),
 			RemoteHTTP:    rt.modules.artifacts.RemoteHTTP(),
+			GC:            rt.Artifacts.GC(),
+			GCOnPass:      rt.gcOnPass,
+			BlobLocation:  rt.location,
 		},
 	)
 }
@@ -158,13 +167,24 @@ func TestAccMetricsServed(t *testing.T) {
 }
 
 func TestAccMetricsDisabled(t *testing.T) {
-	_, h := testMetricsRouter(t, false, false)
+	rt, h := testMetricsRouter(t, false, false)
+	if rt.usageSampler != nil {
+		t.Fatal("disabled metrics started a storage sampler")
+	}
 	rec := do(t, h, http.MethodGet, metricsPath, basic("admin", "metrics-fixture-password"), "")
 	checkMetricsAnswer(t, rec, http.StatusOK)
 	if rec.Body.Len() != 0 {
 		t.Fatalf("disabled body: %q", rec.Body)
 	}
 	checkMetricsAnswer(t, do(t, h, http.MethodGet, metricsPath, nil, ""), http.StatusUnauthorized)
+}
+
+func waitForStorageMetrics(t *testing.T, rt *Runtime) {
+	t.Helper()
+	waitMetricsFixture(t, func() bool {
+		snapshot, _, ok := rt.usageSampler.Latest()
+		return ok && snapshot.ArtifactsCount > 0
+	})
 }
 
 func TestAccMetricsExposition(t *testing.T) {
@@ -174,6 +194,8 @@ func TestAccMetricsExposition(t *testing.T) {
 			rt, h := testMetricsRouter(t, true, driver == "postgres", up.URL)
 			readMetricsRemote(t, h, up, false)
 			exerciseMetrics(t, rt, h)
+			runMetricsGC(t, h)
+			waitForStorageMetrics(t, rt)
 			rec := do(t, h, http.MethodGet, metricsPath, basic("admin", "metrics-fixture-password"), "")
 			checkMetricsAnswer(t, rec, http.StatusOK)
 			f := observetest.Parse(t, rec.Body.String())
@@ -199,6 +221,26 @@ func TestAccMetricsExposition(t *testing.T) {
 				"artifactweave_remote_cache_reads_total", "artifactweave_remote_offline_transitions_total", "artifactweave_remote_offline",
 				"artifactweave_blob_operations_total", "artifactweave_blob_operation_duration_seconds",
 				"artifactweave_blob_bytes_read_bytes_total", "artifactweave_blob_bytes_written_bytes_total",
+				// OBS-04
+				"jfrt_stg_summary_checkpoint_binaries_total", "jfrt_stg_summary_checkpoint_binaries_size_bytes",
+				"jfrt_stg_summary_checkpoint_time_total", "jfrt_stg_summary_files_total", "jfrt_stg_summary_folders_total", "jfrt_stg_summary_size_bytes",
+				"jfrt_repo_by_type_total", "jfrt_stg_summary_repo_count_total", "jfrt_stg_summary_repo_files_total",
+				"jfrt_stg_summary_repo_folders_total", "jfrt_stg_summary_repo_size_bytes", "jfrt_stg_summary_repo_max_files_total",
+				"jfrt_stg_summary_repo_max_folders_total", "jfrt_stg_summary_repo_max_size_bytes",
+				"artifactweave_storage_items", "artifactweave_storage_sample_age_seconds",
+				"jfrt_db_connections_active_total", "jfrt_db_connections_idle_total", "jfrt_db_connections_max_active_total",
+				"artifactweave_db_connections_wait_total", "artifactweave_db_connections_wait_duration_seconds_total",
+				"artifactweave_gc_passes_total", "artifactweave_gc_pass_duration_seconds", "artifactweave_gc_blobs_deleted_total",
+				"artifactweave_gc_bytes_freed_bytes_total", "artifactweave_gc_trash_purged_total", "artifactweave_gc_uploads_reaped_total",
+				"app_disk_used_bytes", "app_disk_free_bytes", "artifactweave_runtime_heap_in_use_bytes",
+				"artifactweave_runtime_heap_limit_bytes", "artifactweave_runtime_goroutines", "artifactweave_runtime_processors",
+				"artifactweave_runtime_gc_pause_seconds_total", "artifactweave_process_start_time_seconds",
+			}
+			if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+				wantFamilies = append(wantFamilies, "artifactweave_process_cpu_seconds_total")
+			}
+			if runtime.GOOS == "linux" {
+				wantFamilies = append(wantFamilies, "artifactweave_process_resident_memory_bytes", "artifactweave_process_open_fds")
 			}
 			for _, name := range wantFamilies {
 				if !f.Has(name) {

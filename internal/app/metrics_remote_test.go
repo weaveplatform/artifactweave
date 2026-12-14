@@ -83,10 +83,6 @@ func TestAccMetricsRemoteRead(t *testing.T) {
 	}
 }
 
-func TestUnitJFrogFamiliesAreListed(t *testing.T) {
-	t.Run("OBS-05", assertRemoteFamiliesAreListed)
-}
-
 func assertRemoteFamiliesAreListed(t *testing.T) {
 	t.Helper()
 	up := metricsUpstream(t)

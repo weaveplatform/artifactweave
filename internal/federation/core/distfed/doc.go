@@ -65,6 +65,9 @@
 //
 // # Status
 //
+// Delivery and retirement lock the same registration, so a late reply
+// cannot recreate a forgotten stream's cursor or identity (QUA-15, #2476).
+//
 // REC-04: A distribution whose stream diverges is refused. Its per-job streams have no snapshot reconciler.
 //
 // The stream kind, Transport and Retire implemented (DIST-04, issue #2097);

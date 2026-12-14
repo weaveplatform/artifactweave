@@ -11,6 +11,11 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
 
+func TestUnitJFrogFamiliesAreListed(t *testing.T) {
+	t.Run("OBS-04", assertStorageFamiliesAreListed)
+	t.Run("OBS-05", assertRemoteFamiliesAreListed)
+}
+
 func assertJFrogFamiliesAreListed(t testing.TB, families observetest.Families, owner string) {
 	t.Helper()
 	f, err := os.Open(filepath.Join(repopath.Root(t), "docs/research/41-open-metrics-7x.md"))

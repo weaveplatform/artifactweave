@@ -79,6 +79,9 @@
 //
 // # Status
 //
+// DistributionStreamStore.Lock holds the registration row for update on
+// PostgreSQL. SQLite serialises writers (QUA-15, #2476).
+//
 // REC-04: Stored snapshot pages share their stream identity, entry checkpoint
 // and authorized receipt. SnapshotFor reads them by receiver and stream.
 //
