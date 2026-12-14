@@ -22,5 +22,7 @@
 //
 // P18 bounds remote and blob labels by repository keys and fixed sets.
 //
+// Implemented in P18 (SEC-06). The outbound TLS refusal and CRL expiry series use bounded family, reason and index labels.
+//
 // Implemented in P18.
 package observe

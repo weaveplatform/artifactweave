@@ -102,8 +102,8 @@ revoke an already running request or prevent stale publication.
 Operators intentionally choosing a private source/proxy grant access to that authority;
 application checks do not replace network egress controls. A malicious configured proxy
 can disregard CONNECT targets, and unlisted provider-specific metadata services still
-require network policy. Certificate-chain/hostname verification is implemented; online
-CRL/OCSP revocation checking is not. P18 must review revocation requirements and these
+require network policy. The registry verifies certificate chains and hostnames and supports optional
+[operator-supplied CRL files](../implementation/remote-http-transport.md#resolved-source-security-618) beyond 7.x. Online CRL/OCSP checking is unavailable. P18 must review revocation requirements and these
 residual boundaries. DNS-named HTTP sources and HTTPS sources require CONNECT support; literal-IP HTTP
 retains absolute-form forwarding. NTLM proxy credentials are confined to a bounded,
 same-connection 407 exchange. CONNECT isolates origin credentials/client certificates;

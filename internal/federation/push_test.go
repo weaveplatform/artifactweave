@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 func pushAccess() accessapi.API {
@@ -33,17 +34,17 @@ func TestUnitPushLifecycleKeepsConfigurationConstructionIndependent(t *testing.T
 	if _, err := m.Pusher(); !errors.Is(err, kernel.ErrStore) {
 		t.Fatal("unopened driver available", err)
 	}
-	if err := m.OpenPush(t.Context(), nil, federation.PushOptions{}); !errors.Is(err, kernel.ErrStore) {
+	if err := m.OpenPush(t.Context(), nil, federation.PushOptions{Revocation: revocation.Off()}); !errors.Is(err, kernel.ErrStore) {
 		t.Fatal("missing source accepted", err)
 	}
 	source := struct{ artifactsapi.TransferSource }{}
-	if err := m.OpenPush(t.Context(), source, federation.PushOptions{}); err != nil {
+	if err := m.OpenPush(t.Context(), source, federation.PushOptions{Revocation: revocation.Off()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := m.Pusher(); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.OpenPush(t.Context(), source, federation.PushOptions{}); !errors.Is(err, kernel.ErrConflict) {
+	if err := m.OpenPush(t.Context(), source, federation.PushOptions{Revocation: revocation.Off()}); !errors.Is(err, kernel.ErrConflict) {
 		t.Fatal("double initialization admitted", err)
 	}
 	m.Close()
@@ -51,7 +52,7 @@ func TestUnitPushLifecycleKeepsConfigurationConstructionIndependent(t *testing.T
 	if _, err := m.Pusher(); !errors.Is(err, kernel.ErrStore) {
 		t.Fatal("closed driver available", err)
 	}
-	if err := m.OpenPush(t.Context(), source, federation.PushOptions{}); !errors.Is(err, kernel.ErrConflict) {
+	if err := m.OpenPush(t.Context(), source, federation.PushOptions{Revocation: revocation.Off()}); !errors.Is(err, kernel.ErrConflict) {
 		t.Fatal("closed module reopened", err)
 	}
 	(*federation.Module)(nil).Close()
@@ -156,7 +157,7 @@ func TestUnitPushRestoresOnlyCurrentOriginalCredentialOutsideTransaction(t *test
 				t.Fatal(err)
 			}
 			t.Cleanup(m.Close)
-			if err := m.OpenPush(t.Context(), struct{ artifactsapi.TransferSource }{}, federation.PushOptions{}); err != nil {
+			if err := m.OpenPush(t.Context(), struct{ artifactsapi.TransferSource }{}, federation.PushOptions{Revocation: revocation.Off()}); err != nil {
 				t.Fatal(err)
 			}
 			push, err := m.Pusher()
@@ -206,7 +207,7 @@ func TestUnitPushConnectionPolicyIdentitySurvivesRestartWithSeparatePurposeKey(t
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m.OpenPush(t.Context(), struct{ artifactsapi.TransferSource }{}, federation.PushOptions{}); err != nil {
+		if err := m.OpenPush(t.Context(), struct{ artifactsapi.TransferSource }{}, federation.PushOptions{Revocation: revocation.Off()}); err != nil {
 			t.Fatal(err)
 		}
 		push, err := m.Pusher()
@@ -265,7 +266,7 @@ func TestUnitPushRefusesCorruptPersistedPolicyKeyWithoutReplacement(t *testing.T
 				t.Fatal(err)
 			}
 			t.Cleanup(m.Close)
-			if err := m.OpenPush(t.Context(), struct{ artifactsapi.TransferSource }{}, federation.PushOptions{}); err == nil {
+			if err := m.OpenPush(t.Context(), struct{ artifactsapi.TransferSource }{}, federation.PushOptions{Revocation: revocation.Off()}); err == nil {
 				t.Fatal("corrupt persisted key accepted")
 			}
 			document, err := store.Configs().Get(t.Context(), kind, "connection_policy")

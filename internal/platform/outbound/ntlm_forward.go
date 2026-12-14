@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"sync/atomic"
+
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // ForwardTransport decorates a fresh, caller-configured HTTP proxy transport.
@@ -17,10 +19,10 @@ import (
 // Requests with bodies authenticate using HEAD first, then send the original body
 // once, preserving non-replayable Smart Remote writes. The origin sees the probe
 // only after authentication. The returned RoundTripper is safe for concurrent use.
-// observe wraps the sends on this same transport, inside negotiation, so
-// its caller can distinguish the origin probe from the upload.
-func (identity *NTLMProxy) ForwardTransport(tr *http.Transport, observe func(http.RoundTripper) http.RoundTripper) http.RoundTripper {
-	f := &ntlmForward{identity: identity, transport: tr, gate: make(chan struct{}, 1)}
+// observe wraps the revocable pool inside negotiation so the caller can
+// distinguish the origin probe from the upload.
+func (identity *NTLMProxy) ForwardTransport(tr *http.Transport, set *revocation.Set, observe func(Transport) Transport) Transport {
+	f := &ntlmForward{identity: identity, gate: make(chan struct{}, 1)}
 	tr.MaxConnsPerHost = 1
 	dial := tr.DialContext
 	tr.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -37,17 +39,18 @@ func (identity *NTLMProxy) ForwardTransport(tr *http.Transport, observe func(htt
 			return secureDial(ctx, network, address)
 		}
 	}
-	f.sender = observe(tr)
+	f.transport = observe(RevocableTransport(tr, set))
 	return f
 }
 
 type ntlmForward struct {
 	identity    *NTLMProxy
-	transport   *http.Transport
-	sender      http.RoundTripper
+	transport   Transport
 	gate        chan struct{}
 	negotiating atomic.Bool
 }
+
+func (f *ntlmForward) CloseIdleConnections() { f.transport.CloseIdleConnections() }
 
 func (f *ntlmForward) RoundTrip(original *http.Request) (response *http.Response, err error) {
 	select {
@@ -81,7 +84,7 @@ func (f *ntlmForward) RoundTrip(original *http.Request) (response *http.Response
 		request.Header.Del("Expect")
 	}
 	for stage := range 3 {
-		response, err = f.sender.RoundTrip(request)
+		response, err = f.transport.RoundTrip(request)
 		if err != nil {
 			return nil, SafeError(err)
 		}
@@ -97,7 +100,7 @@ func (f *ntlmForward) RoundTrip(original *http.Request) (response *http.Response
 			// The original body is never a negotiation message and is never replayed.
 			request.GetBody = nil
 			f.negotiating.Store(true)
-			response, err = f.sender.RoundTrip(request)
+			response, err = f.transport.RoundTrip(request)
 			if err != nil {
 				return nil, SafeError(err)
 			}

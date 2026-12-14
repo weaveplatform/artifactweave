@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/token"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
 
@@ -40,6 +41,7 @@ type Store interface {
 // supplies. A nil Store leaves every operation that reads one answering 501,
 // as a router built to test routing alone answers.
 type Deps struct {
+	Revocation *revocation.Set
 	// API is the access module's API. The handlers evaluate a principal the
 	// middleware did not authorise through its Authorizer.
 	API accessapi.API
@@ -94,7 +96,7 @@ type Server struct {
 // cached between exchanges for the life of the handler.
 func New(d Deps) *Server {
 	if d.IDTokens == nil {
-		d.IDTokens = idtoken.New(idtoken.Options{})
+		d.IDTokens = idtoken.New(idtoken.Options{Revocation: d.Revocation})
 	}
 	st := accessState{deps: d}
 	return &Server{Access: &AccessService{st}, Security: &SecurityAPI{st}}

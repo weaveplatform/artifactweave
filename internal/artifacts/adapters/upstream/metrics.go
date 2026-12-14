@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
 )
 
 type exchangeMetrics struct {
@@ -24,12 +25,22 @@ type measuredTransport struct {
 	next http.RoundTripper
 }
 
-func (x exchangeMetrics) forward(next http.RoundTripper) http.RoundTripper {
+func (x exchangeMetrics) forward(next outbound.Transport) outbound.Transport {
+	x.proxy = true
+	return x.pool(next)
+}
+
+func (x exchangeMetrics) pool(next outbound.Transport) outbound.Transport {
 	if x.recorder == nil {
 		return next
 	}
-	x.proxy = true
 	return measuredTransport{x, next}
+}
+
+func (x measuredTransport) CloseIdleConnections() {
+	if pool, ok := x.next.(outbound.Transport); ok {
+		pool.CloseIdleConnections()
+	}
 }
 
 func (x measuredTransport) RoundTrip(req *http.Request) (*http.Response, error) {

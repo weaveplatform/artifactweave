@@ -14,6 +14,7 @@ import (
 	goldap "github.com/go-ldap/ldap/v3"
 
 	coreldap "github.com/weaveplatform/artifactweave/internal/access/core/ldap"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // Defaults of the zero Client fields: JFrog's LDAP timeouts (the LDAP page,
@@ -34,6 +35,7 @@ const (
 // password outlives the call; the core keys what it remembers by the
 // connection's revision.
 type Client struct {
+	Revocation *revocation.Set
 	// RootCAs verifies ldaps:// servers; nil uses the system's trust, which
 	// on Linux SSL_CERT_FILE and SSL_CERT_DIR extend, as JFrog's LDAPS with
 	// a self-signed certificate is set up by trusting its CA.
@@ -47,7 +49,7 @@ type Client struct {
 	PageSize uint32
 }
 
-var _ coreldap.Directory = Client{}
+var _ coreldap.Directory = (*Client)(nil)
 
 // The objectClass values and attributes of a serialized Java object or JNDI
 // reference (RFC 2713, RFC 2714): an entry that carries them is what an
@@ -141,7 +143,7 @@ func (c Client) dial(ctx context.Context, t target) (session, error) {
 		}
 	}
 	if t.tls {
-		tc := tls.Client(nc, &tls.Config{ServerName: t.host, RootCAs: c.RootCAs, MinVersion: tls.VersionTLS12})
+		tc := tls.Client(nc, c.Revocation.Apply(&tls.Config{ServerName: t.host, RootCAs: c.RootCAs, MinVersion: tls.VersionTLS12}, "ldap"))
 		if err := tc.HandshakeContext(dctx); err != nil {
 			_ = nc.Close()
 			return session{}, &coreldap.DirectoryError{

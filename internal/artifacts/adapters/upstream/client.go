@@ -17,6 +17,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // Client is immutable and safe for concurrent use. Every successful Do or Fetch
@@ -412,7 +413,8 @@ func safeError(err error) error {
 		return fmt.Errorf("%w: %w", remote.ErrRequest, remote.ErrRedirect)
 	}
 	var cert *tls.CertificateVerificationError
-	if errors.As(err, &cert) || errors.Is(err, remote.ErrSecurity) {
+	if errors.As(err, &cert) || errors.Is(err, remote.ErrSecurity) || errors.Is(err, revocation.ErrRevoked) || errors.Is(err, revocation.ErrUnverified) ||
+		errors.Is(err, revocation.ErrStale) {
 		return fmt.Errorf("%w: %w", remote.ErrRequest, remote.ErrSecurity)
 	}
 	var timeout net.Error

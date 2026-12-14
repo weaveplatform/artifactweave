@@ -2,12 +2,14 @@ package upstream
 
 import (
 	"context"
+	"encoding/pem"
 	"errors"
 	"net"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
@@ -18,6 +20,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation/revocationtest"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -98,6 +101,34 @@ func TestUnitRequestOutcomes(t *testing.T) {
 	}
 	if v, ok := f.Value("artifactweave_upstream_request_duration_seconds_count", labels); !ok || v != 7 {
 		t.Errorf("duration samples: %v (present %t)", v, ok)
+	}
+}
+
+func TestUnitRequestOutcomeOnRevocation(t *testing.T) {
+	recorder, scrape := requestMetrics(t)
+	f := revocationtest.New(t)
+	set := f.Load(t)
+	server := f.Server(t, chi.NewRouter())
+	st := inmem.New()
+	c := repo.Config{Key: "remote", Class: repo.Remote, URL: server.URL}
+	saveRepo(t, st, c)
+	opts := ResolverOptions{Revocation: set, RootCAsPEM: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: f.Root.Cert.Raw})}
+	pool := Pool{Recorder: recorder}
+	t.Cleanup(pool.Close)
+	client := storekit.Get[*Client](t)(pool.Client(c, resolveFor(t, resolverFor(t, st, opts), c)))
+	// An unsent request can move to a new pool before its first write.
+	// Only the refused TLS exchange counts, with the original security verdict.
+	res, err := client.Do(f.RevokeBeforeSend(t, set), remote.Request{Method: http.MethodGet, Path: "item"})
+	if res != nil {
+		_ = res.Body.Close()
+	}
+	storekit.WantErr(t, err, remote.ErrSecurity)
+	families := scrape()
+	if v, ok := families.Value("artifactweave_upstream_requests_total", map[string]string{"repo": c.Key, "outcome": "error"}); !ok || v != 1 {
+		t.Fatalf("refused exchanges: %v (present %t)", v, ok)
+	}
+	if v, ok := families.Value("artifactweave_upstream_request_duration_seconds_count", map[string]string{"repo": c.Key}); !ok || v != 1 {
+		t.Fatalf("duration samples: %v (present %t)", v, ok)
 	}
 }
 

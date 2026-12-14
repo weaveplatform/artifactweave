@@ -41,6 +41,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/mail"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/platform/xzfile"
@@ -67,6 +68,7 @@ var registerDebianSnapshotWork = debianhttp.RegisterDebianSnapshotWork
 // Test support reads its exported fields to build a router over the stores
 // and modules serve would use.
 type Runtime struct {
+	Revocation *revocation.Set
 	// Telemetry collects the queue and module instruments for this runtime.
 	Telemetry *observe.Telemetry
 	// Keys is the master key's keyring, nil without a master key.
@@ -125,7 +127,8 @@ type RuntimeOptions struct {
 	// LDAPRootCAs verifies ldaps:// directories; nil is production's system
 	// trust, which SSL_CERT_FILE and SSL_CERT_DIR extend on Linux. Tests
 	// trust their directory container's own CA here.
-	LDAPRootCAs *x509.CertPool
+	LDAPRootCAs       *x509.CertPool
+	crlReloadInterval time.Duration
 	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
 	PeerRootCAs *x509.CertPool
 	// DistributionTransport, when set, wraps the distribution transport
@@ -224,12 +227,21 @@ func openRuntime(
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
+	telemetry, err := observe.New(observe.Options{Enabled: cfg.Metrics.Enabled, CollectInterval: cfg.Metrics.CollectInterval})
+	if err != nil {
+		return nil, errors.Join(err, st.Close())
+	}
+	closeTelemetryAndStore := func() error { return errors.Join(telemetry.Shutdown(ctx), st.Close()) }
+	set, err := loadRevocation(cfg, telemetry.Meters(), log)
+	if err != nil {
+		return nil, errors.Join(err, closeTelemetryAndStore())
+	}
 	identity := st.Instance()
 	// Logins reads the LDAP connections on every login, so a restart or a
 	// settings change leaves no directory authority behind: nothing about
 	// them is kept but logins remembered under the revision that accepted
 	// them.
-	directory := accessldap.Client{RootCAs: opts.LDAPRootCAs}
+	directory := accessldap.Client{Revocation: set, RootCAs: opts.LDAPRootCAs}
 	logins := ldap.NewLogins(
 		ldap.Service{Configs: st.Configs(), Settings: st.Settings(), Tx: st, Guard: st.Projects().Guard},
 		directory, ldap.LoginOptions{Log: logs.Logger("artifactweave.access"), Users: st.Users(), Groups: st.Groups()},
@@ -240,22 +252,17 @@ func openRuntime(
 		Directory:       logins, Tx: st, Guard: st.Projects().Guard,
 	})
 	if err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
 	hotTier, coldTier := tiers(cfg, st)
 	hot, err := hotTier.open(ctx, st, log)
 	if err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
 	cold, err := coldTier.open(ctx, st, log)
 	if err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
-	telemetry, err := observe.New(observe.Options{Enabled: cfg.Metrics.Enabled, CollectInterval: cfg.Metrics.CollectInterval})
-	if err != nil {
-		return nil, errors.Join(err, st.Close())
-	}
-	closeTelemetryAndStore := func() error { return errors.Join(telemetry.Shutdown(ctx), st.Close()) }
 	if telemetry.Enabled() {
 		hot.meter(telemetry.Meters(), "hot")
 		cold.meter(telemetry.Meters(), "cold")
@@ -309,7 +316,8 @@ func openRuntime(
 	}
 	transport := &boundTransport{}
 	mods, err := buildModules(cfg, moduleDeps{
-		meters: telemetry.Meters(), telemetry: telemetry,
+		revocation: set,
+		meters:     telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
 		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
@@ -343,13 +351,14 @@ func openRuntime(
 	if err := scheduler.Register(queue, scheduleHandlers); err != nil {
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
-	if err := handleStorageWarnings(queue, st, mods); err != nil {
+	if err := handleStorageWarnings(queue, st, mods, set); err != nil {
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	// The loops outlive startup's context and stop only through close, after
 	// the HTTP server has drained.
 	lctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	rt := &Runtime{
+		Revocation: set,
 		Telemetry:  telemetry,
 		Keys:       keys,
 		Logging:    logs,
@@ -376,6 +385,7 @@ func openRuntime(
 	// The replication before-actions (HOOK-12) ask the gate the workers
 	// module registered with artifacts, so one index serves every gate.
 	if err := mods.federation.OpenPush(ctx, art.API().TransferSource, federation.PushOptions{
+		Revocation:            set,
 		AllowedPrivateOrigins: cfg.Remote.AllowedPrivateOrigins,
 		Gate:                  art.Gate(), Log: logs.Logger("artifactweave.federation"),
 	}); err != nil {
@@ -432,6 +442,7 @@ func openRuntime(
 	}
 	// Stopping hands back the leases of runs it cuts short, so another node
 	// or the next start picks them up at once.
+	rt.startCRLReload(lctx, set, opts.crlReloadInterval)
 	rt.loops.Go(func() { _ = queue.Run(lctx) })
 	rt.loops.Go(func() { runSchedules(lctx, scheduler, log) })
 	monitor := quota.Monitor{
@@ -444,14 +455,14 @@ func openRuntime(
 // handleStorageWarnings registers the delivery of both storage quotas
 // warnings: a project's, to its administrators, and the global quotaConfig's,
 // to the system's.
-func handleStorageWarnings(queue *work.Queue, st *appsql.Store, mods modules) error {
-	warnings := project.WarningDelivery{Store: st, Queue: st.WorkQueue(), Mail: mods.configuration.API().Mail, Sender: mail.Sender{}}
+func handleStorageWarnings(queue *work.Queue, st *appsql.Store, mods modules, set *revocation.Set) error {
+	warnings := project.WarningDelivery{Store: st, Queue: st.WorkQueue(), Mail: mods.configuration.API().Mail, Sender: mail.Sender{Revocation: set}}
 	if err := queue.Handle(project.StorageWarningKind, warnings.Handle); err != nil {
 		return fmt.Errorf("handle project storage warnings: %w", err)
 	}
 	disk := quota.Delivery{
 		Store: st, Configs: st.Configs(), Settings: st.Settings(), Queue: st.WorkQueue(), Guard: st.Projects().Guard,
-		Identity: mods.access.API().Identity, Mail: mods.configuration.API().Mail, Sender: mail.Sender{},
+		Identity: mods.access.API().Identity, Mail: mods.configuration.API().Mail, Sender: mail.Sender{Revocation: set},
 	}
 	if err := queue.Handle(quota.WarningKind, disk.Handle); err != nil {
 		return fmt.Errorf("handle global storage warnings: %w", err)

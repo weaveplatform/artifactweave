@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	peergen "github.com/weaveplatform/artifactweave/internal/platform/gen/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 )
 
@@ -64,6 +65,7 @@ func TestAccCleanupSignedTransport(t *testing.T) {
 	)(
 		peeradapter.NewFactory(
 			peeradapter.ClientOptions{
+				Revocation:            revocation.Off(),
 				RootCAs:               b.srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs,
 				Signer:                a.signer,
 				AllowedPrivateOrigins: []string{b.srv.URL},

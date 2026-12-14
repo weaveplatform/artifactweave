@@ -40,6 +40,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	platformtx "github.com/weaveplatform/artifactweave/internal/platform/tx"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -73,6 +74,7 @@ type Store interface {
 // Deps is what app passes New: what the module's services and its remote
 // wiring use, all over one metadata store.
 type Deps struct {
+	Revocation *revocation.Set
 	// Meters is where the module registers its metrics (decision 0016); nil registers none.
 	Meters metric.MeterProvider
 	// Store is the metadata store, which the item service, the
@@ -133,6 +135,7 @@ type Deps struct {
 // OpenRemoteSources opens. app calls its methods in OpenRuntime's order
 // from one goroutine; the services they open are safe for concurrent use.
 type Module struct {
+	revocation            *revocation.Set
 	meters                metric.MeterProvider
 	store                 Store
 	blobs                 blob.Store
@@ -205,7 +208,7 @@ func New(d Deps) (*Module, error) {
 	}
 	formats.TerraformBackend = terraformbackend.Settings{Keys: d.Keys}
 	m := &Module{
-		meters:                d.Meters,
+		meters: d.Meters, revocation: d.Revocation,
 		store:                 d.Store,
 		blobs:                 d.Blobs,
 		keys:                  d.Keys,
@@ -586,6 +589,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	}
 	accessAPI := m.access
 	resolver, err := upstream.NewResolver(m.store, m.keys, upstream.ResolverOptions{
+		Revocation:  m.revocation,
 		RevisionKey: key, AllowedPrivateOrigins: m.allowedPrivateOrigins,
 		Certificates: accessAPI.Keys,
 	})

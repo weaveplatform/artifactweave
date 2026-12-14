@@ -313,7 +313,7 @@ func TestAccPeerOperationsSignedBetweenInstances(t *testing.T) {
 		t.Run(backend, func(t *testing.T) {
 			a, b := openPeerSite(t, backend), openPeerSite(t, backend)
 			pair(t, a, b)
-			clients, err := newPeerClients(b.rt.Store, []string{a.server.URL}, a.server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs, time.Now)
+			clients, err := newPeerClients(b.rt.Store, []string{a.server.URL}, a.server.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs, time.Now, b.rt.Revocation)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -522,7 +522,7 @@ func TestUnitPeerGuardWithoutStore(t *testing.T) {
 	if n, err := none.Prune(t.Context(), time.Now()); n != 0 || err != nil {
 		t.Errorf("Prune: %d, %v", n, err)
 	}
-	if _, err := newPeerClients(nil, []string{"::"}, nil, time.Now); err == nil {
+	if _, err := newPeerClients(nil, []string{"::"}, nil, time.Now, nil); err == nil {
 		t.Error("peer clients with a malformed private origin")
 	}
 }
