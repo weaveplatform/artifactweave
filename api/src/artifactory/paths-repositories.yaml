@@ -1800,29 +1800,39 @@ components:
       type: object
       additionalProperties: false
       required:
+      - description
       - key
+      - notes
       - rclass
       properties:
         description:
+          description: Required within this object. The repository description, or an empty string when unset.
           type: string
         excludesPattern:
+          description: Optional within this object. The comma-separated patterns that hide matching paths.
           type: string
         includesPattern:
+          description: Optional within this object. The comma-separated patterns that identify visible paths.
           type: string
         key:
+          description: Required within this object. The remote repository key.
           type: string
         notes:
-          description: Empty in the public response. The stored notes are visible only to administrators.
+          description: Required within this object. An empty string in the public response. Only administrators see stored notes.
           enum:
           - ''
           type: string
         packageType:
-          $ref: '#/components/schemas/PackageTypeRemote'
+          allOf:
+          - $ref: '#/components/schemas/PackageTypeRemote'
+          description: Optional within this object. The package type the remote repository serves.
         rclass:
+          description: Required within this object. The repository class, always `remote` in this view.
           enum:
           - remote
           type: string
         repoLayoutRef:
+          description: Optional within this object. The name of the layout used to parse repository paths.
           type: string
       x-go-type: repo.Config
       x-go-type-import:
