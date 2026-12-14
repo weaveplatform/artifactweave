@@ -137,7 +137,8 @@
 // event delivery and persist a divergence notice. Only an operator-authorized
 // snapshot and its checkpoint receipt clear divergence. The sender checks
 // authorization on every reset page and carries the operator's mode to pullers.
-// A pruned position beyond the last acknowledgement pauses delivery until reset.
+// A pruned position beyond the last acknowledgement pauses delivery unless
+// the sender can verify it against that peer's retained snapshot checkpoint.
 //
 // # Testing
 //

@@ -98,6 +98,7 @@ func testSnapshots(t *testing.T, s port.Store) {
 	first.ID = got.ID
 	storekit.Same(t, "CreateSnapshot", first, got)
 	storekit.Same(t, "Snapshot", first, storekit.Get[model.StreamSnapshot](t)(ss.Snapshot(ctx, first.ID)))
+	storekit.Same(t, "SnapshotFor with receipt", first, storekit.Get[model.StreamSnapshot](t)(ss.SnapshotFor(ctx, a, first.Stream)))
 
 	// Byte order: "B" before "a", "a" before "a/b", which is before "ab".
 	tomb := model.SnapshotEntry{Key: "a/b", Time: outbox.HLC{Wall: 7}, Origin: b, Deleted: true}
@@ -136,6 +137,10 @@ func testSnapshots(t *testing.T, s port.Store) {
 	}
 	_, err = ss.Snapshot(ctx, first.ID)
 	storekit.WantErr(t, err, kernel.ErrNotFound)
+	for _, sn := range []model.StreamSnapshot{again, other, elsewhere} {
+		storekit.Same(t, "SnapshotFor after replacement", sn,
+			storekit.Get[model.StreamSnapshot](t)(ss.SnapshotFor(ctx, sn.Receiver, sn.Stream)))
+	}
 	storekit.Same(t, "the replaced snapshot's entries", []model.SnapshotEntry(nil),
 		storekit.Get[[]model.SnapshotEntry](t)(ss.SnapshotEntries(ctx, first.ID, "", 10)))
 	storekit.Same(t, "another receiver's snapshot", other, storekit.Get[model.StreamSnapshot](t)(ss.Snapshot(ctx, other.ID)))
@@ -149,6 +154,10 @@ func testSnapshots(t *testing.T, s port.Store) {
 	failsCancelled(t, map[string]func(context.Context) error{
 		"CreateSnapshot": func(ctx context.Context) error { _, err := ss.CreateSnapshot(ctx, first); return err }, //nolint:wrapcheck // the error is the subject
 		"Snapshot":       func(ctx context.Context) error { _, err := ss.Snapshot(ctx, other.ID); return err },    //nolint:wrapcheck // the error is the subject
+		"SnapshotFor": func(ctx context.Context) error {
+			_, err := ss.SnapshotFor(ctx, a, first.Stream)
+			return err //nolint:wrapcheck // the error is the subject
+		},
 		"AddSnapshotEntries": func(ctx context.Context) error {
 			return ss.AddSnapshotEntries(ctx, other.ID, []model.SnapshotEntry{snapshotEntry("z", 1)})
 		},
@@ -184,6 +193,8 @@ func testSnapshotPrune(t *testing.T, s port.Store) {
 		storekit.Get[int64](t)(ss.PruneSnapshots(ctx, storekit.At(5))))
 	for _, gone := range []model.StreamSnapshot{idle, unread} {
 		_, err := ss.Snapshot(ctx, gone.ID)
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+		_, err = ss.SnapshotFor(ctx, gone.Receiver, gone.Stream)
 		storekit.WantErr(t, err, kernel.ErrNotFound)
 		storekit.Same(t, "a pruned snapshot's entries", []model.SnapshotEntry(nil),
 			storekit.Get[[]model.SnapshotEntry](t)(ss.SnapshotEntries(ctx, gone.ID, "", 10)))

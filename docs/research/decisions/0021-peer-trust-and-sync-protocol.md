@@ -353,6 +353,7 @@ current head and judges the peer's reported position in this order.
 | Stream id outside the current and previous ids, or sequence past the head | Foreign |
 | Entry still present, including the head | On this stream only if the entry ids match |
 | Exact pruned checkpoint held for this peer's issued snapshot receipt | On this stream. Adoption requires the authorized, one-time receipt. |
+| Pruned position beyond the last acknowledgement matching this peer's retained ordinary snapshot | On this stream if the stream id, sequence and entry id all match, even after the head advances. This grants no reset authority and cannot clear divergence. |
 | Other pruned entry with an acknowledged cursor | On this stream only through the last acknowledged sequence |
 | Pruned entry without an acknowledgement | Accepted, with the next entry still subject to the receiver's check |
 
@@ -463,7 +464,7 @@ follow the renewed stream on its next matching entry.
 
 Five limits apply to detection and reset.
 
-1. After `federation.outbox_retention` expires the sender can no longer compare a pruned entry's id. A lost acknowledgement followed by a long absence can make a healthy peer appear foreign. One operator full sync repairs it. Without a recorded acknowledgement the sender accepts the position. A backup predating pairing, or a peer removed and added again before detection, can therefore escape this check. Full repository members keep their files. Re-adding an authoritative receiver or Access target can trigger an automatic forced snapshot that discards post-backup files or entities absent from the sender.
+1. After `federation.outbox_retention` expires the sender can compare a pruned entry's id only while the head or a checkpoint for this peer still identifies it. A lost acknowledgement followed by a long absence can make a healthy peer appear foreign. One operator full sync repairs it. Without a recorded acknowledgement the sender accepts the position. A backup predating pairing, or a peer removed and added again before detection, can therefore escape this check. Full repository members keep their files. Re-adding an authoritative receiver or Access target can trigger an automatic forced snapshot that discards post-backup files or entities absent from the sender.
 2. Two copies of one instance become distinguishable only once a peer has seen conflicting entries. A clone that sends nothing stays undetected. Independent clone identity belongs to [P37 #2395](https://github.com/weaveplatform/artifactweave/issues/2395).
 3. Only the preceding stream id is retained. A healthy peer absent through two resets needs one operator full sync.
 4. Reset authority compares the request time to the start of the single server process. Several processes sharing one database need the deployment-wide coordination owned by P35.
@@ -531,6 +532,10 @@ Alternatives considered:
 
 The restore regressions in `core/sync` cover rewound and healthy peers, stream identity checks, durable notice delivery, receipt acknowledgement, reset authority and snapshot adoption. The `core/federated` and `core/accessfed` tests cover member status and explicit broadcast authority. The real-instance suites are `TestAccFederatedRestore{SQLite,Postgres}` and `TestAccAccessFederationRestore{SQLite,Postgres}`.
 
+- `TestUnitOrdinarySnapshotCheckpointSurvivesHeadAdvance` advances the head before
+  the first acknowledgement of a pruned checkpoint. `TestUnitPullAfterUnacknowledgedPositionIsPruned`
+  checks refusal without that evidence. `TestAccPeerStreamSQLite` and
+  `TestAccPeerStreamPostgres` exercise automatic catch-up after pruning.
 - Unit tests for token issue, single use, expiry and signature checks, and for request
   signing with replay and skew rejection: RFC 9421's Ed25519 test vector, a replay race,
   middleware refusals with no handler effect, a tampered answer refused by the client,

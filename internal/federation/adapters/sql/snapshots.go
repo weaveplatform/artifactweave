@@ -50,15 +50,25 @@ func (n snapshotStore) CreateSnapshot(ctx context.Context, sn model.StreamSnapsh
 }
 
 func (n snapshotStore) Snapshot(ctx context.Context, id int64) (model.StreamSnapshot, error) {
+	row := n.s.Q(ctx).QueryRowContext(ctx, n.s.Dialect().Rebind(
+		"SELECT id, "+snapshotCols+" FROM stream_snapshots WHERE id = ?"), id)
+	return n.readSnapshot(row, fmt.Sprintf("get snapshot %d", id))
+}
+
+func (n snapshotStore) SnapshotFor(ctx context.Context, receiver, stream string) (model.StreamSnapshot, error) {
+	row := n.s.Q(ctx).QueryRowContext(ctx, n.s.Dialect().Rebind(
+		"SELECT id, "+snapshotCols+" FROM stream_snapshots WHERE receiver = ? AND stream = ? ORDER BY id DESC LIMIT 1"), receiver, stream)
+	return n.readSnapshot(row, "get snapshot for receiver")
+}
+
+func (n snapshotStore) readSnapshot(row *sql.Row, op string) (model.StreamSnapshot, error) {
 	var (
 		sn          model.StreamSnapshot
 		taken, read sql.NullInt64
 	)
-	err := n.s.Q(ctx).QueryRowContext(ctx, n.s.Dialect().Rebind(
-		"SELECT id, "+snapshotCols+" FROM stream_snapshots WHERE id = ?"), id).
-		Scan(&sn.ID, &sn.Stream, &sn.Receiver, &sn.Sequence, &taken, &read, &sn.StreamID, &sn.SequenceID, &sn.Receipt)
+	err := row.Scan(&sn.ID, &sn.Stream, &sn.Receiver, &sn.Sequence, &taken, &read, &sn.StreamID, &sn.SequenceID, &sn.Receipt)
 	if err != nil {
-		return model.StreamSnapshot{}, n.s.Wrap(fmt.Sprintf("get snapshot %d", id), err)
+		return model.StreamSnapshot{}, n.s.Wrap(op, err)
 	}
 	sn.Taken, sn.Read = dialect.FromMicros(taken), dialect.FromMicros(read)
 	return sn, nil

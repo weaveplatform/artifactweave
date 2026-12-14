@@ -52,7 +52,8 @@
 //
 // # Status
 //
-// REC-04: The snapshot contract checks that every page retains its stream identity and reset checkpoint.
+// REC-04: The snapshot contract checks stream identity and reset checkpoints
+// across pages and verifies lookup by receiver and stream after replacement and pruning.
 //
 // Implemented P2: the replication, peer, federation and platform federation
 // cases, in the metadata store's contract (pull request 3). Moved here in

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 )
 
@@ -87,16 +88,32 @@ func (e *Engine) verify(ctx context.Context, self, peer, stream string, at outbo
 	if err != nil {
 		return foreign, err
 	}
-	// An issued snapshot pins its exact checkpoint even if pruning removes the
+	// An operator reset pins its exact checkpoint even if pruning removes the
 	// entry before the receiver adopts it. Events separately checks reset authority
 	// and consumes the matching receipt with the acknowledgement.
 	if at.Receipt != "" && c.ResetCheckpoint == at {
 		return onStream, nil
 	}
-	if !c.LastSent.IsZero() && at.Seq > c.AckedSeq {
+	if c.LastSent.IsZero() || at.Seq <= c.AckedSeq {
+		return onStream, nil
+	}
+	// An ordinary snapshot may have been adopted after pruning and before
+	// another write displaced its checkpoint as the head. It cannot reset
+	// divergence or substitute for an operator receipt.
+	if at.Receipt != "" || !c.DivergedAt.IsZero() {
 		return foreign, nil
 	}
-	return onStream, nil
+	sn, err := e.Store.Snapshots().SnapshotFor(ctx, peer, stream)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return foreign, nil
+	}
+	if err != nil {
+		return foreign, fmt.Errorf("verify %s snapshot for %s: %w", stream, peer, err)
+	}
+	if sn.Receipt != "" || sn.StreamID != at.StreamID || sn.Sequence != at.Seq {
+		return foreign, nil
+	}
+	return compareID(at.ID, sn.SequenceID), nil
 }
 
 func compareID(left, right string) verdict {

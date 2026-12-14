@@ -451,6 +451,114 @@ func TestUnitResetRequestFromBackupIsNotHonoured(t *testing.T) {
 	}
 }
 
+func TestUnitOrdinarySnapshotCheckpointSurvivesHeadAdvance(t *testing.T) {
+	// The peer has acknowledged 6, and the sender prunes through 7 while
+	// the peer is away. The head still identifies 7 until the next write.
+	gap := func(t *testing.T) (*world, *node, *node) {
+		t.Helper()
+		w, a, b := pushed(t)
+		ctx := t.Context()
+		for i := 1; i <= 6; i++ {
+			a.put("value", fmt.Sprint(i))
+		}
+		a.run(streamsync.SendKind)
+		pair(t, a, b, fed, model.DeliveryPulled, model.DeliveryPull)
+		a.put("value", "expired-7")
+		*a.clock = a.clock.Add(streamsync.DefaultRetention + time.Minute)
+		if err := a.engine.Prune(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if a.cursor(b) != 6 || len(must(a.store.Outbox().Read(ctx, a.id, stream, 0, 1))) != 0 {
+			t.Fatal("expected an acknowledged 6 and an empty outbox")
+		}
+		return w, a, b
+	}
+	t.Run("catch_up", func(t *testing.T) {
+		w, a, b := gap(t)
+		ctx := t.Context()
+		checkpoint := a.position(7)
+		if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+			t.Fatal(err)
+		}
+		w.onPull = func(seq int64) {
+			if seq != 7 {
+				t.Fatalf("first catch-up pull after %d, want 7", seq)
+			}
+			w.onPull = nil
+			if got := must(b.store.Outbox().Applied(ctx, a.id, stream)).Position(); got != checkpoint || a.cursor(b) != 6 {
+				t.Fatalf("before catch-up: receiver %+v, sender acknowledgement %d", got, a.cursor(b))
+			}
+			a.put("value", "after-snapshot-8")
+		}
+		if err := b.engine.Resync(ctx, a.id, stream); err != nil {
+			t.Fatalf("first catch-up pull after head advanced: %v", err)
+		}
+		runs := b.runs()
+		if w.onPull != nil || w.snapshots != 1 || len(runs) != 1 || runs[0].Forced || runs[0].SnapshotSeq != 7 ||
+			runs[0].Status != retentionapi.RunCompleted || a.cursor(b) != 7 {
+			t.Fatalf("runs %+v, snapshots %d, acknowledgement %d", runs, w.snapshots, a.cursor(b))
+		}
+		wantApplied(t, b.applied(a), append(seqs(1, 6), "8"))
+		converged(t, b, a)
+		if err := b.engine.PullFrom(ctx, a.id, stream); err != nil {
+			t.Fatal(err)
+		}
+		assertReset(t, a, b)
+		t.Log("ordinary snapshot at pruned 7 acknowledged after head advanced to 8, applied 1..6 and 8")
+	})
+	for _, fault := range []string{"entry_id", "stream_id", "sequence", "wrong_peer", "expired", "already_diverged", "unexpected_receipt"} {
+		t.Run(fault, func(t *testing.T) {
+			w, a, b := gap(t)
+			ctx := t.Context()
+			receiver := b
+			if fault == "wrong_peer" {
+				receiver = w.add(t)
+				put(t, a, receiver, fed, model.DeliveryPulled)
+				a.kind.Subscribe(stream, b.id, receiver.id)
+			}
+			from := must(receiver.store.Outbox().Applied(ctx, a.id, stream)).Position()
+			page := must(a.engine.Snapshot(ctx, a.record(receiver.id), stream, "", from, 1))
+			if page.Receipt != "" || page.Sequence != 7 {
+				t.Fatalf("expected ordinary snapshot at 7: %+v", page)
+			}
+			at := outbox.StreamPosition{StreamID: page.StreamID, Seq: page.Sequence, ID: page.SequenceID}
+			a.put("value", "after-snapshot-8")
+			switch fault {
+			case "entry_id":
+				at.ID = outbox.NewID()
+			case "stream_id":
+				// Both stream ids are valid for delivery. Only one names the snapshot.
+				at.StreamID = must(a.store.Outbox().RenewStream(ctx, a.id, stream)).StreamID
+			case "sequence":
+				at.Seq = 8
+				if n := must(a.store.Outbox().Prune(ctx, a.id, stream, 8)); n != 1 {
+					t.Fatalf("pruned %d entries, want 1", n)
+				}
+				a.put("value", "nine")
+			case "expired":
+				if n := must(a.store.Snapshots().PruneSnapshots(ctx, a.clock.Add(streamsync.SnapshotIdle))); n != 1 {
+					t.Fatalf("pruned %d snapshots, want 1", n)
+				}
+			case "already_diverged":
+				other := at
+				other.ID = outbox.NewID()
+				var d *streamsync.DivergedError
+				if _, err := a.engine.Events(ctx, a.record(b.id), stream, other, 1); !errors.As(err, &d) {
+					t.Fatalf("expected initial divergence, got %v", err)
+				}
+			case "unexpected_receipt":
+				at.Receipt = outbox.NewID()
+			}
+			got, err := a.engine.Events(ctx, a.record(b.id), stream, at, 1)
+			var d *streamsync.DivergedError
+			c := must(a.store.Outbox().Cursor(ctx, b.id, stream))
+			if !errors.As(err, &d) || d.At != at || len(got.Entries) != 0 || c.AckedSeq != 6 || c.DivergedAt.IsZero() {
+				t.Fatalf("pull: %+v, %v, cursor %+v", got, err, c)
+			}
+		})
+	}
+}
+
 func TestUnitPullAfterUnacknowledgedPositionIsPruned(t *testing.T) {
 	w, a, b := pushed(t)
 	ctx := t.Context()
