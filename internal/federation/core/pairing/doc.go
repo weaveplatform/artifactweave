@@ -127,6 +127,8 @@
 //
 // # Status
 //
+// REC-04: Dropping the final grant removes healthy cursors. A diverged cursor survives re-pairing.
+//
 // SEC-08 requires a verified HTTPS destination for peer grants and exchanges.
 //
 // Implemented P13 (PEER-02); liveness P13 (#1949); access-federation and

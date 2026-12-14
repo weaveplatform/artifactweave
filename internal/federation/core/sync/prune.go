@@ -102,7 +102,8 @@ func (e *Engine) sweepStream(ctx context.Context, self string, k Kind, stream st
 		if err != nil {
 			return err
 		}
-		if c.AckedSeq < head {
+		_, checked := e.checked.Load(item{Peer: id, Stream: stream})
+		if c.NoticePending || c.DivergedAt.IsZero() && (c.AckedSeq < head || !checked) {
 			if err := e.enqueue(ctx, SendKind, item{Peer: id, Stream: stream}); err != nil {
 				return err
 			}

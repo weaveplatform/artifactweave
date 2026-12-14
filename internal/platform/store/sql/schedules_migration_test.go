@@ -82,10 +82,16 @@ func TestAccScheduleMigrationPreservesQueuedWorkAndEvents(t *testing.T) {
 			if _, err := st.WorkQueue().Get(ctx, "existing-maintenance", "key"); err != nil {
 				t.Fatalf("schedule rollback lost interval work: %v", err)
 			}
-			if _, _, err := st.Events().Next(ctx, "origin", "consumer", 1); err != nil {
-				t.Fatalf("schedule rollback lost consumer: %v", err)
-			}
+			// At version 2 the consumer is readable by its historical columns.
+			// Today's Events.Next reads the stream identity added in version 7.
+			var acked int64
+			storekit.Must(t, db.DB().QueryRowContext(ctx, db.Dialect().Rebind(
+				"SELECT acked_seq FROM outbox_consumers WHERE origin=? AND stream=? AND consumer=?"),
+				"origin", outbox.ModuleEventStream, "consumer").Scan(&acked))
+			storekit.Same(t, "consumer after schedule rollback", int64(0), acked)
 			_, err = dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{platsql.Module}, "platform")
+			storekit.Must(t, err)
+			_, _, err = st.Events().Next(ctx, "origin", "consumer", 1)
 			storekit.Must(t, err)
 			_, err = st.Schedules().Get(ctx, state.Reference)
 			if !errors.Is(err, kernel.ErrNotFound) {

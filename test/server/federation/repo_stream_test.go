@@ -157,9 +157,13 @@ func testRepositoryStream(t *testing.T, driver string, dsn func() string) {
 		t.Fatal(err)
 	}
 	made := a.entries()[len(a.entries())-1]
+	head, err := a.runtime.Store.Outbox().Head(t.Context(), a.id, repoStream)
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = b.runtime.Store.Tx(t.Context(), func(ctx context.Context) error {
 		if _, err := b.engine.Receive(ctx, b.peer(a.id), streamsync.Batch{
-			Origin: a.id, Stream: repoStream, FromSeq: made.Seq, Entries: []outbox.OutboxEntry{made},
+			Origin: a.id, Stream: repoStream, StreamID: head.StreamID, PreviousID: made.PrevID, FromSeq: made.Seq, Entries: []outbox.OutboxEntry{made},
 		}); err != nil {
 			return err
 		}
@@ -184,7 +188,7 @@ func testRepositoryStream(t *testing.T, driver string, dsn func() string) {
 	// federated-repo/* is refused.
 	entries := a.entries()
 	batch := streamsync.Batch{
-		Origin: a.id, Stream: repoStream, FromSeq: int64(len(entries)) + 1,
+		Origin: a.id, Stream: repoStream, StreamID: head.StreamID, PreviousID: made.ID, FromSeq: int64(len(entries)) + 1,
 		Entries: renumber(entries[:1], int64(len(entries))+1),
 	}
 	b.members()

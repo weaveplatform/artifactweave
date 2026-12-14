@@ -51,6 +51,8 @@
 //
 // # Status
 //
+// REC-04: Migration 0025 records the stream identity, checkpoint entry id and reset receipt on snapshots.
+//
 // Implemented P9d: the baseline (issue 994).
 //
 // # Testing

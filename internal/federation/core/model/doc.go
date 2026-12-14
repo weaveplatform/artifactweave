@@ -107,6 +107,8 @@
 //
 // # Status
 //
+// REC-04: Stream snapshots identify the source stream and checkpoint and carry the authorized reset receipt.
+//
 // SEC-08 requires a verified HTTPS destination for peer grants and exchanges.
 //
 // Implemented P2: the replication, peer, federation and platform values

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
@@ -18,6 +19,7 @@ import (
 func runOutbox(t *testing.T, newStore func(*testing.T) Store) {
 	t.Run("Outbox", func(t *testing.T) { testOutbox(t, newStore(t)) })
 	t.Run("OutboxConcurrent", func(t *testing.T) { testOutboxConcurrent(t, newStore(t)) })
+	t.Run("CursorWritesAreFieldWise", func(t *testing.T) { testCursorWritesAreFieldWise(t, newStore(t)) })
 	t.Run("PeerCursors", func(t *testing.T) { testPeerCursors(t, newStore(t)) })
 	t.Run("AppliedMarkers", func(t *testing.T) { testAppliedMarkers(t, newStore(t)) })
 	t.Run("AppliedMarkersLocked", func(t *testing.T) { testAppliedMarkersLocked(t, newStore(t)) })
@@ -72,14 +74,30 @@ func testOutbox(t *testing.T, s Store) {
 	}
 	e1 := entry(origin, repoA, 1)
 	got := storekit.Get[outbox.OutboxEntry](t)(ob.Append(ctx, e1))
-	e1.Seq = 1
+	if len(got.ID) != 32 || got.PrevID != "" {
+		t.Fatalf("first entry identity %+v", got)
+	}
+	e1.Seq, e1.ID = 1, got.ID
+	h := storekit.Get[outbox.StreamHead](t)(ob.Head(ctx, origin, repoA))
+	if h.LastSeq != 1 || h.LastID != e1.ID || len(h.StreamID) != 32 || h.PreviousStreamID != "" {
+		t.Fatalf("first head: %+v", h)
+	}
 	storekit.Same(t, "Append", e1, got)
 	e2 := entry(origin, repoA, 2)
 	e2.Payload = nil
-	if got := storekit.Get[outbox.OutboxEntry](t)(ob.Append(ctx, e2)); got.Seq != 2 {
+	second := storekit.Get[outbox.OutboxEntry](t)(ob.Append(ctx, e2))
+	if got := second; got.Seq != 2 || got.PrevID != e1.ID || len(got.ID) != 32 || got.ID == e1.ID {
 		t.Fatalf("second Append seq = %d", got.Seq)
 	}
-	e2.Seq = 2
+	e2.Seq, e2.ID, e2.PrevID = 2, second.ID, e1.ID
+	next := storekit.Get[outbox.StreamHead](t)(ob.Head(ctx, origin, repoA))
+	if next.StreamID != h.StreamID || next.LastID != e2.ID {
+		t.Fatalf("second head: %+v", next)
+	}
+	renewed := storekit.Get[outbox.StreamHead](t)(ob.RenewStream(ctx, origin, repoA))
+	if renewed.PreviousStreamID != h.StreamID || renewed.StreamID == h.StreamID || renewed.LastID != e2.ID || renewed.LastSeq != 2 {
+		t.Fatalf("renewed head: %+v", renewed)
+	}
 	// Streams number independently, per origin.
 	for _, e := range []outbox.OutboxEntry{entry(origin, repoB, 3), entry(other, repoA, 4), entry(origin, accessStream, 5)} {
 		if got := storekit.Get[outbox.OutboxEntry](t)(ob.Append(ctx, e)); got.Seq != 1 {
@@ -244,7 +262,7 @@ func testPeerCursors(t *testing.T, s Store) {
 	}
 	p2a, p1b, p1a := c(2, "repo:a", 4), c(1, "repo:b", 2), c(1, "repo:a", 3)
 	for _, v := range []outbox.PeerCursor{p2a, p1b, p1a} {
-		storekit.Must(t, ob.PutCursor(ctx, v))
+		storekit.Must(t, ob.RaiseCursor(ctx, v.PeerInstanceID, v.Stream, v.AckedSeq, v.SentSeq, v.LastSent))
 	}
 	storekit.Same(
 		t,
@@ -266,7 +284,8 @@ func testPeerCursors(t *testing.T, s Store) {
 	)
 
 	p1a.AckedSeq, p1a.SentSeq, p1a.LastSent, p1a.LastError = 9, 12, storekit.At(9), "connection refused"
-	storekit.Must(t, ob.PutCursor(ctx, p1a))
+	storekit.Must(t, ob.RaiseCursor(ctx, p1a.PeerInstanceID, p1a.Stream, p1a.AckedSeq, p1a.SentSeq, p1a.LastSent))
+	storekit.Must(t, ob.FailCursor(ctx, p1a.PeerInstanceID, p1a.Stream, p1a.AckedSeq, p1a.LastError))
 	storekit.Same(
 		t,
 		"Cursor after replace",
@@ -525,3 +544,77 @@ func RunFailedFetches(t *testing.T, s Store) {
 }
 
 var errFailedStreamRollback = errors.New("reset rolled back")
+
+func testCursorWritesAreFieldWise(t *testing.T, s Store) {
+	ctx := t.Context()
+	ob := s.Outbox()
+	peer, stream := peerID(1), repoStream("history")
+	at := storekit.At(7).Truncate(time.Microsecond)
+	curs := func() outbox.PeerCursor { return storekit.Get[outbox.PeerCursor](t)(ob.Cursor(ctx, peer, stream)) }
+	storekit.Must(t, ob.RaiseCursorSent(ctx, peer, stream, 9))
+	if c := curs(); !c.LastSent.IsZero() || c.AckedSeq != 0 || c.SentSeq != 9 {
+		t.Fatalf("sent without acknowledgement: %+v", c)
+	}
+	storekit.Must(t, ob.MoveCursor(ctx, peer, stream, 5, at))
+	storekit.Must(t, ob.FailCursor(ctx, peer, stream, 4, "stale"))
+	storekit.Must(t, ob.RaiseCursorSent(ctx, peer, stream, 3))
+	if c := curs(); c.LastError != "" || c.AckedSeq != 5 || c.SentSeq != 9 || !c.LastSent.Equal(at) {
+		t.Fatalf("old write: %+v", c)
+	}
+	storekit.Must(t, ob.MoveCursor(ctx, peer, stream, 3, at))
+	storekit.Must(t, ob.RequestCursorReset(ctx, peer, stream, at, true))
+	storekit.Must(t, ob.RaiseCursor(ctx, peer, stream, 2, 7, at))
+	if c := curs(); !c.ResetRequestedAt.IsZero() || c.ResetForced || c.AckedSeq != 3 || c.SentSeq != 9 {
+		t.Fatalf("healthy pull: %+v", c)
+	}
+	checkpoint := outbox.StreamPosition{StreamID: "stream", Seq: 2, ID: "entry", Receipt: "receipt"}
+	if !storekit.Get[bool](t)(ob.MarkCursorDiverged(ctx, peer, stream, at, "diverged", checkpoint)) ||
+		storekit.Get[bool](t)(ob.MarkCursorDiverged(ctx, peer, stream, at, "again", checkpoint)) {
+		t.Fatal("expected just one detection")
+	}
+	storekit.Must(t, ob.RequestCursorReset(ctx, peer, stream, at, true))
+	storekit.Must(t, ob.BindSnapshotReceipt(ctx, peer, stream, checkpoint))
+	before := curs()
+	if !before.ResetForced {
+		t.Fatal("operator force mode was lost")
+	}
+	storekit.Must(t, ob.FailCursor(ctx, peer, stream, 10, "failed"))
+	storekit.Must(t, ob.MoveCursor(ctx, peer, stream, 0, at))
+	storekit.Must(t, ob.RaiseCursor(ctx, peer, stream, 20, 20, at))
+	storekit.Must(t, ob.DeleteCursors(ctx, peer))
+	storekit.Must(t, ob.DeleteCursor(ctx, peer, stream))
+	storekit.Same(t, "diverged cursor after stale writes and removal", before, curs())
+	storekit.Must(t, ob.ConfirmDivergenceNotice(ctx, peer, stream, storekit.At(6)))
+	if !curs().NoticePending {
+		t.Fatal("stale confirmation cleared notice")
+	}
+	storekit.Must(t, ob.ConfirmDivergenceNotice(ctx, peer, stream, at))
+	if curs().NoticePending {
+		t.Fatal("confirmed notice remains pending")
+	}
+	wrong := checkpoint
+	wrong.ID = "another entry"
+	if storekit.Get[bool](t)(ob.AcknowledgeSnapshot(ctx, peer, stream, wrong, at)) {
+		t.Fatal("receipt accepted for another checkpoint")
+	}
+	if storekit.Get[bool](t)(ob.AcknowledgeSnapshot(ctx, peer+"other", stream, checkpoint, at)) {
+		t.Fatal("receipt accepted for another peer")
+	}
+	if !storekit.Get[bool](t)(ob.AcknowledgeSnapshot(ctx, peer, stream, checkpoint, at)) || storekit.Get[bool](t)(ob.AcknowledgeSnapshot(ctx, peer, stream, checkpoint, at)) {
+		t.Fatal("receipt was not consumed exactly once")
+	}
+	if c := curs(); !c.DivergedAt.IsZero() || !c.ResetRequestedAt.IsZero() || c.ResetForced || c.AckedSeq != 2 || c.SentSeq != 9 || c.LastError != "" {
+		t.Fatalf("receipt acknowledgement: %+v", c)
+	}
+	m := outbox.AppliedMarker{Origin: peer, Stream: stream, StreamID: "old", LastID: "one", LastSeq: 1}
+	storekit.Must(t, ob.SetApplied(ctx, m))
+	storekit.Must(t, ob.MarkAppliedDiverged(ctx, peer, stream, at, "diverged"))
+	m.LastSeq, m.LastID = 2, "two"
+	storekit.Must(t, ob.SetApplied(ctx, m))
+	got := storekit.Get[outbox.AppliedMarker](t)(ob.Applied(ctx, peer, stream))
+	if got.LastSeq != 2 || got.DivergedMessage != "diverged" || !got.DivergedAt.Equal(at) {
+		t.Fatalf("matching entry cleared divergence: %+v", got)
+	}
+	storekit.Must(t, ob.ClearAppliedDiverged(ctx, peer, stream))
+	storekit.Same(t, "cleared marker", m, storekit.Get[outbox.AppliedMarker](t)(ob.Applied(ctx, peer, stream)))
+}

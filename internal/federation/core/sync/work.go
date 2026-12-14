@@ -91,6 +91,7 @@ func decode(it work.WorkItem) (item, error) {
 // Register gives the queue the engine's handlers and queues each periodic
 // kind's item when it is not queued yet, so a restart adds none.
 func (e *Engine) Register(ctx context.Context, q *work.Queue, items work.WorkQueue) error {
+	e.started = e.now()
 	handlers := map[string]func(context.Context, item) error{
 		SendKind:  func(ctx context.Context, i item) error { return e.Dispatch(ctx, i.Peer, i.Stream) },
 		PullKind:  func(ctx context.Context, i item) error { return e.PullFrom(ctx, i.Peer, i.Stream) },
