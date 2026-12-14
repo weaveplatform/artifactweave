@@ -20,5 +20,7 @@
 //
 // # Status
 //
+// P18 bounds remote and blob labels by repository keys and fixed sets.
+//
 // Implemented in P18.
 package observe

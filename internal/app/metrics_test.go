@@ -76,10 +76,11 @@ func checkMetricsAnswer(t *testing.T, rec *httptest.ResponseRecorder, status int
 	}
 }
 
-func testMetricsRouter(t *testing.T, enabled, postgres bool) (*Runtime, http.Handler) {
+func testMetricsRouter(t *testing.T, enabled, postgres bool, origins ...string) (*Runtime, http.Handler) {
 	t.Helper()
 	cfg := testConfig(t)
 	cfg.Metrics.Enabled = enabled
+	cfg.Remote.AllowedPrivateOrigins = origins
 	cfg.Bootstrap.AdminPassword = "metrics-fixture-password"
 	if postgres {
 		cfg.Database.Driver, cfg.Database.DSN = "postgres", sqltest.ScratchDSN(t, sqltest.PostgresDSN(t))
@@ -87,15 +88,17 @@ func testMetricsRouter(t *testing.T, enabled, postgres bool) (*Runtime, http.Han
 	rt, _ := cleanupRuntime(t, cfg)
 	return rt, NewRouter(
 		RouterConfig{
-			Store:   rt.Store,
-			Blobs:   rt.Blobs,
-			Auth:    rt.Auth,
-			Access:  rt.modules.access.API(),
-			Tokens:  rt.Tokens,
-			Work:    rt.Work,
-			Logger:  rt.Logging.Logger("test"),
-			Metrics: rt.modules.operations.HTTP(),
-			Meters:  rt.Telemetry.Meters(),
+			Store:         rt.Store,
+			Blobs:         rt.Blobs,
+			Auth:          rt.Auth,
+			Access:        rt.modules.access.API(),
+			Tokens:        rt.Tokens,
+			Work:          rt.Work,
+			Logger:        rt.Logging.Logger("test"),
+			Metrics:       rt.modules.operations.HTTP(),
+			Meters:        rt.Telemetry.Meters(),
+			RemoteSources: rt.modules.artifacts.RemoteSources(),
+			RemoteHTTP:    rt.modules.artifacts.RemoteHTTP(),
 		},
 	)
 }
@@ -167,7 +170,9 @@ func TestAccMetricsDisabled(t *testing.T) {
 func TestAccMetricsExposition(t *testing.T) {
 	for _, driver := range []string{"sqlite", "postgres"} {
 		t.Run(driver, func(t *testing.T) {
-			rt, h := testMetricsRouter(t, true, driver == "postgres")
+			up := metricsUpstream(t)
+			rt, h := testMetricsRouter(t, true, driver == "postgres", up.URL)
+			readMetricsRemote(t, h, up, false)
 			exerciseMetrics(t, rt, h)
 			rec := do(t, h, http.MethodGet, metricsPath, basic("admin", "metrics-fixture-password"), "")
 			checkMetricsAnswer(t, rec, http.StatusOK)
@@ -181,7 +186,7 @@ func TestAccMetricsExposition(t *testing.T) {
 				}
 			}
 			for _, v := range f.LabelValues() {
-				if strings.Contains(v, "/") || v == "admin" {
+				if strings.Contains(v, "/") || strings.Contains(v, "127.0.0.1") || strings.Contains(v, "fixture.bin") || v == "admin" {
 					t.Errorf("path or fixture principal in label %q", v)
 				}
 			}
@@ -189,6 +194,11 @@ func TestAccMetricsExposition(t *testing.T) {
 				// OBS-03
 				"artifactweave_http_server_requests_total", "artifactweave_http_server_request_duration_seconds", "artifactweave_http_server_active_requests",
 				"artifactweave_work_runs_total", "artifactweave_work_items", "artifactweave_work_oldest_pending_seconds",
+				// OBS-05
+				"artifactweave_upstream_requests_total", "artifactweave_upstream_request_duration_seconds", "artifactweave_upstream_active_requests",
+				"artifactweave_remote_cache_reads_total", "artifactweave_remote_offline_transitions_total", "artifactweave_remote_offline",
+				"artifactweave_blob_operations_total", "artifactweave_blob_operation_duration_seconds",
+				"artifactweave_blob_bytes_read_bytes_total", "artifactweave_blob_bytes_written_bytes_total",
 			}
 			for _, name := range wantFamilies {
 				if !f.Has(name) {

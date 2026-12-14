@@ -251,6 +251,15 @@ func openRuntime(
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
+	telemetry, err := observe.New(observe.Options{Enabled: cfg.Metrics.Enabled, CollectInterval: cfg.Metrics.CollectInterval})
+	if err != nil {
+		return nil, errors.Join(err, st.Close())
+	}
+	closeTelemetryAndStore := func() error { return errors.Join(telemetry.Shutdown(ctx), st.Close()) }
+	if telemetry.Enabled() {
+		hot.meter(telemetry.Meters(), "hot")
+		cold.meter(telemetry.Meters(), "cold")
+	}
 	// JFrog CLI multipart uploads stage their parts under the data directory
 	// and append them to a hot-tier blob upload. Staging left by a crash
 	// after its session was dropped is swept now; the collector reaps
@@ -280,13 +289,8 @@ func openRuntime(
 		ScheduledColdPurge: scheduledColdPurge(st, cold.store, settings.GCGrace),
 	})
 	if err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
-	telemetry, err := observe.New(observe.Options{Enabled: cfg.Metrics.Enabled, CollectInterval: cfg.Metrics.CollectInterval})
-	if err != nil {
-		return nil, errors.Join(err, st.Close())
-	}
-	closeTelemetryAndStore := func() error { return errors.Join(telemetry.Shutdown(ctx), st.Close()) }
 	// Private reindex, smart remote and Maven queues share this store. Only
 	// the runtime queue exports its Stats so a scrape observes them once.
 	queue, err := work.New(st, work.Options{

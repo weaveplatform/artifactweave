@@ -124,6 +124,8 @@
 //
 // # Status
 //
+// P18 meters logical hot and cold blob stores before wiring consumers.
+//
 // Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
 //
 // P18 wires the telemetry provider into the work queue and modules, serves the authorized

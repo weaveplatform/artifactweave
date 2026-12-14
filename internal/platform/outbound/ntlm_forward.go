@@ -17,7 +17,9 @@ import (
 // Requests with bodies authenticate using HEAD first, then send the original body
 // once, preserving non-replayable Smart Remote writes. The origin sees the probe
 // only after authentication. The returned RoundTripper is safe for concurrent use.
-func (identity *NTLMProxy) ForwardTransport(tr *http.Transport) http.RoundTripper {
+// observe wraps the sends on this same transport, inside negotiation, so
+// its caller can distinguish the origin probe from the upload.
+func (identity *NTLMProxy) ForwardTransport(tr *http.Transport, observe func(http.RoundTripper) http.RoundTripper) http.RoundTripper {
 	f := &ntlmForward{identity: identity, transport: tr, gate: make(chan struct{}, 1)}
 	tr.MaxConnsPerHost = 1
 	dial := tr.DialContext
@@ -35,12 +37,14 @@ func (identity *NTLMProxy) ForwardTransport(tr *http.Transport) http.RoundTrippe
 			return secureDial(ctx, network, address)
 		}
 	}
+	f.sender = observe(tr)
 	return f
 }
 
 type ntlmForward struct {
 	identity    *NTLMProxy
 	transport   *http.Transport
+	sender      http.RoundTripper
 	gate        chan struct{}
 	negotiating atomic.Bool
 }
@@ -77,7 +81,7 @@ func (f *ntlmForward) RoundTrip(original *http.Request) (response *http.Response
 		request.Header.Del("Expect")
 	}
 	for stage := range 3 {
-		response, err = f.transport.RoundTrip(request)
+		response, err = f.sender.RoundTrip(request)
 		if err != nil {
 			return nil, SafeError(err)
 		}
@@ -93,7 +97,7 @@ func (f *ntlmForward) RoundTrip(original *http.Request) (response *http.Response
 			// The original body is never a negotiation message and is never replayed.
 			request.GetBody = nil
 			f.negotiating.Store(true)
-			response, err = f.transport.RoundTrip(request)
+			response, err = f.sender.RoundTrip(request)
 			if err != nil {
 				return nil, SafeError(err)
 			}

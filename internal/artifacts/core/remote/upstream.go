@@ -14,6 +14,7 @@ import (
 // for initial requests and redirects, after the transport removes credentials
 // from requests crossing origins. It must not forward downstream credentials.
 type Options struct {
+	Recorder  *Recorder
 	ProxyURL  *url.URL
 	TLSConfig *tls.Config
 	Revision  string

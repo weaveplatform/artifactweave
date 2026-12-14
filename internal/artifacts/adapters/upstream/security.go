@@ -82,6 +82,7 @@ func (s *sourceSecurity) prepare(req *http.Request) error {
 }
 
 type secureTransport struct {
+	metrics    exchangeMetrics
 	source     *sourceSecurity
 	base       *http.Transport
 	mu         sync.Mutex
@@ -223,11 +224,13 @@ func (t *secureTransport) forAuthority(logical, proxy *url.URL, noAuth bool) (*h
 			}
 		}
 	}
+	if t.forwarders == nil {
+		t.forwarders = make(map[*http.Transport]http.RoundTripper)
+	}
 	if t.source.ntlm != nil && proxy != nil && logical.Scheme == "http" && net.ParseIP(logical.Hostname()) != nil {
-		if t.forwarders == nil {
-			t.forwarders = make(map[*http.Transport]http.RoundTripper)
-		}
-		t.forwarders[tr] = t.source.ntlm.ForwardTransport(tr)
+		t.forwarders[tr] = t.source.ntlm.ForwardTransport(tr, t.metrics.forward)
+	} else if t.metrics.recorder != nil {
+		t.forwarders[tr] = measuredTransport{t.metrics, tr}
 	}
 	// Metadata can name many public authorities. Bound retained connection pools;
 	// an evicted pool's in-flight requests keep their own transport alive.

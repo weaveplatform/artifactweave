@@ -29,10 +29,10 @@ func (p *Policy) fill(
 		return fillResult{key: key}, err
 	}
 	if p.negativeFresh(q, e) {
-		return fillResult{key: key}, kernel.ErrNotFound
+		return fillResult{key: key, result: "negative_hit"}, kernel.ErrNotFound
 	}
 	if p.fresh(q, e) {
-		return fillResult{key: key, entry: e}, nil
+		return fillResult{key: key, entry: e, result: "hit"}, nil
 	}
 	state, err := p.State(ctx, q, opts.Revision)
 	if err != nil {
@@ -208,7 +208,7 @@ func (p *Policy) fetch(
 
 func (p *Policy) direct(
 	ctx context.Context, q source.Request, permit source.Permit, opts Options,
-	key model.RemoteCacheKey, noStore bool,
+	key model.RemoteCacheKey, noStore bool, resultKind *string,
 ) (source.Result, error) {
 	var old model.RemoteCacheEntry
 	if !noStore {
@@ -223,6 +223,7 @@ func (p *Policy) direct(
 		return source.Result{}, stateFault(ctx, err)
 	}
 	fallback := func(failure error) (source.Result, error) {
+		*resultKind = "stale"
 		filled, e := p.fallback(q, key, old, failure)
 		if e != nil {
 			return source.Result{}, e
@@ -230,6 +231,7 @@ func (p *Policy) direct(
 		return p.resultFor(ctx, q, filled.entry)
 	}
 	offline := func() (source.Result, error) {
+		*resultKind = "stale"
 		filled, e := p.offline(key, old)
 		if e != nil {
 			return source.Result{}, e
@@ -282,6 +284,9 @@ func (p *Policy) direct(
 	result, err := p.directOnce(ctx, q, permit, opts, key, old, noStore)
 	if err != nil {
 		return fallback(err)
+	}
+	if result.Refused != nil {
+		*resultKind = "stale"
 	}
 	return result, nil
 }
@@ -611,7 +616,7 @@ func (p *Policy) refuse(
 	if err != nil {
 		return fillResult{key: token.Key}, err
 	}
-	return fillResult{key: token.Key, entry: updated, refused: refusal}, nil
+	return fillResult{key: token.Key, entry: updated, refused: refusal, result: "stale"}, nil
 }
 
 // unexpire makes e, the complete copy the cache holds, fresh again without
@@ -744,7 +749,7 @@ func (p *Policy) fallback(
 	if allowed && !enabled(q.Repo.HardFail) && e.NegativeUntil.IsZero() &&
 		e.Blob.Checksums.SHA256 != "" &&
 		parseCacheRules(e.CacheControl).permitsStale() {
-		return fillResult{key: key, entry: e, failure: err}, nil
+		return fillResult{key: key, entry: e, failure: err, result: "stale"}, nil
 	}
 	return fillResult{key: key}, err
 }

@@ -228,6 +228,7 @@ func New(d Deps) (*Module, error) {
 		formats:      formats,
 		virtualCache: cache,
 	}
+	m.registerRemoteMetrics()
 	// The maxUniqueSnapshots cleanups wait for their timers, as 7.x's do.
 	m.items = &item.Service{
 		Store: d.Store, Blobs: d.Blobs, Formats: formats.For,
@@ -696,6 +697,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 		}
 	}
 	policy := &remote.Policy{
+		Recorder:     m.remoteHTTP.Recorder,
 		Store:        m.store,
 		Blobs:        m.blobs,
 		Items:        m.items,
@@ -715,7 +717,8 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 		Log:             m.log,
 	}
 	registryPolicy := &remote.Policy{
-		Store: m.store, Blobs: m.blobs, Items: m.items,
+		Recorder: m.registryHTTP.Recorder,
+		Store:    m.store, Blobs: m.blobs, Items: m.items,
 		Options: resolver.Options, CheckCurrent: checkCurrent(true), Key: key,
 		GitFetch: cocoapods.FetchCocoaPodsGit, ProjectResponse: nuget.ProjectEmptyFeed,
 		EdgeRole: m.edgeRole, Hooks: m.remoteHooks, Log: m.log,

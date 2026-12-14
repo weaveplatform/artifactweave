@@ -51,6 +51,8 @@ type Store interface {
 // source.Service; CheckCurrent repeats it inside the short publication transaction
 // and verifies the effective credential revision without network access.
 type Policy struct {
+	// Recorder is nil when metrics are disabled.
+	Recorder *Recorder
 	// MetadataChanged observes successful metadata publication or a remote miss.
 	// Composition uses it for Helm merged-index invalidation only.
 	MetadataChanged func(context.Context, repo.Config, string)
@@ -125,6 +127,7 @@ func (p *Policy) Guard(ctx context.Context) error {
 }
 
 type fillResult struct {
+	result      string
 	key         model.RemoteCacheKey
 	entry       model.RemoteCacheEntry
 	isTransient bool
@@ -199,13 +202,22 @@ func (p *Policy) Read(
 	q source.Request,
 	permit source.Permit,
 ) (out source.Result, retErr error) {
-	defer func() {
-		out, retErr = selectedAnswer(q, out, retErr)
-	}()
+	// Smart delegates cache reads back here. Only the inner call owns the
+	// cache result, including for each waiter on a shared fill.
 	if p.Smart != nil && ctx.Value(smartKey{}) == nil {
-		//nolint:wrapcheck // preserves upstream error identity
-		return p.Smart.Read(ctx, q, permit)
+		out, retErr = p.Smart.Read(ctx, q, permit)
+		return selectedAnswer(q, out, retErr)
 	}
+	kind := "miss"
+	out, retErr = p.readCache(ctx, q, permit, &kind)
+	out, retErr = selectedAnswer(q, out, retErr)
+	if p.Recorder != nil {
+		p.Recorder.read(ctx, q.Repo.Key, kind, retErr)
+	}
+	return out, retErr
+}
+
+func (p *Policy) readCache(ctx context.Context, q source.Request, permit source.Permit, resultKind *string) (out source.Result, retErr error) {
 	var revision string
 	defer func() {
 		if retErr == nil && revision != "" {
@@ -213,11 +225,12 @@ func (p *Policy) Read(
 			out.RejectMetadata = p.fenceModuleChecksumRejection(q, permit, revision, out.RejectMetadata)
 		}
 	}()
-	if permit.Intent == source.RetrievalIntentCacheOnly || !permit.UpstreamNetworkAllowed ||
-		enabled(q.Repo.Offline) {
+	if enabled(q.Repo.Offline) {
+		*resultKind = "stale"
 		return p.cachedOnly(ctx, q)
 	}
-	if p.kind(q) == model.RemoteDerived {
+	if permit.Intent == source.RetrievalIntentCacheOnly || !permit.UpstreamNetworkAllowed || p.kind(q) == model.RemoteDerived {
+		*resultKind = "hit"
 		return p.cachedOnly(ctx, q)
 	}
 	if p.Options == nil || (p.Pool == nil && p.Fetch == nil) || len(p.Key) == 0 {
@@ -234,7 +247,8 @@ func (p *Policy) Read(
 	key := p.CacheKey(q, opts.Revision)
 	noStore := transientResource(q)
 	if !noStore {
-		if result, done, readErr := p.cachedAnswer(ctx, q, permit, key); done {
+		if result, kind, readErr := p.cachedAnswer(ctx, q, permit, key); kind != "" {
+			*resultKind = kind
 			return result, readErr
 		}
 	}
@@ -258,7 +272,7 @@ func (p *Policy) Read(
 	// (RemoteRepoBase.downloadAndSave), so a caller who may not fill the
 	// cache never takes a copy another caller is fetching.
 	if denied := fillDenied(q, noStore); denied != nil {
-		return p.withoutFill(ctx, responseCtx, q, permit, opts, key, denied)
+		return p.withoutFill(ctx, responseCtx, q, permit, opts, key, denied, resultKind)
 	}
 	if noStore || q.Resource.Method == http.MethodHead && q.Resource.ChecksumRequest {
 		// These requests own their response: a stream or a bodyless HEAD
@@ -270,16 +284,20 @@ func (p *Policy) Read(
 		// for a file the cache does not hold as a HEAD (#1476); one for a
 		// copy the cache holds stays a GET, which reads that copy and may
 		// refresh it, as the remote retrieval contract records.
-		return p.direct(ctx, q, permit, opts, key, noStore)
+		return p.direct(ctx, q, permit, opts, key, noStore, resultKind)
 	}
 	// A returning hop into this exact fill must reach the next HTTP hop's
 	// recursion guard without joining itself or superseding its cache token.
 	// The original fill owns persistence; this nested read owns its response.
 	if returningOrigin(ctx) && p.flights.Active(p.selectedFlightKey(q, key, permit.Identity)) {
-		return p.direct(ctx, q, permit, opts, key, true)
+		return p.direct(ctx, q, permit, opts, key, true, resultKind)
 	}
 	filled, served, err := p.fillShared(ctx, responseCtx, q, permit, opts, key, hooks != nil)
+	if filled.result != "" {
+		*resultKind = filled.result
+	}
 	if served != nil {
+		*resultKind = "hit"
 		return *served, nil
 	}
 	if err != nil {
@@ -292,7 +310,7 @@ func (p *Policy) Read(
 		// A previously unknown no-store/Vary response cannot be handed to
 		// multiple owners. Discard the shared candidate and fetch one owned
 		// transient representation per caller; no persistent entry is made.
-		return p.direct(ctx, q, permit, opts, key, true)
+		return p.direct(ctx, q, permit, opts, key, true, resultKind)
 	}
 	if filled.failure != nil {
 		filled, err = p.fallback(q, key, filled.entry, filled.failure)
@@ -333,7 +351,7 @@ func (p *Policy) fillShared(
 	// serves the copy the other published, as a flight's joiner would
 	// have [I]; a source that really changed has no such copy.
 	if errors.Is(err, source.ErrSuperseded) {
-		if result, done, readErr := p.cachedAnswer(responseCtx, q, permit, key); done && readErr == nil {
+		if result, kind, readErr := p.cachedAnswer(responseCtx, q, permit, key); kind == "hit" && readErr == nil {
 			return filled, &result, nil
 		}
 	}
@@ -342,26 +360,26 @@ func (p *Policy) fillShared(
 
 // cachedAnswer answers q from the entry the cache keeps at key where that
 // entry decides the read: a fresh negative entry is the miss, and a fresh
-// copy is served. done is false when the read goes on to the upstream.
+// copy is served. An empty kind sends the read on to the upstream.
 func (p *Policy) cachedAnswer(
 	ctx context.Context,
 	q source.Request,
 	permit source.Permit,
 	key model.RemoteCacheKey,
-) (result source.Result, done bool, err error) {
+) (result source.Result, kind string, err error) {
 	entry, err := p.ReadEntry(ctx, key, permit)
 	switch {
 	case errors.Is(err, kernel.ErrNotFound):
-		return source.Result{}, false, nil
+		return source.Result{}, "", nil
 	case err != nil:
-		return source.Result{}, true, err
+		return source.Result{}, "error", err
 	case p.negativeFresh(q, entry):
-		return source.Result{}, true, kernel.ErrNotFound
+		return source.Result{}, "negative_hit", kernel.ErrNotFound
 	case p.fresh(q, entry):
 		result, err = p.resultFor(ctx, q, entry)
-		return result, true, err
+		return result, "hit", err
 	}
-	return source.Result{}, false, nil
+	return source.Result{}, "", nil
 }
 
 func transientResource(q source.Request) bool {

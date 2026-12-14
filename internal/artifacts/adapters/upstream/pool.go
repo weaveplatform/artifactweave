@@ -20,6 +20,7 @@ type pooled struct {
 // Close drains all idle clients during application shutdown. Active requests are
 // owned by their caller contexts and may finish against the previous revision.
 type Pool struct {
+	Recorder *remote.Recorder
 	mu       sync.Mutex
 	clients  map[string]pooled
 	isClosed bool
@@ -44,6 +45,9 @@ func (p *Pool) Client(c repo.Config, opts remote.Options) (*Client, error) {
 	}
 	if old, ok := p.clients[c.Key]; ok && old.fingerprint == fingerprint {
 		return old.client, nil
+	}
+	if p.Recorder != nil {
+		opts.Recorder = p.Recorder
 	}
 	client, err := NewClient(c, opts)
 	if err != nil {
@@ -76,6 +80,7 @@ func (p *Pool) Connection(c repo.Config, opts remote.Options) (remote.Connection
 func (p *Pool) Remove(key string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.Recorder.Forget(key)
 	if old, ok := p.clients[key]; ok {
 		old.client.Close()
 		delete(p.clients, key)

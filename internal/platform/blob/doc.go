@@ -43,6 +43,9 @@
 //
 // # Outputs
 //
+//   - metered.Wrap exports artifactweave_blob_operations_total,
+//     operation duration, accepted upload bytes and bytes returned to
+//     readers for the hot and cold tiers.
 //   - Store and Upload, the contract every backend implements: begin,
 //     resume, append, commit and abort an upload; open a blob for ranged
 //     reads, stat, check, delete and walk. Info and Digests describe a blob.
@@ -127,6 +130,8 @@
 //   - https://github.com/weaveplatform/artifactweave/issues/986
 //
 // # Status
+//
+// P18 adds the metered wrapper around each logical tier.
 //
 // Implemented P2: the store contract, upload sessions with the saved hasher
 // state, the validators and the sentinels, and Blob, the blob index row. P2b

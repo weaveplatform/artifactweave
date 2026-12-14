@@ -30,6 +30,10 @@
 //
 // # Outputs
 //
+//   - artifactweave_upstream_requests_total counts exchanges by repository
+//     and status class, timeout, cancellation or error. The active count
+//     and duration cover the wait for headers. Removing a repository drops
+//     its offline gauge. Cumulative counters remain until restart.
 //   - Pool, the remote.Upstream of ordinary remotes, with Client and
 //     NewClient; Resolver, NewResolver and ResolverOptions, which turn a
 //     repository into its remote.Options and credential revision,
@@ -91,6 +95,8 @@
 //     https://github.com/weaveplatform/artifactweave/issues/1091
 //
 // # Status
+//
+// P18 measures exchanges at the HTTP transport.
 //
 // Implemented P9 and P12 NTLMv2 proxy authentication. Moved here in P9d,
 // which narrowed the resolver's store to

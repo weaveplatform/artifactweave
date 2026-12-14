@@ -11,10 +11,16 @@ var AllowedLabels = map[string]string{
 	"method":       "standard HTTP methods or OTHER",
 	"status":       "HTTP response codes or aborted",
 	"status_class": "HTTP response classes or aborted",
+	// OBS-05
+	"repo":      "remote repository keys",
+	"result":    "hit, negative_hit, miss, stale or error",
+	"to":        "offline or online",
+	"tier":      "hot or cold",
+	"operation": "begin_upload, resume_upload, commit, open, stat, exists, delete or walk",
 	// OBS-02, persistent work queue and histogram boundaries.
 	"kind":    "work kinds are code constants",
 	"state":   "work queue states are code constants",
-	"outcome": "work run outcomes are code constants",
+	"outcome": "work run, upstream exchange and blob operation outcomes are code constants",
 	"le":      "bucket boundaries are fixed by the instrument",
 }
 

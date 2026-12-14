@@ -64,11 +64,17 @@ a store's own error can carry a database host and user, a file path or a bucket 
 cause goes to the access log with the request. Whether 7.x's reason text carries such
 detail is **[I]**.
 
-`GET /artifactory/api/v1/metrics` serves HTTP request and persistent work-queue metrics
+`GET /artifactory/api/v1/metrics` serves HTTP request, persistent work-queue, upstream request,
+remote cache, assumed-offline and blob metrics (including `artifactweave_blob_operations_total`)
 in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
 or a token with `system:metrics:r` receives 200, with an empty body when metrics are
-disabled. Storage, cache, upstream, scheduler and worker families follow in OBS-04 through
-OBS-06. Logs are already
+disabled. Upstream calls count each HTTP exchange, including HEAD probes and redirects.
+An NTLM upload counts the HEAD and POST sent to the origin and excludes proxy-only 407s.
+The remote gauge uses in-memory circuit state and disappears on repository removal.
+Counters retain their series until restart. Blob operations measure each hot or cold tier
+outside the mirror. Uploads count accepted bytes on each append, including after resume.
+Readers report bytes on close. Storage, scheduler and worker families follow in OBS-04
+and OBS-06. Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam

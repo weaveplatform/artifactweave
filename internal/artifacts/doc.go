@@ -107,6 +107,8 @@
 //
 // # Status
 //
+// P18 records upstream exchanges, completed remote reads and circuit state.
+//
 // P18 supplies the shared metric provider to this module.
 //
 // Implemented P9d: the module settings, New and Module, with the remote
