@@ -48,7 +48,8 @@
 //
 // Implemented P9b (issue 673); P9d added the module layout's packages and
 // the split test packages (issue 951); P13 the multi-instance lane (issue
-// 1924). P18 verifies the full-profile release image job (issue 2359).
+// 1924). P18 verifies the full-profile release image job (issue 2359) and
+// records the outbound CRL wiring tests under shared app ownership (issue 2370).
 // REC-04 (#2358) checks that the peer jobs partition all tests and that
 // the required gates enforce both results and coverage contributions.
 package main

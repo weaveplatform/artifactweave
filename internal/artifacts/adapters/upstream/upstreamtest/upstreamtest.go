@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 // NewPool returns an empty transport pool that is closed when t ends.
@@ -18,7 +19,7 @@ func NewPool(t testing.TB) *upstream.Pool {
 // given revision key (at least 32 bytes); it fails t when the options are invalid.
 func NewResolver(t testing.TB, st upstream.ResolverStore, revisionKey []byte) *upstream.Resolver {
 	t.Helper()
-	r, err := upstream.NewResolver(st, nil, upstream.ResolverOptions{RevisionKey: revisionKey})
+	r, err := upstream.NewResolver(st, nil, upstream.ResolverOptions{Revocation: revocation.Off(), RevisionKey: revisionKey})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,6 +23,7 @@ import (
 	corepeer "github.com/weaveplatform/artifactweave/internal/federation/core/peer"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	peerclient "github.com/weaveplatform/artifactweave/pkg/client/peer"
 )
@@ -88,6 +89,9 @@ func newRemote(t *testing.T) *remote {
 func (rm *remote) factory(t *testing.T, o peeradapter.ClientOptions) *peeradapter.Factory {
 	t.Helper()
 	_, callerPriv := key(1)
+	if o.Revocation == nil {
+		o.Revocation = revocation.Off()
+	}
 	if o.Signer == nil {
 		o.Signer = func(context.Context) (corepeer.Signer, error) {
 			return corepeer.Signer{KeyID: callerID, Key: callerPriv}, nil
@@ -391,14 +395,14 @@ func TestUnitPeerDestinationRequiresHTTPS(t *testing.T) {
 
 // TestUnitClientConfiguration refuses configuration it cannot use.
 func TestUnitClientConfiguration(t *testing.T) {
-	if _, err := peeradapter.NewFactory(peeradapter.ClientOptions{}); err == nil {
+	if _, err := peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off()}); err == nil {
 		t.Error("a factory without a signer")
 	}
 	signer := func(context.Context) (corepeer.Signer, error) { return corepeer.Signer{}, errors.New("no key") }
-	if _, err := peeradapter.NewFactory(peeradapter.ClientOptions{Signer: signer, AllowedPrivateOrigins: []string{"::"}}); err == nil {
+	if _, err := peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), Signer: signer, AllowedPrivateOrigins: []string{"::"}}); err == nil {
 		t.Error("a factory with a malformed private origin")
 	}
-	f, err := peeradapter.NewFactory(peeradapter.ClientOptions{Signer: signer})
+	f, err := peeradapter.NewFactory(peeradapter.ClientOptions{Revocation: revocation.Off(), Signer: signer})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,14 +421,16 @@ func TestUnitClientConfiguration(t *testing.T) {
 	}
 	proxyErr := errors.New("two default proxies")
 	f, _ = peeradapter.NewFactory(peeradapter.ClientOptions{
-		Signer: signer,
-		Proxy:  func(context.Context) (*url.URL, *outbound.NTLMProxy, error) { return nil, nil, proxyErr },
+		Revocation: revocation.Off(),
+		Signer:     signer,
+		Proxy:      func(context.Context) (*url.URL, *outbound.NTLMProxy, error) { return nil, nil, proxyErr },
 	})
 	if _, err := f.Client(t.Context(), model.Peer{BaseURL: "https://peer.example.com"}); !errors.Is(err, proxyErr) {
 		t.Errorf("a failed proxy lookup: %v", err)
 	}
 	f, _ = peeradapter.NewFactory(peeradapter.ClientOptions{
-		Signer: signer,
+		Revocation: revocation.Off(),
+		Signer:     signer,
 		Proxy: func(context.Context) (*url.URL, *outbound.NTLMProxy, error) {
 			return &url.URL{Scheme: "http", Host: "proxy.example.com:3128", Path: "/x"}, nil, nil
 		},

@@ -36,6 +36,8 @@
 //
 // # Status
 //
+// Implemented in P18 (SEC-06). Outbound TLS client construction and CRL policy handovers are checked.
+//
 // Implemented P9d.
 //
 // # Testing
