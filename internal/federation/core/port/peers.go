@@ -93,6 +93,9 @@ type SnapshotStore interface {
 	CreateSnapshot(ctx context.Context, s model.StreamSnapshot) (model.StreamSnapshot, error)
 	// Snapshot returns one snapshot; kernel.ErrNotFound when there is none.
 	Snapshot(ctx context.Context, id int64) (model.StreamSnapshot, error)
+	// SnapshotFor returns the retained snapshot for this receiver and
+	// stream, or kernel.ErrNotFound if it has been pruned or never taken.
+	SnapshotFor(ctx context.Context, receiver, stream string) (model.StreamSnapshot, error)
 	// AddSnapshotEntries adds entries to snapshot id; kernel.ErrConflict
 	// when it holds an entry of the same key.
 	AddSnapshotEntries(ctx context.Context, id int64, entries []model.SnapshotEntry) error

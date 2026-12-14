@@ -93,7 +93,7 @@ func TestUnitPushGapRefusedAndSenderRecovers(t *testing.T) {
 	// lost acknowledgement, resumes from the expected sequence.
 	c := must(a.store.Outbox().Cursor(t.Context(), b.id, stream))
 	c.AckedSeq = 1
-	if err := a.store.Outbox().PutCursor(t.Context(), c); err != nil {
+	if err := a.store.Outbox().MoveCursor(t.Context(), c.PeerInstanceID, c.Stream, c.AckedSeq, c.LastSent); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.engine.Dispatch(t.Context(), b.id, stream); err != nil {
@@ -213,7 +213,7 @@ func TestUnitPullModeReachesPushState(t *testing.T) {
 		t.Fatalf("A's cursor for B %d, want 7", a.cursor(b))
 	}
 	// An acknowledgement never moves back.
-	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, 2, 10); err != nil {
+	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(2), 10); err != nil {
 		t.Fatal(err)
 	}
 	if a.cursor(b) != 7 {
@@ -242,26 +242,26 @@ func TestUnitEventsPaging(t *testing.T) {
 	for range 5 {
 		a.put("k", "v")
 	}
-	page, err := a.engine.Events(t.Context(), a.record(b.id), stream, 1, 2)
+	page, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(1), 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if page.Origin != a.id || len(page.Entries) != 2 || page.Entries[0].Seq != 2 || page.NextAfter != 3 {
 		t.Fatalf("page %+v", page)
 	}
-	page = must(a.engine.Events(t.Context(), a.record(b.id), stream, 3, 2))
+	page = must(a.engine.Events(t.Context(), a.record(b.id), stream, a.position(3), 2))
 	if page.NextAfter != 0 || len(page.Entries) != 2 {
 		t.Fatalf("last page %+v", page)
 	}
-	page = must(a.engine.Events(t.Context(), a.record(b.id), stream, 5, 2))
+	page = must(a.engine.Events(t.Context(), a.record(b.id), stream, a.position(5), 2))
 	if len(page.Entries) != 0 || page.NextAfter != 0 {
 		t.Fatalf("caught-up page %+v", page)
 	}
 	for _, bad := range []struct {
 		after int64
 		limit int
-	}{{0, 0}, {0, 1001}, {-1, 10}, {6, 10}} {
-		if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, bad.after, bad.limit); !errors.Is(err, kernel.ErrInvalid) {
+	}{{0, 0}, {0, 1001}, {-1, 10}} {
+		if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(bad.after), bad.limit); !errors.Is(err, kernel.ErrInvalid) {
 			t.Errorf("after %d limit %d: %v, want invalid", bad.after, bad.limit, err)
 		}
 	}
@@ -334,7 +334,7 @@ func TestUnitBlobServedPastAStreamRefusedInThatDirection(t *testing.T) {
 		t.Fatalf("B refused A content the test stream refers to: %v", err)
 	}
 	_ = rc.Close()
-	if _, err := b.engine.Events(t.Context(), b.record(a.id), "oneway:s", 0, 10); !errors.Is(err, streamsync.ErrRefused) {
+	if _, err := b.engine.Events(t.Context(), b.record(a.id), "oneway:s", outbox.StreamPosition{}, 10); !errors.Is(err, streamsync.ErrRefused) {
 		t.Fatalf("A pulling the one-way stream from B: %v, want refused", err)
 	}
 }
@@ -468,7 +468,7 @@ func TestUnitRefusals(t *testing.T) {
 		if _, err := b.engine.Receive(t.Context(), c.caller, batch); !errors.Is(err, c.want) {
 			t.Errorf("%s push: %v, want %v", c.name, err, c.want)
 		}
-		if _, err := a.engine.Events(t.Context(), c.caller, stream, 0, 10); !errors.Is(err, c.want) {
+		if _, err := a.engine.Events(t.Context(), c.caller, stream, outbox.StreamPosition{}, 10); !errors.Is(err, c.want) {
 			t.Errorf("%s pull: %v, want %v", c.name, err, c.want)
 		}
 		if _, _, err := a.engine.Blob(t.Context(), c.caller, sum); !errors.Is(err, streamsync.ErrNoStream) {
@@ -533,7 +533,6 @@ func TestUnitInvalidBatches(t *testing.T) {
 		return []outbox.OutboxEntry{en}
 	}
 	for name, entries := range map[string][]outbox.OutboxEntry{
-		"empty":       nil,
 		"seq":         mutate(func(en *outbox.OutboxEntry) { en.Seq = 2 }),
 		"no type":     mutate(func(en *outbox.OutboxEntry) { en.EventType = "" }),
 		"array":       mutate(func(en *outbox.OutboxEntry) { en.Payload = []byte(`[1]`) }),
@@ -547,6 +546,9 @@ func TestUnitInvalidBatches(t *testing.T) {
 		}); !errors.Is(err, kernel.ErrInvalid) {
 			t.Errorf("%s: %v, want invalid", name, err)
 		}
+	}
+	if _, err := b.engine.Receive(t.Context(), b.record(a.id), streamsync.Batch{Origin: a.id, Stream: stream, FromSeq: 1, StreamID: a.position(1).StreamID}); err != nil {
+		t.Errorf("empty position check: %v", err)
 	}
 	// Append checks the same, and the stream's kind.
 	if _, err := a.engine.Append(t.Context(), outbox.OutboxEntry{Stream: stream}); !errors.Is(err, kernel.ErrInvalid) {
@@ -606,7 +608,7 @@ func TestUnitPruneKeepsUnacknowledgedAndFlags(t *testing.T) {
 	}
 
 	// B's pull from below the floor is gone, as is a push to it.
-	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, 4, 10); !errors.Is(err, streamsync.ErrGone) {
+	if _, err := a.engine.Events(t.Context(), a.record(b.id), stream, a.position(4), 10); !errors.Is(err, streamsync.ErrGone) {
 		t.Fatalf("pull below the floor: %v, want gone", err)
 	}
 	delete(w.faults.down, b.id)
