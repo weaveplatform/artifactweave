@@ -464,10 +464,14 @@ func openRuntime(
 		Admission: st.StorageQuota(), Tx: st, Guard: st.Projects().Guard, Log: logs.Logger("artifactweave.configuration"),
 	}
 	rt.loops.Go(func() { monitor.Run(lctx, quotaCheckEvery) })
-	if sampler != nil {
-		rt.loops.Go(func() { sampler.Run(lctx, telemetry.CollectInterval()) })
-	}
+	rt.startUsageSampler(lctx)
 	return rt, nil
+}
+
+func (rt *Runtime) startUsageSampler(ctx context.Context) {
+	if rt.usageSampler != nil {
+		rt.loops.Go(func() { rt.usageSampler.Run(ctx, rt.Telemetry.CollectInterval()) })
+	}
 }
 
 // handleStorageWarnings registers the delivery of both storage quotas
