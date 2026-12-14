@@ -12913,17 +12913,31 @@
     "route": "GET /distribution/api/v1/metrics",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getOpenMetricsForDistribution",
-    "state": "stub: 501",
-    "contract": "Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "state": "implemented",
+    "contract": "Returns the release bundle and distribution counters this instance can fill, under `jfds_` metric names, as text in the format research 41 records. Needs the system metrics read permission.",
+    "handler": "internal/releases/adapters/http/metrics.go: DistributionAPI.GetOpenMetricsForDistribution",
+    "direct_calls": [
+      "accessapi.DeciderFrom",
+      "buf.Bytes",
+      "d.System",
+      "kernel.RequireAuthenticated",
+      "s.Authorizer.For",
+      "s.Telemetry.Enabled",
+      "s.Telemetry.WriteText",
+      "strings.HasPrefix"
+    ],
+    "review_family": "instance-metrics",
+    "effects": "authorized scrape reads process-lifetime release and distribution metrics",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "telemetry: shared authentication allowance before credential verification; no process permit or request budgets",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/metrics.go: DistributionAPI.GetOpenMetricsForDistribution",
+      "internal/releases/metrics.go",
+      "internal/releases/adapters/http/metrics.go",
+      "internal/app/distribution_metrics_test.go",
+      "internal/app/limits_operations_test.go: TestAccAPILimitTelemetryClass",
+      "docs/research/41-open-metrics-7x.md"
     ]
   },
   {

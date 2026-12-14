@@ -237,8 +237,8 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		return modules{}, fmt.Errorf("retention: %w", err)
 	}
 	relDeps := releases.Deps{
-		Meters: d.meters,
-		Store:  d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
+		Meters: d.meters, Telemetry: d.telemetry,
+		Store: d.store, Access: accessAPI, BundleQueries: artifactsAPI.BundleQueries,
 		BundleItems: artifactsAPI.BundleItems, InstanceID: d.instanceID,
 		BundleKeys: accessAPI.BundleSigningKeys, TrustedKeys: accessAPI.TrustedKeys,
 		DistributionPeers: fed.DistributionPeers(), TrustedKeyPush: fed.TrustedKeyPush(),

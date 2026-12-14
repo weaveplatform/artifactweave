@@ -16,6 +16,7 @@ import (
 	fedapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
@@ -44,9 +45,10 @@ type Store interface {
 // distribution stays an administrator's.
 type Deps struct {
 	// Meters is where the module registers its metrics (decision 0016); nil registers none.
-	Meters metric.MeterProvider
-	Store  Store
-	Access accessapi.API
+	Meters    metric.MeterProvider
+	Telemetry *observe.Telemetry
+	Store     Store
+	Access    accessapi.API
 	// BundleQueries resolves a release bundle's AQL as its author. Without
 	// it the version operations answer 501, as a router built without the
 	// module does.
@@ -109,8 +111,9 @@ var errNoStore = errors.New("releases: Deps.Store is required")
 // Module owns release bundles v1 and their distribution. Construction does no
 // I/O and starts no worker.
 type Module struct {
-	deps Deps
-	api  releasesapi.API
+	metrics *releaseMetrics
+	deps    Deps
+	api     releasesapi.API
 }
 
 // Authoriser is the destination check distribution and its deletion run on
@@ -132,6 +135,13 @@ func New(d Deps) (*Module, error) {
 		d.Log = slog.New(slog.DiscardHandler)
 	}
 	m := &Module{deps: d}
+	if d.Telemetry != nil && d.Telemetry.Enabled() {
+		metrics, err := newReleaseMetrics(d.Meters)
+		if err != nil {
+			return nil, fmt.Errorf("register release metrics: %w", err)
+		}
+		m.metrics = metrics
+	}
 	if r := m.receiver(); r != nil {
 		m.api.Distribution = r
 	}
@@ -150,6 +160,9 @@ func (m *Module) distributor() *distribution.Distributor {
 	d := &distribution.Distributor{
 		Store: m.deps.Store, Peers: m.deps.DistributionPeers, Transport: m.deps.Transport,
 		Authoriser: m.Authoriser(), InstanceID: m.deps.InstanceID, Log: m.deps.Log,
+	}
+	if m.metrics != nil {
+		d.Requested = m.metrics.requested
 	}
 	// Set only when present: a nil Repositories in the interface field
 	// would pass the service's nil check and fail on first use.
@@ -215,7 +228,7 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 		Tokens:      m.deps.Access.Tokens,
 		Identity:    m.deps.Access.Identity,
 	}
-	dist := &releaseshttp.DistributionAPI{System: system, Security: security}
+	dist := &releaseshttp.DistributionAPI{System: system, Security: security, Telemetry: m.deps.Telemetry, Authorizer: m.deps.Access.Authorizer}
 	if m.deps.BundleQueries != nil {
 		dist.Bundles = m.bundles()
 	}
@@ -229,6 +242,9 @@ func (m *Module) HTTP() (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBun
 		view.View = &bundlev1.View{
 			Store: m.deps.Store, Work: m.deps.Store.WorkQueue(), Items: m.deps.BundleItems, ExportDir: m.deps.ExportDir,
 		}
+	}
+	if view.View != nil && m.metrics != nil {
+		view.View.Metrics = m.metrics
 	}
 	return dist, view
 }
@@ -261,6 +277,9 @@ func (m *Module) importer() *bundlev1.Importer {
 // version's stored folder when the module holds BundleItems.
 func (m *Module) retention() *retention.Service {
 	svc := &retention.Service{Store: m.deps.Store, ExportDir: m.deps.ExportDir}
+	if m.metrics != nil {
+		svc.Metrics = m.metrics
+	}
 	// Set only when present: a nil pointer in the interface field would
 	// pass the service's nil check and fail on first use.
 	if m.deps.BundleItems != nil {
@@ -291,6 +310,9 @@ func (m *Module) ScheduleHandlers() map[string]schedule.Handler {
 // stored folder when it holds BundleItems.
 func (m *Module) bundles() *bundlev1.Service {
 	svc := &bundlev1.Service{Store: m.deps.Store, Queries: m.deps.BundleQueries, ExportDir: m.deps.ExportDir}
+	if m.metrics != nil {
+		svc.Metrics = m.metrics
+	}
 	// Each is set only when present: a nil pointer in an interface field
 	// would pass CanSign and fail on first use.
 	if m.deps.BundleKeys != nil {

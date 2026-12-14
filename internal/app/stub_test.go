@@ -81,6 +81,7 @@ var generatedRoutes = map[string]bool{
 	"GET /grid/api/v1/topology/{key}/monitoring/entities/summary":                                                                true,
 	"GET /grid/api/v1/topology/{key}/monitoring/entities/{entity_type}/{entity_id}":                                              true,
 	"GET /pfed/api/v1/jpd":                                                                                                       true,
+	"GET /distribution/api/v1/metrics":                                                                                           true,
 	"GET /distribution/api/v1/system/info":                                                                                       true,
 	"GET /distribution/api/v1/release_bundle":                                                                                    true,
 	"POST /distribution/api/v1/release_bundle":                                                                                   true,

@@ -1771,7 +1771,7 @@ type eventService struct {
 // empty ones whose operations answer 501.
 func releasesAPIs(cfg RouterConfig) (*releaseshttp.DistributionAPI, *releaseshttp.ReleaseBundlesAPI) {
 	if cfg.Releases == nil {
-		return &releaseshttp.DistributionAPI{}, &releaseshttp.ReleaseBundlesAPI{}
+		return &releaseshttp.DistributionAPI{Authorizer: cfg.Access.Authorizer}, &releaseshttp.ReleaseBundlesAPI{}
 	}
 	return cfg.Releases.HTTP()
 }

@@ -65,6 +65,7 @@ cause goes to the access log with the request. Whether 7.x's reason text carries
 detail is **[I]**.
 
 `GET /artifactory/api/v1/metrics` serves HTTP request and persistent work-queue metrics
+and `GET /distribution/api/v1/metrics` serves release-bundle and distribution metrics
 in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
 or a token with `system:metrics:r` receives 200, with an empty body when metrics are
 disabled. Storage, cache, upstream, scheduler and worker families follow in OBS-04 through

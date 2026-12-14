@@ -84,6 +84,9 @@ func (b bundleStore) putArtifacts(key bundleKey, list []model.BundleArtifact) er
 	return nil
 }
 
+// The memory store holds its writer lock for the entire transaction.
+func (b bundleStore) LockName(context.Context, string) error { return nil }
+
 func (b bundleStore) Create(
 	ctx context.Context,
 	rb model.ReleaseBundle,

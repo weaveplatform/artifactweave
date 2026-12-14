@@ -87,15 +87,16 @@ func testMetricsRouter(t *testing.T, enabled, postgres bool) (*Runtime, http.Han
 	rt, _ := cleanupRuntime(t, cfg)
 	return rt, NewRouter(
 		RouterConfig{
-			Store:   rt.Store,
-			Blobs:   rt.Blobs,
-			Auth:    rt.Auth,
-			Access:  rt.modules.access.API(),
-			Tokens:  rt.Tokens,
-			Work:    rt.Work,
-			Logger:  rt.Logging.Logger("test"),
-			Metrics: rt.modules.operations.HTTP(),
-			Meters:  rt.Telemetry.Meters(),
+			Store:    rt.Store,
+			Blobs:    rt.Blobs,
+			Auth:     rt.Auth,
+			Access:   rt.modules.access.API(),
+			Tokens:   rt.Tokens,
+			Work:     rt.Work,
+			Logger:   rt.Logging.Logger("test"),
+			Metrics:  rt.modules.operations.HTTP(),
+			Releases: rt.modules.releases,
+			Meters:   rt.Telemetry.Meters(),
 		},
 	)
 }
@@ -169,6 +170,9 @@ func TestAccMetricsExposition(t *testing.T) {
 		t.Run(driver, func(t *testing.T) {
 			rt, h := testMetricsRouter(t, true, driver == "postgres")
 			exerciseMetrics(t, rt, h)
+			// OBS-07
+			signedMetricsBundle(t, h)
+			scrapeDistribution(t, h)
 			rec := do(t, h, http.MethodGet, metricsPath, basic("admin", "metrics-fixture-password"), "")
 			checkMetricsAnswer(t, rec, http.StatusOK)
 			f := observetest.Parse(t, rec.Body.String())

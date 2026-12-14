@@ -111,6 +111,16 @@ func (b bundleStore) insertArtifacts(
 	return nil
 }
 
+// PostgreSQL cannot lock a row for a bundle's first version. SQLite already
+// holds its writer lock for the entire transaction (BEGIN IMMEDIATE).
+func (b bundleStore) LockName(ctx context.Context, name string) error {
+	if b.s.Dialect().Name != "postgres" {
+		return nil
+	}
+	_, err := b.s.Exec(ctx, "lock release bundle name", "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "releases/bundle/"+name)
+	return err
+}
+
 func (b bundleStore) Create(
 	ctx context.Context,
 	rb model.ReleaseBundle,

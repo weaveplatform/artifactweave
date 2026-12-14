@@ -45,6 +45,8 @@ func (p BundlePage) Normalize() (BundlePage, error) {
 // BundleStore persists release bundles v1 (decision 0023) with their frozen
 // artifact lists, retention keep marks and audit, and exports.
 type BundleStore interface {
+	// LockName serializes source creates and deletes for a bundle name until the current transaction ends, including before the first version exists.
+	LockName(ctx context.Context, name string) error
 	// Create stores b with its artifacts, whose BundleName and BundleVersion
 	// are set from b; kernel.ErrConflict when (name, version) exists or two
 	// artifacts share a target path.
