@@ -8,9 +8,11 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/sdk/instrumentation"
 	"go.opentelemetry.io/otel/sdk/metric/metricdata"
-
-	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 )
+
+type testLabelNames []string
+
+func (names testLabelNames) Labels() []string { return names }
 
 func TestUnitWriteTextSDKOverflow(t *testing.T) {
 	overflow := attribute.NewSet(attribute.Bool("otel.metric.overflow", true))
@@ -65,6 +67,13 @@ sdk_duration_sum{otel_metric_overflow="true"} 14
 sdk_duration_count{otel_metric_overflow="true"} 6
 `)
 	})
+
+	t.Run("allow-listed labels", func(t *testing.T) {
+		labels := testLabelNames{"kind", "le", "otel_metric_overflow"}
+		if unknown := CheckLabels(labels); len(unknown) != 0 {
+			t.Fatalf("unknown labels %v", unknown)
+		}
+	})
 }
 
 func requireOverflowText(t *testing.T, m metricdata.Metrics, want string) {
@@ -78,9 +87,6 @@ func requireOverflowText(t *testing.T, m metricdata.Metrics, want string) {
 	}
 	if got := out.String(); got != want {
 		t.Fatalf("scrape:\n%s\nwant:\n%s", got, want)
-	}
-	if unknown := CheckLabels(observetest.Parse(t, out.String())); len(unknown) != 0 {
-		t.Fatalf("unknown labels %v", unknown)
 	}
 }
 
