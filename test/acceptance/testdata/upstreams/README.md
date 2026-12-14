@@ -19,6 +19,14 @@ matrix and native-versus-protocol evidence are in [the CI guide](../../../../doc
 | Terraform module | [label 0.25.0 registry metadata](https://registry.terraform.io/v1/modules/cloudposse/label/null/0.25.0), immutable [source commit](https://github.com/cloudposse/terraform-null-label/tree/488ab91e34a24a86957e397d9f7262ec5925586a) |
 | Terraform provider | [null 3.3.2 release](https://releases.hashicorp.com/terraform-provider-null/3.3.2/), [registry descriptor](https://registry.terraform.io/v1/providers/hashicorp/null/3.3.2/download/linux/amd64) |
 
+The Terraform module's `module-archive` pin applies to the original GitHub
+tar.gz. The probe verifies that SHA-256 with a single bounded direct GET. Cold
+and warm signed downloads then have to preserve every archive entry's path,
+type, mode and contents, with eight source declarations in
+`examples/complete/compatibility.tf` and one in `exports/context.tf` routed to
+the local gateway and repository namespace. The report records the original and
+delivered SHA-256 values alongside the exact rewrite counts.
+
 The Terraform provider registry's version list includes older null releases
 advertising the major-only protocol `"4"` beside the pinned 3.3.2 release's
 `"5.0"`. The adapter validates both numeric forms so an older list entry does
