@@ -645,7 +645,14 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	if served && e.OperationID == "getOpenMetricsForDistribution" {
 		e.Family = "instance-metrics"
 		e.Effects = "authorized scrape reads process-lifetime release and distribution metrics"
-		e.Evidence = []string{e.Handler, "internal/releases/metrics.go", "internal/releases/adapters/http/metrics.go", "internal/app/distribution_metrics_test.go", "internal/app/limits_operations_test.go: TestAccAPILimitTelemetryClass", "docs/research/41-open-metrics-7x.md"}
+		e.Evidence = []string{
+			e.Handler,
+			"internal/releases/metrics.go",
+			"internal/releases/adapters/http/metrics.go",
+			"internal/app/distribution_metrics_test.go",
+			"internal/app/limits_operations_test.go: TestAccAPILimitTelemetryClass",
+			"docs/research/41-open-metrics-7x.md",
+		}
 	}
 	if served && e.OperationID == "getOpenMetricsForArtifactory" {
 		e.Family = "instance-metrics"

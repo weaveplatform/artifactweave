@@ -2,6 +2,7 @@ package app
 
 import (
 	"bufio"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,13 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
+
+func scrapeArtifactory(t *testing.T, h http.Handler) observetest.Families {
+	t.Helper()
+	rec := do(t, h, http.MethodGet, metricsPath, basic("admin", "metrics-fixture-password"), "")
+	checkMetricsAnswer(t, rec, http.StatusOK)
+	return observetest.Parse(t, rec.Body.String())
+}
 
 func assertJFrogFamiliesAreListed(t testing.TB, families observetest.Families, owner string) {
 	t.Helper()

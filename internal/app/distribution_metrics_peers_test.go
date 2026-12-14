@@ -33,7 +33,13 @@ func TestAccDistributionMetricsServed(t *testing.T) {
 			return answer
 		}
 		request(src, http.MethodPost, "/distribution/api/v1/keys/pgp/propagate?alias=metrics", "", http.StatusOK)
-		request(src, http.MethodPost, "/distribution/api/v1/distribution/metrics/1", `{"auto_create_missing_repositories":true,"distribution_rules":[{"site_name":"metrics-edge"}]}`, http.StatusAccepted)
+		request(
+			src,
+			http.MethodPost,
+			"/distribution/api/v1/distribution/metrics/1",
+			`{"auto_create_missing_repositories":true,"distribution_rules":[{"site_name":"metrics-edge"}]}`,
+			http.StatusAccepted,
+		)
 		const tracker = "/distribution/api/v1/release_bundle/metrics/1/distribution"
 		deadline := time.Now().Add(time.Minute)
 		for {

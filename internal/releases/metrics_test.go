@@ -28,9 +28,11 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/releases/core/port"
 )
 
-const bundleCountMetric = "jfds_total_number_of_release_bundles_total"
-const deletedCountMetric = "jfds_number_of_deleted_release_bundle_versions_total"
-const signedBytesMetric = "jfds_size_of_release_bundle_versions_in_bytes_total"
+const (
+	bundleCountMetric  = "jfds_total_number_of_release_bundles_total"
+	deletedCountMetric = "jfds_number_of_deleted_release_bundle_versions_total"
+	signedBytesMetric  = "jfds_size_of_release_bundle_versions_in_bytes_total"
+)
 
 type metricsQueries struct{}
 
@@ -98,6 +100,9 @@ func TestUnitBundleTotalsFollowCommits(t *testing.T) {
 	svc := m.bundles()
 	ctx := t.Context()
 	content := metricsContent()
+	if err := st.Bundles().LockName(ctx, "app"); !errors.Is(err, kernel.ErrStore) {
+		t.Fatalf("lock outside the memory transaction: %v", err)
+	}
 	check := func(created, deleted float64) {
 		t.Helper()
 		before := st.bundleCalls
@@ -162,6 +167,9 @@ func testFirstSourceBundleMetric(t *testing.T, st *metricsSQLStore) {
 	defer cancel()
 	m := metricsModule(t, st)
 	const name = "metrics-bundle"
+	if err := st.Bundles().LockName(ctx, name); !errors.Is(err, kernel.ErrStore) {
+		t.Fatalf("lock outside the SQL transaction: %v", err)
+	}
 	b := model.ReleaseBundle{Name: name, Version: "received", Origin: model.BundleReceived, State: model.BundleStored}
 	if err := st.Bundles().Create(ctx, b, nil); err != nil {
 		t.Fatal(err)

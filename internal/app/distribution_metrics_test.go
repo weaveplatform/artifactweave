@@ -15,8 +15,10 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 )
 
-const distributionMetricsPath = "/distribution/api/v1/metrics"
-const distributionArtifactHistogram = "jfds_number_of_artifacts_in_release_bundle_version"
+const (
+	distributionMetricsPath       = "/distribution/api/v1/metrics"
+	distributionArtifactHistogram = "jfds_number_of_artifacts_in_release_bundle_version"
+)
 
 func checkDistributionMetricsAnswer(t *testing.T, rec *httptest.ResponseRecorder, status int) {
 	t.Helper()
