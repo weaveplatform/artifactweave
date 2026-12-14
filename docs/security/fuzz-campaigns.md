@@ -37,3 +37,20 @@ root with `GOWORK=off` and the recorded Go version. These campaigns used `GOMAXP
 | `FuzzArchiveClean` | pass | 35422823 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzArchiveClean$' -fuzztime 10m ./internal/platform/archive` | none |
 | `FuzzArchiveScan` | pass | 30234876 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzArchiveScan$' -fuzztime 10m ./internal/platform/archive` | none |
 | `FuzzExplode` | pass | 167871 | 10m | `dc531cfb9` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzExplode$' -fuzztime 10m ./internal/artifacts/core/item` | none |
+| `FuzzStructuredFields` | pass | 27067929 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzStructuredFields$' -fuzztime 10m ./internal/federation/core/peer` | none |
+| `FuzzParseSignature` | pass | 27520572 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzParseSignature$' -fuzztime 10m ./internal/federation/core/peer` | none |
+| `FuzzContentDigest` | pass | 23464601 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzContentDigest$' -fuzztime 10m ./internal/federation/core/peer` | none |
+| `FuzzParseVersion` | pass | 37915080 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzParseVersion$' -fuzztime 10m ./internal/federation/core/peer` | none |
+| `FuzzPairingTokenParse` | pass | 27312470 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzPairingTokenParse$' -fuzztime 10m ./internal/federation/core/pairing` | none |
+| `FuzzReadFrame` | pass | 2002441 | 10m | `3db899c34` | go1.27.3 | `go test -run '^$' -fuzz '^FuzzReadFrame$' -fuzztime 10m ./internal/workers/adapters/sandbox` | fixed in this pull request (truncated frame classification, `TestUnitProtocolRefusesMalformedFrames`) |
+
+The six decoder campaigns ran on 2026-12-10. The five peer logs identify
+`3db899c34965e8d5bec6422379013864d7c597a0` and Go 1.27.3 on darwin/arm64.
+The passing `FuzzReadFrame` log records 2,002,441 executions, `PASS` and
+`ok` in 601.222s. Its header omits the commit and Go version, so the frame
+row uses the accompanying run notes for those two fields. An earlier attempt
+stopped because Go could not create its cache directory.
+
+The frame fix preceded the campaign. `TestUnitProtocolRefusesMalformedFrames`
+checks that an incomplete body reports `ErrProtocol` and `io.ErrUnexpectedEOF`.
+Only a clean end between frames reports `io.EOF`.
