@@ -4,7 +4,7 @@ Status: Proposed
 
 Implementation status (2026-12-14): **implemented in P8 (Done 2026-10-21)** ([build status](../../implementation/plan.md#build-status)).
 Terraform exercises local execution against the remote state backend, including state history, locking and encrypted storage. P28 owns cloud execution, state-version outputs and legacy-backend migration proof, P28/P41 own OpenTofu proof, P35 owns multi-process locking, P36 owns state migration tooling, and P37 owns advanced replication.
-Stays Proposed (2026-12-14 review): the design describes streaming raw state uploads. The backend buffers state for validation. The P18 request-body review owns the open upload contract ([#2363](https://github.com/weaveplatform/artifactweave/issues/2363)).
+The 2026-12-14 review left this decision Proposed pending the raw upload contract. The P18 request-body review ([#2363](https://github.com/weaveplatform/artifactweave/issues/2363)) specified a separate 64 MiB limit for buffered raw state.
 
 Checked against: **Artifactory 7.161.32** on 2026-10-19 ([research 32 section 9](../32-terraform-backend.md#9-artifactory-7x-check), [#531](https://github.com/weaveplatform/artifactweave/issues/531)).
 
@@ -87,7 +87,7 @@ organisation names; `<ws>` is the workspace folder, `workspaces/<name>`.
 | `POST workspaces/<id>/actions/force-unlock` | Delete on `<ws>` | 200; 409 when unlocked |
 | `GET workspaces/<id>/current-state-version` | Read on `<ws>` | 200 the state version; 404 when there is no state |
 | `POST workspaces/<id>/state-versions` | Deploy on `<ws>/state.latest.json` | 201; 409 while another user holds the lock; 422 for a missing `md5` or `serial`, a `state` that is not base64 of a state, or one whose MD5 or serial differs from the attributes; 413 above the body limit |
-| `PUT state-versions/<sv>/content?token=...`, the upload URL | the token | 200; 403 for a token that does not verify or has expired; 409 when the state version is already written or another user holds the lock; 422 when the body's MD5 or serial differs from the create's |
+| `PUT state-versions/<sv>/content?token=...`, the upload URL | the token | 200, 403 for a token that does not verify or has expired, 409 when the state version is already written or another user holds the lock, 413 above 64 MiB, 422 when the body's MD5 or serial differs from the create's |
 | `GET state-versions/<sv>` | Read on `<ws>` | 200; 404 |
 | `GET state-versions/<sv>/download`, the download URL | Read on `<ws>` | 200 the plain state, `application/json`; 404 |
 | `GET state-versions?filter[organization][name]=&filter[workspace][name]=` | Read on `<ws>` | 200, newest first, paged as the workspace list; 400 without both filters |
@@ -159,9 +159,11 @@ state version answers 404.
   - **The lock rule:** a write is refused with 409 while another user holds the lock. A write
     by the holder, or to an unlocked workspace (`terraform apply -lock=false`), is accepted.
   - No pending state version is recorded, so an unlock never waits for one.
-- **Size.** No limit of its own. A create with inline `state` is a JSON body under the 64 MiB
-  limit of JSON management bodies, 413 above it in the JSON:API envelope; the upload PUT
-  streams the raw state to the blob store under the item service's limits.
+- **Size.** The backend limits the full JSON create envelope, including any inline
+  base64 `state`, to 64 MiB. The upload PUT separately limits the raw state to 64 MiB.
+  Both limits are fixed independently of `server.management_body_limit`. The backend
+  buffers the state for validation and sealing. Overflow returns a JSON:API 413 and
+  publishes no state version.
 
 **`encryptStates`.**
 - When it is `true` at the time of a write, the state file's content is sealed: a `crypt`
@@ -251,7 +253,7 @@ that is not. The tokens page answers 404. Clients using `login.v1` take the sepa
   1.6 and later ask for an upload URL. The fallback message, "param is missing or the value
   is empty: state", would also make 1.6 send it inline, but it costs a refused request per
   write and keeps the state as base64 in a JSON body, which is what failed on 7.x above 20 MB
-  (RTFACT-29974). The upload streams the raw state. The token makes the URL stateless and
+  (RTFACT-29974). The upload carries the raw state. The token makes the URL stateless and
   short-lived, as the multipart part URLs are signed, so no pending record is needed.
 - **No pending state.** TFE blocks an unlock until a pending state version is uploaded, and
   Terraform retries that unlock with no deadline. Terraform uploads before it unlocks, and
@@ -340,9 +342,8 @@ or SaaS 7.80 to 7.174.0 changes the backend otherwise.
 The API is mounted at the route forms above by
 `internal/artifacts/ecosystem/terraformbackend/http`. The storage service remains the only
 workspace, lock and state writer. Its sealed state is one AEAD message, so writes and
-downloads buffer that message for validation; raw PUTs have no backend size cap, while
-inline JSON creates retain the 64 MiB management limit. A 21 MiB raw state and a JSON
-overflow have regression coverage.
+downloads buffer that message for validation. Regression tests cover a successful 21 MiB
+raw state, both 64 MiB limits and the absence of a published state after overflow.
 
 Upload capabilities preserve the issuing access token's scope and expire no later
 than that token or ten minutes, whichever comes first. Each PUT rechecks the caller's enabled status and Deploy permission, the workspace record identity and creation timestamp, the

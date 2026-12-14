@@ -12,23 +12,28 @@ const DefaultServerReadHeaderTimeout = 10 * time.Second
 // the limit serve used before.
 const DefaultServerMaxHeaderBytes ByteSize = 1 << 20
 
+// DefaultServerManagementBodyLimit must equal the middleware package's ManagementBodyLimit.
+const DefaultServerManagementBodyLimit ByteSize = 64 << 20
+
 // DefaultServerDrainTimeout must equal the 10 s constant it replaces so
 // existing deployments retain their shutdown budget.
 const DefaultServerDrainTimeout = 10 * time.Second
 
-// Server holds HTTP connection, request-header and shutdown limits.
+// Server holds HTTP connection, request size and shutdown limits.
 type Server struct {
-	ReadHeaderTimeout time.Duration `yaml:"read_header_timeout"`
-	IdleTimeout       time.Duration `yaml:"idle_timeout"`
-	MaxHeaderBytes    ByteSize      `yaml:"max_header_bytes"`
-	DrainTimeout      time.Duration `yaml:"drain_timeout"`
-	ShutdownDelay     time.Duration `yaml:"shutdown_delay"`
+	ReadHeaderTimeout   time.Duration `yaml:"read_header_timeout"`
+	IdleTimeout         time.Duration `yaml:"idle_timeout"`
+	MaxHeaderBytes      ByteSize      `yaml:"max_header_bytes"`
+	ManagementBodyLimit ByteSize      `yaml:"management_body_limit"`
+	DrainTimeout        time.Duration `yaml:"drain_timeout"`
+	ShutdownDelay       time.Duration `yaml:"shutdown_delay"`
 }
 
 var serverKeys = []string{
 	"server.read_header_timeout",
 	"server.idle_timeout",
 	"server.max_header_bytes",
+	"server.management_body_limit",
 	"server.drain_timeout",
 	"server.shutdown_delay",
 }
@@ -39,6 +44,8 @@ func setServer(s *Server, sub, key, value string) error {
 		return setDuration(&s.ReadHeaderTimeout, key, value)
 	case "idle_timeout":
 		return setDuration(&s.IdleTimeout, key, value)
+	case "management_body_limit":
+		return setByteSize(&s.ManagementBodyLimit, key, value)
 	case "max_header_bytes":
 		return setByteSize(&s.MaxHeaderBytes, key, value)
 	case "drain_timeout":
@@ -67,6 +74,12 @@ func (s Server) validate() []error {
 	// connection may buffer.
 	if s.MaxHeaderBytes < 8<<10 || s.MaxHeaderBytes > 16<<20 {
 		errs = append(errs, fmt.Errorf("%w: server.max_header_bytes must be between 8KiB and 16MiB", ErrInvalidValue))
+	}
+	// These are local bounds. Ordinary build-info and batch repository requests
+	// can need 1 MiB, and strict JSON decoding buffers the body in memory.
+	// Above 1 GiB a few concurrent decodes could exhaust memory.
+	if s.ManagementBodyLimit < 1<<20 || s.ManagementBodyLimit > 1<<30 {
+		errs = append(errs, fmt.Errorf("%w: server.management_body_limit must be between 1MiB and 1GiB", ErrInvalidValue))
 	}
 	// A zero drain would cancel every active request immediately. A zero
 	// delay just closes the listener without waiting for load balancers.

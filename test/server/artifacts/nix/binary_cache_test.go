@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	nixfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nix"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
@@ -167,4 +168,13 @@ func TestAccNixRefusesAnXZStreamWithoutItsIndex(t *testing.T) {
 		wantBody(t, w.Do("PUT", path, "admin", channel), 400, "invalid Nix channel archive")
 	}
 	harness.WantStatus(t, w.Do("PUT", native+"channels/stable/nixpkgs/first", "admin", whole), 201)
+}
+
+func TestAccNixDeleteIgnoresRequestBody(t *testing.T) {
+	w := hostedWorld(t)
+	info, _, archive := fixture(t)
+	harness.WantStatus(t, w.Do("PUT", native+info.URL, "admin", string(archive)), 201)
+	rec := support.DoWithBody(t, w.H, "DELETE", native+info.URL, support.Basic("admin", "pw"), support.UnreadBody(t))
+	harness.WantStatus(t, rec, 204)
+	harness.WantStatus(t, w.Do("GET", generic+info.URL, "admin", ""), 404)
 }

@@ -168,6 +168,8 @@ func (h handler) push(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprintf(w, "Successfully registered gem: %s (%s)\n", p.Name, p.Version)
 }
 
+const maxYankBody = 4096
+
 func (h handler) yank(w http.ResponseWriter, r *http.Request) {
 	if pkgroute.RequestFrom(r).Repo.Class != repo.Local &&
 		pkgroute.RequestFrom(r).Repo.Class != repo.Federated {
@@ -184,8 +186,8 @@ func (h handler) yank(w http.ResponseWriter, r *http.Request) {
 	if !h.k.RequireFolder(w, r, "gems", api.ActionDelete) {
 		return
 	}
-	input, err := io.ReadAll(io.LimitReader(r.Body, 4097))
-	if err != nil || len(input) > 4096 {
+	input, err := io.ReadAll(io.LimitReader(r.Body, maxYankBody+1))
+	if err != nil || len(input) > maxYankBody {
 		h.fail(w, r, bad("invalid yank form"))
 		return
 	}

@@ -32,7 +32,7 @@
 //
 // # Outputs
 //
-//   - RequestID and RequestIDHeader, AccessLog, RecoverPanic, BodyLimit and
+//   - RequestID and RequestIDHeader, AccessLog, RecoverPanic, ManagementLimit, BodyLimit and
 //     BodyTooLarge, NormalizeContentType, BindingError, CollectionSlash,
 //     HeadAsGet and HeadLengthUnknown.
 //
@@ -74,6 +74,7 @@
 //
 // # Status
 //
+// RUN-02 (#2363) lets a router select its management body limit.
 // P18 records request counts, duration and requests in flight across mounted services.
 //
 // Implemented P0 to P9c, as the server root's middleware.go: request IDs,

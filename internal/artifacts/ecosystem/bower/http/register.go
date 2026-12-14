@@ -60,6 +60,8 @@ func stashPointer(c repo.Config, name, raw string) (gitPointer, error) {
 	return gitPointer{name: name, owner: parts[0], project: parts[1], url: base}, nil
 }
 
+const maxRegistrationBody = 8192
+
 func (h handler) register(w http.ResponseWriter, r *http.Request) {
 	c := pkgroute.RequestFrom(r).Repo
 	if c.Class != repo.Remote && c.Class != repo.Virtual {
@@ -78,8 +80,8 @@ func (h handler) register(w http.ResponseWriter, r *http.Request) {
 		h.k.Error(w, r, apierror.New(http.StatusBadRequest, "invalid Bower registration"))
 		return
 	}
-	data, err := io.ReadAll(io.LimitReader(r.Body, 8193))
-	if err != nil || len(data) > 8192 {
+	data, err := io.ReadAll(io.LimitReader(r.Body, maxRegistrationBody+1))
+	if err != nil || len(data) > maxRegistrationBody {
 		h.k.Error(w, r, apierror.New(http.StatusBadRequest, "invalid Bower registration"))
 		return
 	}

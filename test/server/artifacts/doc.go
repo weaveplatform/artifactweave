@@ -116,6 +116,8 @@
 //
 // # Status
 //
+// RUN-02 proves the storage property routes ignore request bodies.
+//
 // Implemented P3 (repositories, items, storage, copy and move, the trash can,
 // the CLI's AQL and, with issue 91, multipart uploads), the mirror
 // administration of P2b, P4b (download redirects), P5 (full AQL, searches and

@@ -21,9 +21,10 @@ import (
 // controls, saved-config/per-run execution and durable status. Multi-push and advanced replication
 // retain their separate owners and generated responses.
 type ReplicationAPI struct {
-	Configurations *replication.Service
-	Status         *replication.StatusReader
-	Executions     *replication.Coordinator
+	ManagementBodyLimit int64
+	Configurations      *replication.Service
+	Status              *replication.StatusReader
+	Executions          *replication.Coordinator
 }
 
 func (s ReplicationAPI) service() (replication.Service, error) {

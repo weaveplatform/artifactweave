@@ -116,7 +116,7 @@ func (s ReleaseBundlesAPI) ImportReleaseBundleVersion(
 	dryRun := httpkit.Deref(req.Params.DryRun)
 	switch {
 	case req.Body != nil:
-		_, err = im.StartUpload(ctx, req.Body, middleware.ManagementBodyLimit, dryRun)
+		_, err = im.StartUpload(ctx, req.Body, middleware.ManagementLimit(s.ManagementBodyLimit), dryRun)
 	case req.Params.FileName != nil:
 		_, err = im.Start(ctx, *req.Params.FileName, dryRun)
 	default:

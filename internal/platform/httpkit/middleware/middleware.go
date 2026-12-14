@@ -162,11 +162,19 @@ func RecoverPanic(
 	}
 }
 
-// ManagementBodyLimit is the BodyLimit every JSON management group mounts, in
+// ManagementBodyLimit is the default BodyLimit for JSON management groups, in
 // the router and in the handler packages that register their own groups, so
 // that one figure bounds them all. 64 MiB covers the largest documented
 // payloads (batch repository creation, build-info) with room to spare.
 const ManagementBodyLimit = 64 << 20
+
+// ManagementLimit preserves the existing cap when an embedder leaves it unset.
+func ManagementLimit(configured int64) int64 {
+	if configured <= 0 {
+		return ManagementBodyLimit
+	}
+	return configured
+}
 
 // BodyLimit rejects management request bodies above limit. It is mounted only
 // on JSON management groups; artifact uploads are streamed and must never pass

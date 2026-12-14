@@ -159,6 +159,13 @@ observability across the expanded platform. The
 the implemented probes, structured logs and usage sinks are not evidence that metric
 exporters or operational administration APIs are working.
 
+**Request body limits.** JSON management routes use the configured management
+body cap. The router guard `TestAccEveryBodyRouteIsBounded` requires evidence
+for each exception. An `own` entry names the handler's limit and its test.
+A `none` entry names a test that exercises the route with a body that fails
+on the first read. A `streaming` entry explains which artifact content is
+stored and records any protocol-specific size bound.
+
 **Telemetry sinks.** `POST /artifactory/api/system/usage` and
 `POST /jfconnect/api/v1/backoffice/metrics/log` receive the usage reports and metrics that
 `jf` and the Terraform providers post ([research 06](../06-system-configuration-and-descriptor.md#system-endpoints)).

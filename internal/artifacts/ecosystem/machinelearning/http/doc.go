@@ -119,4 +119,6 @@
 // The @machinelearning acceptance scenarios publish and download through
 // the pinned FrogML SDK on local and federated repositories, and refuse
 // invalid credentials.
+//
+// Manifest commits enforce an aggregate multipart limit as well as per-field limits (#2363).
 package machinelearninghttp

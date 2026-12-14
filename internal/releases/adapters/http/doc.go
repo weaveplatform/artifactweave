@@ -106,6 +106,8 @@
 //
 // # Status
 //
+// RUN-02 (#2363) applies the configured management body limit to release-bundle imports.
+//
 // P18 create and update return the resolved specification, source paths and byte total.
 //
 // P15: the Distribution system operations (RB-01), the release bundle v1

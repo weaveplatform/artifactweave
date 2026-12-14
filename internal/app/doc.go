@@ -129,6 +129,7 @@
 // P18 OBS-06 exposes scheduler and worker metrics on the Artifactory scrape.
 // The worker sampler stops before the store closes.
 // P18 meters logical hot and cold blob stores before wiring consumers.
+// RUN-02 (#2363) wires the configured management body limit into its routes.
 // P18 SEC-07 passes the future event allowance to the federation stream engine.
 //
 // REC-04: Federation wiring supplies the component logger for durable stream divergence.

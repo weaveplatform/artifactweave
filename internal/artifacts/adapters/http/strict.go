@@ -24,6 +24,7 @@ import (
 // search routes that its registrars mount. The router's composite strict
 // server adds the other partials and the generated stubs.
 type ArtifactoryAPI struct {
+	ManagementBodyLimit int64
 	// Kit is the item kit every partial shares; New builds it, and a
 	// literal without one panics on its first kit call.
 	*itemkit.Kit

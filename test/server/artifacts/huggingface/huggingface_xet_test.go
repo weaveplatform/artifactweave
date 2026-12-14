@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -66,6 +68,41 @@ func xetTokenFor(t *testing.T, w *itemWorld, key, identity, mode, as string) xet
 		t.Fatal(e)
 	}
 	return token
+}
+
+func TestAccHubInstructionBodyBounds(t *testing.T) {
+	w := newXetWorld(t)
+	write := xetTokenFor(t, w, "hf", "acme/demo", "write", "admin")
+	const base = "/artifactory/api/huggingfaceml/hf/api/"
+	admin := support.Basic("admin", "pw")
+	admin["Content-Type"] = "application/x-ndjson"
+	for _, tc := range []struct {
+		name, path    string
+		headers       map[string]string
+		limit, status int
+	}{
+		{"model", base + "models/acme/demo/commit/main", admin, 64 << 20, http.StatusRequestEntityTooLarge},
+		{"dataset", base + "datasets/acme/demo/commit/main", admin, 64 << 20, http.StatusRequestEntityTooLarge},
+		{"v1", write.CAS + "/v1/shards", support.Bearer(write.Token), xet.MaxShard, http.StatusUnprocessableEntity},
+		{"v2", write.CAS + "/v2/shards", support.Bearer(write.Token), xet.MaxShard, http.StatusUnprocessableEntity},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Unknown length ensures the bound is applied while reading.
+			body := &io.LimitedReader{R: zeroSource{}, N: int64(tc.limit) + 2}
+			rec := support.DoWithBody(t, w.h, http.MethodPost, tc.path, tc.headers, body)
+			wantStatus(t, rec, tc.status)
+			if body.N != 1 {
+				t.Fatalf("left %d bytes unread, want 1", body.N)
+			}
+		})
+	}
+}
+
+type zeroSource struct{}
+
+func (zeroSource) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
 }
 
 func xetCall(
