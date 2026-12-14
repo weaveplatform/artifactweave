@@ -80,6 +80,8 @@ type Options struct {
 	// ScheduledColdPurge runs an independent cold archive sweep at each
 	// scheduled fire. Manual collection keeps its hot-tier scope.
 	ScheduledColdPurge func(context.Context) error
+	// OnPass receives a finished pass, including a skip or failure.
+	OnPass func(Report, time.Duration, error)
 	// Now supplies the time; nil means time.Now.
 	Now func() time.Time
 }
@@ -106,6 +108,7 @@ type Collector struct {
 	expirers           []func(context.Context, time.Time) (int, error)
 	tokens             accessapi.Tokens
 	scheduledColdPurge func(context.Context) error
+	onPass             func(Report, time.Duration, error)
 	now                func() time.Time
 	holder             string
 
@@ -134,6 +137,7 @@ func New(st Store, blobs blob.Store, o Options) (*Collector, error) {
 		expirers:           o.Expirers,
 		tokens:             o.Tokens,
 		scheduledColdPurge: o.ScheduledColdPurge,
+		onPass:             o.OnPass,
 		now:                o.Now, holder: "storage-gc-" + id,
 		orphans: map[string]time.Time{},
 	}, nil
@@ -141,10 +145,13 @@ func New(st Store, blobs blob.Store, o Options) (*Collector, error) {
 
 // Run makes one pass. A step that fails does not stop the others; their
 // errors are joined.
-func (c *Collector) Run(ctx context.Context) (Report, error) {
+func (c *Collector) Run(ctx context.Context) (rep Report, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var rep Report
+	if c.onPass != nil {
+		start := time.Now()
+		defer func() { c.onPass(rep, time.Since(start), err) }()
+	}
 	held, err := c.renew(ctx)
 	if err != nil || !held {
 		rep.Skipped = err == nil

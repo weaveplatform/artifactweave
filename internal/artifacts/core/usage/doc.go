@@ -32,6 +32,8 @@
 //     and the Rows, sorted by key. There is one Row per repository, a remote
 //     repository's under its cache alias ("<key>-cache", type CACHE), and
 //     one for the trash can.
+//   - Sampler caches the last successful storage summary and its completion
+//     time for metrics. Failed samples leave both available for the next scrape.
 //   - Capacity, the configuration module's StorageCapacity port: the same
 //     volume measured for the global storage quota (quotaConfig), used being
 //     total less what the operating system reports available. CapacityOf is
@@ -76,6 +78,8 @@
 //     https://github.com/weaveplatform/artifactweave/issues/1830 (Capacity)
 //
 // # Status
+//
+// P18 OBS-04 adds the background Sampler for storage metrics.
 //
 // Implemented P3, with 7.x's fields from follow-ups filed under P2b. P3
 // added Summarize over the blob totals and the item totals per repository,

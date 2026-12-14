@@ -29,6 +29,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/removal"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/transfer"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/cocoapods"
@@ -102,6 +103,9 @@ type Deps struct {
 	// gcConfig's schedule. app builds it, because its reapers come from
 	// app's multipart and registry upload services.
 	GC *gc.Collector
+	// UsageSampler and DataDir supply the storage snapshot and disk metrics.
+	UsageSampler *usage.Sampler
+	DataDir      string
 	// Settings are the module's settings, from app/config's Artifacts.
 	Settings Settings
 	// Log receives the logs of the remote runtimes and of the scheduled
@@ -204,6 +208,9 @@ func New(d Deps) (*Module, error) {
 		}
 	}
 	formats.TerraformBackend = terraformbackend.Settings{Keys: d.Keys}
+	if d.UsageSampler != nil {
+		registerCapacityMetrics(d.Meters, d.UsageSampler, &usage.Capacity{Root: d.DataDir})
+	}
 	m := &Module{
 		meters:                d.Meters,
 		store:                 d.Store,
