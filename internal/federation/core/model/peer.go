@@ -371,12 +371,13 @@ func (e SnapshotEntry) Stamp() Stamp { return Stamp{Time: e.Time, Origin: e.Orig
 // stay consistent while the stream moves on. Read is when a page was last
 // served; a snapshot unread for long is pruned, and its cursor answers 410.
 type StreamSnapshot struct {
-	ID       int64
-	Stream   string
-	Receiver string
-	Sequence int64
-	Taken    time.Time
-	Read     time.Time
+	StreamID, SequenceID, Receipt string
+	ID                            int64
+	Stream                        string
+	Receiver                      string
+	Sequence                      int64
+	Taken                         time.Time
+	Read                          time.Time
 }
 
 // StreamKind is the family of an outbox stream.

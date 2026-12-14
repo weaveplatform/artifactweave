@@ -79,6 +79,9 @@
 //
 // # Status
 //
+// REC-04: Stored snapshot pages share their stream identity, entry checkpoint
+// and authorized receipt. SnapshotFor reads them by receiver and stream.
+//
 // Implemented P2: the replication store with its sealed passwords, and the
 // peer, federation and platform federation stores, as the metadata store's
 // (pull request 3). Moved here in P9d, which added Store, New and Module. The

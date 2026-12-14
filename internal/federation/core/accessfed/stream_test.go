@@ -733,3 +733,61 @@ func TestUnitAccessStreamSnapshotPages(t *testing.T) {
 		t.Errorf("local after = %+v", local)
 	}
 }
+
+func TestUnitAccessResetNeedsBroadcast(t *testing.T) {
+	w, src, dst := twoNodes(t)
+	ctx := t.Context()
+	target := model.AccessFederationTarget{Name: "dr", PeerInstanceID: dst.id, Active: true, Entities: all()}
+	src.register(target)
+	src.write(group("baseline"))
+	w.settle(t)
+	restore := errors.New("restore source backup")
+	err := src.store.Tx(ctx, func(txctx context.Context) error {
+		c := group("after-backup")
+		c.Operation = accessapi.IdentityUpsert
+		if err := src.kind.IdentityChanged(txctx, c); err != nil {
+			return err
+		}
+		if err := src.engine.Dispatch(txctx, dst.id, model.AccessStream); err != nil {
+			return err
+		}
+		return restore
+	})
+	if !errors.Is(err, restore) {
+		t.Fatal(err)
+	}
+	hasLater := func() bool { _, ok := dst.identity.has(accessapi.IdentityGroups)["after-backup"]; return ok }
+	if !hasLater() {
+		t.Fatal("target did not receive the group before restore")
+	}
+	src.advance(time.Second, true)
+	src.write(group("after-restore"))
+	w.settle(t)
+	peerCursor := func() outbox.PeerCursor { return must(src.store.Outbox().Cursor(ctx, dst.id, model.AccessStream)) }
+	if peerCursor().DivergedAt.IsZero() {
+		t.Fatal("source did not detect its restored history")
+	}
+	if err := src.targets.Delete(ctx, "dr"); err != nil {
+		t.Fatal(err)
+	}
+	src.register(target)
+	w.settle(t)
+	if !hasLater() || !peerCursor().ResetRequestedAt.IsZero() {
+		t.Fatal("registration authorized a destructive broadcast")
+	}
+	target.Entities = []model.FederatedEntity{model.EntityGroups}
+	if _, err := src.targets.Update(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	w.settle(t)
+	if !hasLater() || !peerCursor().ResetRequestedAt.IsZero() {
+		t.Fatal("selection update authorized a destructive broadcast")
+	}
+	if _, err := src.targets.Broadcast(ctx, "dr"); err != nil {
+		t.Fatal(err)
+	}
+	w.settle(t)
+	if c := peerCursor(); hasLater() || !c.DivergedAt.IsZero() || !c.ResetRequestedAt.IsZero() {
+		t.Fatalf("operator broadcast left group or diverged cursor: %+v", c)
+	}
+}

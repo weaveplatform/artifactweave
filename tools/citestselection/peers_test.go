@@ -1,11 +1,19 @@
 package main
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
-// TestUnitPeersLaneFollowsPeerAndFederationChanges: acceptance-peers runs on
+// TestUnitPeersLaneFollowsPeerAndFederationChanges: both peer jobs run on
 // every full run and on any change to the harness, the federation module,
 // the access module or the releases module;
 // a change elsewhere, or to documentation alone, leaves it out. A peer root
@@ -79,5 +87,144 @@ func TestUnitPeersLaneKeepsAccessChangesOnANarrowProfile(t *testing.T) {
 		if tc.want && p.peersReason() != "multi-instance harness, federation, access or releases module changed" {
 			t.Errorf("%s: reason %q", tc.path, p.peersReason())
 		}
+	}
+}
+
+// Check the hosted commands against the actual peer test declarations. A
+// top-level pattern keeps every subtest with its parent, including future
+// cases. Go's -skip selects the complement without an allowlist to maintain.
+func TestUnitPeerWorkflowPartitions(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/quality-gate.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type step struct {
+		Name, Run, If, Uses string
+		Env, With           map[string]string
+		ContinueOnError     bool `yaml:"continue-on-error"`
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Timeout         int  `yaml:"timeout-minutes"`
+			ContinueOnError bool `yaml:"continue-on-error"`
+			Env             map[string]string
+			Steps           []step
+		}
+	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	required := func(job, name string) step {
+		t.Helper()
+		for _, s := range workflow.Jobs[job].Steps {
+			if s.Name == name && !s.ContinueOnError && s.If == "" {
+				return s
+			}
+		}
+		t.Fatalf("%s lacks required step %q", job, name)
+		return step{}
+	}
+	check := required("coverage", "Required coverage sources succeeded")
+	gate := required("gate", "Required jobs match the selected profile")
+	guard := pinnedGuard{root: "../..", names: map[packageRef][]string{}}
+	tests, err := guard.testNames(packageRef{dir: "test/peers", recursive: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restore := []string{
+		"TestAccAccessFederationRestorePostgres", "TestAccAccessFederationRestoreSQLite",
+		"TestAccFederatedRestorePostgres", "TestAccFederatedRestoreSQLite",
+	}
+	for _, tc := range []struct{ id, result, flag, label, dir, logs string }{
+		{"acceptance-peers", "PEERS", "-skip", "Multi-instance scenarios", "accept-peers", "peer-logs"},
+		{"acceptance-peers-restore", "PEERS_RESTORE", "-run", "Peer restore scenarios", "accept-peers-restore", "peer-restore-logs"},
+	} {
+		job := workflow.Jobs[tc.id]
+		if job.Timeout != 45 || job.ContinueOnError {
+			t.Errorf("%s must be blocking with a 45-minute limit", tc.id)
+		}
+		run := required(tc.id, tc.label+" (race, shuffle, coverage)")
+		want := "mkdir -p cover/" + tc.dir + " go test -race -shuffle=on -count=1 -timeout=30m -v " +
+			"-cover -covermode=atomic -coverpkg=github.com/weaveplatform/artifactweave/... " +
+			tc.flag + ` "$PEER_RESTORE_TESTS" ./test/peers/... -args -test.gocoverdir="$PWD/cover/` + tc.dir + `"`
+		if got := strings.Join(strings.Fields(strings.ReplaceAll(run.Run, "\\\n", " ")), " "); got != want ||
+			run.Env["ARTIFACTWEAVE_REQUIRE_DOCKER"] != "1" || run.Env["ARTIFACTWEAVE_TEST_PROCESS_LOG_DIR"] != "${{ runner.temp }}/"+tc.logs {
+			t.Errorf("%s lost direct peer execution, coverage or diagnostics: %+v", tc.id, run)
+		}
+		filter := regexp.MustCompile(job.Env["PEER_RESTORE_TESTS"])
+		var matched []string
+		for _, name := range tests {
+			if filter.MatchString(name) {
+				matched = append(matched, name)
+			}
+		}
+		slices.Sort(matched)
+		if !slices.Equal(matched, restore) || len(tests) <= len(restore) || strings.Contains(filter.String(), "/") {
+			t.Fatalf("%s: restore filter matched %v in %d tests", tc.id, matched, len(tests))
+		}
+		upload := required(tc.id, "Upload multi-instance coverage")
+		if !strings.HasPrefix(upload.Uses, "actions/upload-artifact@") || upload.With["name"] != "cover-"+tc.dir ||
+			upload.With["path"] != "cover/"+tc.dir || upload.With["if-no-files-found"] != "error" {
+			t.Errorf("%s lacks mandatory coverage upload: %+v", tc.id, upload)
+		}
+		result := "${{ needs['" + tc.id + "'].result }}"
+		if gate.Env[tc.result] != result || check.Env[tc.result+"_RESULT"] != result {
+			t.Errorf("both gates must read %s", result)
+		}
+	}
+	t.Logf("%d top-level tests, %d restores and %d other peers", len(tests), len(restore), len(tests)-len(restore))
+	download := required("coverage", "Download every coverage directory")
+	if download.With["pattern"] != "cover-*" || download.With["path"] != "cover" ||
+		!strings.Contains(required("coverage", "Merge and enforce the gate").Run, "make cover") {
+		t.Fatal("the coverage merge must include both peer artifacts")
+	}
+	artifacts := required("coverage", "Require both peer coverage artifacts")
+	if runtime.GOOS != "windows" {
+		checkPeerCoverage(t, check.Run, check.Env, artifacts.Run)
+	}
+}
+
+func checkPeerCoverage(t *testing.T, results string, env map[string]string, artifacts string) {
+	t.Helper()
+	dir := t.TempDir()
+	run := func(script string, want bool, overrides ...string) {
+		t.Helper()
+		cmd := exec.CommandContext(t.Context(), "bash", "-ec", script)
+		cmd.Dir, cmd.Env = dir, os.Environ()
+		for key := range env {
+			cmd.Env = append(cmd.Env, key+"=success")
+		}
+		cmd.Env = append(cmd.Env, overrides...)
+		if out, err := cmd.CombinedOutput(); (err == nil) != want {
+			t.Fatalf("coverage check %v: success=%t, want %t: %v\n%s", overrides, err == nil, want, err, out)
+		}
+	}
+	run(results, true)
+	for _, key := range []string{"PEERS_RESULT", "PEERS_RESTORE_RESULT"} {
+		for _, result := range []string{"failure", "cancelled", "skipped"} {
+			run(results, false, key+"="+result)
+		}
+	}
+	var files []string
+	for _, name := range []string{"cover-accept-peers", "cover-accept-peers-restore"} {
+		path := filepath.Join(dir, "cover", name)
+		if err := os.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range []string{"covmeta.test", "covcounters.test"} {
+			files = append(files, filepath.Join(path, file))
+		}
+	}
+	for _, missing := range append(files, "") {
+		for _, path := range files {
+			if path == missing {
+				if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+					t.Fatal(err)
+				}
+			} else if err := os.WriteFile(path, []byte("present"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run(artifacts, missing == "")
 	}
 }

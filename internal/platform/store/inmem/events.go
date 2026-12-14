@@ -28,7 +28,7 @@ func (e eventStore) ensureStream(origin string) {
 	ob := outboxStore(e)
 	key := peersPair{origin, outbox.ModuleEventStream}
 	if !ob.seqs().Has(key) {
-		ob.seqs().Put(key, 0)
+		ob.seqs().Put(key, outbox.StreamHead{Origin: key.a, Stream: key.b})
 	}
 }
 

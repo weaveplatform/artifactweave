@@ -340,6 +340,11 @@ func ReadFrame(r io.Reader) (Message, error) {
 	}
 	body := make([]byte, n)
 	if _, err := io.ReadFull(r, body); err != nil {
+		// A complete prefix commits the reader to a body. EOF here is a
+		// truncated frame even when none of the promised bytes arrived.
+		if errors.Is(err, io.EOF) {
+			err = io.ErrUnexpectedEOF
+		}
 		return nil, fmt.Errorf("%w: read frame body: %w", ErrProtocol, err)
 	}
 	var typed struct {
