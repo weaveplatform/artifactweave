@@ -1,9 +1,11 @@
 package peers
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/federation/core/model"
 	streamsync "github.com/weaveplatform/artifactweave/internal/federation/core/sync"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -81,4 +83,39 @@ func (in *Instance) HoldsStreamEntry(t testing.TB, stream string, at outbox.Stre
 		t.Fatal(err)
 	}
 	return len(entries) == 1 && entries[0].Seq == at.Seq && entries[0].ID == at.ID
+}
+
+// QueuedEventTime reads the saved HLC without returning the event's contents.
+func (in *Instance) QueuedEventTime(t testing.TB, stream string, seq int64) outbox.HLC {
+	t.Helper()
+	entries, err := in.openStore(t).Outbox().Read(t.Context(), in.Identity(t).InstanceID, stream, seq-1, 1)
+	if err != nil || len(entries) != 1 || entries[0].Seq != seq {
+		t.Fatalf("expected a queued entry at %d: %v", seq, err)
+	}
+	return entries[0].Time
+}
+
+// DeploymentHistory reads the ordered checksums of committed file writes
+// from the module events that Start retains for the whole scenario.
+func (in *Instance) DeploymentHistory(t testing.TB, repo, path string) []string {
+	t.Helper()
+	origin := in.Identity(t).InstanceID
+	events, _, err := in.openStore(t).Events().Next(t.Context(), origin, bundleEventsConsumer, kernel.MaxLimit)
+	if err != nil || len(events) == kernel.MaxLimit {
+		t.Fatalf("incomplete deployment history: %v", err)
+	}
+	var history []string
+	for _, event := range events {
+		if event.Topic != artifactsapi.ArtifactDeployed {
+			continue
+		}
+		var deployed artifactsapi.ArtifactEvent
+		if err := json.Unmarshal(event.Payload, &deployed); err != nil {
+			t.Fatal("invalid deployment record")
+		}
+		if deployed.Item.Repository.Key == repo && deployed.Item.Path == path {
+			history = append(history, deployed.SHA256)
+		}
+	}
+	return history
 }

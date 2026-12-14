@@ -118,6 +118,14 @@ func consecutive(first int64, entries []outbox.OutboxEntry) error {
 // from from is refused with ErrBusy: applied after the snapshot, an entry
 // older than it would undo what the snapshot set.
 func (e *Engine) applyFrom(ctx context.Context, from model.Peer, k Kind, stream string, page Page, resync bool) error {
+	// Each entry commits separately. Check even the last timestamp before
+	// fetching the first blob or observing the first entry.
+	limit := e.eventTimeLimit()
+	for _, en := range page.Entries {
+		if en.Time.Wall > limit {
+			return e.refuseEventTime(ctx, from.InstanceID, stream)
+		}
+	}
 	self, err := e.self(ctx)
 	if err != nil {
 		return err

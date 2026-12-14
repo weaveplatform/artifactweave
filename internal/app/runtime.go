@@ -134,6 +134,9 @@ type RuntimeOptions struct {
 	crlReloadInterval time.Duration
 	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
 	PeerRootCAs *x509.CertPool
+	// FederationStreamClock lets a test instance advance its stream clock
+	// independently of signed transport. Nil uses the engine's wall clock.
+	FederationStreamClock func() time.Time
 	// DistributionTransport, when set, wraps the distribution transport
 	// the releases module sends through: a test instance's seam, so a
 	// scenario can change what a source appends (QUA-01's altered
@@ -421,6 +424,7 @@ func openRuntime(
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
 		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, peerRoots: opts.PeerRootCAs, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
 		probeInterval: cfg.Federation.PeerProbeInterval, items: art.API().FederatedItems, feed: st, identityFeed: st,
+		futureEventAllowance: cfg.Federation.FutureEventAllowance, streamClock: opts.FederationStreamClock,
 		distribution: mods.releases.API().Distribution, distributionSink: distributionSink(opts, mods),
 	}); err != nil {
 		stop()

@@ -95,6 +95,8 @@
 //
 // # Status
 //
+// P18 SEC-07 configures stream timestamp admission independently of peer signatures.
+//
 // REC-04: The stream engine records and logs divergence, then recognizes operator-authorized snapshot adoption.
 //
 // Implemented in P18 (SEC-06). Push connections receive the runtime’s outbound CRL policy.

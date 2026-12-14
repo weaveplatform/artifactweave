@@ -192,6 +192,7 @@ remote:
     allowed_private_origins: []
 federation:
     outbox_retention: 168h0m0s
+    future_event_allowance: 5m0s
     peer_probe_interval: 5m0s
 api:
     enabled: true
