@@ -125,7 +125,8 @@
 // 47). P7 added the bounded reader that the format handlers read
 // packages with (Limits and ReadFile), and Scan and ReadEntry for npm's
 // tarball inspection. P8 added ScanTar for PyPI's tar.bz2 source
-// distributions. Moved here in P9d.
+// distributions. Moved here in P9d. P18 checks drive prefixes on normalized
+// paths as well, so every name Clean returns is accepted unchanged.
 //
 // # Testing
 //

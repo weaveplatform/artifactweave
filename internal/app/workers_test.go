@@ -131,7 +131,7 @@ func seedHook(t *testing.T, db *inmem.Store, key, trace string) {
 	t.Helper()
 	ctx := t.Context()
 	err := db.Workers().Create(ctx, wmodel.Worker{
-		Key: key, Action: "GENERIC_EVENT", Enabled: true, SourceCode: "export default async (context, data) => data;",
+		Key: key, CreatedBy: "admin", Action: "GENERIC_EVENT", Enabled: true, SourceCode: "export default async (context, data) => data;",
 	})
 	if err != nil && !errors.Is(err, kernel.ErrConflict) {
 		t.Fatal(err)
@@ -298,6 +298,14 @@ func runStatusRows() []statusCase {
 // open is r answered whatever credential comes with it.
 func open(r matrixRow) matrixRow { r.open = true; return r }
 
+// The seeded hook belongs to admin. Other administrators may invoke it.
+func seededWorkerAuthor(p matrixPrincipal) int {
+	if p.admin && p.user != "admin" {
+		return http.StatusForbidden
+	}
+	return administrators(p)
+}
+
 var workersMatrixPart = matrixPart{
 	tune: withWorkers,
 	rows: func() []matrixRow {
@@ -320,8 +328,8 @@ var workersMatrixPart = matrixPart{
 				seeding(hookSeeded),
 			at(stWrkHistory, "", administrators, 200),
 			at(stWrkTest, testRunBody, administrators, 200),
-			row(stWrkTestKey, "/worker/api/v1/test/x-{p}", testRunBody, administrators, 200).seeding(hookSeeded),
-			row(stWrkTestV2, "/worker/api/v2/test/x-{p}", testRunBodyV2, administrators, 200).seeding(hookSeeded),
+			row(stWrkTestKey, "/worker/api/v1/test/x-{p}", testRunBody, seededWorkerAuthor, 200).seeding(hookSeeded),
+			row(stWrkTestV2, "/worker/api/v2/test/x-{p}", testRunBodyV2, seededWorkerAuthor, 200).seeding(hookSeeded),
 		}
 	},
 }

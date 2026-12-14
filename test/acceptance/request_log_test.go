@@ -14,6 +14,54 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+func TestUnitCombinedTerraformAuditWaitsForDiscovery(t *testing.T) {
+	const discovery = "/.well-known/terraform.json"
+	const requestID = "setup-discovery"
+	r := chi.NewRouter()
+	r.Get(discovery, func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("X-Request-ID", requestID)
+		rw.Header().Set("Connection", "close")
+		_, _ = io.WriteString(rw, `{"modules.v1":"/modules/","providers.v1":"/providers/"}`)
+	})
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{url: srv.URL}
+		logDiscovery := func(id string) {
+			_, _ = fmt.Fprintf(&w.stderr, `{"msg":"request","method":"GET","path":%q,"status":200,"request_id":%q}`+"\n", discovery, id)
+		}
+		logDiscovery("earlier-discovery")
+		_, _ = fmt.Fprintf(&w.stderr, `{"msg":"diagnostic","request_id":%q}`+"\n", requestID)
+		done := make(chan error, 1)
+		go func() {
+			_, err := w.combinedTerraformRegistryServices()
+			if err == nil {
+				w.markCommand()
+			}
+			done <- err
+		}()
+		// The HTTP response has reached setup, which can either wait for its
+		// access record or mark the command before the log copy delivers it.
+		synctest.Wait()
+		logDiscovery(requestID)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if log := w.stderr.String()[w.commandLog:]; log != "" {
+			t.Fatalf("setup discovery leaked into the native command audit: %v", combinedTerraformRoutes(log))
+		}
+
+		// The same route is still forbidden when the command makes the request.
+		logDiscovery("command-discovery")
+		err := w.auditLog(combinedTerraformRoutes)
+		const unexpected = "combined init used an unexpected route: GET /.well-known/terraform.json (200)"
+		if err == nil || err.Error() != unexpected {
+			t.Fatalf("command discovery audit = %v, want %q", err, unexpected)
+		}
+	})
+}
+
 // TestAccAuditLogWaitsForRunningHandler holds a download's handler open after
 // its client has the whole body, as a remote download does while it records
 // the delivery (#2035), and logs each request only when its handler returns,

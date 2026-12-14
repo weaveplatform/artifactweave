@@ -19,7 +19,7 @@ PLATFORMS ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 # platform-scenarios.yml, against a deployment, and is evidence rather than coverage.
 UNIT_PKGS = $(shell GOWORK=off $(GO) list ./... | grep -v -e /test/acceptance -e /test/platform)
 ACC_PKGS ?= $(UNIT_PKGS)
-FUZZ_PKGS ?= ./internal/kernel/antpath ./internal/artifacts/ecosystem/huggingface/xet ./internal/artifacts/ecosystem/nuget ./internal/kernel
+FUZZ_PKGS ?= ./internal/kernel/antpath ./internal/artifacts/ecosystem/huggingface/xet ./internal/artifacts/ecosystem/nuget ./internal/kernel ./internal/artifacts/core/layout ./internal/artifacts/core/aql ./internal/platform/archive ./internal/artifacts/core/item
 UNIT_RUN ?= ^TestUnit
 ACC_RUN ?= ^TestAcc
 ACCEPT_RUN ?= ^TestAcc
@@ -138,13 +138,17 @@ TERRAFORM_SCENARIOS ?= deploy/artifactweave/terraform/repositories \
 	deploy/artifactweave/terraform/distribution-keys \
 	deploy/artifactweave/terraform/workers
 
-## terraform: validate the Terraform scenarios against the pinned providers from a filesystem mirror (TERRAFORM_MODE=apply also applies, plans and destroys each against one -cover server)
+## terraform: validate the Terraform scenarios against the pinned providers from a filesystem mirror (TERRAFORM_MODE=apply also applies, plans and destroys each against one -cover server or a local TERRAFORM_IMAGE on Linux)
 # Apply writes the server's coverage to cover/terraform for make cover; CI
 # uploads it as cover-terraform.
 terraform:
 ifeq ($(TERRAFORM_MODE),apply)
+ifneq ($(TERRAFORM_IMAGE),)
+	env -u GOCOVERDIR TERRAFORM_IMAGE="$$TERRAFORM_IMAGE" ./test/terraform/run.sh apply $(TERRAFORM_SCENARIOS)
+else
 	@rm -rf $(COVER_DIR)/terraform && mkdir -p $(COVER_DIR)/terraform
 	GOCOVERDIR=$(CURDIR)/$(COVER_DIR)/terraform ./test/terraform/run.sh apply $(TERRAFORM_SCENARIOS)
+endif
 else
 	./test/terraform/run.sh $(or $(TERRAFORM_MODE),validate) $(TERRAFORM_SCENARIOS)
 endif

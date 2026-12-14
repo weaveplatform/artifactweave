@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -90,6 +91,15 @@ func fakeRun(run *sandbox.Run, asked map[string]bool) (int, bool) {
 		return sandbox.ExitProtocol, sandbox.WriteFrame(os.Stdout, sandbox.NeedProgram{ExecutionID: run.ExecutionID, Hash: run.Hash}) != nil
 	case mode == "wrong-id":
 		res.ExecutionID = "another"
+	case mode == "extra-result":
+		if sandbox.WriteFrame(os.Stdout, res) != nil {
+			return sandbox.ExitProtocol, true
+		}
+	case mode == "unassociated-call":
+		if sandbox.WriteFrame(os.Stdout, sandbox.Call{CallID: 1, Service: "echo", Method: "echo"}) != nil {
+			return sandbox.ExitProtocol, true
+		}
+		_, _ = readReply()
 	case mode == "noise":
 		_, _ = os.Stderr.WriteString(strings.Repeat("noise\n", 100<<10/6+1))
 	case strings.HasPrefix(mode, "call:"):
@@ -622,6 +632,207 @@ func TestUnitPoolAnswersContextCalls(t *testing.T) {
 	}
 }
 
+// Each service stays in Call until the test answers it or the execution ends.
+// This lets the test observe exactly which calls crossed the pool boundary.
+type controlledContextCalls chan contextCall
+
+type contextCall struct {
+	service  string
+	finish   chan error
+	returned chan struct{}
+}
+
+func (calls controlledContextCalls) Call(ctx context.Context, service, _ string, _ json.RawMessage) (json.RawMessage, error) {
+	call := contextCall{service: service, finish: make(chan error, 1), returned: make(chan struct{})}
+	defer close(call.returned)
+	select {
+	case calls <- call:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	select {
+	case err := <-call.finish:
+		return json.RawMessage(`{"status":200}`), err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+type contextRunResult struct {
+	out model.RunOutput
+	err error
+}
+
+func startContextRun(ctx context.Context, p *sandbox.Pool, prog model.Program, id string, calls controlledContextCalls) <-chan contextRunResult {
+	done := make(chan contextRunResult, 1)
+	go func() {
+		out, err := p.Run(ctx, prog, model.RunInput{ExecutionID: id}, calls)
+		done <- contextRunResult{out: out, err: err}
+	}()
+	return done
+}
+
+func eightContextCalls(t *testing.T, ctx context.Context, entered controlledContextCalls) []contextCall {
+	t.Helper()
+	var calls []contextCall
+	for range 8 {
+		select {
+		case call := <-entered:
+			calls = append(calls, call)
+		case <-ctx.Done():
+			t.Fatalf("only %d of eight context calls started: %v", len(calls), ctx.Err())
+		}
+	}
+	return calls
+}
+
+// The fixtures use both asynchronous clients; every reply comes from the
+// controlled service, and no HTTP request is made.
+const eightRequests = `const calls = Array.from({length: 8}, (_, i) =>
+	(i % 2 ? ctx.clients.platformHttp : ctx.clients.axios).get("/fixture")
+		.then(response => response.status, error => error.message));`
+
+const oneRequest = `export default async (ctx) => (await ctx.clients.platformHttp.get("/fixture")).status`
+
+func healthyContextRun(t *testing.T, p *sandbox.Pool) {
+	t.Helper()
+	answer := func(string, json.RawMessage) (json.RawMessage, error) {
+		return json.RawMessage(`{"status":200}`), nil
+	}
+	succeeded(t, run(t, p, compile(t, oneRequest), "healthy", "", answer), "200")
+}
+
+func TestUnitWorkerContextCallBound(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	opts := relaxed()
+	opts.Hosts = 2
+	p, rec := newPool(t, opts, "1")
+	replied := make(chan struct{})
+	var firstReply sync.Once
+	sandbox.ObservePool(p, func(e sandbox.PoolEvent) {
+		rec.add(e)
+		if e.Kind == "send" && e.Frame == sandbox.TypeReply {
+			firstReply.Do(func() { close(replied) })
+		}
+	})
+	prog := compile(t, `export default async (ctx) => {`+eightRequests+`
+		const extra = await ctx.clients.platformHttp.get("/extra").then(() => "admitted", error => error.message);
+		return [extra, await Promise.all(calls)];
+	}`)
+	entered := make(controlledContextCalls)
+	done := startContextRun(ctx, p, prog, "at-capacity", entered)
+	calls := eightContextCalls(t, ctx, entered)
+	count := map[string]int{}
+	for _, call := range calls {
+		count[call.service]++
+	}
+	if count["platform"] != 4 || count["axios"] != 4 {
+		t.Fatalf("admitted calls by service: %v", count)
+	}
+	select {
+	case <-replied: // All eight services are held, so only the refusal can have been sent.
+	case call := <-entered:
+		t.Fatalf("additional %s service call started at capacity", call.service)
+	case <-ctx.Done():
+		t.Fatal("no reply while all eight services were held")
+	}
+	healthyContextRun(t, p) // Another execution has its own capacity.
+	for _, call := range calls {
+		call.finish <- nil
+	}
+	result := <-done
+	if result.err != nil {
+		t.Fatal(result.err)
+	}
+	succeeded(t, result.out, `["too many requests in flight",[200,200,200,200,200,200,200,200]]`)
+}
+
+func TestUnitWorkerContextCallCapacityRecovery(t *testing.T) {
+	t.Parallel()
+	opts := relaxed()
+	opts.Hosts = 1
+	p, _ := newPool(t, opts, "1")
+	p.SetActive(true)
+	prog := compile(t, `export default async (ctx) => {`+eightRequests+`
+		const first = await Promise.race(calls);
+		const next = await ctx.clients.platformHttp.get("/replacement");
+		await Promise.all(calls);
+		return [first, next.status];
+	}`)
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"success", nil, `[200,200]`},
+		{"service error", errors.New("service failed"), `["service failed",200]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			defer cancel()
+			entered := make(controlledContextCalls)
+			done := startContextRun(ctx, p, prog, tc.name, entered)
+			calls := eightContextCalls(t, ctx, entered)
+			calls[0].finish <- tc.err
+			select {
+			case replacement := <-entered:
+				replacement.finish <- nil
+			case <-ctx.Done():
+				t.Fatal("the next call could not reuse the released slot")
+			}
+			for _, call := range calls[1:] {
+				call.finish <- nil
+			}
+			result := <-done
+			if result.err != nil {
+				t.Fatal(result.err)
+			}
+			succeeded(t, result.out, tc.want)
+		})
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	entered := make(controlledContextCalls)
+	done := startContextRun(ctx, p, prog, "cancelled", entered)
+	calls := eightContextCalls(t, ctx, entered)
+	cancel()
+	if result := <-done; !errors.Is(result.err, context.Canceled) {
+		t.Fatalf("cancelled execution: %v", result.err)
+	}
+	for _, call := range calls {
+		<-call.returned
+	}
+	healthyContextRun(t, p)
+}
+
+func TestUnitPoolConcurrentContextCalls(t *testing.T) {
+	t.Parallel()
+	opts := relaxed()
+	opts.Hosts = 1
+	p, rec := newPool(t, opts, "1")
+	p.SetActive(true)
+	prog := compile(t, `export default async (context) => {
+		const client = context.clients.platformHttp;
+		const replies = await Promise.all([client.get("/first"), client.get("/second")]);
+		return replies.map(reply => reply.data);
+	}`)
+	echo := func(_ string, args json.RawMessage) (json.RawMessage, error) {
+		var fields []json.RawMessage
+		if err := json.Unmarshal(args, &fields); err != nil || len(fields) != 4 {
+			return nil, errors.New("invalid platformHttp arguments")
+		}
+		return json.RawMessage(`{"status":200,"data":` + string(fields[1]) + `}`), nil
+	}
+	for _, id := range []string{"first", "next"} {
+		succeeded(t, run(t, p, prog, id, "", echo), `["/first","/second"]`)
+	}
+	if starts := rec.pids(); len(starts) != 1 {
+		t.Fatalf("helpers started = %v, want both executions on one helper", starts)
+	}
+}
+
 func TestUnitPoolStartFailures(t *testing.T) {
 	t.Parallel()
 	prog := compile(t, "export default async () => 1")
@@ -710,6 +921,87 @@ func TestUnitPoolHelperFaults(t *testing.T) {
 	if kills := rec.find("kill", ""); len(kills) != 3 {
 		t.Fatalf("%d helpers killed, want 3", len(kills))
 	}
+}
+
+func TestUnitPoolMessageFaultRecovery(t *testing.T) {
+	t.Parallel()
+	opts := relaxed()
+	opts.Hosts = 1
+	p, rec := newPool(t, opts, "fake")
+	killed := make(chan int, 2)
+	replyRecorded := make(chan struct{}, 1)
+	publishReply := make(chan struct{})
+	releaseReply := sync.OnceFunc(func() { close(publishReply) })
+	defer releaseReply()
+	sandbox.ObservePool(p, func(e sandbox.PoolEvent) {
+		reply := e.Kind == "send" && e.Frame == sandbox.TypeReply
+		if reply {
+			// The helper has the frame already. Delay only the test's
+			// observation so the result can arrive before the event.
+			<-publishReply
+		}
+		rec.add(e)
+		if reply {
+			select {
+			case replyRecorded <- struct{}{}:
+			default:
+			}
+		}
+		if e.Kind == "kill" {
+			select {
+			case killed <- e.PID:
+			default:
+			}
+		}
+	})
+	p.SetActive(true)
+	prog := compile(t, "export default async (context, data) => data")
+	var calls atomic.Int32
+	svc := func(string, json.RawMessage) (json.RawMessage, error) {
+		calls.Add(1)
+		return json.RawMessage(`"ok"`), nil
+	}
+	limitFailed(t, run(t, p, prog, "first", `"unassociated-call"`, svc), sandbox.CodeKilled)
+	succeeded(t, run(t, p, prog, "next", `"call:echo"`, svc), `"ok"`)
+	if replies := rec.find("send", sandbox.TypeReply); len(replies) != 0 {
+		t.Fatalf("recorded context replies before releasing the observer: %+v", replies)
+	}
+	t.Log("the next execution returned its reply value before the observer recorded it")
+	releaseReply()
+	select {
+	case <-replyRecorded:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the next execution's reply was not recorded; events: %+v", rec.all())
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("context service called %d times, want once in the next execution", got)
+	}
+	first, next := rec.runSent(t, "first"), rec.runSent(t, "next")
+	if kills := rec.find("kill", ""); len(kills) != 1 || kills[0].PID != first.PID || first.PID == next.PID {
+		t.Fatalf("kills = %+v, first PID %d, next PID %d, want only the first helper replaced", kills, first.PID, next.PID)
+	}
+	<-killed
+	succeeded(t, run(t, p, prog, "finished", `"extra-result"`), `"extra-result"`)
+	select {
+	case pid := <-killed:
+		if pid != next.PID {
+			t.Fatalf("killed idle helper %d, want %d", pid, next.PID)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the idle helper's second result went undetected")
+	}
+	succeeded(t, run(t, p, prog, "after-idle-fault", `"ok"`), `"ok"`)
+	// Close joins all reply senders before we count, so a late extra
+	// observation cannot escape the exact count.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := p.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if replies := rec.find("send", sandbox.TypeReply); len(replies) != 1 || replies[0].PID != next.PID {
+		t.Fatalf("context replies = %+v, want only the next execution's reply", replies)
+	}
+	t.Logf("recorded exactly one reply from the next helper (PID %d)", next.PID)
 }
 
 func TestUnitPoolResultCarriesLogs(t *testing.T) {

@@ -64,15 +64,18 @@ a store's own error can carry a database host and user, a file path or a bucket 
 cause goes to the access log with the request. Whether 7.x's reason text carries such
 detail is **[I]**.
 
-P18 will make `/artifactory/api/v1/metrics` serve Prometheus text with request, storage,
-cache, upstream and scheduler metrics; it currently answers `501`. Logs are already
+`GET /artifactory/api/v1/metrics` serves HTTP request and persistent work-queue metrics
+in the text format specified by [research 41](../41-open-metrics-7x.md). An administrator
+or a token with `system:metrics:r` receives 200, with an empty body when metrics are
+disabled. Storage, cache, upstream, scheduler and worker families follow in OBS-04 through
+OBS-06. Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
 ([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam
 will follow hostweave 0015: an OpenTelemetry metric and trace API with no-op defaults and
-test recorders, so exporters can be configured without code changes. The persistent work
-queue already uses an OpenTelemetry meter with no-op defaults and recorder tests
-(`internal/platform/work`); completing system-wide instrumentation/export remains P18.
+test recorders, so exporters can be configured without code changes. The metric seam in `internal/platform/observe` exports the
+persistent work queue’s runs, item counts and oldest pending age. `metrics.enabled`
+controls collection and `metrics.collect_interval` sets the refresh period for background samplers.
 
 **Cancelled HTTP requests** ([#1816](https://github.com/weaveplatform/artifactweave/issues/1816)).
 If an error wraps `context.Canceled` and that HTTP request's context is itself
@@ -142,6 +145,13 @@ Whether 7.x requires authentication on `/api/system/usage` is **[I]**:
 an unauthenticated call-home endpoint, lists the current endpoint as "Auth required", but it
 has no fix version and no JFrog staff comment, so it does not settle the question. The
 clients only log a failed post, so either answer leaves them working.
+
+**Server limits.** `server.read_header_timeout` defaults to `10s`,
+`server.idle_timeout` defaults to `0s` (no idle deadline), and
+`server.max_header_bytes` defaults to `1MiB`. The server leaves the
+whole-request read timeout and write timeout unset so uploads and downloads
+can stream for as long as the client needs. Per-request deadlines belong in
+the handlers. [Server limits research](../06-system-configuration-and-descriptor.md#server-limits-and-lifecycle)
 
 ## Rationale
 

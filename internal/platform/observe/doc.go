@@ -1,38 +1,24 @@
-// Package observe will hold the observability plumbing every module shares:
-// metrics, the health registry and OpenTelemetry set-up.
+// Package observe owns the OpenTelemetry metric provider and its text exposition.
 //
 // # Role
 //
-// platform layer: observability infrastructure with no business rules. The
-// operations module serves what it collects.
+// Platform layer shared by the work queue and instrumented modules.
 //
 // # Inputs
 //
-// None yet. Planned: the health probes and metrics that modules and platform
-// packages register (target layout, line 168).
+// Runtime enablement, sampler interval and the instruments registered on Meters.
 //
 // # Outputs
 //
-// None yet. Planned (target layout, line 168): a metrics registry, a health
-// registry and the OpenTelemetry wiring. The operations module's endpoints
-// expose them, starting with the Prometheus metrics and health of plan P18,
-// task 1.
+// WriteText emits a cumulative Prometheus 0.0.4 snapshot for the selected families.
+// Disabled telemetry uses a no-op provider.
 //
 // # References
 //
-//   - Target layout:
-//     docs/research/architecture-options/5-modular-monolith.md, "Full package
-//     tree", line 168.
-//   - Plan: docs/implementation/plan.md#p18-hardening-and-release.
-//   - Context map: platform has no row; the operations row owns health and
-//     metrics (https://github.com/weaveplatform/artifactweave/issues/958).
-//   - Decision 0016:
-//     docs/research/decisions/0016-observability-and-health.md.
-//   - Decision 0044:
-//     docs/research/decisions/0044-modular-monolith-migration.md,
-//     "Placeholders".
+// Decision 0016, docs/research/decisions/0016-observability-and-health.md.
+// The wire contract is in docs/research/41-open-metrics-7x.md, rows M1 to M3.
 //
 // # Status
 //
-// Placeholder: implemented by P18.
+// Implemented in P18.
 package observe

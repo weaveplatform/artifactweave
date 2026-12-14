@@ -146,6 +146,10 @@ func (UnimplementedStrict) UpdateLdapSettings(context.Context, UpdateLdapSetting
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) ReorderLdapSettings(context.Context, ReorderLdapSettingsRequestObject) (ReorderLdapSettingsResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) TestLdapConnection(context.Context, TestLdapConnectionRequestObject) (TestLdapConnectionResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

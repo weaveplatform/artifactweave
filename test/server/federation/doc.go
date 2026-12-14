@@ -43,6 +43,9 @@
 //
 // REC-04: The signed stream fixtures use protocol 1.3 stream and entry ids for push, pull and snapshots.
 //
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+// Stream scenarios also verify administrative requests against the fixture's TLS certificate.
+//
 // P11 REP-01 configuration and REP-02 bounded push. Execution/status and
 // scheduling retain REP-04 ownership; advanced replication remains deferred.
 // P13 PEER-04 stream delivery. The stream scenarios stay here rather than in

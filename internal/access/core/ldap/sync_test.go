@@ -293,6 +293,11 @@ func TestUnitSyncRefreshPublishesNothingPartial(t *testing.T) {
 		during func(t *testing.T, w syncWorld)
 		want   func(error) bool
 	}{
+		{"a reordered connection", func(t *testing.T, w syncWorld) {
+			if err := w.svc.Reorder(ctx, []string{"west", "corp"}); err != nil {
+				t.Fatal(err)
+			}
+		}, func(err error) bool { return errors.Is(err, ErrChanged) }},
 		{"a changed setting", func(t *testing.T, w syncWorld) {
 			if _, err := w.svc.ReplaceGroupSetting(ctx, accessapi.LDAPGroupChange{
 				Name: "corp-groups", EnabledLDAP: ptr("corp"), GroupMemberAttribute: ptr("member"),
@@ -317,6 +322,7 @@ func TestUnitSyncRefreshPublishesNothingPartial(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newSyncWorld(t)
 			w.setting(t, "corp-groups", nil)
+			must[accessapi.LDAPConnection](t)(w.svc.Create(ctx, searchChange("west")))
 			w.group(t, model.Group{Name: "old", Realm: model.RealmLDAP})
 			w.user(t, "alice", model.RealmLDAP, "old")
 			w.dir.users["alice"] = "uid=alice"

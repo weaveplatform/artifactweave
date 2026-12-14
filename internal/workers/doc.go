@@ -65,6 +65,8 @@
 //
 // # Status
 //
+// P18 supplies the shared metric provider to this module.
+//
 // P17: the module is assembled and serves the probes, the action catalogue,
 // the scaffold tsconfig and the options document (API-02, #2247); the
 // transpiler is RT-01's (#2246); saving, reading, listing and deleting

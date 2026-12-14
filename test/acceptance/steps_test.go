@@ -52,6 +52,8 @@ var aqlCapture = os.Getenv("ARTIFACTWEAVE_AQL_CAPTURE")
 
 // world is one scenario's state.
 type world struct {
+	drill *restoreDrill
+
 	nativeLogin       *nativeLoginFixture
 	replicationPeer   *world
 	quotaMail         *quotaMailReceiver
@@ -197,6 +199,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerDescriptor(sc)
 	w.registerReleaseBundles(sc)
 	w.registerWorkers(sc)
+	w.registerRestore(sc)
 	w.registerCDN(sc)
 	w.registerCache(sc)
 	w.registerRemote(sc)
@@ -347,15 +350,22 @@ func (w *world) register(sc *godog.ScenarioContext) {
 
 // start launches the binary on a free port and waits for readiness.
 func (w *world) start() error {
-	port, err := freePort()
-	if err != nil {
-		return err
-	}
 	dataDir, err := os.MkdirTemp("", "artifactweave-data-")
 	if err != nil {
 		return err
 	}
 	w.t.Cleanup(func() { _ = os.RemoveAll(dataDir) })
+	if err := w.launchIn(dataDir); err != nil {
+		return err
+	}
+	return w.waitReady()
+}
+
+func (w *world) launchIn(dataDir string) error {
+	port, err := freePort()
+	if err != nil {
+		return err
+	}
 	w.dataDir = dataDir
 	w.url = "http://127.0.0.1:" + strconv.Itoa(port)
 	publicURL := w.url
@@ -381,9 +391,14 @@ func (w *world) start() error {
 	if aqlCapture != "" {
 		w.server.Args = append(w.server.Args, "--log-level", "debug")
 	}
-	w.server.Env = append(os.Environ(),
+	baseEnv := os.Environ()
+	if w.drill != nil {
+		w.server.Args = append(w.server.Args, "--config", filepath.Join(dataDir, drillConfig))
+		baseEnv = slices.DeleteFunc(baseEnv, func(pair string) bool { return strings.HasPrefix(pair, "ARTIFACTWEAVE_") })
+	}
+	w.server.Env = append(baseEnv,
 		"ARTIFACTWEAVE_MASTER_KEY="+testMasterKey,
-		"ARTIFACTWEAVE_BOOTSTRAP_ADMIN_PASSWORD="+testAdminPassword,
+		"ARTIFACTWEAVE_BOOTSTRAP_ADMIN_PASSWORD="+w.adminPassword(),
 		// A scenario that collects garbage collects what it has just released,
 		// rather than waiting out the production grace period.
 		"ARTIFACTWEAVE_GC_GRACE_PERIOD=1ms",
@@ -405,10 +420,7 @@ func (w *world) start() error {
 		w.server.Env = append(w.server.Env, "GOCOVERDIR="+coverDir)
 	}
 	w.server.Stderr = &w.stderr
-	if err := w.server.Start(); err != nil {
-		return err
-	}
-	return w.waitReady()
+	return w.server.Start()
 }
 
 // startWith starts the binary with one more NAME=value in its environment.
@@ -437,6 +449,44 @@ func (w *world) waitReady() error {
 	return fmt.Errorf("artifactweave did not become ready; stderr:\n%s", w.stderr.String())
 }
 
+// waitForRefusal reaps the process and fails if it serves a readiness request.
+func (w *world) waitForRefusal() (*os.ProcessState, error) {
+	cmd := w.server
+	exit := make(chan error, 1)
+	go func() { exit <- cmd.Wait() }()
+	defer func() { w.server = nil }()
+	ctx, cancel := context.WithTimeout(w.t.Context(), 20*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, w.url+"/artifactory/api/v1/system/readiness", nil)
+	if err != nil {
+		_ = cmd.Process.Kill()
+		<-exit
+		return nil, err
+	}
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				_ = cmd.Process.Kill()
+				<-exit
+				return nil, errors.New("registry served readiness")
+			}
+		}
+		select {
+		case err := <-exit:
+			return cmd.ProcessState, err
+		case <-ctx.Done():
+			_ = cmd.Process.Kill()
+			<-exit
+			return nil, errors.New("registry did not exit")
+		case <-tick.C:
+		}
+	}
+}
+
 // stop sends SIGTERM and waits so the binary flushes its coverage counters;
 // a plain kill would lose them.
 func (w *world) stop() {
@@ -455,12 +505,24 @@ func (w *world) stop() {
 	w.server = nil
 }
 
+func (w *world) stopCleanly() error {
+	if w.server == nil {
+		return errors.New("registry already stopped")
+	}
+	cmd := w.server
+	w.stop()
+	if cmd.ProcessState == nil || !cmd.ProcessState.Success() {
+		return fmt.Errorf("registry did not drain cleanly: %v", cmd.ProcessState)
+	}
+	return nil
+}
+
 func (w *world) get(path string) error {
 	return w.request(http.MethodGet, path, "")
 }
 
 func (w *world) getAsAdmin(path string) error {
-	return w.getAs(path, "admin", testAdminPassword)
+	return w.getAs(path, "admin", w.adminPassword())
 }
 
 // queuedWait bounds the wait for work the server queues, such as an npm
@@ -516,7 +578,7 @@ func (w *world) postSized(path string, size int) error {
 
 func (w *world) sendAsAdmin(method, path string, body *godog.DocString) error {
 	return w.send(method, w.expand(path), w.expand(body.Content), func(r *http.Request) {
-		r.SetBasicAuth("admin", testAdminPassword)
+		r.SetBasicAuth("admin", w.adminPassword())
 	})
 }
 
@@ -524,7 +586,7 @@ func (w *world) sendAsAdmin(method, path string, body *godog.DocString) error {
 // JSON.
 func (w *world) patchYAMLAsAdmin(path string, body *godog.DocString) error {
 	return w.send(http.MethodPatch, path, body.Content, func(r *http.Request) {
-		r.SetBasicAuth("admin", testAdminPassword)
+		r.SetBasicAuth("admin", w.adminPassword())
 		r.Header.Set("Content-Type", "application/yaml")
 	})
 }
@@ -535,13 +597,13 @@ func (w *world) patchJSONAsAdmin(path string, body *godog.DocString) error {
 
 func (w *world) deleteAsAdmin(path string) error {
 	return w.send(http.MethodDelete, w.expand(path), "", func(r *http.Request) {
-		r.SetBasicAuth("admin", testAdminPassword)
+		r.SetBasicAuth("admin", w.adminPassword())
 	})
 }
 
 func (w *world) sendEmptyAsAdmin(method, path string) error {
 	return w.send(method, w.expand(path), "", func(r *http.Request) {
-		r.SetBasicAuth("admin", testAdminPassword)
+		r.SetBasicAuth("admin", w.adminPassword())
 	})
 }
 
@@ -759,8 +821,12 @@ func (w *world) request(method, path, body string) error {
 }
 
 func (w *world) send(method, path, body string, prepare func(*http.Request)) error {
+	return w.sendContext(context.Background(), method, path, body, prepare)
+}
+
+func (w *world) sendContext(ctx context.Context, method, path, body string, prepare func(*http.Request)) error {
 	req, err := http.NewRequestWithContext(
-		context.Background(),
+		ctx,
 		method,
 		w.url+path,
 		strings.NewReader(body),
@@ -1026,14 +1092,14 @@ func (w *world) expand(s string) string {
 		"{url}", w.url + "/artifactory",
 		// For clients that take credentials in a URL: pip's index-url, a
 		// wheel's URL for uv, and terraform's HTTP module source.
-		"{authurl}", "http://admin:" + testAdminPassword + "@" +
+		"{authurl}", "http://admin:" + w.adminPassword() + "@" +
 			strings.TrimPrefix(w.url, "http://") + "/artifactory",
 		"{platform}", w.url,
 		"{host}", strings.TrimPrefix(w.url, "http://"),
-		"{password}", testAdminPassword,
+		"{password}", w.adminPassword(),
 		"{dir}", w.dir,
 		// npm's _auth for the seeded admin.
-		"{basicauth}", base64.StdEncoding.EncodeToString([]byte("admin:" + testAdminPassword)),
+		"{basicauth}", base64.StdEncoding.EncodeToString([]byte("admin:" + w.adminPassword())),
 	}
 	for k, v := range w.vars {
 		pairs = append(pairs, "{"+k+"}", v)

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -189,9 +190,17 @@ func (s Service) all(ctx context.Context) ([]stored, error) {
 	return out, nil
 }
 
-// List returns every connection, by key.
+// List returns every connection by key, as required by the configuration descriptor.
 func (s Service) List(ctx context.Context) ([]accessapi.LDAPConnection, error) {
-	all, err := s.all(ctx)
+	return connections(s.all(ctx))
+}
+
+// OrderedConnections returns the connections in the order exposed by the Access API.
+func (s Service) OrderedConnections(ctx context.Context) ([]accessapi.LDAPConnection, error) {
+	return connections(s.ordered(ctx))
+}
+
+func connections(all []stored, err error) ([]accessapi.LDAPConnection, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -357,6 +366,13 @@ func (s Service) Delete(ctx context.Context, key string) error {
 	}
 	if err != nil {
 		return fmt.Errorf("ldap: delete connection %s: %w", key, err)
+	}
+	keys, err := s.savedOrder(ctx)
+	if err != nil {
+		return err
+	}
+	if i := slices.Index(keys, key); i >= 0 {
+		return s.saveOrder(ctx, slices.Delete(keys, i, i+1))
 	}
 	return nil
 }

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -254,6 +255,9 @@ type execution struct {
 	chain   workersapi.Chain
 	trace   string
 	started time.Time
+	shared  *model.Chain
+	// Context calls can overlap. Keep values returned before a rotation until output is rendered.
+	seen sync.Map // map[string]struct{}
 }
 
 // Run runs w for trigger t with payload (decision 0026). In order:
@@ -356,6 +360,7 @@ func (e *Engine) run(ctx context.Context, x *execution) (model.Outcome, error) {
 		return model.Outcome{Decision: model.Proceed, TraceID: x.trace, Ran: true},
 			fmt.Errorf("%w: read worker %s chain: %w", ErrRetry, x.w.Key, err)
 	}
+	x.shared = &shared
 	props := properties(x.w.Properties, x.opts.StagedProperties)
 	for k, v := range shared.Properties {
 		// The worker's own key wins over the Chain's.
@@ -366,7 +371,7 @@ func (e *Engine) run(ctx context.Context, x *execution) (model.Outcome, error) {
 	svc := e.d.Services(runctx.Execution{
 		Worker: x.w, Caller: x.opts.TriggeredBy, Test: x.opts.TestRun,
 		Deadline: deadline.Add(e.limits.Timeout), Chain: x.chain, StagedSecrets: x.opts.StagedSecrets,
-		SharedChain: shared.Key,
+		SharedChain: shared.Key, Protect: func(v string) { x.seen.Store(v, struct{}{}) },
 	})
 	out, err := e.d.Sandbox.Run(ctx, program, model.RunInput{
 		ExecutionID: x.trace, Data: x.payload, BaseURL: e.d.BaseURL, Action: x.action.Name,
@@ -500,13 +505,6 @@ func (e *Engine) finish(ctx context.Context, x *execution, out model.RunOutput, 
 			outcome = normal
 		}
 	}
-	if x.opts.KeepLogs {
-		// Only the redacted lines leave the engine; unreadable secrets
-		// leave none, as they leave the record none.
-		if r, ok := e.redactor(ctx, x); ok {
-			outcome.Logs = r.logs(out.Logs)
-		}
-	}
 	if out.ErrorCode != "" {
 		outcome.ErrorCode, outcome.ErrorMessage = out.ErrorCode, out.ErrorMessage
 		switch {
@@ -516,7 +514,7 @@ func (e *Engine) finish(ctx context.Context, x *execution, out model.RunOutput, 
 			retry = fmt.Errorf("%w: worker %s: %s", ErrRetry, x.w.Key, out.ErrorMessage)
 		}
 	}
-	e.observe(ctx, x, out, outcome)
+	outcome.Logs = e.observe(ctx, x, out)
 	return outcome, retry
 }
 
@@ -574,27 +572,38 @@ func (e *Engine) saveState(ctx context.Context, x *execution, staged map[string]
 	return nil
 }
 
-// observe does what follows an execution and never changes its outcome:
-// the debug worker's console lines, the record and the back-off.
-func (e *Engine) observe(ctx context.Context, x *execution, out model.RunOutput, outcome model.Outcome) {
+// observe writes the history and debug console, counts failures and returns
+// the protected console lines when the caller requested them.
+func (e *Engine) observe(ctx context.Context, x *execution, out model.RunOutput) []model.LogEntry {
 	failed := out.ErrorCode != ""
 	record := e.records(x, failed)
-	if !record && !x.w.Debug && !e.counts(x, out) {
-		return
+	if e.counts(x, out) {
+		defer e.countFailure(ctx, x)
+	}
+	if !record && !x.w.Debug && !x.opts.KeepLogs {
+		return nil
 	}
 	r, ok := e.redactor(ctx, x)
-	if x.w.Debug && ok {
+	if ok {
+		out.Logs = r.logs(out.Logs)
+	} else {
+		out.Logs, out.Value, out.ErrorMessage = nil, nil, ""
+	}
+	if x.w.Debug {
 		for _, l := range out.Logs {
 			e.d.Log.DebugContext(ctx, "worker console", "worker", x.w.Key, "trace_id", x.trace,
-				"level", l.Level, "message", r.text(l.Message))
+				"level", l.Level, "message", l.Message)
 		}
 	}
 	if record {
-		e.record(ctx, x, out, outcome, r, ok)
+		out.Value = r.json(out.Value)
+		out.ErrorMessage = r.text(out.ErrorMessage)
+		e.record(ctx, x, out)
 	}
-	if e.counts(x, out) {
-		e.countFailure(ctx, x)
+	if x.opts.KeepLogs {
+		return out.Logs
 	}
+	return nil
 }
 
 // records reports whether x is recorded (baseline rule 13; the spec's
@@ -622,57 +631,69 @@ func (e *Engine) counts(x *execution, out model.RunOutput) bool {
 	return true
 }
 
-// redactor collects the secret values x may have seen: the saved ones and
-// a test's staged ones. When the saved ones cannot be read, ok is false and
-// nothing the script wrote is kept or logged.
+// redactor includes values actually issued and every configured source, including
+// a value that was accessible but did not require a context call during this run.
 func (e *Engine) redactor(ctx context.Context, x *execution) (redactor, bool) {
 	var values []string
+	x.seen.Range(func(v, _ any) bool {
+		values = append(values, v.(string))
+		return true
+	})
 	for _, s := range x.opts.StagedSecrets {
 		if s.Value != nil {
 			values = append(values, *s.Value)
 		}
 	}
-	if x.w.Key != "" {
-		saved, err := e.d.Store.Workers().Secrets(ctx, x.w.Key)
-		switch {
-		case errors.Is(err, kernel.ErrNotFound):
-		case err != nil:
-			e.d.Log.WarnContext(ctx, "worker secrets unreadable; the execution's output is not kept",
-				"worker", x.w.Key, "trace_id", x.trace, "error", err)
-			return newRedactor(values), false
-		default:
-			for _, v := range saved {
-				values = append(values, v)
-			}
+	ws := e.d.Store.Workers()
+	collect := func(key string, read func(context.Context, string) (map[string]string, error)) bool {
+		if key == "" {
+			return true
 		}
+		secrets, err := read(ctx, key)
+		if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+			return false
+		}
+		for _, v := range secrets {
+			values = append(values, v)
+		}
+		return true
+	}
+	// A compiler diagnostic or a queue timeout can be recorded before a
+	// session exists. A completed session uses its original Chain membership.
+	shared := x.shared
+	if shared == nil {
+		c, err := e.sharedChain(ctx, x)
+		if err != nil {
+			return redactor{}, false
+		}
+		shared = &c
+	}
+	if !collect(x.w.Key, ws.Secrets) || !collect(shared.Key, ws.ChainSecrets) {
+		e.d.Log.WarnContext(ctx, "worker secrets unreadable; the execution's output is not kept",
+			"worker", x.w.Key, "trace_id", x.trace)
+		return redactor{}, false
 	}
 	return newRedactor(values), true
 }
 
 // record writes x's history entry in its own short transaction. A failure
 // to write it is logged and changes nothing else.
-func (e *Engine) record(ctx context.Context, x *execution, out model.RunOutput, outcome model.Outcome, r redactor, keep bool) {
+func (e *Engine) record(ctx context.Context, x *execution, out model.RunOutput) {
 	ended := e.d.Now()
 	status := model.StatusSuccess
-	if outcome.Failed() {
+	if out.ErrorCode != "" {
 		status = model.StatusFailure
 	}
 	entry := model.WorkerExecution{
 		ID: x.trace, TraceID: x.trace, WorkerKey: x.w.Key, Action: x.w.Action, Trigger: x.trigger,
 		Status: status, Started: x.started, Ended: ended, Duration: ended.Sub(x.started),
-		Payload: x.payload, Error: r.text(outcome.ErrorMessage), ErrorCode: outcome.ErrorCode,
+		Payload: x.payload, Result: out.Value, Logs: encodeLogs(out.Logs), Error: out.ErrorMessage, ErrorCode: out.ErrorCode,
 		TriggeredBy: x.opts.TriggeredBy, TestRun: x.opts.TestRun, ProjectKey: x.w.ProjectKey,
 	}
 	if x.w.Version != nil {
 		entry.ExecutedVersion = x.w.Version.Number
 	}
-	var logs []model.LogEntry
-	if keep {
-		logs = r.logs(out.Logs)
-		entry.Logs = encodeLogs(logs)
-		entry.Result = r.json(out.Value)
-	}
-	truncate(&entry, logs, e.limits.HistoryMaxEntrySize)
+	truncate(&entry, out.Logs, e.limits.HistoryMaxEntrySize)
 	if err := e.d.Store.Workers().AddExecution(context.WithoutCancel(ctx), entry); err != nil {
 		e.d.Log.WarnContext(ctx, "worker execution not recorded", "worker", x.w.Key, "trace_id", x.trace,
 			"error", err)

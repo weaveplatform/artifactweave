@@ -189,6 +189,52 @@ type LogEntry struct {
 	Time    time.Time `json:"time"`
 }
 
+// helperMessages follows one Run, including its single cache-miss retry.
+// Only the pool goroutine serving that Run advances the sequence.
+type helperMessages struct {
+	run      *Run
+	started  bool
+	finished bool
+	lastCall uint64
+	breach   string
+}
+
+func (s *helperMessages) accept(m Message) bool {
+	if s.finished {
+		return false
+	}
+	switch m := m.(type) {
+	case *NeedProgram:
+		if s.started || m.ExecutionID != s.run.ExecutionID || m.Hash != s.run.Hash {
+			return false
+		}
+	case *Call:
+		// The VM goroutine assigns IDs in order. A call that could not
+		// fit a frame may have consumed an ID without sending it.
+		if s.breach != "" || m.ExecutionID != s.run.ExecutionID || m.CallID <= s.lastCall {
+			return false
+		}
+		s.lastCall = m.CallID
+	case *Breach:
+		if s.breach != "" || m.ExecutionID != s.run.ExecutionID || m.Code() == CodeKilled {
+			return false
+		}
+		s.breach = m.Kind
+	case *Result:
+		if m.ExecutionID != s.run.ExecutionID {
+			return false
+		}
+		if s.breach != "" && (m.ErrorCode != (Breach{Kind: s.breach}).Code() || len(m.Value) != 0) {
+			return false
+		}
+		s.finished = true
+	default:
+		return false
+	}
+	s.started = true
+	return true
+}
+
 // FrameType implements Message.
 func (Load) FrameType() string { return TypeLoad }
 

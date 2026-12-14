@@ -329,7 +329,7 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 			for name, script := range map[string]string{
 				"make": "#!/bin/sh\nif [ \"$EXPECT_PREFLIGHT\" = 1 ] && [ ! -f \"$OBSERVED/probed\" ]; then exit 99; fi\n" +
 					"printf started > \"$OBSERVED/started\"\nexit \"$ACCEPT_EXIT\"\n",
-				"go": "#!/bin/sh\n[ \"$(cat \"$CLIENT_IMAGES_STATUS\")\" = 0 ] || exit 98\n" +
+				"go": "#!/bin/sh\nif [ \"$2\" != ./test/clienttest ]; then exec make \"$@\"; fi\n[ \"$(cat \"$CLIENT_IMAGES_STATUS\")\" = 0 ] || exit 98\n" +
 					"touch \"$OBSERVED/probed\"\nif [ \"$PREFLIGHT_EXIT\" != 0 ]; then echo 'wrong npm image'; fi\nexit \"$PREFLIGHT_EXIT\"\n",
 				"grep": "#!/bin/sh\ncat >/dev/null\n" +
 					"if [ ! -f \"$CLIENT_IMAGES_STATUS\" ]; then touch \"$OBSERVED/premature\"; fi\nexit 1\n",
@@ -351,6 +351,7 @@ func TestUnitNativeImageFailureSurvivesUnwritableRunnerStatus(t *testing.T) {
 			if tc.buildStatus == "0" && tc.npmClients != "maven" {
 				expectPreflight = "1"
 			}
+			cmd.Dir = observed
 			cmd.Env = append(env, "OBSERVED="+observed, "BUILD_STATUS="+tc.buildStatus,
 				"ACCEPT_EXIT="+tc.acceptExit, "ARTIFACTWEAVE_NPM_PREFLIGHT_CLIENTS="+tc.npmClients,
 				"EXPECT_PREFLIGHT="+expectPreflight, "PREFLIGHT_EXIT="+tc.preflightExit)
@@ -554,7 +555,8 @@ func TestUnitWorkflowKeepsOneRequiredGateForSelectedProfiles(t *testing.T) {
 				t.Errorf("%s runs unrelated shared-package TestAcc suites", tc.job)
 			}
 			if tc.full && (!strings.Contains(step.Run, `if [ "$PROFILE" = full ]`) ||
-				!strings.Contains(step.Run, "setsid make accept ACCEPT_TIMEOUT=45m &\n") ||
+				!strings.Contains(step.Run, "setsid go test -json -count=1 -timeout=45m") ||
+				!strings.Contains(step.Run, `-run '^TestAcc' -skip "$NATIVE_TERRAFORM_TESTS" ./test/acceptance/...`) ||
 				!strings.Contains(step.Run, `wait "$accept_pid"`)) {
 				t.Error("full qualification must run the other native TestAcc entry points once")
 			}
@@ -1023,6 +1025,8 @@ func TestUnitAffectedCoverageCountsOnlySelectedSameRunSources(t *testing.T) {
 		{"missing selected acceptance", "bower", false, true, true},
 		{"Conan includes native client coverage", "conan", true, false, false},
 		{"Conan rejects missing client coverage", "conan", true, false, true},
+		{"Terraform includes snapshot coverage", "terraform", true, true, false},
+		{"Terraform rejects missing snapshot coverage", "terraform", true, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
@@ -1036,9 +1040,19 @@ func TestUnitAffectedCoverageCountsOnlySelectedSameRunSources(t *testing.T) {
 			if tc.owner == "conan" && !tc.omitSource {
 				names = append(names, "cover-conan")
 			}
+			if tc.owner == "terraform" && !tc.omitSource {
+				names = append(names, "cover-native-terraform")
+			}
 			for _, name := range names {
 				if err := os.MkdirAll(filepath.Join(root, "cover", name), 0o755); err != nil {
 					t.Fatal(err)
+				}
+			}
+			if tc.owner == "terraform" && !tc.omitSource {
+				for _, file := range []string{"covmeta.fixture", "covcounters.fixture"} {
+					if err := os.WriteFile(filepath.Join(root, "cover/cover-native-terraform", file), []byte("fixture"), 0o600); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 			cmd := exec.Command("bash", "-e", "-c", countScript)
@@ -1048,6 +1062,7 @@ func TestUnitAffectedCoverageCountsOnlySelectedSameRunSources(t *testing.T) {
 				"HAS_UNIT=" + boolText(tc.unit),
 				"HAS_ACCEPTANCE=" + boolText(tc.acc),
 				"OWNER=" + tc.owner,
+				"NATIVE_TERRAFORM=" + boolText(tc.owner == "terraform"),
 			}
 			out, err := cmd.CombinedOutput()
 			if (err == nil) == tc.omitSource {

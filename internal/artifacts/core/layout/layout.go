@@ -236,11 +236,12 @@ func Org(orgPath string) string {
 // group of nodes, or a token the pattern drops, which matches nothing and
 // keeps its name only so that a build can refuse it.
 type node struct {
-	literal string
-	token   string
-	regex   string
-	group   []node
-	dropped string
+	literal     string
+	token       string
+	regex       string
+	folderValue *regexp.Regexp
+	group       []node
+	dropped     string
 }
 
 type pattern struct {
@@ -286,6 +287,9 @@ func compilePattern(src string, def Definition, dropUnknown bool) (*pattern, err
 	p := &pattern{nodes: nodes, dropped: droppedTokens(nodes, nil)}
 	p.re, p.hasRepeatedTokens, err = compileRegexp(nodes, nil, &p.names)
 	if err != nil {
+		return nil, err
+	}
+	if err := compileFolderValues(nodes); err != nil {
 		return nil, err
 	}
 	return p, nil

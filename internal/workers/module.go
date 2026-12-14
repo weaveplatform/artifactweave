@@ -9,6 +9,9 @@ import (
 	"reflect"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/metric/noop"
+
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/events"
@@ -37,7 +40,9 @@ type Store interface {
 // Deps supplies the module's store, compiler, the access module's
 // authorizer and projects, the workers.* limits and a logger.
 type Deps struct {
-	Store Store
+	// Meters is where the module registers its metrics (decision 0016); nil registers none.
+	Meters metric.MeterProvider
+	Store  Store
 	// Compiler compiles a worker's source on every save (decision 0026,
 	// Compilation): internal/app passes sandbox.NewTranspiler with
 	// workers.source_limit.
@@ -114,6 +119,9 @@ type Module struct {
 
 // New constructs the module without reading or writing its dependencies.
 func New(d Deps) (*Module, error) {
+	if d.Meters == nil {
+		d.Meters = noop.NewMeterProvider()
+	}
 	if d.Store == nil {
 		return nil, errNoStore
 	}
@@ -370,3 +378,6 @@ func (m *Module) Ready(ctx context.Context) error {
 	}
 	return nil
 }
+
+// Meters returns the provider shared by the module’s metric instruments.
+func (m *Module) Meters() metric.MeterProvider { return m.deps.Meters }

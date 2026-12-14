@@ -69,6 +69,10 @@
 //
 // # Status
 //
+// The module binds immediate bundle signing to the same alias-aware key service as key administration.
+//
+// P18 supplies the shared metric provider to this module.
+//
 // P15: the module is assembled and serves the Distribution system operations
 // (RB-01), the release bundle v1 versions (RB-03), the Distribution
 // permissions and tokens (RB-09), the signing keys with manifest signing

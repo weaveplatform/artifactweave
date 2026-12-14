@@ -22,6 +22,8 @@ exclude:
     # The backends that the composition root hands the format contract: the
     # same t.Fatal paths, of a store that cannot be opened.
     - ^internal/app/apptest/
+    # The telemetry scrape parser fails the calling test on invalid exposition.
+    - ^internal/platform/observe/observetest/
     # Assertions the store contract suites share: the same t.Fatal paths.
     - ^internal/platform/testkit/storekit/
     # Per-module store contract suites (decision 0015); their remaining

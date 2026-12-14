@@ -23,8 +23,9 @@ const maintStuckAfter = 2 * time.Second
 // stuck threshold shortened through the test seam
 // (RuntimeOptions.DistributionStuckAfter).
 func TestAccDistributionMaintenanceInstance(t *testing.T) {
-	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-		rt, err := app.OpenRuntime(ctx, cfg, log, app.RuntimeOptions{DistributionStuckAfter: maintStuckAfter})
+	peers.RunInstanceWith(t, func(ctx context.Context, cfg config.Config, log *slog.Logger, opts app.RuntimeOptions) error {
+		opts.DistributionStuckAfter = maintStuckAfter
+		rt, err := app.OpenRuntime(ctx, cfg, log, opts)
 		if err != nil {
 			return err
 		}

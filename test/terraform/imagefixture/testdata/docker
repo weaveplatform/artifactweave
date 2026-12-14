@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -eu
+root=$DRIVER_TEST_ROOT
+echo "$*" >> "$root/docker.calls"
+case $1 in
+image)
+	[[ "$*" = "image inspect --format {{.Id}} fixture:local" && ${LOCAL_IMAGE:-yes} = yes ]] || exit 1
+	echo fixture-image-id
+	;;
+run)
+	if [[ "$*" = "run --rm --pull=never fixture:local version" ]]; then
+		echo "artifactweave snapshot ($IMAGE_COMMIT, fixture-date)"
+		exit
+	fi
+	args=("$@")
+	while [ "$1" != serve ]; do shift; done
+	fixture=$(dirname "$3")
+	if [[ "$fixture" = */federation-peer-* ]]; then export DRIVER_TEST_ROOT="$fixture"; fi
+	printf '%s\0' "${args[@]}" >"$DRIVER_TEST_ROOT/serve.args"
+	echo "$$" >"$DRIVER_TEST_ROOT/launcher-pid"
+	"$DRIVER_TEST_APP" "$@" &
+	child=$!
+	trap 'kill -TERM "$child"; wait "$child"; exit $?' TERM
+	wait "$child"
+	;;
+inspect)
+	[[ "$2" = --format && "$3" = '{{.State.Pid}}' ]] || exit 1
+	for marker in "$TERRAFORM_WORK"/run.*/container "$TERRAFORM_WORK"/run.*/federation-peer-*/container; do
+		[ -f "$marker" ] || continue
+		if [ "$(cat "$marker")" = "$4" ]; then
+			fixture=$(dirname "$marker")
+			if [[ "$fixture" = */federation-peer-* ]]; then root=$fixture; fi
+			break
+		fi
+	done
+	[ -n "${fixture:-}" ] || exit 1
+	case ${PID_RESULT:-running} in
+		running) cat "$root/child-pid" ;;
+		zero) echo 0 ;;
+		missing) exit 1 ;;
+	esac
+	;;
+ps)
+	[[ "$2" = -a && "$3" = --filter && "$5" = --format && "$6" = '{{.Names}}' ]] || exit 1
+	name=${4#name=^/}
+	echo "${name%\$}"
+	;;
+rm)
+	[[ "$2" = -f && $# = 3 ]] || exit 1
+	;;
+*) exit 2 ;;
+esac

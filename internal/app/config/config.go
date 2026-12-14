@@ -122,7 +122,9 @@ type Config struct {
 	XZ                XZ               `yaml:"xz"`
 	Virtual           Virtual          `yaml:"virtual"`
 	Distribution      Distribution     `yaml:"distribution"`
+	Metrics           Metrics          `yaml:"metrics"`
 	Workers           Workers          `yaml:"workers"`
+	Server            Server           `yaml:"server"`
 }
 
 // Federation sizes stream delivery between peers (decision 0021).
@@ -419,7 +421,12 @@ func Default() Config {
 		// 7.x validates Debian metadata unless debian.metadata.validation
 		// is set false (ConstantValues in 6.20 defaults it true).
 		Debian:  Debian{MetadataValidation: true},
+		Metrics: defaultMetrics(),
 		Workers: defaultWorkers(),
+		Server: Server{
+			ReadHeaderTimeout: DefaultServerReadHeaderTimeout,
+			MaxHeaderBytes:    DefaultServerMaxHeaderBytes,
+		},
 	}
 }
 
@@ -476,7 +483,7 @@ func loadFile(cfg *Config, path string) error {
 }
 
 // keys lists every settable dotted key. Order matters only for determinism.
-var keys = append(append(append([]string{
+var keys = append(append(append(append([]string{
 	"native_login.enabled",
 	"native_login.origin",
 	"listen",
@@ -556,7 +563,9 @@ var keys = append(append(append([]string{
 	"distribution.city_name",
 	"distribution.country_code",
 	"distribution.import_dir",
-}, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...)
+	"metrics.enabled",
+	"metrics.collect_interval",
+}, workerKeys...), blobKeys("blob")...), blobKeys("cold_blob")...), serverKeys...)
 
 func envName(key string) string {
 	return EnvPrefix + strings.ToUpper(strings.ReplaceAll(key, ".", "_"))
@@ -665,6 +674,7 @@ func boolKeys(cfg *Config) map[string]*bool {
 // line here.
 func sections(cfg *Config) map[string]func(sub, key, value string) error {
 	return map[string]func(sub, key, value string) error{
+		"metrics.":      cfg.Metrics.set,
 		"native_login.": func(sub, key, value string) error { return setNativeLogin(&cfg.NativeLogin, sub, key, value) },
 		"api.":          func(sub, key, value string) error { return setAPI(&cfg.API, sub, key, value) },
 		"database.":     func(sub, key, value string) error { return setDatabase(&cfg.Database, sub, key, value) },
@@ -674,6 +684,7 @@ func sections(cfg *Config) map[string]func(sub, key, value string) error {
 		"xz.":           func(sub, key, value string) error { return setXZ(&cfg.XZ, sub, key, value) },
 		"distribution.": func(sub, key, value string) error { return setDistribution(&cfg.Distribution, sub, key, value) },
 		"workers.":      func(sub, key, value string) error { return setWorkers(&cfg.Workers, sub, key, value) },
+		"server.":       func(sub, key, value string) error { return setServer(&cfg.Server, sub, key, value) },
 		"virtual.": func(sub, key, value string) error {
 			return setVirtual(&cfg.Virtual, sub, key, value)
 		},
@@ -801,6 +812,7 @@ func (c Config) Validate() error {
 	errs = append(errs, c.Virtual.validate()...)
 	errs = append(errs, c.Distribution.validate()...)
 	errs = append(errs, c.Workers.validate()...)
+	errs = append(errs, c.Server.validate()...)
 
 	switch c.Log.Level {
 	case "debug", "info", "warn", "error":
@@ -858,6 +870,7 @@ func (c Config) Validate() error {
 		errs = append(errs, fmt.Errorf("%w: work.lease %s must be at least 1s",
 			ErrInvalidValue, c.Work.Lease))
 	}
+	errs = append(errs, c.Metrics.validate())
 	errs = append(errs, c.Federation.validate()...)
 	if c.NPM.MaxPublishSize <= 0 {
 		errs = append(errs, fmt.Errorf("%w: npm.max_publish_size %s must be more than zero",

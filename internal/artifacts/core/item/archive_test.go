@@ -28,7 +28,7 @@ type entry struct {
 	link       bool
 }
 
-func zipOf(t *testing.T, entries ...entry) []byte {
+func zipOf(t testing.TB, entries ...entry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
@@ -51,7 +51,7 @@ func zipOf(t *testing.T, entries ...entry) []byte {
 	return buf.Bytes()
 }
 
-func tarOf(t *testing.T, gz bool, entries ...entry) []byte {
+func tarOf(t testing.TB, gz bool, entries ...entry) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	var w io.Writer = &buf
@@ -99,18 +99,19 @@ func (w *world) explode(p string, body []byte, atomic bool) (model.Item, error) 
 	})
 }
 
+var explodeSample = []entry{
+	{name: "a.txt", body: "a"},
+	{name: "dir/b.txt", body: "b"},
+	{name: "dir/empty/"},
+	{name: "./dir/c.txt", body: "c"},
+	{name: "link", link: true},
+}
+
 func TestUnitExplode(t *testing.T) {
-	sample := []entry{
-		{name: "a.txt", body: "a"},
-		{name: "dir/b.txt", body: "b"},
-		{name: "dir/empty/"},
-		{name: "./dir/c.txt", body: "c"},
-		{name: "link", link: true},
-	}
 	for name, body := range map[string][]byte{
-		"zip":    zipOf(t, sample...),
-		"tar":    tarOf(t, false, sample...),
-		"tar.gz": tarOf(t, true, sample...),
+		"zip":    zipOf(t, explodeSample...),
+		"tar":    tarOf(t, false, explodeSample...),
+		"tar.gz": tarOf(t, true, explodeSample...),
 	} {
 		for _, atomic := range []bool{false, true} {
 			w := newWorld(t)

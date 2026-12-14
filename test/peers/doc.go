@@ -24,10 +24,9 @@
 //
 //   - A Cluster: Instances, each on its own loopback port, with its own
 //     data directory, database, instance identity and administrator
-//     password; an ingress per instance, a forwarder whose address is its
-//     base URL, the one address every other instance and the scenario
-//     reach it at; an egress per instance, the forward proxy its server
-//     reaches the others through; Cut and Restore, Partition and Heal,
+//     password. Each instance advertises a verified HTTPS ingress for peers.
+//     Its plain loopback ingress also serves independent native clients and
+//     remote protocols. The instance's egress proxy routes both ingresses; Cut and Restore, Partition and Heal,
 //     which refuse destinations at the egress; DoFrom; DoHeader, for a
 //     request that needs its own headers; Stop, which stops one instance;
 //     Restart, which reuses its configuration, identity and data; Close and Leftovers; on each Instance, Identity, Peer and SetPeerKey
@@ -89,6 +88,11 @@
 //     ingress address per instance, partitions by source.
 //
 // # Status
+//
+// SEC-08 verifies peer HTTPS using fixture-scoped trust in local scenarios.
+// Native npm clients verify tarball downloads with the cluster certificate.
+// Each Docker test registry advertises its own loopback token and upload URLs.
+// Follower updates cover HTTP configuration errors and unreachable HTTPS peers.
 //
 // Implemented P13 (QUA-01, issue 1924): the harness and the acceptance-peers
 // job; issue 1946 gave each instance one ingress address and moved PEER-02's

@@ -11,14 +11,18 @@ import (
 	"os/exec"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	workersapi "github.com/weaveplatform/artifactweave/internal/workers/api"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/model"
 	"github.com/weaveplatform/artifactweave/internal/workers/core/port"
+	"github.com/weaveplatform/artifactweave/internal/workers/core/runctx"
 )
 
 const (
+	// maxContextCalls bounds service work for one execution (decision 0026).
+	maxContextCalls = 8
 	// readyTimeout is how long a new helper has to send Ready before it is
 	// killed and counted as a start failure.
 	readyTimeout = 10 * time.Second
@@ -235,9 +239,12 @@ func (p *Pool) acquire(ctx context.Context, deadline time.Time) (*helperProc, mo
 	p.mu.Lock()
 	// A new execution starts a new round of start attempts.
 	p.broken, p.failures = false, 0
-	if p.waiters.Len() == 0 && len(p.idle) > 0 {
+	for p.waiters.Len() == 0 && len(p.idle) > 0 {
 		h := p.idle[len(p.idle)-1]
 		p.idle = p.idle[:len(p.idle)-1]
+		if h.isKilled() {
+			continue
+		}
 		p.busy++
 		p.mu.Unlock()
 		return h, model.RunOutput{}, nil
@@ -430,6 +437,10 @@ func (p *Pool) environment() []string {
 // handOffLocked gives h to the first waiter, keeps it idle, or shuts it
 // down when nothing needs it.
 func (p *Pool) handOffLocked(h *helperProc) {
+	if h.isKilled() {
+		p.fillLocked()
+		return
+	}
 	if el := p.waiters.Front(); el != nil {
 		w := p.waiters.Remove(el).(*waiter)
 		w.done = true
@@ -642,51 +653,51 @@ func (p *Pool) converse(ctx context.Context, h *helperProc, prog model.Program, 
 			graceTimer.Stop()
 		}
 	}()
-	kind := ""
-	retried := false
+	messages := helperMessages{run: &run}
+	slots := make(chan struct{}, maxContextCalls)
+	// One extra writer can return a refusal while every service slot is busy.
+	// If the helper stops reading, bound the waiting writers as well and keep
+	// watching the execution deadline and cancellation until the pipe drains.
+	replied := make(chan struct{}, maxContextCalls+1)
+	pendingReplies := 0
 	for {
+		frames := h.frames
+		if pendingReplies == cap(replied) {
+			frames = nil
+		}
 		select {
-		case m, ok := <-h.frames:
+		case <-replied:
+			pendingReplies--
+		case m, ok := <-frames:
 			if !ok {
-				return p.lost(h, kind), false, nil
+				return p.lost(h, messages.breach), false, nil
+			}
+			if !messages.accept(m) {
+				return p.fault(h, m), false, nil
 			}
 			switch m := m.(type) {
 			case *NeedProgram:
-				// The helper evicted the program from its cache; one Load
-				// and retry, as a second NeedProgram for it is a fault.
-				if m.ExecutionID != run.ExecutionID || m.Hash != run.Hash || retried {
-					return p.fault(h, m), false, nil
-				}
-				retried = true
 				if h.load(prog) != nil || h.send(run) != nil {
-					return p.lost(h, kind), false, nil
+					return p.lost(h, messages.breach), false, nil
 				}
 			case *Call:
-				p.answer(callCtx, h, svc, m)
+				pendingReplies++
+				p.answer(callCtx, h, svc, m, slots, replied)
 			case *Breach:
-				if kind == "" && m.ExecutionID == run.ExecutionID {
-					kind = m.Kind
-					// Traced before the timer starts, so the test's measure
-					// of the grace never undercounts it.
-					p.trace(poolEvent{Kind: "breach", PID: h.pid, ExecutionID: run.ExecutionID})
-					graceTimer = time.NewTimer(breachGrace)
-					grace = graceTimer.C
-				}
+				// Trace before starting the timer so observers see the full grace.
+				p.trace(poolEvent{Kind: "breach", PID: h.pid, ExecutionID: run.ExecutionID})
+				graceTimer = time.NewTimer(breachGrace)
+				grace = graceTimer.C
 			case *Result:
-				if m.ExecutionID != run.ExecutionID {
-					return p.fault(h, m), false, nil
-				}
 				return p.result(m), true, nil
-			default:
-				return p.fault(h, m), false, nil
 			}
 		case <-grace:
 			// The interrupt did not land: the script is stuck where goja
 			// cannot stop it.
 			p.opts.Log.Warn("worker-host helper sent no result after a breach; killing it",
-				"pid", h.pid, "execution_id", run.ExecutionID, "kind", kind)
+				"pid", h.pid, "execution_id", run.ExecutionID, "kind", messages.breach)
 			h.kill()
-			return failure(Breach{Kind: kind}.Code()), false, nil
+			return failure(Breach{Kind: messages.breach}.Code()), false, nil
 		case <-backstop.C:
 			p.opts.Log.Warn("worker-host helper sent no result by the deadline; killing it",
 				"pid", h.pid, "execution_id", run.ExecutionID)
@@ -743,38 +754,53 @@ func (p *Pool) result(r *Result) model.RunOutput {
 // services.
 var errNoServices = errors.New("no context services for this execution")
 
-// answer replies to a Call from its own goroutine, so a slow service never
-// holds the frames of the execution's other calls.
-func (p *Pool) answer(ctx context.Context, h *helperProc, svc port.ContextServices, c *Call) {
-	p.bg.Go(func() {
-		reply := Reply{ExecutionID: c.ExecutionID, CallID: c.CallID}
-		var value []byte
-		err := ctx.Err()
-		switch {
-		case err != nil:
-		case svc == nil:
-			err = errNoServices
-		default:
-			value, err = svc.Call(ctx, c.Service, c.Method, c.Args)
-			if err == nil {
-				// A service that returns late still answers past the
-				// deadline with an error.
-				err = ctx.Err()
+// answer reserves capacity before dispatch and releases it when the service
+// returns, so a worker can use the slot as soon as it receives its reply.
+func (p *Pool) answer(ctx context.Context, h *helperProc, svc port.ContextServices, c *Call,
+	slots chan struct{}, replied chan<- struct{},
+) {
+	select {
+	case slots <- struct{}{}:
+		p.bg.Go(func() {
+			reply := serviceReply(ctx, svc, c)
+			<-slots
+			if err := h.send(reply); errors.Is(err, ErrProtocol) {
+				// Over MaxFrame; the frame was not written and the helper runs
+				// on. RT-04 bounds the services' answers below this.
+				reply.Value = nil
+				reply.Error = fmt.Sprintf("the reply to %s.%s is over the %d-byte frame limit", c.Service, c.Method, MaxFrame)
+				_ = h.send(reply)
 			}
-		}
-		if err != nil {
-			reply.Error = err.Error()
-		} else {
-			reply.Value = value
-		}
-		if err := h.send(reply); errors.Is(err, ErrProtocol) {
-			// Over MaxFrame; the frame was not written and the helper runs
-			// on. RT-04 bounds the services' answers below this.
-			reply.Value = nil
-			reply.Error = fmt.Sprintf("the reply to %s.%s is over the %d-byte frame limit", c.Service, c.Method, MaxFrame)
+			replied <- struct{}{}
+		})
+	default:
+		p.bg.Go(func() {
+			reply := Reply{ExecutionID: c.ExecutionID, CallID: c.CallID, Error: runctx.MsgForgetBusy}
 			_ = h.send(reply)
+			replied <- struct{}{}
+		})
+	}
+}
+
+func serviceReply(ctx context.Context, svc port.ContextServices, c *Call) Reply {
+	reply := Reply{ExecutionID: c.ExecutionID, CallID: c.CallID}
+	err := ctx.Err()
+	switch {
+	case err != nil:
+	case svc == nil:
+		err = errNoServices
+	default:
+		reply.Value, err = svc.Call(ctx, c.Service, c.Method, c.Args)
+		if err == nil {
+			// A service that returns late still answers past the deadline with an error.
+			err = ctx.Err()
 		}
-	})
+	}
+	if err != nil {
+		reply.Value = nil
+		reply.Error = err.Error()
+	}
+	return reply
 }
 
 // helperProc is one worker-host process.
@@ -785,6 +811,9 @@ type helperProc struct {
 	stdin  io.WriteCloser
 	wmu    sync.Mutex
 	frames chan Message
+	// idle gates the reader between Ready, NeedProgram or Result and the
+	// next Run, including while the pool hands the process to its next caller.
+	idle atomic.Bool
 	// killed is closed by the first kill; frames read after it are
 	// dropped.
 	killed   chan struct{}
@@ -819,6 +848,16 @@ func (h *helperProc) read(stdout io.Reader) {
 			}
 			break
 		}
+		if h.idle.Load() {
+			h.pool.fault(h, m)
+			break
+		}
+		switch m.(type) {
+		case *Ready, *Result, *NeedProgram:
+			// Mark the boundary before handing off the frame: its
+			// recipient may immediately send the next Run or retry.
+			h.idle.Store(true)
+		}
 		select {
 		case h.frames <- m:
 		case <-h.killed:
@@ -845,15 +884,32 @@ func (h *helperProc) read(stdout io.Reader) {
 func (h *helperProc) send(m Message) error {
 	h.wmu.Lock()
 	defer h.wmu.Unlock()
+	r, isRun := m.(Run)
+	if isRun {
+		// A fast helper can respond before WriteFrame returns.
+		h.idle.Store(false)
+	}
 	if err := WriteFrame(h.stdin, m); err != nil {
+		if isRun {
+			h.idle.Store(true)
+		}
 		return err
 	}
 	e := poolEvent{Kind: "send", PID: h.pid, Frame: m.FrameType()}
-	if r, ok := m.(Run); ok {
+	if isRun {
 		e.ExecutionID = r.ExecutionID
 	}
 	h.pool.trace(e)
 	return nil
+}
+
+func (h *helperProc) isKilled() bool {
+	select {
+	case <-h.killed:
+		return true
+	default:
+		return false
+	}
 }
 
 // load sends prog and records that the helper holds it.

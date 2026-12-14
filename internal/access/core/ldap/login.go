@@ -93,27 +93,31 @@ func NewLogins(settings Service, directory Directory, o LoginOptions) *Logins {
 // Proof binds a login of name to the connection key and revision that
 // accepted it (authn.DirectoryLogin.Proof). The revision is random and
 // changes on every write of the connection, so a proof never outlives the
-// settings it was made under. A key holds no NUL (validate) and a revision
-// is hex, so with the name last the fields cannot run together.
+// settings it was made under. Keys and effective revisions contain no NUL, so with the name last the fields cannot run together.
 func Proof(key, revision, name string) [32]byte {
 	return sha256.Sum256([]byte("ldap\x00" + key + "\x00" + revision + "\x00" + name))
 }
 
-// Login implements authn.Directory: it asks the enabled connections, in key
-// order, until one accepts. The order is a local choice [I]: JFrog keeps its
-// connections in descriptor order, which the Access API does not expose.
+// Login asks the enabled connections in the committed preference order until one accepts.
 func (l *Logins) Login(ctx context.Context, name, password string) (authn.DirectoryLogin, error) {
-	all, err := l.settings.all(ctx)
+	now := l.now()
+	key := l.cache.key(name, password)
+	if hit, ok := l.cache.get(key, now); ok {
+		// A cached bind only needs a consistent connection order and revisions.
+		snap, err := l.settings.snapshot(ctx, false)
+		if err != nil {
+			return authn.DirectoryLogin{}, err
+		}
+		if c, ok := snap.Connection(hit.conn); ok && c.Enabled && Proof(c.Key, c.Revision, name) == hit.proof {
+			return login(stored{conn: c.LDAPConnection, revision: c.Revision}, name, hit.email, false), nil
+		}
+		l.cache.drop(key)
+	}
+	enabled, err := l.Enabled(ctx)
 	if err != nil {
 		return authn.DirectoryLogin{}, err
 	}
-	enabled := make(map[string]stored, len(all))
-	for _, st := range all {
-		if st.conn.Enabled {
-			enabled[st.conn.Key] = st
-		}
-	}
-	if len(enabled) == 0 {
+	if !enabled {
 		return authn.DirectoryLogin{}, authn.ErrNoDirectory
 	}
 	if password == "" {
@@ -121,16 +125,6 @@ func (l *Logins) Login(ctx context.Context, name, password string) (authn.Direct
 		// 5.1.2), which many directories accept for any DN.
 		return authn.DirectoryLogin{}, kernel.ErrBadCredentials
 	}
-	now := l.now()
-	key := l.cache.key(name, password)
-	if hit, ok := l.cache.get(key, now); ok {
-		if st, ok := enabled[hit.conn]; ok && Proof(st.conn.Key, st.revision, name) == hit.proof {
-			return login(st, name, hit.email, false), nil
-		}
-		l.cache.drop(key)
-	}
-	// Snapshot pairs each connection with its own password; the list above
-	// told only which connections are enabled and their revisions.
 	snap, err := l.settings.Snapshot(ctx)
 	if err != nil {
 		return authn.DirectoryLogin{}, err
@@ -178,7 +172,7 @@ func login(st stored, name, email string, fresh bool) authn.DirectoryLogin {
 // transaction ctx carries; the authenticator's publication holds the
 // administration guard there, which every connection write also holds.
 func (l *Logins) Current(ctx context.Context, name string, proof [32]byte) (authn.DirectoryLogin, error) {
-	all, err := l.settings.all(ctx)
+	all, err := l.settings.ordered(ctx)
 	if err != nil {
 		return authn.DirectoryLogin{}, err
 	}
@@ -228,7 +222,7 @@ func (l *Logins) PublishGroups(ctx context.Context, name string, groups authn.Di
 	if l.users == nil || l.groups == nil {
 		return nil
 	}
-	all, err := l.settings.all(ctx)
+	all, err := l.settings.ordered(ctx)
 	if err != nil {
 		return err
 	}

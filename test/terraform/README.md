@@ -13,6 +13,7 @@ The `terraform` CI job runs every scenario in the Makefile's `TERRAFORM_SCENARIO
 ```sh
 make terraform                       # init from the mirror and validate each scenario
 make terraform TERRAFORM_MODE=apply  # also apply each, require an empty plan, destroy
+make terraform TERRAFORM_MODE=apply TERRAFORM_IMAGE=artifactweave:local  # Linux, image built at HEAD
 ./test/terraform/run.sh apply deploy/artifactweave/terraform/identity  # one scenario
 ```
 
@@ -61,6 +62,15 @@ bypasses host proxy settings. Cleanup reaps the owned forwarder before the child
 evidence and prevents a later instance from inheriting an earlier run's state, configuration
 or listening event. Without that option, successful temporary workspaces are removed and
 failed ones retained. Cleanup signals and reaps only the forwarder and child it started.
+
+On Linux, `TERRAFORM_IMAGE` selects a locally available release image built
+from the checkout's commit. Each server, including both federation peers, runs
+on the host network under the caller's UID and GID with its read-only private
+configuration and fresh data directory mounted at their host paths. The
+forwarder verifies the backend socket against the container server's host PID.
+Cleanup stops the foreground Docker client and removes any remaining named
+container. Evidence is written to the run's `cover/` directory. Only the
+source-built mode collects Go coverage.
 
 Callers continuing after validation consume the single `Terraform provider workspace: `
 output line and use that fresh child for both `scenarios/<scenario>` and `terraformrc`.
@@ -195,7 +205,10 @@ The `federated-repositories` reference qualifies 36 pinned provider resources on
 owned instances. `federated-driver.sh` starts two additional children with the same connection
 ownership forwarders, pairs all members, and keeps each child's coverage separate until it
 has exited. Cleanup merges those counters and propagates child or collection failures.
-`check-p13.py` requires both revisions' apply, empty refreshed plan and three-member readback,
+The Go fixture gives each member an HTTPS ingress. It proves ownership of the connected
+backend socket before forwarding each request and quarantines the listener on a failed proof.
+Only fixture processes receive the temporary loopback server certificate. The member checks
+and `check-p13.py` ledger require both revisions' apply, empty refreshed plan and three-member readback,
 all provider `configSync` responses to be 200, remote deletion and the native unpaired-member
 400 control. Its complete ledger writes sanitized `p13-provider-evidence.json` beside the
 coverage; credentials and state remain in the private workspace. `P13LedgerTest` rejects

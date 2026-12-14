@@ -40,6 +40,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/mail"
+	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/platform/xzfile"
@@ -66,6 +67,8 @@ var registerDebianSnapshotWork = debianhttp.RegisterDebianSnapshotWork
 // Test support reads its exported fields to build a router over the stores
 // and modules serve would use.
 type Runtime struct {
+	// Telemetry collects the queue and module instruments for this runtime.
+	Telemetry *observe.Telemetry
 	// Keys is the master key's keyring, nil without a master key.
 	Keys *crypt.Keyring
 	// Logging owns this runtime's named loggers.
@@ -123,6 +126,8 @@ type RuntimeOptions struct {
 	// trust, which SSL_CERT_FILE and SSL_CERT_DIR extend on Linux. Tests
 	// trust their directory container's own CA here.
 	LDAPRootCAs *x509.CertPool
+	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
+	PeerRootCAs *x509.CertPool
 	// DistributionTransport, when set, wraps the distribution transport
 	// the releases module sends through: a test instance's seam, so a
 	// scenario can change what a source appends (QUA-01's altered
@@ -165,7 +170,11 @@ func prepareRuntimeStorage(cfg config.Config) (*crypt.Keyring, error) {
 	if err := releaseBundleDirs(cfg); err != nil {
 		return nil, err
 	}
-	return Keyring(cfg)
+	keys, err := Keyring(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return keys, prepareStoreDirectory(cfg)
 }
 
 // OpenRuntime opens the store (applying pending migrations), builds both
@@ -184,6 +193,16 @@ func OpenRuntime(
 	if err != nil {
 		return nil, err
 	}
+	return openRuntime(ctx, cfg, log, opts, keys)
+}
+
+func openRuntime(
+	ctx context.Context,
+	cfg config.Config,
+	log *slog.Logger,
+	opts RuntimeOptions,
+	keys *crypt.Keyring,
+) (*Runtime, error) {
 	opts = opts.withDefaults()
 	logs := logging.New(log)
 	log = logs.Logger("artifactweave")
@@ -191,7 +210,7 @@ func OpenRuntime(
 	// work queue's workers included, so it is set before they start.
 	xzfile.SetBudget(int64(cfg.XZ.DictionaryBudget))
 	settings := cfg.Artifacts()
-	st, err := OpenStore(ctx, cfg, appsql.Options{Keyring: keys})
+	st, err := openStore(ctx, cfg, appsql.Options{Keyring: keys})
 	if err != nil {
 		return nil, err
 	}
@@ -263,28 +282,37 @@ func OpenRuntime(
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
+	telemetry, err := observe.New(observe.Options{Enabled: cfg.Metrics.Enabled, CollectInterval: cfg.Metrics.CollectInterval})
+	if err != nil {
+		return nil, errors.Join(err, st.Close())
+	}
+	closeTelemetryAndStore := func() error { return errors.Join(telemetry.Shutdown(ctx), st.Close()) }
+	// Private reindex, smart remote and Maven queues share this store. Only
+	// the runtime queue exports its Stats so a scrape observes them once.
 	queue, err := work.New(st, work.Options{
+		Meters:      telemetry.Meters(),
 		Workers:     cfg.Work.Workers,
 		Lease:       cfg.Work.Lease,
 		MaxAttempts: cfg.Work.MaxAttempts,
 		Log:         logs.Logger("artifactweave.work"),
 	})
 	if err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
 	eventBus, instanceID, err := openEventBus(ctx, st, queue)
 	if err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
 	transport := &boundTransport{}
 	mods, err := buildModules(cfg, moduleDeps{
+		meters: telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
 		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
 	})
 	if err != nil {
-		return nil, errors.Join(err, st.Close())
+		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
 	art := mods.artifacts
 	mods.federation.EdgeReport(ctx, logs.Logger("artifactweave.federation"))
@@ -292,32 +320,33 @@ func OpenRuntime(
 	// service, with the format settings the server writes with, and its
 	// kinds must be known before Run leases.
 	if err := art.RegisterWork(ctx); err != nil {
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	if err := mods.events.RegisterWork(ctx); err != nil {
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	// Release bundle signing enqueues the copy of a signed version into its
 	// storing repository; its kind must be known before Run leases.
 	if err := registerWork(queue, mods.retention.RegisterWork, mods.retention.RegisterRestoreWork,
 		mods.releases.RegisterWork, mods.startWorkers(ctx)); err != nil {
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	scheduler := &schedule.Service{Store: st, Now: opts.ScheduleClock}
 	scheduleHandlers, err := applicationSchedules(ctx, st, &mods, opts.ScheduleClock)
 	if err != nil {
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	if err := scheduler.Register(queue, scheduleHandlers); err != nil {
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	if err := handleStorageWarnings(queue, st, mods); err != nil {
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	// The loops outlive startup's context and stop only through close, after
 	// the HTTP server has drained.
 	lctx, stop := context.WithCancel(context.WithoutCancel(ctx))
 	rt := &Runtime{
+		Telemetry:  telemetry,
 		Keys:       keys,
 		Logging:    logs,
 		Store:      st,
@@ -338,7 +367,7 @@ func OpenRuntime(
 	}
 	if err := art.OpenRemoteSources(ctx); err != nil {
 		stop()
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	// The replication before-actions (HOOK-12) ask the gate the workers
 	// module registered with artifacts, so one index serves every gate.
@@ -348,23 +377,23 @@ func OpenRuntime(
 	}); err != nil {
 		stop()
 		art.Close()
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	if err := mods.federation.OpenPull(ctx, art.API().PullSource); err != nil {
 		stop()
 		mods.federation.Close()
 		art.Close()
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
-		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
+		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, peerRoots: opts.PeerRootCAs, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
 		probeInterval: cfg.Federation.PeerProbeInterval, items: art.API().FederatedItems, feed: st, identityFeed: st,
 		distribution: mods.releases.API().Distribution, distributionSink: distributionSink(opts, mods),
 	}); err != nil {
 		stop()
 		mods.federation.Close()
 		art.Close()
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	transport.bind(mods.federation.DistributionTransport(), opts.DistributionTransport)
 	// A snapshot of a virtual repository walks its members as the package
@@ -379,7 +408,7 @@ func OpenRuntime(
 		stop()
 		mods.federation.Close()
 		art.Close()
-		return nil, errors.Join(err, mods.closeSandbox(ctx), st.Close())
+		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
 	for _, t := range []struct {
 		name string
@@ -461,6 +490,9 @@ func (rt *Runtime) Close(ctx context.Context) error {
 	// (Runtime.Close requires that executions have ended).
 	if rt.modules.workers != nil {
 		rt.modules.workers.Close()
+	}
+	if rt.Telemetry != nil {
+		errs = append(errs, rt.Telemetry.Shutdown(ctx))
 	}
 	if err := errors.Join(append(errs, rt.closeStore())...); err != nil {
 		return fmt.Errorf("close: %w", err)

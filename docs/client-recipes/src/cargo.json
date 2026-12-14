@@ -2,7 +2,7 @@
   "schema": 1,
   "type": "cargo",
   "name": "Cargo sparse registry",
-  "client": "Cargo/Rust 1.100.0",
+  "client": "Cargo/Rust 1.100.1",
   "version_sources": [
     "test/acceptance/clients/cargo.Dockerfile"
   ],

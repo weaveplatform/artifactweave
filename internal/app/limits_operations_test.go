@@ -361,3 +361,94 @@ func (w *itemWorld) peerDo(method, target string) *httptest.ResponseRecorder {
 	w.h.ServeHTTP(rec, r)
 	return rec
 }
+
+// TestAccAPILimitTelemetryClass charges the real ingress and principal limiters
+// on each store. A single occupied permit and one spent budget suffice.
+func TestAccAPILimitTelemetryClass(t *testing.T) {
+	const ordinary = "/artifactory/api/system/version"
+	newLimits := func(t *testing.T, store apilimit.Store, options apilimit.Options, now time.Time) *apilimit.Service {
+		t.Helper()
+		service, err := apilimit.New(store, options, func() time.Time { return now })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return service
+	}
+	t.Run("answers_when_saturated", func(t *testing.T) {
+		for name, store := range limitStores(t) {
+			t.Run(name, func(t *testing.T) {
+				options := apilimit.Default()
+				options.GlobalPerMinute, options.PrincipalPerMinute = 1, 1
+				options.MaxConcurrent, options.ExpensiveConcurrent, options.ExpensivePrincipalConcurrent = 1, 1, 1
+				limits := newLimits(t, store, options, time.Unix(100, 0))
+				world := newItemWorld(t, false, func(c *RouterConfig) { c.RequestLimits = limits })
+				if rec := world.do(http.MethodGet, ordinary, "admin", ""); rec.Code != 200 {
+					t.Fatalf("spend budgets: %d %s", rec.Code, rec.Body)
+				}
+				release, err := limits.Enter(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer release()
+				rec := world.do(http.MethodGet, metricsPath, "admin", "")
+				checkMetricsAnswer(t, rec, http.StatusOK)
+				if rec.Header().Get("RateLimit") != "" || rec.Header().Get("RateLimit-Policy") != "" {
+					t.Fatal(rec.Header())
+				}
+			})
+		}
+	})
+	// A synthetic credential verifier always refuses its fixture input. Count calls
+	// to distinguish a pre-authentication refusal from the verifier's own 401.
+	refuse := func(t *testing.T, limits *apilimit.Service, path string, wantCalls int) *httptest.ResponseRecorder {
+		t.Helper()
+		calls := 0
+		h := (requestLimiter{}).limitIngress(newLimitOptions(limits))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			calls++
+			w.WriteHeader(http.StatusUnauthorized)
+		}))
+		for range wantCalls {
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest(http.MethodGet, path, nil))
+			if r.Code != http.StatusUnauthorized {
+				t.Fatalf("fixture refusal: %d %s", r.Code, r.Body)
+			}
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if calls != wantCalls {
+			t.Fatalf("%s checked %d credentials, want %d", path, calls, wantCalls)
+		}
+		return rec
+	}
+	compare := func(t *testing.T, got, want *httptest.ResponseRecorder, status int) {
+		t.Helper()
+		if got.Code != status || got.Code != want.Code || got.Body.String() != want.Body.String() || !retryAfter(got) {
+			t.Fatalf("metrics %d %s, ordinary %d %s", got.Code, got.Body, want.Code, want.Body)
+		}
+		for _, key := range []string{"Retry-After", "RateLimit", "RateLimit-Policy", "Content-Type"} {
+			if got.Header().Get(key) != want.Header().Get(key) {
+				t.Errorf("%s: %v != %v", key, got.Header(), want.Header())
+			}
+		}
+	}
+	t.Run("wrong_credentials_are_throttled", func(t *testing.T) {
+		for name, store := range limitStores(t) {
+			t.Run(name, func(t *testing.T) {
+				o := apilimit.Default()
+				o.AuthenticationPerMinute = 1
+				now := time.Unix(100, 0)
+				ordinaryRefusal := refuse(t, newLimits(t, store, o, now), ordinary, 1)
+				metricsRefusal := refuse(t, newLimits(t, store, o, now.Add(time.Minute)), metricsPath, 1)
+				compare(t, metricsRefusal, ordinaryRefusal, http.StatusTooManyRequests)
+				if !strings.Contains(metricsRefusal.Header().Get("RateLimit-Policy"), "authentication") {
+					t.Fatal(metricsRefusal.Header())
+				}
+			})
+		}
+	})
+	t.Run("store_failure_refuses", func(t *testing.T) {
+		limits := newLimits(t, unavailableBudgetStore{}, apilimit.Default(), time.Unix(100, 0))
+		compare(t, refuse(t, limits, metricsPath, 0), refuse(t, limits, ordinary, 0), http.StatusServiceUnavailable)
+	})
+}
