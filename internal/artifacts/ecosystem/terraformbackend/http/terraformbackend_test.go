@@ -607,13 +607,14 @@ func TestAccBodyLimitsAndDisconnect(t *testing.T) {
 	big := `{"serial":1,"padding":"` + strings.Repeat("x", 21<<20) + `"}`
 	_, upload := f.pending("alice", big, 1)
 	expect(t, f.do("PUT", upload, "", big), 200)
-	// Only JSON management bodies have the 64 MiB limit; ignored fields
+	// The JSON envelope has its own 64 MiB limit. Ignored fields
 	// cannot hide an oversized body after the required fields.
 	body := `{"data":{"type":"workspaces","attributes":{"name":"large"}},"padding":"` + strings.Repeat(
 		"x",
 		bodyLimit,
 	) + `"}`
 	expect(t, f.do("POST", Prefix+"/organizations/states/workspaces", "admin", body), 413)
+	expect(t, f.do("POST", Prefix+"/workspaces/states__app/state-versions", "alice", body), 413)
 	f.now = f.now.Add(time.Millisecond)
 	_, upload = f.pending("alice", stateBody(2), 2)
 	req := httptest.NewRequest(
@@ -634,6 +635,26 @@ func TestAccBodyLimitsAndDisconnect(t *testing.T) {
 	if current.Data.Attributes["serial"] != float64(1) {
 		t.Fatal(current)
 	}
+}
+
+func TestAccRawStateUploadLimit(t *testing.T) {
+	f := newFixture(t)
+	f.create("app")
+	// The digest and serial are correct for the entire state, so the size is
+	// the only reason to refuse it. The transport supplies no Content-Length.
+	const start = `{"serial":1,"padding":"`
+	const end = `"}`
+	body := start + strings.Repeat("x", (64<<20)+1-len(start)-len(end)) + end
+	id, upload := f.pending("alice", body, 1)
+	req := httptest.NewRequest("PUT", upload, io.MultiReader(strings.NewReader(body)))
+	w := httptest.NewRecorder()
+	f.h.ServeHTTP(w, req)
+	expect(t, w, http.StatusRequestEntityTooLarge)
+	if !strings.Contains(w.Body.String(), `"detail":"Request body is too large"`) {
+		t.Fatalf("unexpected size error: %s", w.Body)
+	}
+	expect(t, f.do("GET", Prefix+"/state-versions/"+id, "alice", ""), http.StatusNotFound)
+	expect(t, f.do("GET", Prefix+"/workspaces/states__app/current-state-version", "alice", ""), http.StatusNotFound)
 }
 
 type brokenReader struct{}
