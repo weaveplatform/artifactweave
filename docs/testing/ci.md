@@ -579,7 +579,7 @@ until a later explicit run; it is never converted into a pass by an assertion re
 | Classic Helm | podinfo 6.7.1 index/chart, pinned SHA-256 | Pinned Helm `pull`; public fixture has no provenance, signed pull remains controlled acceptance |
 | Docker, OCI (two cases) | busybox 1.37.0 linux/amd64 immutable manifest, config and one layer | Pinned crane `pull` through each repository type |
 | Helm OCI | podinfo 6.7.1 immutable manifest/config/chart digests | Pinned Helm OCI `pull`; tag resolution must still produce the pinned chart hash |
-| Terraform module | cloudposse/label/null 0.25.0, immutable Git commit and archive SHA-256 | Pinned Terraform `init`, no apply/cloud resources |
+| Terraform module | cloudposse/label/null 0.25.0, immutable upstream archive SHA-256 and complete signed archive comparison | Pinned Terraform `init`, no apply/cloud resources |
 | Terraform provider | hashicorp/null 3.3.2 linux/amd64 original ZIP/SHA256SUMS/signature and signer | Pinned Terraform `init`, original GPG verification and lockfile hash |
 
 All cases run **cold** and **warm**. Native commands run before HTTP probes in
@@ -587,13 +587,23 @@ each phase, with a fresh client home/cache; warm native success cannot come from
 the previous client's installation. Public cache directives are honored: `no-store`
 or an unmodelled `Vary` can require a warmed read to refetch, so these phases do
 not claim every source is durably cacheable. Offline reuse remains proven by the
-controlled fixtures; the public suite does not override cache policy to require it. HTTP checks compare original artifact bytes to
+controlled fixtures; the public suite does not override cache policy to require it. HTTP checks verify original artifact bytes against
 [`pins.json`](../../test/acceptance/testdata/upstreams/pins.json). Mutable discovery
 metadata is checked for the pinned identity; its actual representation hash is
 recorded, not confused with an immutable metadata pin. Native binary installs reuse
 [the existing digest-pinned client action](../../.github/actions/registry-clients/action.yml)
 and record executed client versions. HTTP-only cases explicitly emit
 `protocol_only`; an absent required native binary fails instead of skipping.
+
+The Terraform module case fetches the pinned Git commit archive directly once,
+with a 30-second deadline inside the family budget, and verifies its original
+SHA-256. Alongside native `init`, each phase checks version discovery and the
+signed download, then compares every TAR entry's path, type, mode and contents
+with the verified original. The only allowed file edits route eight sources in
+`examples/complete/compatibility.tf` and one in `exports/context.tf` through the
+local gateway and repository namespace. The report records the original digest,
+both signed download digests, and the archive comparison in each phase.
+The offline controls run with `go test ./test/acceptance -run '^TestAccUpstreamConformanceTerraformArchive'`.
 
 The suite permits at most **160 local gateway requests per family**, including
 native requests and rewritten links, **16 MiB per HTTP response**, **two minutes
