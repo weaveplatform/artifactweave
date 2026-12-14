@@ -42,6 +42,7 @@ func groupRepositories(rows []Row) map[repositoryGroup]repositoryUsage {
 }
 
 // OBS-04: Storage usage snapshot.
+
 // RegisterMetrics exposes completed snapshots and their age on m.
 func (s *Sampler) RegisterMetrics(m metric.Meter) {
 	binaries := sampleMetric(m.Int64ObservableGauge("jfrt_stg_summary_checkpoint_binaries_total"))
