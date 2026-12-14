@@ -255,7 +255,7 @@ func TestUnitModuleReceives(t *testing.T) {
 		Store: db, Repositories: noRepositories{}, BundleItems: noItems{},
 		Work: queue, TrustedKeys: access.TrustedKeys,
 	}
-	m, err = New(deps)
+	m, err = New(t.Context(), deps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestUnitModuleReceives(t *testing.T) {
 		t.Fatalf("RunDue = %d, %v", n, err)
 	}
 	deps.TrustedKeys = nil
-	m, err = New(deps)
+	m, err = New(t.Context(), deps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestUnitModuleReceives(t *testing.T) {
 		t.Fatalf("RegisterWork over a registered receive kind = %v", err)
 	}
 	deps.Work = nil
-	m, _ = New(deps)
+	m, _ = New(t.Context(), deps)
 	if m.API().Distribution != nil {
 		t.Fatal("receiving bound without the queue")
 	}
@@ -319,7 +319,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	}
 	queue := newQueue()
 	deps := Deps{Store: db, Repositories: noRepositories{}, BundleItems: noItems{}, Work: queue}
-	m, err := New(deps)
+	m, err := New(t.Context(), deps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +336,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	}
 	deps.Blobs, deps.ExportDir, deps.ImportDir, deps.Work = blobs, t.TempDir(), t.TempDir(), newQueue()
 	deps.BundleQueries = noQueries{}
-	if m, err = New(deps); err != nil {
+	if m, err = New(t.Context(), deps); err != nil {
 		t.Fatal(err)
 	}
 	d, v := m.HTTP()
@@ -373,7 +373,7 @@ func TestUnitModuleExportsAndImports(t *testing.T) {
 	// Import completes through the receive service: without the
 	// repositories it is not served, while export still is.
 	deps.Repositories = nil
-	if m, err = New(deps); err != nil {
+	if m, err = New(t.Context(), deps); err != nil {
 		t.Fatal(err)
 	}
 	if d, v := m.HTTP(); d.Exports == nil || d.Imports != nil || v.Imports != nil {
