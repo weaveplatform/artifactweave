@@ -127,6 +127,11 @@
 //
 // # Status
 //
+// For kinds implementing DeliveryLocker, push preparation and reply
+// handling lock the registration in separate transactions. Pulls and
+// entry application take the same lock before changing stream state
+// (QUA-15, #2476).
+//
 // Implemented P13 (PEER-04, PEER-05); Pauser, Observe and Wake for the
 // repository stream (FED-02); recovery, Forget and priority (FED-04);
 // operator retry cancellation and same-stamp pending full-sync repair (FED-06);

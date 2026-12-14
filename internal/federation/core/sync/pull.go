@@ -33,6 +33,9 @@ func (e *Engine) Events(ctx context.Context, caller model.Peer, stream string, a
 	var page Page
 	var refusal error
 	err = e.Store.Tx(ctx, func(ctx context.Context) error {
+		if err := lockDelivery(ctx, k, caller.InstanceID, stream, Send); err != nil {
+			return err
+		}
 		v, err := e.verify(ctx, self, caller.InstanceID, stream, at)
 		if err != nil {
 			return err

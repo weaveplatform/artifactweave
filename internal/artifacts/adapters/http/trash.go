@@ -836,7 +836,7 @@ func (s ArtifactoryAPI) collector() (*gc.Collector, error) {
 	if err != nil {
 		return nil, err
 	}
-	c, err := gc.New(st, s.cfg.Blobs, gc.Options{Tokens: s.cfg.Access.Tokens})
+	c, err := gc.New(st, s.cfg.Blobs, gc.Options{Tokens: s.cfg.Access.Tokens, OnPass: s.cfg.GCOnPass})
 	if err != nil {
 		return nil, fmt.Errorf("garbage collector: %w", err)
 	}

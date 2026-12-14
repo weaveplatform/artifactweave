@@ -38,8 +38,16 @@ func (d distributionStore) Register(ctx context.Context, j model.DistributionJob
 }
 
 func (d distributionStore) Get(ctx context.Context, stream string) (model.DistributionJob, error) {
+	return d.get(ctx, stream, "")
+}
+
+func (d distributionStore) Lock(ctx context.Context, stream string) (model.DistributionJob, error) {
+	return d.get(ctx, stream, d.s.LockClause(ctx))
+}
+
+func (d distributionStore) get(ctx context.Context, stream, lock string) (model.DistributionJob, error) {
 	j, err := scanDistribution(d.s.Q(ctx).QueryRowContext(ctx, d.s.Dialect().Rebind(
-		"SELECT "+distributionCols+" FROM distribution_streams WHERE stream = ?"), stream))
+		"SELECT "+distributionCols+" FROM distribution_streams WHERE stream = ?"+lock), stream))
 	if err != nil {
 		return model.DistributionJob{}, d.s.Wrap("get distribution stream "+stream, err)
 	}
