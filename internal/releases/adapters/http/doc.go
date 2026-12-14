@@ -15,6 +15,8 @@
 //
 // # Outputs
 //
+//   - Distribution metrics: a system metrics reader receives the instance’s jfds_ families
+//     in Prometheus text, or an empty response when collection is disabled.
 //   - DistributionAPI: the Distribution system operations (info, ping and
 //     the settings), over core/distribution's System. Info and ping read
 //     the metadata store's health; the settings are an administrator's.
@@ -107,6 +109,7 @@
 // # Status
 //
 // RUN-02 (#2363) applies the configured management body limit to release-bundle imports.
+// P18 serves authenticated Distribution metrics.
 //
 // P18 create and update return the resolved specification, source paths and byte total.
 //

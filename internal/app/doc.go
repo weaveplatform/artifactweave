@@ -131,6 +131,7 @@
 // P18 meters logical hot and cold blob stores before wiring consumers.
 // RUN-02 (#2363) wires the configured management body limit into its routes.
 // P18 checks populated domain converters and live response projections against the bundled API schemas.
+// P18 wires the Distribution scrape to the shared telemetry provider.
 // P18 SEC-07 passes the future event allowance to the federation stream engine.
 //
 // REC-04: Federation wiring supplies the component logger for durable stream divergence.

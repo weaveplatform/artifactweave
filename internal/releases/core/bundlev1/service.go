@@ -25,11 +25,19 @@ const ListPage = kernel.DefaultLimit
 // queryName is the pattern the spec gives query_name.
 var queryName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.:-]{1,31}$`)
 
+// Metrics observes committed transitions of source bundle versions.
+type Metrics interface {
+	Created(context.Context, model.BundleSpec, int, bool)
+	Signed(context.Context, []model.BundleArtifact)
+	Deleted(context.Context)
+}
+
 // Service creates, updates, reads, lists and deletes release bundle v1
 // versions (decision 0023, "Bundles" and "States"). Callers authorise
 // before calling it; it resolves queries as the principal in ctx.
 type Service struct {
-	Store port.Store
+	Metrics Metrics
+	Store   port.Store
 	// Queries resolves the creation spec's AQL as the caller.
 	Queries artifactsapi.BundleQueries
 	// Now is the clock; time.Now when nil.
@@ -185,6 +193,16 @@ func (s Service) Create(ctx context.Context, name, version, projectKey string, c
 		}
 	}
 	if err := s.Store.Tx(ctx, func(ctx context.Context) error {
+		if s.Metrics != nil {
+			if err := s.Store.Bundles().LockName(ctx, name); err != nil {
+				return err //nolint:wrapcheck // a store error
+			}
+			hasSource, err := s.Store.Bundles().HasSourceVersion(ctx, name)
+			if err != nil {
+				return err //nolint:wrapcheck // a store error
+			}
+			s.Store.AfterCommit(ctx, func() { s.Metrics.Created(ctx, b.Spec, len(artifacts), !hasSource) })
+		}
 		if err := s.Store.Bundles().Create(ctx, b, artifacts); err != nil {
 			return err //nolint:wrapcheck // a store sentinel
 		}
@@ -197,6 +215,7 @@ func (s Service) Create(ctx context.Context, name, version, projectKey string, c
 		if err := events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleSigned, b, b.SignedAt); err != nil {
 			return err //nolint:wrapcheck // Emit names the topic
 		}
+		s.countSigned(ctx, artifacts)
 		return s.enqueueStore(ctx, name, version)
 	}); err != nil {
 		return Version{}, err //nolint:wrapcheck // a store sentinel
@@ -281,6 +300,7 @@ func (s Service) Update(ctx context.Context, name, version string, c Content) (V
 		if err := events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleSigned, b, b.SignedAt); err != nil {
 			return err //nolint:wrapcheck // Emit names the topic
 		}
+		s.countSigned(ctx, artifacts)
 		return s.enqueueStore(ctx, name, version)
 	})
 	if err != nil {
@@ -386,8 +406,18 @@ func (s Service) Delete(ctx context.Context, name, version string, archive bool)
 		return invalidf(archiveRefusal)
 	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
+		if err := s.lockName(ctx, name); err != nil {
+			return err
+		}
 		return s.deleteOne(ctx, name, version)
 	})
+}
+
+func (s Service) lockName(ctx context.Context, name string) error {
+	if s.Metrics == nil {
+		return nil
+	}
+	return s.Store.Bundles().LockName(ctx, name) //nolint:wrapcheck // a store error
 }
 
 // deleteOne is Delete inside ctx's transaction.
@@ -417,6 +447,9 @@ func (s Service) deleteOne(ctx context.Context, name, version string) error {
 		file := filepath.Join(s.ExportDir, ExportFile(name, version))
 		s.Store.AfterCommit(ctx, func() { _ = os.Remove(file) })
 	}
+	if s.Metrics != nil && b.Origin == model.BundleSource {
+		s.Store.AfterCommit(ctx, func() { s.Metrics.Deleted(ctx) })
+	}
 	return events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleDeleted, b, s.now()) //nolint:wrapcheck // Emit names the topic
 }
 
@@ -429,6 +462,9 @@ func (s Service) DeleteAll(ctx context.Context, name string, archive bool) error
 		return invalidf(archiveRefusal)
 	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
+		if err := s.lockName(ctx, name); err != nil {
+			return err
+		}
 		bs := s.Store.Bundles()
 		deleted := 0
 		for {

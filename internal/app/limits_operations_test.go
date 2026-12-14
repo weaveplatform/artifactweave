@@ -384,6 +384,7 @@ func (w *itemWorld) peerDo(method, target string) *httptest.ResponseRecorder {
 // on each store. A single occupied permit and one spent budget suffice.
 func TestAccAPILimitTelemetryClass(t *testing.T) {
 	const ordinary = "/artifactory/api/system/version"
+	const ordinaryDistribution = "/distribution/api/v1/system/info"
 	newLimits := func(t *testing.T, store apilimit.Store, options apilimit.Options, now time.Time) *apilimit.Service {
 		t.Helper()
 		service, err := apilimit.New(store, options, func() time.Time { return now })
@@ -410,6 +411,11 @@ func TestAccAPILimitTelemetryClass(t *testing.T) {
 				defer release()
 				rec := world.do(http.MethodGet, metricsPath, "admin", "")
 				checkMetricsAnswer(t, rec, http.StatusOK)
+				dist := world.do(http.MethodGet, distributionMetricsPath, "admin", "")
+				checkDistributionMetricsAnswer(t, dist, http.StatusOK)
+				if dist.Header().Get("RateLimit") != "" || dist.Header().Get("RateLimit-Policy") != "" {
+					t.Fatal(dist.Header())
+				}
 				if rec.Header().Get("RateLimit") != "" || rec.Header().Get("RateLimit-Policy") != "" {
 					t.Fatal(rec.Header())
 				}
@@ -459,6 +465,10 @@ func TestAccAPILimitTelemetryClass(t *testing.T) {
 				ordinaryRefusal := refuse(t, newLimits(t, store, o, now), ordinary, 1)
 				metricsRefusal := refuse(t, newLimits(t, store, o, now.Add(time.Minute)), metricsPath, 1)
 				compare(t, metricsRefusal, ordinaryRefusal, http.StatusTooManyRequests)
+				distOrdinary := refuse(t, newLimits(t, store, o, now.Add(2*time.Minute)), ordinaryDistribution, 1)
+				distMetrics := refuse(t, newLimits(t, store, o, now.Add(3*time.Minute)), distributionMetricsPath, 1)
+				compare(t, distMetrics, distOrdinary, http.StatusTooManyRequests)
+				wantDistributionEnvelope(t, distMetrics, http.StatusTooManyRequests)
 				if !strings.Contains(metricsRefusal.Header().Get("RateLimit-Policy"), "authentication") {
 					t.Fatal(metricsRefusal.Header())
 				}
@@ -468,5 +478,8 @@ func TestAccAPILimitTelemetryClass(t *testing.T) {
 	t.Run("store_failure_refuses", func(t *testing.T) {
 		limits := newLimits(t, unavailableBudgetStore{}, apilimit.Default(), time.Unix(100, 0))
 		compare(t, refuse(t, limits, metricsPath, 0), refuse(t, limits, ordinary, 0), http.StatusServiceUnavailable)
+		dist := refuse(t, limits, distributionMetricsPath, 0)
+		compare(t, dist, refuse(t, limits, ordinaryDistribution, 0), http.StatusServiceUnavailable)
+		wantDistributionEnvelope(t, dist, http.StatusServiceUnavailable)
 	})
 }

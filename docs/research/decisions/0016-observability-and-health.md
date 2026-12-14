@@ -98,6 +98,10 @@ saved definitions by state, execution outcomes, time in the queue and on the hel
 CPU time, last peak heap, skips and total before-action wait by gate decision.
 Test runs appear only in the local worker families.
 
+`GET /distribution/api/v1/metrics` serves release-bundle and distribution metrics
+in the same text format and under the same administrator or `system:metrics:r`
+permission. Disabled collection returns 200 with an empty body.
+
 Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent

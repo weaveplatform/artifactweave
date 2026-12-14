@@ -2386,7 +2386,7 @@ type ClientInterface interface {
 
 	// GetOpenMetricsForDistribution Get distribution metrics
 	//
-	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
+	// Returns the release bundle and distribution counters this instance can fill, under `jfds_` metric names, as text in the format research 41 records. Needs the system metrics read permission.
 	//
 	// Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForDistribution` operationId).
 	GetOpenMetricsForDistribution(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3293,7 +3293,7 @@ func (c *Client) GetStuckDistributions(ctx context.Context, reqEditors ...Reques
 
 // GetOpenMetricsForDistribution Get distribution metrics
 //
-// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
+// Returns the release bundle and distribution counters this instance can fill, under `jfds_` metric names, as text in the format research 41 records. Needs the system metrics read permission.
 //
 // Corresponds with GET /api/v1/metrics (the `GetOpenMetricsForDistribution` operationId).
 func (c *Client) GetOpenMetricsForDistribution(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7398,7 +7398,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetOpenMetricsForDistributionWithResponse Get distribution metrics
 	//
-	// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
+	// Returns the release bundle and distribution counters this instance can fill, under `jfds_` metric names, as text in the format research 41 records. Needs the system metrics read permission.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14036,7 +14036,7 @@ func (c *ClientWithResponses) GetStuckDistributionsWithResponse(ctx context.Cont
 
 // GetOpenMetricsForDistributionWithResponse Get distribution metrics
 //
-// Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.
+// Returns the release bundle and distribution counters this instance can fill, under `jfds_` metric names, as text in the format research 41 records. Needs the system metrics read permission.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -271,8 +271,8 @@ func apiReviewP15Stubs(t *testing.T, ops []apiReviewOperation) {
 				op.Route, op.State, op.Contract)
 		}
 	}
-	if total != 78 || stubbed != 16 {
-		t.Errorf("P15 operation inventory has %d operations and %d stubs, want 78 and 16", total, stubbed)
+	if total != 78 || stubbed != 15 {
+		t.Errorf("P15 operation inventory has %d operations and %d stubs, want 78 and 15", total, stubbed)
 	}
 }
 
@@ -642,6 +642,18 @@ func apiReviewPolicy(e *apiReviewOperation) {
 	apiReviewLDAPGroups(e)
 	apiReviewCleanupObservation(e)
 	apiReviewCleanupCoordination(e)
+	if served && e.OperationID == "getOpenMetricsForDistribution" {
+		e.Family = "instance-metrics"
+		e.Effects = "authorized scrape reads process-lifetime release and distribution metrics"
+		e.Evidence = []string{
+			e.Handler,
+			"internal/releases/metrics.go",
+			"internal/releases/adapters/http/metrics.go",
+			"internal/app/distribution_metrics_test.go",
+			"internal/app/limits_operations_test.go: TestAccAPILimitTelemetryClass",
+			"docs/research/41-open-metrics-7x.md",
+		}
+	}
 	if served && e.OperationID == "getOpenMetricsForArtifactory" {
 		e.Family = "instance-metrics"
 		e.Effects = "authorized telemetry collection reads work-queue statistics when enabled"

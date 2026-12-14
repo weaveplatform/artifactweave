@@ -46,7 +46,8 @@ type ViewEntry struct {
 // "Artifactory side"): the source versions this instance signed and the
 // versions it received. Callers authorise before calling it.
 type View struct {
-	Store port.Store
+	Metrics Metrics
+	Store   port.Store
 	// Work reads the store jobs; without it no storing failure is seen,
 	// so a signed version reads IN_PROGRESS until it is stored.
 	Work work.WorkQueue
@@ -208,7 +209,7 @@ func (v View) Delete(ctx context.Context, name, version string) error {
 		if b.Origin != model.BundleSource || !visible(b) {
 			return fmt.Errorf("source release bundle %s/%s: %w", name, version, kernel.ErrNotFound)
 		}
-		return Service{Store: v.Store, Items: v.Items, ExportDir: v.ExportDir}.Delete(ctx, name, version, false)
+		return Service{Metrics: v.Metrics, Store: v.Store, Items: v.Items, ExportDir: v.ExportDir}.Delete(ctx, name, version, false)
 	})
 }
 

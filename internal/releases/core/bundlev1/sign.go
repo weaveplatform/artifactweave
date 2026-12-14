@@ -125,12 +125,19 @@ func (s Service) Sign(ctx context.Context, name, version string, storing *string
 		if err := events.EmitBundle(ctx, s.Store, releasesapi.ReleaseBundleSigned, b, b.SignedAt); err != nil {
 			return err //nolint:wrapcheck // Emit names the topic
 		}
+		s.countSigned(ctx, arts)
 		return s.enqueueStore(ctx, name, version)
 	})
 	if err != nil {
 		return Version{}, err //nolint:wrapcheck // a store sentinel or a refusal of this package
 	}
 	return Version{Bundle: b, Artifacts: v.Artifacts}, nil
+}
+
+func (s Service) countSigned(ctx context.Context, arts []model.BundleArtifact) {
+	if s.Metrics != nil {
+		s.Store.AfterCommit(ctx, func() { s.Metrics.Signed(ctx, arts) })
+	}
 }
 
 // seal signs b over arts and sets its signed fields and SIGNED state,

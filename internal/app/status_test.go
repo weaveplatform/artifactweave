@@ -957,6 +957,9 @@ func TestAccStatusTable(t *testing.T) {
 			headers["Content-Type"], body = contentTypeOf(body)
 		}
 		rec := do(t, h, c.method(), fill.Replace(c.path), headers, body)
+		if c.path == distributionMetricsPath {
+			checkDistributionMetricsAnswer(t, rec, c.expected)
+		}
 		if c.path == metricsPath {
 			checkMetricsAnswer(t, rec, c.expected)
 		}

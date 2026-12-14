@@ -69,4 +69,6 @@
 // over synthetic histories, configuration merge and validation, keep marks,
 // the 405 refusals, deletion and the scheduled run's cap and continuation
 // with an injected clock, through the schedule's work item.
+// P18 counts committed source version deletions through the shared
+// bundle service, including those requested by retention.
 package retention
