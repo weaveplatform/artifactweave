@@ -4,7 +4,7 @@ Checked against: Artifactory 7.161.32
 
 Status: Proposed
 
-Implementation status: P16 delivers the in-instance tier, both policy families and
+Implementation status (2026-12-15): **features delivered, P16 qualified on merged main** ([P16 qualification](../../implementation/p16-qualification.md)). The server provides the in-instance tier, both policy families and
 archive runs, archived item AQL, legacy restore and expiry. Smart package search,
 Smart package restore and restore-summary correlation remain with P19a after
 P19 gathers the live manifest contract. P37 owns separate cold-instance and
@@ -68,6 +68,8 @@ request with an explicit project key requires authority for its current incarnat
 Omitting the key requires platform administration and selects global archives and
 legacy records whose original project is unknown.
 
+**Unresolved (owner: P19a, [#2231](https://github.com/weaveplatform/artifactweave/issues/2231)).**
+Capture #2230 establishes the Smart restore contract.
 **Restore.** `/api/retention/restore` creates a restore job that copies each
 blob back from the cold store. The deferred Smart package restore route will
 use the observed vendor contract. A legacy restore recreates the item at its

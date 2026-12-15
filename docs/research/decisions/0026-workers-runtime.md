@@ -4,7 +4,7 @@ Checked against: Artifactory 7.161.32
 
 Status: Proposed
 
-Implementation status (2026-12-09): **implemented in P17** and qualified on merged main
+Implementation status (2026-12-15): **features delivered, P17 qualified on merged main**
 ([P17 qualification record](../../implementation/p17-qualification.md)). The status stays
 Proposed until P18 reviews this decision with its [threat model](../../security/threat-model.md#workers-sandbox) (definition of done, phase
 rule 4). Operators and authors use the [Workers guide](../../operations/workers.md). The
