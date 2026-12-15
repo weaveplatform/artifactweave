@@ -65,6 +65,8 @@
 //
 // # Status
 //
+// P18 OBS-06 forgets a worker's last peak heap after a deletion commits.
+//
 // Implemented P17 (API-03). EXE-01 (#2253) exported PlainSource, so the
 // engine decodes a test's base64 code as a save does. #2301 needs no code
 // here: the catalogue made BEFORE_REPO_CREATE's repository filter

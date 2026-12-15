@@ -9,7 +9,6 @@ const overflowLabel = "otel_metric_overflow"
 // AllowedLabels documents the bound on each permitted label's cardinality.
 var AllowedLabels = map[string]string{
 	"family": "seven outbound TLS client families",
-	"reason": "three outbound TLS refusal reasons",
 	"index":  "positions in the configured CRL files",
 	// OBS-04
 	"type":    "configured repository classes or storage-view types",
@@ -25,10 +24,16 @@ var AllowedLabels = map[string]string{
 	"to":        "offline or online",
 	"tier":      "hot or cold",
 	"operation": "begin_upload, resume_upload, commit, open, stat, exists, delete or walk",
-	// OBS-02, persistent work queue and histogram boundaries.
-	"kind":    "work kinds are code constants",
-	"state":   "work queue states are code constants",
-	"outcome": "work, garbage collection, upstream exchange and blob operation outcomes are code constants",
+	// OBS-06
+	"worker":   "saved workers and one unsaved bucket",
+	"action":   "worker catalogue actions or other",
+	"trigger":  "worker trigger constants or other",
+	"decision": "before-action gate decisions",
+	"reason":   "six worker skip reasons and three outbound TLS refusal reasons",
+	// OBS-02, OBS-04, OBS-05 and OBS-06
+	"kind":    "work and registered schedule kinds or other",
+	"state":   "work queue and worker states",
+	"outcome": "work, garbage collection, upstream, blob, schedule and worker outcomes",
 	"le":      "bucket boundaries are fixed by the instrument",
 	// OBS-09
 	overflowLabel: "reserved for the SDK overflow aggregate with the fixed value true",

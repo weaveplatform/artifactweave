@@ -52,7 +52,9 @@
 // Cancel withdraws the entries the edge has not acknowledged before it
 // appends the abort, each kept in its place as a withheld entry (#2144): an
 // edge that had not started the job places nothing, and one that had
-// discards its staging.
+// discards its staging. The source keeps the closed stream available for
+// the edge's status until it arrives or twice the idle bound elapses
+// after the last push (#2477).
 //
 // # References
 //

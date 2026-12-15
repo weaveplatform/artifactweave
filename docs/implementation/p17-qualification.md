@@ -322,7 +322,7 @@ The other entries the tasks added, about 150 in all, are on the same issue under
 
 | Phase | What it receives from P17 |
 |---|---|
-| [P18](plan.md#p18-hardening-and-release) | Metrics per worker, including before-action execution time ([0016](../research/decisions/0016-observability-and-health.md)); the Workers threat model (sandbox, outbound allow-list, `platformToken`); the review that moves [0026](../research/decisions/0026-workers-runtime.md) from Proposed |
+| [P18](plan.md#p18-hardening-and-release) | [#2354](https://github.com/weaveplatform/artifactweave/issues/2354) delivered metrics per worker, including before-action execution time ([0016](../research/decisions/0016-observability-and-health.md)). P18 still owns the Workers threat model (sandbox, outbound allow-list, `platformToken`) and the review that moves [0026](../research/decisions/0026-workers-runtime.md) from Proposed |
 | P19 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)) | The live comparison of every [I] answer above against the latest Artifactory 7.x |
 | P20 | The action mapping: `internal/workers/action_producers.json` in its capability inventory |
 | P27 | The producer of `AFTER_WORKLOAD_STATE_CHANGE` and its alias `AFTER_WORKLOAD_STATE_CHANGE_REQUEST`, from a runtime-workload event source |

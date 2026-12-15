@@ -111,6 +111,9 @@
 //
 // SEC-08 requires a verified HTTPS destination for peer grants and exchanges.
 //
+// A cancelled Distribution source records when it cancelled so retirement
+// can keep the stream available for the terminal edge status (#2477).
+//
 // Implemented P2: the replication, peer, federation and platform values
 // among the shared domain types (pull request 3). Moved here in P9d, where
 // Stamp names the outbox's clock from its platform home. The behaviour that

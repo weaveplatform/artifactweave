@@ -169,6 +169,7 @@
       "metrics_jfrog_guard_test.go",
       "metrics_remote_test.go",
       "metrics_test.go",
+      "metrics_workers_test.go",
       "modules_test.go",
       "native_login_ledger_test.go",
       "npm_fixture_test.go",

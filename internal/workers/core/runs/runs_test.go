@@ -354,7 +354,7 @@ func TestUnitTestRuns(t *testing.T) {
 		t.Fatalf("unsaved: %+v %v", res, err)
 	}
 	r := f.engine.last(t)
-	if r.w.Key != "" || r.trigger != model.TriggerTest || !r.opts.TestRun || r.opts.ForceRecord ||
+	if r.w.Key != "" || r.trigger != model.TriggerTest || !r.opts.TestRun || !r.opts.Unsaved || r.opts.ForceRecord ||
 		r.opts.Code != base.Code || r.payload != `{"n":1}` || len(r.opts.StagedSecrets) != 2 || r.opts.TriggeredBy != "admin" {
 		t.Fatalf("unsaved ran %+v", r)
 	}
@@ -372,7 +372,7 @@ func TestUnitTestRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	r = f.engine.last(t)
-	if r.w.Key != "p1-hook" || r.w.ProjectKey != "p1" || r.w.Action != "BEFORE_DOWNLOAD" || !r.opts.ForceRecord ||
+	if r.w.Key != "p1-hook" || r.w.ProjectKey != "p1" || r.w.Action != "BEFORE_DOWNLOAD" || r.opts.Unsaved || !r.opts.ForceRecord ||
 		!r.opts.KeepLogs || len(r.opts.StagedProperties) != 2 {
 		t.Fatalf("keyed ran %+v", r)
 	}
@@ -386,7 +386,7 @@ func TestUnitTestRuns(t *testing.T) {
 	if _, err = f.svc.Test(p1Admin(t.Context()), keyed); err != nil {
 		t.Fatal(err)
 	}
-	if r = f.engine.last(t); r.w.Key != "never-deployed" || r.opts.ForceRecord || !r.opts.KeepLogs {
+	if r = f.engine.last(t); r.w.Key != "never-deployed" || !r.opts.Unsaved || r.opts.ForceRecord || !r.opts.KeepLogs {
 		t.Fatalf("unsaved key ran %+v", r)
 	}
 	// A key of a worker outside the project named.
