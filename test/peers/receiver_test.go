@@ -120,7 +120,7 @@ func testFederatedReceiver(t *testing.T, driver peers.Driver) {
 	// of what a malicious sender might claim for mode in its own database.
 	id := r.Identity(t)
 	target := a.URL + "/artifactweave/peer/v1/streams/repo:fed/events"
-	payload := `{"origin":"` + id.InstanceID + `","from_seq":1,"events":[{"seq":1,"hlc":"0000010000000000.00000000","event_type":"item.delete","payload":{"path":"a.txt"}}]}`
+	payload := `{"origin":"` + id.InstanceID + `","stream_id":"00000000000000000000000000000001","from_seq":1,"events":[{"id":"00000000000000000000000000000002","seq":1,"hlc":"0000010000000000.00000000","type":"item.delete","payload":{"path":"a.txt"}}]}`
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, target, strings.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)

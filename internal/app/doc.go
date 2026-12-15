@@ -124,12 +124,18 @@
 //
 // # Status
 //
+// P18 SEC-07 passes the future event allowance to the federation stream engine.
+//
+// REC-04: Federation wiring supplies the component logger for durable stream divergence.
+//
 // Implemented in P18 (SEC-06). The runtime shares one outbound CRL set across its clients and reloads it every minute.
 //
 // Run holds exclusive ownership of a file-backed SQLite database through shutdown (issue 2392).
 //
 // P18 wires the telemetry provider into the work queue and modules, serves the authorized
 // Artifactory metrics scrape, and drains the provider before closing the store.
+// OBS-04 starts the storage sampler and supplies database pool, garbage collection,
+// application disk, runtime and process metrics.
 //
 // Implemented P0 to P9c. Moved here in P9d (WEB-18); WEB-19 added the module
 // settings, WEB-20 the module constructors, which took over the remote wiring

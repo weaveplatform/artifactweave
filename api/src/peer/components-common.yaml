@@ -83,7 +83,7 @@ components:
           type: string
           description: >-
             Required within this object. A symbolic code naming the status, such as BAD_REQUEST, UNAUTHORIZED,
-            FORBIDDEN, NOT_FOUND, CONFLICT, GONE or NOT_IMPLEMENTED.
+            FORBIDDEN, NOT_FOUND, CONFLICT, DIVERGED, GONE or NOT_IMPLEMENTED.
         message:
           type: string
           description: Required within this object. Human readable explanation.
@@ -98,9 +98,13 @@ components:
           format: int64
           minimum: 1
           description: >-
-            Optional within this object. Present only on the 409 of an event batch: the sequence the next batch on
-            that stream must start at, one more than the highest sequence applied from the origin. The sender
-            resumes from it.
+            Optional within this object. On a stream conflict or divergence, one more than the last applied sequence.
+        stream_id:
+          type: string
+          description: Optional within this object. The applied stream identity on a stream conflict or divergence.
+        applied_id:
+          type: string
+          description: Optional within this object. The last applied entry identity on a stream conflict or divergence.
     UseCase:
       type: string
       description: >-

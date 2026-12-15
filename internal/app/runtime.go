@@ -110,6 +110,9 @@ type Runtime struct {
 	admin     *mirrorAdmin
 	stopLoops context.CancelFunc
 	loops     sync.WaitGroup
+
+	usageSampler *usage.Sampler
+	gcOnPass     func(gc.Report, time.Duration, error)
 }
 
 // RuntimeOptions tune what OpenRuntime builds; the zero value is
@@ -131,6 +134,9 @@ type RuntimeOptions struct {
 	crlReloadInterval time.Duration
 	// PeerRootCAs verifies outbound peer HTTPS. A nil pool uses the system roots.
 	PeerRootCAs *x509.CertPool
+	// FederationStreamClock lets a test instance advance its stream clock
+	// independently of signed transport. Nil uses the engine's wall clock.
+	FederationStreamClock func() time.Time
 	// DistributionTransport, when set, wraps the distribution transport
 	// the releases module sends through: a test instance's seam, so a
 	// scenario can change what a source appends (QUA-01's altered
@@ -206,6 +212,7 @@ func openRuntime(
 	opts RuntimeOptions,
 	keys *crypt.Keyring,
 ) (*Runtime, error) {
+	started := time.Now()
 	opts = opts.withDefaults()
 	logs := logging.New(log)
 	log = logs.Logger("artifactweave")
@@ -281,6 +288,15 @@ func openRuntime(
 	// Expiry purges them through the item service, only ever from docker,
 	// oci and helmoci repositories, whose format takes no settings.
 	uploads := &registry.Service{Store: st, Blobs: hot.store, Formats: ecosystem.For}
+	var sampler *usage.Sampler
+	var gcOnPass func(gc.Report, time.Duration, error)
+	if telemetry.Enabled() {
+		meter := telemetry.Meters().Meter(artifactMetricsScope)
+		registerRuntimeMetrics(meter, started)
+		registerDatabaseMetrics(meter, st.DB())
+		sampler = usage.NewSampler(st, hotTier.location(), logs.Logger("artifactweave.artifacts"))
+		gcOnPass = gc.NewPassRecorder(telemetry.Meters()) //nolint:contextcheck // The recorder's lifetime is independent of startup's context.
+	}
 	collector, err := gc.New(st, hot.store, gc.Options{
 		Grace: settings.GCGrace,
 		Reapers: map[string]func(context.Context, session.Upload) error{
@@ -290,6 +306,7 @@ func openRuntime(
 		Expirers:           []func(context.Context, time.Time) (int, error){uploads.ExpireUploads},
 		Tokens:             access.TokensOf(st, tokens),
 		ScheduledColdPurge: scheduledColdPurge(st, cold.store, settings.GCGrace),
+		OnPass:             gcOnPass,
 	})
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
@@ -318,6 +335,8 @@ func openRuntime(
 		blobs: hot.store, coldBlobs: cold.store, namespaceID: identity.NamespaceID,
 		work: queue, transport: transport, events: eventBus, gc: collector, log: log, logging: logs,
 		stuckAfter: opts.DistributionStuckAfter, scheduleClock: opts.ScheduleClock,
+
+		usageSampler: sampler,
 	})
 	if err != nil {
 		return nil, errors.Join(err, closeTelemetryAndStore())
@@ -373,6 +392,9 @@ func openRuntime(
 		Work:       queue,
 		scheduler:  scheduler,
 		stopLoops:  stop,
+
+		usageSampler: sampler,
+		gcOnPass:     gcOnPass,
 	}
 	if err := art.OpenRemoteSources(ctx); err != nil {
 		stop()
@@ -398,6 +420,7 @@ func openRuntime(
 	if err := rt.openFederation(ctx, st, queue, federationOptions{
 		allowedPrivate: cfg.Remote.AllowedPrivateOrigins, peerRoots: opts.PeerRootCAs, blobs: hot.store, retention: cfg.Federation.OutboxRetention,
 		probeInterval: cfg.Federation.PeerProbeInterval, items: art.API().FederatedItems, feed: st, identityFeed: st,
+		futureEventAllowance: cfg.Federation.FutureEventAllowance, streamClock: opts.FederationStreamClock,
 		distribution: mods.releases.API().Distribution, distributionSink: distributionSink(opts, mods),
 	}); err != nil {
 		stop()
@@ -445,7 +468,14 @@ func openRuntime(
 		Admission: st.StorageQuota(), Tx: st, Guard: st.Projects().Guard, Log: logs.Logger("artifactweave.configuration"),
 	}
 	rt.loops.Go(func() { monitor.Run(lctx, quotaCheckEvery) })
+	rt.startUsageSampler(lctx)
 	return rt, nil
+}
+
+func (rt *Runtime) startUsageSampler(ctx context.Context) {
+	if rt.usageSampler != nil {
+		rt.loops.Go(func() { rt.usageSampler.Run(ctx, rt.Telemetry.CollectInterval()) })
+	}
 }
 
 // handleStorageWarnings registers the delivery of both storage quotas

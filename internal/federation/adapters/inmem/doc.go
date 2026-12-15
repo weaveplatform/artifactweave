@@ -62,12 +62,16 @@
 //
 // # Status
 //
+// The shared memtx transaction serialises delivery and retirement of
+// Distribution streams (QUA-15, #2476).
+//
 // Implemented P2: the replication, peer, federation and platform federation
 // stores, as the metadata store's (pull request 3). Moved here in P9d, which
 // added Store and New. The services that call them arrive with P11
 // (replication), P13 (peer trust and federated repositories) and P14
 // (platform federation and topology). P15 DIST-01 (#2084) adds
 // SetDistributionSite.
+// REC-04 looks up retained snapshots by receiver and stream.
 //
 // # Testing
 //

@@ -18,6 +18,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pkgindex"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/search"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	nimmodelhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nimmodel/http"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	"github.com/weaveplatform/artifactweave/internal/federation"
@@ -149,6 +150,8 @@ type moduleDeps struct {
 	stuckAfter time.Duration
 	// scheduleClock is RuntimeOptions.ScheduleClock, nil in production.
 	scheduleClock func() time.Time
+
+	usageSampler *usage.Sampler
 }
 
 // buildModules builds the access, federation, artifacts, configuration,
@@ -190,6 +193,7 @@ func buildModules(cfg config.Config, d moduleDeps) (modules, error) {
 		Store:      d.store, Blobs: d.blobs, ColdBlobs: d.coldBlobs, Keys: d.keys, Access: accessAPI,
 		RepositoryLifecycle: repositoryLifecycles{fed.RepositoryLifecycle(), configuration.RepositoryLifecycle(d.store)},
 		Work:                d.work, GC: d.gc, Settings: cfg.Artifacts(), Log: d.logging.Logger("artifactweave.artifacts"),
+		UsageSampler: d.usageSampler, DataDir: cfg.DataDir,
 		// The artifacts module root may not import an ecosystem's http
 		// package, where NIM's upload preparation lives; app may.
 		PrepareNIMModelUpload: nimmodelhttp.PrepareUpload,

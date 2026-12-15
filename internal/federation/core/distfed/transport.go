@@ -103,7 +103,7 @@ func (t Transport) Wake(ctx context.Context, stream string) error {
 func (t Transport) Cancel(ctx context.Context, stream string) error {
 	s := t.Stream
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
-		j, ok, err := s.job(ctx, stream)
+		j, ok, err := s.lockJob(ctx, stream)
 		switch {
 		case err != nil:
 			return err

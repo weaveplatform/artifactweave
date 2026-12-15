@@ -73,6 +73,20 @@ func (n snapshotStore) Snapshot(ctx context.Context, id int64) (model.StreamSnap
 	return out, err
 }
 
+func (n snapshotStore) SnapshotFor(ctx context.Context, receiver, stream string) (model.StreamSnapshot, error) {
+	var out model.StreamSnapshot
+	err := n.s.Do(ctx, func() error {
+		for _, sn := range n.snapshots().Rows {
+			if sn.Receiver == receiver && sn.Stream == stream {
+				out = sn
+				return nil
+			}
+		}
+		return memtx.NotFound("snapshot for receiver", receiver)
+	})
+	return out, err
+}
+
 func (n snapshotStore) AddSnapshotEntries(ctx context.Context, id int64, entries []model.SnapshotEntry) error {
 	return n.s.Do(ctx, func() error {
 		for _, e := range entries {
