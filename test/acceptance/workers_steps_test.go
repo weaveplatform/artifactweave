@@ -32,6 +32,8 @@ import (
 // that run while the scenario goes on, a kill of the server between two
 // steps, and a bound on how long an execution takes to fail.
 func (w *world) registerWorkers(sc *godog.ScenarioContext) {
+	sc.Step(`^I run jf "([^"]*)" for the blocked remote download$`, w.runBlockedRemoteDownload)
+	sc.Step(`^the blocked remote download command fails$`, w.blockedRemoteDownloadFails)
 	sc.Step(`^an empty directory "([^"]*)"$`, w.emptyDirectory)
 	sc.Step(`^the registry is running on "(sqlite|postgres)"$`, w.startOn)
 	sc.Step(`^the registry is running on "(sqlite|postgres)" with the workers history$`, w.startOnWithHistory)

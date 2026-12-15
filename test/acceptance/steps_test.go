@@ -123,7 +123,8 @@ type world struct {
 	outbound *outboundServer
 	// integrated is the integrated workers session's state
 	// (workers_integrated.feature), nil until one of its steps runs.
-	integrated *integrated
+	integrated            *integrated
+	blockedRemoteDownload workerRemoteDownloadProof
 	// closers release what steps started (containers, the edge), after
 	// the server has stopped.
 	closers []func()
@@ -182,6 +183,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	)
 	sc.Step(`^the captured NuGet symbol URLs no longer resolve$`, w.nugetSymbolsRemoved)
 	sc.After(func(ctx context.Context, s *godog.Scenario, err error) (context.Context, error) {
+		cleanupStarted := time.Now()
 		w.stop()
 		if w.issuer != nil {
 			w.issuer.Close()
@@ -190,6 +192,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 		for i := len(w.closers) - 1; i >= 0; i-- {
 			w.closers[i]()
 		}
+		w.reportBlockedRemoteDownload(err, time.Since(cleanupStarted))
 		w.closers, w.edge, w.env, w.smtp, w.outbound = nil, nil, nil, nil, nil
 		if aqlCapture != "" {
 			err = errors.Join(err, w.captureAQL(s.Name))

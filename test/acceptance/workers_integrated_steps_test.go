@@ -32,6 +32,7 @@ import (
 // sweep's schedule.
 func (w *world) registerIntegratedWorkers(sc *godog.ScenarioContext) {
 	sc.Step(`^a worker recorder is running$`, w.startRecorder)
+	sc.Step(`^I run jf "([^"]*)" for the integrated remote download refusal$`, w.runIntegratedRemoteDownload)
 	sc.Step(`^a recording worker is saved for each of these actions:$`, w.saveRecording)
 	sc.Step(`^a decoy worker bound to "([^"]*)" is saved for each of them that a repository selects$`, w.saveDecoys)
 	sc.Step(`^a stopping worker is saved for each of these actions:$`, w.saveStopping)
@@ -100,6 +101,12 @@ func (r *workerRecorder) of(key string) []map[string]any {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return slices.Clone(r.runs[key])
+}
+
+func (r *workerRecorder) count(key string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.runs[key])
 }
 
 // quiet waits until no worker has posted for a while, so a run the
