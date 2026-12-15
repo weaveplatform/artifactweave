@@ -1,4 +1,4 @@
-# Client pins: ansible-core 2.22.0 on Python 3.15.2.
+# Client pins: ansible-core 2.22.0 on Python 3.15.3.
 # Ansible 2.22 adds controller support for Python 3.15. ansible-core is pinned
 # in ansible.requirements.in; pip installs the hashed file pip-lock.sh writes
 # from it, from PyPI and then from TUNA's mirror of PyPI, so one PyPI fault
