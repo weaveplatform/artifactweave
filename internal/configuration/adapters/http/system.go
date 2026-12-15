@@ -269,6 +269,11 @@ const SinkBodyLimit = 1 << 20
 // drain the rest.
 func SinkHandler(w http.ResponseWriter, r *http.Request) {
 	_, err := io.Copy(io.Discard, r.Body)
+	var timeout *middleware.BodyTimeoutError
+	if errors.As(err, &timeout) {
+		httpkit.WriteErr(w, r, timeout)
+		return
+	}
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
 		apierror.Write(w, httpkit.ErrorProfile(r), middleware.BodyTooLarge(tooLarge.Limit))

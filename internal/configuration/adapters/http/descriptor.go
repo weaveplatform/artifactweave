@@ -10,6 +10,7 @@ import (
 	configapi "github.com/weaveplatform/artifactweave/internal/configuration/api"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // GetConfiguration exports one committed, protected view of the sections the
@@ -55,6 +56,11 @@ func (s SystemAPI) PatchConfiguration(w http.ResponseWriter, r *http.Request) {
 	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
+		var timeout *middleware.BodyTimeoutError
+		if errors.As(err, &timeout) {
+			fail(timeout)
+			return
+		}
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			fail(apierror.New(http.StatusRequestEntityTooLarge, "request body is too large"))

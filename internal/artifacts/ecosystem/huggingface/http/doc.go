@@ -131,6 +131,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) LFS objects and Xet xorbs bypass the bounded-body deadline.
+//
 // Implemented P9c, which delivered the plan's P32 group (issues #777 to
 // #780 and #789). Moved here in P9d. P10 put virtual reads and writes on
 // the shared engine (ADP-07, #1540).

@@ -15,6 +15,7 @@ import (
 	goformat "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/golang"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // publisher answers the deploys jf go-publish sends: one PUT per file of a
@@ -56,6 +57,7 @@ func (p publisher) publish(w http.ResponseWriter, r *http.Request) {
 		}
 		it, err = p.storeInfo(r, f, path.Props, declared)
 	} else {
+		middleware.ContentBody(r)
 		it, err = k.StoreOnce(r, f.Path(), r.Body, path.Props, declared,
 			func(model.Item) error { return goformat.Republished(f) })
 	}

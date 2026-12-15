@@ -226,7 +226,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		},
 		Server: Server{
 			ReadHeaderTimeout: 25 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ManagementBodyLimit: 8 << 20,
-			DrainTimeout: 35 * time.Second, ShutdownDelay: 15 * time.Second,
+			DrainTimeout: 35 * time.Second, ShutdownDelay: 15 * time.Second, BodyTimeout: 2 * time.Minute,
 		},
 	}
 	if diff := cmp.Diff(want, cfg); diff != "" {
@@ -264,7 +264,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 			env[envName(k)] = "false"
 		case strings.HasPrefix(k, "workers."):
 			env[envName(k)] = workerEnv[k]
-		case k == "server.read_header_timeout", k == "server.idle_timeout", k == "server.drain_timeout", k == "server.shutdown_delay":
+		case k == "server.read_header_timeout", k == "server.idle_timeout", k == "server.drain_timeout", k == "server.shutdown_delay", k == "server.body_timeout":
 			env[envName(k)] = "45s"
 		case k == "server.management_body_limit":
 			env[envName(k)] = "4MiB"

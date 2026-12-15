@@ -10,7 +10,7 @@ import (
 func TestUnitServerConfig(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
 		cfg, err := Load(LoadOptions{})
-		want := Server{ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: 1 << 20, ManagementBodyLimit: 64 << 20, DrainTimeout: 10 * time.Second}
+		want := Server{ReadHeaderTimeout: 10 * time.Second, MaxHeaderBytes: 1 << 20, ManagementBodyLimit: 64 << 20, DrainTimeout: 10 * time.Second, BodyTimeout: 5 * time.Minute}
 		if err != nil || cfg.Server != want {
 			t.Fatalf("defaults: %+v, want %+v (load error: %v)", cfg.Server, want, err)
 		}
@@ -26,7 +26,14 @@ func TestUnitServerConfig(t *testing.T) {
 				t.Fatalf("%s: %+v, want %+v (load error: %v)", layer, cfg.Server, want, err)
 			}
 		}
-		want := Server{ReadHeaderTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10, ManagementBodyLimit: 64 << 20, DrainTimeout: 10 * time.Second}
+		want := Server{
+			ReadHeaderTimeout:   20 * time.Second,
+			IdleTimeout:         30 * time.Second,
+			MaxHeaderBytes:      16 << 10,
+			ManagementBodyLimit: 64 << 20,
+			DrainTimeout:        10 * time.Second,
+			BodyTimeout:         5 * time.Minute,
+		}
 		check("file", want)
 
 		opts.Env = envOf(map[string]string{
@@ -95,6 +102,31 @@ func TestUnitServerConfig(t *testing.T) {
 		cfg, err := Load(LoadOptions{Flags: map[string]string{"server.idle_timeout": "0s"}})
 		if err != nil || cfg.Server.IdleTimeout != 0 {
 			t.Fatalf("idle timeout 0s: %+v %v", cfg.Server, err)
+		}
+	})
+
+	t.Run("body_timeout", func(t *testing.T) {
+		const key = "server.body_timeout"
+		var opts LoadOptions
+		check := func(layer string, want time.Duration) {
+			t.Helper()
+			cfg, err := Load(opts)
+			if err != nil || cfg.Server.BodyTimeout != want {
+				t.Fatalf("%s: body timeout %v, want %v (load error %v)", layer, cfg.Server.BodyTimeout, want, err)
+			}
+		}
+		check("default", 5*time.Minute)
+		opts.File = writeFile(t, "server:\n  body_timeout: 1s\n")
+		check("file", time.Second)
+		opts.Env = envOf(map[string]string{"ARTIFACTWEAVE_SERVER_BODY_TIMEOUT": "1h"})
+		check("env", time.Hour)
+		opts.Flags = map[string]string{key: "0s"}
+		check("off", 0)
+		for _, value := range []string{"-1s", "500ms", "2h"} {
+			opts.Flags[key] = value
+			if _, err := Load(opts); !errors.Is(err, ErrInvalidValue) || !strings.Contains(err.Error(), key) {
+				t.Errorf("%s: want ErrInvalidValue for %s, got %v", value, key, err)
+			}
 		}
 	})
 

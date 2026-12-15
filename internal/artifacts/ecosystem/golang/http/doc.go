@@ -78,6 +78,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Go module archives and module files bypass the bounded-body deadline.
+//
 // Implemented P7, with remote retrieval in P9. Moved here in P9d.
 //
 // P10 delivers virtual version-list merge and member-bound module reads,

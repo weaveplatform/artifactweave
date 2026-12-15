@@ -250,3 +250,4 @@ server:
     management_body_limit: 64MiB
     drain_timeout: 10s
     shutdown_delay: 0s
+    body_timeout: 5m0s

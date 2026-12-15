@@ -169,6 +169,12 @@ for each exception. An `own` entry names the handler's limit and its test.
 A `none` entry names a test that exercises the route with a body that fails
 on the first read. A `streaming` entry explains which artifact content is
 stored and records any protocol-specific size bound.
+The first read starts a single `server.body_timeout` budget for receiving a
+bounded body (five minutes by default, `0s` to disable). A stalled management
+JSON request receives 408 and the server closes the connection. Finishing
+the read clears the deadline so the handler can continue working. Artifact
+content can take longer to transfer on slow links. Its readers opt out
+through `middleware.ContentBody` and keep their protocol size limits.
 
 **Telemetry sinks.** `POST /artifactory/api/system/usage` and
 `POST /jfconnect/api/v1/backoffice/metrics/log` receive the usage reports and metrics that

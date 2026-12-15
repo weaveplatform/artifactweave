@@ -211,6 +211,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Docker blob uploads bypass the bounded-body deadline.
+//
 // Implemented P6, with remote retrieval in P9. Moved here in P9d, which also
 // moved the server root's Docker REST operations here (WEB-17).
 //

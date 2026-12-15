@@ -72,6 +72,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) server.body_timeout defaults to five minutes. Zero disables it.
+//
 // RUN-02 (#2363) adds the management body limit to the server section.
 // P18 SEC-07 validates federation.future_event_allowance from YAML,
 // the environment and dotted overrides. The default is five minutes.

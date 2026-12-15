@@ -22,6 +22,7 @@ import (
 	skillsfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/skills"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const maxPayloadBytes = 64 << 10
@@ -118,6 +119,7 @@ func readPublish(w http.ResponseWriter, r *http.Request) (payload, []file, error
 			"multipart/form-data required",
 		)
 	}
+	middleware.ContentBody(r)
 	r.Body = http.MaxBytesReader(w, r.Body, skillsfmt.MaxArchiveBytes+maxPayloadBytes+(1<<20))
 	mr := multipart.NewReader(r.Body, params["boundary"])
 	var p payload

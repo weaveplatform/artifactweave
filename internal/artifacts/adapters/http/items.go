@@ -24,6 +24,7 @@ import (
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // RegisterItemRoutes serves the item paths (decision 0002) and the AQL
@@ -227,6 +228,7 @@ func (ArtifactoryAPI) deployRequest(
 	req itemkit.ItemRequest,
 	p kernel.Principal,
 ) item.Deploy {
+	middleware.ContentBody(r)
 	return item.Deploy{
 		Target:     t,
 		Body:       r.Body,

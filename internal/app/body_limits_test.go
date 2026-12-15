@@ -3,11 +3,13 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +21,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -85,6 +88,7 @@ func checkDeclaredManagementLimit(t *testing.T, h http.Handler, method, path str
 
 type bodyRouteEvidence struct {
 	class, bound, reason  string
+	reader                string
 	testPackage, testName string
 }
 
@@ -111,8 +115,8 @@ var (
 	}
 )
 
-func storedBody(bound, reason string) bodyRoute {
-	return bodyRoute{bodyRouteEvidence: bodyRouteEvidence{class: "streaming", bound: bound, reason: reason}}
+func storedBody(reader, bound, reason string) bodyRoute {
+	return bodyRoute{bodyRouteEvidence: bodyRouteEvidence{class: "streaming", reader: reader, bound: bound, reason: reason}}
 }
 
 func boundedBody(bound, pkg, test string) bodyRoute {
@@ -124,10 +128,18 @@ func unreadRoute(pkg, test string) bodyRoute {
 }
 
 var (
-	nixUpload   = storedBody("nixfmt.MaxArchiveBytes or nixfmt.MaxMetadataBytes", "The Nix cache stores the uploaded archive or cache metadata under its repository path.")
-	swiftUpload = storedBody("swiftfmt.MaxArchiveBytes+maxPublishMetadata+(1<<20)", "Swift stores the release archive from the multipart request.")
-	nugetUpload = storedBody("pkgroute.maxFormFields (non-file fields)", "NuGet stores the package file from the multipart request.")
-	pypiUpload  = storedBody("pkgroute.maxFormFields (non-file fields)", "PyPI stores the distribution file from the multipart request.")
+	nixUpload = storedBody(
+		"ecosystem/nix/http/nix.go:put",
+		"nixfmt.MaxArchiveBytes or nixfmt.MaxMetadataBytes",
+		"The Nix cache stores the uploaded archive or cache metadata under its repository path.",
+	)
+	swiftUpload = storedBody(
+		"ecosystem/swift/http/publish.go:uploadRelease",
+		"swiftfmt.MaxArchiveBytes+maxPublishMetadata+(1<<20)",
+		"Swift stores the release archive from the multipart request.",
+	)
+	nugetUpload = storedBody("adapters/http/pkgroute/form.go:readForm", "pkgroute.maxFormFields (non-file fields)", "NuGet stores the package file from the multipart request.")
+	pypiUpload  = storedBody("adapters/http/pkgroute/form.go:readForm", "pkgroute.maxFormFields (non-file fields)", "PyPI stores the distribution file from the multipart request.")
 )
 
 func packageWildcard(row bodyRoute, pkg string, readers map[string]bodyRouteEvidence) bodyRoute {
@@ -139,15 +151,19 @@ func packageWildcard(row bodyRoute, pkg string, readers map[string]bodyRouteEvid
 var (
 	unsupportedMethod = unreadRoute("test/server/artifacts", "TestAccRefusedMutationsIgnoreRequestBody")
 	itemMutation      = unreadRoute("test/server/artifacts", "TestAccItemMutationsIgnoreRequestBody")
-	artifactDeploy    = storedBody("", "The item service stores the submitted file or expands its archive into repository items.")
-	goUpload          = storedBody("", "Go stores immutable module zip and mod files.")
-	dockerBlob        = storedBody("", "The Docker registry stores a complete blob in one request.")
-	dockerChunk       = storedBody("chunk Content-Range length when supplied", "The Docker registry appends the upload chunk to a blob.")
-	dockerManifest    = storedBody("layout.MaxManifestSize", "The Docker registry stores the original bytes of a verified manifest.")
-	conanUpload       = storedBody("maxUpload", "Conan stores a recipe or package file.")
-	npmPublish        = storedBody("h.maxPublish", "npm stores the package tarball from the publish document.")
-	npmTag            = boundedBody("maxTagBody", "internal/artifacts/ecosystem/npm/http", "TestAccDistTagReadBound")
-	npmDelete         = unreadRoute("test/server/artifacts/npm", "TestAccNPMRemovalsIgnoreRequestBody")
+	artifactDeploy    = storedBody("adapters/http/items.go:deployRequest", "", "The item service stores the submitted file or expands its archive into repository items.")
+	goUpload          = storedBody("ecosystem/golang/http/publish.go:publish", "", "Go stores immutable module zip and mod files.")
+	dockerBlob        = storedBody("ecosystem/docker/http/blobs.go:startUpload", "", "The Docker registry stores a complete blob in one request.")
+	dockerChunk       = storedBody("ecosystem/docker/http/blobs.go:chunk", "chunk Content-Range length when supplied", "The Docker registry appends the upload chunk to a blob.")
+	dockerManifest    = storedBody(
+		"ecosystem/docker/http/manifests.go:readManifest",
+		"layout.MaxManifestSize",
+		"The Docker registry stores the original bytes of a verified manifest.",
+	)
+	conanUpload = storedBody("ecosystem/conan/http/local.go:upload", "maxUpload", "Conan stores a recipe or package file.")
+	npmPublish  = storedBody("ecosystem/npm/http/publish.go:publish", "h.maxPublish", "npm stores the package tarball from the publish document.")
+	npmTag      = boundedBody("maxTagBody", "internal/artifacts/ecosystem/npm/http", "TestAccDistTagReadBound")
+	npmDelete   = unreadRoute("test/server/artifacts/npm", "TestAccNPMRemovalsIgnoreRequestBody")
 )
 
 func deployBody() bodyRoute {
@@ -190,6 +206,7 @@ func npmBody(row bodyRoute) bodyRoute {
 
 // Keep this list independent of the route walk. A newly mounted method
 // needs its own evidence even when the other methods share one dispatcher.
+// Each new streaming reader must call middleware.ContentBody before its first read.
 var bodyRoutes = allBodyRoutes()
 
 func allBodyRoutes() map[string]bodyRoute {
@@ -230,11 +247,19 @@ func operationBodyRoutes() map[string]bodyRoute {
 	cargoYank := unreadRoute("test/server/artifacts", "TestAccCargoYankIgnoresRequestBody")
 	aqlQuery := boundedBody("aqlBodyLimit", "test/server/artifacts", "TestAccAQLRequestReadBound")
 	lfsLock := boundedBody("maxLockRequest", "internal/artifacts/ecosystem/gitlfs/http", "TestAccLFSLockRequestBound")
-	ansibleUpload := storedBody("2*ansiblefmt.MaxArchiveBytes+maxPageBytes", "The multipart file contains the collection archive to publish.")
-	cookbookUpload := storedBody("2*cheffmt.MaxArchiveBytes", "The uploaded cookbook is stored as an artifact.")
-	gemUpload := storedBody("gemfmt.MaxGemBytes", "The request contains the gem to publish.")
-	cranUpload := storedBody("cranUploadLimit", "CRAN spools the uploaded package archive before publishing it.")
-	luaUpload := storedBody("pkgroute.maxFormFields (non-file fields)", "LuaRocks stores the multipart file and optional signature in blob storage.")
+	ansibleUpload := storedBody(
+		"ecosystem/ansible/http/ansible.go:publish",
+		"2*ansiblefmt.MaxArchiveBytes+maxPageBytes",
+		"The multipart file contains the collection archive to publish.",
+	)
+	cookbookUpload := storedBody("ecosystem/chef/http/chef.go:publish", "2*cheffmt.MaxArchiveBytes", "The uploaded cookbook is stored as an artifact.")
+	gemUpload := storedBody("ecosystem/gems/http/gems.go:push", "gemfmt.MaxGemBytes", "The request contains the gem to publish.")
+	cranUpload := storedBody("ecosystem/cran/http/cran_upload.go:uploadCran", "cranUploadLimit", "CRAN spools the uploaded package archive before publishing it.")
+	luaUpload := storedBody(
+		"adapters/http/pkgroute/form.go:readForm",
+		"pkgroute.maxFormFields (non-file fields)",
+		"LuaRocks stores the multipart file and optional signature in blob storage.",
+	)
 	return map[string]bodyRoute{
 		"POST /artifactory/api/system/configuration":        unsupportedMethod,
 		"DELETE /artifactory/api/composer/*":                packageWildcard(unsupportedMethod, "composer", nil),
@@ -312,6 +337,7 @@ func operationBodyRoutes() map[string]bodyRoute {
 		"POST /artifactory/api/huggingfaceml/{repoKey}/{owner}/{name}.git/info/lfs/objects/batch":          hubMetadata,
 		"POST /artifactory/api/huggingfaceml/{repoKey}/datasets/{owner}/{name}.git/info/lfs/objects/batch": hubMetadata,
 		"POST /artifactory/api/huggingfaceml/{repoKey}/xet/{kind}/{owner}/{name}/{revision}/v1/xorbs/default/{hash}": storedBody(
+			"ecosystem/huggingface/http/xet_upload.go:xetUploadXorb",
 			"xet.MaxEncodedXorb",
 			"The Xet upload stores the verified encoded Xorb as a blob.",
 		),
@@ -397,27 +423,27 @@ func operationBodyRoutes() map[string]bodyRoute {
 		"POST /artifactory/api/gems/{repoKey}/api/v1/gems/":                     gemUpload,
 		"POST /artifactory/api/cran/{repoKey}/binaries":                         cranUpload,
 		"POST /artifactory/api/cran/{repoKey}/sources":                          cranUpload,
-		"POST /artifactory/api/pub/{repoKey}/api/packages/versions/new": storedBody(
+		"POST /artifactory/api/pub/{repoKey}/api/packages/versions/new": storedBody("ecosystem/pub/http/publish.go:publishUpload",
 			"maxMultipartBytes",
 			"The multipart file contains the Dart package archive.",
 		),
-		"POST /artifactory/api/skills/{repoKey}/api/v1/skills": storedBody(
+		"POST /artifactory/api/skills/{repoKey}/api/v1/skills": storedBody("ecosystem/skills/http/skills.go:readPublish",
 			"skillsfmt.MaxArchiveBytes+maxPayloadBytes+(1<<20)",
 			"The multipart upload contains a skill archive.",
 		),
-		"PUT /artifactory/api/agentpackages/{repoKey}/v1/packages/{owner}/{name}/versions/{version}": storedBody(
+		"PUT /artifactory/api/agentpackages/{repoKey}/v1/packages/{owner}/{name}/versions/{version}": storedBody("ecosystem/agentpackages/http/agentpackages.go:publish",
 			"apmfmt.MaxArchiveBytes",
 			"This request publishes the agent package archive.",
 		),
-		"PUT /artifactory/api/lfs/{repoKey}/objects/{oid}": storedBody(
+		"PUT /artifactory/api/lfs/{repoKey}/objects/{oid}": storedBody("ecosystem/gitlfs/http/protocol.go:upload",
 			"maxObjectBytes and the declared object size",
 			"The body supplies the Git LFS object content.",
 		),
-		"PUT /artifactory/api/huggingfaceml/{repoKey}/lfs/upload/{oid}": storedBody(
+		"PUT /artifactory/api/huggingfaceml/{repoKey}/lfs/upload/{oid}": storedBody("ecosystem/huggingface/http/upload.go:lfsUpload",
 			"size from the signed upload request",
 			"The body supplies the Git LFS object content.",
 		),
-		"PUT /artifactory/api/cargo/{repoKey}/api/v1/crates/new": storedBody(
+		"PUT /artifactory/api/cargo/{repoKey}/api/v1/crates/new": storedBody("ecosystem/cargo/http/cargo.go:publish",
 			"cargo.MaxCrate+maxPublishMetadata+16",
 			"The publish request contains the crate archive and its metadata.",
 		),
@@ -455,7 +481,12 @@ func operationBodyRoutes() map[string]bodyRoute {
 			bodyRouteEvidence: bodyRouteEvidence{class: "own", bound: "configurationhttp.SinkBodyLimit", testPackage: "internal/app", testName: "TestAccTelemetrySinkBodyLimit"},
 		},
 		"PUT /artifactory/api/v1/uploads/part": {
-			bodyRouteEvidence: bodyRouteEvidence{class: "streaming", bound: "multipart.MaxPartSize", reason: "The handler streams an artifact part into the multipart upload."},
+			bodyRouteEvidence: bodyRouteEvidence{
+				class:  "streaming",
+				reader: "adapters/http/multipart.go:putMultipartPart",
+				bound:  "multipart.MaxPartSize",
+				reason: "The handler streams an artifact part into the multipart upload.",
+			},
 		},
 	}
 }
@@ -479,10 +510,99 @@ func TestAccEveryBodyRouteIsBounded(t *testing.T) {
 		routers = append(routers, bodyGuardRouter{NewRouter(cfg).(chi.Router), log})
 	}
 	problems, counts := checkBodyRoutes(t, routers, bodyRoutes)
+	checkContentReaderOptOuts(t, bodyRoutes)
 	for _, problem := range problems {
 		t.Error(problem)
 	}
 	t.Logf("management=%d own=%d none=%d streaming=%d", counts["management"], counts["own"], counts["none"], counts["streaming"])
+}
+
+// Check explicit content readers against actual calls, including ordinary
+// (non-wildcard) routes and management handlers with no table row.
+func checkContentReaderOptOuts(t *testing.T, routes map[string]bodyRoute) {
+	t.Helper()
+	// The exported package deploy helper has no production caller today.
+	// TestAccDeployExemptsStoredContent checks the Kit fixture's mounted PUT.
+	want := map[string]bool{"adapters/http/pkgroute/pkgroute.go:Deploy": true}
+	record := func(e bodyRouteEvidence) {
+		if e.class == "streaming" {
+			want[e.reader] = true
+		}
+	}
+	for _, row := range routes {
+		record(row.bodyRouteEvidence)
+		for _, reader := range row.readers {
+			record(reader)
+		}
+	}
+	files := map[string]bool{}
+	for reader := range want {
+		path, _, _ := strings.Cut(reader, ":")
+		files["artifacts/"+path] = true
+	}
+	root := filepath.Join(repopath.Root(t), "internal")
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".gen.go") {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		// Parse all listed files even if someone removed their last opt-out.
+		if !files[rel] && !bytes.Contains(data, []byte("ContentBody")) {
+			return nil
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, data, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			key := strings.TrimPrefix(rel, "artifacts/") + ":" + fn.Name.Name
+			if problem := contentReaderProblem(fn, want[key]); problem != "" {
+				t.Errorf("%s: %s", key, problem)
+			}
+			delete(want, key)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key := range want {
+		t.Errorf("missing content reader %q", key)
+	}
+}
+
+func contentReaderProblem(fn *ast.FuncDecl, streaming bool) string {
+	calls := 0
+	ast.Inspect(fn.Body, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "ContentBody" {
+				calls++
+			}
+		}
+		return true
+	})
+	if streaming && (calls != 1 || !readsRequestBody(fn)) {
+		return "streaming reader requires one ContentBody call"
+	}
+	if !streaming && calls != 0 {
+		return "unexpected ContentBody call on a bounded reader"
+	}
+	return ""
 }
 
 func checkBodyRoutes(t *testing.T, routers []bodyGuardRouter, table map[string]bodyRoute) ([]string, map[string]int) {
@@ -679,6 +799,9 @@ func validateBodyRoute(t *testing.T, packages bodyPackageCache, row bodyRoute) [
 				problems = append(problems, label+e.class+" missing test "+e.testPackage+" "+e.testName)
 			}
 		case "streaming":
+			if e.reader == "" {
+				problems = append(problems, label+"missing content reader")
+			}
 			if strings.TrimSpace(e.reason) == "" {
 				problems = append(problems, label+"missing streaming reason")
 			}
@@ -714,7 +837,51 @@ func validateBodyRoute(t *testing.T, packages bodyPackageCache, row bodyRoute) [
 	return problems
 }
 
+type recordingDeadlineWriter struct {
+	*httptest.ResponseRecorder
+	calls []time.Time
+}
+
+func (w *recordingDeadlineWriter) SetReadDeadline(d time.Time) error {
+	w.calls = append(w.calls, d)
+	return nil
+}
+
 func TestUnitBodyRouteGuardFixtures(t *testing.T) {
+	for _, tc := range []struct {
+		name, call, want string
+		streaming        bool
+	}{
+		{"streaming_without_optout", "", "requires one ContentBody call", true},
+		{"own_with_optout", "middleware.ContentBody(r);", "unexpected ContentBody", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package fixture\nfunc read(r *http.Request){" + tc.call + "_ = r.Body}"
+			f, err := parser.ParseFile(token.NewFileSet(), "fixture.go", src, parser.SkipObjectResolution)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := contentReaderProblem(f.Decls[0].(*ast.FuncDecl), tc.streaming); !strings.Contains(got, tc.want) {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+	t.Run("optout_after_wrap", func(t *testing.T) {
+		w := &recordingDeadlineWriter{ResponseRecorder: httptest.NewRecorder()}
+		h := middleware.BodyDeadline(shortBodyTimeout)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, 8)
+			middleware.ContentBody(r)
+			data, err := io.ReadAll(r.Body)
+			var tooLarge *http.MaxBytesError
+			if string(data) != "12345678" || !errors.As(err, &tooLarge) {
+				t.Fatalf("size limit: %q, %v", data, err)
+			}
+		}))
+		h.ServeHTTP(w, httptest.NewRequest("PUT", "/", strings.NewReader("123456789")))
+		if len(w.calls) != 0 {
+			t.Fatalf("unexpected read deadlines: %v", w.calls)
+		}
+	})
 	const key = "POST /example"
 	own := bodyRouteEvidence{class: "own", bound: "configurationhttp.SinkBodyLimit", testPackage: "internal/app", testName: "TestAccTelemetrySinkBodyLimit"}
 	for _, tc := range []struct {

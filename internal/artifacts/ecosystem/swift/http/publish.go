@@ -16,6 +16,7 @@ import (
 	swiftfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/swift"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const maxPublishMetadata = 64 << 10
@@ -93,6 +94,7 @@ func (h handler) uploadRelease(w http.ResponseWriter, r *http.Request) (blob.Inf
 		return blob.Info{}, nil, bad(http.StatusUnsupportedMediaType,
 			"Swift publishing requires multipart/form-data")
 	}
+	middleware.ContentBody(r)
 	r.Body = http.MaxBytesReader(w, r.Body, swiftfmt.MaxArchiveBytes+maxPublishMetadata+(1<<20))
 	mr := multipart.NewReader(r.Body, params["boundary"])
 	var info blob.Info

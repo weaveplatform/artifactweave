@@ -26,6 +26,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const (
@@ -457,6 +458,7 @@ func (h handler) publish(w http.ResponseWriter, r *http.Request) {
 	if !h.k.RequireFolder(w, target, name, api.ActionWrite) {
 		return
 	}
+	middleware.ContentBody(r)
 	target.Body = http.MaxBytesReader(w, r.Body, 2*cheffmt.MaxArchiveBytes)
 	var upload pkgroute.Form
 	if name == "" {

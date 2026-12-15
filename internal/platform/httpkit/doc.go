@@ -111,6 +111,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) The shared error writer returns 408 for a body timeout.
+//
 // Implemented P0 to P9c, as the server root's helpers: the context values
 // and JSON and error writing from the baseline, the access log's cause and
 // user slots and the property search's raw query in later phases. P9d

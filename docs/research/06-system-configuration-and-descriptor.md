@@ -1028,6 +1028,20 @@ as 11.0.25 **[S]**.
 | Idle keep-alive timeout | The 7.161.26 service connector appears to inherit the 60 s `connectionTimeout` for `keepAliveTimeout` and Tomcat's 100 requests per keep-alive connection without overrides. The JFrog Router's effective client-facing idle deadline is unverified. | [7.161.26 connector templates][server-dist], Tomcat 11.0.25's [keep-alive timeout fallback][server-tomcat-keep-alive] and [request cap][server-tomcat-request-cap], and [JFrog system.yaml reference][server-jfrog-yaml]. | **[I]** |
 | Request-header size | JFrog documents 8 KB for the service, 16 KB for the UI, 64 KB for the Router, and 8 KB for Nginx. Oversized requests can receive 400 or 431. The KB shows how to set `maxHttpHeaderSize` through `extraConfig` on the Artifactory and Access connectors. | [JFrog KB on large request headers][server-jfrog-size]; [Tomcat 11.0.25 connector reference][server-tomcat] gives the service default as 8,192 bytes. | **[D]** |
 
+Neither [7.161.26 connector template][server-dist] sets `disableUploadTimeout`
+or `connectionUploadTimeout` **[S]**. [Tomcat's defaults][server-body-tomcat]
+apply `connectionTimeout` to body reads **[D]**. The service therefore appears
+to allow 60 seconds between reads **[I]**. Its [socket implementation][server-body-read]
+raises `SocketTimeoutException` on expiry **[S]**. The public 7.x Router's
+effective timeout, response status, text and connection handling remain
+unverified **[I]**.
+
+Artifactweave's `server.body_timeout` gives the whole bounded request body
+five minutes from its first read. A stalled management JSON request receives
+408 and the connection closes. Both the whole-body budget and this response
+are local choices pending [live comparison](https://github.com/weaveplatform/artifactweave/issues/216)
+**[I]**.
+
 The 7.161.26 distribution's two service connector templates leave `maxPostSize`
 and `maxSwallowSize` unset **[S]**. Tomcat uses the first for converting form
 data to request parameters and the second for discarding an aborted upload.
@@ -1102,6 +1116,7 @@ the local 10 s drain and records the difference as
 [stop-pod]: https://github.com/jfrog/charts/blob/f7bcaa191749b8986c252910681ff2f2161e0f94/stable/artifactory/templates/artifactory-statefulset.yaml#L126
 
 [server-body-tomcat]: https://github.com/apache/tomcat/blob/11.0.25/webapps/docs/config/http.xml
+[server-body-read]: https://github.com/apache/tomcat/blob/11.0.25/java/org/apache/tomcat/util/net/NioEndpoint.java#L1691-L1701
 [server-body-source]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-sources.tar.gz
 [server-body-helm]: https://github.com/jfrog/charts/blob/master/stable/artifactory/values.yaml
 [server-body-proxy]: https://jfrog.com/help/r/how-do-i-solve-request-entity-too-large-response

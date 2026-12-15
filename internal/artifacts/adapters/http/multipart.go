@@ -233,6 +233,7 @@ func (s ArtifactoryAPI) multipartPartURL(w http.ResponseWriter, r *http.Request)
 }
 
 func (s ArtifactoryAPI) putMultipartPart(w http.ResponseWriter, r *http.Request) {
+	middleware.ContentBody(r)
 	mp, err := s.multipartService()
 	if err != nil {
 		httpkit.WriteErr(w, r, err)

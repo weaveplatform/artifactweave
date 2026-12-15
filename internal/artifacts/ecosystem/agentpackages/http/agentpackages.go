@@ -19,6 +19,7 @@ import (
 	apmfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/agentpackages"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // Protocol returns the APM v1 registry protocol for the router kit, under
@@ -195,6 +196,7 @@ func (h handler) publish(w http.ResponseWriter, r *http.Request) {
 	if !h.k.Require(w, r, path, api.ActionWrite) {
 		return
 	}
+	middleware.ContentBody(r)
 	info, err := h.k.Upload(r, http.MaxBytesReader(w, r.Body, apmfmt.MaxArchiveBytes))
 	if err != nil {
 		h.k.Error(w, r, err)

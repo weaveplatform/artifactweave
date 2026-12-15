@@ -5,17 +5,85 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
+
+type deadlineWriter struct {
+	*httptest.ResponseRecorder
+	deadlines []time.Time
+}
+
+func (w *deadlineWriter) SetReadDeadline(at time.Time) error {
+	w.deadlines = append(w.deadlines, at)
+	return nil
+}
+
+func TestUnitBodyDeadlineLifecycle(t *testing.T) {
+	for _, end := range []string{"eof", "close", "return", "switch_to_content"} {
+		t.Run(end, func(t *testing.T) {
+			w := &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
+			r := httptest.NewRequest("POST", "/", strings.NewReader("four"))
+			r.ContentLength = -1
+			checkCleared := func() {
+				t.Helper()
+				if len(w.deadlines) != 2 || !w.deadlines[1].IsZero() {
+					t.Fatalf("want a single clear after arming, got %v", w.deadlines)
+				}
+			}
+			BodyDeadline(time.Minute)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				if len(w.deadlines) != 0 {
+					t.Fatal("armed before the first read")
+				}
+				for range 2 {
+					if _, err := io.ReadFull(r.Body, make([]byte, 1)); err != nil {
+						t.Fatal(err)
+					}
+					if len(w.deadlines) != 1 || w.deadlines[0].IsZero() {
+						t.Fatalf("want one deadline for all reads, got %v", w.deadlines)
+					}
+				}
+				switch end {
+				case "return":
+					return
+				case "close":
+					if err := r.Body.Close(); err != nil {
+						t.Fatal(err)
+					}
+				default:
+					if end == "switch_to_content" {
+						ContentBody(r)
+						checkCleared()
+					}
+					if got, err := io.ReadAll(r.Body); err != nil || string(got) != "ur" {
+						t.Fatalf("remaining bytes %q, error %v", got, err)
+					}
+				}
+				checkCleared()
+			})).ServeHTTP(w, r)
+			checkCleared()
+		})
+	}
+	t.Run("unsupported_writer", func(t *testing.T) {
+		r := httptest.NewRequest("POST", "/", strings.NewReader("ok"))
+		BodyDeadline(time.Minute)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			if got, err := io.ReadAll(r.Body); err != nil || string(got) != "ok" {
+				t.Fatalf("read %q, error %v", got, err)
+			}
+		})).ServeHTTP(httptest.NewRecorder(), r)
+	})
+}
 
 func TestAccRequestIDReusedOrMinted(t *testing.T) {
 	var seen string
@@ -253,6 +321,23 @@ func TestAccNormalizeContentType(t *testing.T) {
 		if gotHeader != tc.header || gotOriginal != tc.original {
 			t.Fatalf("%q: header %q original %q", tc.in, gotHeader, gotOriginal)
 		}
+	}
+}
+
+func TestUnitBodyTimeoutWriters(t *testing.T) {
+	for name, write := range map[string]func(http.ResponseWriter, *http.Request, error){
+		"binding":  BindingError(http.StatusBadRequest),
+		"response": httpkit.WriteErr,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			r := httptest.NewRequest(http.MethodPost, "/artifactory/api/x", nil)
+			write(w, r, fmt.Errorf("reading form: %w", &BodyTimeoutError{After: time.Minute}))
+			if w.Code != http.StatusRequestTimeout || w.Header().Get("Connection") != "close" ||
+				!strings.Contains(w.Body.String(), "request body was not received within 1m0s") {
+				t.Fatalf("status %d, connection %q, body %s", w.Code, w.Header().Get("Connection"), w.Body)
+			}
+		})
 	}
 }
 

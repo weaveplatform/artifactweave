@@ -444,6 +444,7 @@ func Default() Config {
 			MaxHeaderBytes:      DefaultServerMaxHeaderBytes,
 			ManagementBodyLimit: DefaultServerManagementBodyLimit,
 			DrainTimeout:        DefaultServerDrainTimeout,
+			BodyTimeout:         DefaultServerBodyTimeout,
 		},
 	}
 }

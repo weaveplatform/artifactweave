@@ -102,6 +102,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Skill archives bypass the bounded-body deadline.
+//
 // Implemented P9b (newly identified Artifactory formats). Moved here in P9d.
 //
 // # Testing

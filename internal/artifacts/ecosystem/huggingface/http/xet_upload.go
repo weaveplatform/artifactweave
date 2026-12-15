@@ -21,6 +21,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const (
@@ -75,6 +76,7 @@ func (h handler) xetUploadXorb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hash := chi.URLParam(r, "hash")
+	middleware.ContentBody(r)
 	data, err := io.ReadAll(io.LimitReader(r.Body, xet.MaxEncodedXorb+1))
 	if err != nil || len(data) > xet.MaxEncodedXorb {
 		h.k.Error(w, r, xetInvalid())

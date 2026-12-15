@@ -475,10 +475,15 @@ func TestAccRunCancelsRequestsAfterDrain(t *testing.T) {
 // call to delay synchronizes the first probe with the stop signal.
 func runDuringDelay(t *testing.T, cfg config.Config) (string, func(), <-chan error) {
 	t.Helper()
-	cfg.Listen = "127.0.0.1:0"
 	cfg.Server.ShutdownDelay = time.Minute
 	// Callers that construct a Config directly can omit the drain.
 	cfg.Server.DrainTimeout = 0
+	return runThroughDelay(t, cfg, "drain=10s delay=1m0s", nil)
+}
+
+func runThroughDelay(t *testing.T, cfg config.Config, wantLog string, beforeStop func(string)) (string, func(), <-chan error) {
+	t.Helper()
+	cfg.Listen = "127.0.0.1:0"
 	entered := make(chan time.Duration, 1)
 	hold := make(chan time.Time)
 	release := sync.OnceFunc(func() { close(hold) })
@@ -501,8 +506,8 @@ func runDuringDelay(t *testing.T, cfg config.Config) (string, func(), <-chan err
 		release()
 		select {
 		case <-done:
-			if !strings.Contains(logs.String(), "drain=10s delay=1m0s") {
-				t.Errorf("logs missing the default drain or configured delay:\n%s", &logs)
+			if !strings.Contains(logs.String(), "artifactweave shutting down") || !strings.Contains(logs.String(), wantLog) {
+				t.Errorf("shutdown logs missing %q:\n%s", wantLog, &logs)
 			}
 		case <-time.After(30 * time.Second):
 			t.Error("run did not finish before temporary store cleanup")
@@ -517,6 +522,9 @@ func runDuringDelay(t *testing.T, cfg config.Config) (string, func(), <-chan err
 	case <-time.After(30 * time.Second):
 		t.Fatal("run did not bind a listener")
 	}
+	if beforeStop != nil {
+		beforeStop(addr)
+	}
 	cancel()
 	select {
 	case d := <-entered:
@@ -529,6 +537,54 @@ func runDuringDelay(t *testing.T, cfg config.Config) (string, func(), <-chan err
 		t.Fatal("run did not enter the shutdown delay")
 	}
 	return addr, release, done
+}
+
+func TestAccRunAppliesEveryServerSetting(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Bootstrap.AdminPassword = deadlinePassword
+	cfg.Server = config.Server{
+		ReadHeaderTimeout: 3 * time.Second, IdleTimeout: time.Second, MaxHeaderBytes: 8 << 10,
+		ManagementBodyLimit: 1 << 20, BodyTimeout: time.Second, ShutdownDelay: 5 * time.Second, DrainTimeout: 15 * time.Second,
+	}
+	if got := newHTTPServer(cfg.Server, nil, t.Context(), slog.Default()).ReadHeaderTimeout; got != 3*time.Second {
+		t.Fatalf("header timeout %v, want 3s", got)
+	}
+	addr, release, done := runThroughDelay(t, cfg, "drain=15s delay=5s", func(addr string) {
+		oversized := bodyDial(t, addr)
+		defer oversized.Close()
+		oversized.write(t, "GET / HTTP/1.1\r\nHost: localhost\r\nX-Header: "+strings.Repeat("a", 16<<10)+"\r\n\r\n")
+		oversized.expect(t, 431)
+		idle := bodyDial(t, addr)
+		idle.send(t, "GET", "/artifactory/api/system/ping", "text/plain", "", false)
+		idle.expect(t, 200)
+		large := bodyDial(t, addr)
+		defer large.Close()
+		large.write(t, "PUT /artifactory/api/repositories/big HTTP/1.1\r\nHost: localhost\r\nAuthorization: "+basic("admin", deadlinePassword)["Authorization"]+
+			"\r\nContent-Type: application/json\r\nContent-Length: 1048577\r\nExpect: 100-continue\r\n\r\n")
+		if got := large.expect(t, 413); !strings.Contains(got, "request body exceeds 1048576 bytes") {
+			t.Fatal(got)
+		}
+		stalled := bodyDial(t, addr)
+		defer stalled.Close()
+		stalled.send(t, "POST", bodySink, "application/json", "{}", true)
+		stalled.timeout(t, time.Second)
+		if _, err := idle.reader.ReadByte(); !errors.Is(err, io.EOF) {
+			t.Fatalf("idle connection: want EOF, got %v", err)
+		}
+	})
+	c := bodyDial(t, addr)
+	c.send(t, "GET", "/router/api/v1/system/readiness", "application/json", "", false)
+	c.expect(t, 500)
+	_ = c.Close()
+	release()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("run did not drain")
+	}
 }
 
 func TestAccRunStaysReadyToServeDuringTheDelay(t *testing.T) {

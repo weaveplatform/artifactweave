@@ -26,6 +26,7 @@ import (
 	gemfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/gems"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const maxPackages = 10000
@@ -131,6 +132,7 @@ func (h handler) push(w http.ResponseWriter, r *http.Request) {
 	if !h.k.RequireFolder(w, r, "gems", api.ActionWrite) {
 		return
 	}
+	middleware.ContentBody(r)
 	info, err := h.k.Upload(r, io.LimitReader(r.Body, gemfmt.MaxGemBytes+1))
 	if err != nil {
 		h.fail(w, r, err)

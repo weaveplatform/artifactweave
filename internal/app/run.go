@@ -145,6 +145,7 @@ func serve(
 				CDNMaxSize: cdnMaxSize(cfg.Blob),
 			},
 			ManagementBodyLimit:         int64(cfg.Server.ManagementBodyLimit),
+			BodyTimeout:                 cfg.Server.BodyTimeout,
 			FolderDownloadMaxConcurrent: artifactsSettings.FolderDownloadMaxConcurrent,
 			AQL: artifactshttp.AQLLimits{
 				MaxResults:    artifactsSettings.AQLMaxResults,
@@ -235,7 +236,8 @@ func serve(
 // newHTTPServer limits how long a client gets to finish the headers.
 // There is deliberately no WriteTimeout or whole-request ReadTimeout:
 // downloads and uploads stream for as long as the client needs, and
-// per-request deadlines belong in the handlers.
+// per-request deadlines belong in the handlers. The router applies
+// server.body_timeout only while receiving a bounded request body.
 func newHTTPServer(s config.Server, h http.Handler, base context.Context, log *slog.Logger) *http.Server {
 	// RunRuntime callers can assemble a Config without config.Default.
 	if s.ReadHeaderTimeout == 0 {

@@ -16,6 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/cran"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // The native POST API identifies a CRAN package by its archive contents. A
@@ -100,6 +101,7 @@ func (s CranAPI) uploadCran(
 		return
 	}
 	defer func() { _ = os.Remove(tmp.Name()); _ = tmp.Close() }()
+	middleware.ContentBody(r)
 	size, err := io.Copy(tmp, io.LimitReader(r.Body, cranUploadLimit+1))
 	if err != nil {
 		httpkit.WriteErr(w, r, httpkit.BadRequestf("cannot read CRAN package upload"))

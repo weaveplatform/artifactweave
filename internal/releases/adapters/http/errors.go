@@ -21,12 +21,13 @@ import (
 // their status; an untyped error is a server fault whose cause only the
 // access log sees.
 func apiError(ctx context.Context, err error) error {
+	var timeout *httpkit.BodyTimeoutError
 	var typed *apierror.Error
 	var refusal *accessapi.TokenRefusal
 	switch {
 	case err == nil:
 		return nil
-	case errors.As(err, &typed):
+	case errors.As(err, &typed), errors.As(err, &timeout):
 		return err
 	case errors.As(err, &refusal):
 		// A token worker's refusal (HOOK-08), its message in the

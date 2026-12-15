@@ -138,6 +138,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Ansible publishes bypass the bounded-body deadline.
+//
 // Implemented P9c, which delivered the plan's P33 group (issues #782 to
 // #788). Moved here in P9d.
 //
