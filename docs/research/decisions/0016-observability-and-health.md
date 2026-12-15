@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-15): **delivered in P18, application metrics owned by P38** ([metrics contract](../41-open-metrics-7x.md)). The server provides health probes, structured logs and Artifactory and Distribution scrapes. P19 owns wire confirmation.
+
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)). **[KB]** marks
 a JFrog KB article, as in the [research README](../README.md#target-version-and-sources).
@@ -105,9 +107,8 @@ permission. Disabled collection returns 200 with an empty body.
 Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
 access log line, never the credential it sent
-([#532](https://github.com/weaveplatform/artifactweave/issues/532)). The full telemetry seam
-will follow hostweave 0015: an OpenTelemetry metric and trace API with no-op defaults and
-test recorders, so exporters can be configured without code changes. The metric seam in `internal/platform/observe` exports the
+([#532](https://github.com/weaveplatform/artifactweave/issues/532)). OpenTelemetry instruments record metrics through the configured provider.
+The metric seam in `internal/platform/observe` exports the
 persistent work queue’s runs, item counts and oldest pending age. `metrics.enabled`
 controls collection and `metrics.collect_interval` sets the refresh period for background samplers.
 
@@ -152,16 +153,19 @@ All three module API operations require a standalone context: an enclosing
 metadata transaction is refused before the logger lock, avoiding a lock cycle
 with another call's current-authority transaction.
 Naming, effective-level aliases and source distinctions are recorded in
-[research 06](../06-system-configuration-and-descriptor.md). P35 owns cross-node
-propagation. P38 extends that baseline with application metrics
+[research 06](../06-system-configuration-and-descriptor.md).
+
+**Not delivered (owner: P35).** P35 owns cross-node
+propagation.
+
+**Not delivered (owner: P38).** P38 extends that baseline with application metrics
 (`/artifactory/api/v1/metrics/application`), live log and debug controls, lock and
 background-task visibility, system information, support bundles (five Artifactory and six Distribution operations)
 and cloud log collection. P18 builds no support bundle. P35 supplies
 the HA state those operators inspect. P41 qualifies
 observability across the expanded platform. The
-[capability roadmap](../../implementation/capability-roadmap.md) retains these obligations;
-the implemented probes, structured logs and usage sinks are not evidence that metric
-exporters or operational administration APIs are working.
+[capability roadmap](../../implementation/capability-roadmap.md) tracks these obligations.
+The two implemented scrapes cover Artifactory and Distribution metrics.
 
 **Request body limits.** JSON management routes use the configured management
 body cap. The router guard `TestAccEveryBodyRouteIsBounded` requires evidence

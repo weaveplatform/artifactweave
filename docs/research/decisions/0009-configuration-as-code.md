@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P0 (Done 2026-10-12) and P12 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). The server validates configuration and exports the descriptor. P36 owns scheduled backups.
+
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378))
 
 ## Context

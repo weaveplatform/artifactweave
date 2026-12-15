@@ -4,6 +4,8 @@ Checked against: Artifactory 7.161.32
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P0 (Done 2026-10-12), P6 (Done 2026-10-16), P7 (Done 2026-10-19) and P8 (Done 2026-10-21)** ([build status](../../implementation/plan.md#build-status)). The [P9 record](../../testing/phase9-signoff.md) covers remote clients. P18 owns release qualification.
+
 ## Context
 
 The template's quality gate requires at least 95% merged coverage and 90% per package,
@@ -16,15 +18,15 @@ Ginkgo module.
 
 ## Decision
 
-**CI selection (#673).** Ordinary one-format Go changes use the reviewed
+**CI selection.** Ordinary one-format Go changes use the reviewed
 server-test ownership inventory and the current Go reverse import graph to
 select unit and native acceptance work. Changed production packages must reach
 90% same-run statement coverage. Deployment-only changes run Terraform
 checks. Shared, uncertain and release candidate changes retain the complete
 three-OS, native, security and 95% total / 90% per-package gate. The stable
 required Quality gate rejects a selected job that is missing, failed or
-cancelled and checks that unselected jobs were skipped. This supplements the
-test policy below; decision status is unchanged.
+cancelled and checks that unselected jobs were skipped. Documentation-only changes
+use the documentation profile and make no coverage claim. Manual qualification runs the complete gate.
 
 **Four visible test lanes (#810).** The impact plan names selected and skipped
 Go unit, Go acceptance, Terraform provider conformance and Terraform
@@ -156,24 +158,14 @@ prove their actual behavior. P41 qualifies the expanded resource set; the curren
 fixtures do not establish coverage of every capability in the
 [capability roadmap](../../implementation/capability-roadmap.md).
 
-**Planned remote verification:** nightly `-tags e2e` runs will resolve each format through
-real upstream registries when the remote fetcher is implemented (decision 0007).
+**Remote verification.** The [public upstream workflow](../../../.github/workflows/upstream-conformance.yml)
+runs `make e2e` nightly and on demand. It records read-only registry outcomes
+separately from the pull request gate.
 
 **Coverage** is written with `-cover -coverpkg=./... -args -test.gocoverdir`, merged with
 `go tool covdata`, enforced by `go-test-coverage` from `.testcoverage.yml`. Generated code
 and `cmd/` are excluded. 95% is a floor; unreachable defensive branches are removed, not
 excluded.
-
-**CI application during #673.** The first selective gate permits only a
-documentation profile for changes confined to `README.md`, Markdown under
-`docs/` and retained JSON evidence under `docs/testing/evidence/`. It runs
-documentation checks without building package clients and makes no code
-coverage claim. All other PRs, the same-repository release-please candidate
-and manual qualification retain the complete jobs and merged coverage above.
-The required `Quality gate` checks selected successes and intentional skips
-explicitly. A later #673 change must map package dependencies and native
-scenarios before narrowing code PRs; this addendum does not waive their
-acceptance or coverage obligations.
 
 ## Rationale
 

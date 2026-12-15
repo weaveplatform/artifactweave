@@ -4,6 +4,8 @@ Checked against: Artifactory 7.161.32
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P2b (Done 2026-10-13)** ([build status](../../implementation/plan.md#build-status)). Blob mirroring and repair are available. [Cold storage](../../implementation/p16-qualification.md) qualified on merged main in P16.
+
 ## Context
 
 A single blob store is a single point of failure, and one region or one cloud provider
@@ -199,10 +201,8 @@ Part sizes that need a chunk above 256 MiB stop the mirror from starting (issue 
 
 **Scope.** Blob mirroring is implemented and improves storage durability. It does not
 establish multi-node application availability (P35), coordinated backup and migration
-(P36), or repository/metadata replication to other instances (P11 and P37). Cold-tier
-configuration is accepted, but archive policies and runs remain P16. Those capabilities
-retain their own exits in the
-[capability roadmap](../../implementation/capability-roadmap.md).
+(P36), or repository/metadata replication to other instances (P11 and P37). [Decision 0024](0024-cold-storage-tier.md) covers the archive policies and runs
+that move content to cold storage.
 
 **Cost and latency.**
 - Writes and repairs across clouds or regions pay egress.
