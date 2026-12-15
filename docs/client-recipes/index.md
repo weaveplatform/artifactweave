@@ -10,7 +10,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Agent plugins](agentplugins.md) | JFrog CLI 2.131.0; Cursor installation adapter | local | local |
 | [VS Code extensions](aieditorextensions.md) | VS Code from its checksum-pinned official archive; Microsoft Hex Editor 1.11.1 | none | remote |
 | [Alpine APK](alpine.md) | apk-tools bundled with Alpine 3.25 (immutable image) | local, federated | local, remote, virtual, federated |
-| [Ansible Galaxy collections](ansible.md) | ansible-core 2.22.0 on Python 3.15.2 | local, federated | local, remote, virtual, federated |
+| [Ansible Galaxy collections](ansible.md) | ansible-core 2.22.0 on Python 3.15.3 | local, federated | local, remote, virtual, federated |
 | [Bazel Bzlmod registries](bazelmodules.md) | Bazel from the pinned linux/amd64 image (runtime version recorded by native CI) | local, federated | local, remote, virtual, federated |
 | [Bower with Artifactory resolver](bower.md) | Bower 1.8.14; bower-art-resolver 2.0.10; Node 26.15.0 | local, federated | local, remote, virtual, federated |
 | [Cargo sparse registry](cargo.md) | Cargo/Rust 1.100.1 | local, federated | local, remote, federated |
@@ -45,7 +45,7 @@ Start with the [common setup](README.md). Each recipe names the tested client, e
 | [Eclipse P2 update sites](p2.md) | Eclipse Platform / Equinox P2 4.41, Java 21 | none | remote, virtual |
 | [Dart pub hosted registry](pub.md) | Dart/pub 3.14.3 | local, virtual, federated | local, remote, virtual, federated |
 | [Puppet Forge modules](puppet.md) | Puppet 8.10.0 on Ruby 3.3.14 | local, federated | local, remote, virtual, federated |
-| [Python simple index](pypi.md) | Python 3.15.2; pip 26.3; Twine 7.0.0; uv 0.13.7; Poetry 2.5.1 | local, virtual | local, remote, virtual |
+| [Python simple index](pypi.md) | Python 3.15.3; pip 26.3; Twine 7.0.0; uv 0.13.7; Poetry 2.5.1 | local, virtual | local, remote, virtual |
 | [RPM / DNF](rpm.md) | DNF and RPM bundled with Fedora 45 (immutable image) | local, federated | local, remote, virtual, federated |
 | [sbt artifacts](sbt.md) | sbt 2.0.12; Eclipse Temurin 27 | local, virtual, federated | local, remote, virtual, federated |
 | [Agent skills](skills.md) | JFrog CLI 2.131.0 | local | local |

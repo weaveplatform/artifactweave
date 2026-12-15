@@ -1,4 +1,4 @@
-# Client pins: Python 3.15.2; pip 26.3; Twine 7.0.0; uv 0.13.7; Poetry 2.5.1.
+# Client pins: Python 3.15.3; pip 26.3; Twine 7.0.0; uv 0.13.7; Poetry 2.5.1.
 # The Python clients for the acceptance features (decision 0015, #534): pip,
 # twine, uv and poetry on the newest Python 3. The base is pinned by digest
 # and moved by Dependabot's docker entry; the four tools are pinned in
@@ -24,7 +24,7 @@
 # GitHub releases, and the dependencies need an index anyway. Each loop stops
 # at the first index that installs the whole file, and fails the build when
 # neither does.
-FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM python:3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 COPY python.requirements.txt poetry.requirements.txt /tmp/
 RUN for index in https://pypi.org/simple https://pypi.tuna.tsinghua.edu.cn/simple; do \
       pip install --no-cache-dir --root-user-action=ignore --require-hashes --only-binary=:all: \
