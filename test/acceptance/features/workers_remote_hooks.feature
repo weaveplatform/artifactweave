@@ -11,7 +11,8 @@ Feature: Workers hooks on remote downloads
     Given the JFrog CLI is available
 
   Scenario Outline: a BEFORE_REMOTE_DOWNLOAD worker blocks a remote fetch on <backend>
-    Given the registry is running on "<backend>"
+    Given the registry will run with "ARTIFACTWEAVE_LOG_LEVEL" set to "debug"
+    And the registry is running on "<backend>"
     And a generic upstream serves "/blocked.tgz" with content "blocked bytes"
     And a generic upstream serves "/allowed.tgz" with content "allowed bytes"
     When I PUT "/artifactory/api/repositories/hooked-remote" as admin with body:
@@ -34,22 +35,24 @@ Feature: Workers hooks on remote downloads
       """
       export default async (context: PlatformContext, data: any) => {
         if (data.metadata.repoPath.path === "blocked.tgz") {
+          console.info("remote download proof: STOP");
           return { status: "STOP", message: "blocked upstream", headers: {} };
         }
+        console.info("remote download proof: PROCEED");
         return { status: "PROCEED", message: "", headers: {} };
       };
       """
     And a file "guard/manifest.json" with content:
       """
       {"name": "guard", "description": "", "secrets": {}, "properties": {}, "sourceCodePath": "./worker.ts",
-       "action": "BEFORE_REMOTE_DOWNLOAD", "enabled": true, "debug": false, "projectKey": "", "application": "artifactory",
+       "action": "BEFORE_REMOTE_DOWNLOAD", "enabled": true, "debug": true, "projectKey": "", "application": "artifactory",
        "filterCriteria": {"artifactFilterCriteria": {"repoKeys": ["hooked-remote"]}}}
       """
     When I run jf "worker deploy --server-id workers" in "guard"
     Then the command succeeds
     And the server answered 201 to POST "/worker/api/v2/workers" since the last command
-    When I run jf "rt direct-download hooked-remote/blocked.tgz out/ --flat --server-id workers"
-    Then the command fails
+    When I run jf "rt direct-download hooked-remote/blocked.tgz out/ --flat --server-id workers" for the blocked remote download
+    Then the blocked remote download command fails
     And the server answered 403 to GET "/artifactory/hooked-remote/blocked.tgz" since the last command
     # jf asks for the file's details with a HEAD first, which the remote
     # answers with its own HEAD upstream and no download worker; the GET
