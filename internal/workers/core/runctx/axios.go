@@ -230,7 +230,7 @@ func (r *Runtime) client(u *url.URL, private bool) (*outbound.Client, error) {
 			return nil, fmt.Errorf("outbound policy for a worker: %w", err)
 		}
 		base := &url.URL{Scheme: strings.ToLower(u.Scheme), Host: u.Host}
-		client, err := outbound.NewClient(outbound.ClientOptions{Base: base, Policy: policy, SocketTimeout: socketTimeout})
+		client, err := outbound.NewClient(outbound.ClientOptions{Revocation: r.deps.Revocation, Family: "worker", Base: base, Policy: policy, SocketTimeout: socketTimeout})
 		if err != nil {
 			return nil, fmt.Errorf("outbound client for a worker: %w", err)
 		}

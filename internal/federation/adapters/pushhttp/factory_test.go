@@ -28,6 +28,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel/wire"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	platforminmem "github.com/weaveplatform/artifactweave/internal/platform/store/inmem"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 )
@@ -51,6 +52,7 @@ func TestUnitTargetConnectionResolvesCurrentPolicyWithoutNetwork(t *testing.T) {
 	store := platforminmem.New(memtx.New())
 	var lookups atomic.Int32
 	options := Options{
+		Revocation:  revocation.Off(),
 		RevisionKey: bytes.Repeat([]byte{9}, 32), AllowedPrivateOrigins: []string{"https://target.invalid"},
 		LookupIP: func(context.Context, string) ([]net.IPAddr, error) {
 			lookups.Add(1)
@@ -144,7 +146,7 @@ func TestUnitTargetProxySelectionAndInvalidPolicy(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			store := platforminmem.New(memtx.New())
-			factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{3}, 32)})
+			factory, err := New(store, Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{3}, 32)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -164,7 +166,7 @@ func TestUnitTargetProxySelectionAndInvalidPolicy(t *testing.T) {
 
 func TestUnitTargetProxyAmbiguityExplicitAndDisabled(t *testing.T) {
 	store := platforminmem.New(memtx.New())
-	factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{3}, 32)})
+	factory, err := New(store, Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{3}, 32)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +259,10 @@ func TestUnitTargetFactoryTrustAndBoundedConnectionOwnership(t *testing.T) {
 	t.Cleanup(server.Close)
 	store := platforminmem.New(memtx.New())
 	certificate := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
-	factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{4}, 32), RootCAsPEM: certificate, AllowedPrivateOrigins: []string{server.URL}})
+	factory, err := New(
+		store,
+		Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{4}, 32), RootCAsPEM: certificate, AllowedPrivateOrigins: []string{server.URL}},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +332,7 @@ func TestUnitTargetConfigurationFailuresRefuseWithoutSecretDisclosure(t *testing
 		for _, explicit := range []bool{false, true} {
 			t.Run(cause.Error()+strconv.FormatBool(explicit), func(t *testing.T) {
 				store := failedStore{Store: platforminmem.New(memtx.New()), cause: cause}
-				factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{4}, 32)})
+				factory, err := New(store, Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{4}, 32)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -348,7 +353,7 @@ func TestUnitTargetConfigurationFailuresRefuseWithoutSecretDisclosure(t *testing
 		}
 	}
 	store := platforminmem.New(memtx.New())
-	factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{4}, 32)})
+	factory, err := New(store, Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{4}, 32)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +401,7 @@ func TestUnitTargetProxyServicesDocuments(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
-				factory, err := New(store, Options{RevisionKey: bytes.Repeat([]byte{3}, 32)})
+				factory, err := New(store, Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{3}, 32)})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -445,7 +450,7 @@ func TestAccTargetProxyServicesExchange(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			factoryOptions := Options{RevisionKey: bytes.Repeat([]byte{3}, 32), AllowedPrivateOrigins: []string{origin.URL, proxy.URL}}
+			factoryOptions := Options{Revocation: revocation.Off(), RevisionKey: bytes.Repeat([]byte{3}, 32), AllowedPrivateOrigins: []string{origin.URL, proxy.URL}}
 			if secure {
 				factoryOptions.RootCAsPEM = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: origin.Certificate().Raw})
 			}

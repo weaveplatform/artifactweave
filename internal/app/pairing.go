@@ -19,11 +19,13 @@ import (
 // federationOptions are what openFederation takes from the configuration
 // and the runtime.
 type federationOptions struct {
-	allowedPrivate []string
-	peerRoots      *x509.CertPool
-	blobs          blob.Store
-	retention      time.Duration
-	probeInterval  time.Duration
+	allowedPrivate       []string
+	peerRoots            *x509.CertPool
+	blobs                blob.Store
+	retention            time.Duration
+	probeInterval        time.Duration
+	futureEventAllowance time.Duration
+	streamClock          func() time.Time
 	// items applies other members' changes to federated repositories, and
 	// feed is the store that reports every item change to the repository
 	// streams (decision 0022).
@@ -45,7 +47,7 @@ type federationOptions struct {
 // client (decision 0021) and registers the federation module's work, the
 // last federation steps OpenRuntime takes.
 func (rt *Runtime) openFederation(ctx context.Context, st PeerClientStore, queue *work.Queue, o federationOptions) error {
-	f, err := newPeerClients(st, o.allowedPrivate, o.peerRoots, time.Now)
+	f, err := newPeerClients(st, o.allowedPrivate, o.peerRoots, time.Now, rt.Revocation)
 	if err != nil {
 		return fmt.Errorf("peer transport: %w", err)
 	}
@@ -61,6 +63,7 @@ func (rt *Runtime) openFederation(ctx context.Context, st PeerClientStore, queue
 	rt.Federation.OpenTrustedKeyPush(peeradapter.PairRemote{Factory: f})
 	if _, err := rt.Federation.OpenStreams(federation.StreamOptions{
 		Blobs: o.blobs, Remote: peeradapter.StreamRemote{Factory: f}, Queue: queue, Retention: o.retention,
+		FutureEventAllowance: o.futureEventAllowance, Now: o.streamClock,
 		Items: o.items, Feed: o.feed, IdentityFeed: o.identityFeed,
 		Distribution: o.distribution, DistributionSink: o.distributionSink, Log: log,
 	}); err != nil {

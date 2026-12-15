@@ -8,7 +8,7 @@ import (
 )
 
 // tools/depsync updates this from node.Dockerfile. The digest pins bundled npm.
-const npmNodeVersion = "26.14.0"
+const npmNodeVersion = "26.15.0"
 
 var (
 	npmRelease     = regexp.MustCompile(`^([0-9]+)\.[0-9]+\.[0-9]+$`)
@@ -23,7 +23,7 @@ type NPMVersions struct {
 
 // tools/depsync updates these from the held lane's Dockerfile.
 const (
-	npm12NodeVersion = "24.23.0"
+	npm12NodeVersion = "24.24.0"
 	npm12Version     = "12.2.1"
 )
 

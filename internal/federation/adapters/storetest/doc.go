@@ -52,6 +52,9 @@
 //
 // # Status
 //
+// REC-04: The snapshot contract checks stream identity and reset checkpoints
+// across pages and verifies lookup by receiver and stream after replacement and pruning.
+//
 // Implemented P2: the replication, peer, federation and platform federation
 // cases, in the metadata store's contract (pull request 3). Moved here in
 // P9d, which added Factory and Run. P15 DIST-01 (#2084) adds the

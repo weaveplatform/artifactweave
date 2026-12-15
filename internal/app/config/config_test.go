@@ -91,6 +91,37 @@ func TestUnitRemoteAllowedPrivateOriginsConfig(t *testing.T) {
 	}
 }
 
+func TestUnitFederationFutureEventAllowance(t *testing.T) {
+	const key = "federation.future_event_allowance"
+	const env = "ARTIFACTWEAVE_FEDERATION_FUTURE_EVENT_ALLOWANCE"
+	check := func(t *testing.T, opts LoadOptions, want time.Duration) {
+		t.Helper()
+		cfg, err := Load(opts)
+		if err != nil || cfg.Federation.FutureEventAllowance != want {
+			t.Fatalf("allowance %s, error %v, want %s", cfg.Federation.FutureEventAllowance, err, want)
+		}
+	}
+	t.Run("default", func(t *testing.T) {
+		check(t, LoadOptions{}, 5*time.Minute)
+	})
+	t.Run("override", func(t *testing.T) {
+		opts := LoadOptions{File: writeFile(t, "federation:\n  future_event_allowance: 1ms\n")}
+		check(t, opts, time.Millisecond)
+		opts.Env = envOf(map[string]string{env: "30s"})
+		check(t, opts, 30*time.Second)
+		opts.Flags = map[string]string{key: "10m"}
+		check(t, opts, 10*time.Minute)
+	})
+	t.Run("invalid", func(t *testing.T) {
+		for _, value := range []string{"0", "-1s", "999us", "5", "2562048h"} {
+			_, err := Load(LoadOptions{Env: envOf(map[string]string{env: value})})
+			if !errors.Is(err, ErrInvalidValue) || !strings.Contains(err.Error(), key) {
+				t.Errorf("allowance %q: %v, want invalid %s", value, err, key)
+			}
+		}
+	})
+}
+
 func TestUnitFileCoversEveryKey(t *testing.T) {
 	file := filepath.Join("testdata", "every-key.yaml")
 	cfg, err := Load(LoadOptions{File: file})
@@ -98,10 +129,11 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Config{
-		Listen:  ":9000",
-		BaseURL: "https://repo.example.com",
-		DataDir: "/srv/aw",
-		Compat:  Compat{ArtifactoryVersion: "7.160.1"},
+		OutboundTLS: OutboundTLS{CRLFiles: []string{"/trust/authority.crl"}, CRLIssuerFiles: []string{"/trust/authority.pem"}},
+		Listen:      ":9000",
+		BaseURL:     "https://repo.example.com",
+		DataDir:     "/srv/aw",
+		Compat:      Compat{ArtifactoryVersion: "7.160.1"},
 		Database: Database{
 			Driver: "postgres", DSN: "postgres://u:p@db/aw", MaxOpenConns: 12, MaxIdleConns: 6,
 			ConnMaxLifetime: time.Hour, ConnMaxIdleTime: 90 * time.Second,
@@ -176,7 +208,7 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 		Maven:        Maven{SnapshotCleanupInterval: 2 * time.Minute},
 		NuGet:        NuGet{SnapshotCleanupInterval: 3 * time.Minute},
 		XZ:           XZ{DictionaryBudget: 512 << 20},
-		Federation:   Federation{OutboxRetention: 72 * time.Hour, PeerProbeInterval: 90 * time.Second},
+		Federation:   Federation{OutboxRetention: 72 * time.Hour, PeerProbeInterval: 90 * time.Second, FutureEventAllowance: 15 * time.Second},
 		Virtual: Virtual{MetadataCache: VirtualMetadataCache{
 			MaxEntries: 2000, MaxSize: 64 << 20,
 		}},
@@ -225,8 +257,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		case strings.HasSuffix(k, ".member_timeout"), strings.HasPrefix(k, "gc."),
 			strings.HasSuffix(k, ".ttl"), k == "work.lease", strings.HasPrefix(k, "aql_timeout."),
 			k == "metrics.collect_interval", k == "maven.snapshot_cleanup_interval", k == "npm.login_token_expiry",
-			strings.HasPrefix(k, "nuget."), k == "federation.outbox_retention",
-			k == "federation.peer_probe_interval", strings.HasPrefix(k, "database.conn_max_"):
+			strings.HasPrefix(k, "nuget."), strings.HasPrefix(k, "federation."), strings.HasPrefix(k, "database.conn_max_"):
 			env[envName(k)] = "45s"
 		case k == "metrics.enabled":
 			env[envName(k)] = "false"
@@ -268,6 +299,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		!cfg.PyPI.SimpleJSON || !cfg.PyPI.CoreMetadata ||
 		cfg.Environments.GlobalLimit != 3 || cfg.NuGet.SnapshotCleanupInterval != 45*time.Second ||
 		cfg.Federation.OutboxRetention != 45*time.Second || cfg.Federation.PeerProbeInterval != 45*time.Second ||
+		cfg.Federation.FutureEventAllowance != 45*time.Second ||
 		cfg.Blob.S3.CDN.CloudFront.KeyPairID != "true" ||
 		cfg.ColdBlob.S3.CDN.CloudFront.PathPrefix != "true" ||
 		cfg.Blob.Azure.CDN.FrontDoor.Endpoint != "true" ||

@@ -11,7 +11,7 @@ import (
 )
 
 // rfcKey is RFC 9421's test-key-ed25519 (appendix B.1.4), its JWK d and x.
-func rfcKey(t *testing.T) (ed25519.PublicKey, ed25519.PrivateKey) {
+func rfcKey(t testing.TB) (ed25519.PublicKey, ed25519.PrivateKey) {
 	t.Helper()
 	seed, err := base64.RawURLEncoding.DecodeString("n4Ni-HpISpVObnQMW0wOhCKROaIKqKtW_2ZYb2p9KcU")
 	if err != nil {

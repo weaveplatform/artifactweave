@@ -47,5 +47,5 @@
 //
 // Implemented P0 (serve, config validate and version), P2 (migrate and keys
 // rotate), P3 (config apply), P12 (mail test, issue 1831) and P17 (the hidden
-// worker-host, issue 2248).
+// worker-host, issue 2248). P18 adds the outbound TLS CRL and issuer file flags.
 package main

@@ -107,7 +107,10 @@
 //
 // # Status
 //
-// P18 supplies the shared metric provider to this module.
+// Implemented in P18 (SEC-06). Remote source resolution receives the runtime’s outbound CRL set.
+//
+// P18 supplies the shared metric provider to this module. OBS-04 registers
+// storage snapshot and application disk measurements on that provider.
 //
 // Implemented P9d: the module settings, New and Module, with the remote
 // wiring and the garbage collection loop moved from app. P12 CFG-05 replaced

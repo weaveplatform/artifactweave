@@ -124,6 +124,7 @@
 // receive a program.
 // TestUnitHelperProcessConfinement and TestUnitHelperConfinesBeforeStart
 // exercise normal execution, file access, direct networking and failed setup.
+// SEC-02 distinguishes a truncated frame body from an orderly end of the pipe.
 //
 // # Testing
 //

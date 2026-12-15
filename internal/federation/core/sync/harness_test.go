@@ -89,6 +89,7 @@ type faults struct {
 	// beforePush, when set, runs once as the next push is sent, before the
 	// receiver sees it.
 	beforePush func()
+	afterPush  func()
 }
 
 var errDropped = errors.New("connection dropped after the request was sent")
@@ -104,12 +105,21 @@ func (w *world) add(t *testing.T) *node {
 	if err := instance.EnsureInstance(t.Context(), st); err != nil {
 		t.Fatal(err)
 	}
-	id := must(st.Instance().Get(t.Context())).InstanceID
 	blobs, err := fs.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	clock := t0
+	return w.start(t, st, blobs)
+}
+
+func (w *world) start(t *testing.T, st store, blobs blob.Store) *node {
+	t.Helper()
+	return w.startAt(t, st, blobs, t0)
+}
+
+func (w *world) startAt(t *testing.T, st store, blobs blob.Store, clock time.Time) *node {
+	t.Helper()
+	id := must(st.Instance().Get(t.Context())).InstanceID
 	q, err := work.New(st, work.Options{
 		Workers: 1, Lease: time.Minute, MaxAttempts: 3, Holder: id,
 		Backoff: func(int) time.Duration { return 0 },
@@ -191,6 +201,24 @@ func (n *node) commit(c streamtest.Change) outbox.OutboxEntry {
 
 func (n *node) put(key, value string) outbox.OutboxEntry {
 	return n.commit(streamtest.Change{Type: streamtest.Put, Key: key, Value: value})
+}
+
+// position reports a checkpoint on this node's stream for a simulated peer.
+func (n *node) position(seq int64) outbox.StreamPosition {
+	if seq == 0 {
+		return outbox.StreamPosition{}
+	}
+	ctx := n.t.Context()
+	h := must(n.store.Outbox().Head(ctx, n.id, stream))
+	at := outbox.StreamPosition{StreamID: h.StreamID, Seq: seq}
+	if seq == h.LastSeq {
+		at.ID = h.LastID
+		return at
+	}
+	if entries := must(n.store.Outbox().Read(ctx, n.id, stream, seq-1, 1)); len(entries) != 0 && entries[0].Seq == seq {
+		at.ID = entries[0].ID
+	}
+	return at
 }
 
 // run runs n's due items of kind until none is due; a periodic kind,
@@ -293,7 +321,7 @@ func caller(to *node, from string) (model.Peer, error) {
 	return p, nil
 }
 
-func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (int64, error) {
+func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (outbox.StreamPosition, error) {
 	r.w.mu.Lock()
 	before := r.w.faults.beforePush
 	r.w.faults.beforePush = nil
@@ -303,11 +331,11 @@ func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (
 	}
 	to, err := r.target(peer)
 	if err != nil {
-		return 0, err
+		return outbox.StreamPosition{}, err
 	}
 	c, err := caller(to, r.from.id)
 	if err != nil {
-		return 0, err
+		return outbox.StreamPosition{}, err
 	}
 	// The wire carries no origin or stream per entry.
 	entries := make([]outbox.OutboxEntry, len(b.Entries))
@@ -325,13 +353,17 @@ func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (
 		r.w.faults.dropAnswer--
 	}
 	r.w.mu.Unlock()
+	if after := r.w.faults.afterPush; after != nil {
+		r.w.faults.afterPush = nil
+		after()
+	}
 	if drop {
-		return 0, errDropped
+		return outbox.StreamPosition{}, errDropped
 	}
 	return applied, err
 }
 
-func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after int64, limit int) (streamsync.Page, error) {
+func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after outbox.StreamPosition, limit int) (streamsync.Page, error) {
 	to, err := r.target(peer)
 	if err != nil {
 		return streamsync.Page{}, err
@@ -344,12 +376,12 @@ func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after int64
 	hook := r.w.onPull
 	r.w.mu.Unlock()
 	if hook != nil {
-		hook(after)
+		hook(after.Seq)
 	}
 	return to.engine.Events(ctx, c, s, after, limit)
 }
 
-func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string, limit int) (streamsync.SnapshotPage, error) {
+func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
 	to, err := r.target(peer)
 	if err != nil {
 		return streamsync.SnapshotPage{}, err
@@ -365,7 +397,7 @@ func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string,
 	if hook != nil {
 		hook(cursor)
 	}
-	return to.engine.Snapshot(ctx, c, s, cursor, limit)
+	return to.engine.Snapshot(ctx, c, s, cursor, at, limit)
 }
 
 func (r remote) FetchBlob(ctx context.Context, peer model.Peer, sha256 string, into func(io.Reader) error) error {

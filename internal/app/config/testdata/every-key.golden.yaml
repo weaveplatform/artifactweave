@@ -192,6 +192,7 @@ remote:
     allowed_private_origins: []
 federation:
     outbox_retention: 72h0m0s
+    future_event_allowance: 15s
     peer_probe_interval: 1m30s
 api:
     enabled: false
@@ -223,6 +224,11 @@ distribution:
 metrics:
     enabled: false
     collect_interval: 13s
+outbound_tls:
+    crl_files:
+        - /trust/authority.crl
+    crl_issuer_files:
+        - /trust/authority.pem
 workers:
     timeout: 45s
     call_timeout: 3s

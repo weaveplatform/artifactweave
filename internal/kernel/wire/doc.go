@@ -2,8 +2,8 @@
 // for field: the legacy v1 and v2 permission targets, the Access v2
 // permission, the legacy and Access user and group documents, the proxy
 // descriptor, the Smart Remote statistics submission, the JFrog CLI's
-// multipart upload status and the blob mirror additions to the storage
-// summary.
+// multipart upload status, the blob mirror additions to the storage summary,
+// and OIDC identity-mapping group patterns.
 //
 // # Role
 //
@@ -17,8 +17,10 @@
 // # Inputs
 //
 // ProxyConfiguration.UnmarshalJSON reads stored proxy JSON, normalizing
-// descriptor/provider service strings and historical string lists. The
-// other wire forms are declarative types encoded by their owners.
+// descriptor/provider service strings and historical string lists.
+// OIDCGroupPatterns.UnmarshalJSON keeps an explicit empty list and reports
+// the index of an invalid list entry. The other wire forms are declarative
+// types encoded by their owners.
 //
 // # Outputs
 //
@@ -75,6 +77,7 @@
 // status in P3 (#91); the proxy descriptor (#645) and the Smart Remote
 // statistics (#675) in P9. Moved here in P9d.
 // Proxy service representation compatibility is implemented in P12 (#1846).
+// P18 QUA-09 (#2448) added the OIDC group-pattern list decoder.
 //
 // # Testing
 //
@@ -92,4 +95,5 @@
 //   - ProxyConfiguration: TestUnitProxyConfigurationServices, TestAccResolverProxyConfiguration,
 //     TestAccProxyServicesDescriptorSQL.
 //   - SmartStatistics: TestAccSmartStatisticsClaimedOnceAndUncertainty.
+//   - OIDCGroupPatterns: TestUnitOIDCGroupPatternsJSON and TestAccOIDCGroupPatternsSQL.
 package wire

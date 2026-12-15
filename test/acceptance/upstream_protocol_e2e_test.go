@@ -308,13 +308,22 @@ func (p *upstreamProbe) moduleProtocol() {
 	)
 	location := header.Get("X-Terraform-Get")
 	u, err := url.Parse(location)
-	if err != nil || location == "" {
-		p.fail("module-location", "protocol_assertion", "download location absent or malformed")
+	if err != nil || u.Query().Get("sig") == "" {
+		p.fail("module-location", "protocol_assertion", "signed download location absent or malformed")
 	}
 	if index := strings.Index(u.Path, "//"); index >= 0 {
 		u.Path = u.Path[:index]
 	}
-	p.artifact(u.String(), p.pin.SHA256)
+	data, _ = p.request("artifact", http.MethodGet, u.String(), nil, "", http.StatusOK, "")
+	if err := comparePublicModuleArchive(p.moduleArchive, data); err != nil {
+		p.fail("module-served-archive", "protocol_assertion", err.Error())
+	}
+	p.record(upstreamEvent{
+		Category: "module-served-archive",
+		Outcome:  "pass",
+		Assertion: "complete archive matches verified original with 8 source edits in " +
+			"examples/complete/compatibility.tf and 1 in exports/context.tf for the local gateway and repository namespace",
+	})
 }
 
 func (p *upstreamProbe) providerProtocol() {

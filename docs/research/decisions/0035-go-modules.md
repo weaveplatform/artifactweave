@@ -1,6 +1,10 @@
 # 0035: Go modules
 
-Status: Proposed
+Status: Accepted (2026-12-14)
+
+Implementation status (2026-12-14): **implemented in P7 (Done 2026-10-19)** ([Build status](../../implementation/plan.md#build-status)).
+Remote source reads were implemented in P9 (Done 2026-10-22, [P9 sign-off](../../testing/phase9-signoff.md)). For virtual behaviour delivered in P10, the Build status reads “Implementation delivered; qualification in progress” ([P10 sign-off](../../testing/phase10-signoff.md)).
+P19 owns the outstanding Artifactory comparisons on [#216](https://github.com/weaveplatform/artifactweave/issues/216), and P28 owns checksum-database proxying and VCS-backed resolution, with P33 sharing the VCS transport.
 
 Checked against: **Artifactory 7.161.32** on 2026-10-17 ([research 26 section 8](../26-go-modules.md#8-artifactory-7x-check), [#341](https://github.com/weaveplatform/artifactweave/issues/341)); audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
 
@@ -315,8 +319,9 @@ These assignments describe planned work, not current runtime support.
 - `internal/artifacts/ecosystem/golang/http` tests in the per-format status table and route × principal
   matrix of decision 0032: every status in the table above, `text/plain` error bodies, the
   201's `X-Checksum-*` headers, the identical republish and the 409, replacing a `.info`
-  with and without Delete, `sumdb/` answering 404 to an anonymous caller, 501 for a remote
-  and a virtual, and 404 for a repository of another type.
+  with and without Delete, and `sumdb/` answering 404 to an anonymous caller.
+  `TestAccRepositoriesAndPaths` verifies that a version-list read answers 501 on a direct remote,
+  200 on a virtual with a matching readable module, and 404 on a repository of another package type.
 - Acceptance (decision [0015](0015-testing-and-acceptance.md)): the runner's Go toolchain
   with `GOPROXY` set to the repository and no `direct`, `GONOSUMDB` covering the test
   modules, `GOTOOLCHAIN=local` and `GOFLAGS=-modcacherw`. `jf go-config`, then

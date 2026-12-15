@@ -30,24 +30,39 @@ func TestAccModuleEventMigrationPreservesPeerStreams(t *testing.T) {
 			db, ctx := newStore(t), t.Context()
 			st := platsql.New(db)
 			at := time.Date(2026, 11, 19, 13, 0, 0, 0, time.UTC)
-			before := storekit.Get[outbox.OutboxEntry](t)(st.Outbox().Append(ctx, outbox.OutboxEntry{
-				Origin: "legacy-origin", Stream: "repo:libs", EventType: "deployed", Created: at,
-				Time: outbox.HLC{Wall: at.UnixMilli(), Logical: 42}, Payload: []byte(`{"path":"a.jar"}`),
-			}))
-			// The cursor is written and read with the columns this history
-			// has: the store's own queries name sent_seq, which 0004 adds.
-			_, err := db.DB().ExecContext(ctx, db.Dialect().Rebind(
-				"INSERT INTO peer_cursors (peer, stream, acked_seq, last_error) VALUES (?, ?, ?, ?)"),
-				"peer-one", "repo:libs", before.Seq, "")
-			storekit.Must(t, err)
-			cursor := func() int64 {
-				var acked int64
-				storekit.Must(t, db.DB().QueryRowContext(ctx, db.Dialect().Rebind(
-					"SELECT acked_seq FROM peer_cursors WHERE peer = ? AND stream = ?"), "peer-one", "repo:libs").Scan(&acked))
-				return acked
+			// Write and read the historical columns used by the application at
+			// this migration. Current outbox operations also require migration 0007.
+			exec := func(query string, args ...any) {
+				t.Helper()
+				_, err := db.DB().ExecContext(ctx, db.Dialect().Rebind(query), args...)
+				storekit.Must(t, err)
 			}
-			marker := outbox.AppliedMarker{Origin: "peer-one", Stream: "repo:libs", LastSeq: 7}
-			storekit.Must(t, st.Outbox().SetApplied(ctx, marker))
+			origin, stream := "legacy-origin", "repo:libs"
+			exec("INSERT INTO outbox_sequences(origin, stream, last_seq) VALUES(?,?,?)", origin, stream, 1)
+			before := outbox.OutboxEntry{
+				Origin: origin, Stream: stream, Seq: 1, EventType: "deployed", Created: at,
+				Time: outbox.HLC{Wall: at.UnixMilli(), Logical: 42}, Payload: []byte(`{"path":"a.jar"}`),
+			}
+			exec("INSERT INTO outbox(origin, stream, seq, hlc_wall, hlc_logical, event_type, payload, created_at) VALUES(?,?,?,?,?,?,?,?)",
+				origin, stream, before.Seq, before.Time.Wall, before.Time.Logical, before.EventType, before.Payload, at.UnixMicro())
+			readEntry := func() outbox.OutboxEntry {
+				t.Helper()
+				var row outbox.OutboxEntry
+				var created int64
+				storekit.Must(t, db.DB().QueryRowContext(ctx, db.Dialect().Rebind(
+					"SELECT origin, stream, seq, hlc_wall, hlc_logical, event_type, payload, created_at FROM outbox WHERE origin=? AND stream=?"),
+					origin, stream).Scan(&row.Origin, &row.Stream, &row.Seq, &row.Time.Wall, &row.Time.Logical, &row.EventType, &row.Payload, &created))
+				row.Created = time.UnixMicro(created).UTC()
+				return row
+			}
+			exec("INSERT INTO peer_cursors(peer, stream, acked_seq, last_error) VALUES(?,?,?,?)", "peer-one", stream, before.Seq, "")
+			exec("INSERT INTO applied_markers(origin, stream, last_seq) VALUES(?,?,?)", "peer-one", stream, 7)
+			sequence := func(query string) int64 {
+				t.Helper()
+				var seq int64
+				storekit.Must(t, db.DB().QueryRowContext(ctx, db.Dialect().Rebind(query), "peer-one", stream).Scan(&seq))
+				return seq
+			}
 			// Fail after the additive DDL. Neither a half-applied schema nor a
 			// history row claiming success may survive the failed migration.
 			broken := platsql.Module
@@ -73,24 +88,25 @@ func TestAccModuleEventMigrationPreservesPeerStreams(t *testing.T) {
 			for range 2 {
 				_, err := dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{eventModule}, "platform")
 				storekit.Must(t, err)
-				storekit.Same(t, "legacy event after upgrade", []outbox.OutboxEntry{before},
-					storekit.Get[[]outbox.OutboxEntry](t)(st.Outbox().Read(ctx, "legacy-origin", "repo:libs", 0, 0)))
-				storekit.Same(t, "peer cursor after upgrade", before.Seq, cursor())
-				storekit.Same(t, "peer applied marker after upgrade", marker,
-					storekit.Get[outbox.AppliedMarker](t)(st.Outbox().Applied(ctx, "peer-one", "repo:libs")))
+				storekit.Same(t, "legacy event after upgrade", before, readEntry())
+				storekit.Same(t, "peer cursor after upgrade", before.Seq, sequence("SELECT acked_seq FROM peer_cursors WHERE peer=? AND stream=?"))
+				storekit.Same(t, "peer applied marker after upgrade", int64(7), sequence("SELECT last_seq FROM applied_markers WHERE origin=? AND stream=?"))
+
 			}
 			// Rolling back the additive, not-yet-used consumer schema preserves
 			// the old application's stream/HLC/cursor data and next sequence.
-			_, err = dialect.Rollback(ctx, db.DB(), db.Dialect(), []dialect.Module{eventModule}, "platform", 1)
+			_, err := dialect.Rollback(ctx, db.DB(), db.Dialect(), []dialect.Module{eventModule}, "platform", 1)
 			storekit.Must(t, err)
-			storekit.Same(t, "legacy event after rollback", []outbox.OutboxEntry{before},
-				storekit.Get[[]outbox.OutboxEntry](t)(st.Outbox().Read(ctx, "legacy-origin", "repo:libs", 0, 0)))
-			next := before
-			next.Seq = 0
-			if got := storekit.Get[outbox.OutboxEntry](t)(st.Outbox().Append(ctx, next)); got.Seq != 2 {
-				t.Fatalf("rollback reset peer sequence: %d", got.Seq)
+			storekit.Same(t, "legacy event after rollback", before, readEntry())
+			var next int64
+			storekit.Must(t, db.DB().QueryRowContext(ctx, db.Dialect().Rebind(
+				"UPDATE outbox_sequences SET last_seq = last_seq + 1 WHERE origin=? AND stream=? RETURNING last_seq"),
+				origin, stream).Scan(&next))
+			if next != 2 {
+				t.Fatalf("rollback reset peer sequence: %d", next)
 			}
-			_, err = dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{eventModule}, "platform")
+			// Run the current application only after upgrading its schema.
+			_, err = dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{platsql.Module}, "platform")
 			storekit.Must(t, err)
 			p := storekit.Get[outbox.Position](t)(st.Events().RegisterConsumer(ctx, "legacy-origin", "new-consumer"))
 			if p.Seq != 0 {

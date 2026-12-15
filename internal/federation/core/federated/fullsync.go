@@ -120,12 +120,19 @@ func (r Resyncer) Send(ctx context.Context, item work.WorkItem) error {
 			return err
 		}
 	}
+	cursor, err := st.Outbox().Cursor(ctx, peerID, model.RepositoryStream(key))
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("read reset authorization: %w", err)
+	}
 	err = r.Remote.RequestResync(ctx, peer, model.RepositoryStream(key), forced)
 	var refusal *RemoteRefusal
 	switch {
 	case err == nil:
 		return nil
 	case errors.As(err, &refusal) && refusal.Status < http.StatusInternalServerError:
+		if clearErr := st.Outbox().CancelCursorReset(ctx, peerID, model.RepositoryStream(key), cursor.ResetRequestedAt); clearErr != nil {
+			return fmt.Errorf("cancel refused full sync: %w", clearErr)
+		}
 		r.log().ErrorContext(ctx, "federated member refused a full sync",
 			"repository", key, "member", repo.MemberURL(member.BaseURL, member.RemoteRepoKey), "forced", forced,
 			"status", refusal.Status, "message", refusal.Message)
@@ -171,6 +178,9 @@ func (o Operations) FullSync(ctx context.Context, key, mirror string, forced boo
 			}
 		}
 		for _, m := range members {
+			if err := o.Membership.Store.Outbox().RequestCursorReset(ctx, m.PeerInstanceID, model.RepositoryStream(key), o.Membership.now(), forced); err != nil {
+				return fmt.Errorf("authorize full sync: %w", err)
+			}
 			if err := o.Membership.QueueFullSync(ctx, key, m.PeerInstanceID, forced); err != nil {
 				return err
 			}
