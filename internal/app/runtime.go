@@ -447,22 +447,8 @@ func openRuntime(
 		art.Close()
 		return nil, errors.Join(err, mods.closeSandbox(ctx), closeTelemetryAndStore())
 	}
-	for _, t := range []struct {
-		name string
-		m    *mirror.Store
-	}{{hotTier.section, hot.mirror}, {coldTier.section, cold.mirror}} {
-		if t.m == nil {
-			continue
-		}
-		if rt.admin == nil {
-			rt.admin = &mirrorAdmin{}
-		}
-		// One slot: an optimize while a pass is already queued adds nothing.
-		trigger := make(chan struct{}, 1)
-		rt.admin.tiers = append(rt.admin.tiers, mirrorTier{t.name, t.m, trigger})
-		rt.mirrors = append(rt.mirrors, t.m)
-		rt.loops.Go(func() { _ = t.m.RunRepair(lctx, repairEvery, trigger) })
-	}
+	rt.startMirrorRepair(lctx, hotTier.section, hot.mirror)
+	rt.startMirrorRepair(lctx, coldTier.section, cold.mirror)
 	// Stopping hands back the leases of runs it cuts short, so another node
 	// or the next start picks them up at once.
 	rt.startCRLReload(lctx, set, opts.crlReloadInterval)
@@ -474,6 +460,20 @@ func openRuntime(
 	rt.loops.Go(func() { monitor.Run(lctx, quotaCheckEvery) })
 	rt.startUsageSampler(lctx)
 	return rt, nil
+}
+
+func (rt *Runtime) startMirrorRepair(ctx context.Context, name string, store *mirror.Store) {
+	if store == nil {
+		return
+	}
+	if rt.admin == nil {
+		rt.admin = &mirrorAdmin{}
+	}
+	// A second optimize request can share a pass that is already queued.
+	trigger := make(chan struct{}, 1)
+	rt.admin.tiers = append(rt.admin.tiers, mirrorTier{name, store, trigger})
+	rt.mirrors = append(rt.mirrors, store)
+	rt.loops.Go(func() { _ = store.RunRepair(ctx, repairEvery, trigger) })
 }
 
 func (rt *Runtime) startUsageSampler(ctx context.Context) {

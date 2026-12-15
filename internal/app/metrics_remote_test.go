@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
@@ -86,17 +85,13 @@ func TestAccMetricsRemoteRead(t *testing.T) {
 func assertRemoteFamiliesAreListed(t *testing.T) {
 	t.Helper()
 	up := metricsUpstream(t)
-	rt, h := testMetricsRouter(t, true, false, up.URL)
+	_, h := testMetricsRouter(t, true, false, up.URL)
 	readMetricsRemote(t, h, up, false)
-	var text strings.Builder
-	if err := rt.Telemetry.WriteText(t.Context(), &text, nil); err != nil {
-		t.Fatal(err)
-	}
-	f := observetest.Parse(t, text.String())
+	f := scrapeArtifactory(t, h)
 	for _, name := range []string{"artifactweave_upstream_requests_total", "artifactweave_remote_cache_reads_total", "artifactweave_blob_operations_total"} {
 		if !f.Has(name) {
 			t.Errorf("guard fixture missing %s: %v", name, f.Names())
 		}
 	}
-	assertJFrogFamiliesAreListed(t, f, "OBS-05")
+	assertArtifactoryFamiliesAreListed(t, f)
 }

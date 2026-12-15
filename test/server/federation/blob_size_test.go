@@ -20,6 +20,7 @@ import (
 
 // sizeEvent is a real repository item event with independently controlled
 // declared size. Its content remains the legitimate bytes held by the sender.
+// Its timestamp stays near the peer clock so the tests reach size validation.
 func sizeEvent(t *testing.T, origin, path, sum string, size, seq int64) outbox.OutboxEntry {
 	t.Helper()
 	payload, err := json.Marshal(map[string]string{"path": path})
@@ -28,7 +29,7 @@ func sizeEvent(t *testing.T, origin, path, sum string, size, seq int64) outbox.O
 	}
 	return outbox.OutboxEntry{
 		ID: fmt.Sprintf("%032x", seq), Origin: origin, Stream: repoStream, Seq: seq, EventType: "item.put", Payload: payload,
-		Time: outbox.HLC{Wall: 1900000000000 + seq}, BlobSHA256: sum, BlobSize: size,
+		Time: outbox.HLC{Wall: time.Now().UnixMilli() + seq}, BlobSHA256: sum, BlobSize: size,
 	}
 }
 
