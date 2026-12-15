@@ -62,6 +62,8 @@ type RepositoryReader interface {
 // fills it, records the status each edge returns (releases/api.StatusSink),
 // aborts a version's active jobs, and reads trackers back.
 type Distributor struct {
+	// Requested records a committed distribution tracker.
+	Requested func(context.Context)
 	Store     port.Store
 	Peers     fedapi.DistributionPeers
 	Transport releasesapi.DistributionTransport
@@ -248,6 +250,9 @@ func (d *Distributor) Distribute(ctx context.Context, p kernel.Principal, name, 
 		all, err := entries.of(tracker.ID)
 		if err != nil {
 			return err
+		}
+		if d.Requested != nil {
+			d.Store.AfterCommit(ctx, func() { d.Requested(ctx) })
 		}
 		streams, err = d.open(ctx, tracker, jobs, all)
 		return err

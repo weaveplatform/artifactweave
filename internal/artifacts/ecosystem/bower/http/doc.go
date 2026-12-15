@@ -119,4 +119,6 @@
 // stays cached), and download_policy_test.go (the blackout and the
 // patterns of local, virtual, Artifactory and Git remote repositories on
 // every route, and of the dependency rewrite).
+//
+// Package registration reads at most one byte beyond the 8 KiB form limit (#2363).
 package bowerhttp

@@ -38,7 +38,7 @@ A 200 response contains the stable `jfrogColdStorageNamespaceId`. This
 confirms the instance namespace. To verify cold storage I/O, use an isolated
 repository with known bytes and perform a real archive and restore. Preserve
 the primary database and both blob stores in disaster recovery planning.
-[Backup and restore](backup-restore.md).
+[Backup and restore](backup-restore.md#cold-tier).
 
 If `cold_blob.backend` is absent, the namespace still returns HTTP 200.
 Administrators can configure policies, run a legacy preview or a Smart dry

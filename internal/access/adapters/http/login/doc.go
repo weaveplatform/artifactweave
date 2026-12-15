@@ -35,4 +35,6 @@
 //
 // Implemented for #262: optional server-rendered npm/Terraform approval.
 // External identity providers and the full console remain separate work.
+//
+// The npm JSON and browser/OAuth form limits are covered at their exact byte boundaries (#2363).
 package login

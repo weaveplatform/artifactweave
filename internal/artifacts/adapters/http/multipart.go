@@ -55,17 +55,17 @@ func SelfAuthenticated() map[string]bool {
 // them untouched. Every call but a part PUT, which carries up to 5 GiB, is
 // under the management body limit.
 func (s ArtifactoryAPI) RegisterMultipartRoutes(r chi.Router) {
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).
+	r.With(middleware.BodyLimit(middleware.ManagementLimit(s.ManagementBodyLimit))).
 		Post(uploadsCreate, s.createMultipart)
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).
+	r.With(middleware.BodyLimit(middleware.ManagementLimit(s.ManagementBodyLimit))).
 		Post(uploadsURLPart, s.multipartPartURL)
 	// A part is up to 5 GiB: no management body limit.
 	r.Put(uploadsPart, s.putMultipartPart)
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).
+	r.With(middleware.BodyLimit(middleware.ManagementLimit(s.ManagementBodyLimit))).
 		Post(uploadsComplete, s.completeMultipart)
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).
+	r.With(middleware.BodyLimit(middleware.ManagementLimit(s.ManagementBodyLimit))).
 		Post(uploadsStatus, s.multipartStatus)
-	r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).
+	r.With(middleware.BodyLimit(middleware.ManagementLimit(s.ManagementBodyLimit))).
 		Post(uploadsAbort, s.abortMultipart)
 }
 

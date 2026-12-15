@@ -32,6 +32,7 @@ import (
 )
 
 const (
+	maxMetadataBody  = 1 << 20
 	maxUploadFiles   = 256
 	maxSnapshotFiles = 10000
 	maxCommitBody    = 64 << 20
@@ -83,7 +84,7 @@ func (h handler) preupload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request preuploadRequest
-	if err := boundedJSON(r, 1<<20, &request); err != nil || len(request.Files) == 0 ||
+	if err := boundedJSON(r, maxMetadataBody, &request); err != nil || len(request.Files) == 0 ||
 		len(request.Files) > maxUploadFiles {
 		h.k.Error(w, r, apierror.New(http.StatusBadRequest, "invalid preupload request"))
 		return
@@ -645,7 +646,7 @@ func (h handler) lfsBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request lfsBatchRequest
-	if boundedJSON(r, 1<<20, &request) != nil || request.Operation != "upload" ||
+	if boundedJSON(r, maxMetadataBody, &request) != nil || request.Operation != "upload" ||
 		len(request.Objects) == 0 || len(request.Objects) > maxUploadFiles || h.o.Keys == nil {
 		h.k.Error(w, r, apierror.New(http.StatusBadRequest, "invalid LFS batch"))
 		return

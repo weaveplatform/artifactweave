@@ -33,6 +33,8 @@ const (
 // The public legacy layout specifies paths and the revision property, but no
 // stable metadata JSON schema or upgrade request. This is an artifactweave
 // operation, deliberately separate from the JFrog and Hub wire contracts.
+const maxMigrationBody = 8192
+
 type migrationRequest struct {
 	Layout    string `json:"layout"`
 	Kind      string `json:"kind"`
@@ -103,7 +105,7 @@ func (h handler) migrateLegacy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request migrationRequest
-	if err := boundedJSON(r, 8192, &request); err != nil || r.URL.RawQuery != "" {
+	if err := boundedJSON(r, maxMigrationBody, &request); err != nil || r.URL.RawQuery != "" {
 		h.k.Error(w, r, apierror.New(http.StatusBadRequest, "invalid migration JSON or query"))
 		return
 	}

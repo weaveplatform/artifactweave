@@ -50,6 +50,9 @@
 //
 // # Invariants
 //
+//   - JSON envelopes and raw state uploads each have an independent 64 MiB
+//     limit. The service buffers the state to validate and seal it before
+//     publishing a version.
 //   - Only the ping probe and the upload of a state version's content skip
 //     authentication, and the full route is checked, so a query token never
 //     bypasses another API.
@@ -91,6 +94,7 @@
 //
 // # Status
 //
+// P18 RUN-02 (#2363) bounds buffered state uploads before publication.
 // Implemented P8. Moved here in P9d.
 //
 // # Testing

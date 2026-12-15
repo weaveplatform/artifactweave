@@ -105,6 +105,20 @@ func Seed(t *testing.T, db SeedStore) {
 	}
 }
 
+// UnreadBody fails the test if a handler touches a body it is expected to ignore.
+func UnreadBody(t *testing.T) io.Reader {
+	t.Helper()
+	return unreadBody{t}
+}
+
+type unreadBody struct{ t *testing.T }
+
+func (b unreadBody) Read([]byte) (int, error) {
+	b.t.Helper()
+	b.t.Error("handler read a request body it should ignore")
+	return 0, io.EOF
+}
+
 // Do serves one request to h in process and returns the recorded response.
 // It sets each of headers on the request and sends body, or no body at all
 // when body is empty.
@@ -116,7 +130,14 @@ func Do(
 	if body != "" {
 		reader = strings.NewReader(body)
 	}
-	r := httptest.NewRequest(method, path, reader)
+	return DoWithBody(t, h, method, path, headers, reader)
+}
+
+// DoWithBody serves an in-process request using the supplied reader, including
+// UnreadBody when the test needs to observe whether the handler reads it.
+func DoWithBody(t *testing.T, h http.Handler, method, path string, headers map[string]string, body io.Reader) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequest(method, path, body)
 	for k, v := range headers {
 		r.Header.Set(k, v)
 	}

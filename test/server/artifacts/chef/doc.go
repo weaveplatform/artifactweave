@@ -62,6 +62,8 @@
 //
 // # Status
 //
+// RUN-02 verifies each cookbook delete path with an unread request body.
+//
 // Implemented P9c (the plan's P33 group). P9d moved the tests here from the
 // server root (TST-06).
 package chef

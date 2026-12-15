@@ -300,25 +300,43 @@ func TestAccAPILimitExemptProbes(t *testing.T) {
 			}
 		})
 	}
-	worlds["unavailable"] = newItemWorld(t, false, func(c *RouterConfig) {
-		var err error
-		withWorkers(c)
-		c.RequestLimits, err = apilimit.New(unavailableBudgetStore{}, apilimit.Default(), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-	})
+	for _, name := range []string{"unavailable", "draining"} {
+		worlds[name] = newItemWorld(t, false, func(c *RouterConfig) {
+			var err error
+			withWorkers(c)
+			c.Draining = func() bool { return name == "draining" }
+			c.RequestLimits, err = apilimit.New(unavailableBudgetStore{}, apilimit.Default(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
 	for name, w := range worlds {
-		// Spend every allowance first, the shared authentication one too.
-		_ = w.do(http.MethodGet, "/artifactory/api/search/spent", "admin", "")
-		for _, probe := range probes {
-			for range 3 {
-				rec := w.do(http.MethodGet, probe, "", "")
-				if rec.Code != http.StatusOK || rec.Header().Get("RateLimit-Policy") != "" {
-					t.Errorf("%s: GET %s: %d %v %s", name, probe, rec.Code, rec.Header(), rec.Body)
+		t.Run(name, func(t *testing.T) {
+			// Spend every allowance first, the shared authentication one too.
+			_ = w.do(http.MethodGet, "/artifactory/api/search/spent", "admin", "")
+			for _, probe := range probes {
+				want := http.StatusOK
+				if name == "draining" {
+					switch probe {
+					case "/worker/api/v1/system/readiness":
+						want = http.StatusServiceUnavailable
+					case "/artifactory/api/system/ping", "/access/api/v1/system/ping",
+						"/artifactory/api/v1/system/readiness", "/access/api/v1/system/readiness", "/router/api/v1/system/readiness":
+						want = http.StatusInternalServerError
+					}
+				}
+				for range 3 {
+					rec := w.do(http.MethodGet, probe, "", "")
+					if rec.Code != want || rec.Header().Get("RateLimit-Policy") != "" {
+						t.Errorf("%s: GET %s: %d %v %s", name, probe, rec.Code, rec.Header(), rec.Body)
+					}
+					if want == http.StatusServiceUnavailable && !strings.Contains(rec.Body.String(), "workers are not ready") {
+						t.Errorf("GET %s: want Workers readiness, got %s", probe, rec.Body)
+					}
 				}
 			}
-		}
+		})
 	}
 	// Artifactory's three, Access's three and the Workers service's two
 	// besides the router's three hand-written ones.
@@ -366,6 +384,7 @@ func (w *itemWorld) peerDo(method, target string) *httptest.ResponseRecorder {
 // on each store. A single occupied permit and one spent budget suffice.
 func TestAccAPILimitTelemetryClass(t *testing.T) {
 	const ordinary = "/artifactory/api/system/version"
+	const ordinaryDistribution = "/distribution/api/v1/system/info"
 	newLimits := func(t *testing.T, store apilimit.Store, options apilimit.Options, now time.Time) *apilimit.Service {
 		t.Helper()
 		service, err := apilimit.New(store, options, func() time.Time { return now })
@@ -392,6 +411,11 @@ func TestAccAPILimitTelemetryClass(t *testing.T) {
 				defer release()
 				rec := world.do(http.MethodGet, metricsPath, "admin", "")
 				checkMetricsAnswer(t, rec, http.StatusOK)
+				dist := world.do(http.MethodGet, distributionMetricsPath, "admin", "")
+				checkDistributionMetricsAnswer(t, dist, http.StatusOK)
+				if dist.Header().Get("RateLimit") != "" || dist.Header().Get("RateLimit-Policy") != "" {
+					t.Fatal(dist.Header())
+				}
 				if rec.Header().Get("RateLimit") != "" || rec.Header().Get("RateLimit-Policy") != "" {
 					t.Fatal(rec.Header())
 				}
@@ -441,6 +465,10 @@ func TestAccAPILimitTelemetryClass(t *testing.T) {
 				ordinaryRefusal := refuse(t, newLimits(t, store, o, now), ordinary, 1)
 				metricsRefusal := refuse(t, newLimits(t, store, o, now.Add(time.Minute)), metricsPath, 1)
 				compare(t, metricsRefusal, ordinaryRefusal, http.StatusTooManyRequests)
+				distOrdinary := refuse(t, newLimits(t, store, o, now.Add(2*time.Minute)), ordinaryDistribution, 1)
+				distMetrics := refuse(t, newLimits(t, store, o, now.Add(3*time.Minute)), distributionMetricsPath, 1)
+				compare(t, distMetrics, distOrdinary, http.StatusTooManyRequests)
+				wantDistributionEnvelope(t, distMetrics, http.StatusTooManyRequests)
 				if !strings.Contains(metricsRefusal.Header().Get("RateLimit-Policy"), "authentication") {
 					t.Fatal(metricsRefusal.Header())
 				}
@@ -450,5 +478,8 @@ func TestAccAPILimitTelemetryClass(t *testing.T) {
 	t.Run("store_failure_refuses", func(t *testing.T) {
 		limits := newLimits(t, unavailableBudgetStore{}, apilimit.Default(), time.Unix(100, 0))
 		compare(t, refuse(t, limits, metricsPath, 0), refuse(t, limits, ordinary, 0), http.StatusServiceUnavailable)
+		dist := refuse(t, limits, distributionMetricsPath, 0)
+		compare(t, dist, refuse(t, limits, ordinaryDistribution, 0), http.StatusServiceUnavailable)
+		wantDistributionEnvelope(t, dist, http.StatusServiceUnavailable)
 	})
 }

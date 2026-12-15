@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
@@ -142,16 +143,16 @@ func TestAccNuGetClientWrites(t *testing.T) {
 		t.Fatalf("download %d", rec.Code)
 	}
 	// A relist, then dotnet nuget delete, each with the key.
-	if rec := do(t, h, http.MethodPost, v2+"Acme.Lib/1.0.0", key("admin:pw"), ""); rec.Code != 200 {
+	if rec := support.DoWithBody(t, h, http.MethodPost, v2+"Acme.Lib/1.0.0", key("admin:pw"), support.UnreadBody(t)); rec.Code != 200 {
 		t.Fatalf("relist %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(
+	if rec := support.DoWithBody(
 		t,
 		h,
 		http.MethodDelete,
 		v2+"Acme.Lib/1.0.0",
 		key("admin:pw"),
-		"",
+		support.UnreadBody(t),
 	); rec.Code != 204 {
 		t.Fatalf("delete %d %s", rec.Code, rec.Body)
 	}

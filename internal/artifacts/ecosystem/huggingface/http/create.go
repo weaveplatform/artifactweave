@@ -29,7 +29,7 @@ type createRepoRequest struct {
 // visible when its first immutable commit is published.
 func (h handler) createRepo(w http.ResponseWriter, r *http.Request) {
 	var request createRepoRequest
-	if r.URL.RawQuery != "" || boundedJSON(r, 1<<20, &request) != nil {
+	if r.URL.RawQuery != "" || boundedJSON(r, maxMetadataBody, &request) != nil {
 		h.k.Error(w, r, apierror.New(http.StatusBadRequest, "invalid Hugging Face create request"))
 		return
 	}
@@ -82,7 +82,7 @@ func (h handler) createBranch(w http.ResponseWriter, r *http.Request) {
 	branch := chi.URLParam(r, "revision")
 	refPath, valid := format.RefPath(id, branch)
 	var request createBranchRequest
-	if !ok || !valid || r.URL.RawQuery != "" || boundedJSON(r, 1<<20, &request) != nil {
+	if !ok || !valid || r.URL.RawQuery != "" || boundedJSON(r, maxMetadataBody, &request) != nil {
 		h.k.Error(w, r, apierror.New(http.StatusBadRequest, "invalid Hugging Face branch request"))
 		return
 	}

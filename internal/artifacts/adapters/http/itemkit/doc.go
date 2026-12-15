@@ -312,6 +312,8 @@
 //
 // # Status
 //
+// RUN-02 (#2363) keeps stored RPM keys readable when the request limit changes.
+//
 // Implemented P1 to P9c as the server root's item routes and helpers;
 // split out as the item kit in P9d (WEB-06), which also narrowed its store
 // to Store (ART-22). P10 gave DeployTarget 7.x's answers for a virtual

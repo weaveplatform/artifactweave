@@ -72,6 +72,7 @@
 //
 // # Status
 //
+// RUN-02 (#2363) adds the management body limit to the server section.
 // P18 SEC-07 validates federation.future_event_allowance from YAML,
 // the environment and dotted overrides. The default is five minutes.
 //
@@ -83,5 +84,6 @@
 // here in P9d (WEB-18) unchanged; WEB-19 added the module settings accessors.
 // P15 DIST-01 (#2084) added the distribution section, and P17 API-02
 // (#2247) the workers section. P18 RUN-01 (#2362) added the server section
-// for request-header and keep-alive limits.
+// for request-header and keep-alive limits. RUN-03 (#2364) adds the
+// optional shutdown delay and the timeout for each drain.
 package config

@@ -37,6 +37,7 @@ type healthStore struct {
 	*inmem.Store
 	fail       atomic.Pointer[error]
 	noDeadline atomic.Bool
+	reads      atomic.Int64
 }
 
 func (s *healthStore) Instance() instance.InstanceStore {
@@ -49,6 +50,7 @@ type healthInstance struct {
 }
 
 func (i healthInstance) Get(ctx context.Context) (instance.InstanceIdentity, error) {
+	i.s.reads.Add(1)
 	if _, ok := ctx.Deadline(); !ok {
 		i.s.noDeadline.Store(true)
 	}
@@ -61,10 +63,12 @@ func (i healthInstance) Get(ctx context.Context) (instance.InstanceIdentity, err
 // healthBlobs fails Exists while fail holds an error.
 type healthBlobs struct {
 	blob.Store
-	fail atomic.Pointer[error]
+	fail  atomic.Pointer[error]
+	reads atomic.Int64
 }
 
 func (b *healthBlobs) Exists(ctx context.Context, sha string) (bool, error) {
+	b.reads.Add(1)
 	if err := b.fail.Load(); err != nil {
 		return false, *err
 	}
@@ -72,10 +76,11 @@ func (b *healthBlobs) Exists(ctx context.Context, sha string) (bool, error) {
 }
 
 type healthFixture struct {
-	h     http.Handler
-	db    *healthStore
-	blobs *healthBlobs
-	logs  *bytes.Buffer
+	h        http.Handler
+	db       *healthStore
+	blobs    *healthBlobs
+	logs     *bytes.Buffer
+	draining *atomic.Bool
 }
 
 func newHealthFixture(t *testing.T, identity bool) healthFixture {
@@ -93,9 +98,11 @@ func newHealthFixture(t *testing.T, identity bool) healthFixture {
 		t.Fatal(err)
 	}
 	f := healthFixture{
-		db: &healthStore{Store: db}, blobs: &healthBlobs{Store: files}, logs: &bytes.Buffer{},
+		draining: &atomic.Bool{},
+		db:       &healthStore{Store: db}, blobs: &healthBlobs{Store: files}, logs: &bytes.Buffer{},
 	}
 	f.h = New(Config{
+		Draining:      f.draining.Load,
 		CompatVersion: "7.155.0",
 		Store:         f.db,
 		Blobs:         f.blobs,
@@ -176,6 +183,35 @@ func TestAccProbesHealthy(t *testing.T) {
 	}, livenessCases...))
 	if f.db.noDeadline.Load() {
 		t.Error("a probe read the database without a deadline")
+	}
+}
+
+func TestAccProbesDraining(t *testing.T) {
+	const reason = "The server is shutting down"
+	for name, cases := range map[string][]probeCase{
+		"readiness": {
+			{"/artifactory/api/v1/system/readiness", 500, `{"errors":[{"status":500,"message":"` + reason + `"}]}`},
+			{"/access/api/v1/system/readiness", 500, `{"errors":[{"code":"INTERNAL_ERROR","message":"` + reason + `"}]}`},
+			{"/router/api/v1/system/readiness", 500, `{"errors":[{"status":500,"message":"` + reason + `"}]}`},
+		},
+		"ping": {
+			{"/artifactory/api/system/ping", 500, reason},
+			{"/access/api/v1/system/ping", 500, reason},
+		},
+		"liveness": livenessCases,
+		"router_health": {
+			{"/router/api/v1/system/health", 200, routerHealthBody(healthInstanceID, stateHealthy, "OK", stateHealthy, "OK")},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newHealthFixture(t, true)
+			f.draining.Store(true)
+			db, blobs := f.db.reads.Load(), f.blobs.reads.Load()
+			checkProbes(t, f.h, cases)
+			if name != "router_health" && (db != f.db.reads.Load() || blobs != f.blobs.reads.Load()) {
+				t.Error("probe read a store while draining")
+			}
+		})
 	}
 }
 

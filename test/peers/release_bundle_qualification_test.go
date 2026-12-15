@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
+	"github.com/weaveplatform/artifactweave/internal/platform/observe/observetest"
 	releasesapi "github.com/weaveplatform/artifactweave/internal/releases/api"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/signing"
@@ -284,6 +285,17 @@ func (q *bundleQualification) distribute(t *testing.T) {
 		len(got.EdgeNodes) != 1 || got.EdgeNodes[0].Status != "Completed" {
 		t.Fatalf("distribution tracker: %+v", got)
 	}
+	for _, site := range []struct {
+		instance *peers.Instance
+		requests float64
+	}{{q.src, 1}, {q.selected, 0}} {
+		body := expect(t, site.instance, http.MethodGet, "/distribution/api/v1/metrics", "", http.StatusOK)
+		families := observetest.Parse(t, body)
+		if got, ok := families.Value("jfds_total_number_of_distribution_requests_total", nil); !ok || got != site.requests {
+			t.Errorf("%s: distribution requests = %v (present %t), want %v", site.instance.Name, got, ok, site.requests)
+		}
+	}
+
 	for _, f := range []string{"a.bin", "b.bin"} {
 		path := "dist/content/" + f
 		awaitFile(t, []*peers.Instance{q.selected}, path, f+" qualification")
@@ -403,7 +415,6 @@ func (q *bundleQualification) retention(t *testing.T) {
 
 func (q *bundleQualification) retainedOperations(t *testing.T) {
 	for _, route := range []string{
-		"GET /v1/metrics",
 		"POST /v1/release_bundle/app/2/trigger_xray_scan",
 		"GET /v1/system/support/bundles",
 		"POST /v1/system/support/bundle",

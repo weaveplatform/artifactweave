@@ -82,3 +82,40 @@ func TestUnitModelIdentityRejectsInvalidEscapes(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitModelCommitBodyLimit(t *testing.T) {
+	// Keep each field within its own limit so only the envelope distinguishes
+	// the two requests. The shorter form leaves room for its MIME headers.
+	for _, tc := range []struct {
+		name      string
+		allowance int
+		valid     bool
+	}{
+		{"within aggregate limit", 1024, true}, {"over aggregate limit", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var body bytes.Buffer
+			writer := multipart.NewWriter(&body)
+			manifest := validManifest + strings.Repeat(" ", maxCommitBody-maxCommitProperties-len(validManifest))
+			props := "{}" + strings.Repeat(" ", maxCommitProperties-2-tc.allowance)
+			if err := writer.WriteField("modelManifest", manifest); err != nil {
+				t.Fatal(err)
+			}
+			if err := writer.WriteField("additionalData", props); err != nil {
+				t.Fatal(err)
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if (body.Len() <= maxCommitBody) != tc.valid {
+				t.Fatal("invalid multipart fixture length", body.Len())
+			}
+			req := httptest.NewRequest("PUT", "/", &body)
+			req.Header.Set("Content-Type", writer.FormDataContentType())
+			_, _, err := readCommit(httptest.NewRecorder(), req)
+			if (err == nil) != tc.valid {
+				t.Fatalf("expected valid=%v, got %v", tc.valid, err)
+			}
+		})
+	}
+}

@@ -440,8 +440,10 @@ func Default() Config {
 		Metrics: defaultMetrics(),
 		Workers: defaultWorkers(),
 		Server: Server{
-			ReadHeaderTimeout: DefaultServerReadHeaderTimeout,
-			MaxHeaderBytes:    DefaultServerMaxHeaderBytes,
+			ReadHeaderTimeout:   DefaultServerReadHeaderTimeout,
+			MaxHeaderBytes:      DefaultServerMaxHeaderBytes,
+			ManagementBodyLimit: DefaultServerManagementBodyLimit,
+			DrainTimeout:        DefaultServerDrainTimeout,
 		},
 	}
 }

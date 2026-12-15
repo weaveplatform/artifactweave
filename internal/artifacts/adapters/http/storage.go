@@ -143,7 +143,7 @@ func (s ArtifactoryAPI) RegisterStorageRoutes(r chi.Router) {
 		r.Delete(p, s.deleteProperties)
 	}
 	for _, p := range append(httpkit.ChiPatterns(metadataPrefix+"{repoKey}/{itemPath}"), metadataPrefix+"{repoKey}") {
-		r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).Patch(p, s.patchMetadata)
+		r.With(middleware.BodyLimit(middleware.ManagementLimit(s.ManagementBodyLimit))).Patch(p, s.patchMetadata)
 	}
 }
 
