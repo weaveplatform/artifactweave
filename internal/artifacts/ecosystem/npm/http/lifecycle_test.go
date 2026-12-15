@@ -465,3 +465,13 @@ func TestAccLifecycleStoreFaults(t *testing.T) {
 	wantStatus(t, f.send("PUT", registry+"rich", "admin", bytes.NewReader(encodeDoc(t, doc))),
 		http.StatusInternalServerError)
 }
+
+func TestAccDistTagReadBound(t *testing.T) {
+	f := newFixture(t)
+	f.deployRich(t)
+	const version = `"1.0.0"`
+	body := strings.Repeat(" ", (64<<10)-len(version)) + version
+	path := tags + "rich/dist-tags/qa"
+	wantStatus(t, f.send("PUT", path, "tagger", strings.NewReader(body)), http.StatusOK)
+	wantStatus(t, f.send("PUT", path, "tagger", strings.NewReader(" "+body)), http.StatusBadRequest)
+}

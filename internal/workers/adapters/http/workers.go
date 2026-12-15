@@ -32,6 +32,9 @@ const minVersionForProjects = "7.95.0"
 // Its zero value, which a router built without the module mounts, answers 501
 // for every operation it holds.
 type WorkersAPI struct {
+	// Draining reports a stop signal before readiness queries the module.
+	// Nil means the server never drains.
+	Draining func() bool
 	// Ready reports whether the module can serve: nil when it can, and the
 	// reason otherwise. Nil marks the zero value.
 	Ready func(context.Context) error
@@ -83,6 +86,9 @@ func (s WorkersAPI) CheckWorkersReadiness(
 ) (workergen.CheckWorkersReadinessResponseObject, error) {
 	if err := s.served(); err != nil {
 		return nil, err
+	}
+	if s.Draining != nil && s.Draining() {
+		return nil, apierror.New(http.StatusServiceUnavailable, "workers are not ready")
 	}
 	if err := s.Ready(ctx); err != nil {
 		httpkit.NoteCause(ctx, err)

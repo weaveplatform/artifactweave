@@ -57,7 +57,7 @@ func releasesWith(t *testing.T, db *inmem.Store, tokens *token.Service, blobs bl
 	if err := releaseBundleDirs(cfg); err != nil {
 		t.Fatal(err)
 	}
-	mods, err := buildModules(cfg, moduleDeps{
+	mods, err := buildModules(t.Context(), cfg, moduleDeps{
 		store: db, instanceID: id, tokens: tokens, blobs: blobs, work: queue, transport: &boundTransport{},
 	})
 	if err != nil {
@@ -104,6 +104,12 @@ func distributionStatusRows() []statusCase {
 		settings = "/distribution/api/v1/system/settings"
 	)
 	return []statusCase{
+		{"GET " + distributionMetricsPath, distributionMetricsPath, "", "", 401},
+		{"GET " + distributionMetricsPath, distributionMetricsPath, "anonymous", "", 401},
+		{"GET " + distributionMetricsPath, distributionMetricsPath, "user", "", 403},
+		{"GET " + distributionMetricsPath, distributionMetricsPath, "tok-storage", "", 403},
+		{"GET " + distributionMetricsPath, distributionMetricsPath, "tok-metrics", "", 200},
+		{"GET " + distributionMetricsPath, distributionMetricsPath, "admin", "", 200},
 		{info, "/distribution/api/v1/system/info", "admin", "", 200},
 		{info, "/distribution/api/v1/system/info", "user", "", 200},
 		{info, "/distribution/api/v1/system/info", "", "", 401},
@@ -198,6 +204,7 @@ func distributionSecurityStatusRows() []statusCase {
 // administrator's.
 func distributionMatrixRows() []matrixRow {
 	return []matrixRow{
+		at("GET "+distributionMetricsPath, "", systemReaders("metrics"), http.StatusOK),
 		at("GET /distribution/api/v1/system/info", "", signedIn, http.StatusOK),
 		at("GET /distribution/api/v1/system/ping", "", anyone, http.StatusOK),
 		at("GET /distribution/api/v1/system/settings", "", administrators, http.StatusOK),
@@ -417,18 +424,17 @@ var distributionRetained = []struct{ route, phase string }{
 	{"PUT /distribution/api/v1/system/support/bundle/{bundle_id}", "P38"},
 	{"DELETE /distribution/api/v1/system/support/bundle/{bundle_id}", "P38"},
 	{"GET /distribution/api/v1/system/support/bundle/{bundle_id}/archive", "P38"},
-	{"GET /distribution/api/v1/metrics", "P18"},
 	{"POST /distribution/api/v1/release_bundle/{release_bundle_name}/{release_bundle_version}/trigger_xray_scan", "P26"},
 }
 
-// TestUnitDistributionRetainedOperations: the sixteen retained operations
+// TestUnitDistributionRetainedOperations: the fifteen retained operations
 // answer an administrator 501 in the Distribution envelope, with the
 // releases module mounted, and their spec descriptions name the phase that
 // receives them (decision 0023, retained operations).
 // The support-bundle ones name P38 (owner decision of 2026-12-09).
 func TestUnitDistributionRetainedOperations(t *testing.T) {
-	if len(distributionRetained) != 16 {
-		t.Fatalf("%d retained operations, want 16", len(distributionRetained))
+	if len(distributionRetained) != 15 {
+		t.Fatalf("%d retained operations, want 15", len(distributionRetained))
 	}
 	h := distributionRouter(t)
 	doc := loadSpec(t, "distribution.openapi.yaml")

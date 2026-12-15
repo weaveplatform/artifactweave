@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	distributiongen "github.com/weaveplatform/artifactweave/internal/platform/gen/distribution"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/observe"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
 	bundlesigning "github.com/weaveplatform/artifactweave/internal/releases/core/signing"
@@ -20,11 +22,13 @@ import (
 const settingsPath = "/distribution/api/v1/system/settings"
 
 // DistributionAPI is the releases module's part of the Distribution spec's
-// strict server. Its zero value, which a router built without the module
-// mounts, answers 501 for every operation it holds.
+// strict server. A missing service answers 501 for the operations it owns;
+// an authorized scrape with collection disabled returns empty exposition.
 type DistributionAPI struct {
-	System   *distribution.System
-	Security Security
+	Telemetry  *observe.Telemetry
+	Authorizer accessapi.Authorizer
+	System     *distribution.System
+	Security   Security
 	// Bundles serves the release bundle v1 versions.
 	Bundles *bundlev1.Service
 	// Keys serves the bundle signing keys (keys/pgp).

@@ -2,7 +2,7 @@
 
 Status: Accepted (2026-12-10)
 
-Implementation status (2026-12-10): **implemented in P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). The domain types, initial wire projections and converter round-trip tests are in place. P18 owns the bundled-schema proof ([#2393](https://github.com/weaveplatform/artifactweave/issues/2393)), and P20 owns the expanded inventory.
+Implementation status (2026-12-14): **implemented in P1 (Done 2026-10-13)** ([Build status](../../implementation/plan.md#build-status)). P18 verifies the initial wire projections against the bundled schemas ([#2393](https://github.com/weaveplatform/artifactweave/issues/2393)). P20 owns the expanded inventory.
 
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on
 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)).
@@ -121,11 +121,12 @@ Alternatives considered:
 - `TestUnitPermissionAccessRoundTrip`, `TestUnitUserLegacyRoundTrip`,
   `TestUnitUserAccessRoundTrip` and `TestUnitGroupRoundTrips` exercise permission,
   user and group converters.
-- **Not delivered (owner: P18).** [#2393](https://github.com/weaveplatform/artifactweave/issues/2393)
-  owns validation of populated converter outputs against bundled schemas.
-  The domain-model contract requires a fully populated domain value to round-trip
-  through every wire converter and validate against the matching schema in
-  `api/*.openapi.yaml`, so a field added in one place fails CI when it is missing elsewhere.
+- `TestUnitDomainConvertersMatchBundledSchemas` verifies populated permission,
+  user, and group converter outputs and round trips. It also calls the live identity,
+  repository, and storage read routes and validates their response projections against
+  the matching bundled operation schemas. A populated optional field must still be
+  declared. Remote repository reads are checked for both roles and media types on v1
+  and v2. The public response omits the upstream URL. The administrator schema requires it.
 - The Terraform fixture and the JFrog CLI acceptance features exercise the fields the
   oracle cannot see.
 - Store contract suites (`storetest`) assert that every column in section 4 of the

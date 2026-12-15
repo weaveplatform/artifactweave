@@ -65,4 +65,6 @@
 //
 // Implemented P7; P9b moved the tests here from the server root (issue 673),
 // and P9d the remote suites from internal/app (TST-07, issue 1096).
+//
+// The calculation and POM generation tests exercise their successful operations with an unread request body (#2363).
 package maven

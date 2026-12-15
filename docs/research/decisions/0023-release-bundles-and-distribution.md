@@ -761,14 +761,15 @@ them before P19a's delivery (#1767).
 
 ### Retained operations
 
-Sixteen operations keep their 501 in the Distribution envelope after P15. An unavailable
+Distribution metrics are served since P18, with the families listed in [research 41](../41-open-metrics-7x.md).
+
+Fifteen operations keep their 501 in the Distribution envelope after P15. An unavailable
 dependency stays explicit until its phase supplies the behavior.
 
 | Operations | Count | Receiving phase |
 |---|---|---|
 | `/distribution/api/v2/distribution`: `distribute`, `abort`, `remote_delete`, the two `trackers` reads, tracker `priority`, `key/{key_name}` and `key/propagate/{key_name}` | 8 | P24, with Lifecycle/RBv2 |
 | `/distribution/api/v1/system/support/bundle` and `bundles` (create, list, read, update, delete, archive) | 6 | P38 |
-| `/distribution/api/v1/metrics` | 1 | P18 |
 | `.../release_bundle/{name}/{version}/trigger_xray_scan` | 1 | P26 |
 
 ## Rationale

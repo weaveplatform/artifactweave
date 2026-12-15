@@ -22,6 +22,8 @@
 //
 // # Outputs
 //
+//   - The Distribution metrics endpoint exposes process-lifetime release and distribution
+//     counters recorded after their transactions commit.
 //   - API: the module's releasesapi.API, whose Distribution is the edge's
 //     receiver (core/distribution) when its dependencies are given, and
 //     whose StatusSink is the source's distribution when the
@@ -71,7 +73,7 @@
 //
 // The module binds immediate bundle signing to the same alias-aware key service as key administration.
 //
-// P18 supplies the shared metric provider to this module.
+// P18 registers release-bundle and distribution instruments on the shared metric provider.
 //
 // P15: the module is assembled and serves the Distribution system operations
 // (RB-01), the release bundle v1 versions (RB-03), the Distribution

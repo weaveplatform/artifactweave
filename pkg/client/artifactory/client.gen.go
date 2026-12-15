@@ -5711,6 +5711,9 @@ type PromotionMessage struct {
 // PromotionMessageLevel Optional within this object. Severity of the message, in upper case.
 type PromotionMessageLevel string
 
+// PublicRemoteRepositoryConfiguration The remote repository fields visible to a reader without administrative access. The upstream URL and settings are omitted.
+type PublicRemoteRepositoryConfiguration = repo.Config
+
 // PudDirectoryInfo Progress of the prune process within one blob store directory.
 type PudDirectoryInfo struct {
 	// BinariesCleaned Optional within this object. Unreferenced blobs deleted from this directory. In a dry run, the number that would be deleted.
@@ -6135,6 +6138,9 @@ type RemoteRepoChecksumPolicyType string
 // RemoteRepositoryConfiguration Configuration of a remote repository: a proxy and cache of an upstream registry. The cache is addressed as <key>-cache in item paths and search results but is not itself a repository.
 type RemoteRepositoryConfiguration = repo.Config
 
+// RemoteRepositoryReadConfiguration The administrator configuration with a required upstream URL, or the public subset without the upstream settings.
+type RemoteRepositoryReadConfiguration = repo.Config
+
 // RemoveRepositoryFailureReport Report returned when deleting a repository did not fully succeed. The configuration is kept whenever this shape is returned.
 type RemoveRepositoryFailureReport struct {
 	// DeleteArtifactsFailureCount Required within this object. Total artifacts that could not be removed; may exceed the length of errors, which is a capped sample.
@@ -6344,8 +6350,11 @@ type RepoBulkRemovalReport_Reports_Item struct {
 	union json.RawMessage
 }
 
-// RepositoryConfiguration A repository configuration of any class, discriminated by rclass. This is the shape every create, update and read operation uses; the class-specific schemas list the fields each class honours.
+// RepositoryConfiguration A full repository configuration of any class, discriminated by rclass. The class-specific schemas list the fields each class honours.
 type RepositoryConfiguration = repo.Config
+
+// RepositoryReadConfiguration A repository configuration as visible to the caller, discriminated by rclass.
+type RepositoryReadConfiguration = repo.Config
 
 // RepositorySummary Per-repository row of the storage summary. The trash can has a row of its own, `auto-trashcan`. The list ends with a synthetic row whose `repoKey` is `TOTAL`, which sums every other row and has no `packageType`, `projectKey` or `percentage`.
 type RepositorySummary struct {
@@ -63755,13 +63764,13 @@ type GetRepositoryConfigurationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *RepositoryConfiguration
+	JSON200 *RepositoryReadConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json` response
 	ApplicationvndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationJSON200 *FederatedRepositoryConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.LocalRepositoryConfiguration+json` response
 	ApplicationvndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationJSON200 *LocalRepositoryConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` response
-	ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 *RemoteRepositoryConfiguration
+	ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 *RemoteRepositoryReadConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json` response
 	ApplicationvndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationJSON200 *VirtualRepositoryConfiguration
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -63783,7 +63792,7 @@ type GetRepositoryConfigurationResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetRepositoryConfigurationResponse) GetJSON200() *RepositoryConfiguration {
+func (r GetRepositoryConfigurationResponse) GetJSON200() *RepositoryReadConfiguration {
 	return r.JSON200
 }
 
@@ -63798,7 +63807,7 @@ func (r GetRepositoryConfigurationResponse) GetApplicationvndOrgJfrogArtifactory
 }
 
 // GetApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 returns the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` response
-func (r GetRepositoryConfigurationResponse) GetApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200() *RemoteRepositoryConfiguration {
+func (r GetRepositoryConfigurationResponse) GetApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200() *RemoteRepositoryReadConfiguration {
 	return r.ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200
 }
 
@@ -77953,13 +77962,13 @@ type GetRepositoryConfigurationV2Response struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *RepositoryConfiguration
+	JSON200 *RepositoryReadConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json` response
 	ApplicationvndOrgJfrogArtifactoryRepositoriesFederatedRepositoryConfigurationJSON200 *FederatedRepositoryConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.LocalRepositoryConfiguration+json` response
 	ApplicationvndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationJSON200 *LocalRepositoryConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` response
-	ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 *RemoteRepositoryConfiguration
+	ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 *RemoteRepositoryReadConfiguration
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.VirtualRepositoryConfiguration+json` response
 	ApplicationvndOrgJfrogArtifactoryRepositoriesVirtualRepositoryConfigurationJSON200 *VirtualRepositoryConfiguration
 	// JSON401 the response for an HTTP 401 `application/json` response
@@ -77981,7 +77990,7 @@ type GetRepositoryConfigurationV2Response struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r GetRepositoryConfigurationV2Response) GetJSON200() *RepositoryConfiguration {
+func (r GetRepositoryConfigurationV2Response) GetJSON200() *RepositoryReadConfiguration {
 	return r.JSON200
 }
 
@@ -77996,7 +78005,7 @@ func (r GetRepositoryConfigurationV2Response) GetApplicationvndOrgJfrogArtifacto
 }
 
 // GetApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200 returns the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json` response
-func (r GetRepositoryConfigurationV2Response) GetApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200() *RemoteRepositoryConfiguration {
+func (r GetRepositoryConfigurationV2Response) GetApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200() *RemoteRepositoryReadConfiguration {
 	return r.ApplicationvndOrgJfrogArtifactoryRepositoriesRemoteRepositoryConfigurationJSON200
 }
 
@@ -111650,7 +111659,7 @@ func ParseGetRepositoryConfigurationResponse(rsp *http.Response) (*GetRepository
 
 	switch {
 	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
-		var dest RepositoryConfiguration
+		var dest RepositoryReadConfiguration
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -111671,7 +111680,7 @@ func ParseGetRepositoryConfigurationResponse(rsp *http.Response) (*GetRepository
 		response.ApplicationvndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationJSON200 = &dest
 
 	case rsp.Header.Get("Content-Type") == "application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json" && rsp.StatusCode == 200:
-		var dest RemoteRepositoryConfiguration
+		var dest RemoteRepositoryReadConfiguration
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -128515,7 +128524,7 @@ func ParseGetRepositoryConfigurationV2Response(rsp *http.Response) (*GetReposito
 
 	switch {
 	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
-		var dest RepositoryConfiguration
+		var dest RepositoryReadConfiguration
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -128536,7 +128545,7 @@ func ParseGetRepositoryConfigurationV2Response(rsp *http.Response) (*GetReposito
 		response.ApplicationvndOrgJfrogArtifactoryRepositoriesLocalRepositoryConfigurationJSON200 = &dest
 
 	case rsp.Header.Get("Content-Type") == "application/vnd.org.jfrog.artifactory.repositories.RemoteRepositoryConfiguration+json" && rsp.StatusCode == 200:
-		var dest RemoteRepositoryConfiguration
+		var dest RemoteRepositoryReadConfiguration
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

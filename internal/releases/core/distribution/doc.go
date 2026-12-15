@@ -137,4 +137,5 @@
 // (DIST-07, #2101), the distribution, destination and
 // artifactory_release_bundle events (DIST-08, #2102), the expiry of a lost
 // job's staging (#2136) and the last matching rule's priority (#2157).
+// P18 records an accepted Distribution request after its tracker commits.
 package distribution

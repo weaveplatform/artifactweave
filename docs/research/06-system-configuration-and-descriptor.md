@@ -36,9 +36,9 @@ contracts and provider access.
 
 | Method | Path | Auth | Status | Notes |
 |---|---|---|---|---|
-| GET | `/artifactory/api/system/ping` | anonymous | 200 / 500 | `text/plain` body `OK`; 500 "Internal Server Error" when Artifactory is not working ([ping](https://docs.jfrog.com/administration/reference/artifactoryping.md)). The 6.20 `PingResource` checks storage (`StorageService.ping()`) and Access (`AccessService.ping()`) and answers 500 with the reason as the body; that 7.x checks the same is **[I]** |
-| GET | `/artifactory/api/v1/system/readiness` | anonymous | 200 / 500 | `{"code":"OK"}`; 500 "with reason if not working properly" ([readiness](https://docs.jfrog.com/administration/reference/getreadinessprobe.md)). The failure body is **[I]**: no page shows one |
-| GET | `/artifactory/api/v1/system/liveness` | anonymous | 200 / 500 | `{"code":"OK"}`; 500 as for readiness ([liveness](https://docs.jfrog.com/administration/reference/getlivenessprobe.md)). What liveness checks is **[I]** |
+| GET | `/artifactory/api/system/ping` | anonymous | 200 / 500 | `text/plain` body `OK`; 500 "Internal Server Error" when Artifactory is not working ([ping](https://docs.jfrog.com/administration/reference/artifactoryping.md)). 7.161.26 checks storage and Access **[S]**. Artifactweave answers 500 with `The server is shutting down` while stopping **[I]** |
+| GET | `/artifactory/api/v1/system/readiness` | anonymous | 200 / 500 | `{"code":"OK"}`; 500 "with reason if not working properly" ([readiness](https://docs.jfrog.com/administration/reference/getreadinessprobe.md)). The failure body is **[I]**: no page shows one. While stopping, Artifactweave answers 500 with `The server is shutting down` **[I]** |
+| GET | `/artifactory/api/v1/system/liveness` | anonymous | 200 / 500 | `{"code":"OK"}`; 500 as for readiness ([liveness](https://docs.jfrog.com/administration/reference/getlivenessprobe.md)). 7.161.26 can fail after sustained unavailability **[S]**. Artifactweave stays at 200 while stopping **[I]** |
 | GET | `/artifactory/api/system/version` | any user; anonymous only while anonymous access is on | 200 / 401 | 401 without credentials while anonymous access is off (**[J]** [RTFACT-26414](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-26414), fixed in 7.35.1; the status and the anonymous-on case are **[I]**, see [research 01](01-jfrog-api-landscape.md#authentication-schemes)). `{"version":"...","revision":"...","addons":[]}`; also served as `application/vnd.org.jfrog.artifactory.system.Version+json`. The 7.x reference has no `license` field; the 6.20 source (`VersionResource.java`) adds the licence key hash there when a licence is installed, **[I]** for 7.x; no client parses it |
 | GET | `/artifactory/api/system` | admin | 200 | `text/plain` system info; currently 501, P38 |
 | POST | `/artifactory/api/system/verifyconnection` | admin | 200 | `{endpoint,username,password}`; currently 501, P38 |
@@ -64,11 +64,11 @@ contracts and provider access.
 | POST | `/artifactory/api/metadata_server/reindex?async&delete_first` | admin | 200 | `{"paths":[]}`; currently 501, P38. Implemented package-format reindex routes are separate |
 | GET / PUT | `/artifactory/api/curation/interfaceSettings` | admin | 200 | Curation add-on; currently 501, P27 |
 | POST | `/artifactory/api/system/support/bundle` (+ list, get, delete) | admin | 200 | currently 501, P38; to observe on #216 |
-| GET | `/access/api/v1/system/ping` | anonymous | 200 | `OK`; a failure status and body are **[I]** |
-| GET | `/access/api/v1/system/readiness`, `/access/api/v1/system/liveness` | anonymous | 200 | polled through the public URL by JFrog's tools: the secret rotator fails a rotation unless readiness answers 200 ([jfrog-secret-rotator-lambda `lambda_function.py`](https://github.com/jfrog/jfrog-secret-rotator-lambda/blob/main/secret-rotator/lambda_function.py), lines 159-165), and the Artifactory chart probes it ([jfrog/charts `stable/artifactory/values.yaml`](https://github.com/jfrog/charts/blob/master/stable/artifactory/values.yaml)). No page documents them; the bodies are **[I]** |
+| GET | `/access/api/v1/system/ping` | anonymous | 200 | `OK`; a failure status and body are **[I]**. Artifactweave answers 500 with `The server is shutting down` while stopping **[I]** |
+| GET | `/access/api/v1/system/readiness`, `/access/api/v1/system/liveness` | anonymous | 200 | polled through the public URL by JFrog's tools: the secret rotator fails a rotation unless readiness answers 200 ([jfrog-secret-rotator-lambda `lambda_function.py`](https://github.com/jfrog/jfrog-secret-rotator-lambda/blob/main/secret-rotator/lambda_function.py), lines 159-165), and the Artifactory chart probes it ([jfrog/charts `stable/artifactory/values.yaml`](https://github.com/jfrog/charts/blob/master/stable/artifactory/values.yaml)). No page documents them; the bodies are **[I]**. While stopping, Artifactweave answers readiness 500 with `The server is shutting down` and liveness 200 **[I]** |
 | GET | `/access/api/v1/system/version` | anonymous | 200 | `{"name":"<version>","version":"<version>"}`; the `jfrog/platform` provider parses `name` as the Access version |
 | GET | `/router/api/v1/system/health` | anonymous | 200 / 503 | `{"router":{"node_id","state","message"},"services":[{"service_id":"jfrt@...","node_id","state","message"}]}`; 503 when a service is unhealthy, with a state such as `UNHEALTHY` or `UNHEALTHY_PEER` and the failure in `message`. The reference page `https://docs.jfrog.com/administration/reference/routerhealthcheck` now answers 404 and `https://jfrog.com/help/r/jfrog-rest-apis/health-check` redirects to Mission Control's `mcsystemping`; the fields and the 503 come from the search-indexed copy of the removed page, which "returns health state and general information regarding the router and locally registered services". A **[KB]** [article](https://jfrog.com/help/r/artifactory-how-to-use-artifactory-health-check/sample-response-for-health-check-on-artifactory-ha) shows ids such as `jfrt@01d8m3sm6q0rj21rqj47331ayc` and `jfac@01cbdrkbfvv5t20g5ke9rk0339`, read from the router's `topology/health`. Which entry carries which unhealthy state, and the exact messages, are **[I]**. JFrog's clients read only the status (jfrog/charts `migrationStatus.sh`, the Ansible roles) |
-| GET | `/router/api/v1/system/readiness`, `/router/api/v1/system/liveness` | anonymous | 200 | polled through the public URL: Wingman "polls `<jfrogUrl>/router/api/v1/system/readiness` before startup" (jfrog/charts `stable/wingman/CHANGELOG.md`). No page documents them; the bodies are **[I]** |
+| GET | `/router/api/v1/system/readiness`, `/router/api/v1/system/liveness` | anonymous | 200 | polled through the public URL: Wingman "polls `<jfrogUrl>/router/api/v1/system/readiness` before startup" (jfrog/charts `stable/wingman/CHANGELOG.md`). No page documents them; the bodies are **[I]**. While stopping, Artifactweave answers readiness 500 with `The server is shutting down` and liveness 200 **[I]** |
 | GET | `/router/api/v1/system/ping` | anonymous | 200 | only in the third-party mirror; no 7.x page documents it: **[I]**, unconfirmed for 7.x |
 | POST | `/artifactory/api/system/usage` | any **[I]** | 200 / 202 | undocumented usage ping sent by the Terraform providers at configure time and by `jf` on servers ≥6.9.0; accepted and ignored up to 1 MiB, 413 above it ([0016](decisions/0016-observability-and-health.md#decision)). The open [RTFACT-22629](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-22629) lists it as "Auth required" |
 | POST | `/jfconnect/api/v1/backoffice/metrics/log` | any | 200 / 201 | sent by every `jf` command when the server reports ≥7.102; failures are only debug-logged; accepted and ignored up to 1 MiB, 413 above it |
@@ -1028,6 +1028,22 @@ as 11.0.25 **[S]**.
 | Idle keep-alive timeout | The 7.161.26 service connector appears to inherit the 60 s `connectionTimeout` for `keepAliveTimeout` and Tomcat's 100 requests per keep-alive connection without overrides. The JFrog Router's effective client-facing idle deadline is unverified. | [7.161.26 connector templates][server-dist], Tomcat 11.0.25's [keep-alive timeout fallback][server-tomcat-keep-alive] and [request cap][server-tomcat-request-cap], and [JFrog system.yaml reference][server-jfrog-yaml]. | **[I]** |
 | Request-header size | JFrog documents 8 KB for the service, 16 KB for the UI, 64 KB for the Router, and 8 KB for Nginx. Oversized requests can receive 400 or 431. The KB shows how to set `maxHttpHeaderSize` through `extraConfig` on the Artifactory and Access connectors. | [JFrog KB on large request headers][server-jfrog-size]; [Tomcat 11.0.25 connector reference][server-tomcat] gives the service default as 8,192 bytes. | **[D]** |
 
+The 7.161.26 distribution's two service connector templates leave `maxPostSize`
+and `maxSwallowSize` unset **[S]**. Tomcat uses the first for converting form
+data to request parameters and the second for discarding an aborted upload.
+Neither imposes a management body cap on JSON. The OSS archive's
+`base/config/.../ConstantValues.java` and `web/rest/.../rest/filter` and
+`rest/common` filters expose no general JSON request size limit **[S]**.
+The system.yaml reference documents payload size settings for outgoing
+webhooks **[D]**. JFrog's Helm examples leave proxy body sizes unlimited
+**[S]**. JFrog's upload KB attributes its 413 to a reverse proxy **[KB]**,
+and the reporter in RTFACT-27350 resolved an artifact upload 413 at ingress
+**[J]**. A general management JSON limit and its refusal text remain
+unconfirmed at the public 7.x endpoint **[I]**. [Distribution][server-dist],
+[Tomcat connector settings][server-body-tomcat], [OSS source][server-body-source],
+[system.yaml][server-jfrog-yaml], [Helm values][server-body-helm],
+[JFrog upload KB][server-body-proxy], [RTFACT-27350][server-body-jira].
+
 The [system.yaml reference][server-jfrog-yaml] gives a `connectionTimeout`
 example under `artifactory.tomcat.connector.extraConfig`. Its
 `router.entrypoints` lists the port settings and `externalHost`, which lets the
@@ -1043,6 +1059,53 @@ describes intermediary or client timeouts while an active download waits.
 The timeout rows are for runtime confirmation in P19
 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)).
 
+### Stopping a server
+
+[JFrog recommends Router readiness for load balancers][stop-balancer] **[D]**.
+The [health check article][stop-kb] **[KB]**, the [system.yaml reference][server-jfrog-yaml]
+**[D]** and searches of [public Jira][server-jira-search] for “graceful shutdown”
+and “readiness” do not establish the replies between a signal and exit.
+`shared.script.serviceStartTimeout` controls startup.
+
+The [7.161.26 OSS sources][stop-src] show the following service behavior
+while stopping. The Router can affect which replies reach a client.
+
+| Check | Service behavior in 7.161.26 | Evidence |
+|---|---|---|
+| Readiness | A fresh check requires a running server. A stopping server fails with the internal error “Artifactory is not running”. The service may return cached readiness. | **[S]** `ProbesServiceImpl.java` 114–129 and 289–297, `ReadinessStatusEnum.java` 13 |
+| Ping | When reached, the handler can return 200 with healthy dependencies. It tests lockdown, offline state, storage and Access without a separate stop check. Ordinary requests can instead be refused with 503 while unready. | **[S]** `PingResource.java` 83–111, `ArtifactoryProbesFilter.java` 50–93 and `DelayedFilterBase.java` 94–99 |
+| Liveness | The process can remain live at first. A server that never became ready or stays unready past the configured interval (60 s by default) can fail liveness. | **[S]** `ProbesServiceImpl.java` 58–65 and 132–156 |
+| Transfer wait | The pre-stop hook polls for active transfers with a default 60 s bound and can answer 408 on timeout. This applies to the hook. A universal signal-to-exit deadline remains unconfirmed. | **[S]** `PreStopHookResource.java` 29–63, `GracefulShutdownServiceImpl.java` 28–44 and 88–105, `ConstantValues.java` 1813 |
+
+The [distribution scripts][stop-base] invoke Tomcat shutdown, wait two seconds,
+then poll for the process at one-second intervals. They send TERM at counter
+10 and KILL at 25 if it remains (`app/bin/artifactory.sh` 264–281,
+`artifactoryManage.sh` 143–158 and `artifactoryCommon.sh` 1400–1435) **[S]**.
+The Helm chart's [Router pre-stop hook][stop-hook] waits while Artifactory
+answers liveness. The [30 s chart setting][stop-value] becomes a
+[40 s Pod termination grace period][stop-pod] **[S]**.
+
+The exact client responses during shutdown and the equivalent 7.x drain
+budget remain **[I]** for [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+Artifactweave deliberately withdraws readiness and ping immediately, keeps
+liveness at 200 and continues ordinary service during its optional delay.
+The [decision](decisions/0016-observability-and-health.md#decision) retains
+the local 10 s drain and records the difference as
+[DV-216](../implementation/deviations.md#operations).
+
+[stop-balancer]: https://docs.jfrog.com/installation/docs/load-balancer
+[stop-kb]: https://jfrog.com/help/r/artifactory-how-to-use-artifactory-health-check
+[stop-src]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-sources.tar.gz
+[stop-base]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-base.tar.gz
+[stop-hook]: https://github.com/jfrog/charts/blob/f7bcaa191749b8986c252910681ff2f2161e0f94/stable/artifactory/values.yaml#L382-L385
+[stop-value]: https://github.com/jfrog/charts/blob/f7bcaa191749b8986c252910681ff2f2161e0f94/stable/artifactory/values.yaml#L852
+[stop-pod]: https://github.com/jfrog/charts/blob/f7bcaa191749b8986c252910681ff2f2161e0f94/stable/artifactory/templates/artifactory-statefulset.yaml#L126
+
+[server-body-tomcat]: https://github.com/apache/tomcat/blob/11.0.25/webapps/docs/config/http.xml
+[server-body-source]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-sources.tar.gz
+[server-body-helm]: https://github.com/jfrog/charts/blob/master/stable/artifactory/values.yaml
+[server-body-proxy]: https://jfrog.com/help/r/how-do-i-solve-request-entity-too-large-response
+[server-body-jira]: https://jfrog.atlassian.net/browse/RTFACT-27350
 [server-dist]: https://releases.jfrog.io/artifactory/bintray-artifactory/org/artifactory/oss/jfrog-artifactory-oss/7.161.26/jfrog-artifactory-oss-7.161.26-windows.zip
 [server-jfrog-yaml]: https://docs.jfrog.com/installation/docs/artifactory-system-yaml
 [server-jfrog-size]: https://jfrog.com/help/r/artifactory-how-to-resolve-large-request-header-errors-and-increase-limit

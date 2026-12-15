@@ -38,6 +38,7 @@
 // features. The combined Terraform fixture waits for its setup discovery access
 // record before auditing native init traffic.
 // P18 adds filesystem recovery drills on SQLite and PostgreSQL (issue 2357).
+// RUN-03 (#2364) observes shutdown probes and a clean exit after SIGTERM.
 //
 // # Testing
 //

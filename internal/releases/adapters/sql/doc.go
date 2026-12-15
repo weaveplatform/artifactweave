@@ -89,4 +89,8 @@
 //   - receive_test.go: TestAccReceiveClosedDatabase,
 //     TestAccReceiveCorruptRows and TestAccReceiveFailingStatements, the
 //     same for the receive store.
+//
+// P18 serializes bundle-name mutations for the first-source calculation.
+// PostgreSQL holds a transaction advisory lock even before a row exists.
+// SQLite uses its existing immediate write transaction.
 package sql

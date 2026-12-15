@@ -116,7 +116,11 @@ func (h handler) verify(raw, id string) (claims, bool) {
 		c.Expires-c.Issued <= int64(uploadLifetime/time.Second)
 }
 
-func (h handler) upload(_ http.ResponseWriter, r *http.Request) (result, error) {
+// WriteState buffers the complete state for validation and sealing. Limit
+// the raw upload independently of both JSON envelopes and management routes.
+const rawStateLimit = 64 << 20
+
+func (h handler) upload(w http.ResponseWriter, r *http.Request) (result, error) {
 	cl, ok := h.verify(r.URL.Query().Get("token"), parameter(r, "id"))
 	if !ok {
 		return result{}, forbidden
@@ -140,7 +144,11 @@ func (h handler) upload(_ http.ResponseWriter, r *http.Request) (result, error) 
 			return h.authorizeUpload(r.WithContext(ctx), c, ws.Name, cl)
 		},
 		WorkspaceRecordID: cl.Record,
-		Ms:                ms, Body: r.Body, MD5: cl.MD5, Serial: cl.Serial, By: cl.Subject,
+		Ms:                ms,
+		Body:              http.MaxBytesReader(w, r.Body, rawStateLimit),
+		MD5:               cl.MD5,
+		Serial:            cl.Serial,
+		By:                cl.Subject,
 	})
 	return result{
 		status: 200,

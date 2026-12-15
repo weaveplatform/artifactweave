@@ -29,7 +29,7 @@ func TestUnitModulesReceiveMeters(t *testing.T) {
 		if shared {
 			deps.meters = provider
 		}
-		mods, err := buildModules(config.Default(), deps)
+		mods, err := buildModules(t.Context(), config.Default(), deps)
 		if err != nil {
 			t.Fatal(err)
 		}

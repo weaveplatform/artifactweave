@@ -152,4 +152,6 @@
 // (TestAccRubyClientsInstallPinnedRake, which skips unless gem and bundle
 // are installed). The @gems acceptance scenarios drive gem and Bundler
 // against all four classes.
+//
+// The two yank endpoints share the 4 KiB form limit (#2363).
 package gemshttp

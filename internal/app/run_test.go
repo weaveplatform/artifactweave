@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -214,12 +215,10 @@ func startRunForTest(t *testing.T, cfg config.Config) string {
 
 func TestAccRunServesAndDrains(t *testing.T) {
 	fakeHandler(t, "pong")
-	origDrain := drain
-	drain = 250 * time.Millisecond
-	t.Cleanup(func() { drain = origDrain })
 	var logBuf bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&logBuf, nil))
 	cfg := testConfig(t)
+	cfg.Server.DrainTimeout = 250 * time.Millisecond
 	cfg.Listen = "127.0.0.1:0"
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -266,6 +265,9 @@ func TestAccRunServesAndDrains(t *testing.T) {
 	logs := logBuf.String()
 	if !strings.Contains(logs, "addr="+addr) || !strings.Contains(logs, "shutting down") {
 		t.Fatalf("logs missing address or shutdown line:\n%s", logs)
+	}
+	if !strings.Contains(logs, "drain=250ms delay=0s") {
+		t.Fatalf("logs missing the configured drain or default delay:\n%s", logs)
 	}
 }
 
@@ -380,11 +382,10 @@ func TestAccRunShutdownTimeout(t *testing.T) {
 			_, _ = io.WriteString(w, "late")
 		})
 	}
-	origDrain := drain
-	drain = 20 * time.Millisecond
-	t.Cleanup(func() { newHandler = orig; drain = origDrain; close(release) })
+	t.Cleanup(func() { newHandler = orig; close(release) })
 
 	cfg := testConfig(t)
+	cfg.Server.DrainTimeout = 20 * time.Millisecond
 	cfg.Listen = "127.0.0.1:0"
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan string, 1)
@@ -416,11 +417,10 @@ func TestAccRunCancelsRequestsAfterDrain(t *testing.T) {
 			cancelled <- time.Now()
 		})
 	}
-	origDrain := drain
-	drain = 300 * time.Millisecond
-	t.Cleanup(func() { newHandler = orig; drain = origDrain })
+	t.Cleanup(func() { newHandler = orig })
 
 	cfg := testConfig(t)
+	cfg.Server.DrainTimeout = 300 * time.Millisecond
 	cfg.Listen = "127.0.0.1:0"
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -455,8 +455,8 @@ func TestAccRunCancelsRequestsAfterDrain(t *testing.T) {
 	}
 	select {
 	case at := <-cancelled:
-		if at.Sub(signalled) < drain {
-			t.Fatalf("request cancelled %v after the signal, drain is %v", at.Sub(signalled), drain)
+		if at.Sub(signalled) < cfg.Server.DrainTimeout {
+			t.Fatalf("request cancelled %v after the signal, drain is %v", at.Sub(signalled), cfg.Server.DrainTimeout)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("request never cancelled after the drain expired")
@@ -468,6 +468,137 @@ func TestAccRunCancelsRequestsAfterDrain(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("run did not return after the drain expired")
+	}
+}
+
+// runDuringDelay holds the delay until the test releases it. Seeing the
+// call to delay synchronizes the first probe with the stop signal.
+func runDuringDelay(t *testing.T, cfg config.Config) (string, func(), <-chan error) {
+	t.Helper()
+	cfg.Listen = "127.0.0.1:0"
+	cfg.Server.ShutdownDelay = time.Minute
+	// Callers that construct a Config directly can omit the drain.
+	cfg.Server.DrainTimeout = 0
+	entered := make(chan time.Duration, 1)
+	hold := make(chan time.Time)
+	release := sync.OnceFunc(func() { close(hold) })
+	previous := delay
+	delay = func(d time.Duration) <-chan time.Time {
+		entered <- d
+		return hold
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	ready := make(chan string, 1)
+	done := make(chan error, 1)
+	var logs bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&logs, nil))
+	go func() {
+		done <- run(ctx, cfg, log, ready)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		release()
+		select {
+		case <-done:
+			if !strings.Contains(logs.String(), "drain=10s delay=1m0s") {
+				t.Errorf("logs missing the default drain or configured delay:\n%s", &logs)
+			}
+		case <-time.After(30 * time.Second):
+			t.Error("run did not finish before temporary store cleanup")
+		}
+		delay = previous
+	})
+	var addr string
+	select {
+	case addr = <-ready:
+	case err := <-done:
+		t.Fatalf("run stopped before listening: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("run did not bind a listener")
+	}
+	cancel()
+	select {
+	case d := <-entered:
+		if d != cfg.Server.ShutdownDelay {
+			t.Fatalf("delay %v, want %v", d, cfg.Server.ShutdownDelay)
+		}
+	case err := <-done:
+		t.Fatalf("run stopped before the shutdown delay: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("run did not enter the shutdown delay")
+	}
+	return addr, release, done
+}
+
+func TestAccRunStaysReadyToServeDuringTheDelay(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.Bootstrap.AdminPassword = "shutdown-test"
+	addr, release, done := runDuringDelay(t, cfg)
+	client := &http.Client{Timeout: 5 * time.Second}
+	check := func(path string, want int, admin bool) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if admin {
+			req.SetBasicAuth("admin", cfg.Bootstrap.AdminPassword)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("%s: got %d, want %d", path, resp.StatusCode, want)
+		}
+	}
+	check("/router/api/v1/system/readiness", http.StatusInternalServerError, false)
+	check("/artifactory/api/v1/system/readiness", http.StatusInternalServerError, false)
+	check("/artifactory/api/v1/system/liveness", http.StatusOK, false)
+	check("/artifactory/api/system/version", http.StatusOK, true)
+	dialer := net.Dialer{Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(t.Context(), "tcp", addr)
+	if err != nil {
+		t.Fatalf("new connection during the delay: %v", err)
+	}
+	_ = conn.Close()
+	release()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("run did not return after the delay")
+	}
+	if conn, err := dialer.DialContext(t.Context(), "tcp", addr); err == nil {
+		_ = conn.Close()
+		t.Fatal("listener still accepts connections after shutdown")
+	}
+}
+
+func TestAccRunDelayEndsOnServeFailure(t *testing.T) {
+	previous := listen
+	var ln net.Listener
+	listen = func(network, address string) (net.Listener, error) {
+		var err error
+		ln, err = previous(network, address)
+		return ln, err
+	}
+	t.Cleanup(func() { listen = previous })
+	_, _, done := runDuringDelay(t, testConfig(t))
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "serve:") {
+			t.Fatalf("want serve error during delay, got %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("run kept waiting after the listener failed")
 	}
 }
 

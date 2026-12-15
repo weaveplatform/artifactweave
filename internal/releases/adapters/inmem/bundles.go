@@ -84,6 +84,26 @@ func (b bundleStore) putArtifacts(key bundleKey, list []model.BundleArtifact) er
 	return nil
 }
 
+// The memory store holds its writer lock for the entire transaction.
+func (b bundleStore) LockName(ctx context.Context, _ string) error {
+	if !b.s.InTx(ctx) {
+		return fmt.Errorf("lock release bundle name outside transaction: %w", kernel.ErrStore)
+	}
+	return nil
+}
+
+func (b bundleStore) HasSourceVersion(ctx context.Context, name string) (bool, error) {
+	var exists bool
+	err := b.s.Do(ctx, func() error {
+		first := b.bundles().First(func(_ bundleKey, v model.ReleaseBundle) bool {
+			return v.Name == name && v.Origin == model.BundleSource
+		}, newestFirst, 1)
+		exists = len(first) != 0
+		return nil
+	})
+	return exists, err
+}
+
 func (b bundleStore) Create(
 	ctx context.Context,
 	rb model.ReleaseBundle,

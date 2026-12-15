@@ -636,7 +636,7 @@ var Table = []Operation{
 	{Service: "distribution", Method: "POST", Pattern: "/distribution/api/v1/maintenance/execute/{actionType}", OperationID: "executeMaintenanceAction", Cost: "expensive", Idempotency: "none"},
 	{Service: "distribution", Method: "GET", Pattern: "/distribution/api/v1/maintenance/generate_token/{actionType}", OperationID: "generateMaintenanceExecutionToken", Cost: "ordinary", Idempotency: "none"},
 	{Service: "distribution", Method: "GET", Pattern: "/distribution/api/v1/maintenance/stuck_distributions", OperationID: "getStuckDistributions", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
-	{Service: "distribution", Method: "GET", Pattern: "/distribution/api/v1/metrics", OperationID: "getOpenMetricsForDistribution", Cost: "ordinary", Idempotency: "safe"},
+	{Service: "distribution", Method: "GET", Pattern: "/distribution/api/v1/metrics", OperationID: "getOpenMetricsForDistribution", Cost: "telemetry", Idempotency: "safe"},
 	{Service: "distribution", Method: "GET", Pattern: "/distribution/api/v1/release_bundle", OperationID: "getAllBundles", Cost: "ordinary", Idempotency: "safe", Pagination: "offset"},
 	{Service: "distribution", Method: "POST", Pattern: "/distribution/api/v1/release_bundle", OperationID: "createReleaseBundleV1Version", Cost: "expensive", Idempotency: "natural"},
 	{Service: "distribution", Method: "GET", Pattern: "/distribution/api/v1/release_bundle/distribution", OperationID: "getDistributionStatusDetails", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},

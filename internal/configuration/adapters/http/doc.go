@@ -76,6 +76,8 @@
 // and CFG-02 (#1826) the stored reverse proxy (GET and POST webServer), its
 // nginx snippet and the plain-text PUT baseUrl over configuration/api.WebServer;
 // P38 owns streaming, downloads and support bundles.
+// RUN-03 (#2364) withdraws readiness and ping before reading stores on
+// shutdown. Liveness and router health keep their usual checks.
 //
 // # Testing
 //

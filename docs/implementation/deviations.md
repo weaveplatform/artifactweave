@@ -165,6 +165,7 @@ that makes the choice links back here from its Rationale.
 | ID | Artifactory | artifactweave | Why | Client impact | Source |
 |---|---|---|---|---|---|
 | DV-026 | `GET /api/storageinfo` has no per-shard detail | Adds `blobMirrors` for each mirrored tier: each member's replicas by state, availability, latency and `soleCopies`, the under-replicated count, and removed members | Shows when a drained member is safe to remove | none: JFrog clients ignore the extra field | [0028 Decision](../research/decisions/0028-blob-mirroring.md#decision), [research 18](../research/18-cloud-blob-storage.md#31-how-artifactory-does-it) |
+| DV-216 | Artifactory 7.161.26 checks service state on readiness, checks dependencies on ping and may fail liveness after prolonged unavailability **[S]** | When stopping, readiness and ping answer 500 immediately, Workers readiness answers 503 and liveness stays 200. The optional delay keeps ordinary requests available before the default 10 s drain | Let load balancers withdraw the node without triggering a restart or interrupting work already routed | During the delay, ping no longer indicates a healthy store. Use router health for store status | [0016 Decision](../research/decisions/0016-observability-and-health.md#decision), [research 06](../research/06-system-configuration-and-descriptor.md#server-limits-and-lifecycle) |
 
 ## Documentation versus behaviour
 

@@ -24,8 +24,8 @@ and each probe checks what its service needs
 - `GET /artifactory/api/system/ping` answers `OK` while the database and the binary store
   answer, and 500 with the reason as plain text otherwise
   ([ping](https://docs.jfrog.com/administration/reference/artifactoryping.md): "500":
-  "Internal Server Error"). The 6.20 `PingResource` checks storage and Access and answers
-  500 with the reason; that 7.x checks the same is **[I]**. `GET /access/api/v1/system/ping`
+  "Internal Server Error"). The 7.161.26 `PingResource` checks storage and Access
+  **[S]**. `GET /access/api/v1/system/ping`
   checks the database alone.
 - `GET /artifactory/api/v1/system/readiness` answers `{"code":"OK"}` while the database and
   the binary store answer, and 500 otherwise, with the reason in the Artifactory error
@@ -35,8 +35,8 @@ and each probe checks what its service needs
 - The liveness probes answer `{"code":"OK"}` while the process serves requests and check no
   store: an orchestrator restarts a container whose liveness fails, and a restart brings
   back no database or bucket. 7.x documents a 500 for liveness as for readiness
-  ([liveness](https://docs.jfrog.com/administration/reference/getlivenessprobe.md)); what it
-  checks is **[I]**.
+  ([liveness](https://docs.jfrog.com/administration/reference/getlivenessprobe.md)).
+  Its service can fail liveness after sustained unready state **[S]**.
 - `GET /router/api/v1/system/health` gives the router and each service a `node_id`, `state`
   and `message`, and names the services by the stored instance id as `jfrt@<uuid>` and
   `jfac@<uuid>`, the id `service_id` returns and the token issuer carries. Access (`jfac`)
@@ -56,7 +56,19 @@ and each probe checks what its service needs
   are, and Access while the database answers. No page documents them, so their bodies are
   **[I]**.
 
-A probe reads the instance identity from the database and asks the binary store whether it
+**Stopping.** A stop signal immediately withdraws readiness. Artifactory, Access
+and Router readiness answer 500 in their usual envelopes. The Artifactory and
+Access pings answer 500 in plain text. All five say “The server is shutting down”
+without reading a store. We keep the documented readiness failure status **[D]**
+instead of adding 503. Workers readiness retains its own 503 “workers are not
+ready”. All four liveness probes stay at 200 and router health continues to
+check the stores. These precise stopping responses are **[I]** for 7.x.
+The listener still serves ordinary traffic for `server.shutdown_delay` (default
+`0s`), then closes. Active requests have `server.drain_timeout` (default `10s`)
+to finish before cancellation. Runtime cleanup gets the same budget again.
+An equivalent 7.x signal-to-drain budget remains **[I]**.
+
+A store probe reads the instance identity from the database and asks the binary store whether it
 holds one blob, the SHA-256 of empty content, each within 5 seconds. The failure reason
 names the part that failed, "The database is not available" or "The binary store is not
 available", and nothing more, for every caller: the probes answer without credentials, and
@@ -85,6 +97,10 @@ the aggregate families assigned in [section 7](../41-open-metrics-7x.md#7-worker
 saved definitions by state, execution outcomes, time in the queue and on the helper,
 CPU time, last peak heap, skips and total before-action wait by gate decision.
 Test runs appear only in the local worker families.
+
+`GET /distribution/api/v1/metrics` serves release-bundle and distribution metrics
+in the same text format and under the same administrator or `system:metrics:r`
+permission. Disabled collection returns 200 with an empty body.
 
 Logs are already
 `slog` JSON with request ids, and a request that authenticated names its user in its
@@ -147,6 +163,13 @@ observability across the expanded platform. The
 the implemented probes, structured logs and usage sinks are not evidence that metric
 exporters or operational administration APIs are working.
 
+**Request body limits.** JSON management routes use the configured management
+body cap. The router guard `TestAccEveryBodyRouteIsBounded` requires evidence
+for each exception. An `own` entry names the handler's limit and its test.
+A `none` entry names a test that exercises the route with a body that fails
+on the first read. A `streaming` entry explains which artifact content is
+stored and records any protocol-specific size bound.
+
 **Telemetry sinks.** `POST /artifactory/api/system/usage` and
 `POST /jfconnect/api/v1/backoffice/metrics/log` receive the usage reports and metrics that
 `jf` and the Terraform providers post ([research 06](../06-system-configuration-and-descriptor.md#system-endpoints)).
@@ -172,6 +195,11 @@ can stream for as long as the client needs. Per-request deadlines belong in
 the handlers. [Server limits research](../06-system-configuration-and-descriptor.md#server-limits-and-lifecycle)
 
 ## Rationale
+
+Load balancers can stop routing new traffic while requests already routed
+still reach a live server. An intentional shutdown must not trigger a restart.
+This differs from the [7.161.26 service checks](../06-system-configuration-and-descriptor.md#server-limits-and-lifecycle)
+for ping and sustained unready state ([DV-216](../../implementation/deviations.md#operations)).
 
 The endpoints are required for compatibility; Prometheus text is what every operator
 already scrapes. Reusing the hostweave seam keeps the platform consistent.

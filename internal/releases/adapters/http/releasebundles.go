@@ -16,9 +16,10 @@ import (
 // composite that embeds it does not change. Its zero value, which a router
 // built without the module mounts, answers 501 too.
 type ReleaseBundlesAPI struct {
-	View      *bundlev1.View
-	Retention *retention.Service
-	Imports   *bundlev1.Importer
+	ManagementBodyLimit int64
+	View                *bundlev1.View
+	Retention           *retention.Service
+	Imports             *bundlev1.Importer
 }
 
 // retention returns the retention service for an administrator: every

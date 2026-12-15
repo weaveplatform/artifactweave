@@ -16,6 +16,7 @@ func TestUnitJFrogFamiliesAreListed(t *testing.T) {
 	t.Run("OBS-04", assertStorageFamiliesAreListed)
 	t.Run("OBS-05", assertRemoteFamiliesAreListed)
 	t.Run("OBS-06", assertWorkerFamiliesAreListed)
+	t.Run("OBS-07", assertDistributionFamiliesAreListed)
 }
 
 func scrapeArtifactory(t *testing.T, h http.Handler) observetest.Families {
@@ -70,6 +71,21 @@ func assertArtifactoryFamiliesAreListed(t testing.TB, families observetest.Famil
 		}
 		if listed := rows[name]; listed != owner {
 			t.Errorf("JFrog-named family %s belongs to %q, want %s", name, listed, owner)
+		}
+	}
+}
+
+func assertDistributionFamilyRows(t testing.TB, families observetest.Families) {
+	t.Helper()
+	rows := jfrogFamilyRows(t)
+	for _, name := range families.Names() {
+		// The reference lists the histogram's wire bucket sample.
+		listed := rows[name]
+		if listed == "" && families.Type(name) == "histogram" {
+			listed = rows[name+"_bucket"]
+		}
+		if listed != "OBS-07" {
+			t.Errorf("Distribution family %s belongs to %q, want OBS-07", name, listed)
 		}
 	}
 }

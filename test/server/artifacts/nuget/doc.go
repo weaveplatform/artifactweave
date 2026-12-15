@@ -45,4 +45,6 @@
 //
 // Implemented P8; P9b moved the tests here from the server root (issue 673),
 // and P9d the remote reindex suite from internal/app (TST-07, issue 1096).
+//
+// The v2 client writes test verifies that relisting and deleting a version leave the request body unread (#2363).
 package nuget

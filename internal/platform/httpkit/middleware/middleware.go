@@ -162,11 +162,19 @@ func RecoverPanic(
 	}
 }
 
-// ManagementBodyLimit is the BodyLimit every JSON management group mounts, in
+// ManagementBodyLimit is the default BodyLimit for JSON management groups, in
 // the router and in the handler packages that register their own groups, so
 // that one figure bounds them all. 64 MiB covers the largest documented
 // payloads (batch repository creation, build-info) with room to spare.
 const ManagementBodyLimit = 64 << 20
+
+// ManagementLimit preserves the existing cap when an embedder leaves it unset.
+func ManagementLimit(configured int64) int64 {
+	if configured <= 0 {
+		return ManagementBodyLimit
+	}
+	return configured
+}
 
 // BodyLimit rejects management request bodies above limit. It is mounted only
 // on JSON management groups; artifact uploads are streamed and must never pass
@@ -188,9 +196,9 @@ func BodyLimit(limit int64) func(http.Handler) http.Handler {
 	}
 }
 
-// BodyTooLarge is BodyLimit's 413. A handler that meets the MaxBytesReader
-// BodyLimit installs answers with it too, so a body over the limit gets the
-// same answer whether its length was declared or not.
+// BodyTooLarge is BodyLimit's 413 for a declared length above the cap.
+// The telemetry sinks use it for a read overrun too. Generated handlers
+// preserve the decoding error in BindingError's 413.
 func BodyTooLarge(limit int64) *apierror.Error {
 	return apierror.New(
 		http.StatusRequestEntityTooLarge,

@@ -4401,6 +4401,9 @@
       "query cursor: Optional query parameter. The cursor from the previous page; omitted starts at the first page.",
       "query limit: Optional query parameter. Maximum number of permissions in the page, between 1 and 99999. Omitted uses the server default page size."
     ],
+    "response_collections": [
+      "200 application/json.permissions[]"
+    ],
     "pagination_execution": "cursor (position cursor, size limit, next body:/cursor); permission-pages: GET: default100/max99999, name keyset strictly after the bare-name cursor, principal filter as an indexed grant subquery, LIMIT+1; other methods singular mutations",
     "evidence": [
       "internal/access/adapters/http/permissions.go",
@@ -8824,6 +8827,9 @@
     "effects": "read; downloads may update cache, usage statistics or remote-fetch state",
     "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
+    "response_collections": [
+      "200 application/json[]"
+    ],
     "pagination_execution": "complete: the whole collection in one answer, collected before it is written: one repository's single configured target is authorized and redacted under its metadata guard before publication; legacy multi-target configurations are rejected, never published as a list; content-and-configuration: singular resources, streams or legacy complete collections; declared pagination is retained; no universal keyset/constant-cost claim",
     "evidence": [
       "internal/app/router.go",
@@ -9012,6 +9018,15 @@
     "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
+      "200 application/json.customHttpHeaders[]",
+      "200 application/json.environments[]",
+      "200 application/json.externalDependenciesPatterns[]",
+      "200 application/json.members[]",
+      "200 application/json.optionalIndexCompressionFormats[]",
+      "200 application/json.p2ChildOrigins[]",
+      "200 application/json.p2Urls[]",
+      "200 application/json.propertySets[]",
+      "200 application/json.repositories[]",
       "200 application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json.environments[]",
       "200 application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json.members[]",
       "200 application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json.optionalIndexCompressionFormats[]",
@@ -10586,6 +10601,8 @@
     "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; ?list additionally selects expensive policy",
     "response_collections": [
+      "200 application/json.children[]",
+      "200 application/json.files[]",
       "200 application/vnd.org.jfrog.artifactory.storage.FileList+json.files[]",
       "200 application/vnd.org.jfrog.artifactory.storage.FolderInfo+json.children[]"
     ],
@@ -11733,6 +11750,15 @@
     "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
     "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
     "response_collections": [
+      "200 application/json.customHttpHeaders[]",
+      "200 application/json.environments[]",
+      "200 application/json.externalDependenciesPatterns[]",
+      "200 application/json.members[]",
+      "200 application/json.optionalIndexCompressionFormats[]",
+      "200 application/json.p2ChildOrigins[]",
+      "200 application/json.p2Urls[]",
+      "200 application/json.propertySets[]",
+      "200 application/json.repositories[]",
       "200 application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json.environments[]",
       "200 application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json.members[]",
       "200 application/vnd.org.jfrog.artifactory.repositories.FederatedRepositoryConfiguration+json.optionalIndexCompressionFormats[]",
@@ -12916,17 +12942,31 @@
     "route": "GET /distribution/api/v1/metrics",
     "spec": "distribution.openapi.yaml",
     "operation_id": "getOpenMetricsForDistribution",
-    "state": "stub: 501",
-    "contract": "Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.",
-    "handler": "internal/platform/gen/distribution/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "ordinary: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue",
-    "pagination_execution": "schema-only; no collection query executes",
+    "state": "implemented",
+    "contract": "Returns the release bundle and distribution counters this instance can fill, under `jfds_` metric names, as text in the format research 41 records. Needs the system metrics read permission.",
+    "handler": "internal/releases/adapters/http/metrics.go: DistributionAPI.GetOpenMetricsForDistribution",
+    "direct_calls": [
+      "accessapi.DeciderFrom",
+      "buf.Bytes",
+      "d.System",
+      "kernel.RequireAuthenticated",
+      "s.Authorizer.For",
+      "s.Telemetry.Enabled",
+      "s.Telemetry.WriteText",
+      "strings.HasPrefix"
+    ],
+    "review_family": "instance-metrics",
+    "effects": "authorized scrape reads process-lifetime release and distribution metrics",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "telemetry: shared authentication allowance before credential verification; no process permit or request budgets",
+    "pagination_execution": "not a collection",
     "evidence": [
-      "internal/platform/gen/distribution/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/releases/adapters/http/metrics.go: DistributionAPI.GetOpenMetricsForDistribution",
+      "internal/releases/metrics.go",
+      "internal/releases/adapters/http/metrics.go",
+      "internal/app/distribution_metrics_test.go",
+      "internal/app/limits_operations_test.go: TestAccAPILimitTelemetryClass",
+      "docs/research/41-open-metrics-7x.md"
     ]
   },
   {
@@ -14345,6 +14385,7 @@
     "direct_calls": [
       "apierror.New",
       "httpkit.NoteCause",
+      "s.Draining",
       "s.Ready",
       "s.served",
       "workergen.CheckWorkersReadiness200TextResponse"
@@ -20928,7 +20969,8 @@
       "httpkit.BadRequestf",
       "httpkit.Deref",
       "im.Start",
-      "im.StartUpload"
+      "im.StartUpload",
+      "middleware.ManagementLimit"
     ],
     "review_family": "content-and-configuration",
     "effects": "resource mutation/action; see served contract and handler calls",
@@ -23696,6 +23738,9 @@
     "effects": "resource mutation/action; see served contract and handler calls",
     "retry": "none (protocol-reconciliation): no retry protection; reconcile through the protocol's own identifiers and status operations; its clients send no key",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "response_collections": [
+      "202 application/json.stuckDistributions[]"
+    ],
     "pagination_execution": "not a collection",
     "evidence": [
       "internal/releases/adapters/http/distribute.go",

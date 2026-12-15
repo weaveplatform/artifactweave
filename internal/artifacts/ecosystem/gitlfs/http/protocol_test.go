@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -433,5 +434,19 @@ func TestUnitDeleteRestoreAndReindexRebuildBatchView(t *testing.T) {
 	_, restored := f.batch("download", oid, int64(len(body)))
 	if restored.Objects[0].Actions["download"].Href == "" {
 		t.Fatalf("restored object unavailable: %+v", restored)
+	}
+}
+
+func TestAccLFSBatchRequestBound(t *testing.T) {
+	f := newFixture(t, repo.Local)
+	payload := `{"operation":"upload","objects":[{"oid":"` + strings.Repeat("a", 64) + `","size":1}]}`
+	for _, tc := range []struct{ length, status int }{{1 << 20, http.StatusOK}, {1<<20 + 1, http.StatusBadRequest}} {
+		req := httptest.NewRequest(http.MethodPost, "/artifactory/api/lfs/lfs/objects/batch", strings.NewReader(payload+strings.Repeat(" ", tc.length-len(payload))))
+		req.Header.Set("Content-Type", "application/vnd.git-lfs+json")
+		rec := httptest.NewRecorder()
+		f.server.Config.Handler.ServeHTTP(rec, req)
+		if rec.Code != tc.status {
+			t.Fatalf("%d bytes: status %d, want %d: %s", tc.length, rec.Code, tc.status, rec.Body)
+		}
 	}
 }
