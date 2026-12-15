@@ -68,4 +68,6 @@
 // inmem_test.go: TestUnitContract runs the releases contract
 // (adapters/storetest.Run) on stores from New over memtx.New(). The
 // metadata store's in-memory store runs the same cases.
+// The existing transaction writer lock also serializes the P18
+// first-source bundle count across concurrent version mutations.
 package inmem

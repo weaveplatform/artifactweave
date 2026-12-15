@@ -21,7 +21,7 @@ import (
 // router installs its handwritten-operation fallbacks.
 func (s ReplicationAPI) RegisterExecutionRoutes(r chi.Router) {
 	for _, pattern := range httpkit.ChiPatterns("/artifactory/api/replication/execute/{repoPath}") {
-		r.With(middleware.BodyLimit(middleware.ManagementBodyLimit)).Post(pattern, s.execute)
+		r.With(middleware.BodyLimit(middleware.ManagementLimit(s.ManagementBodyLimit))).Post(pattern, s.execute)
 	}
 	for _, pattern := range httpkit.ChiPatterns("/artifactory/api/replication/{repoPath}") {
 		r.Get(pattern, s.getStatus)

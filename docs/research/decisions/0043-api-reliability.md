@@ -346,7 +346,7 @@ held. Ordinary requests return 429 when the process is at capacity. Scrapes bypa
 that permit and the global and principal budgets. They still return 429 when the
 authentication allowance is exhausted and 503 when its store is unavailable. A
 served scrape carries no rate headers.
-`getOpenMetricsForDistribution` joins this class with [OBS-07](https://github.com/weaveplatform/artifactweave/issues/2371).
+`getOpenMetricsForDistribution` moved on 2026-12-11 with [OBS-07](https://github.com/weaveplatform/artifactweave/issues/2371).
 
 **The telemetry sinks, from `expensive` to `ordinary`**
 ([#1597](https://github.com/weaveplatform/artifactweave/issues/1597), 2026-11-16):

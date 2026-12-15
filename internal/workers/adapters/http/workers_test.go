@@ -76,6 +76,23 @@ func TestUnitWorkersAPIWithoutModule(t *testing.T) {
 // TestUnitWorkersProbes: liveness answers OK whoever asks, readiness OK while
 // the module is ready and 503 otherwise; authentication skips both.
 func TestUnitWorkersProbes(t *testing.T) {
+	t.Run("draining", func(t *testing.T) {
+		s := served()
+		s.Draining = func() bool { return true }
+		s.Ready = func(context.Context) error {
+			t.Fatal("readiness queried the module while draining")
+			return nil
+		}
+		_, err := s.CheckWorkersReadiness(t.Context(), workergen.CheckWorkersReadinessRequestObject{})
+		wantStatus(t, err, http.StatusServiceUnavailable)
+		if err.Error() != "workers are not ready" {
+			t.Errorf("readiness: %v", err)
+		}
+		live, err := s.CheckWorkersLiveness(t.Context(), workergen.CheckWorkersLivenessRequestObject{})
+		if err != nil || live != workergen.CheckWorkersLiveness200TextResponse("OK") {
+			t.Fatalf("liveness %v %v", live, err)
+		}
+	})
 	s := served()
 	ctx := t.Context()
 	live, err := s.CheckWorkersLiveness(ctx, workergen.CheckWorkersLivenessRequestObject{})

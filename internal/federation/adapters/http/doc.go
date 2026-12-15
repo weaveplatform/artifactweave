@@ -95,6 +95,7 @@
 //
 // # Status
 //
+// RUN-02 (#2363) applies the configured management body limit to replication execution.
 // REC-04: Repository status projects a diverged member as OUT_OF_SYNC in v1 and ERROR_OUT_OF_SYNC in v2.
 //
 // REP-01 configuration, durable single-target status and stored-config execute

@@ -533,6 +533,11 @@ func TestAccPublishSizeLimits(t *testing.T) {
 	rec := httptest.NewRecorder()
 	small.h.ServeHTTP(rec, r)
 	wantStatus(t, rec, http.StatusRequestEntityTooLarge)
+	// The same reader bounds a metadata-only update without attachments.
+	const update = `{"versions":{"1.0.0":{"deprecated":"replaced"}}}`
+	metadata := strings.Repeat(" ", len(doc)-len(update)) + update
+	wantStatus(t, small.send("PUT", registry+"acme", "writer", iotest.OneByteReader(strings.NewReader(metadata))),
+		http.StatusRequestEntityTooLarge)
 	// The fields outside the attachments' data are bounded on their own.
 	defer npmhttp.SetMaxFields(64)()
 	big := publishDoc("acme", "1.0.0", tarball(manifestOf("acme", "1.0.0")), nil)

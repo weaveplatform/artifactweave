@@ -25,6 +25,11 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
+const (
+	maxCommitProperties = 64 << 10
+	maxCommitBody       = ml.MaxManifestSize + maxCommitProperties
+)
+
 func readCommit(w http.ResponseWriter, r *http.Request) (ml.Manifest, model.Properties, error) {
 	media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "multipart/form-data" || params["boundary"] == "" {
@@ -34,7 +39,7 @@ func readCommit(w http.ResponseWriter, r *http.Request) (ml.Manifest, model.Prop
 		)
 	}
 	reader := multipart.NewReader(
-		http.MaxBytesReader(w, r.Body, ml.MaxManifestSize+(64<<10)),
+		http.MaxBytesReader(w, r.Body, maxCommitBody),
 		params["boundary"],
 	)
 	seen := map[string]bool{}
@@ -59,9 +64,9 @@ func readCommit(w http.ResponseWriter, r *http.Request) (ml.Manifest, model.Prop
 				return manifest, nil, fmt.Errorf("machinelearning: decode manifest: %w", err)
 			}
 		} else {
-			data, err := io.ReadAll(io.LimitReader(part, 64<<10+1))
+			data, err := io.ReadAll(io.LimitReader(part, maxCommitProperties+1))
 			values := map[string]string{}
-			if err != nil || len(data) > 64<<10 || json.Unmarshal(data, &values) != nil ||
+			if err != nil || len(data) > maxCommitProperties || json.Unmarshal(data, &values) != nil ||
 				len(values) > 256 {
 				return manifest, nil, badRequest("invalid model properties")
 			}

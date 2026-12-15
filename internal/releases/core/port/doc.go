@@ -91,4 +91,6 @@
 // Staging, StagedArtifacts and Receipts contract subtests run the ports on
 // its in-memory, SQLite and PostgreSQL stores, and compile-time assertions in the in-memory and SQL stores'
 // tests show that both satisfy Store.
+// P18 adds a transaction-scoped name fence and a local source-version
+// existence check for the first-bundle counter.
 package port

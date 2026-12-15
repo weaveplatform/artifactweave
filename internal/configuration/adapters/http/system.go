@@ -31,6 +31,9 @@ const versionMediaType = "application/vnd.org.jfrog.artifactory.system.Version+j
 // Deps is what the system handlers need, which the composition root
 // supplies.
 type Deps struct {
+	// Draining reports whether the server has received a stop signal.
+	// Nil leaves readiness and ping dependent only on the stores.
+	Draining func() bool
 	// Store holds the instance identity, which the probes read to show the
 	// database answers and the service id reports. Nil leaves the probes
 	// nothing to probe and answers the descriptor PATCH 501, as a router
@@ -405,7 +408,10 @@ const probeDigest = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b785
 const (
 	reasonDatabase    = "The database is not available"
 	reasonBinaryStore = "The binary store is not available"
+	reasonDraining    = "The server is shutting down"
 )
+
+var errDraining = errors.New("stop signal received")
 
 // probeError is a failed probe: the reason a caller is told and the cause
 // only the log sees.
@@ -427,6 +433,9 @@ func (SystemAPI) probeFailed(ctx context.Context, err *probeError) *apierror.Err
 // probeArtifactory probes what Artifactory needs: the database, then the
 // binary store.
 func (s SystemAPI) probeArtifactory(ctx context.Context) *probeError {
+	if s.deps.Draining != nil && s.deps.Draining() {
+		return &probeError{reason: reasonDraining, cause: errDraining}
+	}
 	if _, err := s.probeDatabase(ctx); err != nil {
 		return err
 	}
@@ -435,6 +444,9 @@ func (s SystemAPI) probeArtifactory(ctx context.Context) *probeError {
 
 // probeAccess probes what Access needs: the database.
 func (s SystemAPI) probeAccess(ctx context.Context) *probeError {
+	if s.deps.Draining != nil && s.deps.Draining() {
+		return &probeError{reason: reasonDraining, cause: errDraining}
+	}
 	_, err := s.probeDatabase(ctx)
 	return err
 }

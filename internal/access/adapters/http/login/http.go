@@ -15,10 +15,12 @@ import (
 )
 
 const (
-	pagePath      = "/ui/native-login"
-	authorizePath = "/ui/terraform/oauth2/authorize"
-	tokenPath     = "/artifactory/api/oauth2/token"
-	cookieName    = "aw_native_session"
+	npmLoginBodyLimit  = 4096
+	loginFormBodyLimit = 8192
+	pagePath           = "/ui/native-login"
+	authorizePath      = "/ui/terraform/oauth2/authorize"
+	tokenPath          = "/artifactory/api/oauth2/token"
+	cookieName         = "aw_native_session"
 )
 
 // Handler serves only the optional native-client approval surface. Origin is
@@ -107,7 +109,7 @@ func (h Handler) start(w http.ResponseWriter, r *http.Request) {
 	// npm sends an empty JSON object. Bound and validate it rather than retaining
 	// arbitrary fields in an unauthenticated session.
 	var body map[string]json.RawMessage
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, npmLoginBodyLimit))
 	if err := dec.Decode(&body); err != nil || body == nil || len(body) != 0 {
 		failed(w, accessapi.ErrNativeLogin)
 		return
@@ -173,7 +175,7 @@ func (h Handler) authorize(w http.ResponseWriter, r *http.Request) {
 
 func (h Handler) exchange(w http.ResponseWriter, r *http.Request) {
 	secureHeaders(w)
-	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	r.Body = http.MaxBytesReader(w, r.Body, loginFormBodyLimit)
 	if r.Header.Get("Content-Type") != "application/x-www-form-urlencoded" || r.ParseForm() != nil || r.PostForm.Get("grant_type") != "authorization_code" ||
 		r.PostForm.Has("client_secret") {
 		answer(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
@@ -242,7 +244,7 @@ func (h Handler) form(w http.ResponseWriter, r *http.Request) {
 		failed(w, accessapi.ErrNativeLogin)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 8192)
+	r.Body = http.MaxBytesReader(w, r.Body, loginFormBodyLimit)
 	if r.ParseForm() != nil {
 		failed(w, accessapi.ErrNativeLogin)
 		return

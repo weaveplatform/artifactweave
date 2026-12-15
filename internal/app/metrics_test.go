@@ -112,6 +112,7 @@ func metricsRouter(rt *Runtime) http.Handler {
 			Work:          rt.Work,
 			Logger:        rt.Logging.Logger("test"),
 			Metrics:       rt.modules.operations.HTTP(),
+			Releases:      rt.modules.releases,
 			Workers:       rt.modules.workers,
 			Gate:          rt.Artifacts.Gate(),
 			Meters:        rt.Telemetry.Meters(),
@@ -208,6 +209,10 @@ func TestAccMetricsExposition(t *testing.T) {
 			readMetricsRemote(t, h, up, false)
 			exerciseMetrics(t, rt, h)
 			exerciseWorkerMetrics(t, rt, h, clock)
+			signedMetricsBundle(t, h)
+			dist := scrapeDistribution(t, h)
+			assertDistributionArtifactBuckets(t, dist)
+			assertUnsupportedDistributionFamiliesAbsent(t, dist)
 			runMetricsGC(t, h)
 			waitForStorageMetrics(t, rt)
 			rec := do(t, h, http.MethodGet, metricsPath, basic("admin", "metrics-fixture-password"), "")

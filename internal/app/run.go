@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/app/config"
@@ -18,19 +19,15 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/sqlite"
 )
 
-// drainTimeout is how long in-flight requests get after a shutdown
-// signal before they are cancelled and their connections closed.
-const drainTimeout = 10 * time.Second
-
 // newHandler builds the HTTP handler. It is a variable so tests can run the
 // server lifecycle without the real router.
 var newHandler = NewRouter
 
-// listen and drain are variables so tests can inject a broken listener and a
-// short drain without waiting ten seconds for a timeout.
+// Tests replace listen to inject a broken listener and delay to hold the
+// listener open during shutdown without waiting on the clock.
 var (
 	listen = net.Listen
-	drain  = drainTimeout
+	delay  = time.After
 )
 
 // Run opens the store and blob stores, serves until ctx is cancelled, then
@@ -71,10 +68,14 @@ func RunRuntime(ctx context.Context, cfg config.Config, rt *Runtime) error {
 }
 
 func runRuntime(ctx context.Context, cfg config.Config, rt *Runtime, ready chan<- string) error {
+	// RunRuntime callers can assemble a Config without config.Default.
+	if cfg.Server.DrainTimeout == 0 {
+		cfg.Server.DrainTimeout = config.DefaultServerDrainTimeout
+	}
 	err := serve(ctx, cfg, rt, ready)
 	// Mirror commits still running after the drain get as long again to be
 	// recorded.
-	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), drain)
+	closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.Server.DrainTimeout)
 	defer cancel()
 	return errors.Join(err, rt.Close(closeCtx))
 }
@@ -104,9 +105,11 @@ func serve(
 	// the modules, which were built with the same ones.
 	accessAPI, artifactsSettings := rt.modules.access.API(), cfg.Artifacts()
 	art := rt.modules.artifacts
+	var stopping atomic.Bool
 	srv := newHTTPServer(
 		cfg.Server,
 		newHandler(RouterConfig{
+			Draining:       stopping.Load,
 			Revocation:     rt.Revocation,
 			RequestLimits:  limits,
 			Keys:           rt.Keys,
@@ -141,6 +144,7 @@ func serve(
 				MinSize: artifactsSettings.RedirectMinSize, TTL: artifactsSettings.RedirectTTL,
 				CDNMaxSize: cdnMaxSize(cfg.Blob),
 			},
+			ManagementBodyLimit:         int64(cfg.Server.ManagementBodyLimit),
 			FolderDownloadMaxConcurrent: artifactsSettings.FolderDownloadMaxConcurrent,
 			AQL: artifactshttp.AQLLimits{
 				MaxResults:    artifactsSettings.AQLMaxResults,
@@ -201,8 +205,18 @@ func serve(
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
-	log.Info("artifactweave shutting down", "drain", drain.String())
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), drain)
+	// Let load balancers observe the readiness change before Shutdown
+	// closes the listener. In-flight requests keep their full drain budget.
+	stopping.Store(true)
+	log.Info("artifactweave shutting down", "drain", cfg.Server.DrainTimeout.String(), "delay", cfg.Server.ShutdownDelay.String())
+	if cfg.Server.ShutdownDelay > 0 {
+		select {
+		case <-delay(cfg.Server.ShutdownDelay):
+		case err := <-errCh:
+			return fmt.Errorf("serve: %w", err)
+		}
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.Server.DrainTimeout)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		// Shutdown leaves active connections open when the drain expires;

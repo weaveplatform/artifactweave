@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/kernel/wire"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 )
@@ -53,6 +54,42 @@ func readLibs(name string, g model.Grants) model.Permission {
 	return model.Permission{Name: name, Resources: map[accessapi.ResourceType]model.Resource{
 		accessapi.ResourceArtifact: {Actions: g, Targets: map[string]model.Target{libs.Key: {}}},
 	}}
+}
+
+func TestUnitWireErrorsKeepOperationAndCause(t *testing.T) {
+	check := func(operation string, got, cause error) {
+		t.Helper()
+		if !errors.Is(got, cause) || !strings.HasPrefix(got.Error(), operation+": ") {
+			t.Errorf("%s: got %v, want operation context wrapping %v", operation, got, cause)
+		}
+	}
+
+	// Legacy projections share one pattern across all repositories.
+	mixed := readLibs("mixed", model.Grants{})
+	mixed.Resources[accessapi.ResourceArtifact].Targets["other"] = model.Target{Include: []string{"org/**"}}
+	_, err := accesstest.PermissionToV1(mixed)
+	check("project legacy permission", err, model.ErrLossyProjection)
+	_, err = accesstest.PermissionToV2(mixed)
+	check("project v2 permission", err, model.ErrLossyProjection)
+
+	unknown := map[string][]string{"dev": {"unknown"}}
+	_, err = accesstest.PermissionFromV1(wire.PermissionTargetV1{
+		Principals: wire.PrincipalsV1{Groups: unknown},
+	})
+	check("parse legacy permission", err, accessapi.ErrUnknownAction)
+	_, err = accesstest.PermissionFromV2(wire.PermissionTargetV2{
+		Repo: &wire.SectionV2{Actions: wire.ActionsV2{Groups: unknown}},
+	})
+	check("parse v2 permission", err, accessapi.ErrUnknownAction)
+	_, err = accesstest.PermissionFromAccess(wire.AccessPermission{
+		Resources: map[string]wire.AccessResource{"artifact": {Actions: wire.AccessActions{Groups: unknown}}},
+	})
+	check("parse Access permission", err, accessapi.ErrUnknownAction)
+
+	_, err = accesstest.UserFromLegacy(wire.LegacyUser{LastLoggedIn: "yesterday"})
+	check("parse legacy user", err, model.ErrInvalidTimestamp)
+	_, err = accesstest.UserFromAccess(wire.AccessUser{Status: "gone"})
+	check("parse Access user", err, model.ErrInvalidStatus)
 }
 
 // recorder stands in for testing.TB where a test expects the kit to fail it:

@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 )
 
 func TestAccCacheMaintenancePermissionsAndAliases(t *testing.T) {
@@ -65,7 +66,11 @@ func TestAccCacheMaintenancePermissionsAndAliases(t *testing.T) {
 		{"admin", "/artifactory/api/zap/up/allowed", http.StatusBadRequest},
 		{"user", "/artifactory/api/zap/up-cache/allowed", http.StatusOK},
 	} {
-		wantStatus(t, w.do(http.MethodPost, tc.path, tc.user, ""), tc.status)
+		headers := map[string]string{}
+		if tc.user != "" {
+			headers = support.Basic(tc.user, "pw")
+		}
+		wantStatus(t, support.DoWithBody(t, w.h, http.MethodPost, tc.path, headers, support.UnreadBody(t)), tc.status)
 	}
 	meta, err := w.db.RemoteCache().Read(ctx, entries["allowed/index"].Token.Key)
 	if err != nil || !meta.ValidatedAt.IsZero() {

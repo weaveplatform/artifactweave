@@ -73,6 +73,8 @@
 // (#2254).
 //
 // SEC-14 exercises the creator’s saved-key test admission through both API versions.
+// RUN-03 (#2364) answers readiness 503 before asking the module during
+// shutdown and leaves liveness available.
 //
 // # Testing
 //

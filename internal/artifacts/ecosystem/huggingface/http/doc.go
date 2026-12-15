@@ -166,4 +166,6 @@
 // TestAccHuggingFaceVirtualDownloadPolicy), and a virtual repository over
 // [remote, nested virtual -> local] with grants on its members alone
 // (TestAccHuggingFaceVirtualOverRemoteAndNestedVirtual).
+//
+// Hub metadata and LFS batch requests share a 1 MiB JSON limit. Legacy migration accepts up to 8 KiB (#2363).
 package huggingfacehttp

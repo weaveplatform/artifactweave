@@ -80,7 +80,7 @@ func TestAccConanSearchAndPackageDeletion(t *testing.T) {
 	if rec := w.do("GET", recipe+"/search", "admin", ""); rec.Code != http.StatusBadGateway {
 		t.Fatalf("oversized Conan package metadata disclosed: %d %s", rec.Code, rec.Body)
 	}
-	if rec := w.do("DELETE", packagePath, "admin", ""); rec.Code != http.StatusNoContent {
+	if rec := support.DoWithBody(t, w.h, http.MethodDelete, packagePath, support.Basic("admin", "pw"), support.UnreadBody(t)); rec.Code != http.StatusNoContent {
 		t.Fatalf("delete package revision: %d %s", rec.Code, rec.Body)
 	}
 	if rec := w.do(

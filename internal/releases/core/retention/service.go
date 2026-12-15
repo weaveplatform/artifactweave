@@ -43,7 +43,8 @@ type Store interface {
 // side"): its configuration and schedule, keep marks, the report, deletion,
 // the audit and the scheduled run. Callers authorise before calling it.
 type Service struct {
-	Store Store
+	Metrics bundlev1.Metrics
+	Store   Store
 	// Items removes a deleted signed source version's folder from its
 	// storing repository through the version delete path, as every
 	// version delete does (bundlev1.RemoveStored). Without it the folder
@@ -364,7 +365,7 @@ func (s Service) deleteOne(ctx context.Context, r Ref, by string, fence func(con
 		if err != nil {
 			return err //nolint:wrapcheck // a store sentinel
 		}
-		versions := bundlev1.Service{Store: s.Store, Now: s.Now, ExportDir: s.ExportDir}
+		versions := bundlev1.Service{Metrics: s.Metrics, Store: s.Store, Now: s.Now, ExportDir: s.ExportDir}
 		// Set only when present: a nil pointer in the interface field would
 		// pass the service's nil check and fail on first use.
 		if s.Items != nil {

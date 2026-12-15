@@ -1006,7 +1006,7 @@ paths:
       x-pagination-next: none
   /api/v1/metrics:
     get:
-      description: 'Returns the release bundle and distribution counters in OpenMetrics text, under `jfds_` metric names. Needs the system metrics read permission. Not served yet: answers 501 in the Distribution envelope until P18 serves Distribution metrics.'
+      description: 'Returns the release bundle and distribution counters this instance can fill, under `jfds_` metric names, as text in the format research 41 records. Needs the system metrics read permission.'
       operationId: getOpenMetricsForDistribution
       responses:
         '200':
@@ -1036,7 +1036,7 @@ paths:
         - system
       x-oracle-source: https://docs.jfrog.com/artifactory/reference/getopenmetricsfordistribution.md
       x-idempotency: safe
-      x-cost: ordinary
+      x-cost: telemetry
   /api/v1/release_bundle:
     get:
       description: Lists the release bundle v1 versions on this instance, one entry per version, newest first. Use `start_pos` to page.

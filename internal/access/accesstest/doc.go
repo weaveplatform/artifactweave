@@ -53,6 +53,8 @@
 //     the constants a test sets (UserDisabled, UserLocked and
 //     RoleCustomGlobal): aliases of access/core/model and access/core/port,
 //     which a test outside access may not import.
+//   - The permission, user and group wire converters for bundled-schema
+//     contract tests, forwarded to the access model.
 //
 // # Invariants
 //

@@ -107,4 +107,7 @@
 // TestAccReleaseBundleSigningOverStores runs the work item on SQLite and
 // PostgreSQL, and TestAccReleaseBundleExportImportOverStores export and
 // import; test/peers carries an export between two instances.
+// P18 reports committed source versions, first signings and deletions
+// through the Distribution instruments. Source creates and deletes of
+// the same name serialize the first-version decision.
 package bundlev1

@@ -332,7 +332,7 @@ func openRuntime(
 		return nil, errors.Join(err, closeTelemetryAndStore())
 	}
 	transport := &boundTransport{}
-	mods, err := buildModules(cfg, moduleDeps{
+	mods, err := buildModules(ctx, cfg, moduleDeps{
 		revocation: set,
 		meters:     telemetry.Meters(), telemetry: telemetry,
 		store: st, keys: keys, instanceID: instanceID, auth: authenticator, tokens: tokens,
@@ -449,12 +449,12 @@ func openRuntime(
 	}
 	rt.startMirrorRepair(lctx, hotTier.section, hot.mirror)
 	rt.startMirrorRepair(lctx, coldTier.section, cold.mirror)
-	// Stopping hands back the leases of runs it cuts short, so another node
-	// or the next start picks them up at once.
 	rt.startCRLReload(lctx, set, opts.crlReloadInterval)
 	if telemetry.Enabled() {
 		mods.workers.StartMetrics(lctx, telemetry.CollectInterval())
 	}
+	// Stopping hands back the leases of runs it cuts short, so another node
+	// or the next start picks them up at once.
 	rt.loops.Go(func() { _ = queue.Run(lctx) })
 	rt.loops.Go(func() { runSchedules(lctx, scheduler, log) })
 	monitor := quota.Monitor{

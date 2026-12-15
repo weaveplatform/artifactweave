@@ -72,4 +72,5 @@
 //
 // Implemented P9c (the plan's P31 group). P9d moved the tests here from the
 // server root (TST-06) and the remote suites from internal/app (TST-07).
+// P18 RUN-02 (#2363) verifies package deletion leaves the body unread.
 package conan

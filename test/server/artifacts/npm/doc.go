@@ -54,4 +54,6 @@
 // # Status
 //
 // Implemented P7; P9b moved the tests here from the server root (issue 673).
+//
+// The token revocation, dist-tag and package removal cases also verify that the request body is left unread (#2363).
 package npm

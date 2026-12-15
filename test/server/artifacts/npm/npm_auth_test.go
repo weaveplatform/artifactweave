@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
+	"github.com/weaveplatform/artifactweave/test/server/support"
 	"github.com/weaveplatform/artifactweave/test/server/support/harness"
 )
 
@@ -269,7 +270,7 @@ func TestAccNPMLogoutTokenNotLogged(t *testing.T) {
 	if tok == "" {
 		t.Fatalf("login: %d %s", rec.Code, rec.Body)
 	}
-	rec = do(t, w.h, "DELETE", "/artifactory/api/npm/npm-local/-/user/token/"+tok, nil, "")
+	rec = support.DoWithBody(t, w.h, "DELETE", "/artifactory/api/npm/npm-local/-/user/token/"+tok, bearerAuth(tok), support.UnreadBody(t))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("logout: %d %s", rec.Code, rec.Body)
 	}
@@ -329,5 +330,23 @@ func TestAccNPMCredentialWithoutOne(t *testing.T) {
 		if rec.Code != tc.want {
 			t.Errorf("%s: %d, want %d: %s", tc.path, rec.Code, tc.want, rec.Body)
 		}
+	}
+}
+
+func TestAccNPMRemovalsIgnoreRequestBody(t *testing.T) {
+	w := newNPMStatusWorld(t, false)
+	const base = "/artifactory/api/npm/npm-local/"
+	auth := support.Basic("admin", "pw")
+	rec := support.DoWithBody(t, w.h, "PUT", base+"-/package/status-tags/dist-tags/testing", auth, strings.NewReader(`"1.0.0"`))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("seed dist-tag: %d %s", rec.Code, rec.Body)
+	}
+	for _, path := range []string{"-/package/status-tags/dist-tags/testing", "status-gone/-/status-gone-2.0.0.tgz/-rev/1-0", "status-gone/-rev/1-0"} {
+		t.Run(path, func(t *testing.T) {
+			rec := support.DoWithBody(t, w.h, "DELETE", base+path, auth, support.UnreadBody(t))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
+			}
+		})
 	}
 }
