@@ -113,7 +113,7 @@ func NewClient(c repo.Config, opts remote.Options) (*Client, error) {
 		roundTripper, client.close = opts.WrapTransport(tr)
 	}
 	client.http = &http.Client{
-		Transport:     roundTripper,
+		Transport:     measureExchanges(roundTripper, opts.Recorder, c.Key),
 		CheckRedirect: redirectPolicy(opts),
 		Jar:           opts.Jar,
 	}

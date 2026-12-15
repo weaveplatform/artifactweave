@@ -49,6 +49,8 @@
 //
 // # Status
 //
+// P18 exposes each NTLM forward send to the caller’s metrics wrapper.
+//
 // Implemented in P18 (SEC-06). Peer, push and worker clients verify the configured CRLs for both the origin and the HTTPS proxy and retire old pools after a reload.
 // Unsent requests keep their original context and body. Active transfers finish on their original connection.
 //

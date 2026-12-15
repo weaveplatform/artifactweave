@@ -33,6 +33,11 @@
 //
 // # Outputs
 //
+//   - One artifactweave_remote_cache_reads_total result per completed
+//     policy read. The offline gauge reads in-memory deadlines only.
+//     artifactweave_remote_offline_transitions_total counts committed
+//     changes. Removing a repository drops its gauge. Counters remain
+//     until restart.
 //   - Store, the store Policy.Store holds. It names no access store.
 //   - Policy, its Read and the exported checks the slices and Smart call
 //     (Check, CacheKey, FlightKey, ReadEntry, Acquire, State, Cooldown,
@@ -104,6 +109,8 @@
 //     https://github.com/weaveplatform/artifactweave/issues/1091
 //
 // # Status
+//
+// P18 measures remote cache reads and assumed-offline state.
 //
 // Implemented P9. Moved here in P9d, which narrowed Policy.Store to Store
 // (https://github.com/weaveplatform/artifactweave/issues/1091). P15

@@ -385,21 +385,17 @@ func TestAccMetricsDisk(t *testing.T) {
 	})
 }
 
-func TestUnitJFrogFamiliesAreListed(t *testing.T) {
-	t.Run("OBS-04", assertStorageFamiliesAreListed)
-}
-
 func assertStorageFamiliesAreListed(t *testing.T) {
 	t.Helper()
 	rt, h := testMetricsRouter(t, true, false)
 	exerciseMetrics(t, rt, h)
 	runMetricsGC(t, h)
 	waitForStorageMetrics(t, rt)
-	f := readMetricsProvider(t, rt.Telemetry)
+	f := scrapeArtifactory(t, h)
 	for _, name := range []string{"app_disk_used_bytes", "jfrt_stg_summary_checkpoint_binaries_total", "jfrt_repo_by_type_total"} {
 		if !f.Has(name) {
 			t.Errorf("guard fixture missing %s: %v", name, f.Names())
 		}
 	}
-	assertJFrogFamiliesAreListed(t, f, "OBS-04")
+	assertArtifactoryFamiliesAreListed(t, f)
 }

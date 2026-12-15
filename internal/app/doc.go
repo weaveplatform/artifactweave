@@ -124,6 +124,7 @@
 //
 // # Status
 //
+// P18 meters logical hot and cold blob stores before wiring consumers.
 // P18 SEC-07 passes the future event allowance to the federation stream engine.
 //
 // REC-04: Federation wiring supplies the component logger for durable stream divergence.

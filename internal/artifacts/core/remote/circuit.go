@@ -24,6 +24,12 @@ func (p *Policy) State(
 	q source.Request,
 	revision string,
 ) (model.RemoteSourceState, error) {
+	slot := p.Recorder.begin(q.Repo.Key)
+	defer p.Recorder.end(q.Repo.Key, slot)
+	return p.state(ctx, q, revision, slot)
+}
+
+func (p *Policy) state(ctx context.Context, q source.Request, revision string, slot *circuitSample) (model.RemoteSourceState, error) {
 	state, err := p.Store.RemoteCache().State(ctx, q.Repo.Key)
 	if err != nil {
 		return state, fmt.Errorf("read remote availability: %w", err)
@@ -38,6 +44,9 @@ func (p *Policy) State(
 	if q.Repo.AssumedOfflinePeriodSecs != nil && *q.Repo.AssumedOfflinePeriodSecs <= 0 {
 		state.ConnectionFailures = 0
 		state.OfflineUntil = time.Time{}
+	}
+	if p.Recorder != nil {
+		p.Recorder.state(ctx, q.Repo.Key, slot, state, p.Now)
 	}
 	return state, nil
 }
@@ -99,7 +108,7 @@ func (p *Policy) AssumedOffline(ctx context.Context, q source.Request) bool {
 // (handleGenericException), and never reads an upstream's Cache-Control.
 func (p *Policy) offline(key model.RemoteCacheKey, e model.RemoteCacheEntry) (fillResult, error) {
 	if e.Blob.Checksums.SHA256 != "" && e.NegativeUntil.IsZero() {
-		return fillResult{key: key, entry: e}, nil
+		return fillResult{key: key, entry: e, result: "stale"}, nil
 	}
 	return fillResult{key: key}, source.ErrAssumedOffline
 }
@@ -115,16 +124,37 @@ func (p *Policy) changeState(
 	// upstream consumed its deadline. It never initiates another network call.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer cancel()
+	slot := p.Recorder.begin(q.Repo.Key)
+	defer p.Recorder.end(q.Repo.Key, slot)
 	err := p.Store.Tx(ctx, func(tx context.Context) error {
-		state, err := p.State(tx, q, revision)
+		state, err := p.state(tx, q, revision, slot)
 		if err != nil {
 			return err
 		}
 		if state.Source != permit.Identity {
 			return kernel.ErrConflict
 		}
+		wasOffline := !state.OfflineUntil.IsZero()
 		change(&state)
-		return p.Store.RemoteCache().PutState(tx, q.Repo.Key, state)
+		if err := p.Store.RemoteCache().PutState(tx, q.Repo.Key, state); err != nil {
+			return err //nolint:wrapcheck // stateFault below preserves the store verdict
+		}
+		if p.Recorder != nil {
+			// PutState commits the next revision. A rollback must leave both
+			// the gauge and the transition counts at their previous values.
+			state.Revision++
+			p.Store.AfterCommit(tx, func() {
+				p.Recorder.state(ctx, q.Repo.Key, slot, state, p.Now)
+				if offline := !state.OfflineUntil.IsZero(); offline != wasOffline {
+					to := "online"
+					if offline {
+						to = "offline"
+					}
+					p.Recorder.transition(ctx, q.Repo.Key, to, 1)
+				}
+			})
+		}
+		return nil
 	})
 	if err != nil {
 		return PolicyError(stateFault(ctx, err))

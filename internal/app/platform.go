@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
+	"go.opentelemetry.io/otel/metric"
 
 	appsql "github.com/weaveplatform/artifactweave/internal/app/adapters/sql"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/sql/postgres"
@@ -26,6 +27,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/azure"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/gcs"
+	"github.com/weaveplatform/artifactweave/internal/platform/blob/metered"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/mirror"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/s3"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/session"
@@ -110,6 +112,12 @@ func storageCapacity(cfg config.Config) configapi.StorageCapacity {
 type openedTier struct {
 	store  blob.Store
 	mirror *mirror.Store
+}
+
+// Leave mirror itself available for repair, health and shutdown. Only
+// callers of the logical store contribute to the tier's measurements.
+func (t *openedTier) meter(meters metric.MeterProvider, tier string) {
+	t.store = metered.Wrap(t.store, meters, tier)
 }
 
 // open builds the tier's blob store.

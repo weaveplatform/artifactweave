@@ -65,7 +65,7 @@ func (p *Policy) withoutFill(
 	permit source.Permit,
 	opts Options,
 	key model.RemoteCacheKey,
-	denied error,
+	denied error, resultKind *string,
 ) (source.Result, error) {
 	e, err := p.ReadEntry(ctx, key, permit)
 	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
@@ -73,9 +73,11 @@ func (p *Policy) withoutFill(
 	}
 	// Another caller may have answered the path since Read looked.
 	if p.negativeFresh(q, e) {
+		*resultKind = "negative_hit"
 		return source.Result{}, kernel.ErrNotFound
 	}
 	if p.fresh(q, e) {
+		*resultKind = "hit"
 		return p.resultFor(responseCtx, q, e)
 	}
 	filled, err := p.info(ctx, q, permit, opts, key, e, denied)
@@ -84,6 +86,9 @@ func (p *Policy) withoutFill(
 	}
 	if err = p.Check(ctx, q, permit, opts.Revision); err != nil {
 		return source.Result{}, PolicyError(err)
+	}
+	if filled.result != "" {
+		*resultKind = filled.result
 	}
 	result, err := p.resultFor(responseCtx, q, filled.entry)
 	result.Refused = filled.refused
