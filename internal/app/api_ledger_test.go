@@ -437,8 +437,12 @@ func apiReviewCollections(
 	for name, child := range s.Properties {
 		apiReviewCollections(path+"."+name, child.Value, seen, out)
 	}
-	for _, child := range s.AllOf {
-		apiReviewCollections(path, child.Value, seen, out)
+	// A read can expose different collections to administrators and public
+	// readers. Keep every possible response path in the pagination review.
+	for _, alternatives := range []openapi3.SchemaRefs{s.AllOf, s.OneOf, s.AnyOf} {
+		for _, child := range alternatives {
+			apiReviewCollections(path, child.Value, seen, out)
+		}
 	}
 }
 
