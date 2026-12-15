@@ -1,11 +1,9 @@
 # Threat model
 
-Status: P0–P8 boundaries and implemented P9 transport, cache and native-adapter
-controls; the [#639 sign-off](../testing/phase9-signoff.md) records the combined-tree
-qualification required before P9 closes.
-P18 owns the first release-wide security review. The expanded identity, governance,
-integration and HA scope needs reviews in its implementation phases and the P41
-qualification gate; see the [capability roadmap](../implementation/capability-roadmap.md).
+Status: The model covers boundaries and controls implemented through P17.
+Each register row records a disposition. Later identity, governance, integration
+and HA changes receive review in their own phases and at the P41 qualification
+gate. See the [capability roadmap](../implementation/capability-roadmap.md).
 
 ## Assets
 
@@ -30,11 +28,13 @@ qualification gate; see the [capability roadmap](../implementation/capability-ro
 
 ## Trust boundaries
 
+Boundaries for phases after P18 remain planned.
+
 | Boundary | Notes |
 |---|---|
 | Package clients → registry | Basic, Bearer and `X-JFrog-Art-Api` credentials, plus `X-NuGet-ApiKey` on NuGet routes, over TLS terminated at the reverse proxy; anonymous access when enabled and granted by repository permissions |
 | Registry → upstream registries (P9) | Shared transport resolves sealed credentials, verifies TLS, isolates cookies and constrains destinations. Native adapters validate untrusted metadata and artifact bytes before atomic cache admission; final combined-tree evidence is tracked in the [P9 sign-off ledger](../testing/phase9-signoff.md) |
-| Registry → webhook receivers (planned P11) | Outbound HTTP with HMAC signing; receivers are untrusted. Delivery is not implemented |
+| Registry → webhook receivers | P11 provides subscription administration. Delivery to untrusted receivers and its retry policy are planned for P19a. |
 | Registry → database and blob store | Trusted infrastructure; sealed columns protect secrets at rest. Terraform backend state blobs are sealed when the repository's `encryptStates` is on; the master key is stored separately |
 | Signed URLs → object stores and CDNs | A redirected download hands the client a time-limited URL to the object store or a CDN, signed after the permission check. Anyone holding the URL can fetch the blob until it expires; the registry cannot revoke it. Front Door validates nothing and serves its cached copy for the exact URL (decision 0029) |
 | CI providers → token exchange | `POST /access/api/v1/oidc/token` needs no credentials: a provider's signed ID token is exchanged for an access token when an identity mapping's claims match. Only administrators register providers, so the keys fetched from `issuer_url` are trusted as far as the administrator trusts that issuer; a mapping with loose claims (or none) hands a token to every workload that provider signs for (decision 0005, research 21) |
@@ -103,8 +103,7 @@ Operators intentionally choosing a private source/proxy grant access to that aut
 application checks do not replace network egress controls. A malicious configured proxy
 can disregard CONNECT targets, and unlisted provider-specific metadata services still
 require network policy. The registry verifies certificate chains and hostnames and supports optional
-[operator-supplied CRL files](../implementation/remote-http-transport.md#resolved-source-security-618) beyond 7.x. Online CRL/OCSP checking is unavailable. P18 must review revocation requirements and these
-residual boundaries. DNS-named HTTP sources and HTTPS sources require CONNECT support; literal-IP HTTP
+[operator-supplied CRL files](../implementation/remote-http-transport.md#resolved-source-security-618) beyond 7.x. Online CRL/OCSP checking is unavailable. The register covers these limits under “Outbound trust: revocation and proxies”. DNS-named HTTP sources and HTTPS sources require CONNECT support; literal-IP HTTP
 retains absolute-form forwarding. NTLM proxy credentials are confined to a bounded,
 same-connection 407 exchange. CONNECT isolates origin credentials/client certificates;
 a trusted HTTP forward proxy sees the separately configured origin Authorization
@@ -130,7 +129,26 @@ and cache regressions. The transport tests alone do not establish native-adapter
 completion; the [P9 sign-off ledger](../testing/phase9-signoff.md) tracks their combined
 client, security and coverage evidence.
 
+## Coverage
+
+| Phase | Delivered scope | Sections |
+|---|---|---|
+| P0–P8 | Core registry, storage, permissions and package protocols | Assets, trust boundaries, credential theft, supply-chain substitution, authorization bypass, denial of service, signed URL and CDN leakage |
+| P9 | Remote repositories, including the formats added in P9b | Implemented P9 source controls and residual limits, outbound trust, supply-chain substitution |
+| P10 | Virtual repositories | Authorization bypass, denial of service |
+| P11 | Projects, events, cleanup and single replication | Multi-tenancy, denial of service, outbound trust |
+| P12 | Descriptor export, system configuration and LDAP | Credential theft, outbound trust |
+| P13–P14 | Peer trust, federated repositories, platform federation and topology | Peer trust and federation, outbound trust |
+| P15 | Release bundles v1 and Distribution | Peer trust and federation, supply-chain substitution |
+| P16 | Cold storage archive and retention | Trust boundaries, authorization bypass, multi-tenancy |
+| P17 | Workers | Workers sandbox, outbound trust |
+
+P9d moved code into modules without adding a trust boundary.
+
+
 ## Threat register
+
+See [fuzz campaigns](fuzz-campaigns.md) for the parser evidence.
 
 Each row records one threat at one trust boundary. The disposition is one of
 `mitigated`, `accepted` or `to fix`. A mitigated row needs a control, its existing
@@ -180,19 +198,19 @@ verifies bundle signatures against its trusted keys.
 
 | ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
 |---|---|---|---|---|---|---|
-| T-PEER-01 | An unauthenticated caller reaches a peer operation. | The guard verifies before routing. Pairing alone uses a presented key and invitation (row 14). | `internal/app/peer.go`, `internal/federation/adapters/peer/server.go` | `TestAccPeerOperationsRefuseUnsignedAtStartUp`, `TestUnitMiddlewareRefusals`, `TestUnitPeerGuardWithoutStore` | mitigated | — |
+| T-PEER-01 | An unauthenticated caller reaches a peer operation. | The guard verifies before routing. Pairing alone uses a presented key and invitation (row 14). | `internal/app/peer.go`, `internal/federation/adapters/peer/server.go` | `TestAccPeerOperationsRefuseUnsignedAtStartUp`, `TestUnitMiddlewareRefusals`, `TestUnitPeerGuardWithoutStore`, `FuzzParseSignature`, `FuzzContentDigest`, `FuzzStructuredFields`, `FuzzParseVersion` | mitigated | — |
 | T-PEER-02 | A request is forged or the method, target or body changes. | Verify Ed25519 over the method, absolute target and date. Require and check the signed content digest for a request carrying a body. | `internal/federation/core/peer/transport.go`, `internal/federation/core/peer/digest.go` | `TestUnitVerifyRequestRefusals`, `TestUnitContentDigest`, `TestUnitRFC9421Ed25519Vector` | mitigated | — |
 | T-PEER-03 | A request is accepted twice, including across a restart or nodes sharing a database. | Atomically reserve the hash of caller ID and nonce through the end of the signed creation time's skew window. | `internal/federation/core/peer/transport.go`, `internal/federation/adapters/sql/peers.go` | `TestUnitReplayRefused`, `TestUnitReplayRace`, `TestAccRequestNoncesSurviveRestart` | mitigated | — |
 | T-PEER-04 | Requests failing authentication consume persistent replay-cache entries. | Limit nonce length to 256 bytes. Insert its hash only after coverage, time, key, signature and digest checks succeed. | `internal/federation/core/peer/transport.go` | `TestUnitVerifyRequestRefusals` | mitigated | — |
 | T-PEER-05 | The receiver admits a request outside its clock window. | Both signed creation time and HTTP Date must fall within five minutes of the receiver's clock. An explicit expiry must be in the future. | `internal/federation/core/peer/transport.go` | `TestUnitVerifyRequestRefusals` | mitigated | — |
 | T-PEER-06 | A caller accepts a changed answer or one meant for another request. | Verify the expected peer's signature on status, date, digest and the original request's method, target and signature input. Check the response body against the signed digest. | `internal/federation/core/peer/transport.go`, `internal/federation/adapters/peer/client.go` | `TestUnitSignedResponse`, `TestUnitClientRejectsTamperedAnswer` | mitigated | — |
 | T-PEER-07 | An HTTPS peer connection terminates at an untrusted endpoint. | Verify the TLS certificate chain and hostname. Separately verify peer message signatures. Row 37 covers the required URL scheme. | `internal/federation/adapters/peer/client.go`, `internal/platform/outbound/client.go` | `TestUnitClientTLSVerified`, `TestAccFixedOriginClientUsesLogicalTLSIdentityAndCopiedTrust` | mitigated | — |
-| T-PEER-08 | Concurrent requests exhaust memory during peer authentication. | The listener applies the ingress limit before peer authentication. The peer guard also enforces its request-body cap. | `internal/app/router.go`, `internal/app/limits.go`, `internal/federation/adapters/peer/server.go` | `TestUnitMiddlewareRefusals`, `TestAccAPIUnauthenticatedBudget`, `TestAccAPILimitEveryOperationUnavailable` | to fix | [#2391](https://github.com/weaveplatform/artifactweave/issues/2391) tracks the peer-specific proof of ingress refusal before body reads. RUN-04 [#2373](https://github.com/weaveplatform/artifactweave/issues/2373) tracks overload elsewhere. |
+| T-PEER-08 | Concurrent requests exhaust memory during peer authentication. | The listener applies the ingress limit before peer authentication. The peer guard also enforces its request-body cap. | `internal/app/router.go`, `internal/app/limits.go`, `internal/federation/adapters/peer/server.go` | `TestUnitMiddlewareRefusals`, `TestAccAPIUnauthenticatedBudget`, `TestAccAPILimitEveryOperationUnavailable`, `TestAccPeerIngressRefusesBeforeReading` | mitigated | — |
 | T-PEER-09 | An unauthenticated caller changes a peer's compatibility status. | Record a major version only after verifying a non-bootstrap caller. On HTTPS, TLS protects the version header in transit. Row 37 tracks requiring HTTPS. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/peer/transport.go` | `TestUnitMiddlewareVersionMismatch`, `TestUnitMiddlewareRefusals`, `TestUnitObserveVersion` | mitigated | — |
 | T-PEER-10 | A verification error discloses secret material. | Map authentication refusals to fixed messages. The verifier and middleware omit signing material from those errors and responses. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/peer/transport.go` | `TestUnitMiddlewareRefusals`, `TestUnitVerifyRequestRefusals` | mitigated | — |
 | T-PEER-11 | A proxy rewrite causes the receiver to authenticate a different target. | Reconstruct the absolute external target including the request path and query. The peer signature must cover that target. Configure the proxy to preserve or set the external authority. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/peer/transport.go` | `TestUnitTargetURI`, `TestUnitMiddlewareRefusals` | mitigated | — |
 | T-PEER-12 | A spent or expired invitation establishes a second trust relationship. | Expire the token after 300 seconds. Store a nonce hash and claim it before calling the issuer. An issuer can repeat its answer for the same identity and key while the token is valid. | `internal/federation/core/pairing/service.go`, `internal/federation/core/pairing/token.go` | `TestUnitRedeemRefusals`, `TestUnitAccept`, `TestAccPairingSQLite`, `TestAccPairingPostgres` | mitigated | — |
-| T-PEER-13 | A modified invitation or the wrong issuer establishes trust. | Check the issuer's identity, key fingerprint, token signature and use case against the signed answer. Refuse local trust on mismatch and request remote cleanup. | `internal/federation/core/pairing/token.go`, `internal/federation/core/pairing/service.go` | `TestUnitTokenParse`, `TestUnitRedeemChecksTheAnswer` | mitigated | — |
+| T-PEER-13 | A modified invitation or the wrong issuer establishes trust. | Check the issuer's identity, key fingerprint, token signature and use case against the signed answer. Refuse local trust on mismatch and request remote cleanup. | `internal/federation/core/pairing/token.go`, `internal/federation/core/pairing/service.go` | `TestUnitTokenParse`, `TestUnitRedeemChecksTheAnswer`, `FuzzPairingTokenParse` | mitigated | — |
 | T-PEER-14 | Initial pairing grants trust on the strength of a self-presented key alone. | Verify possession of the presented key, bind the caller ID, then consume the issuer's valid invitation for the grant in the transaction that records the peer. | `internal/federation/adapters/peer/server.go`, `internal/federation/core/pairing/service.go` | `TestUnitMiddlewarePairBootstrap`, `TestUnitPairServerRefusals`, `TestUnitAccept` | mitigated | — |
 | T-PEER-15 | A pairing destination reaches an unauthorized private service. | The pairing management operation requires a current administrator. The peer client applies the outbound destination policy and pins allowed addresses. Private origins require explicit configuration. Known metadata destinations remain denied. | `internal/federation/pairing.go`, `internal/app/peer.go`, `internal/federation/adapters/peer/client.go`, `internal/platform/outbound/policy.go` | `TestUnitPairingAdministrator`, `TestUnitDestinationPolicyRetainsPrivateAndMetadataBoundaries`, `TestAccFixedOriginClientPinsDNSAndNeverRedirectsWrites` | mitigated | — |
 | T-PEER-16 | A peer sends or receives repository events outside its membership or grant direction. | Check use case, stream membership and direction. Re-read trust inside the apply transaction. The persistent receiving-only direction takes effect again when two-way trust ends. | `internal/federation/core/sync/engine.go`, `internal/federation/core/sync/receive.go`, `internal/federation/core/federated/receiver.go` | `TestUnitRefusals`, `TestUnitReceivingOnlyPairDirection`, `TestUnitReceiverPeerAuthorizationIgnoresMaliciousMode` | mitigated | — |
@@ -200,9 +218,9 @@ verifies bundle signatures against its trusted keys.
 | T-PEER-18 | A peer supplies different bytes or a different size for a pending artifact. | Verify the fetched digest and declared size before publishing the reference. A failed reference remains pending for recovery. | `internal/federation/core/sync/receive.go`, `internal/federation/core/sync/blobs.go` | `TestUnitStreamBlobFetch`, `TestUnitFullSyncChecksEveryDeclaredSize`, `TestAccBlobSizeReceiveSQLite`, `TestAccBlobSizeReceivePostgres` | mitigated | — |
 | T-PEER-19 | Malformed repository entries publish invalid items. | Skip unreadable entries, blank paths and conflicts the stream recognizes. The artifact item service checks the item, and the SQL store validates paths before persisting. Other apply errors propagate. | `internal/federation/core/federated/stream.go`, `internal/artifacts/core/item/federated.go`, `internal/artifacts/adapters/sql/content_items.go`, `internal/kernel/path.go` | `TestUnitStreamApplySkips`, `TestUnitApplyFederated`, `TestUnitSplitItemPath` | mitigated | — |
 | T-PEER-20 | A duplicate, out-of-order or oversized batch changes the stream position. | Require contiguous entries and at most 1,000 per batch. Lock the applied position and return the expected sequence on conflict. | `internal/federation/core/sync/engine.go`, `internal/federation/core/sync/receive.go` | `TestUnitPushGapRefusedAndSenderRecovers`, `TestUnitConcurrentAppliersApplyOnce`, `TestUnitInvalidBatches` | mitigated | — |
-| T-PEER-21 | An implausible event time affects conflict resolution and subsequent local timestamps. | The later hybrid logical timestamp wins, with origin as the tie-breaker. The receiver observes that time. Request-signature freshness governs a separate clock check. | `internal/federation/core/federated/stream.go`, `internal/federation/core/sync/receive.go`, `internal/federation/core/sync/engine.go` | `TestUnitStreamConflictRule` | to fix | #2386. The approved fix will default the configurable allowance to five minutes, reject the whole batch without advancing position, and expose recovery after source clock correction. The cited test covers ordering only. |
+| T-PEER-21 | An implausible event time affects conflict resolution and subsequent local timestamps. | Reject a batch beyond the configured clock allowance before advancing the receiver. | `internal/federation/core/federated/stream.go`, `internal/federation/core/sync/receive.go`, `internal/federation/core/sync/engine.go` | `TestUnitStreamConflictRule`, `TestUnitPeerEventTimeAdmission` | mitigated | — |
 | T-PEER-22 | A peer's missing acknowledgements keep old outbox entries indefinitely. | Prune fully acknowledged entries and entries beyond the retention window. Flag a peer left behind for a full sync. | `internal/federation/core/sync/prune.go` | `TestUnitPruneKeepsUnacknowledgedAndFlags`, `TestUnitPruneExpiresAcrossPages` | mitigated | — |
-| T-PEER-23 | A snapshot cursor discloses a page to another caller or from another stream. | Authorize the stream and match the saved snapshot's receiver and stream to the request. Refuse mismatch. The client also validates the stream on the returned page. | `internal/federation/core/sync/snapshot.go`, `internal/federation/adapters/peer/streamremote.go` | `TestUnitSnapshotRefusals`, `TestUnitStreamSnapshot` | to fix | #2388. The tests cover caller binding and client page validation. Direct server-side stream-binding proof is outstanding. |
+| T-PEER-23 | A snapshot cursor discloses a page to another caller or from another stream. | Authorize the stream and match the saved snapshot's receiver and stream to the request. Refuse mismatch. The client also validates the stream on the returned page. | `internal/federation/core/sync/snapshot.go`, `internal/federation/adapters/peer/streamremote.go` | `TestUnitSnapshotRefusals`, `TestUnitStreamSnapshot`, `TestUnitSnapshotCursorBoundToStream` | mitigated | — |
 | T-PEER-24 | An imported token-signing key authorizes local records or records from another peer. | Require the access grant for import. Keep public keys under peer-specific aliases and require a token record of the verified issuer's origin. Local signing uses its own key set. | `internal/federation/core/pairing/token_keys.go`, `internal/access/core/token/federated.go` | `TestUnitShareTokenKeys`, `TestUnitPairAccessFederationSharesKeys`, `TestUnitFederatedTokenKeys` | mitigated | — |
 | T-PEER-25 | An Access Federation source replaces a built-in user. | The identity applier keeps built-in user records local through updates, overrides and full synchronization. Token records have their own trust boundary. | `internal/federation/core/accessfed/stream.go`, `internal/access/core/identitysync/applier.go` | `TestUnitApplierKeepsBuiltinUsersLocal` | mitigated | — |
 | T-PEER-26 | An incoming bundle key replaces a trusted key under the same alias. | Require the distribution grant. Import public keys in one transaction. An occupied alias with a different fingerprint returns a conflict and rolls back the batch. | `internal/federation/core/pairing/trusted_keys.go` | `TestUnitReceiveTrustedKeys`, `TestUnitTrustedKeyServerRefusals`, `TestAccDistributionKeyPropagationSQLite` | mitigated | — |
@@ -210,13 +228,13 @@ verifies bundle signatures against its trusted keys.
 | T-PEER-28 | A reader of the registry's database obtains the instance signing key. | The server requires a master key at startup. Seal `instance.private_key` with the purpose and instance ID as authenticated data. Reading the sealed key requires that keyring. | `cmd/artifactweave/main.go`, `internal/platform/store/sql/instance.go` | `TestUnitRequireMasterKey`, `TestAccSealedColumnsComplete`, `TestAccInstanceIDDoesNotUnsealPrivateKey` | mitigated | — |
 | T-PEER-29 | A peer cancels another peer's trust or unrelated grants. | Select the peer from the verified caller and remove only the named use case. Remove the peer when its last grant is gone. | `internal/federation/adapters/peer/pair.go`, `internal/federation/core/pairing/service.go` | `TestUnitUnpair`, `TestUnitPairServerRefusals` | mitigated | — |
 | T-PEER-30 | A compromised two-way repository member issues authorized changes. | Grant only to a member trusted with writes and configuration in the federation. Authentication identifies the member making a change. | `internal/federation/core/federated/receiver.go`, `internal/federation/core/federated/sync.go` | `TestUnitReceiverTrustDirections` | accepted | P13. A two-way writer necessarily controls the changes it originates. |
-| T-PEER-31 | A restored or cloned member resumes against incompatible peer history. | Sequence checks alone cannot identify a restored stream generation. REC-04 owns stream identity and recovery. | `internal/federation/core/sync/receive.go` | — | to fix | REC-04 [#2358](https://github.com/weaveplatform/artifactweave/issues/2358) |
+| T-PEER-31 | A restored or cloned member resumes against incompatible peer history. | Check the stream checkpoint and refuse divergent restored or cloned histories. | `internal/federation/core/sync/receive.go`, `internal/federation/core/sync/identity.go` | `TestUnitCloneIsRefused`, `TestUnitRestoredSenderIsRefused` | mitigated | — |
 | T-PEER-32 | A compromised receiving-only member discloses the repository content shared with it. | Persist the one-way grant and restrict content to authorized streams. | `internal/federation/core/federated/receiver.go`, `internal/federation/core/sync/blobs.go` | `TestUnitReceivingOnlyPairDirection` | accepted | P13. Delivering repository data necessarily gives the receiver a copy. |
 | T-PEER-33 | A compromised platform follower supplies misleading status about itself. | Bind follower identity during pairing. The controller owns connection groups and selects their follower IDs. | `internal/federation/core/pairing/followers.go`, `internal/federation/adapters/peer/status.go` | `TestUnitAddFollower` | accepted | P14. The controller relies on a follower's own authenticated status. |
 | T-PEER-34 | A compromised Access Federation source supplies identity changes within its grant. | Grant only to a peer trusted as an identity authority. Preserve origin on imported token records and keep built-in user records local. | `internal/federation/core/accessfed/stream.go`, `internal/access/core/token/federated.go` | `TestUnitFederatedTokenKeys`, `TestUnitAccessStreamConvergesEveryEntityType` | accepted | P14. The grant delegates authority over federated identities and tokens. |
 | T-PEER-35 | A compromised Distribution source supplies an additional verification key. | The distribution grant authorizes new public keys and protects occupied aliases. The edge trusts the source to choose legitimate keys. | `internal/federation/core/pairing/trusted_keys.go` | `TestUnitReceiveTrustedKeys` | accepted | P15. Trusting a source to distribute signing keys includes its choice of new keys. |
 | T-PEER-36 | Someone other than the intended recipient obtains an unused pairing invitation. | Use a confidential administrative channel. Short expiry and one-time redemption limit the window, and the issuer binds the first redemption to an identity and key. | `internal/federation/core/pairing/service.go`, `internal/federation/core/pairing/token.go` | `TestUnitAccept`, `TestUnitRedeemRefusals` | accepted | P13. The invitation authorizes its first holder for the specified use case. |
-| T-PEER-37 | A network peer connection lacks confidentiality. | Decision 0021 requires HTTPS. Certificate verification covers HTTPS connections, but the client also permits HTTP peer URLs. | `internal/federation/adapters/peer/client.go` | `TestUnitClientTLSVerified` | to fix | #2387. The cited test covers certificate validation only. |
+| T-PEER-37 | A network peer connection lacks confidentiality. | Require HTTPS and verify the identity of the peer. | `internal/federation/adapters/peer/client.go` | `TestUnitClientTLSVerified`, `TestUnitPeerDestinationRequiresHTTPS` | mitigated | — |
 
 ### Workers sandbox
 
@@ -235,7 +253,7 @@ describes how to restrict outbound hosts, select project hooks and disable a wor
 | T-WRK-04 | A worker monopolizes CPU or keeps a helper busy indefinitely. | The helper measures process CPU (1 s), bounds each uninterrupted JavaScript call (5 s), and enforces an overall deadline (20 s). The server kills a helper still awaiting a result 100 ms after a breach or the deadline. | `internal/workers/adapters/sandbox/host/watchdog.go`, `internal/workers/adapters/sandbox/host/exec.go`, `internal/workers/adapters/sandbox/pool.go` | `TestUnitHostCPULimit`, `TestUnitHostCallTimeout`, `TestUnitHostDeadline`, `TestUnitPoolHelperFaults` | mitigated | — |
 | T-WRK-05 | JavaScript recursion or workers triggering one another exhaust execution capacity. | goja caps the JavaScript stack at 1,000 frames. Platform calls carry the worker chain. The engine skips a worker already on it or beyond the default nesting depth of five. | `internal/workers/adapters/sandbox/host/exec.go`, `internal/workers/core/runctx/platform.go`, `internal/workers/core/execute/engine.go` | `TestUnitHostCallDepth`, `TestUnitChainCarriedOnPlatformCalls`, `TestUnitEngineCallChain` | mitigated | — |
 | T-WRK-06 | Oversized event data, results or HTTP responses consume memory. | The pool checks the 100 KiB JSON payload limit before queueing and on the result value. Both HTTP clients cap response bodies at 8 MiB and also check the size of the encoded reply (DV-214). | `internal/workers/adapters/sandbox/pool.go`, `internal/workers/core/runctx/http.go`, `internal/workers/core/runctx/platform.go`, `internal/workers/core/runctx/services.go` | `TestUnitPoolPayloadLimits`, `TestUnitHostResultTooLarge`, `TestUnitPlatformHTTPInProcess`, `TestUnitAxiosStatusRejects` | mitigated | — |
-| T-WRK-07 | Malformed or out-of-turn pipe messages are processed as part of the current execution. | The reader validates frame length (8 MiB maximum), JSON types and message type. The pool checks the execution ID, cache-miss order and hash, increasing call IDs, and the breach and result sequence before dispatch. It kills and replaces a helper that sends a malformed, out-of-order or idle frame. | `internal/workers/adapters/sandbox/protocol.go`, `internal/workers/adapters/sandbox/pool.go`, `internal/workers/adapters/sandbox/host/context.go` | `TestUnitProtocolRefusesMalformedFrames`, `TestUnitProtocolRefusesOversizedFrame`, `TestUnitHelperMessageLifecycle`, `TestUnitPoolHelperFaults`, `TestUnitPoolMessageFaultRecovery`, `TestUnitHostContextCallAtBreach` | mitigated | [#2409](https://github.com/weaveplatform/artifactweave/issues/2409) |
+| T-WRK-07 | Malformed or out-of-turn pipe messages are processed as part of the current execution. | The reader validates frame length (8 MiB maximum), JSON types and message type. The pool checks the execution ID, cache-miss order and hash, increasing call IDs, and the breach and result sequence before dispatch. It kills and replaces a helper that sends a malformed, out-of-order or idle frame. | `internal/workers/adapters/sandbox/protocol.go`, `internal/workers/adapters/sandbox/pool.go`, `internal/workers/adapters/sandbox/host/context.go` | `TestUnitProtocolRefusesMalformedFrames`, `TestUnitProtocolRefusesOversizedFrame`, `TestUnitHelperMessageLifecycle`, `TestUnitPoolHelperFaults`, `TestUnitPoolMessageFaultRecovery`, `TestUnitHostContextCallAtBreach`, `FuzzReadFrame` | mitigated | [#2409](https://github.com/weaveplatform/artifactweave/issues/2409) |
 | T-WRK-08 | A helper asks the registry for a service its script could not legitimately use. | The server chooses the execution’s services, dispatches known service and method pairs, and enforces the destination, credential and test-mode checks there. T-WRK-07 covers frame association. | `internal/workers/adapters/sandbox/pool.go`, `internal/workers/core/runctx/services.go`, `internal/workers/core/runctx/axios.go`, `internal/workers/core/runctx/platform.go` | `TestUnitPoolAnswersContextCalls`, `TestUnitAxiosAllowList`, `TestUnitPlatformHTTPRefusesForeignOrigin`, `TestUnitPlatformHTTPTestRunRefusesWrites` | mitigated | — |
 | T-WRK-09 | Concurrent executions occupy every helper and delay hooked requests. | The pool defaults to `min(4, GOMAXPROCS)` helpers. The per-instance single-worker slot and FIFO helper queue share a 30 s wait budget. Queue timeout fails the execution. A before-action logs the failure and lets the request continue to other checks. Ten counted failures in ten minutes trigger back-off. Queue timeouts and test runs do not count. | `internal/workers/adapters/sandbox/pool.go`, `internal/workers/core/execute/engine.go`, `internal/workers/core/gate/gate.go` | `TestUnitPoolConcurrencyAndQueueTimeout`, `TestUnitEngineSingleFlight`, `TestUnitEngineBackoff`, `TestUnitGateCombinesInKeyOrder` | mitigated | — |
 | T-WRK-10 | Repeated helper startup failures cause a restart loop. | After three failed starts in a row, the pool fails waiting executions and reports unready. A new run or pool activation permits another round. An individual running helper that exits is replaced. | `internal/workers/adapters/sandbox/pool.go` | `TestUnitPoolStartFailures`, `TestUnitPoolReplacesExitedHelper` | mitigated | — |
@@ -255,23 +273,87 @@ describes how to restrict outbound hosts, select project hooks and disable a wor
 | T-WRK-24 | The authority of an execution exceeds that of the person who supplied its code. | Source revisions and tests supplying code for a saved key require the recorded creator, existing administrator admission and the creator’s full execution scope. Updates compare decoded-source hashes under the worker row lock. The platform handler checks the creator’s current permissions. | `internal/workers/core/definitions/definitions.go`, `internal/workers/core/runs/runs.go`, `internal/workers/core/runctx/services.go` | `TestUnitWorkerCodeUpdateAuthority`, `TestUnitWorkerKeyedTestAuthority`, `TestAccWorkerEffectiveCodeAuthority`, `TestAccWorkerContextPlatformHTTP` | mitigated | [#2411](https://github.com/weaveplatform/artifactweave/issues/2411). Shared invocation of approved code is covered by T-WRK-15. |
 | T-WRK-25 | Concurrent context calls consume resources in the registry. | The pool admits eight service calls per execution and immediately refuses additional calls with `too many requests in flight`. Each admitted call retains its slot until service work returns, including after failure or cancellation. | `internal/workers/adapters/sandbox/pool.go`, `internal/workers/core/runctx/services.go` | `TestUnitWorkerContextCallBound`, `TestUnitWorkerContextCallCapacityRecovery` | mitigated | — |
 
-## Threats to analyse (P18)
 
-- Credential theft: token leakage in logs, in error bodies, in `GET /api/repositories`
-  responses (masking rules in decision 0017), in Terraform state.
-- Supply-chain substitution: wrong-checksum uploads, checksum-deploy of a blob the caller
-  cannot read, cache poisoning through a compromised upstream, path traversal in layouts
-  and archive explode, zip bombs.
-- Authorization bypass: include/exclude pattern edge cases, `ANY` targets, token scope
-  widening, project key prefix confusion, anonymous reads of `-cache` entries.
-- Denial of service: unbounded uploads, AQL cost, metadata merge storms on virtual
-  repositories, webhook retry amplification.
-- Multi-tenancy: project isolation, shared repositories, storage quotas.
-- Signed URL and CDN leakage: URLs in client logs, proxies and CI output; the Front Door
-  exposure window (URL window plus TTL plus edge cache, and stale copies served while the
-  origin errors); a CDN cache policy that keys on the wrong parameters; a Cloud CDN bucket
-  left public; credentials forwarded to a CDN host that is a subdomain of the registry, or
-  in headers Go does not strip (`X-JFrog-Art-Api`) (decision 0029).
+### Credential theft
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-CRED-01 | Logs disclose credentials. | Redact sensitive request fields before writing the access log. | `internal/platform/httpkit/middleware/middleware.go` | `TestUnitAccessLogNamesTheUserAndRedacts` | mitigated | — |
+| T-CRED-02 | Upstream failures disclose passwords in error messages. | Return classified failures and discard private transport text. | `internal/platform/outbound/client.go` | `TestUnitFixedOriginBodyAndNetworkErrorsDiscardPrivateText`, `TestAccFixedOriginClientTimeoutAndBodyErrorsRemainSafe` | mitigated | — |
+| T-CRED-03 | Repository views expose configured secrets. | Mask both repository views and descriptor output. | `internal/artifacts/api/repo/views.go`, `internal/artifacts/api/repo/descriptor.go` | `TestUnitMaskedAndRestoreSecrets`, `TestUnitDescriptorIsTheMaskedHTTPRepoDescriptor` | mitigated | — |
+| T-CRED-04 | Database copies expose secret columns. | Seal sensitive values under the configured key and retain the column inventory. | `internal/app/adapters/sql/reseal.go` | `TestAccSealedColumnsComplete` | mitigated | — |
+| T-CRED-05 | Terraform state exposes credentials. | Restrict access to state and its backups. | — | — | accepted | The operator controls the state backend and exported copies. @ShocOne |
+
+### Supply-chain substitution
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-SUP-01 | Uploaded bytes differ from their checksum. | Check the calculated digest before publishing. | `internal/artifacts/core/item/item.go` | `TestUnitDeployChecksums`, `TestAccSearchBadChecksum` | mitigated | — |
+| T-SUP-02 | Checksum deploy copies inaccessible content. | Recheck the source read grant at publication. | `internal/artifacts/core/item/item.go` | `TestAccChecksumDeployNeedsRead`, `TestUnitChecksumDeployRechecksSourceReadAtPublication` | mitigated | — |
+| T-SUP-03 | An upstream poisons cached content. | Reject integrity or protocol failures. An upstream supplying plausible bytes with matching digests remains trusted. | `internal/artifacts/core/remote/fill.go` | `TestAccPolicyIntegrityAndProtocolFailuresNeverServeStale`, `TestAccRemoteArchiveAndHTMLRejectionDoNotPoisonCache` | mitigated | — |
+| T-SUP-04 | Layout translation escapes the target path. | Validate layout rules and translated paths. | `internal/artifacts/core/layout/layout.go` | `FuzzLayoutCompile`, `FuzzLayoutTranslate` | mitigated | — |
+| T-SUP-05 | Archive entries escape their destination. | Clean entry paths before extraction. | `internal/platform/archive/archive.go`, `internal/artifacts/core/item/archive.go` | `TestUnitClean`, `FuzzArchiveClean`, `FuzzExplode` | mitigated | — |
+| T-SUP-06 | Archive inflation exhausts resources. | Limit expanded data during scans and extraction. | `internal/platform/archive/archive.go`, `internal/artifacts/core/item/archive.go` | `TestUnitExplodeLimits`, `TestUnitReadFileInflationBudget`, `FuzzArchiveScan` | mitigated | — |
+
+### Authorization bypass
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-AUTHZ-01 | Include and exclude rules disagree. | Evaluate permission patterns on repository paths. | `internal/access/core/authz/authz.go` | `TestAccPermissionsViewEvaluatesPatterns`, `FuzzPatternMatch`, `FuzzPatternMatchAllBelow` | mitigated | — |
+| T-AUTHZ-02 | A wildcard target grants the wrong repository class. | Evaluate ANY, ANY LOCAL and ANY REMOTE against repository type and compare visibility decisions. | `internal/access/core/authz/authz.go` | `TestUnitVisibleReposDescribesIsRepoVisible` | mitigated | — |
+| T-AUTHZ-03 | A token widens its issuer’s grants. | Intersect grants with token scope and current project limits. | `internal/kernel/scope.go` | `FuzzParseScope`, `TestUnitScopeNarrows`, `TestAccProjectContentTokenCeilingsAndRevocation` | mitigated | — |
+| T-AUTHZ-04 | A project key prefix confuses project identities. | Resolve membership against the selected project and check the exact project assignment. | `internal/access/core/project/assignments.go` | `TestUnitProjectAssignedRolesKeepMembershipAndProjectBoundaries`, `TestUnitProjectKey` | mitigated | — |
+| T-AUTHZ-05 | Anonymous access exposes cached private items. | Apply repository authorization to reads, storage lists and search results. | `internal/artifacts/core/item/read.go` | `TestAccGenericRemoteAuthorizationAndRevocation`, `TestAccStorageListAnonymous`, `TestAccSearchAQLAnonymous` | mitigated | — |
+
+### Denial of service
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-DOS-01 | Large request bodies consume memory. | Cap management reads and preserve protocol limits on content streams. | `internal/platform/httpkit/middleware/middleware.go` | `TestAccEveryBodyRouteIsBounded` | mitigated | — |
+| T-DOS-02 | AQL consumes unbounded work. | Limit nesting and execution time. | `internal/artifacts/core/aql/parse.go` | `TestUnitNestBudget`, `TestAccSearchAQLTimeout`, `FuzzAQLParse` | mitigated | — |
+| T-DOS-03 | Concurrent virtual requests repeat metadata work. | Coalesce concurrent cache fills for the same key. | `internal/artifacts/core/virtual/cache.go` | `TestUnitCacheSingleFlight` | mitigated | — |
+| T-DOS-04 | Webhook retries amplify traffic. | Review retry limits when delivery is implemented. | — | — | accepted | P19a owns delivery. Subscription administration does not send webhook requests. |
+| T-DOS-05 | Slow bodies retain permits. | Apply one deadline from the first bounded read. Streaming uploads retain admission and protocol limits but have no whole-body deadline. | `internal/platform/httpkit/middleware/body_deadline.go`, `internal/app/limits.go` | `TestAccStalledBodyIsEnded`, `TestAccStalledBodyFreesItsPermit`, `TestAccStreamingUploadOutlivesTheBodyDeadline` | mitigated | — |
+| T-DOS-06 | Traffic exhausts admission capacity. | Limit process concurrency, expensive operations and principal budgets while preserving probes and recovery. | `internal/app/limits.go` | `TestAccOverloadAnswersWhilePermitsAreHeld`, `TestAccOverloadExpensiveLane`, `TestAccExpensiveDeadlineFreesItsPermit`, `TestAccAdmissionCountsExactlyUnderConcurrentClients` | mitigated | — |
+
+### Multi-tenancy
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-TEN-01 | Project roles expose another tenant’s content. | Require membership and honor token ceilings and revocation. | `internal/access/core/project/assignments.go` | `TestUnitProjectAssignedRolesKeepMembershipAndProjectBoundaries`, `TestAccProjectContentTokenCeilingsAndRevocation` | mitigated | — |
+| T-TEN-02 | A share survives repository reassignment. | Resolve the current repository binding and explicit shares. | `internal/access/core/project/repositories.go` | `TestAccProjectRepositoryBindingsSharesAndRecreation` | mitigated | — |
+| T-TEN-03 | Concurrent uploads bypass storage quotas. | Apply project and storage limits when committing changes. | `internal/access/core/project/quota.go` | `TestAccProjectQuotaHTTP`, `TestAccProjectQuotaCompetingMutations`, `TestAccStorageQuotaComposition` | mitigated | — |
+
+### Signed URL and CDN leakage
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-URL-01 | Client logs, proxies or CI retain signed links. | Redact URLs outside the service. CDN links expire at window end plus the configured lifetime. | — | — | accepted | External logs are controlled by the operator. Anyone with the URL can reuse it during that period. @ShocOne |
+| T-URL-02 | Front Door serves cached or stale objects beyond origin expiry. | Account for the signing window, lifetime, edge cache and stale responses during origin errors. | `internal/platform/cdn/cdntest/frontdoor_test.go` | `TestAccFrontDoorCachesOnTheFullURL` | accepted | Operators select the edge and its freshness policy. @ShocOne |
+| T-URL-03 | An edge ignores signed parameters in its cache key. | Include the complete signed URL in the cache key. | `internal/platform/cdn/cdntest/frontdoor_test.go` | `TestAccFrontDoorCachesOnTheFullURL` | accepted | The operator controls deployed cache settings. @ShocOne |
+| T-URL-04 | Unsigned reads reach a public Cloud CDN origin. | Restrict the bucket to the cache fill identity. | `internal/platform/cdn/cdntest/cdntest_test.go` | `TestAccCloudCDNEdgeRefusesBadSignatures` | accepted | The operator must configure bucket access independently of edge verification. @ShocOne |
+| T-URL-05 | Redirects carry registry credentials to another host. | Strip credentials on outbound archive redirects. Clients following signed download redirects must drop registry credentials including X-JFrog-Art-Api. | `internal/artifacts/adapters/http/items.go` | `TestAccGalaxyCDNArchiveStripsCredentialsAndHonorsPatterns`, `TestAccRedirectResponse` | mitigated | — |
+
+### Outbound trust: revocation and proxies
+
+| ID | Threat | Control | Code | Test | Disposition | Reason, owner or issue |
+|---|---|---|---|---|---|---|
+| T-OUT-01 | Upstream connections accept a revoked server certificate. | Check issuer-signed local lists and retire pooled connections on reload. | `internal/artifacts/adapters/upstream/client.go`, `internal/platform/revocation/set.go` | `TestUnitCheck`, `TestUnitUpstreamRevocation` | mitigated | — |
+| T-OUT-02 | LDAP connections accept a revoked server certificate. | Check issuer-signed local lists and retire pooled connections on reload. | `internal/access/adapters/ldap/client.go`, `internal/platform/revocation/set.go` | `TestUnitCheck`, `TestUnitLDAPRevocation` | mitigated | — |
+| T-OUT-03 | Mail connections accept a revoked server certificate. | Check issuer-signed local lists and retire pooled connections on reload. | `internal/platform/mail/sender.go`, `internal/platform/revocation/set.go` | `TestUnitCheck`, `TestUnitSenderRevocation` | mitigated | — |
+| T-OUT-04 | OIDC connections accept a revoked server certificate. | Check issuer-signed local lists and retire pooled connections on reload. | `internal/access/core/idtoken/idtoken.go`, `internal/platform/revocation/set.go` | `TestUnitCheck`, `TestUnitVerifierRevocation` | mitigated | — |
+| T-OUT-05 | Peer and pairing connections accept a revoked server certificate. | Check issuer-signed local lists and retire pooled connections on reload. | `internal/federation/adapters/peer/client.go`, `internal/platform/revocation/set.go` | `TestUnitCheck`, `TestUnitPeerClientRevocation` | mitigated | — |
+| T-OUT-06 | Push connections accept a revoked server certificate. | Check issuer-signed local lists and retire pooled connections on reload. | `internal/federation/adapters/pushhttp/factory.go`, `internal/platform/revocation/set.go` | `TestUnitCheck`, `TestUnitPushRevocation` | mitigated | — |
+| T-OUT-07 | Worker connections accept a revoked server certificate. | Check issuer-signed local lists and retire pooled connections on reload. | `internal/workers/core/runctx/axios.go`, `internal/platform/revocation/set.go` | `TestUnitCheck`, `TestUnitAxiosRevocation` | mitigated | — |
+| T-OUT-08 | A certificate has no applicable list. | Configure local lists per issuer. Trust anchors are excluded. | `internal/platform/revocation/set.go` | `TestUnitCheck` | accepted | The check is opt-in and an issuer with no list receives no revocation check. @ShocOne |
+| T-OUT-09 | Public authorities lack a practical local list. | Plan list distribution independently of server connections. | `internal/platform/revocation/set.go` | `TestUnitCheck` | accepted | No online OCSP lookup or list download occurs. @ShocOne |
+| T-OUT-10 | Other clients do not consult local lists. | Manage trust separately for cloud SDKs, KMS, S3-compatible stores and PostgreSQL. | — | — | accepted | Those clients own their transport configuration. @ShocOne |
+| T-OUT-11 | New clients omit the check. | Check the outbound TLS inventory and service wiring. | `internal/layout/tls_clients_test.go` | `TestUnitOutboundTLSClients`, `TestAccRevocationConfigured` | mitigated | — |
+| T-OUT-12 | A configured list expires. | Refuse affected connections until the operator supplies a current list. | `internal/platform/revocation/set.go` | `TestUnitCheck` | mitigated | — |
+| T-OUT-13 | A proxy disregards the CONNECT target. | Use trusted proxies and verify destination identity. | `internal/platform/outbound/client.go` | `TestAccFixedOriginProxyPinsDestinationAndSeparatesAuthentication` | accepted | A proxy controls its onward connection. @ShocOne |
+| T-OUT-14 | An HTTP proxy sees origin authorization. | Use a trusted proxy and encrypted origin transport. | `internal/platform/outbound/client.go` | `TestAccFixedOriginProxyRefusalsStaySeparateFromDestination` | accepted | A plaintext forward proxy sees origin headers. @ShocOne |
+| T-OUT-15 | NTLM does not authenticate the proxy server. | Establish proxy identity independently. | — | — | accepted | NTLM alone provides no proxy identity guarantee. @ShocOne |
+| T-OUT-16 | Unlisted provider metadata addresses remain reachable. | Restrict egress to permitted destinations. | `internal/platform/outbound/policy.go` | `TestUnitDestinationPolicyRetainsPrivateAndMetadataBoundaries` | accepted | Provider-specific networks require deployment controls. @ShocOne |
 
 ## Mitigations already decided
 
@@ -280,3 +362,8 @@ See decisions [0005](../research/decisions/0005-authentication-and-tokens.md),
 [0017](../research/decisions/0017-sealed-columns-and-master-key.md),
 [0029](../research/decisions/0029-cdn-delivery-and-download-redirect.md) and the body and
 upload limits in [0004](../research/decisions/0004-storage-sql-metadata-and-blobs.md).
+
+## Review
+
+| Date | Reviewer | Scope | Outcome |
+|---|---|---|---|
