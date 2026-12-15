@@ -914,6 +914,17 @@ capacity planning; there is no automatic evidence deletion.
 
 ## Retained validation
 
+- `TestAccOverloadAnswersWhilePermitsAreHeld` holds four downloads on SQLite
+  and PostgreSQL. Ordinary requests receive 429 while probes, metrics and
+  recovery remain available. Releasing the downloads restores admission.
+- `TestAccOverloadExpensiveLane` holds AQL requests on SQLite and PostgreSQL
+  to exhaust first the principal limit and then the shared limit. Ordinary
+  work continues and new queries succeed once the permits return.
+- `TestAccExpensiveDeadlineFreesItsPermit` holds an in-memory repository page
+  until its context expires and verifies that the next page can use the permit.
+- `TestAccAdmissionCountsExactlyUnderConcurrentClients` starts 64 clients in
+  one fixed window against SQLite and PostgreSQL budget stores. Exactly 16
+  requests succeed and 48 receive 429 on each store.
 - `storetest` replay cases: concurrent identical requests, scoped keys, mismatch,
   expiry, bounded pruning, failed/nested transactions, cancellation and lock waits.
 - `TestAccReplayProcessCrash`: kills a separate process after a mutation inside

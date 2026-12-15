@@ -270,11 +270,9 @@ func TestAccAPILimitEveryOperationUnavailable(t *testing.T) {
 	t.Logf("%d answers 503", unavailable)
 }
 
-// TestAccAPILimitExemptProbes: the exempt probes of the bundled specs and
-// the router's own, which no spec declares, are never refused: not once
-// every allowance is spent, and not while the budget store fails. They
-// report no allowance, since none is evaluated for them.
-func TestAccAPILimitExemptProbes(t *testing.T) {
+// exemptProbePaths combines the spec probes with the router-only probes.
+func exemptProbePaths(t *testing.T) []string {
+	t.Helper()
 	probes := []string{
 		"/router/api/v1/system/health",
 		"/router/api/v1/system/readiness",
@@ -285,6 +283,15 @@ func TestAccAPILimitExemptProbes(t *testing.T) {
 			probes = append(probes, l.target)
 		}
 	}
+	return probes
+}
+
+// TestAccAPILimitExemptProbes: the exempt probes of the bundled specs and
+// the router's own, which no spec declares, are never refused: not once
+// every allowance is spent, and not while the budget store fails. They
+// report no allowance, since none is evaluated for them.
+func TestAccAPILimitExemptProbes(t *testing.T) {
+	probes := exemptProbePaths(t)
 	o := apilimit.Default()
 	o.AuthenticationPerMinute, o.GlobalPerMinute, o.PrincipalPerMinute = 1, 1, 1
 	o.ExpensivePerMinute, o.ExpensivePrincipalPerMinute = 1, 1

@@ -297,6 +297,20 @@ served `complete` operation that collects without one.
 
 ## Validation and compatibility boundaries
 
+With all four download permits held, SQLite and PostgreSQL tests show that
+ordinary requests receive 429 while all eleven probes, metrics and recovery
+remain available. Held AQL queries exercise both expensive-work limits. A
+cancelled repository page returns its permit, and a burst of 64 clients
+consumes exactly 16 allowances on either budget store. In 7.x the optional
+[AQL limit](https://docs.jfrog.com/artifactory/docs/aql-performance.md)
+waits 10 seconds by default before returning 429 and is off by default since
+7.84.16 [D]. The [connector defaults](https://docs.jfrog.com/installation/docs/artifactory-system-yaml.md)
+give the main connector 200 threads and maintenance five threads and five
+queue slots on port 8091 [D]. The [Helm chart](https://github.com/jfrog/charts/blob/master/stable/artifactory/values.yaml)
+uses that port for liveness and sets the main queue to 400 [S].
+Artifactweave exempts probes and refuses excess work immediately. Whether
+7.x can serve metrics with all request threads busy remains inferred [I].
+
 New regression coverage includes concurrent append/response-loss/restart/process
 crash, atomic budget refusal, capacity cleanup, principal/project isolation,
 encoded static route segments, matrix-parameter repository aliases, expired and

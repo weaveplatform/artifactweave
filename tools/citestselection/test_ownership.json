@@ -180,6 +180,7 @@
       "native_login_ledger_test.go",
       "npm_fixture_test.go",
       "oidc_status_test.go",
+      "overload_test.go",
       "peer_api_test.go",
       "permission_schema_test.go",
       "permissions_status_test.go",
