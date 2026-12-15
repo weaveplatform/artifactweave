@@ -233,6 +233,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Package deploys and form uploads bypass the bounded-body deadline.
+//
 // Implemented P7: the kit with npm and Go (pull request 330). P8 added
 // host-root routes, encoded repository keys and multipart uploads (pull
 // request 580) for PyPI, NuGet, Helm and Terraform; P9 the remote source

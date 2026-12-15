@@ -26,6 +26,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const maxPublishMetadata = 1 << 20
@@ -374,6 +375,7 @@ func (h handler) publish(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
+	middleware.ContentBody(r)
 	meta, data, err := decodePublish(io.LimitReader(r.Body, cargo.MaxCrate+maxPublishMetadata+16))
 	if err != nil || !cargo.ValidName(meta.Name) || !cargo.ValidVersion(meta.Version) {
 		h.replyError(w, r, failure(http.StatusBadRequest, "invalid Cargo publish body"))

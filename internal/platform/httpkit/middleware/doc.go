@@ -75,6 +75,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Bounded body reads share one deadline. Content readers can opt out.
+//
 // RUN-02 (#2363) lets a router select its management body limit.
 // P18 records request counts, duration and requests in flight across mounted services.
 //

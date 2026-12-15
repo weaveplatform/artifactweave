@@ -675,6 +675,8 @@ boundary, including native protocols and generated stubs. Embedders opt in with
 `app.RouterConfig.RequestLimits`. `api.enabled=false` disables request budgeting,
 not administrative restrictions. Health probes bypass admission. The existing
 request-body, upload, archive, AQL and outgoing-source limits remain in force.
+When a bounded request body stalls, `server.body_timeout` ends the read so
+the handler returns and releases its permit.
 
 Every ordinary request first occupies one of 128 process-local permits and charges
 a shared authentication allowance of 120000 attempts per minute. After normal

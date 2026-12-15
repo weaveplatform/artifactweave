@@ -159,9 +159,11 @@ type RouterConfig struct {
 	Draining func() bool
 	// ManagementBodyLimit bounds management requests. Zero uses the middleware package's ManagementBodyLimit.
 	ManagementBodyLimit int64
-	Revocation          *revocation.Set
-	Metrics             *operationshttp.MetricsAPI
-	Meters              metric.MeterProvider
+	// BodyTimeout bounds receipt of a non-content request body. Zero disables it.
+	BodyTimeout time.Duration
+	Revocation  *revocation.Set
+	Metrics     *operationshttp.MetricsAPI
+	Meters      metric.MeterProvider
 	// EdgeRole is distribution.edge_role: the item routes and the registry
 	// refuse a client's write into every local or federated repository but
 	// artifactory-edge-uploads, and the repositories API applies the edge's
@@ -859,6 +861,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		}
 	}
 	r := chi.NewRouter()
+	r.Use(middleware.BodyDeadline(cfg.BodyTimeout))
 	artAPI := newArtifactoryAPI(cfg)
 	// Every partial embeds the kit newArtifactoryAPI built, so the routes of
 	// the whole spec share one set of overlays and one redirect throttle.

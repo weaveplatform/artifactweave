@@ -125,6 +125,9 @@
 //
 // # Status
 //
+// RUN-05 (#2365) exempts publish bodies containing package data from the
+// read deadline while retaining the publish size limit.
+//
 // Implemented P7, with remote retrieval in P9. Moved here in P9d, which also
 // moved the server root's npm operations here (WEB-17).
 //

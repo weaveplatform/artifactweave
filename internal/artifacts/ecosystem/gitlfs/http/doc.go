@@ -143,6 +143,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Git LFS uploads bypass the bounded-body deadline.
+//
 // RUN-02 checks the byte limits on batch requests and lock operations.
 //
 // Implemented P9c, which delivered the plan's P33 group (issues #782 to

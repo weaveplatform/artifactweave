@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // maxFormFields bounds what ReadForm holds in memory of the fields beside
@@ -94,6 +95,7 @@ func (k *Kit) readForm(
 		return Form{}, apierror.New(http.StatusUnsupportedMediaType,
 			"The request body must be multipart/form-data")
 	}
+	middleware.ContentBody(r)
 	mr := multipart.NewReader(r.Body, params["boundary"])
 	f := Form{Fields: url.Values{}, ExtraFiles: map[string]FormFile{}}
 	found := false

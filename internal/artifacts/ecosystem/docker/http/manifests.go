@@ -23,6 +23,7 @@ import (
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // tagHeader names, once per tag, the tags a push by digest stored with
@@ -397,6 +398,7 @@ func readManifest(r *http.Request) ([]byte, error) {
 	if r.ContentLength > layout.MaxManifestSize {
 		return nil, tooLarge
 	}
+	middleware.ContentBody(r)
 	body, err := io.ReadAll(io.LimitReader(r.Body, layout.MaxManifestSize+1))
 	if err != nil {
 		return nil, manifestInvalidf("the manifest could not be read")

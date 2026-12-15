@@ -23,6 +23,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // Headers of the blob operations (OCI Distribution Specification v1.1).
@@ -181,6 +182,7 @@ func (g *Registry) startUpload(w http.ResponseWriter, r *http.Request, q Request
 			Write(w, err)
 			return
 		}
+		middleware.ContentBody(r)
 		if _, err := g.uploads.Upload(r.Context(), o, r.Body, hex); err != nil {
 			g.uploadErr(w, r, q, err)
 			return
@@ -596,6 +598,7 @@ var rangeRE = regexp.MustCompile(`^(?:bytes )?([0-9]+)-([0-9]+)(?:/(?:[0-9]+|\*)
 // parse answers 416 BLOB_UPLOAD_INVALID, and a Content-Length that
 // disagrees with it 400 SIZE_INVALID.
 func chunk(r *http.Request) (int64, io.Reader, error) {
+	middleware.ContentBody(r)
 	cr := r.Header.Get("Content-Range")
 	if cr == "" {
 		return -1, r.Body, nil

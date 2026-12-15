@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob/fs"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // testFormat is the test-only protocol: one route per part of the kit.
@@ -480,6 +482,41 @@ func TestAccSourceSeam(t *testing.T) {
 	rec = f.do(http.MethodGet, base+local+"/fault", "reader", "")
 	if rec.Code != http.StatusInternalServerError || len(f.faults) != 2 {
 		t.Fatalf("fault: %d %s, faults %v", rec.Code, rec.Body, f.faults)
+	}
+}
+
+type deployWriter struct {
+	*httptest.ResponseRecorder
+	armed bool
+}
+
+func (w *deployWriter) SetReadDeadline(when time.Time) error {
+	w.armed = w.armed || !when.IsZero()
+	return nil
+}
+
+func TestAccDeployExemptsStoredContent(t *testing.T) {
+	f := newKitFixture(t, nil)
+	const path = base + local + "/files/work/new.txt"
+	const data = "hello"
+	r := httptest.NewRequest(http.MethodPut, path, strings.NewReader(data))
+	r.Header.Set("X-Test-User", "writer")
+	w := &deployWriter{ResponseRecorder: httptest.NewRecorder()}
+	middleware.BodyDeadline(time.Second)(f.h).ServeHTTP(w, r)
+	if w.armed || w.Code != http.StatusCreated {
+		t.Fatalf("deploy status %d, armed deadline %t", w.Code, w.armed)
+	}
+	it, err := f.db.Items().Get(t.Context(), local, false, "work/new.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, _, err := f.items.Blobs.Open(t.Context(), it.Actual.SHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stored.Close()
+	if got, err := io.ReadAll(stored); err != nil || string(got) != data {
+		t.Fatalf("readback %q, error %v", got, err)
 	}
 }
 

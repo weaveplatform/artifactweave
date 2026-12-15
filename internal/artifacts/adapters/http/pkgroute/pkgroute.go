@@ -29,6 +29,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 	"github.com/weaveplatform/artifactweave/internal/platform/settings"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
@@ -1315,6 +1316,7 @@ func (k *Kit) Deploy(
 	path string,
 	props model.Properties,
 ) (model.Item, bool) {
+	middleware.ContentBody(r)
 	it, err := k.Store(r, path, r.Body, props, DeclaredChecksums(r.Header))
 	if err != nil {
 		k.Error(w, r, err)

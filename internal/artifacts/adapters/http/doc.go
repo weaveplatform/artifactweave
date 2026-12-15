@@ -117,6 +117,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Generic deploys and multipart parts bypass the bounded-body deadline.
+//
 // RUN-02 (#2363) configures the metadata and multipart management routes' body limit.
 // P18 OBS-04 records manual passes on either the runtime's collector or the
 // adapter's own collector.

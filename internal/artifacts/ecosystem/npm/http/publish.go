@@ -20,6 +20,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 // write answers a PUT in the registry. PUT /<name> is npm publish, or a
@@ -72,6 +73,9 @@ func (h handler) publish(w http.ResponseWriter, r *http.Request, name string) {
 		h.k.Error(w, r, tooLarge(h.maxPublish))
 		return
 	}
+	// Attachments are embedded in the JSON, so the route must allow content
+	// before it can tell a tarball upload from a metadata update.
+	middleware.ContentBody(r)
 	b, err := readPublish(limited{http.MaxBytesReader(w, r.Body, h.maxPublish)},
 		func(data io.Reader) (blob.Info, error) { return h.k.Upload(r, data) })
 	if err != nil {

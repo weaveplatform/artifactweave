@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const maxMultipartBytes = pubfmt.MaxArchiveBytes + 2<<20
@@ -40,6 +41,7 @@ func (h handler) publishUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	// Through a virtual repository target is a copy of r, and the form is
 	// read from its body.
+	middleware.ContentBody(r)
 	target.Body = http.MaxBytesReader(w, r.Body, maxMultipartBytes)
 	form, err := h.k.ReadForm(target, "file")
 	if err != nil {

@@ -242,6 +242,11 @@ func NormalizeContentType(keep func(*http.Request) bool) func(http.Handler) http
 // operation answers as hideUnauthorizedResources asks.
 func BindingError(status int) func(w http.ResponseWriter, r *http.Request, err error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
+		var timeout *BodyTimeoutError
+		if errors.As(err, &timeout) {
+			httpkit.WriteErr(w, r, timeout)
+			return
+		}
 		// Hidden changes only a typed refusal, so an untyped result is the
 		// setting's failed read, which gets the generic 500 rather than its
 		// text, as WriteErr gives it.

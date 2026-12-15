@@ -144,6 +144,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) CRAN packages bypass the bounded-body deadline.
+//
 // Implemented P9c, which delivered the plan's P32 group (issues #777 to
 // #780 and #789), as the server root's cran.go, cran_upload.go and
 // cran_archive.go. P9d made it the CRAN partial strict server with its own

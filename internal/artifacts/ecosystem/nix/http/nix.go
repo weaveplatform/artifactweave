@@ -27,6 +27,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 	"github.com/weaveplatform/artifactweave/internal/platform/keymaterial"
 )
 
@@ -398,6 +399,7 @@ func (h handler) put(w http.ResponseWriter, r *http.Request) {
 	if nixfmt.IsInfoPath(path) || path == "nix-cache-info" {
 		limit = nixfmt.MaxMetadataBytes
 	}
+	middleware.ContentBody(r)
 	body := io.LimitReader(r.Body, limit+1)
 	if nixfmt.IsInfoPath(path) {
 		body, path, err = h.publish(r, path, body)

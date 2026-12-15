@@ -28,6 +28,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const maxPageBytes = 2 << 20
@@ -702,6 +703,7 @@ func (h handler) publishTarget(w http.ResponseWriter, r *http.Request) (*http.Re
 // stays the request's own repository's, so ansible-galaxy polls the import
 // through the virtual repository it published to (importTask).
 func (h handler) publish(w http.ResponseWriter, r *http.Request) {
+	middleware.ContentBody(r)
 	r.Body = http.MaxBytesReader(w, r.Body, 2*ansiblefmt.MaxArchiveBytes+maxPageBytes)
 	target, ok := h.publishTarget(w, r)
 	if !ok {

@@ -129,6 +129,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Nix content uploads bypass the bounded-body deadline.
+//
 // Implemented P9c, which delivered the plan's P33 group (issues #782 to
 // #788). Moved here in P9d. Channels added by #1263, the binary-cache
 // layout by #1296.

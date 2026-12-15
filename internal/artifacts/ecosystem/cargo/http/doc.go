@@ -95,6 +95,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Crate publishes bypass the bounded-body deadline.
+//
 // Implemented P9c, which delivered the plan's P30 group (issues #762 to
 // #768). Moved here in P9d.
 //

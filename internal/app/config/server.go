@@ -15,6 +15,9 @@ const DefaultServerMaxHeaderBytes ByteSize = 1 << 20
 // DefaultServerManagementBodyLimit must equal the middleware package's ManagementBodyLimit.
 const DefaultServerManagementBodyLimit ByteSize = 64 << 20
 
+// DefaultServerBodyTimeout protects request permits while a bounded body arrives.
+const DefaultServerBodyTimeout = 5 * time.Minute
+
 // DefaultServerDrainTimeout must equal the 10 s constant it replaces so
 // existing deployments retain their shutdown budget.
 const DefaultServerDrainTimeout = 10 * time.Second
@@ -27,6 +30,8 @@ type Server struct {
 	ManagementBodyLimit ByteSize      `yaml:"management_body_limit"`
 	DrainTimeout        time.Duration `yaml:"drain_timeout"`
 	ShutdownDelay       time.Duration `yaml:"shutdown_delay"`
+	// Zero disables the deadline. Only Default supplies the five-minute value.
+	BodyTimeout time.Duration `yaml:"body_timeout"`
 }
 
 var serverKeys = []string{
@@ -36,6 +41,7 @@ var serverKeys = []string{
 	"server.management_body_limit",
 	"server.drain_timeout",
 	"server.shutdown_delay",
+	"server.body_timeout",
 }
 
 func setServer(s *Server, sub, key, value string) error {
@@ -52,6 +58,8 @@ func setServer(s *Server, sub, key, value string) error {
 		return setDuration(&s.DrainTimeout, key, value)
 	case "shutdown_delay":
 		return setDuration(&s.ShutdownDelay, key, value)
+	case "body_timeout":
+		return setDuration(&s.BodyTimeout, key, value)
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownKey, key)
 	}
@@ -88,6 +96,9 @@ func (s Server) validate() []error {
 	}
 	if s.ShutdownDelay < 0 || s.ShutdownDelay > 5*time.Minute {
 		errs = append(errs, fmt.Errorf("%w: server.shutdown_delay must be between 0s and 5m", ErrInvalidValue))
+	}
+	if s.BodyTimeout != 0 && (s.BodyTimeout < time.Second || s.BodyTimeout > time.Hour) {
+		errs = append(errs, fmt.Errorf("%w: server.body_timeout must be 0s or between 1s and 1h", ErrInvalidValue))
 	}
 	return errs
 }

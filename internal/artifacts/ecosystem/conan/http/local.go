@@ -17,6 +17,7 @@ import (
 	conanfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/conan"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const (
@@ -329,6 +330,8 @@ func (h handler) upload(w http.ResponseWriter, r *http.Request, f conanfmt.FileP
 			return
 		}
 		body = bytes.NewReader(data)
+	} else {
+		middleware.ContentBody(r)
 	}
 	declared := pkgroute.DeclaredChecksums(r.Header)
 	var it model.Item

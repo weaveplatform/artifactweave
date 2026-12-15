@@ -29,6 +29,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/middleware"
 )
 
 const (
@@ -747,6 +748,7 @@ func (h handler) lfsUpload(w http.ResponseWriter, r *http.Request) {
 		h.k.Error(w, r, err)
 		return
 	}
+	middleware.ContentBody(r)
 	r.Body = http.MaxBytesReader(w, r.Body, size+1)
 	info, err := h.k.Upload(r, r.Body)
 	if err != nil {

@@ -67,6 +67,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) A stalled telemetry or descriptor body receives 408.
+//
 // Implemented P0 to P2 as the server root's system handlers (version,
 // license, service id, readiness and liveness), with the descriptor PATCH
 // (P3), the reverse proxy configuration of the Docker access methods (pull

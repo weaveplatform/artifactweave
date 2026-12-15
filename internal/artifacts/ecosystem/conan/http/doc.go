@@ -113,6 +113,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) Conan file uploads bypass the bounded-body deadline.
+//
 // Implemented P9c, which delivered the plan's P31 group (issues #770 to
 // #775). Moved here in P9d.
 //

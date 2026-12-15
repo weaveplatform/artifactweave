@@ -12,10 +12,18 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
+// BodyTimeoutError reports a bounded body whose read budget expired.
+type BodyTimeoutError struct{ After time.Duration }
+
+func (e *BodyTimeoutError) Error() string {
+	return "request body was not received within " + e.After.String()
+}
+
 // WriteErr renders err with the error response profile ErrorProfile gives
-// r. An error that is not an *apierror.Error reaches the client as a bare
-// 500, so its cause goes to the access log (NoteCause). Cancellation of the
-// request itself aborts through net/http without publishing a response.
+// r. A body timeout closes the connection with a 408. Other errors outside
+// *apierror.Error produce a bare 500 and go to the access log (NoteCause).
+// Cancellation of the request itself aborts through net/http without
+// publishing a response.
 func WriteErr(w http.ResponseWriter, r *http.Request, err error) {
 	WriteErrProfile(w, r, ErrorProfile(r), err)
 }
@@ -24,6 +32,12 @@ func WriteErr(w http.ResponseWriter, r *http.Request, err error) {
 // envelope independently of the router. Like WriteErr, it records unexpected
 // causes and aborts matching request cancellation before publishing a response.
 func WriteErrProfile(w http.ResponseWriter, r *http.Request, profile apierror.Profile, err error) {
+	var timeout *BodyTimeoutError
+	if errors.As(err, &timeout) {
+		w.Header().Set("Connection", "close")
+		apierror.Write(w, profile, apierror.New(http.StatusRequestTimeout, timeout.Error()))
+		return
+	}
 	// A refusal that hideUnauthorizedResources conceals is decided here, the
 	// one place every handler's answer passes with its request.
 	err = Hidden(r.Context(), err)

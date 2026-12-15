@@ -126,6 +126,8 @@
 //
 // # Status
 //
+// RUN-05 (#2365) The router applies the configured deadline at the first body read.
+//
 // P18 OBS-06 exposes scheduler and worker metrics on the Artifactory scrape.
 // The worker sampler stops before the store closes.
 // P18 meters logical hot and cold blob stores before wiring consumers.
