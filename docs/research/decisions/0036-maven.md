@@ -38,10 +38,16 @@ does without `p2` (research 27 section 1.3). Snapshot renaming, sidecar mapping 
 
 **Deploys** (`Admit`, inside the upload's transaction):
 - **Release and snapshot policy.** `handleReleases` and `handleSnapshots` refuse with 409 and
-  Artifactory's message, on deploy and on download (research 27 section 5). A deploy checks
-  it between the blacked-out check and the patterns, as Artifactory does; a download checks
-  it in `Resolve`, after `generic.CheckDownload`, so a path the patterns also refuse answers
-  their 404 rather than 409.
+  Artifactory's message, on deploy and on download (research 27 section 5). Both check it
+  between the blacked-out check and the patterns, as 7.161.26's `RealRepoBase.assertValidPath`
+  does for a deploy and, through `DbLocalRepo` and `RemoteRepoBase`
+  `checkDownloadIsAllowed`, for a download **[S]**: a download path the patterns also refuse
+  answers the policy's 409, not their 404 (amended 2026-12-16,
+  [#2500](https://github.com/weaveplatform/artifactweave/issues/2500)). A download checks
+  the policy in `Resolve`, on the resolved path; when the patterns refuse the path, the
+  item download asks `Resolve` again before answering their 404 (`itemkit.policyFirst`),
+  for a local repository, a remote and its cache. Through a virtual repository a member
+  either refuses is passed over, so the order does not show.
 - **Unique snapshots** (amended 2026-10-18, #280). In a local repository, a `-SNAPSHOT` file
   of its folder's version becomes `<baseRev>-<yyyyMMdd.HHmmss>-<buildNumber>` in UTC, on a
   deploy, a checksum deploy and an archive entry alike. The response reports the stored path.

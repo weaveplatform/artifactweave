@@ -413,6 +413,10 @@ highest in version order, whatever the upload order.
   resolution of an artifact '<path>' due to conflict in the snapshot release handling
   policy." `assertValidPath` applies it to deploys and downloads alike; include and exclude
   patterns answer 404 on download and 409 on deploy.
+- **[S]** 7.161.26 confirms the order for downloads: `DbLocalRepo.checkDownloadIsAllowed` and
+  `RemoteRepoBase` call `assertValidPath` with `downloadRequest` set, which checks the
+  blackout, then this policy, then the patterns, so a download path both refuse answers 409
+  (#2500, decision 0036).
 
 ## 6. POM consistency checks
 
