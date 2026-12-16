@@ -10,7 +10,9 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 )
 
 // refusalBody is the OCI envelope of 7.x's refusal with message.
@@ -225,5 +227,66 @@ func TestAccRequireAsksPermissionsFirst(t *testing.T) {
 		if rec.Code != tc.status || rec.Body.String() != refusalBody(tc.message) {
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
 		}
+	}
+}
+
+// TestAccHiddenPullRefusal: while hideUnauthorizedResources is on, a pull
+// the permissions refuse answers the registry's 404 for what it does not
+// hold, MANIFEST_UNKNOWN or BLOB_UNKNOWN, in place of the 403 (#2498): the
+// global setting hides it on every repository, and a virtual's own flag
+// hides it through that virtual with the global setting off. A tags list,
+// referrers and a push keep the 403, and so does a pull with hiding off.
+func TestAccHiddenPullRefusal(t *testing.T) {
+	// A remote is served once the registry has sources; the refusal comes
+	// before any is read.
+	w := newBlobWorld(t, func(o *Options) { o.Sources = &source.Service{} })
+	d := digestOf("p")
+	w.deploy("docker-local", "app/v1/sha256__"+d[7:], "p")
+	w.patchRepo("docker-virtual", func(c *repo.Config) {
+		on := true
+		c.HideUnauthorizedResources = &on
+	})
+	hiding := func(on bool, name string) http.Handler {
+		return httpkit.HideUnauthorized(func(context.Context) (bool, error) { return on, nil })(
+			principalAs(t, w.db, w.h, name))
+	}
+	manifest, blob := "/v2/docker-local/app/manifests/v1", "/v2/docker-local/app/blobs/"+d
+	for _, c := range []struct {
+		name, who, method, target string
+		global                    bool
+		status                    int
+		code                      string
+	}{
+		{"manifest GET", "nobody", http.MethodGet, manifest, true, http.StatusNotFound, CodeManifestUnknown},
+		{"manifest HEAD", "nobody", http.MethodHead, manifest, true, http.StatusNotFound, CodeManifestUnknown},
+		{"anonymous manifest", kernel.AnonymousUser, http.MethodGet, manifest, true, http.StatusNotFound, CodeManifestUnknown},
+		{"blob GET", "nobody", http.MethodGet, blob, true, http.StatusNotFound, CodeBlobUnknown},
+		{"anonymous blob", kernel.AnonymousUser, http.MethodGet, blob, true, http.StatusNotFound, CodeBlobUnknown},
+		{
+			"remote manifest", "nobody", http.MethodGet, "/v2/docker-remote/app/manifests/v1", true,
+			http.StatusNotFound, CodeManifestUnknown,
+		},
+		{"tags list", "nobody", http.MethodGet, "/v2/docker-local/app/tags/list", true, http.StatusForbidden, CodeUnauthorized},
+		{
+			"push", "nobody", http.MethodPost, "/v2/docker-local/app/blobs/uploads/", true,
+			http.StatusForbidden, CodeUnauthorized,
+		},
+		{"manifest, hiding off", "nobody", http.MethodGet, manifest, false, http.StatusForbidden, CodeUnauthorized},
+		{"blob, hiding off", "nobody", http.MethodGet, blob, false, http.StatusForbidden, CodeUnauthorized},
+		{
+			"virtual's own flag", "nobody", http.MethodGet, "/v2/docker-virtual/app/manifests/v1", false,
+			http.StatusNotFound, CodeManifestUnknown,
+		},
+		{
+			"virtual's own flag, blob", "nobody", http.MethodGet, "/v2/docker-virtual/app/blobs/" + d, false,
+			http.StatusNotFound, CodeBlobUnknown,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rec := send(hiding(c.global, c.who), c.method, c.target, "", nil)
+			if rec.Code != c.status || code(t, rec) != c.code {
+				t.Fatalf("%d %s, want %d %s", rec.Code, rec.Body, c.status, c.code)
+			}
+		})
 	}
 }

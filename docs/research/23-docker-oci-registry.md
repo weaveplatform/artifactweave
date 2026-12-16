@@ -231,6 +231,14 @@ behaviour below is documented or seen in its clients; where neither shows it, th
   (one with the repository `null`), then the authenticated probe answering 200. One says
   the first 401 is always seen; the other says the 401 is expected when anonymous access is
   off, and that a client which receives 200 "won't use credentials".
+- **[J]** The disagreement is settled for 7.x: an anonymous `GET /v2/` answers 401 with the
+  challenge while anonymous access is on.
+  [RTFACT-9121](https://jfrog.atlassian.net/browse/RTFACT-9121) (4.7.0) gives an anonymous
+  caller a placeholder token "so for docker repository a challenge will be sent every time",
+  [RTFACT-9659](https://jfrog.atlassian.net/browse/RTFACT-9659) (4.9.0) removed the switch
+  that turned this off, and [RTFACT-26596](https://jfrog.atlassian.net/browse/RTFACT-26596)
+  (7.29) shows a bare anonymous request answering 401 "even with full anonymous access
+  turned on".
 
 ### 2.2 Parsing a registry path
 
@@ -323,6 +331,13 @@ behaviour below is documented or seen in its clients; where neither shows it, th
   sets itself, so pushing needs no Annotate.
 - **[D]** Anonymous pulls work when anonymous access is on and the anonymous user can read
   (research 04, research 17).
+- **[S]** A pull without Read answers 403, an anonymous caller's included: 7.161.26 sends a
+  manifest read through its download with a response whose authorization-required answer
+  is a 403, not a challenge (`DockerManifestResponse.sendAuthorizationRequired`). While
+  `hideUnauthorizedResources` is on globally, or through a virtual whose own flag is on,
+  the download answers 404 in its place (`DownloadServiceImpl.shouldHideUnauthorisedResponse`,
+  `respondResourceNotFound`). The registry envelope of that 404 is closed code **[I]**;
+  artifactweave answers `MANIFEST_UNKNOWN` or `BLOB_UNKNOWN` (decision 0031, #2498).
 
 ## 5. Storage layout
 
@@ -565,9 +580,17 @@ does.
   [Research 30 section 6.2](30-helm.md#62-tags-retention-and-helm-318s-two-pushes) records what
   that means for Max Unique Tags and Tag Retention, and decision
   [0039](decisions/0039-helm.md#helm-oci) what artifactweave does with the digest folder.
-- **[I]** Where Artifactory puts a version kept by Tag Retention ("renamed by their SHA2
-  hash") is not shown by any source. If it follows the digest folders of section 5.1, the
-  folder is `sha256:<hex>`, which is where artifactweave keeps it (decision 0031).
+- **[D]** A version kept by Tag Retention is copied before the overwrite, "renamed
+  according to its SHA2 hash", and "continues to be stored in the system"; only a version
+  removed beyond the limit goes to the Trash Can
+  ([additional-docker-information](https://docs.jfrog.com/artifactory/docs/additional-docker-information.md),
+  "Use Tag Retention"). **[J]** The cleanup finds kept versions by `docker.manifest=<tag>`,
+  ordered by modified time ([RTFACT-26259](https://jfrog.atlassian.net/browse/RTFACT-26259),
+  7.24.1), and JFrog calls them "by-digest named tags"
+  ([RTFACT-26238](https://jfrog.atlassian.net/browse/RTFACT-26238)).
+- **[I]** Only the folder name's separator is not shown. If it follows the digest folders of
+  section 5.1, the folder is `sha256:<hex>`, which is where artifactweave keeps it
+  (decision 0031).
 
 ## 9. The conformance suite at v1.1.1
 
@@ -596,15 +619,16 @@ does.
 
 These go to the live-capture list ([#216](https://github.com/weaveplatform/artifactweave/issues/216)):
 
-1. What `GET /v2/` answers an anonymous caller when anonymous access is on: 401 with the
-   challenge, or 200 (section 2.1).
+1. Settled: `GET /v2/` answers an anonymous caller 401 with the challenge when anonymous
+   access is on (section 2.1, RTFACT-9121, RTFACT-9659, RTFACT-26596).
 2. What `DELETE /v2/<name>/blobs/<digest>` and `DELETE /v2/<name>/manifests/<tag|digest>`
    answer (section 5.3).
 3. Whether a schema-1 push is accepted when `blockPushingSchema1` is false, and what is
    answered when it is true (section 1.4).
 4. Whether a registry-wide `GET /v2/_catalog` answers on the repository-path method (section 2.1).
 5. The label property prefix (section 5.2) and the properties on `list.manifest.json`.
-6. The folder and name of a version kept by Tag Retention (section 8).
+6. The separator in the folder name of a version kept by Tag Retention (section 8); the
+   rest is settled by the docs and RTFACT-26259.
 7. The format of `referrers.json` (section 5.1).
 8. The lifetime of a registry token obtained with an access token (section 3).
 9. Where an uploaded blob stays under `_uploads/` after a manifest references it, and when
@@ -781,6 +805,12 @@ here come from the JFrog CLI and the Docker and OCI sources, not from 6.20.
   references, then checked by the existing child/blob presence and size checks.
   The ticket cites closed-code `delegateToLocalIfPossible`/`uploadManifest`
   synchronization traces (RTFACT-22486/22448/17630); they are not OSS evidence.
+- **[J]** 7.x copies a layer held elsewhere into the target on a manifest push:
+  [RTFACT-22486](https://jfrog.atlassian.net/browse/RTFACT-22486) (fixed 7.5.9/7.7.0)
+  finds a layer the client did not upload by a global search for the blob, and
+  [RTFACT-27094](https://jfrog.atlassian.net/browse/RTFACT-27094) (7.38.7) copies the blobs
+  of an image cached in a remote as the pushing user. artifactweave also imports a
+  remote-only blob that is not yet cached, through the remote's source policy **[I]**.
   An OCI subject remains optional, as on a direct push.
 
 These unresolved details are tracked for P19 [#216](https://github.com/weaveplatform/artifactweave/issues/216).

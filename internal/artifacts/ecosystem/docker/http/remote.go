@@ -36,7 +36,7 @@ func (g *Registry) serveRemote(w http.ResponseWriter, r *http.Request, q Request
 		return
 	}
 	if err := q.Require(r, q.Name+"/", accessapi.ActionRead); err != nil {
-		Write(w, err)
+		g.writeErr(w, r, err)
 		return
 	}
 	result, err := g.readRegistry(r, q, false)
@@ -309,7 +309,7 @@ func (g *Registry) remoteError(w http.ResponseWriter, r *http.Request, q Request
 	if errors.Is(err, source.ErrDenied) {
 		// The source boundary found the caller's permission gone during the
 		// fetch, which Require would have refused before it.
-		Write(w, q.refuse(r.Method, p))
+		g.writeErr(w, r, q.refuse(r.Method, p))
 		return
 	}
 	g.writeErr(w, r, answer)
