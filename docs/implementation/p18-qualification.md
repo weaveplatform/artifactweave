@@ -1,8 +1,10 @@
 # Phase 18 qualification evidence
 
-Working record from [#2336](https://github.com/weaveplatform/artifactweave/issues/2336), baseline `286ced7a4`.
+Qualification record for [#2336](https://github.com/weaveplatform/artifactweave/issues/2336), baseline `286ced7a4`.
 The candidate commit is `b9371b27e6261f3c249e9d35ffd30e5105423065`. Request deadlines, health and metrics,
-recovery drills and release image tests have landed. Qualification remains open.
+recovery drills and release image tests have landed. Qualification uses the passing
+full hosted workflow under the maintainer’s 2026-12-16 direction. Publication
+and verification of the released artifacts are tracked in #2379.
 
 ## Tasks
 
@@ -23,7 +25,7 @@ recovery drills and release image tests have landed. Qualification remains open.
 | OBS-06 | [#2354](https://github.com/weaveplatform/artifactweave/issues/2354) | [#2468](https://github.com/weaveplatform/artifactweave/pull/2468) | [`6f63a561b`](https://github.com/weaveplatform/artifactweave/commit/6f63a561b8275cb3ef2794fb147b828cb29e358b) | `TestAccMetricsBeforeAction` |
 | OBS-07 | [#2371](https://github.com/weaveplatform/artifactweave/issues/2371) | [#2480](https://github.com/weaveplatform/artifactweave/pull/2480) | [`15da5c2dd`](https://github.com/weaveplatform/artifactweave/commit/15da5c2dd4e0c29a020ea175e72ab9b93f4c6d88) | `TestAccDistributionMetricsServed` |
 | OBS-08 | [#2355](https://github.com/weaveplatform/artifactweave/issues/2355) | [#2398](https://github.com/weaveplatform/artifactweave/pull/2398) | [`b16b09408`](https://github.com/weaveplatform/artifactweave/commit/b16b094083095725d52ce57ca9bf285f6df7b32f) | `docs/implementation/capability-roadmap.md` |
-| QUA-01 | [#2378](https://github.com/weaveplatform/artifactweave/issues/2378) | Pending | Pending | `This record` |
+| QUA-01 | [#2378](https://github.com/weaveplatform/artifactweave/issues/2378) | [#2490](https://github.com/weaveplatform/artifactweave/pull/2490) | Recorded by its merge | This record |
 | QUA-02 | [#2379](https://github.com/weaveplatform/artifactweave/issues/2379) | pending QUA-02 | Pending | See Release, added by QUA-02 |
 | REC-01 | [#2356](https://github.com/weaveplatform/artifactweave/issues/2356) | [#2406](https://github.com/weaveplatform/artifactweave/pull/2406) | [`c75fa5043`](https://github.com/weaveplatform/artifactweave/commit/c75fa5043f3b9513edc825ffc71f377729df0562) | `docs/research/recovery-point-rules.md` |
 | REC-02 | [#2357](https://github.com/weaveplatform/artifactweave/issues/2357) | [#2423](https://github.com/weaveplatform/artifactweave/pull/2423) | [`295378e4f`](https://github.com/weaveplatform/artifactweave/commit/295378e4f26dd48981ddb3f952ae628b34fbc822) | `test/acceptance/features/restore_drill.feature` |
@@ -153,7 +155,8 @@ are identified where they remain outstanding.
 
 ## Merged-main gate
 
-The [no-input workflow dispatch](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389)
+The maintainer directed qualification to proceed on hosted evidence after two
+local attempts reported failures. The [no-input workflow dispatch](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389)
 passed on the candidate commit on 2026-12-16, attempt 1. Coverage reached 95.1%
 (140,907 of 148,243 statements). Native clients took 50m34s and multi-instance
 peers took 29m22s. The release image was the candidate build, not a published tag.
@@ -199,7 +202,9 @@ or test binaries at a time. `accept-go` reported a failure in
 `TestAccWorkersPropertiesOverStores/postgres`. The test received a successful
 AQL property update where it expected the worker to refuse it. The available
 log establishes the failed assertion. Its cause remains unconfirmed.
-A passing local gate remains outstanding.
+The run was stopped at 12:12:04 UTC after 49 minutes and 20 seconds,
+with 600 passing package results and one reported failing package. The local
+coverage report, vulnerability check and cross-compiles did not run.
 
 ## Earlier phases
 
@@ -237,8 +242,7 @@ On 2026-12-16 the maintainer selected [0.6.0](https://github.com/weaveplatform/a
 and stated an intention to release with #2408 outstanding.
 The [Workers threat register](../security/threat-model.md#workers-sandbox)
 still records T-WRK-02 as needing a fix. The helper runs with the registry
-account's filesystem and network permissions. That release intention does
-not close #2408 or satisfy the qualification or publication checks.
+account's filesystem and network permissions. #2408 remains open and the original publication criterion requires its closure.
 
 The [threat review](https://github.com/weaveplatform/artifactweave/pull/2487)
 assigns the 24 accepted risks as follows.
@@ -269,10 +273,14 @@ assigns the 24 accepted risks as follows.
 | Repository configuration | [Comment 7580800565](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7580800565) |
 | Virtual repositories | [Comment 7591076467](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7591076467) |
 | ADR-04b comparisons | [Comment 7597772990](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7597772990) |
+| Redirect threshold field and unit | [Comment 6267571588](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6267571588) |
+| Probe failure bodies and Router health | [Comment 6267514507](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6267514507) |
+| Usage sink authentication and size limit | [Comment 6255810369](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6255810369) |
 | Signed download filename | [Comment 6896669166](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6896669166) |
 
-Comment coverage for redirect thresholds, HEAD requests and outstanding
-runtime behavior remains unverified.
+Remaining P19 captures include 7.x shutdown responses, the signal-to-drain
+budget and whether HEAD requests follow the download redirect contract.
+The comparison register has incomplete coverage for those items.
 
 ## Receiving phases
 
