@@ -47,7 +47,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P15 Release bundles v1 and Distribution | Qualified on merged main | [Qualification record](#p15-qualification-record) and backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
 | P16 Cold storage archive and retention | Qualified on merged main | [P16 qualification record](p16-qualification.md) · [Operator guide](../operations/cold-storage.md) |
 | P17 Workers | Qualified on merged main | **M4**. [P17 qualification record](p17-qualification.md) · [Workers guide](../operations/workers.md) · backlog [#2239](https://github.com/weaveplatform/artifactweave/issues/2239). Epic closure and M4 signoff are the maintainer's |
-| P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · release pending [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
+| P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) published and [verified](p18-qualification.md#release). Maintainer closeout in [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Brings artifactweave up to the latest Artifactory 7.x release: one comparison against a JFrog trial of that release for everything earlier phases could only infer (#216) |
 | P19a Observation-dependent compatibility | Not started | After P19: project-aware remotes #487, observed webhook delivery/test/troubleshooting and cleanup additions; separate implementation and qualification |
 | P20 Capability inventory and contract coverage | Not started | Operation/client/format ownership and an automated unmapped-gap check |
@@ -109,6 +109,8 @@ The original P18 target was named `v0.1.0-rc`. Release automation and packaging 
 earlier, and [v0.1.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.1.0)
 was published on 2026-10-19. That tag does not imply P18 completion; the release version
 for the hardening milestone must be selected when it is reached.
+
+The hardening milestone shipped as [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) on 2026-12-16.
 
 ## Sequence at a glance
 
