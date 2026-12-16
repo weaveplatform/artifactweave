@@ -4,6 +4,8 @@ Checked against: Artifactory 7.161.32
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P2b (Done 2026-10-13)** ([build status](../../implementation/plan.md#build-status)). Google Cloud Storage and Azure Blob Storage are available. P38 owns the ADLS Gen2 rename evaluation.
+
 ## Context
 
 Decision [0004](0004-storage-sql-metadata-and-blobs.md) defines the content-addressed blob

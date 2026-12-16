@@ -4,6 +4,8 @@ Checked against: Artifactory 7.161.32; audited against KB, Jira and client sourc
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P4b and P6 (Done 2026-10-16)** ([build status](../../implementation/plan.md#build-status)). Signed download redirects and CDN delivery are available. P19 owns wire confirmation.
+
 ## Context
 
 Artifactory can answer a download with a 302 instead of streaming the bytes, in two ways

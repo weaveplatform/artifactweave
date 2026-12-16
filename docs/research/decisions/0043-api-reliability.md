@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-15): **delivered in P18, wire confirmation owned by P19** ([#890](https://github.com/weaveplatform/artifactweave/issues/890), [operation ledger and review](../api-reliability/README.md)). Request budgets, retry handling and bounded execution have regression coverage. [P18 qualification](https://github.com/weaveplatform/artifactweave/issues/2378) remains open.
+
 Tracked by [#890](https://github.com/weaveplatform/artifactweave/issues/890).
 Source review starts at `0d628cbf073933c51af06cc9e594bbd6dafc9d47` (2026-10-28).
 Amended by [#1401](https://github.com/weaveplatform/artifactweave/issues/1401)
