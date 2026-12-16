@@ -15,7 +15,7 @@ import (
 // TestAccWorkersBeforeDownloadOverStores runs a BEFORE_DOWNLOAD worker
 // (HOOK-01) through the real server, engine and worker-host pool over
 // SQLite and PostgreSQL. The worker, filtered to wdl-local, refuses
-// *.secret with 403 and its message in the Artifactory envelope, warns on
+// *.secret with 409 and its message in the Artifactory envelope, warns on
 // *.tmp with X-JFrog-Worker-Warning, lets a script error through and
 // records it, and downloads its own file through platformHttp, which skips
 // it. The same file in another repository downloads, and a HEAD is refused
@@ -106,11 +106,11 @@ func testWorkersBeforeDownloadOverStores(t *testing.T, backend string) {
 	must(201, http.MethodPost, "/worker/api/v1/workers", string(def))
 
 	// Refused, in the Artifactory envelope; a HEAD without a body.
-	_, out := must(403, http.MethodGet, "/artifactory/wdl-local/dir/a.secret", "")
-	if out != `{"errors":[{"message":"secret dir/a.secret stays","status":403}]}` {
+	_, out := must(409, http.MethodGet, "/artifactory/wdl-local/dir/a.secret", "")
+	if out != `{"errors":[{"message":"secret dir/a.secret stays","status":409}]}` {
 		t.Fatalf("refusal body: %s", out)
 	}
-	if _, out = must(403, http.MethodHead, "/artifactory/wdl-local/dir/a.secret", ""); out != "" {
+	if _, out = must(409, http.MethodHead, "/artifactory/wdl-local/dir/a.secret", ""); out != "" {
 		t.Fatalf("HEAD refusal body: %q", out)
 	}
 	// The same file elsewhere, outside the filter, downloads.

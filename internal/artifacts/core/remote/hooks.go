@@ -143,7 +143,7 @@ func (h *readHooks) beforeDownload(ctx context.Context) (http.Header, error) {
 	return h.downHeader, h.downErr
 }
 
-// run asks one before-action. A STOP is a *WorkerRefusal, a 403 with the
+// run asks one before-action. A STOP is a *WorkerRefusal, a 409 with the
 // worker's message, the edge refusal's path; a WARN adds its message to
 // the request's warning carrier; hooks that cannot decide let the
 // exchange proceed, as a failing worker does [I].
@@ -172,7 +172,7 @@ func (h *readHooks) outcome(ctx context.Context, action string, d artapi.RemoteD
 		}
 		return &WorkerRefusal{
 			Action: action, Worker: d.Worker,
-			RejectionError: format.Rejectf(http.StatusForbidden, "%s", msg),
+			RejectionError: format.Rejectf(http.StatusConflict, "%s", msg),
 		}
 	case artapi.GateWarn:
 		artapi.AddGateWarning(ctx, d.Message)
@@ -259,7 +259,7 @@ func cleanRepoPath(p string) bool {
 
 // responded runs ALT_ALL_RESPONSES and, for a 200 or 206, ALT_RESPONSE on
 // res, the upstream's response to q's exchange, before the policy acts on
-// it (HOOK-11). A STOP returns the 403 the read answers; its caller
+// it (HOOK-11). A STOP returns the 409 the read answers; its caller
 // returns it with the body unread, and records no response, failure or
 // cache entry, since the upstream is not at fault [I]. Nothing runs, and
 // nothing is allocated, without a worker of either action.
@@ -292,7 +292,7 @@ func (h *readHooks) respond(
 }
 
 // admitContent runs ALT_REMOTE_CONTENT on a 200 to a content GET, before
-// any of its body is read (HOOK-11). A STOP returns the 403 the read
+// any of its body is read (HOOK-11). A STOP returns the 409 the read
 // answers, as responded's does.
 func admitContent(ctx context.Context, q source.Request) error {
 	h := hooksFrom(ctx)
@@ -328,15 +328,17 @@ func (h *readHooks) request(ctx context.Context) artapi.RemoteRequest {
 
 // WorkerRefusal is a remote worker's STOP: the exchange it refused was
 // never sent or, for a response action, its response was never used. The
-// read answers its 403 and records nothing: no cache entry, no negative
+// read answers its 409 and records nothing: no cache entry, no negative
 // entry and no upstream response or failure, since the upstream is not at
-// fault, and no expired copy is served in its place [I].
+// fault, and no expired copy is served in its place, as 7.161.26's
+// RemoteRepoBase.getRemoteResource rethrows a WorkerStopException past its
+// missed-retrieval and expired-cache handling.
 type WorkerRefusal struct {
 	*format.RejectionError
 	Action, Worker string
 }
 
-// Unwrap lets errors.As find the 403 that every route answers.
+// Unwrap lets errors.As find the 409 that every route answers.
 func (e *WorkerRefusal) Unwrap() error { return e.RejectionError }
 
 // workerRefusal returns the refusal err carries, nil for any other error.

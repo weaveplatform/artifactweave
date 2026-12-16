@@ -2,7 +2,7 @@
 Feature: Workers hooks on properties
   BEFORE_PROPERTY_CREATE and BEFORE_PROPERTY_DELETE workers decide whether
   a property edit goes ahead (#2260). They run once per item and key,
-  before the edit's transaction: one STOP refuses the request with 403
+  before the edit's transaction: one STOP refuses the request with 409
   and the worker's message, and the request changes nothing. jf rt sp and
   jf rt delp send one request per file they find, so a refused file keeps
   its properties while the files the worker allows change; a recursive
@@ -63,13 +63,13 @@ Feature: Workers hooks on properties
     When I run jf "rt sp prop-libs/a/ keep=1 --url {url} --user admin --password {password}"
     Then the command succeeds
     When I PUT "/artifactory/api/storage/prop-libs/a?properties=release=yes" as admin
-    Then the response status is 403
+    Then the response status is 409
     And the response body contains "jars are not released here"
     When I GET "/artifactory/api/storage/prop-libs/a/notes.txt?properties=release" as admin
     Then the response status is 404
     When I run jf "rt sp prop-libs/a/ release=yes --url {url} --user admin --password {password}"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/api/storage/prop-libs/a/app.jar" since the last command
+    And the server answered 409 to PUT "/artifactory/api/storage/prop-libs/a/app.jar" since the last command
     And the server answered no request with 500 since the last command
     When I GET "/artifactory/api/storage/prop-libs/a/app.jar?properties=release" as admin
     Then the response status is 404
@@ -78,7 +78,7 @@ Feature: Workers hooks on properties
     And within 60 seconds jf "rt s prop-libs/a/ --props=marked=yes --url {url} --user admin --password {password}" succeeds with output containing "prop-libs/a/notes.txt"
     When I run jf "rt delp prop-libs/a/ keep --url {url} --user admin --password {password}"
     Then the command fails
-    And the server answered 403 to DELETE "/artifactory/api/storage/prop-libs/a/app.jar" since the last command
+    And the server answered 409 to DELETE "/artifactory/api/storage/prop-libs/a/app.jar" since the last command
     When I GET "/artifactory/api/storage/prop-libs/a/app.jar?properties=keep" as admin
     Then the response status is 200
     When I GET "/artifactory/api/storage/prop-libs/a/notes.txt?properties=keep" as admin

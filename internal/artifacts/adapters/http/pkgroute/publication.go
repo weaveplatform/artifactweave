@@ -63,7 +63,7 @@ func (k *Kit) writeTarget(c repo.Config, path string) item.Target {
 // stores it inside a transaction of its own, where no worker may run. It
 // must run before that transaction, whose context the protocol then
 // marks with item.WithCreatesGated. A refusal is answered as any item
-// error: 403 with the worker's message in the protocol's envelope.
+// error: 409 with the worker's message in the protocol's envelope.
 func (k *Kit) GateCreate(r *http.Request, path string, size int64) error {
 	c := RequestFrom(r).Repo
 	d := item.Deploy{Target: k.writeTarget(c, path)}

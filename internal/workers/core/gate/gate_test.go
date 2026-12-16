@@ -134,7 +134,7 @@ func TestUnitGateCombinesInKeyOrder(t *testing.T) {
 		t.Fatalf("ran %v", runner.ran)
 	}
 	refusal := artapi.GateDecision{Outcome: artapi.GateRefuse, Message: "m", Worker: "w"}.Refusal("A")
-	if !errors.Is(refusal, kernel.ErrForbidden) || refusal.Error() != "m" ||
+	if !errors.Is(refusal, kernel.ErrConflict) || refusal.Error() != "m" ||
 		(artapi.GateDecision{}).Refusal("A") != nil {
 		t.Fatalf("refusal %v", refusal)
 	}

@@ -29,7 +29,7 @@ import (
 // through the real server, engine, event bus, work queue and worker-host
 // pool over SQLite and PostgreSQL:
 //   - BEFORE_BUILD_INFO_SAVE refuses a build without a CI url, by name and
-//     by the number 2, with 403 and the worker's message, and stores no run
+//     by the number 2, with 409 and the worker's message, and stores no run
 //     and no document item; a refused re-publish leaves the earlier run;
 //     WARN publishes with the warning header;
 //   - an unauthorised or invalid publish keeps its answer and runs no
@@ -130,8 +130,8 @@ func testWorkersBuildInfoOverStores(t *testing.T, backend string) {
 	refused := func(body, message string) {
 		t.Helper()
 		resp, out := send(http.MethodPut, "/artifactory/api/build", body)
-		if want := `{"errors":[{"message":"` + message + `","status":403}]}`; resp.StatusCode != 403 || out != want {
-			t.Fatalf("publish: %d %s, want 403 %s", resp.StatusCode, out, want)
+		if want := `{"errors":[{"message":"` + message + `","status":409}]}`; resp.StatusCode != 409 || out != want {
+			t.Fatalf("publish: %d %s, want 409 %s", resp.StatusCode, out, want)
 		}
 	}
 	store := func() workers.Store {

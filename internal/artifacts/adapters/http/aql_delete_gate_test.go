@@ -66,7 +66,7 @@ func TestUnitAQLDeletesAskTheGateFirst(t *testing.T) {
 		t.Fatal("the deletes that follow would ask again")
 	}
 	g.refuse, g.asked = "b.txt", nil
-	if _, err := gateAQLDeletes(ctx, items, rows, target); !errors.Is(err, kernel.ErrForbidden) {
+	if _, err := gateAQLDeletes(ctx, items, rows, target); !errors.Is(err, kernel.ErrConflict) {
 		t.Fatalf("a refused row: %v", err)
 	}
 	g.asked = nil

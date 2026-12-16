@@ -13,17 +13,12 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// putTopology stores topology key on s with sites naming the given peers;
-// a peer id prefixed with "-" is a site in Pending Removal.
+// putTopology stores topology key on s with sites naming the given peers.
 func putTopology(t *testing.T, s store, key string, peers ...string) {
 	t.Helper()
 	top := model.Topology{Key: key, Name: key}
 	for _, p := range peers {
-		site := model.TopologySite{PeerInstanceID: p, SiteName: p}
-		if p[0] == '-' {
-			site.PeerInstanceID, site.SiteName, site.PendingRemoval = p[1:], p[1:], true
-		}
-		top.Sites = append(top.Sites, site)
+		top.Sites = append(top.Sites, model.TopologySite{PeerInstanceID: p, SiteName: p})
 	}
 	if err := s.Platform().PutTopology(t.Context(), top); err != nil {
 		t.Fatal(err)
@@ -40,8 +35,8 @@ func TestUnitMembershipAdmitDerivesMembersFromTopology(t *testing.T) {
 	s := newStore(t)
 	ms := membership(s)
 	// "self" has no peer record, as this instance's own site has none, and
-	// "gone" was unpaired since: neither is a member. c is pending removal.
-	putTopology(t, s, "grid", "self", "b", "-c", "gone")
+	// "gone" was unpaired since: neither is a member.
+	putTopology(t, s, "grid", "self", "b", "gone")
 
 	c := linkedTo("grid")
 	if err := ms.Admit(t.Context(), &c); err != nil {

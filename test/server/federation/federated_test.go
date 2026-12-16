@@ -263,7 +263,7 @@ func TestAccFederatedRepositoryOperations(t *testing.T) {
 	w.call("admin", http.MethodPost, fed+"configSync/local", "", 400, "Repository 'local' is not a federated repository")
 	w.call("admin", http.MethodPost, fed+"migrate/remote", "", 400, "Repository 'remote' is not a local repository")
 	w.call("admin", http.MethodPost, fed+"migrate/tf", "", 400, "terraformbackend")
-	w.call("admin", http.MethodPost, fed+"migrate/local", "", 200, "Repository 'local' was converted to a federated repository")
+	w.call("admin", http.MethodPost, fed+"migrate/local", "", 200, "Migration finished successfully")
 	if got := w.memberURLs("local"); !slices.Equal(got, []string{"federated", "https://a.example/artifactory/local"}) {
 		t.Fatalf("migrated %v", got)
 	}
@@ -294,5 +294,5 @@ func TestAccFederatedRepositoryOperations(t *testing.T) {
 		t.Fatalf("converted %v", got)
 	}
 	w.call("admin", http.MethodPost, fed+"migrate/local", "", 200, "")
-	w.call("admin", http.MethodPost, fed+"convertToLocal", `["local"]`, 200, `"Converted to local repositories: local"`)
+	w.call("admin", http.MethodPost, fed+"convertToLocal", `["local"]`, 200, `"Successfully converted from federated to local repositories: [local]"`)
 }

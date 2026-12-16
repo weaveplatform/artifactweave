@@ -28,8 +28,11 @@ import (
 // and worker-host pool, against an upstream that records each request. A
 // BEFORE_REMOTE_INFO_REQUEST worker's header reaches the HEAD preflight
 // and a BEFORE_REMOTE_DOWNLOAD worker's the GET; the download worker
-// refuses blocked.tgz with 403 and its message after the HEAD, sending no
-// GET; a committed fill queues one AFTER_REMOTE_DOWNLOAD run, recorded in
+// refuses blocked.tgz with 409 and its message after the HEAD, sending no
+// GET and caching nothing; a BEFORE_DOWNLOAD worker refuses late.tgz with
+// 409 once the fill has fetched and cached it, as 7.161.26's
+// DownloadServiceImpl runs BEFORE_DOWNLOAD after the remote download is
+// saved, so the cache keeps it; a committed fill queues one AFTER_REMOTE_DOWNLOAD run, recorded in
 // history with the upstream's response headers; and a read the cache
 // answers runs none of them.
 func TestAccWorkersRemoteDownloadOverStores(t *testing.T) {
@@ -230,7 +233,7 @@ func testWorkersRemoteDownloadOverStores(t *testing.T, backend string) {
 		t.Fatalf("a.tgz's exchanges %+v", got)
 	}
 
-	refused := must(http.StatusForbidden, http.MethodGet, "/artifactory/wrd-remote/blocked.tgz", "")
+	refused := must(http.StatusConflict, http.MethodGet, "/artifactory/wrd-remote/blocked.tgz", "")
 	var envelope struct {
 		Errors []struct {
 			Status  int    `json:"status"`
@@ -245,17 +248,29 @@ func testWorkersRemoteDownloadOverStores(t *testing.T, backend string) {
 	if len(got) != 1 || got[0].method != http.MethodHead || got[0].path != "/blocked.tgz" {
 		t.Fatalf("blocked.tgz's exchanges %+v", got)
 	}
+	must(http.StatusNotFound, http.MethodGet, "/artifactory/api/storage/wrd-remote-cache/blocked.tgz", "")
 
-	eventually("rafter's run", func() bool { return len(executions("rafter")) > 0 })
+	worker("dguard", "BEFORE_DOWNLOAD", `export default async (context, data) =>
+	data.repoPath.path === "late.tgz" ? { status: 2, message: "late.tgz is not served" } : { status: 1, message: "" };`)
+	late := must(http.StatusConflict, http.MethodGet, "/artifactory/wrd-remote/late.tgz", "")
+	if !strings.Contains(late.body, `"message":"late.tgz is not served"`) {
+		t.Fatalf("the BEFORE_DOWNLOAD refusal: %s", late.body)
+	}
+	if got := exchanges()[start+3:]; len(got) != 2 || got[1] != (upstreamRecord{"GET", "/late.tgz", "", "w1"}) {
+		t.Fatalf("late.tgz's exchanges %+v", got)
+	}
+	must(http.StatusOK, http.MethodGet, "/artifactory/api/storage/wrd-remote-cache/late.tgz", "")
+
+	eventually("rafter's runs", func() bool { return len(executions("rafter")) >= 2 })
 	eventually("an idle after-action queue", func() bool { n, _ := queued(); return n == 0 })
 	st, err := store().Workers().State(t.Context(), "rafter")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st["a.tgz"] != "u1 admin" || len(st) != 1 {
+	if st["a.tgz"] != "u1 admin" || st["late.tgz"] != "u1 admin" || len(st) != 2 {
 		t.Fatalf("rafter saw %v", st)
 	}
-	if runs := executions("rafter"); len(runs) != 1 || runs[0].Status != wmodel.StatusSuccess ||
+	if runs := executions("rafter"); len(runs) != 2 || runs[0].Status != wmodel.StatusSuccess ||
 		runs[0].TriggeredBy != "admin" || !strings.Contains(string(runs[0].Payload), `"responseHeaders"`) {
 		t.Fatalf("rafter's runs %+v", runs)
 	}

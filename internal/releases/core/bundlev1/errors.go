@@ -26,7 +26,8 @@ func (e *invalidError) Unwrap() []error {
 }
 
 // ErrKept is the refusal to delete a version marked keep while bundle
-// retention is enabled; the handlers answer it with 403.
+// retention is enabled; Artifactory's route answers it with 400 and the
+// Distribution routes with 403.
 var ErrKept = errors.New("the release bundle version is marked keep and retention is enabled")
 
 // archiveRefusal answers a delete with archive=true (DV-213). 7.x documents

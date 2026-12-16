@@ -101,12 +101,12 @@ Feature: Workers alternative remote paths
     When I run jf "worker deploy --server-id workers" in "content"
     Then the command succeeds
     When I GET "/artifactory/content-remote/blocked.tgz" as admin
-    Then the response status is 403
+    Then the response status is 409
     And the response body contains "content refused"
     And the generic upstream received 1 GET requests for "/blocked.tgz"
     # Nothing was cached: the next read asks the upstream again.
     When I GET "/artifactory/content-remote/blocked.tgz" as admin
-    Then the response status is 403
+    Then the response status is 409
     And the generic upstream received 2 GET requests for "/blocked.tgz"
 
     Examples:

@@ -42,8 +42,8 @@ func (g gridTopology) statuses() map[string]string {
 // TestAccGridTopologiesOverStores serves the Grid topology operations over
 // a runtime on SQLite and on PostgreSQL holding synthetic peer records:
 // create with its validation, the site statuses derived from each peer,
-// update with a forced removal kept as Pending Removal until the site is
-// reachable, and a delete refused while a repository's gridTopologyId
+// update refusing the removal of a disconnected site, even with the
+// force query 7.x does not define, until the site is reachable, and a delete refused while a repository's gridTopologyId
 // links the topology.
 func TestAccGridTopologiesOverStores(t *testing.T) {
 	for _, backend := range []string{"sqlite", "postgres"} {
@@ -175,22 +175,22 @@ func testGridTopologies(t *testing.T, backend string) {
 		}
 	}
 
-	// Removing disconnected Cardiff needs force, and is then pending.
+	// Removing disconnected Cardiff is refused; force is no parameter.
 	sites := `{"sites":[{"site_name":"Berlin"},{"site_name":"Dublin"},{"site_name":"` + local + `"}]}`
 	put(berlin, "Berlin", model.PeerOnline, time.Now())
 	if status, body := call(http.MethodPatch, "/grid/api/v1/topology/eu-grid", sites); status != http.StatusBadRequest ||
 		!strings.Contains(body, `"target_site":"Cardiff"`) {
 		t.Errorf("removing a disconnected site: %d %s", status, body)
 	}
-	got = topology(http.MethodPatch, "/grid/api/v1/topology/eu-grid?force=true", sites, http.StatusOK)
-	if s := got.statuses(); s["Cardiff"] != "Pending Removal" || s["Dublin"] != "Connected" || len(s) != 4 {
-		t.Errorf("forced removal: %v", s)
+	if status, body := call(http.MethodPatch, "/grid/api/v1/topology/eu-grid?force=true", sites); status != http.StatusBadRequest ||
+		!strings.Contains(body, `"target_site":"Cardiff"`) {
+		t.Errorf("removing a disconnected site with force: %d %s", status, body)
 	}
-	if listed := topology(http.MethodGet, "/grid/api/v1/topology/eu-grid", "", http.StatusOK); listed.statuses()["Cardiff"] != "Pending Removal" {
+	if listed := topology(http.MethodGet, "/grid/api/v1/topology/eu-grid", "", http.StatusOK); listed.statuses()["Cardiff"] != "Disconnected" {
 		t.Errorf("read back: %v", listed.statuses())
 	}
 	put(cardiff, "Cardiff", model.PeerOnline, time.Now())
-	got = topology(http.MethodPatch, "/grid/api/v1/topology/eu-grid", `{"name":"Europe"}`, http.StatusOK)
+	got = topology(http.MethodPatch, "/grid/api/v1/topology/eu-grid", `{"name":"Europe","sites":`+sites[9:], http.StatusOK)
 	if _, ok := got.statuses()["Cardiff"]; ok || got.Key != "eu-grid" || got.Name != "Europe" {
 		t.Errorf("after Cardiff recovers: %+v", got)
 	}

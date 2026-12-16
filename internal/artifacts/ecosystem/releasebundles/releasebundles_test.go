@@ -86,11 +86,20 @@ func (w *world) mustPut(ctx context.Context, c repo.Config, p, body string) mode
 // refused checks err is the format's 403.
 func refused(t *testing.T, what string, err error) {
 	t.Helper()
+	rejected(t, what, err, http.StatusForbidden, releasebundles.Message)
+}
+
+// rejected checks err is the format's refusal with status and message.
+func rejected(t *testing.T, what string, err error, status int, message string) {
+	t.Helper()
 	var r *format.RejectionError
-	if !errors.As(err, &r) || r.Status != http.StatusForbidden || r.Message != releasebundles.Message {
+	if !errors.As(err, &r) || r.Status != status || r.Message != message {
 		t.Errorf("%s = %v", what, err)
 	}
 }
+
+// notDeployed is 7.x's 404 for a deploy into release-bundles.
+const notDeployed = "Could not find a local repository named release-bundles to deploy to."
 
 func TestUnitServes(t *testing.T) {
 	if !releasebundles.Serves(repo.ReleaseBundles) || releasebundles.Serves(repo.Generic) {
@@ -104,27 +113,30 @@ func TestUnitServes(t *testing.T) {
 
 // No client write lands in a releasebundles repository: deploy, checksum
 // deploy, checksum sidecar, folder create, copy or move in, property change,
-// delete or move out. Each is refused before anything changes.
+// delete, or copy or move out. Each is refused before anything changes: a
+// deploy, checksum deploy or folder create with 7.x's 404, a copy or move
+// either way with its 400, the rest with the format's 403.
 func TestUnitClientWritesAreRefused(t *testing.T) {
 	w := newWorld(t)
 	_, err := w.put(w.ctx, w.rb, "app/1.0/a.bin", "a")
-	refused(t, "a deploy", err)
+	rejected(t, "a deploy", err, http.StatusNotFound, notDeployed)
 	src := w.mustPut(w.ctx, w.libs, "a.bin", "a")
 	_, err = w.items.DeployByChecksum(w.ctx, item.Deploy{
 		Target:   item.Target{Repo: w.rb, Path: "app/1.0/a.bin"},
 		Declared: kernel.Checksums{SHA256: src.Actual.SHA256},
 	})
-	refused(t, "a checksum deploy", err)
+	rejected(t, "a checksum deploy", err, http.StatusNotFound, notDeployed)
 	_, err = w.items.MakeFolder(w.ctx, item.Target{Repo: w.rb, Path: "app"}, nil, "alice")
-	refused(t, "a folder create", err)
+	rejected(t, "a folder create", err, http.StatusNotFound, notDeployed)
 	for _, move := range []bool{false, true} {
-		res, err := w.items.Transfer(w.ctx, item.Transfer{
-			From: item.Target{Repo: w.libs, Path: "a.bin"},
-			To:   item.Target{Repo: w.rb, Path: "app/1.0/a.bin"}, Move: move,
-		})
-		if err != nil || res.Failed != 1 || res.Files != 0 ||
-			!strings.Contains(res.Messages[0].Text, releasebundles.Message) {
-			t.Errorf("a copy or move (move %v) in = %+v, %v", move, res, err)
+		for _, dry := range []bool{false, true} {
+			_, err := w.items.Transfer(w.ctx, item.Transfer{
+				From: item.Target{Repo: w.libs, Path: "a.bin"},
+				To:   item.Target{Repo: w.rb, Path: "app/1.0/a.bin"}, Move: move, Dry: dry,
+			})
+			if !errors.Is(err, item.ErrInvalidTransfer) || !strings.HasSuffix(err.Error(), item.ReleaseBundlesTransfer) {
+				t.Errorf("a copy or move (move %v, dry %v) in = %v", move, dry, err)
+			}
 		}
 	}
 	if items, _, err := w.st.Items().Children(w.ctx, w.rb.Key, false, kernel.RootPath,
@@ -141,7 +153,7 @@ func TestUnitClientWritesAreRefused(t *testing.T) {
 	}
 	_, err = w.items.RecordChecksum(w.ctx, item.Target{Repo: w.rb, Path: placed.FullPath()},
 		item.SHA1, placed.Actual.SHA1)
-	refused(t, "a checksum sidecar", err)
+	rejected(t, "a checksum sidecar", err, http.StatusNotFound, notDeployed)
 	err = w.items.Annotate(w.ctx, w.rb, placed, model.Properties{"k": {"v"}}, nil)
 	refused(t, "a property set", err)
 	err = w.items.Annotate(w.ctx, w.rb, placed, nil, []string{"k"})
@@ -150,23 +162,49 @@ func TestUnitClientWritesAreRefused(t *testing.T) {
 		_, err = w.items.Delete(w.ctx, item.Target{Repo: w.rb, Path: p}, "alice")
 		refused(t, "a delete of "+p, err)
 	}
-	res, err := w.items.Transfer(w.ctx, item.Transfer{
-		From: item.Target{Repo: w.rb, Path: placed.FullPath()},
-		To:   item.Target{Repo: w.libs, Path: "moved.bin"}, Move: true,
-	})
-	if err == nil && res.Failed == 0 {
-		t.Errorf("a move out = %+v", res)
+	// A copy out only reads, yet 7.x refuses it as it refuses a move out.
+	for _, move := range []bool{false, true} {
+		_, err := w.items.Transfer(w.ctx, item.Transfer{
+			From: item.Target{Repo: w.rb, Path: placed.FullPath()},
+			To:   item.Target{Repo: w.libs, Path: "out.bin"}, Move: move,
+		})
+		if !errors.Is(err, item.ErrInvalidTransfer) || !strings.HasSuffix(err.Error(), item.ReleaseBundlesTransfer) {
+			t.Errorf("a copy or move (move %v) out = %v", move, err)
+		}
 	}
 	if _, err := w.st.Items().Get(w.ctx, w.rb.Key, false, placed.FullPath()); err != nil {
 		t.Fatalf("a refused change removed the file: %v", err)
 	}
-	// A copy out only reads.
-	res, err = w.items.Transfer(w.ctx, item.Transfer{
-		From: item.Target{Repo: w.rb, Path: placed.FullPath()},
-		To:   item.Target{Repo: w.libs, Path: "copied.bin"},
+	if _, err := w.st.Items().Get(w.ctx, w.libs.Key, false, "out.bin"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("a refused copy out landed: %v", err)
+	}
+}
+
+// Admit answers a copy or move landing that reaches it with the transfer's
+// 400, not the deploy's 404; only a bundle write's transfer gets that far,
+// and it passes.
+func TestUnitAdmitCopyOrMove(t *testing.T) {
+	h := releasebundles.Handler{}
+	c := repo.Config{Key: "rb"}
+	for _, op := range []format.Op{format.OpCopy, format.OpMove} {
+		_, err := h.Admit(context.Background(), format.Env{}, c, format.Write{Op: op, Path: "a.bin"})
+		rejected(t, "an unmarked copy or move", err, http.StatusBadRequest, item.ReleaseBundlesTransfer)
+	}
+	_, err := h.Admit(context.Background(), format.Env{}, c, format.Write{Op: format.OpDeploy, Path: "a.bin"})
+	rejected(t, "an unmarked deploy", err, http.StatusNotFound, "Could not find a local repository named rb to deploy to.")
+}
+
+// A bundle write's transfer into or out of a releasebundles repository is
+// not refused by the transfer's own check.
+func TestUnitBundleTransferPasses(t *testing.T) {
+	w := newWorld(t)
+	w.mustPut(w.marked, w.rb, "app/1.0/a.bin", "a")
+	res, err := w.items.Transfer(w.marked, item.Transfer{
+		From: item.Target{Repo: w.rb, Path: "app/1.0/a.bin"},
+		To:   item.Target{Repo: w.libs, Path: "out.bin"},
 	})
 	if err != nil || res.Files != 1 {
-		t.Fatalf("a copy out = %+v, %v", res, err)
+		t.Fatalf("a marked copy out = %+v, %v", res, err)
 	}
 }
 

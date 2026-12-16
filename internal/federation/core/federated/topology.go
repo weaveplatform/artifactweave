@@ -60,11 +60,9 @@ func (m Membership) follow(ctx context.Context, c *repo.Config, self string) err
 // a list that disagrees with the sites cannot keep a member the topology
 // dropped. A listed member at a site's base keeps its mode and enabled
 // flag, and this instance's own entry keeps its flags, so pausing a member
-// or making this instance a receiver survives the derivation. A site in
-// Pending Removal is no member: the administrator removed it, and keeping
-// an unreachable member would only queue configSync that cannot land. A
+// or making this instance a receiver survives the derivation. A
 // site without a peer record is this instance, or a JPD unpaired since,
-// which can be no member either.
+// which can be no member.
 func fromTopology(c repo.Config, t model.Topology, peers []model.Peer, self string) []repo.Member {
 	listed := map[string]repo.Member{}
 	var own *repo.Member
@@ -81,9 +79,6 @@ func fromTopology(c repo.Config, t model.Topology, peers []model.Peer, self stri
 	}
 	out := make([]repo.Member, 0, len(t.Sites)+1)
 	for _, site := range t.Sites {
-		if site.PendingRemoval {
-			continue
-		}
 		i := slices.IndexFunc(peers, func(p model.Peer) bool { return p.InstanceID == site.PeerInstanceID })
 		if i < 0 {
 			continue

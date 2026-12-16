@@ -241,7 +241,7 @@ func TestAccRemoteHooksBypassHeadRunsTheDownloadOnly(t *testing.T) {
 func refusal(t *testing.T, err error, message string) {
 	t.Helper()
 	var rejected *format.RejectionError
-	if !errors.As(err, &rejected) || rejected.Status != http.StatusForbidden || rejected.Message != message {
+	if !errors.As(err, &rejected) || rejected.Status != http.StatusConflict || rejected.Message != message {
 		t.Fatalf("refusal: %v", err)
 	}
 }
@@ -263,7 +263,7 @@ func noTrace(t *testing.T, w *policyWorld, q source.Request) {
 	}
 }
 
-// A STOP from BEFORE_REMOTE_INFO answers 403 with its message and sends the
+// A STOP from BEFORE_REMOTE_INFO answers 409 with its message and sends the
 // upstream nothing; one from BEFORE_REMOTE_DOWNLOAD sends the HEAD and no
 // GET. Neither leaves a cache entry, a negative entry or a failure state,
 // and the next read without the worker fills as usual.

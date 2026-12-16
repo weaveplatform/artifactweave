@@ -300,7 +300,7 @@ Feature: Repositories API
   # Repository workers (#2261): a BEFORE_REPO_CREATE worker refuses what jf
   # rt repo-create asks for unless its key starts with team-, and a
   # BEFORE_REPO_DELETE worker keeps a repository jf rt repo-delete asks to
-  # remove; each refusal is 403 and nothing changes.
+  # remove; each refusal is 409 and nothing changes.
   @jf @workers @storage
   Scenario Outline: jf rt repo-create and repo-delete refused by repository workers on <backend>
     Given the JFrog CLI is available
@@ -329,7 +329,7 @@ Feature: Repositories API
       """
     When I run jf "rt repo-create {dir}/plain.json --url {url} --user admin --password {password}"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/api/repositories/jf-plain" since the last command
+    And the server answered 409 to PUT "/artifactory/api/repositories/jf-plain" since the last command
     And the output contains "keys start with team-"
     When I GET "/artifactory/api/repositories/jf-plain" as admin
     Then the response status is 404
@@ -338,7 +338,7 @@ Feature: Repositories API
     And the server answered no request with 500 since the last command
     When I run jf "rt repo-delete team-jf-kept --quiet --url {url} --user admin --password {password}"
     Then the command fails
-    And the server answered 403 to DELETE "/artifactory/api/repositories/team-jf-kept" since the last command
+    And the server answered 409 to DELETE "/artifactory/api/repositories/team-jf-kept" since the last command
     When I GET "/artifactory/api/repositories/team-jf-kept" as admin
     Then the response status is 200
 

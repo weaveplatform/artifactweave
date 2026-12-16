@@ -34,6 +34,12 @@ const (
 // into its own subtree, or below a file at the target (400).
 var ErrInvalidTransfer = errors.New("item: invalid copy or move")
 
+// ReleaseBundlesTransfer is 7.161.26's refusal of a copy or move from or
+// to a release bundles repository, for every caller but its own system
+// user (BaseRepoPathMover, ReleaseBundlesRepo.RELEASE_BUNDLE_REPO_COPY_MOVE_ERROR_MSG),
+// which the copy and move API answers with 400.
+const ReleaseBundlesTransfer = "Moving or Copying from and to a Release Bundles repositories are not allowed."
+
 // ErrNoSource is a copy or move whose source does not exist (400 with a
 // report). It wraps kernel.ErrNotFound, so a caller that tests for that,
 // such as a promotion whose file went in the meantime, still sees a miss.
@@ -113,6 +119,14 @@ func (s *Service) Transfer(ctx context.Context, t Transfer) (TransferResult, err
 		if err := s.EdgeGate(ctx, t.From.Repo, t.From.Cached); err != nil {
 			return res, err
 		}
+	}
+	// Only signing and distribution place content in a release bundles
+	// repository (decision 0023), and neither copies or moves, so the
+	// marker is the one way a transfer could be theirs. A copy out is
+	// refused too, though it only reads the repository, as 7.x refuses it.
+	if (t.From.Repo.PackageType == repo.ReleaseBundles || t.To.Repo.PackageType == repo.ReleaseBundles) &&
+		!artifactevents.IsBundleWrite(ctx) {
+		return res, fmt.Errorf("%w: %s", ErrInvalidTransfer, ReleaseBundlesTransfer)
 	}
 	steps, err := s.plan(ctx, t, &res)
 	if err != nil {

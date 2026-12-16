@@ -9,7 +9,7 @@ import (
 
 // gate runs the download gates (HOOK-01) for f, a VCS archive or one file
 // of one, before any of it is sent, and returns the request to serve with.
-// It reports false once it has answered a worker's refusal, 403 in the
+// It reports false once it has answered a worker's refusal, 409 in the
 // Artifactory envelope, with f's body closed. A file without a path is not
 // gated.
 func (s VCSAPI) gate(w http.ResponseWriter, r *http.Request, f vcsServed) (*http.Request, bool) {

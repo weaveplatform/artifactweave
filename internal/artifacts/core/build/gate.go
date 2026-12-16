@@ -31,7 +31,7 @@ const msgSaveRefused = "Saving build '%s' number '%s' was refused by worker '%s'
 // published to repoKey, once the publish is parsed and authorised and
 // before its transaction (HOOK-07). Without a gate, or with no enabled
 // worker of the action, it builds no payload. A STOP returns the
-// *artapi.GateRefusal, which the HTTP layer answers 403 with the worker's
+// *artapi.GateRefusal, which the HTTP layer answers 409 with the worker's
 // message; a WARN is added to ctx's warning carrier. A gate that cannot
 // decide lets the publish proceed, as a failing worker does [I] (HOOK-01).
 //

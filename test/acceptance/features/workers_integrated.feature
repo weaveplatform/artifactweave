@@ -21,9 +21,9 @@ Feature: Every produced worker action in one integrated session
 
   In the second session a STOP worker sits on each before-action that
   decides, and on each ALT_* action, which can refuse too. Each operation
-  is refused with 403 and the worker's message, or, where decision 0026
-  says a refusal has another form (a copy's or move's report, a push
-  replication's skipped item), in that form. Nothing is written, the event
+  is refused with 409 and the worker's message (a token action with 403),
+  or, where decision 0026 says a refusal has another form (a copy's or
+  move's report, a push replication's skipped item), in that form. Nothing is written, the event
   stream does not move, no after-action is queued, and a sentinel worker on
   each after-action runs only for the item created after them all.
 
@@ -355,21 +355,21 @@ Feature: Every produced worker action in one integrated session
     # retries each stopping worker is asked once.
     When I run jf "rt u {dir}/x.txt qua-local/stop/upload/ --flat --retries=0 --server-id workers"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/qua-local/stop/upload/x.txt" since the last command
+    And the server answered 409 to PUT "/artifactory/qua-local/stop/upload/x.txt" since the last command
     And the output contains "BEFORE_UPLOAD refused by the integrated session"
     When I run jf "rt u {dir}/x.txt qua-local/stop/upload-request/ --flat --retries=0 --server-id workers"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/qua-local/stop/upload-request/x.txt" since the last command
+    And the server answered 409 to PUT "/artifactory/qua-local/stop/upload-request/x.txt" since the last command
     And the output contains "BEFORE_UPLOAD_REQUEST refused by the integrated session"
     When I run jf "rt u {dir}/x.txt qua-local/stop/create/ --flat --retries=0 --server-id workers"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/qua-local/stop/create/x.txt" since the last command
+    And the server answered 409 to PUT "/artifactory/qua-local/stop/create/x.txt" since the last command
     And the output contains "BEFORE_CREATE refused by the integrated session"
     When I run jf "rt curl -XGET /qua-local/stop/download-request/x.txt --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-local/stop/download-request/x.txt" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-local/stop/download-request/x.txt" since the last command
     And the output contains "BEFORE_DOWNLOAD_REQUEST refused by the integrated session"
     When I run jf "rt curl -XGET /qua-local/stop/download/x.txt --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-local/stop/download/x.txt" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-local/stop/download/x.txt" since the last command
     And the output contains "BEFORE_DOWNLOAD refused by the integrated session"
     # A refused copy or move is its item's error in the transfer's 200
     # report (decision 0026, Copy, move and delete gates), which jf rt cp
@@ -383,7 +383,7 @@ Feature: Every produced worker action in one integrated session
     And the response body contains "BEFORE_MOVE refused by the integrated session"
     When I run jf "rt del qua-local/stop/delete/x.txt --quiet --server-id workers"
     Then the command fails
-    And the server answered 403 to DELETE "/artifactory/qua-local/stop/delete/x.txt" since the last command
+    And the server answered 409 to DELETE "/artifactory/qua-local/stop/delete/x.txt" since the last command
     And the output contains "BEFORE_DELETE refused by the integrated session"
     When I run jf "rt sp qua-local/stop/property-create/x.txt qa=set --server-id workers"
     Then the command fails
@@ -393,21 +393,21 @@ Feature: Every produced worker action in one integrated session
     And the output contains "BEFORE_PROPERTY_DELETE refused by the integrated session"
     When I run jf "rt repo-create {dir}/created.json --server-id workers"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/api/repositories/stop-created" since the last command
+    And the server answered 409 to PUT "/artifactory/api/repositories/stop-created" since the last command
     And the output contains "BEFORE_REPO_CREATE refused by the integrated session"
     When I run jf "rt repo-update {dir}/updated.json --server-id workers"
     Then the command fails
-    And the server answered 403 to POST "/artifactory/api/repositories/stop-updated" since the last command
+    And the server answered 409 to POST "/artifactory/api/repositories/stop-updated" since the last command
     And the output contains "BEFORE_REPO_UPDATE refused by the integrated session"
     When I run jf "rt repo-delete stop-deleted --quiet --server-id workers"
     Then the command fails
-    And the server answered 403 to DELETE "/artifactory/api/repositories/stop-deleted" since the last command
+    And the server answered 409 to DELETE "/artifactory/api/repositories/stop-deleted" since the last command
     And the output contains "BEFORE_REPO_DELETE refused by the integrated session"
     When I run jf "rt bce stop-build 1"
     Then the command succeeds
     When I run jf "rt bp stop-build 1 --server-id workers"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/api/build" since the last command
+    And the server answered 409 to PUT "/artifactory/api/build" since the last command
     And the output contains "BEFORE_BUILD_INFO_SAVE refused by the integrated session"
     When I run jf "access-token-create --description refused --expiry 43200 --server-id workers"
     Then the command fails
@@ -418,25 +418,25 @@ Feature: Every produced worker action in one integrated session
     Then the response status is 403
     And the response body contains "BEFORE_REVOKE_TOKEN refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/info/x.bin --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-remote/stop/info/x.bin" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-remote/stop/info/x.bin" since the last command
     And the output contains "BEFORE_REMOTE_INFO refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/info-request/x.bin --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-remote/stop/info-request/x.bin" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-remote/stop/info-request/x.bin" since the last command
     And the output contains "BEFORE_REMOTE_INFO_REQUEST refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/download/x.bin --server-id workers" for the integrated remote download refusal
-    Then the server answered 403 to GET "/artifactory/qua-remote/stop/download/x.bin" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-remote/stop/download/x.bin" since the last command
     And the output contains "BEFORE_REMOTE_DOWNLOAD refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/alt-path/x.bin --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-remote/stop/alt-path/x.bin" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-remote/stop/alt-path/x.bin" since the last command
     And the output contains "ALT_REMOTE_PATH refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/all-responses/x.bin --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-remote/stop/all-responses/x.bin" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-remote/stop/all-responses/x.bin" since the last command
     And the output contains "ALT_ALL_RESPONSES refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/response/x.bin --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-remote/stop/response/x.bin" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-remote/stop/response/x.bin" since the last command
     And the output contains "ALT_RESPONSE refused by the integrated session"
     When I run jf "rt curl -XGET /qua-remote/stop/content/x.bin --server-id workers"
-    Then the server answered 403 to GET "/artifactory/qua-remote/stop/content/x.bin" since the last command
+    Then the server answered 409 to GET "/artifactory/qua-remote/stop/content/x.bin" since the last command
     And the output contains "ALT_REMOTE_CONTENT refused by the integrated session"
     # A push skips a refused item and settles with warn (decision 0026,
     # Replication gates): nothing it was refused reaches the peer.

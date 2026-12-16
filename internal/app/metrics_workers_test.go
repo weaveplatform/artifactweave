@@ -46,7 +46,7 @@ func TestAccMetricsBeforeAction(t *testing.T) {
 	exerciseMetrics(t, rt, h)
 	deployWithWorker(t, h)
 	headers := basic("admin", "metrics-fixture-password")
-	wantStatus(t, do(t, h, http.MethodPut, "/artifactory/metrics-local/denied.secret", headers, "example"), http.StatusForbidden)
+	wantStatus(t, do(t, h, http.MethodPut, "/artifactory/metrics-local/denied.secret", headers, "example"), http.StatusConflict)
 	f := workerScrape(t, h)
 	for _, decision := range []string{"proceed", "stop"} {
 		labels := map[string]string{"action": "BEFORE_UPLOAD", "decision": decision}

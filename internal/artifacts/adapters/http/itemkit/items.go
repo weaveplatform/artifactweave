@@ -127,7 +127,7 @@ func (s *Kit) ItemError(ctx context.Context, op string, err error) error {
 	case errors.As(err, &gated):
 		// A worker refused the operation (HOOK-01's contract, which the
 		// item services' gates return from HOOK-03 on).
-		return apierror.New(http.StatusForbidden, gated.Message)
+		return apierror.New(http.StatusConflict, gated.Message)
 	case errors.As(err, &refused):
 		return apierror.New(refused.Status, refused.Message)
 	case errors.As(err, &overwrite):

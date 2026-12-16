@@ -101,7 +101,7 @@ func TestUnitGateEditListsAndAsks(t *testing.T) {
 		t.Fatalf("non-recursive: %v %v", err, g.calls)
 	}
 	g.calls, g.refuse = nil, "d/sub/b.txt"
-	if err := gateEdit(t.Context(), items, v, false, true, edit); !errors.Is(err, kernel.ErrForbidden) {
+	if err := gateEdit(t.Context(), items, v, false, true, edit); !errors.Is(err, kernel.ErrConflict) {
 		t.Fatalf("a refused item: %v", err)
 	}
 	g.calls, g.refuse = nil, ""
@@ -138,7 +138,7 @@ func TestUnitAQLUpdatesAskTheGateFirst(t *testing.T) {
 		t.Fatalf("%v %v", err, g.calls)
 	}
 	g.refuse = "d/a.txt"
-	if err := gateAQLUpdates(t.Context(), items, configs, hits); !errors.Is(err, kernel.ErrForbidden) {
+	if err := gateAQLUpdates(t.Context(), items, configs, hits); !errors.Is(err, kernel.ErrConflict) {
 		t.Fatalf("a refused row: %v", err)
 	}
 }

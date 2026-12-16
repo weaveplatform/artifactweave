@@ -26,13 +26,14 @@ import (
 // through the real server, engine, event bus, work queue and worker-host
 // pool over SQLite and PostgreSQL:
 //   - BEFORE_REPO_CREATE refuses a key without the team- prefix, by name
-//     and by the number 2, with 403 and nothing created; a batch with one
+//     and by the number 2, with 409 and nothing created; a batch with one
 //     refused configuration creates none; a P2 virtual repository's planned
 //     remote is asked as a create; WARN creates with the warning header;
 //   - BEFORE_REPO_UPDATE sees the changes and never a password, and its
 //     STOP leaves the configuration as it was, single or batched;
-//   - BEFORE_REPO_DELETE's STOP keeps the repository and its content, and
-//     one STOP in a batch delete keeps every key of it;
+//   - BEFORE_REPO_DELETE's STOP keeps the repository and its content with
+//     409, and a batch delete keeps only the stopped keys, as 7.x's bulk
+//     delete is best effort;
 //   - a project's build-info repository asks no worker;
 //   - AFTER_REPO_CREATE, AFTER_REPO_UPDATE and AFTER_REPO_DELETE run once
 //     per committed change, never for a rolled-back one, and a worker whose
@@ -147,8 +148,8 @@ func testWorkersRepositoryOverStores(t *testing.T, backend string) {
 	refused := func(method, path, body, message string) {
 		t.Helper()
 		resp, out := send(method, path, body)
-		if want := `{"errors":[{"message":"` + message + `","status":403}]}`; resp.StatusCode != 403 || out != want {
-			t.Fatalf("%s %s: %d %s, want 403 %s", method, path, resp.StatusCode, out, want)
+		if want := `{"errors":[{"message":"` + message + `","status":409}]}`; resp.StatusCode != 409 || out != want {
+			t.Fatalf("%s %s: %d %s, want 409 %s", method, path, resp.StatusCode, out, want)
 		}
 	}
 	exists := func(key string) bool {
@@ -314,23 +315,27 @@ func testWorkersRepositoryOverStores(t *testing.T, backend string) {
 	}
 
 	// BEFORE_REPO_DELETE: a STOP keeps the repository and its content; a
-	// batch with one refused key keeps every key; WARN deletes with the
-	// header.
+	// batch deletes the keys no worker stopped, 207, or none, 409; WARN
+	// deletes with the header.
 	must(201, http.MethodPut, "/artifactory/team-keep/a.txt", "kept")
+	const stopped = `"statusMsg":"Cannot delete repository: 'team-keep', Reason: keep team-keep for admin"`
 	resp, out := send(http.MethodDelete, "/artifactory/api/repositories/team-keep", "")
-	if resp.StatusCode != 403 || !strings.Contains(out, `"statusMsg":"keep team-keep for admin"`) {
+	if resp.StatusCode != 409 || !strings.Contains(out, stopped) {
 		t.Fatalf("a refused delete: %d %s", resp.StatusCode, out)
 	}
 	must(200, http.MethodGet, "/artifactory/team-keep/a.txt", "")
+	resp, out = send(http.MethodDelete, "/artifactory/api/v2/repositories/batch", `["team-keep"]`)
+	if resp.StatusCode != 409 || !strings.Contains(out, stopped) || !exists("team-keep") {
+		t.Fatalf("a stopped batch delete: %d %s", resp.StatusCode, out)
+	}
 	resp, out = send(http.MethodDelete, "/artifactory/api/v2/repositories/batch", `["team-gone","team-keep"]`)
-	if resp.StatusCode != 403 || !strings.Contains(out, "keep team-keep for admin") || !exists("team-gone") {
-		t.Fatalf("a refused batch delete: %d %s", resp.StatusCode, out)
+	if resp.StatusCode != 207 || !strings.Contains(out, stopped) || exists("team-gone") || !exists("team-keep") {
+		t.Fatalf("a partly stopped batch delete: %d %s", resp.StatusCode, out)
 	}
 	resp, _ = must(200, http.MethodDelete, "/artifactory/api/repositories/team-warn-del", "")
 	if got := resp.Header.Get(artapi.GateWarningHeader); got != "deleting team-warn-del" || exists("team-warn-del") {
 		t.Fatalf("delete warning %q", got)
 	}
-	must(200, http.MethodDelete, "/artifactory/api/v2/repositories/batch", `["team-gone"]`)
 
 	// A project's build-info repository asks no worker, though its key has
 	// no team- prefix, and still commits its repository.created event.

@@ -307,7 +307,10 @@ func TestUnitRerun(t *testing.T) {
 func str(s string) *string { return &s }
 
 // TestUnitWorkerKeyedTestAuthority checks admission before the engine
-// receives any request-supplied code or saved worker context.
+// receives any request-supplied code or saved worker context: the creator
+// and any platform administrator may test supplied code against a saved
+// worker (#2505), another project administrator and a token capping the
+// creator's scope may not.
 func TestUnitWorkerKeyedTestAuthority(t *testing.T) {
 	f := newFixture(t, true)
 	in := runs.TestRequest{
@@ -322,17 +325,24 @@ func TestUnitWorkerKeyedTestAuthority(t *testing.T) {
 	if r.w.CreatedBy != "pa" || r.opts.TriggeredBy != "pa" || r.opts.Code != in.Code || !r.opts.TestRun {
 		t.Fatalf("creator keyed test: %+v", r)
 	}
+	if _, err := f.svc.Test(admin(t.Context()), in); err != nil {
+		t.Fatalf("platform administrator keyed test: %v", err)
+	}
+	if r := f.engine.last(t); r.w.CreatedBy != "pa" || r.opts.TriggeredBy != "admin" || r.opts.Code != in.Code {
+		t.Fatalf("platform administrator keyed test: %+v", r)
+	}
 	narrow := kernel.Principal{
 		Name: "pa", TokenID: "project-role",
 		Scope: kernel.Scope{Entries: []kernel.ScopeEntry{{Kind: kernel.ScopeRoles, Project: "p1", Names: []string{"Project Admin"}}}},
 	}
 	d, _ := accessapi.DeciderFrom(owner)
-	for _, denied := range []context.Context{admin(t.Context()), accessapi.WithCaller(t.Context(), narrow, d)} {
+	peer := caller(kernel.Principal{Name: "pb"}, d)
+	for _, denied := range []context.Context{peer(t.Context()), accessapi.WithCaller(t.Context(), narrow, d)} {
 		_, err := f.svc.Test(denied, in)
 		want(t, err, http.StatusForbidden, "")
 	}
-	if len(f.engine.runs) != 1 {
-		t.Fatalf("engine received %d tests, want only the creator's", len(f.engine.runs))
+	if len(f.engine.runs) != 2 {
+		t.Fatalf("engine received %d tests, want the creator's and the platform administrator's", len(f.engine.runs))
 	}
 }
 

@@ -23,7 +23,7 @@ func (s ArtifactoryAPI) repositoryGate() artifactsapi.Gate {
 
 // gatedRepositoryMutation is repositoryMutation with the BEFORE_REPO_*
 // workers asked outside its transaction (repos.GateWrites): fn's
-// repos.GateChanges defers them to between two passes. A refusal is 403
+// repos.GateChanges defers them to between two passes. A refusal is 409
 // with the worker's message in the Artifactory envelope.
 func gatedRepositoryMutation[T any](ctx context.Context, s ArtifactoryAPI, fn func(context.Context) (T, error)) (T, error) {
 	out, err := repos.GateWrites(ctx, s.repositoryGate(), func(ctx context.Context) (T, error) {
@@ -77,9 +77,9 @@ func (s ArtifactoryAPI) gateDeletes(ctx context.Context, st Store, keys []string
 	return nil
 }
 
-// gateBatchDelete runs gateDeletes for a batch delete's keys under
-// repos.GateWrites, in its own authority transaction, before the first
-// delete; refused is the worker's message when one refuses.
+// gateBatchDelete runs gateDeletes for keys of a batch delete under
+// repos.GateWrites, in its own authority transaction, before their delete;
+// refused is the worker's message when one refuses.
 func (s ArtifactoryAPI) gateBatchDelete(ctx context.Context, keys []string) (refused string, err error) {
 	_, err = repos.GateWrites(ctx, s.repositoryGate(), func(ctx context.Context) (struct{}, error) {
 		return repositoryMutation(ctx, s, func(ctx context.Context) (struct{}, error) {

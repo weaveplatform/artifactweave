@@ -243,7 +243,7 @@ func TestUnitDeleteGate(t *testing.T) {
 	var rejected interface{ Error() string }
 	var refusal *artapi.GateRefusal
 	if !errors.As(err, &refusal) || refusal.Action != artapi.ActionBeforeDelete || refusal.Message != "no jars here" ||
-		!errors.Is(err, kernel.ErrForbidden) || !errors.As(err, &rejected) {
+		!errors.Is(err, kernel.ErrConflict) || !errors.As(err, &rejected) {
 		t.Fatalf("refused delete: %v", err)
 	}
 	for _, p := range []string{"a", "a/x.jar", "a/y.txt", "a/sub", "a/sub/z.jar"} {
@@ -294,7 +294,7 @@ func TestUnitDeleteGateRoot(t *testing.T) {
 	g := &itemGate{action: artapi.ActionBeforeDelete, refuse: jars}
 	w, _ := gateWorld(t, g)
 	_, err := w.svc.Delete(t.Context(), Target{Repo: w.loc}, "alice")
-	if !errors.Is(err, kernel.ErrForbidden) {
+	if !errors.Is(err, kernel.ErrConflict) {
 		t.Fatalf("refused root delete: %v", err)
 	}
 	if _, ok := w.get(w.loc, "a/y.txt"); !ok {
@@ -368,7 +368,7 @@ func TestUnitItemGatesOutsideTransactions(t *testing.T) {
 	if !w.svc.GatesDelete(t.Context(), w.loc.Key) {
 		t.Fatal("GatesDelete is false")
 	}
-	if err := w.svc.GateDelete(t.Context(), Target{Repo: w.loc, Path: "b.txt"}); !errors.Is(err, kernel.ErrForbidden) {
+	if err := w.svc.GateDelete(t.Context(), Target{Repo: w.loc, Path: "b.txt"}); !errors.Is(err, kernel.ErrConflict) {
 		t.Fatalf("GateDelete of a refused file: %v", err)
 	}
 	if err := w.svc.GateDelete(t.Context(), Target{Repo: w.loc, Path: "a/x.jar"}); err != nil {

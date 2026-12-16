@@ -30,7 +30,7 @@ func TestAccDeleteWorkspaceAsksTheDeleteGate(t *testing.T) {
 		w.workspace(w.c, "app")
 		g := &workspaceGate{decision: artapi.GateDecision{Outcome: artapi.GateRefuse, Message: "keep", Worker: "w"}}
 		w.items.Gate = g
-		if err := w.svc.DeleteWorkspace(w.ctx, w.c, "app", "alice"); !errors.Is(err, kernel.ErrForbidden) || g.calls == 0 {
+		if err := w.svc.DeleteWorkspace(w.ctx, w.c, "app", "alice"); !errors.Is(err, kernel.ErrConflict) || g.calls == 0 {
 			t.Fatalf("a refused delete: %v, %d calls", err, g.calls)
 		}
 		if _, err := w.svc.CreateWorkspace(w.ctx, w.c, "app", "1.16.6", "alice"); err == nil {

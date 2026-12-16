@@ -653,8 +653,9 @@ value, the other two are artifactweave's **[I]**. A version reads as its decoded
 each artifact by its target path, or with `format=jws` as the compact JWS signing stored,
 404 while it holds none. `DELETE .../source/{name}/{version}` removes the version's folder
 `<storing repository>/<name>/<version>/` and then its record in one transaction, leaves the
-pinned artifacts and the edges' copies, and answers 200 `text/plain`
-`Release bundle <name>/<version> deleted` **[I]**. Every view operation is an
+pinned artifacts and the edges' copies, and answers 200 with an empty JSON object, as
+7.161.26's `ReleaseBundleResource.deleteSourceBundle` does
+([#2504](https://github.com/weaveplatform/artifactweave/issues/2504)). Every view operation is an
 administrator's: the `release_bundle` permission section grants nothing, so the spec's
 "delete action on release bundles" has no grant behind it **[I]**. Bundle export writes an archive of the manifest,
 signature and blobs; import reads such an archive by file name from the release bundle
@@ -686,12 +687,28 @@ keep and delete answer 404 for an unknown version and change nothing **[I]**; de
 kept versions, deletes through the version delete path with a `DELETE` entry, and its
 `dryRun` checks the request only. Keep and delete answer an empty object **[I]**. Every
 retention operation is an administrator's (baseline rule 10). While retention is enabled a
-direct delete of a kept version answers 403 in the Distribution envelope **[I]**; while it
-is disabled keep marks are not enforced.
+direct delete of a kept version is refused; while it is disabled keep marks are not
+enforced. On Artifactory's source delete the refusal is 400 `Release Bundle
+<name>/<version> cannot be deleted because it was marked as 'Keep'. To delete the Release
+Bundle, clear the 'Keep' selection.`, as 7.161.26's
+`ReleaseBundleServiceImpl.deleteReleaseBundle` throws it (`ReleaseBundleDeletionException`,
+a bad request) ([#2504](https://github.com/weaveplatform/artifactweave/issues/2504)). On
+the Distribution routes it is 403 in the Distribution envelope **[I]**: Distribution's
+answer is closed.
 
 **Storing repository and search.** P15 delivers the `releasebundles` package type's
 storing behaviour: the `release-bundles` system repository, a format handler, and write
-restrictions under which only signing and distribution place content there. It also
+restrictions under which only signing and distribution place content there. A client's
+deploy into a `releasebundles` repository, a checksum deploy, a sidecar and a folder create
+included, answers 404 `Could not find a local repository named <key> to deploy to.`: 7.161.26's
+`UploadServiceUtils.getTargetRepository` looks only among local and federated repositories,
+and release bundle repositories are kept apart (`RepositoriesCache.releaseBundlesRepoMap`).
+A copy or move from or to one, a copy out included, answers 400 in the copy and move
+envelope with `Moving or Copying from and to a Release Bundles repositories are not
+allowed.`, as `BaseRepoPathMover` refuses every caller but the system user
+([#2504](https://github.com/weaveplatform/artifactweave/issues/2504)). A property change and
+a delete answer 403 `Release bundle repositories accept content only from release bundle
+signing and distribution` **[I]**: 7.x's answer to them is not traced. It also
 delivers the AQL `releases` and `release_artifacts` domains, which
 [0012](0012-search-and-aql.md) answered with 400 until then and serves over the versions
 the Artifactory bundle view holds
