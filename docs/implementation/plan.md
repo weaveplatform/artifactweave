@@ -36,18 +36,18 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P7 npm, Go, Maven locals | Done (2026-10-19) | **M2** reached, with P6. Epic #261; research 24 to 27 and decisions 0032 to 0036. Format framework v2 with the `formattest` contract and the persistent work queue; npm packuments, publish, dist-tags, deprecate, unpublish, search, legacy login and logout, `api/npm/auth`, reindex and the strict-layout conversion; the GOPROXY reads and `jf go-publish`; Maven deploy rules, metadata at three levels, `snapshotVersionBehavior`, version tokens, `calculateMetadata`, `generatePom` and `maxUniqueSnapshots`, with the Gradle, Ivy and SBT layouts. npm 11 and 12, the `go` command, Maven 3.10 and 3.9, `jf npm`, `jf go-publish` and `jf mvn` round-trip in acceptance and the Terraform scenario applies the four repository types (#275, #284, #294, #295); `jf gradle` runs informationally. Web login (#262) and package signatures (#362) remain separately tracked follow-ups outside the completed P7 milestone |
 | P8 PyPI, NuGet, Helm, Terraform locals | Done (2026-10-21) | Epic #526; research 28 to 32 and decisions 0037 to 0041. PyPI, NuGet v2/v3 with PDB symbol serving, classic/OCI Helm, Terraform module/provider registries and the remote state backend round-trip with their native clients. Shared REST deploy, copy, delete, trash restore and completed reindexes preserve format reads; JFrog's Terraform providers manage all seven P8 repository types (#560). Browser approval (`login.v1`) remains #262; pasted-token Terraform login is verified |
 | P9 Remote repositories | Done (2026-10-22) | Shared source/HTTP/security/cache foundation, generic and native-format retrieval, [cache maintenance](remote-cache-maintenance.md), [Smart Remote synchronization](smart-remote.md), browsing, permission-safe upstream search (#213/#672), NuGet v2/symbols (#629), cached-package reindex (#700) and transitive AQL (#636) are implemented. The [all-15 public-upstream run](https://github.com/weaveplatform/artifactweave/actions/runs/39807833314) and [#708 merged-main full gate](https://github.com/weaveplatform/artifactweave/actions/runs/39810238539) passed. #487's runtime sharing completion belongs to P19a; P11 supplies project foundations |
-| P9b Newly identified Artifactory formats | Native paths implemented; qualification evidence #693 | LuaRocks, NVIDIA NIM, Skills, Agent Plugins and Agent Packages have their documented repository classes and native paths. NIM's documented NGC model API and separate Docker pull are implemented; target runtime wire parity remains #216 |
+| P9b Newly identified Artifactory formats | Done (2026-10-23) | [Run 39969844281](https://github.com/weaveplatform/artifactweave/actions/runs/39969844281) · #693. LuaRocks, NVIDIA NIM, Skills, Agent Plugins and Agent Packages have their documented repository classes and native paths. NIM's documented NGC model API and separate Docker pull are implemented; target runtime wire parity remains #216 |
 | P9c Native package catalog coverage | Done (2026-11-04) | All 28 format tasks and #789/#791/#843/#844/#852/#853 follow-ups are merged. The [class/client matrix](package-format-matrix.md), [CI evidence](../testing/phase9c-ci-signoff.md) and [combined qualification ledger](../testing/phase9c-signoff.md) retain #810/#792's passing final merged-main and current-release gates. P29 to P33 must not count these implementations again |
 | P9d Modular-monolith migration | Done (2026-11-11) | Behaviour-preserving move to the layout of [decision 0044](../research/decisions/0044-modular-monolith-migration.md); code was staged under `migration/` and promoted to `internal/`, and [p9d-path-map.json](p9d-path-map.json) maps each legacy path to its final one. The [Phase 9d qualification record](../testing/phase9d-signoff.md) holds [PRO-05](https://github.com/weaveplatform/artifactweave/issues/1104)'s merged-main, real-cloud and release evidence. |
-| P10 Virtual repositories | Implementation delivered; qualification in progress | **M3**; [qualification and epic closeout](../testing/phase10-signoff.md), final completion record in [EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528) |
+| P10 Virtual repositories | Qualified on merged main | **M3**. [Run 45191301585](https://github.com/weaveplatform/artifactweave/actions/runs/45191301585) on `425ce4de9a68`. See [qualification and epic closeout](../testing/phase10-signoff.md), qualification evidence for [EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528) |
 | P11 Projects, events, cleanup and single replication | Done (2026-11-23) | Project APIs/authorization/sharing/quotas, typed events and durable consumers, 24 webhook subscription resources, package cleanup, single push/pull execution/status (#1763) and native/provider qualification (#1764) are merged. #1765 qualified merged main `425ce4de9a68`: the no-input [full workflow 45191301585](https://github.com/weaveplatform/artifactweave/actions/runs/45191301585) passed at 95.2% total coverage and literal `make gate` passed at 95.1%. Epic #1742 closure is the maintainer's; P19a owns observation-dependent completion |
 | P12 Descriptor export, system configuration, LDAP | Done (2026-11-23) | XML export, base URL/reverse proxy/nginx, temporary loggers, baseline security and global hiding, GC/trash can, global quota, backups/mail/system message, LDAP connections/bind/group synchronization, NTLM and redirected proxy credentials and the seven provider resources are merged (#1825 to #1837, #1848, #1902, #1903). #1838 qualified merged main `b910ea869b65`: the no-input [full workflow 45277781762](https://github.com/weaveplatform/artifactweave/actions/runs/45277781762) passed at 95.2% total coverage and literal `make gate` passed at 95.1%, two load timeouts rerun once. #1905 (#1912) then made the XML `security` element follow 7.161.26's `SecurityType`, so the deprecated `artifactory_ldap_group_setting` no longer reads back, as on 7.x from 7.57.1; `artifactory_ldap_group_setting_v2` remains qualified. Epic closure is the maintainer's; #1908, #1873 and #1901 are open follow-ups; P36 owns XML POST and backup execution |
 | P13 Peer trust and federated repositories | Qualified on merged main | Every PEER, FED and QUA task is merged; the [P13 qualification record](#p13-qualification-record) holds the final full workflow on `5c596519`; the passing literal `make gate` for P13 is the [P14 record](#p14-qualification-record)'s on `689f7bd1`, which contains all of P13; epic closure is the maintainer's |
 | P14 Platform federation and topology | Qualified on merged main | Every AFED, TOPO and QUA task is merged ([#1999](https://github.com/weaveplatform/artifactweave/issues/1999)): Access Federation of users, groups, permissions, tokens, projects and environments on the `access` stream with its seven target operations; pfed followers and federations; Grid JPDs, topology and monitoring; and topology-linked federated repositories. The [P14 qualification record](#p14-qualification-record) holds the final full workflow and literal `make gate` on `689f7bd1`; epic closure is the maintainer's |
-| P15 Release bundles v1 and Distribution | Implemented | [Qualification record](#p15-qualification-record) and backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
+| P15 Release bundles v1 and Distribution | Qualified on merged main | [Qualification record](#p15-qualification-record) and backlog [#2074](https://github.com/weaveplatform/artifactweave/issues/2074) |
 | P16 Cold storage archive and retention | Qualified on merged main | [P16 qualification record](p16-qualification.md) · [Operator guide](../operations/cold-storage.md) |
 | P17 Workers | Qualified on merged main | **M4**. [P17 qualification record](p17-qualification.md) · [Workers guide](../operations/workers.md) · backlog [#2239](https://github.com/weaveplatform/artifactweave/issues/2239). Epic closure and M4 signoff are the maintainer's |
-| P18 Hardening and release | Not started | Release-wide hardening and acceptance; published early releases do not complete this phase |
+| P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · release pending [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Brings artifactweave up to the latest Artifactory 7.x release: one comparison against a JFrog trial of that release for everything earlier phases could only infer (#216) |
 | P19a Observation-dependent compatibility | Not started | After P19: project-aware remotes #487, observed webhook delivery/test/troubleshooting and cleanup additions; separate implementation and qualification |
 | P20 Capability inventory and contract coverage | Not started | Operation/client/format ownership and an automated unmapped-gap check |
@@ -1126,17 +1126,9 @@ Decision: [0008](../research/decisions/0008-virtual-repositories.md).
 
 The retained native scenarios cover local plus remote resolution, including Go,
 and the family-specific DDR publication flows. This is an implementation/evidence
-map, not the combined qualification record. GitHub closed
-[QUA-03 #1571](https://github.com/weaveplatform/artifactweave/issues/1571)
-with documentation PR #1708. [EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528)
-retains the remaining acceptance work, final M3 run, decision 0008 acceptance
-and the completion update to this plan. P10 remains in qualification until that
-evidence is complete.
-The required acceptance and fault-correction PR gates have passed. Their
-maintainer merges remain pending, including the additional
-[source-fault blocker #1723 / PR #1726](https://github.com/weaveplatform/artifactweave/pull/1726).
-These PR results precede the final full validation on merged main; they do not
-mark M3 or P10 complete.
+map. The [merged-main workflow](https://github.com/weaveplatform/artifactweave/actions/runs/45191301585) passed on
+`425ce4de9` at 95.2% coverage. The local `make gate` passed on that commit at
+95.1%. It contains #1720, #1721 and #1726 as verified in the [qualification record](p18-qualification.md#earlier-phases).
 P13 owns peer federation and P35 owns multi-node cache coordination.
 
 <a id="p11-projects-webhooks-retention-replication"></a>
@@ -1752,8 +1744,9 @@ reported success at 07:40 UTC.
 [`fd143e71e`](https://github.com/weaveplatform/artifactweave/commit/fd143e71ec635ab25f432bb11f67b7b87622737b)
 contains every implementation task and fix above. The [no-input full workflow
 47310122778](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778)
-passed on this commit. The required local `make gate` remains pending on the
-same commit and is tracked in [#2104](https://github.com/weaveplatform/artifactweave/issues/2104).
+passed on this commit. The [P16 local gate](p16-qualification.md) passed on
+`04582babf` at 95.0% coverage. An ancestry check confirmed it contains
+the P15 qualification commit `fd143e71e`.
 
 - [Terraform job 144964103402](https://github.com/weaveplatform/artifactweave/actions/runs/47310122778/job/144964103402)
   passed the 36-resource federated inventory on three members, including the
@@ -1883,6 +1876,8 @@ the hosted full workflow and the literal `make gate` on one merged-main commit. 
 
 Decision: [0016](../research/decisions/0016-observability-and-health.md).
 
+**Tracking.** [P18 index](https://github.com/weaveplatform/artifactweave/issues/2336).
+
 **Tasks**
 1. Prometheus metrics, health, rate and body limits, request timeouts, graceful shutdown.
 2. Threat model completed and reviewed, including peer trust and the Workers sandbox;
@@ -1896,6 +1891,9 @@ Decision: [0016](../research/decisions/0016-observability-and-health.md).
 
 **Exit criteria**
 - A release covering the completed pre-observation phases and revised P11 scope is tagged; the full applicable Terraform fixture applies clean against a fresh instance; the [release smoke list](../testing/ci.md#release-smoke-list) passes against the container image. Select its version at this milestone; the original `v0.1.0-rc` target predates the early releases noted above.
+
+The [qualification record](p18-qualification.md) links the tests, releases,
+review decisions and remaining work.
 
 ## P19: Live Artifactory comparison and tidy-up
 
