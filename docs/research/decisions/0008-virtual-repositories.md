@@ -104,12 +104,25 @@ fixed NuGet V2 (RTDEV-88743, "An unreadable constituent is now treated as 'not f
 during virtual resolution"), [7.146.7](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71467-self-managed)
 a Docker push's tag check (RTDEV-81046), and
 [RTFACT-30175](https://jfrog.atlassian.net/browse/RTFACT-30175) the Docker catalog. 7.x's npm
-and Go handlers are closed code, so that they answer the same is **[I]**. Whether a member's
-5xx or transport failure stops the walk is **[I]**: `processStandard` treats every resource
-it did not find alike, so the inferred answer is that the walk passes over it and answers 404
-unless a member denied Read. An upstream's own 401 or 403 refuses this server, not the caller,
-so it passes over the same way and never counts toward the 403 **[I]**
-([#1535](https://github.com/weaveplatform/artifactweave/issues/1535)).
+and Go handlers are closed code, so that they answer the same is **[I]**. A remote member
+whose upstream answers 401, 403 or 5xx, or cannot be reached or times out, is passed over
+and never counts toward the 403: 7.161.26's `HttpRepo.shouldReturnUnfoundResource` makes
+every upstream answer to the info request but 200 and 204 an unfound resource with status
+404 (206 and 416 count as success with `useRangeForReplacedGet`), and
+`RemoteRepoBase.handleGenericException` marks the remote assumed offline and returns an
+unfound resource for a connection failure or timeout, which `processStandard` passes over
+like any miss ([#1535](https://github.com/weaveplatform/artifactweave/issues/1535)). The
+package handlers' shared walk does the same (`pkgroute.PassedOver`,
+[#2502](https://github.com/weaveplatform/artifactweave/issues/2502)); that 7.x's closed
+package handlers do is **[I]**. Two exceptions in 7.x: an upstream 403 that carries
+`X-Artifactory-Id` or Xray headers is a curation or Xray block
+(`HttpRepo.assertNotBlockedByCurationOrXray`), and a remote with `hardFail` turns a
+connection failure or timeout with no expired copy into a `RuntimeException` that stops
+the walk; artifactweave still passes over a `hardFail` member's network failure, a known
+difference not changed here. A cache fill that the storage quota refuses is no miss: the walk has
+already found the file when `RemoteRepoBase.downloadAndSave` refuses to keep it, so the
+virtual repository answers that 413 (decision
+[0007](0007-remote-repositories.md), [#2497](https://github.com/weaveplatform/artifactweave/issues/2497)).
 
 A document of the whole repository is not one package's, so the not-found above does not
 apply to it: a virtual repository serves it only to a caller who may read the root of some
@@ -127,7 +140,9 @@ document keeps the not-found.
 
 Sources: `repo/virtual/ArtifactoryVirtualDownloadStrategy.processStandard` 209-260;
 `repo/db/DbLocalRepo.checkDownloadIsAllowed` 212-219 and
-`repo/RemoteRepoBase.checkDownloadIsAllowed` 744-758 (R10).
+`repo/RemoteRepoBase.checkDownloadIsAllowed` 744-758 (R10);
+`repo/HttpRepo.shouldReturnUnfoundResource` and `RemoteRepoBase.handleGenericException`
+(upstream failures).
 
 ### R4. Hiding unauthorized resources
 

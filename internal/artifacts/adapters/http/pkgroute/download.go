@@ -254,34 +254,49 @@ func (k *Kit) walkSource(ctx context.Context, v, m repo.Config, path, readAt str
 //     a blacked-out remote included (IsRefusal);
 //   - a Read refusal of the member, which a package handler counts as not
 //     found (RTDEV-88743, RTDEV-81046, RTFACT-30175);
-//   - an upstream's 5xx or a failure to reach it. 7.x's
-//     processStandard ignores every member resource it did not find, and
-//     answers 403 only for a Read refusal, so a remote that fails passes
-//     over too [I].
+//   - an upstream's own 401, 403 or 5xx, and a failure to reach it.
+//     7.161.26's HttpRepo.shouldReturnUnfoundResource makes every upstream
+//     answer but 200 and 204 an unfound resource with status 404, and
+//     RemoteRepoBase.handleGenericException does the same for a connection
+//     failure or timeout, so ArtifactoryVirtualDownloadStrategy
+//     .processStandard passes over the member and never counts it toward
+//     its 403: the upstream's refusal is of this server's credentials, not
+//     the caller's.
 //
 // A fault of artifactweave's own storage (format.ErrStorageFault) never
 // passes over: a merge that dropped it would answer short without a sign.
+// Nor does a storage quota's refusal of a cache fill (kernel.ErrDiskQuota,
+// kernel.ErrStorageQuota): 7.x's walk has already found the file when
+// RemoteRepoBase.downloadAndSave refuses to keep it, and the download
+// answers that 413. The project quota's local envelope is a 403 without a
+// challenge, which the upstream rule would otherwise take for one.
 func PassedOver(err error) bool {
 	var answer *apierror.Error
 	var upstream *source.HTTPError
 	switch {
-	case err == nil, errors.Is(err, format.ErrStorageFault):
+	case err == nil, errors.Is(err, format.ErrStorageFault),
+		errors.Is(err, kernel.ErrDiskQuota), errors.Is(err, kernel.ErrStorageQuota):
 		return false
 	case errors.Is(err, kernel.ErrNotFound), IsRefusal(err), errors.Is(err, source.ErrDenied),
 		errors.Is(err, kernel.ErrForbidden), errors.Is(err, kernel.ErrUnauthenticated),
 		errors.Is(err, source.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
 		return true
 	case errors.As(err, &upstream):
-		return upstream.Status >= http.StatusInternalServerError
+		return upstreamRefusal(upstream.Status) || upstream.Status >= http.StatusInternalServerError
 	case errors.As(err, &answer):
 		// SourceError's answers: a miss, an unreachable or timed-out
-		// upstream, and an upstream's own 5xx, which it relays without the
-		// challenge.
+		// upstream, and an upstream's own 401, 403 or 5xx, which it relays
+		// without the challenge. A 401 or 403 a route writes itself has no
+		// NoChallenge mark, so it still fails the walk.
 		return answer.Status == http.StatusNotFound || answer.Status == http.StatusBadGateway ||
 			answer.Status == http.StatusGatewayTimeout ||
-			answer.NoChallenge && answer.Status >= http.StatusInternalServerError
+			answer.NoChallenge && (upstreamRefusal(answer.Status) || answer.Status >= http.StatusInternalServerError)
 	}
 	return false
+}
+
+func upstreamRefusal(status int) bool {
+	return status == http.StatusUnauthorized || status == http.StatusForbidden
 }
 
 // IsRefusal reports whether err is the download policy's refusal of the path

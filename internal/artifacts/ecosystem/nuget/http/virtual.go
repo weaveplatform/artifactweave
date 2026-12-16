@@ -87,11 +87,7 @@ func nugetPassedOver(err error) bool {
 		return true
 	}
 	var upstream *source.HTTPError
-	if errors.As(err, &upstream) {
-		return upstream.Status == 401 || upstream.Status == 403 || upstream.Status == 404
-	}
-	var answer *apierror.Error
-	return errors.As(err, &answer) && answer.NoChallenge && (answer.Status == 401 || answer.Status == 403)
+	return errors.As(err, &upstream) && upstream.Status == 404
 }
 
 func (h handler) memberVersions(r *http.Request, id string, hv *hive) (virtualPackage, error) {

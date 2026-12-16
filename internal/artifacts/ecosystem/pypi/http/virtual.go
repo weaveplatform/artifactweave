@@ -496,15 +496,6 @@ func warehouseMissing(err error) bool {
 }
 
 // A remote's credential refusal is a member miss during discovery, never a
-// challenge for this virtual's caller. Selected-owner Warehouse info is separate.
-func pypiPassedOver(err error) bool {
-	if pkgroute.PassedOver(err) {
-		return true
-	}
-	var upstream *source.HTTPError
-	if errors.As(err, &upstream) {
-		return upstream.Status == http.StatusUnauthorized || upstream.Status == http.StatusForbidden
-	}
-	var answer *apierror.Error
-	return errors.As(err, &answer) && answer.NoChallenge && (answer.Status == http.StatusUnauthorized || answer.Status == http.StatusForbidden)
-}
+// challenge for this virtual's caller (pkgroute.PassedOver). Selected-owner
+// Warehouse info is separate.
+func pypiPassedOver(err error) bool { return pkgroute.PassedOver(err) }
