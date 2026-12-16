@@ -146,8 +146,10 @@
 //   - docs/testing/debian.md (connecting apt, deploy coordinates, source
 //     packages, snapshots and the acceptance evidence).
 //   - JFrog Debian repositories:
-//     https://docs.jfrog.com/artifactory/docs/debian-repositories; the
-//     metadata calculation API:
+//     https://docs.jfrog.com/artifactory/docs/debian-repositories, whose
+//     "Use Debian Metadata Validation" section says a malformed package is
+//     not indexed and is annotated with deb.index.status, the reason it
+//     failed; the metadata calculation API:
 //     https://docs.jfrog.com/artifactory/reference/calculatedebianrepositorymetadata;
 //     and the snapshot API:
 //     https://docs.jfrog.com/artifactory/reference/createdebiansnapshot.

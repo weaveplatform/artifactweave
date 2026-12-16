@@ -225,10 +225,16 @@ the request's base URL (decision [0002](0002-spec-first-flat-crud-handwritten-it
   ordered, of packages with a visible version whose id starts with `q`, ignoring case
   **[I]**, which is how the client uses it (R29 6). With `id` it answers the visible versions
   of that id, ascending, in the same shape **[I]**. `skip` and `take` as for search.
-- **No NuGet-specific rate limit.** 7.x rate-limits its NuGet search from 7.125.4 without documenting the
-  thresholds (R29 6). The shared request budgets apply. P19 owns capture and implementation in
-  [#1416](https://github.com/weaveplatform/artifactweave/issues/1416), with the vendor comparison on
-  [#216](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6285023419).
+- **No NuGet-specific rate limit** (owner decision, 2026-12-16,
+  [#1416](https://github.com/weaveplatform/artifactweave/issues/1416)). 7.x added a rate limit for its
+  NuGet search APIs in 7.125.4 (R29 6), and 7.161.26 has its two settings in `ConstantValues`:
+  `artifactory.ph.nuget.search.rate.limit.calls.per.window` and
+  `artifactory.ph.nuget.search.rate.limit.time.window.seconds`, both defaulting to 0 **[S]**. A limit of
+  0 calls would refuse every search, so 0 means off: the limit is off by default. The NuGet package
+  handler that applies them is closed code, so which endpoints it covers, how it counts and its
+  refusal are not public **[I]**. artifactweave mirrors the default and offers no limiter; the shared
+  request budgets apply. 7.161.26's separate `SearchRateLimiterServiceImpl`, a concurrency limit on
+  `/api/search/...` that is off by default too, has no NuGet path.
 
 ### Push
 
@@ -559,8 +565,12 @@ shared ownership prevents deleting another version's debugger symbols.
 it in the [deviations register](../../implementation/deviations.md) as DV-111.
 
 **Alternatives considered:**
-- *A repository field for Enforce Layout:* no source shows its name, and a repository created
-  through the provider or the REST API could never set it.
+- *A repository field for Enforce Layout:* 7.161.26 names it, the package-type config key
+  `enableNormalizedVersion`, default `false`, kept unchanged on an update
+  (`LocalRepoDescriptor.setNugetSpecificConfig`, `PackageTypeConfigFields.ENABLE_NUGET_NORMALIZED_VERSION`,
+  `PackageRepoConfigChangeInterceptor`) **[S]**, but only the UI model carries it
+  (`NugetTypeSpecificConfigModel`): the REST repository schema, the configuration JSON and the
+  Terraform provider have none, so a repository created through them could never set it.
 - *The flat container's own path layout*, `<id>/<version>/<id>.<version>.nupkg`: no 7.x source
   shows it, and the JFrog CLI would not find pushed packages.
 - *Storing an off-convention REST deploy unindexed*, as npm's strict layout does: Enforce Layout
@@ -588,8 +598,12 @@ The decision follows 7.161.32 and SaaS 7.174.0 ([research 29 section 18](../29-n
   registration links (RTFACT-30380), the bearer token refused on NuGet routes (RTFACT-29362),
   `maxUniqueSnapshots` deleting nothing at the root (RTFACT-31210), the delay before a pushed
   version appears (R29 12), and the registration's missing `published` (RTFACT-27465).
-- Remote v3 feeds proxy upstream `repository-signatures` resources. The search rate limit,
-  global normalization switch and newer handler's system property remain absent. P28 owns the
+- Remote v3 feeds proxy upstream `repository-signatures` resources. The search rate limit (off by
+  default in 7.x, above), the global normalization switch and the newer handler's system property
+  remain absent. In 7.161.26 the switch is `repositoriesGeneralConfig.nuget.enableGlobalNormalization`,
+  default `false`, a repository being normalised when it or the repository's `enableNormalizedVersion`
+  is true, beside the system property `artifactory.nuget.enableNormalizedVersion`, default `false`;
+  the handler's property, `artifactory.package.handler.nuget`, defaults to `true` **[S]**. P28 owns the
   settings and P36 owns migration from non-normalized repositories.
 
 ## P9 shared retrieval contract

@@ -87,8 +87,11 @@
 //     docs/client-recipes/vagrant.md (the client recipe, whose evidence is
 //     test/acceptance/vagrant_steps_test.go and the @vagrant scenarios).
 //   - JFrog Vagrant repositories:
-//     https://docs.jfrog.com/artifactory/docs/vagrant-repositories; the box
-//     file route: https://jfrog.atlassian.net/browse/RTFACT-17993,
+//     https://docs.jfrog.com/artifactory/docs/vagrant-repositories (ATLAS_TOKEN
+//     is "Your Artifactory identity token"); JFrog's archived (2025-07-10)
+//     "Configure Authenticated Access to Vagrant Servers", where it was the
+//     Base64 of username:password until 7.25.7 required an Access Token; the
+//     box file route: https://jfrog.atlassian.net/browse/RTFACT-17993,
 //     https://jfrog.atlassian.net/browse/RTFACT-27264 and
 //     https://jfrog.atlassian.net/browse/RTFACT-13807.
 //   - DV-057 and DV-148: docs/implementation/deviations.md.

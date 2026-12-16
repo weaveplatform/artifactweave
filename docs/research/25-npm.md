@@ -185,7 +185,7 @@ stale, so 7.x cannot refuse one either ([J] RTFACT-30472, RTFACT-29708).
 | Whether a local repository's tree shows `.npm/` items to the storage API and AQL | [I] |
 | A dist-tag is the multi-valued property `npm.disttag` on the tarball. `jf npm publish --tag <t>` sets it; creating or deleting it, and copying or moving a tarball, make Artifactory recompute the package's tags | [S] jfrog-cli-artifactory `publish.go:33`, `artifactoryupload.go:102-112`; OSS `NpmMetadataInterceptor.java:63-146,201-215` |
 | Artifactory validates a `.tgz`'s `package.json` when it is created, whichever API stored it | [S] `NpmMetadataInterceptor.java:72-75` |
-| `npm deprecate` sets the `npm.deprecated` property on the version's tarball, and the packument then shows the message | [J] RTFACT-30928 (JFrog's reproduction, SaaS 7.101.0): "The npm deprecate command adds the property (npm.deprecated)"; RTFACT-14726 (JFrog's comment, 2022-10-31): "The NPM metadata and Artifactory Properties both get updated" |
+| `npm deprecate` sets the `npm.deprecated` property on the version's tarball, and the packument then shows the message | [J] RTFACT-30928 (JFrog's reproduction, SaaS 7.101.0): "The npm deprecate command adds the property (npm.deprecated)"; RTFACT-14726 (JFrog's comment, 2022-10-31): "The NPM metadata and Artifactory Properties both get updated"; [S] 7.161.26 `NpmDeprecateConverter` (`base/common/.../postinit/v105`, class comment): from 7.49.0 a change to `npm.deprecated` rewrites the metadata |
 
 ## 6. Strict layout
 
@@ -286,7 +286,9 @@ Each item below is on #216 for the live comparison in P19:
     repository that is not npm or does not exist; artifactweave accepts any npm repository,
     whatever its class, and answers 400 and 404. The audit settled that it takes the scope
     without its `@` (section 4).
-15. What `api/npm/auth` answers an anonymous caller, and what migrate, resume and reindex
+15. What `api/npm/auth` answers an anonymous caller (RTFACT-8180 shows 4.1.0's 400 "You
+    must be authenticated.", which JFrog files as a defect that should be 401;
+    artifactweave answers 401, decision 0034), and what migrate, resume and reindex
     answer for a repository that is not npm local, a missing one, and a resume with nothing
     to resume, and in which order they check the repository and the caller's Manage. The
     audit settled that reindex needs only Manage and is scheduled with 7.x's answer text

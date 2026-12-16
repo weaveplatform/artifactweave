@@ -272,8 +272,11 @@ type searchVersion struct {
 // caller sees it, by its newest version among those the caller may read
 // and the request shows. includeDelisted and supportedFramework are
 // ignored: nothing is unlisted, and nothing here reads a package's
-// frameworks. Results are in id order ignoring case, the index's [I], and
-// 7.x's undocumented search rate limit has no equivalent.
+// frameworks. Results are in id order ignoring case, the index's [I]. 7.x's
+// search rate limit has no equivalent: its two settings,
+// artifactory.ph.nuget.search.rate.limit.calls.per.window and
+// ...time.window.seconds, default to 0, off, in 7.161.26's ConstantValues
+// (#1416).
 func (h handler) search(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	q := match{
