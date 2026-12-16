@@ -159,6 +159,11 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 	if p.Password && !m.isLegacy && !t.deps.Settings.AllowBasicAuthTokens {
 		return token.Issued{}, errBasicTokenCreation
 	}
+	if m.isLegacy && !p.Admin {
+		if err := legacyNonAdminRefusal(m, p); err != nil {
+			return token.Issued{}, err
+		}
+	}
 	if narrowedToken(p) {
 		return token.Issued{}, apierror.New(http.StatusForbidden,
 			"A token with a narrowed scope cannot create tokens")
@@ -223,14 +228,11 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 		if *m.expiresIn < 0 {
 			return token.Issued{}, httpkit.BadRequestf("expires_in must not be negative")
 		}
-		if err := legacyNonAdminExpiry(m, p); err != nil {
-			return token.Issued{}, err
-		}
 		d := time.Duration(*m.expiresIn) * time.Second
 		req.ExpiresIn = &d
 	case m.isLegacy:
-		// The legacy route has its own default, so the year-long
-		// token.default_expiry of the Access route does not reach it.
+		// The legacy route has its own default, so token.default_expiry
+		// of the Access route does not reach it.
 		d := model.LegacyTokenExpiry
 		req.ExpiresIn = &d
 	}
@@ -367,20 +369,86 @@ func (t tokenAPI) refresh(
 var errRefreshOtherUser = apierror.New(http.StatusForbidden,
 	"The authenticated user must match the user of the access token being refreshed")
 
-// legacyNonAdminExpiry refuses a non-administrator's legacy create whose
-// expires_in is 0 or past LegacyNonAdminMaxExpiry, as 7.161.26's
-// AccessServiceImpl.assertValidExpiresInForNonAdmin does: the route turns
-// that AuthorizationException into its OAuth-style invalid_request
-// (TokenResource.createOrRefreshToken), so the answer is 400, where the
-// Access route keeps errNeverExpires' 403. The message is 7.x's wire text.
-func legacyNonAdminExpiry(m mintRequest, p kernel.Principal) error {
+// legacyNonAdminRefusal refuses a non-administrator's legacy create where
+// 7.161.26 does, in its order (AccessServiceImpl.assertNonAdminUserCanCreateToken
+// and the checks it calls). Each is an AuthorizationException there, which
+// TokenResource.createOrRefreshToken answers as invalid_request: 400, not
+// the 403 this package's own checks give on the Access route. The messages
+// are 7.x's wire text. Requests 7.x accepts and artifactweave does not, such
+// as a group scope of the caller's own groups, are left to those checks.
+func legacyNonAdminRefusal(m mintRequest, p kernel.Principal) error {
+	if m.username != "" && !model.SameUsername(m.username, p.Name) {
+		return legacyTokenRequestError(fmt.Sprintf(
+			"The user: '%s' can only create user token(s) for themselves (requested: %s)", p.Name, m.username))
+	}
+	entries := strings.Fields(m.scope)
+	for _, e := range entries {
+		// The legacy admin scope of one instance is the one entry 7.x
+		// accepts as a scope but never from a non-administrator. Its
+		// pattern is for a concrete service ID, and applied-permissions/admin
+		// passes a matcher whose source is not open, so for jfrt@*:admin and
+		// applied-permissions/admin the 7.x text is unknown and the Access
+		// route's refusal stays.
+		if id, ok := strings.CutSuffix(strings.TrimPrefix(e, "jfrt@"), ":admin"); ok &&
+			strings.HasPrefix(e, "jfrt@") && id != "" && !strings.Contains(id, "*") {
+			return legacyTokenRequestError("Logged in user cannot request token with scope: " + e)
+		}
+	}
+	if missing := legacyMissingGroups(entries, p.Groups); len(missing) > 0 {
+		// 7.x joins a HashSet, so with several groups its order is not
+		// knowable; sorted is at least stable.
+		return legacyTokenRequestError(fmt.Sprintf(
+			"The user: '%s' is not a member of the following groups: %s", p.Name, strings.Join(missing, ",")))
+	}
+	if p.TokenID != "" && !scopeHas(p.Scope, kernel.ScopeUser) && slices.ContainsFunc(entries, func(e string) bool {
+		return strings.EqualFold(e, "applied-permissions/user")
+	}) {
+		return legacyTokenRequestError(
+			"user cannot create token with 'applied-permissions/user' if it not exists in authentication token")
+	}
+	if m.expiresIn == nil {
+		return nil
+	}
+	// A negative expires_in is refused here too: 7.x's bound is "larger
+	// than 0", so the Access route's own 400 for it never applies.
 	limit := int(model.LegacyNonAdminMaxExpiry / time.Second)
-	if !m.isLegacy || p.Admin || *m.expiresIn > 0 && *m.expiresIn <= limit {
+	if *m.expiresIn > 0 && *m.expiresIn <= limit {
 		return nil
 	}
 	return legacyTokenRequestError(fmt.Sprintf(
 		"The user: '%s' can only create user token with expires in larger than 0 and smaller than %d seconds (requested: %d)",
 		p.Name, limit, *m.expiresIn))
+}
+
+// legacyMissingGroups is the groups a legacy scope names that the caller is
+// not in, sorted, or none when only "*" is left, as 7.161.26's
+// assertValidGroupsForNonAdmin reads member-of-groups and
+// applied-permissions/groups entries. Membership is exact, as there.
+func legacyMissingGroups(entries, groups []string) []string {
+	var missing []string
+	for _, e := range entries {
+		var list string
+		var ok bool
+		if list, ok = strings.CutPrefix(e, "member-of-groups:"); !ok {
+			if list, ok = strings.CutPrefix(e, "applied-permissions/groups:"); !ok {
+				continue
+			}
+		}
+		for g := range strings.SplitSeq(list, ",") {
+			if g != "" && !slices.Contains(groups, g) && !slices.Contains(missing, g) {
+				missing = append(missing, g)
+			}
+		}
+	}
+	if len(missing) == 1 && missing[0] == "*" {
+		return nil
+	}
+	slices.Sort(missing)
+	return missing
+}
+
+func scopeHas(s kernel.Scope, kind kernel.ScopeKind) bool {
+	return slices.ContainsFunc(s.Entries, func(e kernel.ScopeEntry) bool { return e.Kind == kind })
 }
 
 // legacyTokenRequestError is a refusal the legacy token route answers as

@@ -338,6 +338,41 @@ func TestAccTokenCreateRules(t *testing.T) {
 		"expires_in=0"); rec.Code != http.StatusOK {
 		t.Fatalf("an administrator's never-expiring legacy token: %d %s", rec.Code, rec.Body)
 	}
+	// The legacy route's other non-administrator refusals are 7.161.26's
+	// AccessServiceImpl.assertNonAdminUserCanCreateToken checks, answered
+	// the same way and in its order: another user before a scope, a scope
+	// before the lifetime.
+	userGroups := mintAdmin(t, h, `{"username":"user","scope":"applied-permissions/groups:readers"}`)
+	for name, c := range map[string]struct {
+		auth map[string]string
+		form string
+		want string
+	}{
+		"another user": {basic("user", "pw"), "username=admin&expires_in=0",
+			"The user: 'user' can only create user token(s) for themselves (requested: admin)"},
+		"the legacy admin scope": {basic("user", "pw"), "scope=api:*+jfrt@01234567-89ab-4cde-8f01-23456789abcd:admin&expires_in=0",
+			"Logged in user cannot request token with scope: jfrt@01234567-89ab-4cde-8f01-23456789abcd:admin"},
+		"a group the user is not in": {basic("user", "pw"), "scope=member-of-groups:ops&expires_in=0",
+			"The user: 'user' is not a member of the following groups: ops"},
+		"the user scope from a token without it": {
+			bearerAuth(userGroups["access_token"].(string)), //nolint:forcetypeassert // fixture
+			"scope=applied-permissions/user&expires_in=0",
+			"user cannot create token with 'applied-permissions/user' if it not exists in authentication token"},
+		"a negative lifetime": {basic("user", "pw"), "expires_in=-5",
+			"The user: 'user' can only create user token with expires in larger than 0 and smaller than " +
+				"31536000 seconds (requested: -5)"},
+	} {
+		rec = do(t, h, http.MethodPost, "/artifactory/api/security/token", formAs(c.auth), c.form)
+		want := `{"error":"invalid_request","error_description":"` + c.want + `"}`
+		if rec.Code != http.StatusBadRequest || strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("%s: %d %s, want 400 %s", name, rec.Code, rec.Body, want)
+		}
+	}
+	// The Access route keeps its own answers to the same requests.
+	if rec = do(t, h, http.MethodPost, "/access/api/v1/tokens", jsonAs(basic("user", "pw")),
+		`{"username":"admin"}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("another user on the Access route: %d %s", rec.Code, rec.Body)
+	}
 	if rec = do(t, h, http.MethodPost, "/access/api/v1/tokens", jsonAs(basic("user", "pw")),
 		`{"expires_in":31536001}`); rec.Code != http.StatusOK {
 		t.Fatalf("the Access route has no cap for a user: %d %s", rec.Code, rec.Body)
@@ -346,7 +381,8 @@ func TestAccTokenCreateRules(t *testing.T) {
 		t.Fatalf("an administrator's never-expiring token: %v", never)
 	}
 	// applied-permissions/admin is an administrator's whatever its subject,
-	// so only an administrator may mint it, in either scope form.
+	// so only an administrator may mint it, in either scope form; with a
+	// concrete service ID the legacy form answers 7.x's 400 above.
 	for path, body := range map[string]string{
 		"/access/api/v1/tokens":           `scope=applied-permissions/admin`,
 		"/artifactory/api/security/token": `scope=jfrt@*:admin`,
@@ -584,12 +620,16 @@ func TestAccDefaultExpiryApplies(t *testing.T) {
 	if got := mintAdmin(t, h, `{}`)["expires_in"]; got != float64(7200) {
 		t.Fatalf("expires_in %v, want the new default", got)
 	}
-	// The legacy route keeps its own default, whatever the Access one is.
-	rec = do(t, h, http.MethodPost, "/artifactory/api/security/token",
-		formAs(basic("admin", "pw")), "username=admin")
-	if got := decodeObject(t, rec.Body.String())["expires_in"]; rec.Code != http.StatusOK ||
-		got != float64(3600) {
-		t.Fatalf("legacy default: %d %s", rec.Code, rec.Body)
+	// The legacy route keeps its own default, whatever the Access one is:
+	// a year, 7.161.26's access.token.expiresIn.default, which a
+	// non-administrator may have too.
+	for _, who := range []string{"admin", "user"} {
+		rec = do(t, h, http.MethodPost, "/artifactory/api/security/token",
+			formAs(basic(who, "pw")), "username="+who)
+		if got := decodeObject(t, rec.Body.String())["expires_in"]; rec.Code != http.StatusOK ||
+			got != float64(31536000) {
+			t.Fatalf("%s's legacy default: %d %s", who, rec.Code, rec.Body)
+		}
 	}
 }
 

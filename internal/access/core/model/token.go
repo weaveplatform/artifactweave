@@ -23,11 +23,12 @@ const (
 	DefaultTokenExpiry        = 365 * 24 * time.Hour
 	DefaultRevocableThreshold = 6 * time.Hour
 	// LegacyTokenExpiry is the lifetime of a token the legacy
-	// POST /api/security/token creates without expires_in. It is that
-	// route's own default, not token.default-expiry, so raising the Access
-	// default leaves the legacy route as it was (research 05 lists the 7.x
-	// value as unconfirmed).
-	LegacyTokenExpiry = time.Hour
+	// POST /api/security/token creates without expires_in: 7.161.26's
+	// TokenResource.getExpiryDefault reads the system property
+	// access.token.expiresIn.default (ConstantValues), one year unless set.
+	// It is that route's own default, not token.default-expiry, so changing
+	// the Access default leaves the legacy route as it is.
+	LegacyTokenExpiry = 365 * 24 * time.Hour
 	// LegacyNonAdminMaxExpiry is the longest expires_in a non-administrator
 	// may ask of the legacy POST /api/security/token: 7.161.26's
 	// access.token.non.admin.max.expires.in at its default

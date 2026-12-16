@@ -1113,17 +1113,19 @@ records.
 - Whether a non-administrator's `expires_in: 0` succeeds on the Access route while
   `token.max-expiry` is at its default 0. **[I]** It is refused 403, as createtoken's field
   note and its 403 describe; recommended configurations says users may then set any value.
-  The legacy route is settled: 400 `invalid_request` for 0 or more than 31536000 seconds,
-  from 7.161.26's `AccessServiceImpl.assertValidExpiresInForNonAdmin`.
+  The legacy route is settled: 400 `invalid_request` for 0, a negative value or more than
+  31536000 seconds, from 7.161.26's `AccessServiceImpl.assertValidExpiresInForNonAdmin`; its
+  other non-administrator refusals are in
+  [decision 0005](decisions/0005-authentication-and-tokens.md).
 - How the user API answers for a transient user, and how its tokens are revoked. **[I]**
   `GET` and `DELETE /api/security/users/<name>` answer 404, deleting the name revokes nothing,
   and its tokens are listed and revoked through the token API as any other; the access-tokens
   page says only that the user is not saved.
-- The lifetime of a legacy `POST /api/security/token` without `expires_in`. **[J]**
-  [RTFACT-29239](https://jfrog.atlassian.net/browse/RTFACT-29239) says it rose from one hour
-  to one year in 7.46.x, but the issue is open and the statement is not a JFrog staff comment.
-  `jf rt atc` sends 3600 itself. artifactweave keeps 3600 s there, whatever `default_expiry`
-  says.
+- The lifetime of a legacy `POST /api/security/token` without `expires_in`. Settled from
+  7.161.26: one year, `TokenResource.getExpiryDefault` reading `access.token.expiresIn.default`
+  (`ConstantValues`, 365 days), as [RTFACT-29239](https://jfrog.atlassian.net/browse/RTFACT-29239)
+  says it rose from one hour in 7.46.x. A refresh keeps the refreshed token's lifetime there.
+  `jf rt atc` sends 3600 itself.
 - Whether token details carry `audience` and `project_key` (Access tokens v1).
 - Whether `unexpirePassword/{userName}` still exists (the legacy table).
 - The answer of the Access APIs to a correct password that has expired, and to a locked
