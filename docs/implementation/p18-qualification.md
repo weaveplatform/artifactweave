@@ -1,7 +1,7 @@
 # Phase 18 qualification evidence
 
 Working record from [#2336](https://github.com/weaveplatform/artifactweave/issues/2336), baseline `286ced7a4`.
-The qualifying commit has not been selected. Request deadlines, health and metrics,
+The candidate commit is `b9371b27e6261f3c249e9d35ffd30e5105423065`. Request deadlines, health and metrics,
 recovery drills and release image tests have landed. Qualification remains open.
 
 ## Tasks
@@ -24,7 +24,7 @@ recovery drills and release image tests have landed. Qualification remains open.
 | OBS-07 | [#2371](https://github.com/weaveplatform/artifactweave/issues/2371) | [#2480](https://github.com/weaveplatform/artifactweave/pull/2480) | [`15da5c2dd`](https://github.com/weaveplatform/artifactweave/commit/15da5c2dd4e0c29a020ea175e72ab9b93f4c6d88) | `TestAccDistributionMetricsServed` |
 | OBS-08 | [#2355](https://github.com/weaveplatform/artifactweave/issues/2355) | [#2398](https://github.com/weaveplatform/artifactweave/pull/2398) | [`b16b09408`](https://github.com/weaveplatform/artifactweave/commit/b16b094083095725d52ce57ca9bf285f6df7b32f) | `docs/implementation/capability-roadmap.md` |
 | QUA-01 | [#2378](https://github.com/weaveplatform/artifactweave/issues/2378) | Pending | Pending | `This record` |
-| QUA-02 | [#2379](https://github.com/weaveplatform/artifactweave/issues/2379) | Pending | Pending | `See Release, added by QUA-02` |
+| QUA-02 | [#2379](https://github.com/weaveplatform/artifactweave/issues/2379) | pending QUA-02 | Pending | See Release, added by QUA-02 |
 | REC-01 | [#2356](https://github.com/weaveplatform/artifactweave/issues/2356) | [#2406](https://github.com/weaveplatform/artifactweave/pull/2406) | [`c75fa5043`](https://github.com/weaveplatform/artifactweave/commit/c75fa5043f3b9513edc825ffc71f377729df0562) | `docs/research/recovery-point-rules.md` |
 | REC-02 | [#2357](https://github.com/weaveplatform/artifactweave/issues/2357) | [#2423](https://github.com/weaveplatform/artifactweave/pull/2423) | [`295378e4f`](https://github.com/weaveplatform/artifactweave/commit/295378e4f26dd48981ddb3f952ae628b34fbc822) | `test/acceptance/features/restore_drill.feature` |
 | REC-03 | [#2372](https://github.com/weaveplatform/artifactweave/issues/2372) | [#2480](https://github.com/weaveplatform/artifactweave/pull/2480) | [`15da5c2dd`](https://github.com/weaveplatform/artifactweave/commit/15da5c2dd4e0c29a020ea175e72ab9b93f4c6d88) | `docs/operations/backup-restore.md` |
@@ -87,21 +87,125 @@ list against the qualifying commit before signoff.
 | Criterion | Evidence |
 |---|---|
 | Release tagged | pending QUA-02 |
-| Fresh-instance Terraform apply | Await all 19 scenarios on the qualifying commit |
-| Container smoke list | Await the release-image job on the same commit |
+| Fresh-instance Terraform apply | Job 153338903789 applied all 19 scenarios, verified empty plans and destroyed the fixtures |
+| Container smoke list | Job 153338903789 recorded 11 passes, zero failures and one inapplicable check |
+| Metrics and runtime | OBS-01 through OBS-08 and RUN-01 through RUN-05 |
+| Threat review and fuzzing | SEC-01 through SEC-06. Whole-document review remains unrecorded. |
+| Packaging and operations | #507, #510, REL-03, REL-04 and REC-03 |
+| Decision review | 31 Accepted at the candidate commit. Proposed decisions 0004 and 0041 retain earlier concerns about SQLite startup (#2392) and raw state limits (#2363). Both changes have since merged. The candidate predates status updates for ADR-05 (0009, 0015, 0016, 0027, 0028, 0029 and 0043). ADR-06 (0010, 0011, 0013, 0024 and 0026) awaits maintainer disposition. |
 
 ## Epic acceptance
 
-Open until each epic has evidence on the selected commit.
+The following rows follow the checklist order in each epic. A passing job
+establishes its result as a whole. Separate manual reviews and release checks
+are identified where they remain outstanding.
+
+| Epic | Check | Evidence |
+|---|---|---|
+| OBS | Combined scrape | `TestAccMetricsExposition` and the storage, remote, Workers and Distribution tests in OBS-04 through OBS-07 |
+| OBS | Access | `TestAccMetricsServed` and `TestAccDistributionMetricsServed` |
+| OBS | Disabled endpoints | `TestAccMetricsDisabled` and `TestAccDistributionMetricsDisabled` |
+| OBS | Label constraints | `TestAccMetricsExposition` |
+| OBS | Scrapes under load | `TestAccOverloadAnswersWhilePermitsAreHeld` and `TestAccAPILimitTelemetryClass` |
+| OBS | Sampling cost | `TestUnitSamplerDoesNotRecomputePerScrape` |
+| OBS | Operation ledger | `TestAccAPIReliabilityLedger` and `TestUnitDistributionRetainedOperations` |
+| OBS | Contract | Decision 0016 and OBS-01 comparison below |
+| RUN | Seven non-default settings | `TestAccRunAppliesEveryServerSetting` |
+| RUN | Defaults and telemetry cap | `internal/app/run_test.go` and `TestAccTelemetrySinkBodyLimit` |
+| RUN | Probe and metrics availability | `TestAccOverloadAnswersWhilePermitsAreHeld` and `TestAccAPILimitExemptProbes` |
+| RUN | Documentation and comparisons | Decisions 0016 and 0043. Remaining comparisons are listed below. |
+| SEC | Test inventory | The local gate counted six TestMain functions and 17 fuzz targets. #2464 retained six decoder targets and used deterministic tests for middleware integrity. The original estimate was 18 targets. |
+| SEC | Revocation | `TestAccRevocationConfigured` and `TestUnitRevocationOffByDefault` |
+| SEC | Campaigns | [Campaign log](../security/fuzz-campaigns.md) records 12 passes across #2401 and #2464. The original estimate was 13. |
+| SEC | Register coverage | [Threat model](../security/threat-model.md) covers peer trust and Workers. |
+| SEC | Dispositions | 108 rows, comprising 83 mitigated, 24 accepted and one to fix |
+| SEC | References | All 15 named fuzz targets exist. T-WRK-02 tracks open issue #2408. |
+| SEC | Review | #2487 merged. Whole-document approval remains unrecorded. |
+| REC | Operator walkthrough | [Restore guide](../operations/backup-restore.md) and #2480. Manual signoff remains with the maintainer. |
+| REC | Procedure coverage | [Recovery point rules](../research/recovery-point-rules.md) and `restore_drill.feature` |
+| REC | Database drills | Native clients job 153338903341 succeeded. The job conclusion alone does not give per-scenario skip counts. |
+| REC | Peer restore | `TestAccFederatedRestoreSQLite` and `TestAccFederatedRestorePostgres`, peers job 153338903092 |
+| REC | P36 boundary | [Plan](plan.md) assigns recovery tooling to P36. |
+| REC | Scope | #2406, #2423 and #2480 provide rules, drills and instructions. #2480 also includes unrelated runtime work. |
+| ADR | Owner dispositions | At the candidate revision 31 records are Accepted and 14 Proposed. The seven ADR-05 approvals were given separately from the merge. |
+| ADR | Index | All 45 statuses match their index rows. |
+| ADR | Status wording | 0004 still describes its earlier Proposed status. |
+| ADR | Implementation dates | See the seven ADR reviews in Tasks. |
+| ADR | Reasons for deferral | 0004 and 0041 retain earlier reservations. ADR-05 and ADR-06 statuses at the candidate revision predate final signoff. |
+| ADR | P19a scope | Decisions 0010, 0011, 0013 and 0024 retain unresolved sections. |
+| ADR | Inferences | #216 remains the live comparison register. |
+| ADR | Totals | See Exit criteria and the ADR rows in Tasks. |
+| REL | Snapshot | Job 153338903789 passed the smoke list and all 19 Terraform scenarios. |
+| REL | Coverage | Coverage job 153375312709 passed both floors. |
+| REL | Published image dispatch | #2385 and #2399 define the dispatch. The release-tag run belongs to #2379. |
+| REL | Installation | [Installation guide](../operations/install.md) and #2400. Published release walkthrough remains with #2379. |
+| REL | Fixture inventory | Makefile, [deployment index](../../deploy/artifactweave/README.md) and [CI guide](../testing/ci.md#terraform-scenarios) |
+| REL | Operator references | [Monitoring guide](../operations/monitoring.md) and configuration changes in #2486 |
+| REL | Exit wording | [P18 plan](plan.md#p18-hardening-and-release) links the automated smoke list. |
+| QUA | Combined commit | See Merged-main gate and the open issue under Tag blockers. |
+| QUA | Task coverage | 36 rows in Tasks. Release verification remains open. |
+| QUA | Build status | See Earlier phases. |
+| QUA | Comparison register | See Inferred answers. |
+| QUA | Published checksums and signatures | Awaiting #2379 |
+| QUA | Published image | Awaiting the #2379 dispatch at the release tag |
+| QUA | Duplicate tag and Latest | Maintainer verification under #2379 |
+| QUA | Blocker closure | #2408 remains open. The all-closed condition remains unmet. |
 
 ## Merged-main gate
 
-The hosted dispatch and local `GOWORK=off make gate` must use the same commit.
+The [no-input workflow dispatch](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389)
+passed on the candidate commit on 2026-12-16, attempt 1. Coverage reached 95.1%
+(140,907 of 148,243 statements). Native clients took 50m34s and multi-instance
+peers took 29m22s. The release image was the candidate build, not a published tag.
+
+| Job ID | Job | Conclusion |
+|---|---|---|
+| [153337370345](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153337370345) | Select CI tests | success |
+| [153338902981](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338902981) | Go acceptance (Linux, peer restores) | success |
+| [153338903061](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903061) | Go acceptance (Windows, SQLite paths) | success |
+| [153338903092](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903092) | Go acceptance (Linux, multi-instance peers) | success |
+| [153338903125](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903125) | Go acceptance tests (Linux packages) | success |
+| [153338903137](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903137) | Go unit tests (ubuntu-latest) | success |
+| [153338903140](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903140) | Go unit tests (macos-latest) | success |
+| [153338903188](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903188) | Go unit tests (windows-latest) | success |
+| [153338903239](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903239) | Terraform deployment checks (fmt, validate, tflint, trivy, mocked tests, docs) | success |
+| [153338903250](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903250) | Terraform provider conformance (pinned JFrog apply, plan, destroy) | success |
+| [153338903275](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903275) | Spec parity (JFrog oracle) | success |
+| [153338903341](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903341) | Go acceptance (Linux, native clients) | success |
+| [153338903357](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903357) | Cross-compile | success |
+| [153338903397](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903397) | Lint (blocking) | success |
+| [153338903418](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903418) | Go acceptance (Linux, Gradle informational) | success |
+| [153338903438](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903438) | Go acceptance (Linux, JVM client recipes) | success |
+| [153338903453](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903453) | govulncheck | success |
+| [153338903458](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903458) | Go acceptance (Linux, NuGet native clients) | success |
+| [153338903470](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903470) | OCI conformance | success |
+| [153338903476](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903476) | Go acceptance (Linux, Conan 1 and 2 clients) | success |
+| [153338903789](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338903789) | Release image proof / Release image (smoke list, Terraform scenarios) | success |
+| [153338909725](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153338909725) | Documentation checks | skipped |
+| [153375312709](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153375312709) | Coverage gate (≥95% total, ≥90% per package) | success |
+| [153375315578](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153375315578) | Affected-package coverage (≥90% changed packages) | skipped |
+| [153376253134](https://github.com/weaveplatform/artifactweave/actions/runs/49773316389/job/153376253134) | Quality gate | success |
+
+### Earlier attempts
+
+The first local gate on this commit started at 10:18:54 UTC with Go 1.27.5
+and 53 GiB available. It exited 2 after 3,732 seconds in `accept-go`.
+Eight packages failed under concurrent load, including package timeouts,
+PostgreSQL startup delays and upstream timeouts. The hosted Linux jobs passed.
+
+The second local gate started at 11:22:44 UTC with go1.27.5 and 35 GiB free.
+It reused the private Go build cache and limited Go to two package builds
+or test binaries at a time. `accept-go` reported a failure in
+`TestAccWorkersPropertiesOverStores/postgres`. The test received a successful
+AQL property update where it expected the worker to refuse it. The available
+log establishes the failed assertion. Its cause remains unconfirmed.
+A passing local gate remains outstanding.
 
 ## Earlier phases
 
 The following successful manual workflow runs were verified against GitHub.
-All three commits are ancestors of `6bd9ad4c`.
+All three commits are ancestors of `b9371b27e`. The plan records P9b as
+Done (2026-10-23) and P10 and P15 as Qualified on merged main.
 
 | Phase | Run | Commit |
 |---|---|---|
@@ -127,21 +231,52 @@ local gate and [hosted run 48281292907](https://github.com/weaveplatform/artifac
 
 | Item | Issue or pull request | State | Usable by a non-administrator | Tag blocker |
 |---|---|---|---|---|
-| T-WRK-02 | [#2408](https://github.com/weaveplatform/artifactweave/issues/2408) | Open | Yes | Waived for this release |
+| T-WRK-02 | [#2408](https://github.com/weaveplatform/artifactweave/issues/2408) | Open | Yes | Yes under the issue criteria |
 
 On 2026-12-16 the maintainer selected [0.6.0](https://github.com/weaveplatform/artifactweave/pull/2417)
-and chose to release with #2408 outstanding.
+and stated an intention to release with #2408 outstanding.
 The [Workers threat register](../security/threat-model.md#workers-sandbox)
 still records T-WRK-02 as needing a fix. The helper runs with the registry
-account's filesystem and network permissions. The exception applies only to
-the release decision. It does not establish operating-system confinement.
+account's filesystem and network permissions. That release intention does
+not close #2408 or satisfy the qualification or publication checks.
+
+The [threat review](https://github.com/weaveplatform/artifactweave/pull/2487)
+assigns the 24 accepted risks as follows.
+
+| Owner | Accepted risks |
+|---|---|
+| P13 | T-PEER-30, T-PEER-32, T-PEER-36 |
+| P14 | T-PEER-33, T-PEER-34 |
+| P15 | T-PEER-35 |
+| P18 | T-WRK-15, T-WRK-19, T-WRK-21, T-WRK-22, T-WRK-23 |
+| P19a | T-DOS-04 |
+| @ShocOne | T-CRED-05, T-URL-01 through T-URL-04, T-OUT-08 through T-OUT-10, T-OUT-13 through T-OUT-16 |
 
 ## Inferred answers
 
-Reconcile the [P19 comparison](https://github.com/weaveplatform/artifactweave/issues/216) with the final record.
+| Answer | On #216 |
+|---|---|
+| Metrics format, UPDATED lines, timestamps and Content-Type | [Comment 7556594031](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7556594031) |
+| Default metric families and enablement keys | [Comment 7556594031](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7556594031) |
+| Distribution permissions and disabled response | [Comment 7556594031](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7556594031) |
+| Workers endpoint and jfwks_ names | [Comment 7556594031](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7556594031) |
+| Artifactory and Distribution support bundles and application metrics | [Comment 7581069942](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7581069942) |
+| Server limits | [Comment 7585909918](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7585909918) |
+| Management JSON bodies | [Comment 7717276535](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7717276535) |
+| Recovery status comparison | [Comment 7588409737](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7588409737) |
+| Workers context capacity | [Comment 7591870218](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7591870218) |
+| Worker authoring permissions | [Comment 7592052756](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7592052756) |
+| Repository configuration | [Comment 7580800565](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7580800565) |
+| Virtual repositories | [Comment 7591076467](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7591076467) |
+| ADR-04b comparisons | [Comment 7597772990](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7597772990) |
+| Signed download filename | [Comment 6896669166](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-6896669166) |
+
+Comment coverage for redirect thresholds, HEAD requests and outstanding
+runtime behavior remains unverified.
 
 ## Receiving phases
 
-P19 owns live comparison. P19a owns observation-dependent changes.
-P36 owns backup commands and completeness scanning. P38 owns support bundles
+P19 owns live comparison. P19a owns observation-dependent retention, webhook, project and cold-storage changes.
+P35 owns cross-node coordination.
+P36 builds on REC-01 through REC-03 for backup commands and completeness scanning. P38 owns support bundles
 and application-specific metrics.

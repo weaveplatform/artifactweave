@@ -9,9 +9,7 @@ one-node repository contract; cross-peer convergence belongs to P13.
 
 This guide describes merged implementation through main `621523d38` (2026-11-18).
 The [qualification and epic closeout record](../testing/phase10-signoff.md)
-distinguishes delivered work from the remaining final gate. GitHub closed #1571
-with documentation PR #1708; [EPIC-QUA #1528](https://github.com/weaveplatform/artifactweave/issues/1528)
-owns final qualification, the plan status and decision 0008's acceptance. The
+records the merged-main gate and decision 0008 acceptance. The
 [source-backed rules](../research/decisions/0008-virtual-repositories.md) retain
 unsettled compatibility choices as [I]. The [inference register](#inference-register)
 links the actual existing #216 entries; no live Artifactory capture is claimed.
@@ -84,8 +82,7 @@ corrects that separate cross-kind defect: trusted source failures and failed
 final authority checks abort the complete index; ordinary initial upstream
 listing fallback remains intentional. Its
 [full CI](https://github.com/weaveplatform/artifactweave/actions/runs/44430053878)
-passed at `d19d9787c0f62fbfd812cc84f79173f4bf19aeb4`; maintainer merge is still
-required before final qualification. The correction retains the observed
+passed at `d19d9787c0f62fbfd812cc84f79173f4bf19aeb4`. The fix merged as `17a4f306e`. The correction retains the observed
 project source-authority answer without claiming a vendor HTML 500 response.
 [Merged #1705](https://github.com/weaveplatform/artifactweave/pull/1705) retains a
 complete expired repository file after an explicit origin 404 and advances its
@@ -223,8 +220,7 @@ cross-peer federation are not silently enabled by virtual membership.
 ## Family evidence
 
 The matrix's anchored proof distinguishes actual native-client scenarios from
-server-only controls. These links identify retained implementation evidence;
-final release/P10 qualification remains in #1528.
+server-only controls. These links identify retained implementation evidence. The P10 ledger records the final gate.
 
 | Type | Operator guide/recipe | Retained virtual evidence |
 | --- | --- | --- |
