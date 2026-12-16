@@ -13,7 +13,8 @@ import (
 
 // WarnPassedOver logs a warning when err, from a read of the member mr
 // names, is a fault a virtual repository's walk passes over (PassedOver):
-// an upstream's 5xx, an upstream it cannot reach or that timed out, or an
+// an upstream's 5xx, an upstream that refused the remote's credentials
+// with 401 or 403, an upstream it cannot reach or that timed out, or an
 // answer the member could not use. 7.x's processStandard passes over every
 // member resource it did not find, so the client's answer carries no sign
 // of the fault [I]; the warning is the operator's only one. A miss and a
@@ -37,7 +38,9 @@ func (k *Kit) WarnPassedOver(mr *http.Request, err error) {
 
 // memberFault reports whether err, which PassedOver passes over, is a
 // fault rather than a miss or a refusal: SourceError answers an upstream it
-// could not reach, or whose answer failed its checks, with a 5xx.
+// could not reach, or whose answer failed its checks, with a 5xx, and
+// relays an upstream's own 401 or 403 marked NoChallenge. A member's own
+// refusal has no such mark and is not a fault.
 func memberFault(err error) bool {
 	var answer *apierror.Error
 	var upstream *source.HTTPError
@@ -45,9 +48,10 @@ func memberFault(err error) bool {
 	case errors.Is(err, source.ErrUnavailable), errors.Is(err, context.DeadlineExceeded):
 		return true
 	case errors.As(err, &upstream):
-		return upstream.Status >= http.StatusInternalServerError
+		return upstreamRefusal(upstream.Status) || upstream.Status >= http.StatusInternalServerError
 	case errors.As(err, &answer):
-		return answer.Status >= http.StatusInternalServerError
+		return answer.NoChallenge && upstreamRefusal(answer.Status) ||
+			answer.Status >= http.StatusInternalServerError
 	}
 	return false
 }
