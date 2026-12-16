@@ -63,7 +63,7 @@ func newRemoteFixture(t *testing.T) *remoteFixture {
 		t.Fatal(err)
 	}
 	if err := f.db.Permissions().
-		Create(t.Context(), accesstest.Permission{Name: "remote-read", Resources: map[accessapi.ResourceType]accesstest.Resource{accessapi.ResourceArtifact: {Actions: accesstest.Grants{Users: map[string]accessapi.Actions{"reader": accessapi.ActionRead}}, Targets: map[string]accesstest.Target{"remote": {Include: []string{"ns/name/aws/1.0.0.zip", "archives/1.0.0.zip"}}}}}}); err != nil {
+		Create(t.Context(), accesstest.Permission{Name: "remote-read", Resources: map[accessapi.ResourceType]accesstest.Resource{accessapi.ResourceArtifact: {Actions: accesstest.Grants{Users: map[string]accessapi.Actions{"reader": accessapi.ActionRead}}, Targets: map[string]accesstest.Target{"remote": {Include: []string{".terraform/modules/ns/name/aws/versions", ".terraform/modules/ns/name/aws/1.0.0/download", "archives/1.0.0.zip"}}}}}}); err != nil {
 		t.Fatal(err)
 	}
 	// Deploy/Cache on the whole remote, without Read: the reads fill the
@@ -776,7 +776,7 @@ func TestAccRemoteModuleCurrentDisclosureAndSourceFences(t *testing.T) {
 	original := f.svc.Revalidate
 	f.svc.Revalidate = func(ctx context.Context, q source.Request, p source.Permit) error {
 		if q.Resource.Kind == source.ResourceKindArtifact &&
-			q.Resource.Path == "ns/name/aws/2.0.0.zip" {
+			q.Resource.Path == ".terraform/modules/ns/name/aws/2.0.0/download" {
 			return source.ErrDenied
 		}
 		return original(ctx, q, p)

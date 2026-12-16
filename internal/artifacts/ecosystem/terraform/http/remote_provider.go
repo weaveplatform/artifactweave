@@ -22,13 +22,15 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
-// providerMetadata reads one upstream metadata document. A lookup, a read
-// on the way to another answer, is refused by the blackout alone
-// (R4): the registry's documents a client asks for are checked at their 7.x
-// cache paths before any read (remoteProvider), and each file a bundle
-// fetches at its cache path, where the remote cache admits it too. The
-// upstream mirror's documents, which have no 7.x counterpart, keep the
-// policy at the provider's folder [I].
+// providerMetadata reads one upstream metadata document, with Read checked
+// at folder: the registry's documents' 7.x cache folder
+// (providerCacheFolder), or the upstream mirror's provider folder. A
+// lookup, a read on the way to another answer, is refused by the blackout
+// alone (R4): the registry's documents a client asks for are checked at
+// their 7.x cache paths before any read (remoteProvider), and each file a
+// bundle fetches at its cache path, where the remote cache admits it too.
+// The upstream mirror's documents, which have no 7.x counterpart, keep Read
+// and the policy at the provider's mirror folder [I].
 func (h handler) providerMetadata(
 	r *http.Request,
 	path, target, folder, variant string,
@@ -125,7 +127,7 @@ func (h handler) upstreamProviderVersions(
 	r *http.Request,
 	q providerOp,
 ) ([]remoteProviderVersion, source.Result, error) {
-	service, discovery, err := h.providerService(r, q.name)
+	service, discovery, err := h.providerService(r, providerCacheFolder(q))
 	if err != nil {
 		return nil, source.Result{}, err
 	}
@@ -133,7 +135,7 @@ func (h handler) upstreamProviderVersions(
 		r,
 		"provider-metadata/"+q.name+"/versions",
 		service+escapeModulePath(q.name)+"/versions",
-		q.name,
+		providerCacheFolder(q),
 		"terraform-provider-versions-v1",
 		true,
 		func(body io.Reader, _ string) error { _, e := parseRemoteProviderVersions(body, q); return e },
@@ -156,7 +158,7 @@ func (h handler) upstreamProviderPackage(
 	r *http.Request,
 	q providerOp,
 ) (remoteProviderPackage, source.Result, string, error) {
-	service, discovery, err := h.providerService(r, q.name)
+	service, discovery, err := h.providerService(r, providerCacheFolder(q))
 	if err != nil {
 		return remoteProviderPackage{}, source.Result{}, "", err
 	}
@@ -170,7 +172,7 @@ func (h handler) upstreamProviderPackage(
 		r,
 		"provider-metadata/"+suffix,
 		service+suffix,
-		q.name,
+		providerCacheFolder(q),
 		"terraform-provider-package-v1",
 		true,
 		func(body io.Reader, actual string) error {
@@ -427,11 +429,13 @@ func (h handler) remoteProvider(w http.ResponseWriter, r *http.Request, q provid
 			return
 		}
 	}
-	if !h.k.RequireFolder(w, r, providerFolder(q), api.ActionRead) {
+	if q.isUpstreamMirror {
+		if h.k.RequireFolder(w, r, providerFolder(q), api.ActionRead) {
+			h.remoteProviderMirrorUpstream(w, r, q)
+		}
 		return
 	}
-	if q.isUpstreamMirror {
-		h.remoteProviderMirrorUpstream(w, r, q)
+	if !h.k.Require(w, r, providerDocument(q), api.ActionRead) {
 		return
 	}
 	if err := h.k.CheckDocument(r, providerDocument(q)); err != nil {
@@ -552,7 +556,7 @@ func (h handler) providerVersionVisibility(
 	if len(platforms) > 0 {
 		for _, platform := range platforms {
 			q.os, q.arch = platform.OS, platform.Arch
-			path := providerListingPath(q)
+			path := providerDownloadDocument(q)
 			if h.k.Can(r, path, api.ActionRead) {
 				readable = append(readable, platform)
 				paths = append(paths, path)
@@ -562,7 +566,7 @@ func (h handler) providerVersionVisibility(
 	}
 	for _, platform := range providerPlatforms {
 		q.os, q.arch = platform.OS, platform.Arch
-		path := providerListingPath(q)
+		path := providerDownloadDocument(q)
 		if !h.k.Can(r, path, api.ActionRead) {
 			continue
 		}
@@ -601,7 +605,7 @@ func (h handler) remoteProviderMirror(
 	results := []source.Result{result}
 	for _, platform := range platforms {
 		q.os, q.arch = platform.OS, platform.Arch
-		if !h.k.Can(r, providerListingPath(q), api.ActionRead) {
+		if !h.k.Can(r, providerDownloadDocument(q), api.ActionRead) {
 			continue
 		}
 		bundle, err := h.providerBundle(r, q, nil)

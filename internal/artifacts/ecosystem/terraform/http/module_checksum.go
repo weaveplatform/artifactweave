@@ -177,7 +177,7 @@ func (h handler) resolveModuleChecksum(r *http.Request, m tf.Module, location mo
 	resource := source.Resource{
 		Kind: source.ResourceKindMetadata, Method: http.MethodGet, Path: "module-metadata/checksum",
 		ExternalURL: target, CheckURL: moduleURLGuard(c, target),
-		PermissionFolder: true, PermissionPath: m.Package(), BlackoutOnly: true,
+		PermissionFolder: true, PermissionPath: moduleCacheFolder(m), BlackoutOnly: true,
 		// Validation selects a record for this archive. Its private URL must
 		// distinguish admission variants even when two modules share one file.
 		Variant: "terraform-module-checksum-v1:url-policy-v2:" + location.Target,

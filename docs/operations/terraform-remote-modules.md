@@ -103,8 +103,9 @@ archive paths. Larger discovery fails explicitly rather than returning a partial
 
 ## Authorization and delivery
 
-Versions disclose only versions whose archive the caller may read at
-`namespace/name/system/1.0.0.tar.gz`. Permission checks run again immediately before
+Versions disclose only versions whose `/download` document the caller may read at
+`.terraform/modules/<namespace>/<name>/<system>/<version>/download` (#1291; whether 7.x
+filters the list is not observable [I]). Permission checks run again immediately before
 metadata or bytes leave the server. Archive URLs remain under the public artifactweave
 base; the upstream `X-Terraform-Get` value never becomes a client redirect.
 
@@ -115,8 +116,9 @@ tag and cached at the VCS tag path,
 and the `vcs-default` layout. An HTTP archive whose URL is below the repository's
 `url` is cached at the rest of its URL path, and any other at `external/<host>/<path>`,
 the rule provider files follow. A version's `/download` and the version list are
-checked at `.terraform/modules/<namespace>/<name>/<system>/...`, so an include list
-needs `.terraform/**` as well (RTFACT-30802). Archives cached before #1260 at
+checked for Read, then for the patterns, at
+`.terraform/modules/<namespace>/<name>/<system>/...`, so an include list and a
+permission target need `.terraform/**` as well (RTFACT-30802). Archives cached before #1260 at
 `namespace/name/system/<version>.<ext>` are not moved: the next download fetches the
 archive again under its new path, and the `<key>-cache` storage listing then shows
 that path.

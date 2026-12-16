@@ -192,7 +192,7 @@ func (h handler) virtualProviderDownload(r, mr *http.Request, q providerOp) (any
 }
 
 func (h handler) virtualRemoteProviderDownload(r, mr *http.Request, q providerOp) (any, []source.Result, []disclosed, error) {
-	if !h.k.CanFolder(mr, providerFolder(q), api.ActionRead) {
+	if !h.k.Can(mr, providerDocument(q), api.ActionRead) {
 		return nil, nil, nil, missing()
 	}
 	if err := h.k.CheckDocument(mr, providerDocument(q)); err != nil {

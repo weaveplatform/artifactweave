@@ -123,7 +123,7 @@ func (h handler) upstreamModuleVersions(
 	r *http.Request,
 	m tf.Module,
 ) ([]string, source.Result, error) {
-	service, discovery, err := h.moduleService(r, m.Package())
+	service, discovery, err := h.moduleService(r, moduleCacheFolder(m))
 	if err != nil {
 		return nil, source.Result{}, err
 	}
@@ -131,7 +131,7 @@ func (h handler) upstreamModuleVersions(
 		r,
 		"module-metadata/"+m.Package()+"/versions",
 		service+escapeModulePath(m.Package())+"/versions",
-		m.Package(),
+		moduleCacheFolder(m),
 		"terraform-module-versions-v1",
 		false,
 		func(body io.Reader, _ string) error { _, e := parseModuleVersions(body, m); return e },
@@ -153,7 +153,7 @@ func (h handler) upstreamModuleLocation(
 	r *http.Request,
 	m tf.Module,
 ) (moduleSource, source.Result, error) {
-	service, discovery, err := h.moduleService(r, m.Package())
+	service, discovery, err := h.moduleService(r, moduleCacheFolder(m))
 	if err != nil {
 		return moduleSource{}, source.Result{}, err
 	}
@@ -167,7 +167,7 @@ func (h handler) upstreamModuleLocation(
 		r,
 		"module-metadata/"+m.Package()+"/"+m.Version+"/download",
 		endpoint,
-		m.Package(),
+		moduleCacheFolder(m),
 		"terraform-module-location-v4",
 		true,
 		func(body io.Reader, actual string) error { _, e := parseModuleLocation(body, actual, c); return e },
@@ -193,14 +193,11 @@ func (h handler) upstreamModuleLocation(
 }
 
 func (h handler) remoteModule(w http.ResponseWriter, r *http.Request, q operation) {
-	// 7.x caches a remote's registry metadata under .terraform/ and checks
-	// the remote's patterns there, so include patterns that leave out
-	// .terraform/** refuse it (RTFACT-30802). The provider versions' path
-	// is shown (RTFACT-31026); the modules' is taken to follow it [I]. The
-	// blackout's refusal names the same path.
-	document := ".terraform/modules/" + q.module.Package() + "/versions"
-	if !q.isList {
-		document = ".terraform/modules/" + q.module.Package() + "/" + q.module.Version + "/download"
+	// Include patterns that leave out .terraform/** refuse the document
+	// (RTFACT-30802), and the blackout's refusal names the same path.
+	document := moduleDocument(q.module, q.isList)
+	if !h.k.Require(w, r, document, accessapi.ActionRead) {
+		return
 	}
 	if err := h.k.CheckDocument(r, document); err != nil {
 		h.k.Error(w, r, err)
@@ -319,14 +316,14 @@ func (h handler) remoteModuleVersions(
 	results := []source.Result{result}
 	for _, v := range versions {
 		m.Version = v
-		location, metadata, err := h.upstreamModuleLocation(r, m)
+		path := moduleDownloadDocument(m)
+		if !h.k.Can(r, path, accessapi.ActionRead) {
+			continue
+		}
+		_, metadata, err := h.upstreamModuleLocation(r, m)
 		if err != nil {
 			h.k.Error(w, r, err)
 			return
-		}
-		path := location.listingPath(m)
-		if !h.k.Can(r, path, accessapi.ActionRead) {
-			continue
 		}
 		paths = append(paths, path)
 		out = append(out, map[string]string{"version": v})
@@ -494,6 +491,13 @@ func (h handler) remoteSignedModule(w http.ResponseWriter, r *http.Request, c cl
 	}
 	if err := h.currentSignedSource(r, c); err != nil {
 		h.k.Error(w, r, err)
+		return
+	}
+	// The location lookup is scoped to the 7.x cache folder (#1291); the
+	// blackout's refusal still names the module, as before. Which path 7.x
+	// names for a signed URL is [I].
+	if err := h.k.CheckBlackedOut(r, m.Package()); err != nil {
+		h.k.Error(w, r, signedMemberError(c, err))
 		return
 	}
 	location, metadata, err := h.upstreamModuleLocation(r, m)
