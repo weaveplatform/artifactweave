@@ -304,6 +304,27 @@ func TestAccMavenRemotePolicyRefusalNamesThePath(t *testing.T) {
 	}
 }
 
+// A remote's download that both its release and snapshot handling and its
+// patterns refuse answers the policy's 409, as a local repository's does
+// (#2500), from the remote and its cache, without asking the upstream.
+func TestAccMavenRemotePolicyBeforePatterns(t *testing.T) {
+	w := newMavenRemoteWorld(t)
+	w.c.HandleSnapshots = new(false)
+	excludes := "org/acme/**"
+	w.c.ExcludesPattern = &excludes
+	w.update()
+	const p = "org/acme/app/1.1-SNAPSHOT/app-1.1-SNAPSHOT.jar"
+	for _, key := range []string{w.c.Key, w.c.Key + "-cache"} {
+		reason := "The repository '" + key + "' rejected the resolution of an artifact '" +
+			key + ":" + p + "' due to conflict in the snapshot release handling policy."
+		rec := w.request(http.MethodGet, "/artifactory/"+key+"/"+p, "reader", "")
+		wantPolicyRefusal(t, rec, http.MethodGet, reason+"; Path: '"+key+":"+p+"'")
+	}
+	if w.up.Count("", "") != 0 {
+		t.Fatal("policy refusal reached upstream", w.up.Requests())
+	}
+}
+
 // Metadata a remote's patterns refuse counts as absent when it would resolve
 // a path: a non-unique snapshot and a version token are fetched as asked, as
 // 6.20's RemoteLatestMavenVersionResolver does ([I], #216), and the metadata

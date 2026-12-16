@@ -282,6 +282,19 @@ that is not. The tokens page answers 404. Clients using `login.v1` take the sepa
   as they are. The checksums of the stored bytes keep every download verifiable. The row in
   the additional data ties a state to its workspace, which survives the rename to
   `state.<ms>.json` and a restore from the trash can.
+- **The whole state sealed, and served sealed through the item download.** This is
+  deliberate and stricter than 7.x, so it is no deviation: a state holds credentials whether
+  or not Terraform marks them sensitive, and a reader of the repository's tree is not a
+  Terraform user of the workspace. 7.x is looser in three ways the sources show:
+  7.161.26's `TerraformAddon.getTerraformStateFileContent` returns "the decrypted content",
+  which the UI's state tab (`TerraformBackendViewService`) shows to any caller with Read on
+  the file **[S]**; [RTFACT-29914](https://jfrog.atlassian.net/browse/RTFACT-29914) (open,
+  2023) reports that only the fields Terraform marks sensitive are encrypted, not the whole
+  file **[J]**; and JFrog's knowledge base (2026-09-24, "How to fix Terraform backend state
+  file decryption failures after master.key rotation") says `encryptStates` defaults to true,
+  that turning it off decrypts the stored states, and that a key rotation does not re-encrypt
+  existing ones **[KB]**. Here an `encryptStates` change applies to later writes only, and a
+  key rotation reseals (above).
 - **`encryptStates` may change.** JFrog's replication note has users turn the flag off on an
   existing repository. Reading by the envelope's header makes a change safe without
   rewriting stored states.

@@ -160,7 +160,7 @@ Sources:
 | The body of that 405 | [I] |
 | A twine upload whose URL ended in `/simple` answered 415 on 6.21.1 | [J] RTFACT-23876 (a user's comment) |
 | uv takes a 405 as a sign that the URL is the index's rather than the upload's | [S] uv `lib.rs:1388-1410` |
-| Overwriting a file needs Delete: a user without it got a 403 since 3.6.0. On 7.26.0 a REST deploy over a file answered `{"errors":[{"status":403,"message":"Not enough permissions to delete/overwrite artifact 'test-libs-release-local:abc-test-art-plugin-0.3.jar' (user: 'abc@jfrog.com' needs DELETE permission)."}]}`. From 7.111 the text is `Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under '<repo>/<path>' (user: '<user>' needs DELETE permission).` (`REQUIRES_DELETE_PERMISSION`), and a twine upload over an existing file gets it from a 7.x server. While the global `hideUnauthorizedResources` is on, the core check records 404 `Artifact deletion error: Could not locate artifact. Path: '<repo>/<path>'` instead; how the closed PyPI handler sends it is unknown | [J] RTFACT-6997 (fixed in 3.6.0), RTFACT-26398; [S] 7.98.19, 7.104.6, 7.111.4 and 7.161.26 OSS `RepositoryServiceImpl.assertNonRootPathDelete`, `ArtifactDeleteFailStatus`; [J] [pypa/twine#1251](https://github.com/pypa/twine/issues/1251) (2025-06, twine 6.1.0: "Not enough permissions to delete/overwrite all artifacts under"); [I] the PyPI handler under the setting |
+| Overwriting a file needs Delete: a user without it got a 403 since 3.6.0. On 7.26.0 a REST deploy over a file answered `{"errors":[{"status":403,"message":"Not enough permissions to delete/overwrite artifact 'test-libs-release-local:abc-test-art-plugin-0.3.jar' (user: 'abc@jfrog.com' needs DELETE permission)."}]}`. From 7.111 the text is `Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under '<repo>/<path>' (user: '<user>' needs DELETE permission).` (`REQUIRES_DELETE_PERMISSION`), and a twine upload over an existing file gets it from a 7.x server. While the global `hideUnauthorizedResources` is on, the core check records 404 `Artifact deletion error: Could not locate artifact. Path: '<repo>/<path>'` instead, and the PyPI upload answers it so: a twine upload's overwrite refusal came back 404 "Could not locate artifact '<repo>:<path>'" while hiding was on. The same file uploaded again, same content and same `sha256_digest`, needs Delete too: `assertNonRootPathDelete` does not compare content, and `twine upload` of a file already present, "or do it twice", got the 403 (#2499) | [J] RTFACT-6997 (fixed in 3.6.0), RTFACT-26398; [S] 7.98.19, 7.104.6, 7.111.4 and 7.161.26 OSS `RepositoryServiceImpl.assertNonRootPathDelete`, `ArtifactDeleteFailStatus`; [community] [pypa/twine#1251](https://github.com/pypa/twine/issues/1251) (2025-06, twine 6.1.0: "Not enough permissions to delete/overwrite all artifacts under"), [pypa/twine#918](https://github.com/pypa/twine/issues/918) (2022, the 404 under hiding) |
 | twine 5.1.1's `--skip-existing` took the older 403 for an existing file (`status == 403 and "overwrite artifact" in text`), and Poetry 2.5.1's still does (`status == 403 and "overwrite artifact" in reason_and_text`). Neither matches 7.111's text, which reads "overwrite all artifacts", so against a current 7.x both fail an upload of a file that is already there rather than skip it, and so do they against artifactweave (#1916). twine's maintainers answered #1251 by removing every rule but PyPI's in 6.2.0 and refusing the option for non-PyPI/TestPyPI URLs in 7.0.0 (`Settings.verify_feature_capability`); its remaining 409/400 response checks only apply after that preflight. A 404 under `hideUnauthorizedResources` would not match either rule | [S] twine 5.1.1 `commands/upload.py:58-71`, twine 7.0.0 `commands/upload.py:52-64`, `settings.py`, `docs/changelog.rst` (6.2.0, "Remove hacks that support `--skip-existing`"); Poetry 2.5.1 `uploader.py:368-387`; [J] pypa/twine#1251, pypa/twine#1252 (closed unmerged) |
 | uv takes a failed upload for an existing one when its `--check-url` index lists a file of that name with the same hash | [S] uv `lib.rs:793-900` |
 | Without `name` or `version` in the form, the upload threw "Metadata is not complete, missing name or version" and answered 500 (4.16.0, deferred) | [J] RTFACT-14684 |
@@ -173,9 +173,9 @@ The #541 native-client check on 2026-10-21 also confirmed a client-side restrict
 TestPyPI, before sending an upload.** `Settings.verify_feature_capability` raises
 `UnsupportedConfiguration`. The [7.0.0 source](https://twine.readthedocs.io/en/stable/_modules/twine/settings.html)
 and [changelog](https://twine.readthedocs.io/en/stable/changelog.html#twine-6-2-0-2025-09-04)
-confirm the restriction [S]. This is separate from the server's same-content retry
-and permission-dependent overwrite behavior. A normal `twine upload` is the
-compatible retry for these private repositories.
+confirm the restriction [S]. This is separate from the server's permission-dependent
+overwrite behavior: a repeated `twine upload` of a file already there needs Delete, on 7.x
+and here (#2499).
 
 ## 6. Storage, properties and indexing
 
@@ -330,8 +330,8 @@ Each item below goes on #216 for the live comparison in P19:
 7. The bodies of a successful upload and of the 405 below the root, and what 7.x answers a
    digest mismatch, a form naming another package than the file, a file that is not a
    distribution, `:action=submit`, and a non-multipart `POST` (section 5).
-8. Whether the twine path counts a same-content re-upload as an overwrite needing Delete
-   (section 5).
+8. Settled: the twine path counts a same-content re-upload as an overwrite needing Delete
+   ([community] pypa/twine#1251; [S] `assertNonRootPathDelete`; section 5, #2499).
 9. The value a yanked file's `pypi.yanked` carries, and whether `yanked` is read too
    (section 6).
 10. The 400 for `packages/**` and `simple/**`: its message, and whether copies and moves are
@@ -348,8 +348,7 @@ Each item below goes on #216 for the live comparison in P19:
 17. The claims that rest on Jira alone, in issues neither fixed in a 7.x release nor answered
     by JFrog staff in the issue: the `pypi.normalized.name`, `pypi.requires.python` and
     `pypi.yanked` properties and the lookup by name (RTFACT-29892); the page's head, relative
-    links and `rel="internal"` (RTFACT-30288); the overwrite 403's text on the upload path
-    (RTFACT-26398 shows it on a REST deploy); the upload folder (RTFACT-20390, RTFACT-29973);
+    links and `rel="internal"` (RTFACT-30288); the upload folder (RTFACT-20390, RTFACT-29973);
     the 405 below the root and `PUT` under `/api/pypi/` (RTFACT-29834); 401 or 403 rather than
     404 for a project the caller may not read (RTFACT-17764, Done without a fix version); the
     PEP 658 property (RTFACT-31470); and the metadata depth rule, fixed in 6.9.0

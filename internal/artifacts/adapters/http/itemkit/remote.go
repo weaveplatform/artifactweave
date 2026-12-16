@@ -1096,10 +1096,17 @@ func (s *Kit) mavenSourceRequest(
 	if !acc.File(q.Repo, q.Resource.Path, accessapi.ActionRead) {
 		return q, source.ErrDenied
 	}
+	items := s.Items(s.Store)
 	if err := generic.CheckDownload(q.Repo, q.Resource.Path, false); err != nil {
+		err = policyFirst(ctx, q.Repo, false, q.Resource.Path, err, func(d format.Download) error {
+			d.Cached = false
+			if _, err := items.Resolve(ctx, q.Repo, d); err != nil {
+				return fmt.Errorf("maven source policy: %w", err)
+			}
+			return nil
+		})
 		return q, fmt.Errorf("resolve maven source: %w", err)
 	}
-	items := s.Items(s.Store)
 	if _, err := items.Resolve(
 		ctx,
 		q.Repo,

@@ -190,7 +190,7 @@ Sources:
 | A 7.x local repository answered `query?q=...&skip=0&take=20&prerelease=false&semVerLevel=2.0.0` with `{"totalHits":1,"data":[{"registration":".../registration-semver2/<lower id>/index.json","version","description","licenseUrl","projectUrl","authors":[...],...}]}`, the newest version | [J] RTFACT-29322 (SaaS 2023; the capture is cut after `authors`) |
 | A package is SemVer 2.0.0 when its version has a dot-separated pre-release label or build metadata, or, for nuget.org, when a dependency range has such a bound; such packages are hidden unless `semVerLevel` is 2.0.0 or more | [D] Microsoft package versioning, "Semantic Versioning 2.0.0"; Microsoft implementation guide |
 | On Artifactory, SemVer 2 packages are hidden from clients older than 4.3.0; `artifactory.nuget.disableSemVer2SearchFilterForLocalRepos` keeps the older behaviour | [D] nuget-repositories, "NuGet SemVer 2.0 Package Support"; [S] 6.20 `ConstantValues.java:253` |
-| 7.x rate-limits its NuGet search APIs; no threshold is documented | [D] SaaS [7.125.3](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71253-saas), self-managed 7.125.4 |
+| 7.x rate-limits its NuGet search APIs; no threshold is documented. 7.161.26's `ConstantValues` has the two settings, `artifactory.ph.nuget.search.rate.limit.calls.per.window` and `artifactory.ph.nuget.search.rate.limit.time.window.seconds`, both defaulting to 0, which can only mean off; the NuGet package handler that reads them is closed code (#1416, decision 0038) | [D] SaaS [7.125.3](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71253-saas), self-managed 7.125.4; [CL] changelog 2025-10-23 "Nuget Packages - Rate Limit"; [S] 7.161.26 `ConstantValues` |
 | Search performance fixes: RTDEV-91910 (MySQL, SaaS 7.164.0), RTDEV-93752 (Oracle, 7.161.19), RTDEV-93602 (SQL Server, 7.146.29) | [D] release notes |
 | "Authenticated users may access private NuGet metadata", fixed in 7.146.35, 7.161.16 and SaaS 7.164.0 | [D] release notes, CVE-2026-66378 |
 | Search once missed partial words of an id, such as `Shared` for `Pbp.API.Shared`, which nuget.org finds | [J] RTFACT-18567, a customer's comment |
@@ -387,7 +387,8 @@ Each item below is on #216 for the live comparison in P19:
 3. Registration: the page size, when 7.x inlines leaves, whether it ever writes `published`,
    and whether the `registration` hive hides SemVer 2 packages (section 5).
 4. Search and autocomplete: how terms are matched, the order, the `take` cap, the rate limit's
-   thresholds and what it answers when hit, and the autocomplete URL and answer (section 6).
+   endpoints and what it answers when an operator turns it on (off by default, section 6), and
+   the autocomplete URL and answer (section 6).
 5. The bodies of push and delete answers, the status of a delete, what a relist answers, and
    whether a pre-release can still be pushed over under Enforce Layout (section 7).
 6. Whether a symbols push needs its package, and what a second push of the same symbols

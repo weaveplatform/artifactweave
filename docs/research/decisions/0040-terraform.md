@@ -121,7 +121,8 @@ artifactweave hands Terraform for a file is signed:
   others' URLs. Its claims are:
   - `sub`: the requesting principal, or `anonymous`;
   - `repo` and `path`: the file;
-  - `sha256`: the file's content;
+  - `sha256`: the file's content, where 7.x's `sum` is the SHA-256 of the signed
+    `repoKey/path` (7.161.26 `SignedUrlServiceImpl`) **[S]**;
   - `iat`, and `exp` 90 seconds later, as 7.x's tokens (R31 2.4).
 - A signed request is served only when all of these hold:
   - the signature verifies;
@@ -409,13 +410,15 @@ uses its pasted-token fallback and validates the token through `account/details`
 
 **Signed URLs.** Terraform sends no credentials for any archive, and HashiCorp prescribes
 time-limited, user-specific URLs. 7.x does this with a 90-second HS256 token naming the user
-and a SHA-256 (R31 2.4, 4).
+and a SHA-256 (R31 2.4, 4): of the signed `repoKey/path` string, not of the content
+(7.161.26 `SignedUrlServiceImpl`, the `sum` claim) **[S]**.
 - *An unsigned item URL* would work only on repositories that anonymous users can read.
 - *A token embedded in the URL* would put a long-lived credential in logs.
 - *`.netrc`* would need every user to configure each host twice.
 
-Binding the token to the content's SHA-256 keeps an overwrite between the answer and the
-download from serving the new content under the old answer. Checking Read again at download
+Binding the token to the content's SHA-256, stricter than 7.x's hash of the path on purpose,
+keeps an overwrite between the answer and the download from serving the new content under the
+old answer. The token is opaque to Terraform, so no client sees the difference. Checking Read again at download
 keeps a revoked permission from outliving the 90 seconds.
 
 **Modules.**

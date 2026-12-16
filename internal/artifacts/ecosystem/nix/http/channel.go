@@ -24,7 +24,8 @@ import (
 // that the one redirects to the other, and the page and tarball paths below
 // the second, are inferred (#216).
 
-// channels answers GET and HEAD under channels/: the channel itself, a
+// channels answers GET and HEAD under channels/: the channel itself, its
+// newest snapshot's tarball at channels/<name>/nixexprs.tar.xz, a
 // snapshot's folder and its tarball. Any other path there is not found,
 // as it was before channels were served.
 func (h handler) channels(w http.ResponseWriter, r *http.Request, path string) {
@@ -32,6 +33,9 @@ func (h handler) channels(w http.ResponseWriter, r *http.Request, path string) {
 	switch {
 	case len(parts) == 2 && nixfmt.ValidChannel(parts[1]):
 		h.channel(w, r, parts[1])
+		return
+	case len(parts) == 3 && parts[2] == nixfmt.ChannelFile && nixfmt.ValidChannel(parts[1]):
+		h.channelFile(w, r, parts[1])
 		return
 	case len(parts) == 4 || len(parts) == 5 && parts[4] == nixfmt.ChannelFile:
 		if s, ok := nixfmt.ParseSnapshotDir(strings.Join(parts[:4], "/")); ok {
@@ -55,17 +59,8 @@ func (h handler) channels(w http.ResponseWriter, r *http.Request, path string) {
 // download, and the channel still names it, as a listing keeps a release
 // whose file they reject (R3).
 func (h handler) channel(w http.ResponseWriter, r *http.Request, name string) {
-	folder := "channels/" + name
-	if pkgroute.RequestFrom(r).Repo.Class != repo.Virtual && !h.k.RequireFolder(w, r, folder, accessapi.ActionRead) {
-		return
-	}
-	if err := h.k.CheckBlackedOut(r, folder); err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	s, err := h.newest(r, name)
-	if err != nil {
-		h.fail(w, r, err)
+	s, ok := h.channelSnapshot(w, r, name)
+	if !ok {
 		return
 	}
 	// A relative reference keeps the scheme, host and any proxy's prefix
@@ -77,6 +72,41 @@ func (h handler) channel(w http.ResponseWriter, r *http.Request, name string) {
 	w.Header().Set("Location", target)
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.WriteHeader(http.StatusFound)
+}
+
+// channelFile serves the tarball of the snapshot channel name redirects to,
+// at the channel's own URL followed by nixexprs.tar.xz, the URL JFrog's Nix
+// guide gives nix-channel --add for credentials in the URL from Nix 2.35.5:
+// libcurl 8.23.0 and later drop them from the effective URL nix-channel
+// appends the tarball's name to after the redirect, and nix-channel unpacks
+// a URL that ends in .tar.xz as it is (nix-channel.cc, update). It checks
+// what channel checks, in its order, then serves the tarball as its
+// snapshot's URL does, whose download policy refuses it at its stored path.
+// 200 rather than a redirect to that URL, which would leave the credentials
+// to libcurl again [I: 7.x's status is closed code].
+func (h handler) channelFile(w http.ResponseWriter, r *http.Request, name string) {
+	if s, ok := h.channelSnapshot(w, r, name); ok {
+		h.snapshotFile(w, r, s)
+	}
+}
+
+// channelSnapshot is the snapshot channel name names, after Read on the
+// channel (DV-057) and its blackout; false once it has answered w.
+func (h handler) channelSnapshot(w http.ResponseWriter, r *http.Request, name string) (nixfmt.Snapshot, bool) {
+	folder := "channels/" + name
+	if pkgroute.RequestFrom(r).Repo.Class != repo.Virtual && !h.k.RequireFolder(w, r, folder, accessapi.ActionRead) {
+		return nixfmt.Snapshot{}, false
+	}
+	if err := h.k.CheckBlackedOut(r, folder); err != nil {
+		h.fail(w, r, err)
+		return nixfmt.Snapshot{}, false
+	}
+	s, err := h.newest(r, name)
+	if err != nil {
+		h.fail(w, r, err)
+		return nixfmt.Snapshot{}, false
+	}
+	return s, true
 }
 
 // newest returns the snapshot channel name names in r's repository: in a

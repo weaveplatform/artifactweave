@@ -292,3 +292,39 @@ func TestAccRegistryRemoteUpstreamRefusal(t *testing.T) {
 		}
 	}
 }
+
+// TestAccRegistryHiddenPullRefusals: with the stored
+// hideUnauthorizedResources on, a manifest or blob pull the permissions
+// refuse answers 404 MANIFEST_UNKNOWN or BLOB_UNKNOWN, a remote's and an
+// anonymous caller's too, as 7.161.26's download hides a read refusal; a
+// tags list keeps its 403 (#2498). Before, each answered 403.
+func TestAccRegistryHiddenPullRefusals(t *testing.T) {
+	w := refusalWorld(t)
+	if err := w.rt.Store.Settings().Put(t.Context(), settings.SettingHideUnauthorizedResources, true); err != nil {
+		t.Fatal(err)
+	}
+	digest := "sha256:" + strings.Repeat("a", 64)
+	for _, c := range []struct {
+		name, path string
+		as         map[string]string
+		status     int
+		code       string
+	}{
+		{"manifest", "/v2/docker-local/app/manifests/v1", basic("denied", "pw"), http.StatusNotFound, "MANIFEST_UNKNOWN"},
+		{"blob", "/v2/docker-local/app/blobs/" + digest, basic("denied", "pw"), http.StatusNotFound, "BLOB_UNKNOWN"},
+		{
+			"anonymous manifest", "/v2/docker-local/app/manifests/v1",
+			tokenFor(t, w.h, "", "repository:docker-local/app:pull"), http.StatusNotFound, "MANIFEST_UNKNOWN",
+		},
+		{"remote manifest", "/v2/remote/app/manifests/v1", basic("denied", "pw"), http.StatusNotFound, "MANIFEST_UNKNOWN"},
+		{"tags list", "/v2/docker-local/app/tags/list", basic("denied", "pw"), http.StatusForbidden, "UNAUTHORIZED"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rec := do(t, w.h, http.MethodGet, c.path, c.as, "")
+			if rec.Code != c.status || !strings.Contains(rec.Body.String(), `"code":"`+c.code+`"`) ||
+				rec.Header().Get("WWW-Authenticate") != "" {
+				t.Fatalf("%d %v %s, want %d %s", rec.Code, rec.Header(), rec.Body, c.status, c.code)
+			}
+		})
+	}
+}

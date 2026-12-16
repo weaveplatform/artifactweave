@@ -93,13 +93,21 @@ nix-channel --add \
 nix-channel --update
 ```
 
-The JFrog guide puts the credentials in the channel URL. `nix-channel`
-downloads that URL, then downloads `nixexprs.tar.xz` below the final URL
-libcurl reports, and libcurl 8.23.0 and later leave the credentials out of
-that URL. The pinned Nix 2.35.5 image has libcurl 8.23.0, so the tarball
-download carries no credentials, whatever the server answers. For a
-repository that needs a login, give Nix the credentials in its netrc file
-(`netrc-file`, `/etc/nix/netrc` by default), as for the binary cache.
+The JFrog guide puts the credentials in the channel URL, and from Nix 2.35.5
+that URL must end in `nixexprs.tar.xz`:
+
+```sh
+nix-channel --add   https://<user>:<token>@registry.example/artifactory/api/nix/nix-local/channels/nixpkgs-25.11/nixexprs.tar.xz nixpkgs
+```
+
+`channels/<channel>/nixexprs.tar.xz` answers 200 with the tarball of the
+snapshot `channels/<channel>` redirects to, after the same checks (#2501).
+`nix-channel` unpacks a URL that ends in `.tar.xz` as it is, so the one request
+carries the credentials. Followed from `channels/<channel>` instead,
+`nix-channel` downloads `nixexprs.tar.xz` below the final URL libcurl reports,
+and libcurl 8.23.0 and later, which the pinned Nix 2.35.5 image has, leave the
+credentials out of that URL. The netrc file (`netrc-file`, `/etc/nix/netrc` by
+default) works with either URL, as for the binary cache.
 
 The flavor is `nixpkgs` or `nixos`. The upload must be an xz-compressed tar
 archive with at least one entry; anything else is refused with 400 "invalid

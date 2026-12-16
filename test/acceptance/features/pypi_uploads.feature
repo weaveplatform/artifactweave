@@ -43,7 +43,7 @@ Feature: PyPI clients publish distributions and report builds
     And the JSON field "buildInfo.modules.0.dependencies" has 1 entries
     And the JSON field "buildInfo.modules.0.dependencies.0.id" equals "acme-smoke:1.0.0"
 
-  Scenario: twine needs Delete permission to replace changed bytes of the same version
+  Scenario: twine needs Delete permission to upload an existing file again
     When I PUT "/artifactory/api/security/users/python-writer" as admin with body:
       """
       {"name":"python-writer","email":"writer@example.invalid","password":"Python-writer-123"}
@@ -57,7 +57,8 @@ Feature: PyPI clients publish distributions and report builds
     When I run twine "upload --repository-url {url}/api/pypi/pypi-local/ --username python-writer --password Python-writer-123 dist/acme_smoke-1.0.0-py3-none-any.whl"
     Then the command succeeds
     When I run twine "upload --repository-url {url}/api/pypi/pypi-local/ --username python-writer --password Python-writer-123 dist/acme_smoke-1.0.0-py3-none-any.whl"
-    Then the command succeeds
+    Then the command fails
+    And the server answered 403 to POST "/artifactory/api/pypi/pypi-local/"
     Given a Python wheel "acme-smoke" at "1.0.0" in "replacement" with module "GREETING = 'a different build'"
     When I run twine "upload --repository-url {url}/api/pypi/pypi-local/ --username python-writer --password Python-writer-123 replacement/acme_smoke-1.0.0-py3-none-any.whl"
     Then the command fails
@@ -70,6 +71,8 @@ Feature: PyPI clients publish distributions and report builds
       {"name":"python-publish","repositories":["pypi-local"],"includesPattern":"**","principals":{"users":{"python-writer":["r","w","d"]}}}
       """
     Then the response status is 200
+    When I run twine "upload --repository-url {url}/api/pypi/pypi-local/ --username python-writer --password Python-writer-123 dist/acme_smoke-1.0.0-py3-none-any.whl"
+    Then the command succeeds
     When I run twine "upload --repository-url {url}/api/pypi/pypi-local/ --username python-writer --password Python-writer-123 replacement/acme_smoke-1.0.0-py3-none-any.whl"
     Then the command succeeds
     When I run pip "download --no-deps --no-cache-dir --index-url {authurl}/api/pypi/pypi-local/simple/ --dest replaced acme-smoke==1.0.0"

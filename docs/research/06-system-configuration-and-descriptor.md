@@ -641,8 +641,10 @@ REST surfaces 7.161.26 also hides, each with its own answer:
   404 with no challenge, which it gives only a 403. So the item deploy route answers a
   deploy over a file without Delete with 404 `Artifact deletion error: Could not locate
   artifact. Path: '<repo>/<path>'`, naming the file the 403 names, to an anonymous caller
-  too. The package formats' own upload endpoints keep their 403, their 7.x handlers
-  being closed code **[I]**.
+  too. The PyPI upload answers so as well, as a twine upload showed it under hiding
+  ([pypa/twine#918](https://github.com/pypa/twine/issues/918); #2499). The other package
+  formats' own upload endpoints keep their 403, their 7.x handlers being closed code
+  **[I]**.
 - The REST exception mappers: `interceptForbiddenStatus` (84-93) answers an anonymous
   caller's forbidden with a bare 404 instead of the 401 challenge, which
   `RestResponseFilter` fills in as 404 `Not Found`. Jersey applies the

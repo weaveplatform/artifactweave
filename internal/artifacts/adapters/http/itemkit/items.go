@@ -190,9 +190,10 @@ func OverwriteRefusal(ctx context.Context, e *item.OverwriteDeniedError) error {
 // answer that hides it. While the global hideUnauthorizedResources is on,
 // 7.161.26's assertNonRootPathDelete records ARTIFACT_NOT_FOUND for an
 // overwrite (3428-3444), and handleInvalidDeployPathError sends its 404 with
-// no challenge, since only a 403 earns the anonymous user one. Package
-// formats' own upload endpoints are closed code in 7.x, so they keep
-// OverwriteRefusal whatever the setting.
+// no challenge, since only a 403 earns the anonymous user one. The PyPI
+// upload answers so too, as pypa/twine#918 shows it hidden; the other
+// package formats' own upload endpoints are closed code in 7.x, so they
+// keep OverwriteRefusal whatever the setting.
 func DeployRefusal(ctx context.Context, e *item.OverwriteDeniedError) error {
 	return apierror.Hide(OverwriteRefusal(ctx, e), apierror.New(http.StatusNotFound, e.NotFound()))
 }
@@ -449,6 +450,14 @@ func Lookup(
 ) (Found, error) {
 	if dl != nil {
 		if err := generic.CheckDownload(c, dl.path, dl.isFolder); err != nil {
+			err = policyFirst(ctx, c, cached, dl.path, err, func(d format.Download) error {
+				if dl.resolve == nil {
+					return nil
+				}
+				d.Matrix = dl.matrix
+				_, err := dl.resolve(ctx, c, d)
+				return err
+			})
 			dl.denied(c, asNamed(c, cached, err))
 			return Found{}, err //nolint:wrapcheck // a RejectionError is the answer
 		}
@@ -463,6 +472,38 @@ func Lookup(
 		dl.denied(c, asNamed(c, cached, err))
 	}
 	return f, err
+}
+
+// policyFirst is refused, the patterns' or the blackout's refusal of path
+// in c, unless c is a Maven-group repository whose release and snapshot
+// policy refuses path as well and the blackout passes it: then it is the
+// policy's 409. 7.161.26's RealRepoBase.assertValidPath checks the blackout,
+// then that policy, then the patterns, for a download (DbLocalRepo and
+// RemoteRepoBase checkDownloadIsAllowed) as for a deploy; artifactweave
+// checks the policy in the format's Resolve, after the patterns, so a path
+// both refuse is asked again here. resolve runs the format's Resolve for a
+// download.
+func policyFirst(
+	ctx context.Context,
+	c repo.Config,
+	cached bool,
+	path string,
+	refused error,
+	resolve func(format.Download) error,
+) error {
+	handles := func(b *bool) bool { return b == nil || *b }
+	// With both on, the policy refuses nothing, and Resolve is not run for a
+	// path the patterns refuse.
+	if c.Class == repo.Virtual || !maven.Serves(c.PackageType) ||
+		handles(c.HandleReleases) && handles(c.HandleSnapshots) ||
+		generic.CheckBlackedOut(c, path) != nil {
+		return refused
+	}
+	err := resolve(format.Download{Path: path, Cached: cached || c.Class == repo.Remote})
+	if rejected := policyRefusal(err); rejected != nil && rejected.Status == http.StatusConflict {
+		return rejected
+	}
+	return refused
 }
 
 // lookupStored is Lookup in c, a repository that holds items: a local or

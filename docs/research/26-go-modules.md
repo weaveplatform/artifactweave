@@ -316,7 +316,14 @@ historical evidence, not the current implementation status.
 These go to the live-capture list ([#216](https://github.com/weaveplatform/artifactweave/issues/216)):
 
 1. The case form Artifactory stores a module path and version in: as `jf gp` sends them, or
-   case-encoded (section 4.2).
+   case-encoded (section 4.2). The Jira evidence is mixed and mostly 6.x:
+   [RTFACT-17178](https://jfrog.atlassian.net/browse/RTFACT-17178) (6.2.0) decodes
+   case-encoded module paths, [RTFACT-18624](https://jfrog.atlassian.net/browse/RTFACT-18624)
+   and [RTFACT-18874](https://jfrog.atlassian.net/browse/RTFACT-18874) show a plain module
+   folder with an escaped version, [RTFACT-29360](https://jfrog.atlassian.net/browse/RTFACT-29360)
+   (7.49.6, open) a module stored escaped that answers 404 when requested `%21`-encoded,
+   and [RTFACT-29358](https://jfrog.atlassian.net/browse/RTFACT-29358) a 404 for a local
+   module with capitals.
 2. Which properties Artifactory sets on the stored files beyond those `jf gp` sends, such
    as `go.version`.
 3. How Artifactory composes `@v/list` and `@latest`: the order of the lines, the form of

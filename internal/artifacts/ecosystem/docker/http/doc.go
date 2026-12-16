@@ -94,7 +94,10 @@
 //     endpoint, even while anonymous access is on. A request the caller's
 //     permissions refuse, an anonymous caller's included, answers 403
 //     UNAUTHORIZED with 7.x's message and no challenge, before a registry
-//     token's grant is asked (#1276).
+//     token's grant is asked (#1276). A refused manifest or blob pull
+//     answers MANIFEST_UNKNOWN or BLOB_UNKNOWN instead while
+//     hideUnauthorizedResources is on globally, or through a virtual whose
+//     own flag is on (#2498).
 //   - On a server that authenticates every request (Options.Authenticated),
 //     a request whose principal carries no decider is refused, never
 //     allowed.

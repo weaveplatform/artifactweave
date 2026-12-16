@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -67,6 +68,39 @@ func TestAccMavenPolicyRefusalNamesThePath(t *testing.T) {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			rec := w.do(method, "/artifactory/"+c.key+"/"+c.path, "reader", "")
 			wantPolicyRefusal(t, rec, method, policyRefusal(c.key, c.file))
+		}
+	}
+}
+
+// A download both the release and snapshot handling and the patterns
+// refuse answers the policy's 409, as 7.161.26's RealRepoBase.assertValidPath
+// checks the policy before the patterns for a download (#2500); before, the
+// patterns' 404 answered. A path only the patterns refuse keeps their 404,
+// and a blacked-out repository's 404 comes before either.
+func TestAccMavenPolicyBeforePatterns(t *testing.T) {
+	w := newItemWorld(t, false)
+	excludes := "com/acme/**"
+	for _, c := range []repo.Config{
+		{Key: "mvn-rel", Class: repo.Local, PackageType: repo.Maven, HandleSnapshots: new(false), ExcludesPattern: &excludes},
+		{Key: "mvn-dark", Class: repo.Local, PackageType: repo.Maven, HandleSnapshots: new(false), ExcludesPattern: &excludes, BlackedOut: new(true)},
+	} {
+		if err := w.db.Repos().Create(t.Context(), *repo.Defaults(&c)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const snapshot = "com/acme/app/1.0-SNAPSHOT/app-1.0-SNAPSHOT.jar"
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		rec := w.do(method, "/artifactory/mvn-rel/"+snapshot, "reader", "")
+		wantPolicyRefusal(t, rec, method, policyRefusal("mvn-rel", snapshot))
+	}
+	for path, reason := range map[string]string{
+		"mvn-rel/com/acme/app/1.0/app-1.0.jar": "include/exclude pattern settings",
+		"mvn-dark/" + snapshot:                 "is blacked out",
+	} {
+		rec := w.do(http.MethodGet, "/artifactory/"+path, "reader", "")
+		wantStatus(t, rec, http.StatusNotFound)
+		if !strings.Contains(rec.Body.String(), reason) {
+			t.Errorf("%s: %s, want %q", path, rec.Body, reason)
 		}
 	}
 }
