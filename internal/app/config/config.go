@@ -210,10 +210,12 @@ type AQLTimeout struct {
 
 // Deploy holds the deploy settings.
 type Deploy struct {
-	// EnforceIdenticalChecksumDeploy makes a checksum deploy over a file
-	// with the same content need the delete permission, as Artifactory
-	// 7.x's enforce.permission.check.on.identical.checksum.deploy does. Off
-	// by default, as there, so that a CI re-run of jf rt u by a user who may
+	// EnforceIdenticalChecksumDeploy makes a deploy that declares checksums
+	// (a checksum deploy, or an upload with X-Checksum-Sha1 or
+	// X-Checksum-Sha256) over a file with the same content need the delete
+	// permission, as Artifactory 7.x's
+	// enforce.permission.check.on.identical.checksum.deploy does. Off by
+	// default, as there, so that a CI re-run of jf rt u by a user who may
 	// deploy but not delete succeeds.
 	EnforceIdenticalChecksumDeploy bool `yaml:"enforce_permission_check_on_identical_checksum_deploy"`
 }

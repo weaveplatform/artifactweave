@@ -162,10 +162,11 @@ Sources: <https://github.com/aquasecurity/trivy/discussions/7982> (2024-11-21),
 
 | Detail | Finding | Confidence |
 |---|---|---|
-| Artifactory's base URL (OSS 6.20, `HttpUtils.getServletContextUrl`) | `X-JFrog-Override-Base-Url`, then `X-Artifactory-Override-Base-Url`, then the configured `urlBase` (given the request's scheme), then the servlet request's own server name and port. It never reads `X-Forwarded-Host` itself; a forwarded host reaches it only through what the servlet container or the front proxy makes of the request | Confirmed |
+| Artifactory's base URL (OSS 7.161.26, `HttpUtils.getServletContextUrl`) | `X-JFrog-Override-Base-Url`, then `X-Artifactory-Override-Base-Url`, then the configured `urlBase` (given the request's scheme), then `X-Forwarded-Host` with `X-Forwarded-Proto` when both are present, then the servlet request's own server name and port. It does not read `X-Forwarded-Port`. OSS 6.20 did not read the forwarded host itself | Confirmed |
+| Which header URLs count (OSS 7.161.26, `HttpUtils.isTrustedOverrideBaseUrl`) | an override header's URL, and the URL the two forwarded headers form, count only when `http` or `https`, with a host, and without user information, a query or a fragment; otherwise the next source decides | Confirmed |
 | A forwarded list | for `X-Forwarded-For`, Artifactory takes the first entry, the client's (`HttpUtils.getRemoteClientAddress`: it "might contain multiple entries") | Confirmed |
-| `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Forwarded-Port` as lists | no public source shows Artifactory reading them as lists | Guess |
-| `X-JFrog-Override-Base-Url` | honoured on every request when not blank, with no setting to turn it off: Artifactory returns it with a trailing slash and its own context path (`artifactory`) appended, so the header names the platform root. JFrog's current reverse-proxy guidance has the proxy set it (Reverse Proxy Settings, and the snippet HTTP Settings generates) | Confirmed |
+| `X-Forwarded-Host` and `X-Forwarded-Proto` as lists | OSS 7.161.26 joins the two header values as they are, so a list written with spaces (`a, b`) does not form a valid URL and is passed over | Confirmed |
+| `X-JFrog-Override-Base-Url` | honoured on every request when it passes that check, with no setting to turn it off: Artifactory returns it with a trailing slash and its own context path (`artifactory`) appended, so the header names the platform root. JFrog's current reverse-proxy guidance has the proxy set it (Reverse Proxy Settings, and the snippet HTTP Settings generates) | Confirmed |
 | `X-Artifactory-Override-Base-Url` | honoured after it, returned as given ("original artifactory request url"), so it names the URL with the context path; JFrog's 4.4.0-era guidance made it mandatory for Docker | Confirmed |
 | The configured `urlBase` | used with the servlet request's scheme put in place of its own when they differ | Confirmed |
 
@@ -173,20 +174,25 @@ artifactweave's resolver (decision 0002) reads the `X-Forwarded-*` headers itsel
 chain appends the value it received, so each header can arrive as a comma-separated list
 (`X-Forwarded-Host: art.example.com, ingress.internal:8080`). artifactweave takes each header's
 first entry, the client-facing hop, as Artifactory does for `X-Forwarded-For`, and ignores an
-empty first entry rather than trusting a later, internal one (#249). It reads only the
+empty first entry rather than trusting a later, internal one (#249). Artifactory 7.161.26 passes
+over a list; artifactweave keeps reading its first entry, so that links stay right behind a chain
+of proxies. It reads only the
 `X-Forwarded-*` headers, not RFC 7239's `Forwarded`.
 
-artifactweave follows OSS 6.20's order (#313, decision 0002): `X-JFrog-Override-Base-Url`, then
+artifactweave follows Artifactory's order (#313, decision 0002): `X-JFrog-Override-Base-Url`, then
 the configured `base_url`, then the forwarded headers, then the request. Until #313 it put the
 forwarded headers ahead of the configured base URL, which let any client whose proxy passed on
 its `X-Forwarded-Host` choose the URLs artifactweave hands out, the Docker token realm among
-them. Two differences remain, both recorded in the deviations register: the legacy
+them. Three differences remain, all recorded in the deviations register: forwarded lists and
+`X-Forwarded-Port` are read (DV-217), the legacy
 `X-Artifactory-Override-Base-Url` is not honoured (DV-037), and a configured `base_url` is
 used as written rather than with the request's scheme (DV-038). artifactweave's base URL is
 the platform root, as `X-JFrog-Override-Base-Url` names it, so that header needs no context
 path handling.
 
-Sources: `base/common/src/main/java/org/artifactory/util/HttpUtils.java` in
+Sources: `base/common/src/main/java/org/artifactory/util/HttpUtils.java` and
+`base/utils/src/main/java/org/artifactory/util/UrlValidator.java` in JFrog's published
+Artifactory OSS 7.161.26 source; the first file also in
 knottnhupfer/artifactory-oss at `b99e5649bcad` (Artifactory OSS 6.20); JFrog's Reverse Proxy
 Settings, <https://jfrog.com/help/r/jfrog-artifactory-documentation/reverse-proxy-settings>, and
 HTTP Settings, <https://docs.jfrog.com/installation/docs/http-settings>; the 4.4.0 Docker article,

@@ -81,21 +81,38 @@ against Jira and the legacy release notes (2026-10-18, #378).
 **Overwrites.** A file overwritten with other content is a new file at the old path
 ([#518](https://github.com/weaveplatform/artifactweave/issues/518)):
 - Its properties and download statistics go, unless the path is a Maven non-unique
-  snapshot, which every build overwrites. This is Artifactory 6.20's
-  `DbStoringRepoMixin.clearOldFileData`, which on a SHA-1 change will "remove all the
-  existing metadata"; [RTFACT-16387](https://jfrog.atlassian.net/browse/RTFACT-16387)
-  shows the properties "completely gone" from a user's side. Otherwise a build's, a
-  package's or a user's properties would go on describing content they were never set on.
+  snapshot, which every build overwrites. 7.161.26's `DbStoringRepoMixin.clearOldFileData`
+  resets both when the SHA-1 changes, as 6.20's does;
+  [RTFACT-16387](https://jfrog.atlassian.net/browse/RTFACT-16387) shows the properties
+  "completely gone" from a user's side. Otherwise a build's, a package's or a user's
+  properties would go on describing content they were never set on.
+- 7.161.26 keeps the download statistics all the same: `DbMutableFile.doUpdateNode` writes
+  a file's statistics only on an import's forced update, so the reset that
+  `clearOldFileData` asks for never reaches the database when an existing file is
+  replaced. That is a fault in its code, against what the code means to do, so here the
+  statistics go as `clearOldFileData` intends. Following the intent is not a deviation.
 - A deploy's matrix parameters then replace the file's properties, over the same content
-  too, as 6.20's `saveProperties` sets them with `setProperties`, which clears first.
-  Properties a format adds to a deploy, such as Maven's plugin mark, join the file's.
+  too, as 7.161.26's `DbStoringRepoMixin.saveProperties` sets them with `setProperties`,
+  which clears first. Properties a format adds to a deploy, such as Maven's plugin mark,
+  join the file's. The matrix parameters are set only for a caller who may annotate the
+  file, and 7.161.26 drops them for anyone else with a log line and no refusal
+  (`UploadServiceUtils.populateAndValidateItemPropertiesFromRequest`,
+  `UploadServiceImpl.createDirectory`). Their keys must then meet `PropertyNameValidator`,
+  or the deploy answers 400 naming the key
+  ([#2496](https://github.com/weaveplatform/artifactweave/issues/2496)). The properties
+  API holds keys to no such rule in 7.x, so neither does it here, and keys already stored
+  stay as they are.
 - A copy or move onto a file replaces it whole: the target has the source's properties and
-  none of its own, and the download statistics of neither a copy's target nor the file it
-  replaced; a move brings the source's. 6.20's mover deletes the target before it writes
-  the source (`BaseRepoPathMover.overrideTargetFileIfExist`).
-
-No 7.x source covers any of this, so all of it is inferred **[I]** and on
-[#216](https://github.com/weaveplatform/artifactweave/issues/216).
+  none of its own, and no download statistics, neither its own nor the source's. 7.161.26's
+  mover deletes the target before it writes the source
+  (`MoveCopyHelper.overrideTargetFileIfExist`), and copies the source's info and
+  properties alone (`BaseRepoPathMover.copyVfsFile`, which `moveFile` uses too); the flat
+  mover the trash restore uses builds the target's row with properties and no statistics
+  (`BulkProvider.getItemInfoRow`). Before #2496 a move here kept the source's statistics.
+  That holds for the move API and build promotion, which use that mover. A format's own
+  moves (CRAN's archive migration, npm's work folders, Docker's retained tags and
+  promotions) run on 7.x code that is closed, so they keep the source's statistics as
+  before (`item.Transfer.ResetStats`).
 
 **Blobs.** `internal/platform/blob` is a content-addressed store keyed by sha256. Every
 upload computes four checksums in one pass: SHA-256, SHA-512, SHA-1 and MD5. The other three
@@ -246,11 +263,19 @@ document (**[I]**). Here an administrator passes it as a reader of every file, s
 that no file holds, such as a trashed file's, is uploaded again. Replacing a file with its
 own content needs deploy alone, as on 7.x: a deploy or checksum deploy that declares the
 stored file's SHA-1 or SHA-256 needs no Delete/Overwrite, unless
-`enforce.permission.check.on.identical.checksum.deploy=true` turns the check back on for
-checksum deploys ([known issues](https://docs.jfrog.com/releases/docs/artifactory-known-issues),
+`enforce.permission.check.on.identical.checksum.deploy=true` turns the check back on
+([known issues](https://docs.jfrog.com/releases/docs/artifactory-known-issues),
 7.26.3, RTDEV-24969); here that is
 `deploy.enforce_permission_check_on_identical_checksum_deploy`
-([#400](https://github.com/weaveplatform/artifactweave/issues/400)). Content addressing
+([#400](https://github.com/weaveplatform/artifactweave/issues/400)). The setting covers every
+deploy that declares checksums, not checksum deploys alone: 7.161.26's
+`DbStoringRepoMixin.isFileOverwrite` applies it whenever the request carries a SHA-1 or
+SHA-256, which `UploadServiceImpl` takes from a plain upload's `X-Checksum-Sha1` and
+`X-Checksum-Sha256` as from a checksum deploy's, and a deploy that declares none over an
+existing file always needs Delete/Overwrite
+([#2496](https://github.com/weaveplatform/artifactweave/issues/2496)). The setting's
+default in that source is off (`ConstantValues.enforcePermissionCheckOnIdenticalChecksumDeploy`),
+as here. Content addressing
 makes the check cheap and exact: the item service compares the SHA-256 of the content it
 stores with the file's, so a declaration that the bytes do not bear out replaces nothing.
 Checksum files follow the repository's policy as 7.x serves them

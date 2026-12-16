@@ -135,12 +135,13 @@ func TestAccLongPropertyKeysOnPostgres(t *testing.T) { testLongPropertyKeys(t, o
 // testLongPropertyKeys sets keys of model.PropertyKeyMax characters through
 // every route that sets properties, and refuses one more character on each
 // with a 400 that leaves everything as it was. "é" is two bytes of UTF-8,
-// so the limit counts characters, not bytes.
+// so the limit counts characters, not bytes. The keys start with an ASCII
+// letter, as a deploy's must (model.CheckDeployPropertyName).
 func testLongPropertyKeys(t *testing.T, db harness.Store) {
 	ctx := context.Background()
 	h := propertyServer(t, db)
-	key := strings.Repeat("é", model.PropertyKeyMax)
-	long := strings.Repeat("é", model.PropertyKeyMax+1)
+	key := "k" + strings.Repeat("é", model.PropertyKeyMax-1)
+	long := "k" + strings.Repeat("é", model.PropertyKeyMax)
 	call := func(method, path, body string, status int) {
 		t.Helper()
 		headers := basic("admin", "pw")

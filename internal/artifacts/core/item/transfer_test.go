@@ -212,6 +212,17 @@ func TestUnitCopyAndMoveFolder(t *testing.T) {
 	if st, _ := w.db.Items().Stats(ctx, moved.ID); st.DownloadCount != 1 {
 		t.Fatalf("statistics did not move: %+v", st)
 	}
+	// The move API's moves keep no download statistics, as 7.161.26's
+	// mover copies a file's info and properties alone (#2496).
+	w.transfer(Transfer{
+		From: Target{Repo: w.loc, Path: "m"}, To: Target{Repo: w.loc, Path: "n"},
+		Move: true, ResetStats: true,
+	})
+	if again, ok := w.get(w.loc, "n/1.txt"); !ok {
+		t.Fatal("second move")
+	} else if st, _ := w.db.Items().Stats(ctx, again.ID); st != (model.ItemStats{}) {
+		t.Fatalf("statistics moved: %+v", st)
+	}
 }
 
 func TestUnitCopyRoot(t *testing.T) {

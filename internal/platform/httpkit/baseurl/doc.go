@@ -3,7 +3,7 @@
 // npm tarball links, Helm chart URLs, the NuGet service index, Terraform
 // download URLs, Docker upload locations and file-info URIs all carry absolute
 // URLs. Behind a reverse proxy the request's own host is wrong, so the resolver
-// follows Artifactory's precedence (OSS 6.20 HttpUtils.getServletContextUrl,
+// follows Artifactory's precedence (7.161.26 HttpUtils.getServletContextUrl,
 // research 17): the X-JFrog-Override-Base-Url header, then the configured base
 // URL, then the X-Forwarded-* headers, then the request. A configured base URL
 // is the operator naming the public URL, so a request header the operator does
@@ -18,7 +18,7 @@
 // request, each handler that writes an absolute URL reads the result with
 // From, and the Docker registry's subdomain method reads the host the client
 // addressed with ForwardedHost. It imports only the standard library:
-// context, net, net/http and strings.
+// context, net, net/http, net/url and strings.
 //
 // # Inputs
 //
@@ -50,6 +50,13 @@
 //     the proxy set, comes first. Otherwise a client that can set
 //     X-Forwarded-Host would choose the Docker token realm that other clients
 //     send their credentials to (#313).
+//   - A base URL taken from a header is http or https, has a host, and carries
+//     no user information, query or fragment. One that does not is passed
+//     over for the next source (#2494).
+//   - X-Forwarded-Host counts for the base URL only beside an
+//     X-Forwarded-Proto of http or https (#2494). ForwardedHost itself does
+//     not ask for one: the Docker subdomain method and the peer signature
+//     need the host the client addressed, and build no link from it.
 //   - Each X-Forwarded-* header is a list with one entry per proxy, and only
 //     its first entry, the client-facing hop, counts. An empty first entry
 //     names no host, so a later, internal entry is never trusted (#249).
@@ -68,9 +75,10 @@
 //     URLs come from the resolver when relative URLs are off).
 //   - Research 17: docs/research/17-undocumented-shapes.md, "Base URL behind
 //     proxies" (Artifactory's precedence and its sources).
-//   - Deviations DV-037 and DV-038: docs/implementation/deviations.md (the
-//     legacy X-Artifactory-Override-Base-Url header is not honoured, and the
-//     configured base URL is used as written).
+//   - Deviations DV-037, DV-038 and DV-217: docs/implementation/deviations.md
+//     (the legacy X-Artifactory-Override-Base-Url header is not honoured, the
+//     configured base URL is used as written, and forwarded lists and
+//     X-Forwarded-Port are read).
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules": the platform imports no module.
 //   - Target layout: docs/research/architecture-options/5-modular-monolith.md,
@@ -79,8 +87,9 @@
 //     #p9d-modular-monolith-migration, epic WEB
 //     (https://github.com/weaveplatform/artifactweave/issues/944).
 //   - https://github.com/weaveplatform/artifactweave/issues/249,
-//     https://github.com/weaveplatform/artifactweave/issues/313 and
-//     https://github.com/weaveplatform/artifactweave/issues/1000
+//     https://github.com/weaveplatform/artifactweave/issues/313,
+//     https://github.com/weaveplatform/artifactweave/issues/1000 and
+//     https://github.com/weaveplatform/artifactweave/issues/2494
 //
 // # Status
 //
@@ -88,14 +97,16 @@
 // followed: the first entry of each comma-separated X-Forwarded-* header
 // (#249), and the configured base URL ahead of the forwarded headers, as in
 // Artifactory (#313). Moved here in P9d. P12 CFG-02 (#1826) adds Dynamic and
-// Configured for the descriptor's run-time urlBase.
+// Configured for the descriptor's run-time urlBase. P19 (#2494) checks the
+// URLs the headers give, as Artifactory 7.161.26 does.
 //
 // # Testing
 //
 //   - TestUnitResolvePrecedence: the order of the four sources, trimming,
 //     proxy-chain lists, empty first entries, IPv6 hosts, ports already in
-//     the host, default ports, and an unknown scheme or a port that is not a
-//     number.
+//     the host, default ports, a missing or unknown scheme, a refused
+//     override, and a port that is not a number.
+//   - TestUnitResolveRefusesUntrustedURLs: the URLs neither header may give.
 //   - TestAccMiddlewareAndFrom: Middleware stores the base URL that From
 //     reads, and From on a bare context returns "".
 //   - TestAccDynamicAndConfigured: the configured base read per request and

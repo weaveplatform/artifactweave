@@ -184,7 +184,7 @@ func (s ArtifactoryAPI) transfer(w http.ResponseWriter, r *http.Request, move bo
 		To:         item.Target{Repo: target, Path: toPath, CheckCurrent: s.PublicationCheck(target)},
 		IntoFolder: into, Move: move, Dry: dry, FailFast: failFast,
 		TranslateLayouts: !suppress, CanOverwrite: canOverwrite,
-		By: p.Name,
+		ResetStats: true, By: p.Name,
 	})
 	switch {
 	case errors.Is(err, item.ErrInvalidTransfer):

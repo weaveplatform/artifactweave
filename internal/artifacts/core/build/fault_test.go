@@ -8,6 +8,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
@@ -230,6 +231,13 @@ func (f faultyItems) FindByChecksum(
 	return f.ItemStore.FindByChecksum(ctx, c, p)
 }
 
+func (f faultyItems) Search(ctx context.Context, q *aql.Query, o aql.Options) ([]aql.Hit, error) {
+	if f.fail == "search" {
+		return nil, errBoom
+	}
+	return f.ItemStore.Search(ctx, q, o)
+}
+
 type faultyRepos struct {
 	port.RepoStore
 	fail string
@@ -296,8 +304,10 @@ func TestUnitFaults(t *testing.T) {
 			_, err := s.Artifacts(ctx, "", "seeded", "1", everyone)
 			return err
 		}},
-		{"find", searchSeeded},
-		{"properties", searchSeeded},
+		{"search", searchSeeded},
+		{"repo:libs-local", searchSeeded},
+		{"item:app/a.bin", searchDeployed},
+		{"repo:fed", searchDeployed},
 		{"runs", findSeeded("")},
 		{"promotions", findSeeded("Released")},
 		{"byid", findSeeded("")},
@@ -365,10 +375,10 @@ func TestUnitPromotionFaults(t *testing.T) {
 		{"get", promote(Promotion{})},
 		{"repo:release-local", promote(Promotion{TargetRepo: "release-local"})},
 		{"repo:release-local", promote(Promotion{TargetRepo: "release"})},
-		{"find", promote(Promotion{Artifacts: true})},
-		{"properties", promote(Promotion{Artifacts: true})},
+		{"search", promote(Promotion{Artifacts: true})},
 		{"repo:libs-local", promote(Promotion{Artifacts: true})},
 		{"find", promote(Promotion{Dependencies: true})},
+		{"repo:libs-local", promote(Promotion{Dependencies: true})},
 		{"itemput", promote(Promotion{TargetRepo: "release-local", Artifacts: true})},
 		{"item:app/a.bin", promote(Promotion{Artifacts: true, Properties: tagged})},
 		{"patch", promote(Promotion{Artifacts: true, Properties: tagged})},
@@ -398,6 +408,22 @@ func findSeeded(status string) func(s *Service) error {
 		_, err := s.Find(context.Background(), "", "seeded", Latest, status, everyone)
 		return err
 	}
+}
+
+// searchDeployed searches a run whose artifacts name the repositories
+// they were deployed to, which the search reads before it reads the files
+// there.
+func searchDeployed(s *Service) error {
+	ctx := context.Background()
+	b, err := Parse("", []byte(doc("deployed", "1", started0, moduleOf("m", []string{
+		deployed("a.bin", "libs-local", "app/a.bin", "artifact"),
+		deployed("b.bin", "fed", "app/b.bin", "b"),
+	}, nil))))
+	if err != nil {
+		return err
+	}
+	_, err = s.SearchArtifacts(ctx, b, nil, everyone)
+	return err
 }
 
 func searchSeeded(s *Service) error {
