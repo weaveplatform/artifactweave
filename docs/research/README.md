@@ -167,11 +167,11 @@ Any other claim that rests on Jira alone is still listed on
   [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 **Recording what was checked.** Each research document and decision record states the
-release it was last checked against, as `Checked against: Artifactory 7.161.32`. P19 reads
-the release notes onwards from there. A document's label table adds **[KB]** and **[J]**
+release it was last checked against, as `Checked against: Artifactory 7.161.32`. A document's label table adds **[KB]** and **[J]**
 when it cites them.
 
-**P19** brings everything up to the latest 7.x release current when it runs
+**P19** observes Artifactory 7.x on the questions that affect security, stored data or a
+client, and changes artifactweave where it differs; anything else keeps its [I] mark
 ([plan](../implementation/plan.md#p19-live-artifactory-comparison-and-tidy-up)).
 
 ### Where to check 7.x
