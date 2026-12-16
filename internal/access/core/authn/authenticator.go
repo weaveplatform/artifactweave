@@ -135,8 +135,10 @@ func NewAuthenticator(
 // disabled user, and a user without an internal password all answer
 // kernel.ErrBadCredentials alike. While internal password login is switched
 // off (BasicAuthEnabled), internal passwords verify nothing and only an
-// enabled directory can accept the password; with none enabled, every
-// password answers ErrBasicAuthDisabled. While the password encryption
+// enabled directory can accept the password; with none enabled, the login
+// writes the switch back on and goes on (forceInternalPasswords), and only
+// when it stays off does every password answer ErrBasicAuthDisabled.
+// While the password encryption
 // policy is required, a clear-text password outside a UI request
 // (WithUIRequest) answers ErrClearTextPassword. A locked account
 // answers kernel.ErrAccountLocked whatever the password. A correct but
@@ -168,12 +170,15 @@ func (a *Authenticator) Basic(
 	if enabled, err := a.basicEnabled(ctx); err == nil && !enabled {
 		// The switch turns internal passwords off, not a directory's: 7.x
 		// turns it off by default when LDAP is enabled, and LDAP users go on
-		// logging in. With no directory enabled no password can verify, and
-		// the answer is the one the switch always gave.
-		if !a.directoryEnabled(ctx) {
+		// logging in.
+		if a.directoryEnabled(ctx) {
+			internal = false
+		} else if on, _ := a.forceInternalPasswords(ctx); !on {
+			// The switch is still off: either a directory was enabled
+			// meanwhile, which the next login asks, or none can be known
+			// absent, and no password can verify.
 			return kernel.Principal{}, ErrBasicAuthDisabled
 		}
-		internal = false
 	}
 	if p, err := a.encryption(ctx); err == nil && p == accessapi.EncryptionRequired && !uiRequest(ctx) {
 		// Refused before the user is read: nothing about the name or the

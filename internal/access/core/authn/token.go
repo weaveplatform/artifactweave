@@ -217,6 +217,11 @@ func (a *Authenticator) passwordUsable(ctx context.Context, u model.User) error 
 	a.policy.mu.Lock()
 	internal, encryption := a.policy.allowBasicAuth, a.policy.encryption
 	a.policy.mu.Unlock()
+	if !internal && !a.directoryEnabled(ctx) {
+		// 7.x logs an encrypted password in through the same internal
+		// provider, which writes the switch back on (Basic).
+		internal, _ = a.forceInternalPasswords(ctx)
+	}
 	if !internal || encryption == accessapi.EncryptionUnsupported {
 		return kernel.ErrBadCredentials
 	}

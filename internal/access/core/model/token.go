@@ -28,6 +28,12 @@ const (
 	// default leaves the legacy route as it was (research 05 lists the 7.x
 	// value as unconfirmed).
 	LegacyTokenExpiry = time.Hour
+	// LegacyNonAdminMaxExpiry is the longest expires_in a non-administrator
+	// may ask of the legacy POST /api/security/token: 7.161.26's
+	// access.token.non.admin.max.expires.in at its default
+	// (ConstantValues.accessTokenNonAdminMaxExpiresIn), fixed here, as no
+	// owner wants it configurable.
+	LegacyNonAdminMaxExpiry = 365 * 24 * time.Hour
 )
 
 // TokenPurposeEncryptedPassword marks the reference token that stands in for

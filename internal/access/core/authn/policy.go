@@ -31,9 +31,9 @@ const (
 // effect here within this long.
 const policyTTL = 10 * time.Second
 
-// ErrBasicAuthDisabled answers an internal password while internal password
-// login is off (basic_authentication_enabled is false) and no directory
-// accepted the password either.
+// ErrBasicAuthDisabled answers a password while internal password login is
+// off (basic_authentication_enabled is false), no directory is enabled, and
+// the switch could not be written back on (Authenticator.forceInternalPasswords).
 var ErrBasicAuthDisabled = apierror.New(http.StatusUnauthorized,
 	"Basic authentication with a password is disabled; use an access token")
 
@@ -48,7 +48,9 @@ var ErrClearTextPassword = apierror.New(http.StatusUnauthorized,
 // whose UI checkbox is "Disable Internal Password Login". It governs
 // internal passwords and the encrypted passwords standing for them, never a
 // directory's password. Unset means on, as Artifactory ships; enabling the
-// first LDAP connection writes it off (access/core/ldap).
+// first LDAP connection writes it off, and leaving no connection enabled
+// writes it back on (access/core/ldap), as does a login while none is
+// (Authenticator.forceInternalPasswords).
 func BasicAuthEnabled(ctx context.Context, settings platformsettings.SettingsStore) (bool, error) {
 	on := true
 	if err := settings.Get(ctx, platformsettings.SettingBasicAuthEnabled, &on); err != nil &&
@@ -235,6 +237,62 @@ func (a *Authenticator) suspension(ctx context.Context) (model.AccessLockSetting
 	a.policy.mu.Lock()
 	defer a.policy.mu.Unlock()
 	return a.policy.access, true
+}
+
+// forceInternalPasswords writes the internal password switch back on when
+// it is off and no directory is enabled, as 7.161.26's
+// SecurityUtils.forceEnableBasicAuthIfNeeded does on every internal login:
+// with no external login provider, a switch left off would lock every user
+// out, the administrator included. LDAP connections are the only external
+// login provider artifactweave has until P21 brings SAML, OAuth, Crowd and
+// HTTP SSO; which providers Access counts (isAnyExternalProviderEnabled)
+// is closed [I]. The write runs in its own transaction, re-reading both,
+// so a directory enabled meanwhile keeps the switch off, and a directory
+// list that cannot be read writes nothing: only a known absence of
+// providers overrides an administrator's switch.
+// It reports whether the switch is on afterwards.
+func (a *Authenticator) forceInternalPasswords(ctx context.Context) (bool, error) {
+	var on bool
+	write := func(ctx context.Context) error {
+		var err error
+		if on, err = BasicAuthEnabled(ctx, a.settings); err != nil || on {
+			return err
+		}
+		if a.directory != nil {
+			switch enabled, err := a.directory.Enabled(ctx); {
+			case err != nil:
+				return err //nolint:wrapcheck // wrapped below
+			case enabled:
+				return nil
+			}
+		}
+		on = true
+		//nolint:wrapcheck // wrapped below
+		return a.settings.Put(ctx, platformsettings.SettingBasicAuthEnabled, true)
+	}
+	var err error
+	if a.tx != nil {
+		err = a.tx.Tx(ctx, write)
+	} else {
+		err = write(ctx)
+	}
+	if err != nil {
+		return false, fmt.Errorf("auth: turn internal password login back on: %w", err)
+	}
+	a.ForgetPolicies()
+	return on, nil
+}
+
+// internalPasswordsOn is the switch a current-credential check reads. Off
+// with no directory enabled is written back on, as a login would
+// (forceInternalPasswords); a failed write leaves it off.
+func (a *Authenticator) internalPasswordsOn(ctx context.Context) (bool, error) {
+	on, err := BasicAuthEnabled(ctx, a.settings)
+	if err != nil || on || a.directoryEnabled(ctx) {
+		return on, err
+	}
+	on, _ = a.forceInternalPasswords(ctx)
+	return on, nil
 }
 
 // ForgetPolicies drops the cached policies, so a change made through this

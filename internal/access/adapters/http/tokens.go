@@ -223,6 +223,9 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 		if *m.expiresIn < 0 {
 			return token.Issued{}, httpkit.BadRequestf("expires_in must not be negative")
 		}
+		if err := legacyNonAdminExpiry(m, p); err != nil {
+			return token.Issued{}, err
+		}
 		d := time.Duration(*m.expiresIn) * time.Second
 		req.ExpiresIn = &d
 	case m.isLegacy:
@@ -363,6 +366,36 @@ func (t tokenAPI) refresh(
 
 var errRefreshOtherUser = apierror.New(http.StatusForbidden,
 	"The authenticated user must match the user of the access token being refreshed")
+
+// legacyNonAdminExpiry refuses a non-administrator's legacy create whose
+// expires_in is 0 or past LegacyNonAdminMaxExpiry, as 7.161.26's
+// AccessServiceImpl.assertValidExpiresInForNonAdmin does: the route turns
+// that AuthorizationException into its OAuth-style invalid_request
+// (TokenResource.createOrRefreshToken), so the answer is 400, where the
+// Access route keeps errNeverExpires' 403. The message is 7.x's wire text.
+func legacyNonAdminExpiry(m mintRequest, p kernel.Principal) error {
+	limit := int(model.LegacyNonAdminMaxExpiry / time.Second)
+	if !m.isLegacy || p.Admin || *m.expiresIn > 0 && *m.expiresIn <= limit {
+		return nil
+	}
+	return legacyTokenRequestError(fmt.Sprintf(
+		"The user: '%s' can only create user token with expires in larger than 0 and smaller than %d seconds (requested: %d)",
+		p.Name, limit, *m.expiresIn))
+}
+
+// legacyTokenRequestError is a refusal the legacy token route answers as
+// 7.x's TokenRequestException does: 400 with an OAuth error body,
+// {"error":"invalid_request","error_description":...}, not the Artifactory
+// error envelope.
+type legacyTokenRequestError string
+
+func (e legacyTokenRequestError) Error() string { return string(e) }
+
+// legacyTokenErrorBody is TokenResponseErrorModel's JSON.
+type legacyTokenErrorBody struct {
+	Error       string `json:"error"`
+	Description string `json:"error_description"`
+}
 
 // errNeverExpires answers a non-administrator's token that would never
 // expire. createtoken documents 403, "The requested token details are
@@ -876,7 +909,12 @@ func (s SecurityAPI) createLegacyToken(w http.ResponseWriter, r *http.Request) {
 		m.expiresIn = &n
 	}
 	issued, err := tokenAPI(s).mint(r.Context(), m)
-	if err != nil {
+	var refused legacyTokenRequestError
+	switch {
+	case errors.As(err, &refused):
+		httpkit.WriteJSON(w, http.StatusBadRequest, legacyTokenErrorBody{"invalid_request", string(refused)})
+		return
+	case err != nil:
 		httpkit.WriteErr(w, r, err)
 		return
 	}

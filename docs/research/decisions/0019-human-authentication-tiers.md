@@ -144,8 +144,11 @@ UI-based exclusion is replaced by [decision 0042](0042-capability-scope-and-supe
   the switch never affects; or the switch written on
   (`PUT /access/api/v1/config/security/authentication/basic_authentication_enabled`),
   before the connection is enabled or afterwards with a token, which no connection write
-  overwrites. With the switch on, the ordering above still holds. An installation without
-  LDAP sees no change
+  overwrites. With the switch on, the ordering above still holds. Once no connection is
+  enabled the switch goes back on, as 7.161.26's
+  `SecurityUtils.forceEnableBasicAuthIfNeeded` writes it, so internal passwords cannot be
+  locked out with no provider to replace them (#2495). An installation without LDAP sees
+  no change
   ([research 05](../05-platform-identity-and-security-apis.md#internal-password-login)).
 - Administrators set LDAP precedence with `POST /access/api/v1/ldap/settings/reorder`.
   The complete list of connection keys commits as one preference. Login and group

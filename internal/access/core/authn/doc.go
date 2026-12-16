@@ -90,9 +90,11 @@
 //   - Internal password login off (basic_authentication_enabled false)
 //     turns off internal passwords and the encrypted passwords standing for
 //     them, never a directory's: with a directory enabled every Basic
-//     password goes to it, a local user's included; with none, every
-//     password answers ErrBasicAuthDisabled, as before LDAP existed. No user
-//     is exempt, the local administrator included (decision 0019).
+//     password goes to it, a local user's included; with none, a password
+//     login or its recheck writes the switch back on (7.161.26's
+//     SecurityUtils.forceEnableBasicAuthIfNeeded), and only when that
+//     cannot be done does every password answer ErrBasicAuthDisabled. No
+//     user is exempt, the local administrator included (decision 0019).
 //   - The password encryption policy: required refuses a clear-text
 //     password outside a UI request (WithUIRequest) with
 //     ErrClearTextPassword before the user is read, unsupported refuses the

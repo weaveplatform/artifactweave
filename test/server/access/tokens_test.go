@@ -308,17 +308,39 @@ func TestAccTokenCreateRules(t *testing.T) {
 		t.Fatalf("an admin identity token mints for others: %d %s", rec.Code, rec.Body)
 	}
 	// Only an administrator may mint a token that never expires; anyone
-	// else is refused 403 in createtoken's words, on either route.
+	// else is refused 403 in createtoken's words on the Access route.
 	rec = do(t, h, http.MethodPost, "/access/api/v1/tokens", jsonAs(basic("user", "pw")),
 		`{"expires_in":0}`)
 	if rec.Code != http.StatusForbidden ||
 		!strings.Contains(rec.Body.String(), "The requested token details are forbidden") {
 		t.Fatalf("a user's never-expiring token: %d %s", rec.Code, rec.Body)
 	}
-	rec = do(t, h, http.MethodPost, "/artifactory/api/security/token", formAs(basic("user", "pw")),
-		"expires_in=0")
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("a user's never-expiring legacy token: %d %s", rec.Code, rec.Body)
+	// The legacy route holds a non-administrator to more than 0 and at most
+	// 365 days, refused as 7.161.26's TokenResource turns
+	// AccessServiceImpl.assertValidExpiresInForNonAdmin's refusal: 400 and
+	// an OAuth error body.
+	for expiresIn, want := range map[string]int{"0": 400, "31536001": 400, "31536000": 200, "60": 200} {
+		rec = do(t, h, http.MethodPost, "/artifactory/api/security/token", formAs(basic("user", "pw")),
+			"expires_in="+expiresIn)
+		if rec.Code != want {
+			t.Fatalf("a user's legacy token for %s s: %d %s", expiresIn, rec.Code, rec.Body)
+		}
+		if want != 400 {
+			continue
+		}
+		if got, wantBody := rec.Body.String(), `{"error":"invalid_request","error_description":`+
+			`"The user: 'user' can only create user token with expires in larger than 0 and smaller than `+
+			`31536000 seconds (requested: `+expiresIn+`)"}`; strings.TrimSpace(got) != wantBody {
+			t.Fatalf("a user's legacy token for %s s: %s, want %s", expiresIn, got, wantBody)
+		}
+	}
+	if rec = do(t, h, http.MethodPost, "/artifactory/api/security/token", formAs(basic("admin", "pw")),
+		"expires_in=0"); rec.Code != http.StatusOK {
+		t.Fatalf("an administrator's never-expiring legacy token: %d %s", rec.Code, rec.Body)
+	}
+	if rec = do(t, h, http.MethodPost, "/access/api/v1/tokens", jsonAs(basic("user", "pw")),
+		`{"expires_in":31536001}`); rec.Code != http.StatusOK {
+		t.Fatalf("the Access route has no cap for a user: %d %s", rec.Code, rec.Body)
 	}
 	if never := mintAdmin(t, h, `{"expires_in":0}`); never["expires_in"] != float64(0) {
 		t.Fatalf("an administrator's never-expiring token: %v", never)
