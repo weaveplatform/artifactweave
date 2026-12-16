@@ -146,11 +146,17 @@ func (h handler) virtualRemoteProviderPart(r, mr *http.Request, q providerOp) ([
 	if err != nil {
 		return nil, err
 	}
-	if !h.k.CanFolder(mr, providerFolder(q), api.ActionRead) {
-		return nil, missing()
-	}
+	// A remote member is checked at 7.x's cache paths, as the remote is
+	// checked when asked directly (remoteProvider); a local member's
+	// registry paths are its stored layout (decision 0040).
 	if q.isUpstreamMirror {
+		if !h.k.CanFolder(mr, providerFolder(q), api.ActionRead) {
+			return nil, missing()
+		}
 		return h.virtualUpstreamMirrorPart(r, mr, q)
+	}
+	if !h.k.Can(mr, providerDocument(q), api.ActionRead) {
+		return nil, missing()
 	}
 	if err := h.k.CheckDocument(mr, providerDocument(q)); err != nil {
 		return nil, fmt.Errorf("terraform provider metadata policy: %w", err)
@@ -175,7 +181,7 @@ func (h handler) virtualRemoteProviderPart(r, mr *http.Request, q providerOp) ([
 		reads := []source.Result{result}
 		for _, p := range platforms {
 			q.os, q.arch = p.OS, p.Arch
-			path := providerListingPath(q)
+			path := providerDownloadDocument(q)
 			allowed, e := h.virtualProviderAllowed(r, mr, path)
 			if e != nil {
 				return nil, e

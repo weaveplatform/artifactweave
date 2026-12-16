@@ -511,12 +511,35 @@ func remoteFilePath(base, target string) (string, bool) {
 	return path, true
 }
 
-// listingPath is where the version list checks Read on the archive of m's
-// version: its name in the module's own folder, as in a local repository.
-// Where 7.x checks a listing is [I], so the list filters as it did before
-// the archive moved to its 7.x cache path (Path).
-func (s moduleSource) listingPath(m tf.Module) string {
-	return m.Package() + "/" + m.Version + "." + s.Archive
+// moduleDocument is the 7.x cache path of the registry document a client
+// asks a remote for, where Read and the remote's patterns are checked, in
+// that order (DV-057): the version list's, or the version's /download's.
+// 7.x checks a remote's patterns and Read at one path
+// (RemoteRepoBase.checkDownloadIsAllowed, 7.161.26) and caches registry
+// metadata under .terraform/ (RTFACT-30802); the provider versions' path is
+// shown (RTFACT-31026), and the modules' is taken to follow it [I].
+func moduleDocument(m tf.Module, list bool) string {
+	if list {
+		return moduleCacheFolder(m) + "/versions"
+	}
+	return moduleDownloadDocument(m)
+}
+
+// moduleDownloadDocument is the 7.x cache path of m's version's /download
+// document. The version list keeps a version when the caller may read it,
+// a path known before the version's location is read; whether 7.x filters
+// the list at all is closed code [I], and a caller who may not read the
+// archive is still refused it at its own cache path.
+func moduleDownloadDocument(m tf.Module) string {
+	return moduleCacheFolder(m) + "/" + m.Version + "/download"
+}
+
+// moduleCacheFolder is the folder 7.x caches a remote module's registry
+// documents in. The upstream reads of those documents are scoped to it, so
+// the paths the list discloses (moduleDownloadDocument) are checked again
+// at delivery.
+func moduleCacheFolder(m tf.Module) string {
+	return ".terraform/modules/" + m.Package()
 }
 
 // Only GitHub's archive service may leave the configured GitHub origins for

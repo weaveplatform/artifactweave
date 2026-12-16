@@ -37,15 +37,7 @@ func modulePassedOver(err error) bool {
 	if errors.Is(err, kernel.ErrStore) || errors.Is(err, format.ErrStorageFault) {
 		return false
 	}
-	if pkgroute.PassedOver(err) {
-		return true
-	}
-	var upstream *source.HTTPError
-	if errors.As(err, &upstream) && (upstream.Status == 401 || upstream.Status == 403) {
-		return true
-	}
-	var answer *apierror.Error
-	return errors.As(err, &answer) && answer.NoChallenge && (answer.Status == 401 || answer.Status == 403)
+	return pkgroute.PassedOver(err)
 }
 
 func (h handler) virtualModule(w http.ResponseWriter, r *http.Request) {
@@ -207,12 +199,12 @@ func (h handler) modulePart(r, mr *http.Request, op operation) ([]tf.ModuleVersi
 		}
 		return out, nil
 	}
-	if !h.k.CanFolder(mr, op.module.Package(), accessapi.ActionRead) {
+	// A remote member is checked at 7.x's cache paths, as the remote is
+	// checked when asked directly (remoteModule); a local member's registry
+	// paths are its stored layout.
+	document := moduleDocument(op.module, op.isList)
+	if !h.k.Can(mr, document, accessapi.ActionRead) {
 		return nil, kernel.ErrNotFound
-	}
-	document := ".terraform/modules/" + op.module.Package() + "/versions"
-	if !op.isList {
-		document = ".terraform/modules/" + op.module.Package() + "/" + op.module.Version + "/download"
 	}
 	// The real remote applies its metadata policy; outer virtuals filter the
 	// disclosed archive paths rather than this hidden metadata implementation path.
@@ -232,15 +224,15 @@ func (h handler) modulePart(r, mr *http.Request, op operation) ([]tf.ModuleVersi
 		}
 		m := op.module
 		m.Version = v
+		if !h.k.Can(mr, moduleDownloadDocument(m), accessapi.ActionRead) {
+			continue
+		}
 		location, metadata, e := h.upstreamModuleLocation(mr, m)
 		if e != nil {
 			if modulePassedOver(e) {
 				continue
 			}
 			return nil, e
-		}
-		if !h.k.Can(mr, location.listingPath(m), accessapi.ActionRead) {
-			continue
 		}
 		allowed, e := h.virtualAllowed(r, mr, location.Path)
 		if e != nil {

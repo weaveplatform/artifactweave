@@ -38,7 +38,9 @@ Checked against JFrog documentation on 2026-12-09 and the Artifactory OSS 7.161.
 
 **[D]** Missing or invalid credentials receive 401. A caller lacking the required permission receives 403. Both response schemas describe JSON with `errors[]` containing `status` and `message`. Neither schema gives a literal refusal body. [Artifactory endpoint][art]
 
-**[I]** The exact JSON keys present, message strings and token behavior of a current packaged endpoint require [the refusal capture](#artifactory-authorization).
+**[S]** The admission rule is settled from source. `AllowedPermissionScopeDynamicFeature.PermissionScopeFilter` lifts the class's administrator role check for an access token granted `system:metrics:r`; every other caller falls to the administrator role. The only other exception, a SaaS dashboard user (`aolService.isAol() && isDashboardUser()`), does not apply to self-managed. artifactweave's `internal/operations/adapters/http/metrics.go` admits the same callers (`authz.System`: an administrator, or a token whose scope has a matching system entry).
+
+**[I]** The exact JSON keys present and message strings of the refusals require [the refusal capture](#artifactory-authorization).
 
 ## 2. Output format
 
@@ -316,7 +318,7 @@ These are the live comparisons for [P19, issue #216](https://github.com/weavepla
 
 ### Artifactory authorization
 
-**[I]** Compare anonymous, invalid credentials, an unprivileged user, an administrator and a system:metrics:r-only token at the full endpoint. Keep status and redacted complete JSON, including key presence and message literals.
+**[I]** Compare anonymous, invalid credentials, an unprivileged user, an administrator and a system:metrics:r-only token at the full endpoint. Keep status and redacted complete JSON, including key presence and message literals. Who is admitted is settled from source (section 1); only the refusal bodies are open.
 
 ### Installed families
 

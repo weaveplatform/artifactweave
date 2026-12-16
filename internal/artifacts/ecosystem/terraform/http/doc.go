@@ -60,9 +60,12 @@
 //     the request's path, before the index is read, and a file or a
 //     module's /download at the archive's path. Patterns refuse only a
 //     file, and a module's /download whose archive they reject; a release
-//     whose file they reject stays listed. A remote checks its policy at
-//     the 7.x cache path of the registry document a client asks for, under
-//     .terraform/ (RTFACT-30802, RTFACT-31026), and each file at its cache
+//     whose file they reject stays listed. A remote checks Read, then its
+//     policy, at the 7.x cache path of the registry document a client asks
+//     for, under .terraform/ (RTFACT-30802, RTFACT-31026; #1291), its
+//     version lists keep what the caller may read at each version's
+//     .terraform/.../download document [I], a virtual repository checks a
+//     remote member at the same paths, and each file at its cache
 //     path, which is 7.x's: a provider file's URL path below the
 //     Providers URL, or external/<host>/<path>, and a GitHub module's VCS
 //     tag path (remoteFilePath). The lookups on the way are refused by the
@@ -129,6 +132,6 @@
 //     provider routes: blackout, patterns on one archive, patterns on the
 //     .terraform/ metadata paths, and Read permission checked first.
 //   - remote_cache_path_test.go: a remote's 7.x cache paths, under JFrog's
-//     documented include patterns and RTFACT-30802's, and the refusals at
-//     them.
+//     documented include patterns and RTFACT-30802's, permission targets
+//     written for them (#1291), and the refusals at them.
 package terraformhttp

@@ -25,8 +25,14 @@ import (
 // (source.ErrAssumedOffline) answers 404 with
 // RemoteRepoBase.internalGetInfo's reason and the path suffix
 // respondResourceNotFound appends, as missed answers a remote that is set
-// offline. Any other request leaves both to SourceError, which answers
-// them as the misses they also are.
+// offline. A file request the storage quota refused to keep in the cache
+// (kernel.ErrDiskQuota, kernel.ErrStorageQuota) answers the quota's status
+// with "Rejected artifact download request: " and its message, as the
+// same respondFoundResource answers the RepoRejectException of
+// assertStorageQuota, the deploy check's last step; 413 sends no challenge
+// (shouldSendAuthRequired), so an anonymous caller gets it too. Any other
+// request leaves all three to SourceError, which answers the first two as
+// the misses they also are, and the quota as its own answer.
 func remoteMissAnswer(c repo.Config, req ItemRequest, caller kernel.Principal, err error) error {
 	if !fileRequest(c, req) {
 		return nil
@@ -40,6 +46,9 @@ func remoteMissAnswer(c repo.Config, req ItemRequest, caller kernel.Principal, e
 			"Rejected artifact download request: "+denied.Message(),
 		)
 	}
+	if quota := quotaAnswer(err); quota != nil {
+		return quota
+	}
 	if errors.Is(err, source.ErrAssumedOffline) {
 		p := resourcePath(req.Path)
 		// RepoBase.toString is the key.
@@ -48,4 +57,29 @@ func remoteMissAnswer(c repo.Config, req ItemRequest, caller kernel.Principal, e
 		)+pathSuffix(req.Key, p))
 	}
 	return nil
+}
+
+// quotaAnswer is the item route's answer to a cache fill the storage quota
+// refused, err wrapping kernel.ErrDiskQuota or kernel.ErrStorageQuota, or
+// nil. The project quota answers in the envelope of the route's profile, so
+// each of its answers keeps the prefix.
+func quotaAnswer(err error) error {
+	var quota *apierror.Error
+	if !errors.Is(err, kernel.ErrDiskQuota) && !errors.Is(err, kernel.ErrStorageQuota) || !errors.As(err, &quota) {
+		return nil
+	}
+	rejected := func(e *apierror.Error) *apierror.Error {
+		out := *e
+		out.Message = "Rejected artifact download request: " + e.Message
+		out.ByProfile = nil
+		return &out
+	}
+	out := rejected(quota)
+	for profile, e := range quota.ByProfile {
+		if out.ByProfile == nil {
+			out.ByProfile = map[apierror.Profile]*apierror.Error{}
+		}
+		out.ByProfile[profile] = rejected(e)
+	}
+	return out
 }

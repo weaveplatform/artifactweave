@@ -358,11 +358,9 @@ func manifestReference(ref string) bool {
 }
 
 // An upstream's credentials are the remote's, not the caller's. Its refusal
-// cannot prevent a later member from serving a virtual pull.
-func virtualPassedOver(err error) bool {
-	var upstream *source.HTTPError
-	return pkgroute.PassedOver(err) || errors.As(err, &upstream) && (upstream.Status == http.StatusUnauthorized || upstream.Status == http.StatusForbidden)
-}
+// cannot prevent a later member from serving a virtual pull
+// (pkgroute.PassedOver).
+func virtualPassedOver(err error) bool { return pkgroute.PassedOver(err) }
 
 // Cache-only source reads intentionally allow stale copies. An online virtual
 // cache step must pass expired content to the remote's upstream step instead.

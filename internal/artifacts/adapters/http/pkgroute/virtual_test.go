@@ -405,11 +405,16 @@ func TestAccCollectMerges(t *testing.T) {
 }
 
 // TestAccCollectFault: a member read that fails for another reason than
-// one PassedOver reports fails the merge, so it is never answered short.
+// one PassedOver reports fails the merge, so it is never answered short: an
+// upstream's 429, a storage quota's refusal of the member's cache fill and
+// a fault.
 func TestAccCollectFault(t *testing.T) {
 	f, remote := walkFixture(t, nil)
-	remote.err = &source.HTTPError{Status: http.StatusUnauthorized}
-	f.wantPolicy(t, "outer/collect/idx/versions", "merger", http.StatusUnauthorized, "Unauthorized")
+	remote.err = &source.HTTPError{Status: http.StatusTooManyRequests}
+	f.wantPolicy(t, "outer/collect/idx/versions", "merger", http.StatusTooManyRequests, "Too Many Requests")
+	remote.err = kernel.ErrDiskQuota
+	f.wantPolicy(t, "outer/collect/idx/versions", "merger", http.StatusRequestEntityTooLarge,
+		kernel.ErrDiskQuota.Message)
 	remote.err = errors.New("boom")
 	f.wantPolicy(t, "outer/collect/idx/versions", "merger", http.StatusInternalServerError, "")
 	if len(f.faults) == 0 || !strings.Contains(f.faults[len(f.faults)-1].Error(),
@@ -545,15 +550,23 @@ func TestUnitPassedOver(t *testing.T) {
 		{"unreachable", source.ErrUnavailable, true},
 		{"timed out", context.DeadlineExceeded, true},
 		{"upstream 502", &source.HTTPError{Status: http.StatusBadGateway}, true},
-		{"upstream 401", &source.HTTPError{Status: http.StatusUnauthorized}, false},
+		{"upstream 401", &source.HTTPError{Status: http.StatusUnauthorized}, true},
+		{"upstream 403", fmt.Errorf("read: %w", &source.HTTPError{Status: http.StatusForbidden}), true},
 		{"upstream 429", &source.HTTPError{Status: http.StatusTooManyRequests}, false},
 		{"answered miss", pkgroute.SourceError(kernel.ErrNotFound, false), true},
 		{"answered unreachable", pkgroute.SourceError(source.ErrUnavailable, false), true},
 		{"answered timeout", pkgroute.SourceError(context.DeadlineExceeded, false), true},
 		{"answered upstream 503", pkgroute.SourceError(
 			&source.HTTPError{Status: http.StatusServiceUnavailable}, false), true},
+		{"answered upstream 401", pkgroute.SourceError(
+			&source.HTTPError{Status: http.StatusUnauthorized}, true), true},
 		{"answered upstream 403", pkgroute.SourceError(
-			&source.HTTPError{Status: http.StatusForbidden}, false), false},
+			&source.HTTPError{Status: http.StatusForbidden}, false), true},
+		{"route's own 403", apierror.New(http.StatusForbidden, "Composer archive read denied"), false},
+		{"route's own 401", apierror.New(http.StatusUnauthorized, "Unauthorized"), false},
+		{"disk quota", kernel.ErrDiskQuota, false},
+		{"project quota", fmt.Errorf("cache: %w", kernel.ErrStorageQuota), false},
+		{"answered disk quota", pkgroute.SourceError(kernel.ErrDiskQuota, false), false},
 		{"answered superseded", pkgroute.SourceError(source.ErrSuperseded, false), false},
 		{"bad member", apierror.New(http.StatusBadRequest, "invalid virtual repository member"), false},
 		{"storage fault", fmt.Errorf("%w: %w", format.ErrStorageFault, context.DeadlineExceeded), false},

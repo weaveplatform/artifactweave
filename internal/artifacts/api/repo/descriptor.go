@@ -249,9 +249,13 @@ type DescriptorContentSync struct {
 // objects appear for every remote: 7.x builds each when the stored
 // configuration has it, which a remote created through the REST API is
 // assumed to have [I]. A sensitive header's value is "" as Masked gives
-// it: maskData leaves header values alone, but a sensitive header is one
-// whose value 7.x keeps from readers, and this answer goes to every
-// signed-in user [I]. A user name and password written into the URL are
+// it. 7.x has a per-header sensitive flag since 7.146 (JFrog's Terraform
+// provider requires 7.146.0 for it), masks such a value to "***"
+// (Sensitive.maskValue, CustomHttpHeadersSensitiveHandler.mask), and
+// documents it as "masked in API responses"; 7.161.26's maskData leaves
+// header values alone, which is taken to be a defect, since this answer
+// goes to every signed-in user, and "" is kept rather than "***" (a client
+// that wrote "***" back would store it as the secret). A user name and password written into the URL are
 // left out, as 7.x moves them into the username and password on save
 // (RemoteRepoConfig.processUrlCredentials, which repos.PrepareCreate and
 // repos.Merge follow) and maskData then clears them.

@@ -50,3 +50,32 @@ func TestUnitRemoteMissAnswers(t *testing.T) {
 		t.Fatal("a plain miss answered here")
 	}
 }
+
+// TestUnitRemoteQuotaAnswers (#2497): a file request whose cache fill the
+// storage quota refused answers the quota's status with 7.x's download
+// rejection prefix, to an anonymous caller too, in every profile the quota
+// answers in; a folder request leaves it to SourceError.
+func TestUnitRemoteQuotaAnswers(t *testing.T) {
+	remote := repo.Config{Key: "up", Class: repo.Remote}
+	file := ItemRequest{Key: "up", Path: "a/f.bin"}
+	const prefix = "Rejected artifact download request: "
+	disk := sourceAnswer(remote, file, kernel.Anonymous, fmt.Errorf("read source: %w", kernel.ErrDiskQuota))
+	wantAnswer(t, disk, http.StatusRequestEntityTooLarge, prefix+kernel.ErrDiskQuota.Message)
+	project := sourceAnswer(remote, file, kernel.Principal{Name: "reader"}, kernel.ErrStorageQuota)
+	var e *apierror.Error
+	if !errors.As(project, &e) || e.Status != http.StatusForbidden || e.Message != prefix+kernel.ErrStorageQuota.Message {
+		t.Fatalf("project quota: %v", project)
+	}
+	if a := e.ByProfile[apierror.ProfileArtifactory]; a == nil || a.Status != http.StatusRequestEntityTooLarge ||
+		a.Message != prefix+kernel.ErrStorageQuota.ByProfile[apierror.ProfileArtifactory].Message {
+		t.Fatalf("project quota under Artifactory: %+v", a)
+	}
+	if kernel.ErrStorageQuota.Message != "project storage quota exceeded" ||
+		kernel.ErrStorageQuota.ByProfile[apierror.ProfileArtifactory].Message != "Project storage quota exceeded. "+
+			"If you require more storage, contact your Platform Admin." {
+		t.Fatal("the answer mutated the quota sentinel")
+	}
+	if remoteMissAnswer(remote, ItemRequest{Key: "up", Path: "a", IsFolder: true}, kernel.Anonymous, kernel.ErrDiskQuota) != nil {
+		t.Fatal("folder request answered the quota here")
+	}
+}

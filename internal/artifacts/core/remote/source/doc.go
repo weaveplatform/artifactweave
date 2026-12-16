@@ -72,7 +72,9 @@
 //     too, in
 //     the store's words, so a router answers it as a server fault rather
 //     than as ErrUnavailable (#1269, #1692). A *CacheFillDenied and
-//     ErrAssumedOffline leave as they are, for the item route's reasons.
+//     ErrAssumedOffline leave as they are, for the item route's reasons,
+//     and so does a storage quota's refusal of a cache fill
+//     (kernel.ErrDiskQuota, kernel.ErrStorageQuota, #2497), 7.x's 413.
 //   - The package opens no store transaction and propagates none.
 //
 // # References

@@ -147,8 +147,13 @@
 //     of a class with no Source, one whose download policy refuses the
 //     path, and one the caller may read nothing in, never answering 403 for
 //     it (R3), and asks the virtual repository itself for no Read. Only a
-//     read PassedOver reports leaves a member out of a merge; any other
-//     error fails the merge, so it never answers short. MemberRequest keeps
+//     read PassedOver reports leaves a member out of a merge: a miss, a
+//     policy or Read refusal, and an upstream's own 401, 403 or 5xx or a
+//     failure to reach it, which 7.161.26's
+//     HttpRepo.shouldReturnUnfoundResource and handleGenericException make
+//     an unfound resource (#2502). Any other error fails the merge, so it
+//     never answers short, a storage fault and a storage quota's refusal of
+//     the member's cache fill (#2497) among them. MemberRequest keeps
 //     its 400 for a nested virtual member, for a protocol that walks a
 //     virtual repository's own list.
 //   - Merged keeps a merge only for a caller who may read the whole of

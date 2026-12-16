@@ -61,26 +61,39 @@ func TestAccProjectQuotaRemoteReads(t *testing.T) {
 			bytes(100)
 			read("warm.bin", warm)
 			bytes(100)
+			// 7.161.26's RemoteRepoBase.downloadAndSave checks the project quota
+			// before it keeps a file, and the download answers the refusal
+			// (#2497): a cold fill at the quota is refused, not served.
+			refused := func(path string) {
+				t.Helper()
+				rec := w.Request(http.MethodGet, "/artifactory/remote/"+path, "reader", "")
+				if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(),
+					"Rejected artifact download request: Project storage quota exceeded. "+
+						"If you require more storage, contact your Platform Admin.") {
+					t.Fatalf("GET %s = %d %s, want the quota's refusal", path, rec.Code, rec.Body)
+				}
+			}
 			w.Upstream.Set("/fresh.bin", fakeupstream.Resource{Body: []byte("fresh")})
 			for range 2 {
-				read("fresh.bin", "fresh")
+				refused("fresh.bin")
 				bytes(100)
 				if _, err := w.Runtime.Store.Items().Get(ctx, "remote", true, "fresh.bin"); !errors.Is(err, kernel.ErrNotFound) {
 					t.Fatal("quota-constrained read retained a cache item", err)
 				}
 			}
-			// A larger current upstream response remains downloadable without
-			// replacing the old retained representation or charging its bytes.
+			// A larger current upstream response is refused too, as 7.x's
+			// fall back to the expired copy catches only an IOException, and the
+			// old retained representation stays.
 			newer := strings.Repeat("n", 40)
 			w.Upstream.Set("/warm.bin", fakeupstream.Resource{Body: []byte(newer), ETag: `"new"`, Header: http.Header{"Cache-Control": {"max-age=0"}}})
-			read("warm.bin", newer)
+			refused("warm.bin")
 			bytes(100)
 			retained, err := w.Runtime.Store.Items().Get(ctx, "remote", true, "warm.bin")
 			if err != nil || retained.Size != 20 {
-				t.Fatal("transient read changed the retained copy", retained.Size, err)
+				t.Fatal("a refused read changed the retained copy", retained.Size, err)
 			}
 			call(http.MethodPut, "/access/api/v1/projects/alpha", `{"storage_quota_bytes":50}`, http.StatusOK)
-			read("fresh.bin", "fresh")
+			refused("fresh.bin")
 			bytes(100)
 			asked := len(w.Upstream.Requests())
 			if rec := w.Request(http.MethodGet, "/artifactory/remote/fresh.bin", "denied", ""); rec.Code != http.StatusForbidden {
@@ -90,8 +103,7 @@ func TestAccProjectQuotaRemoteReads(t *testing.T) {
 				t.Fatal("denied read reached the upstream")
 			}
 			// A successful response that cannot be retained still recovers the
-			// source's connection state. There is one shared admission attempt
-			// and one owned transient exchange, not another recovery probe.
+			// source's connection state, from the one recovery probe.
 			state, err := w.Runtime.Store.RemoteCache().State(ctx, "remote")
 			if err != nil {
 				t.Fatal(err)
@@ -101,16 +113,15 @@ func TestAccProjectQuotaRemoteReads(t *testing.T) {
 				t.Fatal(err)
 			}
 			w.Upstream.Set("/recovery.bin", fakeupstream.Resource{Body: []byte("recovered")})
-			read("recovery.bin", "recovered")
-			if w.Upstream.Count(http.MethodGet, "/recovery.bin") != 2 {
+			refused("recovery.bin")
+			if w.Upstream.Count(http.MethodGet, "/recovery.bin") != 1 {
 				t.Fatal("quota refusal duplicated source recovery probes")
 			}
 			state, err = w.Runtime.Store.RemoteCache().State(ctx, "remote")
 			if err != nil || state.ConnectionFailures != 0 || !state.OfflineUntil.IsZero() {
 				t.Fatal("quota refusal left the healthy upstream offline", err)
 			}
-			// The transient path retains normal integrity failures. Quota
-			// pressure must never turn bad upstream bytes into a successful read.
+			// Quota pressure never turns bad upstream bytes into another answer.
 			w.Upstream.Set("/invalid.bin", fakeupstream.Resource{Body: []byte("invalid"), Header: http.Header{"X-Checksum-Sha256": {strings.Repeat("0", 64)}}})
 			if rec := w.Request(http.MethodGet, "/artifactory/remote/invalid.bin", "reader", ""); rec.Code != http.StatusBadGateway {
 				t.Fatal("quota handling bypassed checksum admission", rec.Code)
@@ -124,8 +135,8 @@ func TestAccProjectQuotaRemoteReads(t *testing.T) {
 			readers.Wait()
 			close(responses)
 			for rec := range responses {
-				if rec.Code != http.StatusOK || rec.Body.String() != strings.Repeat("p", 64) {
-					t.Fatal("concurrent transient readers shared or truncated a body", rec.Code)
+				if rec.Code != http.StatusRequestEntityTooLarge {
+					t.Fatal("a concurrent reader at the quota was not refused", rec.Code)
 				}
 			}
 			bytes(100)

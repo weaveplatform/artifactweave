@@ -43,9 +43,14 @@ type policyWorld struct {
 
 func policyFixture(t *testing.T) *policyWorld {
 	t.Helper()
+	return policyFixtureOn(t, inmem.New())
+}
+
+// policyFixtureOn is policyFixture over db.
+func policyFixtureOn(t *testing.T, db *inmem.Store) *policyWorld {
+	t.Helper()
 	clock := fakeupstream.NewClock(time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC))
 	up := fakeupstream.New(t, fakeupstream.Options{Now: clock.Now})
-	db := inmem.New()
 	blobs, err := fs.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
