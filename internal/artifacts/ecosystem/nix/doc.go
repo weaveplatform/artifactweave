@@ -106,7 +106,9 @@
 //   - Plan: docs/implementation/plan.md#p33-automation-and-source-repositories
 //     and #p9d-modular-monolith-migration, epic ECO
 //     (https://github.com/weaveplatform/artifactweave/issues/943).
-//   - The binary-cache folder: the JFrog CLI's jf nix,
+//   - The binary-cache folder: the jf nix page's build-info table
+//     (binary-cache/<store-hash>/),
+//     https://docs.jfrog.com/artifactory/docs/jf-nix, and the JFrog CLI's
 //     jfrog-cli-artifactory artifactory/commands/nix/command.go
 //     (binaryCacheDirPrefix, lines 53-55, and its AQL, lines 526-580).
 //   - The .xz file format 1.2.1: https://tukaani.org/xz/xz-file-format.txt.

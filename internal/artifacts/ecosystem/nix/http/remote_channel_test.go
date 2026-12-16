@@ -225,3 +225,25 @@ func TestAccNixVirtualFollowsARemoteMembersChannel(t *testing.T) {
 	wantLocation(t, f, base+"channels/"+channel, "", channel+"/nixpkgs/"+older)
 	status(t, f.do("GET", remoteSnapshot(base, release2)+"/"+tarball, nil, ""), 404)
 }
+
+// A remote repository's channels/<name>/nixexprs.tar.xz serves the tarball
+// of the release the channel registry names now (#2501).
+func TestAccNixRemoteChannelTarballURL(t *testing.T) {
+	f, up, c, base := remoteChannelFixture(t)
+	first, second := channelTarball(t, "first\n"), channelTarball(t, "second\n")
+	publishRelease(up, official, release1, first)
+	c.RetrievalCachePeriodSecs = new(0)
+	if err := f.db.Repos().Update(t.Context(), c); err != nil {
+		t.Fatal(err)
+	}
+	url := base + "channels/" + official + "/" + tarball
+	for release, want := range map[string][]byte{release1: first, release2: second} {
+		publishRelease(up, official, release, want)
+		w := f.do("GET", url, nil, "")
+		status(t, w, 200)
+		if !bytes.Equal(w.Body.Bytes(), want) {
+			t.Fatalf("%s: tarball of another release", release)
+		}
+	}
+	status(t, f.do("GET", url, nil, "denied"), 403)
+}

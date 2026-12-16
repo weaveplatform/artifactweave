@@ -313,3 +313,54 @@ func TestAccNixChannelVirtual(t *testing.T) {
 	status(t, f.do("GET", base+"channels/"+channel, nil, ""), 404)
 	status(t, f.do("GET", snapshotDir(base, older), nil, ""), 404)
 }
+
+// channels/<name>/nixexprs.tar.xz, the channel URL JFrog's Nix guide gives
+// for credentials in the URL from Nix 2.35.5, serves the tarball of the
+// snapshot the channel redirects to, and follows it when an older one is
+// uploaded again (#2501). It checks what the channel checks, Read first
+// (DV-057) and then the blackout, and the patterns refuse it at the
+// snapshot's stored path. Before, it answered 404.
+func TestAccNixChannelTarballURL(t *testing.T) {
+	f := newFixture(t)
+	first, second := channelTarball(t, "first\n"), channelTarball(t, "second\n")
+	url := prefix + "channels/" + channel + "/" + tarball
+	served := func(want []byte) {
+		t.Helper()
+		w := f.do("GET", url, nil, "")
+		status(t, w, 200)
+		if !bytes.Equal(w.Body.Bytes(), want) {
+			t.Fatal("tarball of another snapshot")
+		}
+		status(t, f.do("HEAD", url, nil, ""), 200)
+	}
+	status(t, f.do("GET", url, nil, ""), 404)
+	status(t, f.do("PUT", snapshotDir(prefix, older), first, ""), 201)
+	served(first)
+	status(t, f.do("PUT", snapshotDir(prefix, newer), second, ""), 201)
+	served(second)
+	status(t, f.do("PUT", snapshotDir(prefix, older), first, ""), 201)
+	served(first)
+	status(t, f.do("GET", url, nil, "denied"), 403)
+	status(t, f.do("GET", url, nil, "anonymous"), 401)
+	status(t, f.do("GET", prefix+"channels/.hidden/"+tarball, nil, ""), 404)
+	status(t, f.do("GET", prefix+"channels/"+channel+"/nixexprs.tar.zst", nil, ""), 404)
+	on, off := true, false
+	f.patch("local", func(c *repo.Config) { c.BlackedOut = &on })
+	status(t, f.do("GET", url, nil, "denied"), 403)
+	wantBody(t, f.do("GET", url, nil, ""), 404, blackedOut("local", "channels/"+channel))
+	exclude := "channels/**/" + tarball
+	f.patch("local", func(c *repo.Config) { c.BlackedOut, c.ExcludesPattern = &off, &exclude })
+	wantBody(t, f.do("GET", url, nil, ""), 404,
+		rejected("local", "channels/"+channel+"/nixpkgs/"+older+"/"+tarball))
+	f.patch("local", func(c *repo.Config) { c.ExcludesPattern = nil })
+	if err := f.db.Repos().Create(t.Context(), *repo.Defaults(&repo.Config{
+		Key: "virtual", Class: repo.Virtual, PackageType: repo.Nix, Repositories: []string{"local"},
+	})); err != nil {
+		t.Fatal(err)
+	}
+	w := f.do("GET", "/artifactory/api/nix/virtual/channels/"+channel+"/"+tarball, nil, "")
+	status(t, w, 200)
+	if !bytes.Equal(w.Body.Bytes(), first) {
+		t.Fatal("virtual tarball changed")
+	}
+}
