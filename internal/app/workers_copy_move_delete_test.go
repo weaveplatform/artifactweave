@@ -217,8 +217,8 @@ func testWorkersCopyMoveDeleteOverStores(t *testing.T, backend string) {
 	refused := func(method, path, body, contentType, message string) {
 		t.Helper()
 		resp, out := send(method, path, body, contentType)
-		if want := `{"errors":[{"message":"` + message + `","status":403}]}`; resp.StatusCode != 403 || out != want {
-			t.Fatalf("%s %s: %d %s, want 403 %s", method, path, resp.StatusCode, out, want)
+		if want := `{"errors":[{"message":"` + message + `","status":409}]}`; resp.StatusCode != 409 || out != want {
+			t.Fatalf("%s %s: %d %s, want 409 %s", method, path, resp.StatusCode, out, want)
 		}
 	}
 

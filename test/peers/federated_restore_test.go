@@ -338,8 +338,8 @@ func testRepositoryRestore(t *testing.T, driver peers.Driver, scenario string) {
 	if scenario == "receiver_member" {
 		v2 = "READ_ONLY"
 	}
-	expectMirrorStatus(t, a, b, "SYNCED", v2)
-	expectMirrorStatus(t, b, a, "SYNCED", "HEALTHY")
+	expectMirrorStatus(t, a, b, "SYNC", v2)
+	expectMirrorStatus(t, b, a, "SYNC", "HEALTHY")
 }
 
 func testCloneRestore(t *testing.T, c *peers.Cluster, backup peers.Backup, at outbox.AppliedMarker, later []string) {
@@ -422,8 +422,8 @@ func testCloneRestore(t *testing.T, c *peers.Cluster, backup peers.Backup, at ou
 	}
 	uploadRestoredFile(t, a, "after-reset")
 	expectRestoredFile(t, all, "after-reset")
-	expectMirrorStatus(t, a, b, "SYNCED", "HEALTHY")
-	expectMirrorStatus(t, b, a, "SYNCED", "HEALTHY")
+	expectMirrorStatus(t, a, b, "SYNC", "HEALTHY")
+	expectMirrorStatus(t, b, a, "SYNC", "HEALTHY")
 	t.Logf("original advanced %d to %d while marked, both histories recovered, after-reset delivered", at.LastSeq, next.LastSeq)
 }
 
@@ -548,8 +548,8 @@ func testLaggingRestoreMember(t *testing.T, driver peers.Driver, foreign bool) {
 		expectRestoredFile(t, all, key)
 	}
 	for _, remote := range []*peers.Instance{b, d} {
-		expectMirrorStatus(t, a, remote, "SYNCED", "HEALTHY")
-		expectMirrorStatus(t, remote, a, "SYNCED", "HEALTHY")
+		expectMirrorStatus(t, a, remote, "SYNC", "HEALTHY")
+		expectMirrorStatus(t, remote, a, "SYNC", "HEALTHY")
 	}
 	if !foreign {
 		contents, err := os.ReadFile(d.LogPath())

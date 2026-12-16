@@ -10228,7 +10228,7 @@ paths:
       x-pagination-next: none
   /api/release/bundles/source/{bundleName}/{bundleVersion}:
     delete:
-      description: 'Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.'
+      description: 'Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. While bundle retention is enabled a version marked keep is refused with 400. Requires an administrator.'
       operationId: deleteReleaseBundleVersion
       parameters:
         - description: Required path parameter. Name of the release bundle.
@@ -10250,11 +10250,17 @@ paths:
       responses:
         '200':
           content:
-            text/plain:
+            application/json:
               schema:
-                description: Confirmation message.
-                type: string
-          description: The version was deleted; the body is a short confirmation.
+                description: An empty object.
+                type: object
+          description: The version was deleted.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The version is marked keep while bundle retention is enabled.
         '401':
           content:
             application/json:
@@ -26619,7 +26625,7 @@ components:
           x-unverified: true
         status:
           type: string
-          description: Optional within this object. Version 1 uses SYNCED or OUT_OF_SYNC; version 2 uses its detailed member state.
+          description: Optional within this object. Version 1 uses SYNC or OUT_OF_SYNC; version 2 uses its detailed member state.
           x-unverified: true
         createEvents:
           type: integer

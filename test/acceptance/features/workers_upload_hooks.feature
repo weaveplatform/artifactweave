@@ -3,7 +3,7 @@ Feature: Workers hooks on uploads
   A BEFORE_UPLOAD worker decides whether an upload goes ahead, and where
   it is stored (#2258). jf worker deploy saves it with the manifest's
   filterCriteria; an upload its filter selects runs it before any content
-  is streamed. UPLOAD_STOP refuses the upload with 403 and the worker's
+  is streamed. UPLOAD_STOP refuses the upload with 409 and the worker's
   message, which jf rt u reports as a failed upload, and stores nothing;
   a modifiedRepoPath stores the file at the path the worker names instead
   of the one requested.
@@ -70,7 +70,7 @@ Feature: Workers hooks on uploads
       """
     When I run jf "rt u {dir}/a.secret upload-hooked/ --flat --server-id workers"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/upload-hooked/a.secret" since the last command
+    And the server answered 409 to PUT "/artifactory/upload-hooked/a.secret" since the last command
     When I GET "/artifactory/api/storage/upload-hooked/a.secret" as admin
     Then the response status is 404
     When I run jf "rt u {dir}/b.move upload-hooked/ --flat --server-id workers"
@@ -88,7 +88,7 @@ Feature: Workers hooks on uploads
       """
       direct
       """
-    Then the response status is 403
+    Then the response status is 409
     And the response body contains "secrets never land"
 
     Examples:

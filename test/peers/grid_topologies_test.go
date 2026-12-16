@@ -141,8 +141,8 @@ func awaitSites(t *testing.T, in *peers.Instance, what string, want map[string]s
 // status every second, and follows the sites of a Grid topology on A
 // (#2010): Connected once created; B Disconnected across a partition and
 // Connected once healed; C Disconnected while A holds a key C does not
-// sign with; B's removal refused while it is disconnected, kept as Pending
-// Removal when forced, and completed by the next update once B answers.
+// sign with; B's removal refused while it is disconnected, with or without
+// the force query 7.x does not define, and applied once B answers.
 func testGridTopologySites(t *testing.T, driver peers.Driver) {
 	c := peers.Start(t, peers.Options{Instances: 3, Driver: driver, PeerProbeInterval: probeInterval})
 	a, b, cc := c.Instances[0], c.Instances[1], c.Instances[2]
@@ -182,27 +182,15 @@ func testGridTopologySites(t *testing.T, driver peers.Driver) {
 	// answer at once; C must still read ONLINE for either update to
 	// validate.
 	changeTopology(t, a, http.MethodPatch, "/grid/api/v1/topology/sites", without, http.StatusBadRequest, cID)
-	pending := changeTopology(t, a, http.MethodPatch, "/grid/api/v1/topology/sites?force=true", without, http.StatusOK, cID)
-	if !maps.Equal(pending, all("Pending Removal", "Connected")) {
-		t.Fatalf("forced removal %v", pending)
-	}
+	changeTopology(t, a, http.MethodPatch, "/grid/api/v1/topology/sites?force=true", without, http.StatusBadRequest, cID)
+	awaitSites(t, a, "B kept after the refused removals", all("Disconnected", "Connected"))
 	c.Heal(0, 1)
 	awaitJPDs(t, a, "B ONLINE again", map[string]jpdStatus{
 		aID: {code: "ONLINE", local: true}, bID: {code: "ONLINE"}, cID: {code: "ONLINE"},
 	})
-	awaitSites(t, a, "B still pending until an update", all("Pending Removal", "Connected"))
-	// The update completes the removal only if B reads answering when it
-	// lands; one that lands in a lapse of B's liveness (#2046) keeps B
-	// pending without a refusal, so it is sent again once B reads ONLINE.
-	var removed map[string]string
-	for deadline := time.Now().Add(livenessWait); ; {
-		awaitOnline(t, a, bID)
-		removed = gridSites(t, a, http.MethodPatch, "/grid/api/v1/topology/sites", `{"description":"two sites"}`, http.StatusOK)
-		if removed[bID] != "Pending Removal" || time.Now().After(deadline) {
-			break
-		}
-		t.Logf("B still pending after an update that found it lapsed, retrying: %v", removed)
-	}
+	// With B live, changeTopology retries a refusal that only finds B
+	// lapsed (#2046), so the removal lands.
+	removed := changeTopology(t, a, http.MethodPatch, "/grid/api/v1/topology/sites", without, http.StatusOK, bID, cID)
 	if !maps.Equal(removed, map[string]string{aID: "Connected", cID: "Connected"}) {
 		t.Fatalf("after the retried removal %v", removed)
 	}

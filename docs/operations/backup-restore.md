@@ -374,7 +374,7 @@ reconciliation is not drilled (P36, with cross-instance work in P37).
    ```
 
 5. Check both status endpoints on both members. Healthy full members report
-   `SYNCED` in v1 and `HEALTHY` in v2. Deploy a new file on the restored
+   `SYNC` in v1 and `HEALTHY` in v2. Deploy a new file on the restored
    member and download it from a peer to verify delivery.
 
 Do not remove and re-add a diverged member in place of the full sync.

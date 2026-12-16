@@ -167,7 +167,7 @@ func TestUnitRemoteAltPathSamePathIsNoChange(t *testing.T) {
 	}
 }
 
-// A STOP from each alternative action answers 403 with its message and
+// A STOP from each alternative action answers 409 with its message and
 // leaves no cache entry, negative entry or failure state; the next read
 // without the worker fills as usual. ALT_REMOTE_PATH's sends nothing; the
 // response actions' come after the GET, before any byte is admitted.
@@ -202,7 +202,7 @@ func TestAccRemoteAltStopRefusesWithoutATrace(t *testing.T) {
 
 // A remote that stores nothing streams each answer through the policy's
 // direct path, where the response and content actions run too: an
-// alternative path is fetched, and a content STOP answers 403 with nothing
+// alternative path is fetched, and a content STOP answers 409 with nothing
 // recorded.
 func TestAccRemoteAltRunOnStreamsThatStoreNothing(t *testing.T) {
 	f := &fakeRemoteHooks{decide: func(action string, req artapi.RemoteRequest) artapi.RemoteDecision {
@@ -228,7 +228,7 @@ func TestAccRemoteAltRunOnStreamsThatStoreNothing(t *testing.T) {
 	noTrace(t, w, blocked)
 }
 
-// ALT_ALL_RESPONSES sees a 404 too, and its STOP answers 403 with no
+// ALT_ALL_RESPONSES sees a 404 too, and its STOP answers 409 with no
 // negative entry, so the next read asks the upstream again.
 func TestAccRemoteAltAllResponsesStopOnAMiss(t *testing.T) {
 	f := &fakeRemoteHooks{decide: stopOn(artapi.ActionAltAllResponses)}

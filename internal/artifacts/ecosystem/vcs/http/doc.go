@@ -155,7 +155,7 @@
 // (WEB-16).
 //
 // P17 (HOOK-01, #2256) gates archive and file downloads before they are
-// sent (vcs_gate.go): a worker's refusal answers 403 in the Artifactory
+// sent (vcs_gate.go): a worker's refusal answers 409 in the Artifactory
 // envelope.
 //
 // # Testing

@@ -70,15 +70,11 @@ const (
 	SiteConnected          SiteStatus = "Connected"
 	SitePartiallyConnected SiteStatus = "Partially Connected"
 	SiteDisconnected       SiteStatus = "Disconnected"
-	// SitePendingRemoval is a site an update removed while it was not
-	// reachable: the topology keeps it until a later update finds it
-	// reachable and completes the removal.
-	SitePendingRemoval SiteStatus = "Pending Removal"
 )
 
 // SiteStatusOf is the status of a site whose JPD has status s: Connected
 // for ONLINE, Partially Connected for PARTIAL and Disconnected for OFFLINE,
-// UNAUTHORIZED or anything else. A pending removal outranks it.
+// UNAUTHORIZED or anything else.
 func SiteStatusOf(s JPDStatus) SiteStatus {
 	switch s {
 	case JPDOnline:

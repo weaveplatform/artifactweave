@@ -451,14 +451,14 @@ type TopologySiteResponse struct {
 	// SiteName Optional within this object. The instance name.
 	SiteName *string `json:"site_name,omitempty"`
 
-	// Status Optional within this object. Derived from the instance's status when read. Connected when it is ONLINE, Partially Connected when PARTIAL, and Disconnected when OFFLINE, UNAUTHORIZED or no longer paired, with the reason in status_description. Pending Removal for a site an update removed while its instance was disconnected; any later update completes the removal once the instance is reachable.
+	// Status Optional within this object. Derived from the instance's status when read. Connected when it is ONLINE, Partially Connected when PARTIAL, and Disconnected when OFFLINE, UNAUTHORIZED or no longer paired, with the reason in status_description. Pending Removal is 7.x's state for a removal still being applied; a removal here is applied at once, so it is never reported.
 	Status *TopologySiteResponseStatus `json:"status,omitempty"`
 
 	// StatusDescription Optional within this object. Why a site is not Connected; empty when Connected.
 	StatusDescription *string `json:"status_description,omitempty"`
 }
 
-// TopologySiteResponseStatus Optional within this object. Derived from the instance's status when read. Connected when it is ONLINE, Partially Connected when PARTIAL, and Disconnected when OFFLINE, UNAUTHORIZED or no longer paired, with the reason in status_description. Pending Removal for a site an update removed while its instance was disconnected; any later update completes the removal once the instance is reachable.
+// TopologySiteResponseStatus Optional within this object. Derived from the instance's status when read. Connected when it is ONLINE, Partially Connected when PARTIAL, and Disconnected when OFFLINE, UNAUTHORIZED or no longer paired, with the reason in status_description. Pending Removal is 7.x's state for a removal still being applied; a removal here is applied at once, so it is never reported.
 type TopologySiteResponseStatus string
 
 // TopologyValidationError The /grid error envelope with per-site validation details; nothing was stored.
@@ -533,21 +533,9 @@ type ListJPDsParams struct {
 // ListJPDsParamsStatus defines parameters for ListJPDs.
 type ListJPDsParamsStatus string
 
-// DeleteGridTopologyParams defines parameters for DeleteGridTopology.
-type DeleteGridTopologyParams struct {
-	// Force Optional query parameter. When true, delete the topology and answer 204 even if removing federation fails on one or more sites; what is left on those sites must be cleaned up separately.
-	Force *bool `form:"force,omitempty" json:"force,omitempty"`
-}
-
 // DeleteGridTopology409JSONResponseBody defines parameters for DeleteGridTopology.
 type DeleteGridTopology409JSONResponseBody struct {
 	union json.RawMessage
-}
-
-// UpdateGridTopologyParams defines parameters for UpdateGridTopology.
-type UpdateGridTopologyParams struct {
-	// Force Optional query parameter. When true, allow removing sites whose instance is disconnected. It bypasses only that check.
-	Force *bool `form:"force,omitempty" json:"force,omitempty"`
 }
 
 // GetMonitoringEntityListParams defines parameters for GetMonitoringEntityList.
@@ -777,10 +765,10 @@ type ClientInterface interface {
 
 	// DeleteGridTopology Delete a topology
 	//
-	// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
+	// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. Administrators only.
 	//
 	// Corresponds with DELETE /api/v1/topology/{key} (the `DeleteGridTopology` operationId).
-	DeleteGridTopology(ctx context.Context, key string, params *DeleteGridTopologyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteGridTopology(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetGridTopology Get a topology
 	//
@@ -791,21 +779,21 @@ type ClientInterface interface {
 
 	// UpdateGridTopologyWithBody Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-	UpdateGridTopologyWithBody(ctx context.Context, key string, params *UpdateGridTopologyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateGridTopologyWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateGridTopology Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-	UpdateGridTopology(ctx context.Context, key string, params *UpdateGridTopologyParams, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateGridTopology(ctx context.Context, key string, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMonitoringEntityList List monitored entities
 	//
@@ -903,11 +891,11 @@ func (c *Client) CreateGridTopology(ctx context.Context, body CreateGridTopology
 
 // DeleteGridTopology Delete a topology
 //
-// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
+// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. Administrators only.
 //
 // Corresponds with DELETE /api/v1/topology/{key} (the `DeleteGridTopology` operationId).
-func (c *Client) DeleteGridTopology(ctx context.Context, key string, params *DeleteGridTopologyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteGridTopologyRequest(c.Server, key, params)
+func (c *Client) DeleteGridTopology(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteGridTopologyRequest(c.Server, key)
 	if err != nil {
 		return nil, err
 	}
@@ -937,13 +925,13 @@ func (c *Client) GetGridTopology(ctx context.Context, key string, reqEditors ...
 
 // UpdateGridTopologyWithBody Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-func (c *Client) UpdateGridTopologyWithBody(ctx context.Context, key string, params *UpdateGridTopologyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateGridTopologyRequestWithBody(c.Server, key, params, contentType, body)
+func (c *Client) UpdateGridTopologyWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGridTopologyRequestWithBody(c.Server, key, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -956,13 +944,13 @@ func (c *Client) UpdateGridTopologyWithBody(ctx context.Context, key string, par
 
 // UpdateGridTopology Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-func (c *Client) UpdateGridTopology(ctx context.Context, key string, params *UpdateGridTopologyParams, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateGridTopologyRequest(c.Server, key, params, body)
+func (c *Client) UpdateGridTopology(ctx context.Context, key string, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGridTopologyRequest(c.Server, key, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1182,7 +1170,7 @@ func NewCreateGridTopologyRequestWithBody(server string, contentType string, bod
 }
 
 // NewDeleteGridTopologyRequest constructs an http.Request for the DeleteGridTopology method
-func NewDeleteGridTopologyRequest(server string, key string, params *DeleteGridTopologyParams) (*http.Request, error) {
+func NewDeleteGridTopologyRequest(server string, key string) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1205,33 +1193,6 @@ func NewDeleteGridTopologyRequest(server string, key string, params *DeleteGridT
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Force != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "force", *params.Force, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -1277,18 +1238,18 @@ func NewGetGridTopologyRequest(server string, key string) (*http.Request, error)
 }
 
 // NewUpdateGridTopologyRequest calls the generic UpdateGridTopology builder with application/json body
-func NewUpdateGridTopologyRequest(server string, key string, params *UpdateGridTopologyParams, body UpdateGridTopologyJSONRequestBody) (*http.Request, error) {
+func NewUpdateGridTopologyRequest(server string, key string, body UpdateGridTopologyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewUpdateGridTopologyRequestWithBody(server, key, params, "application/json", bodyReader)
+	return NewUpdateGridTopologyRequestWithBody(server, key, "application/json", bodyReader)
 }
 
 // NewUpdateGridTopologyRequestWithBody constructs an http.Request for the UpdateGridTopology method, with any body, and a specified content type
-func NewUpdateGridTopologyRequestWithBody(server string, key string, params *UpdateGridTopologyParams, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpdateGridTopologyRequestWithBody(server string, key string, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1311,33 +1272,6 @@ func NewUpdateGridTopologyRequestWithBody(server string, key string, params *Upd
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Force != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "force", *params.Force, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
@@ -1718,12 +1652,12 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteGridTopologyWithResponse Delete a topology
 	//
-	// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
+	// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /api/v1/topology/{key} (the `DeleteGridTopology` operationId).
-	DeleteGridTopologyWithResponse(ctx context.Context, key string, params *DeleteGridTopologyParams, reqEditors ...RequestEditorFn) (*DeleteGridTopologyResponse, error)
+	DeleteGridTopologyWithResponse(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*DeleteGridTopologyResponse, error)
 
 	// GetGridTopologyWithResponse Get a topology
 	//
@@ -1736,21 +1670,21 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateGridTopologyWithBodyWithResponse Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-	UpdateGridTopologyWithBodyWithResponse(ctx context.Context, key string, params *UpdateGridTopologyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error)
+	UpdateGridTopologyWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error)
 
 	// UpdateGridTopologyWithResponse Update a topology
 	//
-	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+	// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-	UpdateGridTopologyWithResponse(ctx context.Context, key string, params *UpdateGridTopologyParams, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error)
+	UpdateGridTopologyWithResponse(ctx context.Context, key string, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error)
 
 	// GetMonitoringEntityListWithResponse List monitored entities
 	//
@@ -2705,13 +2639,13 @@ func (c *ClientWithResponses) CreateGridTopologyWithResponse(ctx context.Context
 
 // DeleteGridTopologyWithResponse Delete a topology
 //
-// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.
+// Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /api/v1/topology/{key} (the `DeleteGridTopology` operationId).
-func (c *ClientWithResponses) DeleteGridTopologyWithResponse(ctx context.Context, key string, params *DeleteGridTopologyParams, reqEditors ...RequestEditorFn) (*DeleteGridTopologyResponse, error) {
-	rsp, err := c.DeleteGridTopology(ctx, key, params, reqEditors...)
+func (c *ClientWithResponses) DeleteGridTopologyWithResponse(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*DeleteGridTopologyResponse, error) {
+	rsp, err := c.DeleteGridTopology(ctx, key, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -2735,13 +2669,13 @@ func (c *ClientWithResponses) GetGridTopologyWithResponse(ctx context.Context, k
 
 // UpdateGridTopologyWithBodyWithResponse Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-func (c *ClientWithResponses) UpdateGridTopologyWithBodyWithResponse(ctx context.Context, key string, params *UpdateGridTopologyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error) {
-	rsp, err := c.UpdateGridTopologyWithBody(ctx, key, params, contentType, body, reqEditors...)
+func (c *ClientWithResponses) UpdateGridTopologyWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error) {
+	rsp, err := c.UpdateGridTopologyWithBody(ctx, key, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -2750,13 +2684,13 @@ func (c *ClientWithResponses) UpdateGridTopologyWithBodyWithResponse(ctx context
 
 // UpdateGridTopologyWithResponse Update a topology
 //
-// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.
+// Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/topology/{key} (the `UpdateGridTopology` operationId).
-func (c *ClientWithResponses) UpdateGridTopologyWithResponse(ctx context.Context, key string, params *UpdateGridTopologyParams, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error) {
-	rsp, err := c.UpdateGridTopology(ctx, key, params, body, reqEditors...)
+func (c *ClientWithResponses) UpdateGridTopologyWithResponse(ctx context.Context, key string, body UpdateGridTopologyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGridTopologyResponse, error) {
+	rsp, err := c.UpdateGridTopology(ctx, key, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

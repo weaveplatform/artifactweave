@@ -90,9 +90,9 @@ func wantRefused(t *testing.T, what, action string, err error) {
 	t.Helper()
 	var rejected *format.RejectionError
 	var refusal *artapi.GateRefusal
-	if !errors.As(err, &rejected) || rejected.Status != http.StatusForbidden ||
+	if !errors.As(err, &rejected) || rejected.Status != http.StatusConflict ||
 		!errors.As(err, &refusal) || refusal.Action != action || refusal.Message != "not here" ||
-		!errors.Is(err, kernel.ErrForbidden) {
+		!errors.Is(err, kernel.ErrConflict) {
 		t.Fatalf("%s: %v", what, err)
 	}
 }

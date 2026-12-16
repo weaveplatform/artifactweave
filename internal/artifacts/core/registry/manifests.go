@@ -196,8 +196,8 @@ func (s *Service) PutManifest(ctx context.Context, p Push) error {
 // gateManifest runs a manifest push's gates before any of it is stored
 // (HOOK-03): BEFORE_UPLOAD once, for the manifest file of the first folder
 // the client named, and BEFORE_CREATE for the manifest file of each
-// folder. A refusal is a 403 the registry answers DENIED; a
-// modifiedRepoPath cannot move a manifest and refuses it too [I].
+// folder. A STOP is a 409 and a modifiedRepoPath, which cannot move a
+// manifest, a 403 [I]; the registry answers both DENIED.
 func (s *Service) gateManifest(ctx context.Context, items *item.Service, p Push) error {
 	if s.Gate == nil || len(p.Folders) == 0 {
 		return nil

@@ -31,7 +31,7 @@ func (s *Service) GatesAnnotate(ctx context.Context, repoKey string, set, remove
 // runs BEFORE_PROPERTY_CREATE, whether it is new or replaced, and each key
 // of remove that it holds runs BEFORE_PROPERTY_DELETE; removing a key it
 // lacks removes nothing and runs no worker [I]. Keys run in byte order,
-// creates first. The first STOP refuses with 403 and asks nothing more;
+// creates first. The first STOP refuses with 409 and asks nothing more;
 // WARN messages go to ctx's warning carrier. Only a property edit API asks
 // (the storage and metadata APIs, AQL properties.update): changes that are
 // part of another action (a deploy's matrix parameters, a copy's

@@ -345,9 +345,9 @@ func TestUnitTopologySiteStatus(t *testing.T) {
 }
 
 // TestUnitTopologyUpdate renames without changing the key, replaces the
-// site list, refuses to remove a disconnected site unless forced, keeps a
-// forced one as Pending Removal and completes the removal on a later
-// update once the site is reachable.
+// site list, and always refuses to remove a disconnected site: 7.x's
+// updateGridTopology has no force parameter, so the removal waits until
+// the site is reachable again.
 func TestUnitTopologyUpdate(t *testing.T) {
 	g := newGrid()
 	ctx := t.Context()
@@ -358,7 +358,7 @@ func TestUnitTopologyUpdate(t *testing.T) {
 	}
 	g.at = now.Add(time.Minute)
 	name, description := "Renamed", "new"
-	got, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Name: &name, Description: &description}, false)
+	got, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Name: &name, Description: &description})
 	if err != nil || got.Key != "grid" || got.Name != name || got.Description != description ||
 		!got.Modified.Equal(g.at) || !got.Created.Equal(now) || len(got.Sites) != 3 {
 		t.Fatalf("rename %+v, %v", got, err)
@@ -366,7 +366,7 @@ func TestUnitTopologyUpdate(t *testing.T) {
 
 	// Removing a reachable site removes it; adding one adds it.
 	list := []string{localID, "Berlin", dublinID}
-	got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list}, false)
+	got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,29 +375,17 @@ func TestUnitTopologyUpdate(t *testing.T) {
 		t.Errorf("replaced %v, want %v", statuses(got), want)
 	}
 
-	// Berlin goes offline: removing it is refused, then forced.
+	// Berlin goes offline: removing it is refused and the topology stays.
 	g.set(berlinID, model.PeerOffline)
 	g.peers[0].LastSeen = now.Add(-time.Hour)
 	list = []string{localID, dublinID}
-	_, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list}, false)
+	_, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list})
 	if r := refusal(t, err, kernel.ErrInvalid); len(r.Details) != 1 || r.Details[0].TargetSite != "Berlin" ||
-		r.Details[0].Status != "Disconnected" {
+		r.Details[0].Status != "Disconnected" || r.Details[0].Description != "The site's JPD is disconnected" {
 		t.Errorf("refused removal %+v", r.Details)
 	}
-	got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list}, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want = map[string]api.SiteStatus{localID: api.SiteConnected, "Berlin": api.SitePendingRemoval, dublinID: api.SiteConnected}
-	if !maps.Equal(statuses(got), want) {
-		t.Errorf("forced %v, want %v", statuses(got), want)
-	}
-	// A pending removal survives a forced or plain update while Berlin is
-	// still disconnected.
-	if got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list}, false); err != nil || !maps.Equal(statuses(got), want) {
-		t.Errorf("retried while down %v, %v", statuses(got), err)
-	}
-	if got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{}, false); err != nil || !maps.Equal(statuses(got), want) {
+	want["Berlin"] = api.SiteDisconnected
+	if got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{}); err != nil || !maps.Equal(statuses(got), want) {
 		t.Errorf("metadata update while down %v, %v", statuses(got), err)
 	}
 	stored, _ := g.svc().GridTopology(ctx, "grid")
@@ -405,41 +393,41 @@ func TestUnitTopologyUpdate(t *testing.T) {
 		t.Errorf("read %v", statuses(stored))
 	}
 
-	// Berlin recovers: the next update, even of the name only, removes it.
+	// Berlin recovers: the same removal now goes through.
 	g.set(berlinID, model.PeerOnline)
 	g.peers[0].LastSeen = now
-	got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Name: &name}, false)
+	got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list})
 	delete(want, "Berlin")
 	if err != nil || !maps.Equal(statuses(got), want) {
 		t.Errorf("after recovery %v, %v", statuses(got), err)
 	}
 
-	// Listing a pending site again keeps it as an ordinary site.
+	// An offline site cannot be added; an online one can be again.
 	g.set(berlinID, model.PeerOffline)
 	g.peers[0].LastSeen = now.Add(-time.Hour)
-	if _, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &[]string{localID, dublinID, "Berlin"}}, false); err == nil {
+	if _, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &[]string{localID, dublinID, "Berlin"}}); err == nil {
 		t.Error("an offline site was added")
 	}
 	g.set(berlinID, model.PeerOnline)
 	g.peers[0].LastSeen = now
 	again := []string{localID, dublinID, "Berlin"}
-	if got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &again}, false); err != nil ||
+	if got, err = g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &again}); err != nil ||
 		statuses(got)["Berlin"] != api.SiteConnected {
 		t.Errorf("re-added %v, %v", statuses(got), err)
 	}
 
 	bad := ""
 	refusal(t, func() error {
-		_, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Name: &bad}, false)
+		_, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Name: &bad})
 		return err
 	}(), kernel.ErrInvalid)
 	refusal(t, func() error {
-		_, err := g.svc().UpdateTopology(ctx, "nope", topology.TopologyPatch{}, false)
+		_, err := g.svc().UpdateTopology(ctx, "nope", topology.TopologyPatch{})
 		return err
 	}(), kernel.ErrNotFound)
 	one := []string{localID}
 	refusal(t, func() error {
-		_, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &one}, false)
+		_, err := g.svc().UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &one})
 		return err
 	}(), kernel.ErrInvalid)
 }
@@ -463,7 +451,7 @@ func TestUnitTopologyUpdateFollows(t *testing.T) {
 		return nil
 	}
 	list := []string{localID, "Berlin", "Cardiff"}
-	if _, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list}, false); err != nil {
+	if _, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{Sites: &list}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(seen, []int{3}) {
@@ -471,21 +459,22 @@ func TestUnitTopologyUpdateFollows(t *testing.T) {
 	}
 	refused := &topology.Error{Kind: kernel.ErrInvalid, Message: "repository cannot follow"}
 	s.Follow = func(context.Context, string) error { return refused }
-	if _, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{}, false); !errors.Is(err, refused) {
+	if _, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{}); !errors.Is(err, refused) {
 		t.Fatalf("refusal: %v", err)
 	}
 }
 
-// TestUnitTopologyPendingRemovalOfUnpairedSite completes a pending removal
-// whose peer was unpaired since: nothing is left to remove it from.
-func TestUnitTopologyPendingRemovalOfUnpairedSite(t *testing.T) {
+// TestUnitTopologyRemovesUnpairedSite removes a site whose peer was
+// unpaired since: nothing is left to remove it from, so it is no refusal.
+func TestUnitTopologyRemovesUnpairedSite(t *testing.T) {
 	g := newGrid()
 	g.platform.all = map[string]model.Topology{"grid": {Key: "grid", Name: "grid", Sites: []model.TopologySite{
 		{SiteName: localID, PeerInstanceID: localID},
-		{SiteName: "Gone", PeerInstanceID: "jfrt@gone", PendingRemoval: true},
+		{SiteName: "Dublin", PeerInstanceID: dublinID},
+		{SiteName: "Gone", PeerInstanceID: "jfrt@gone"},
 	}}}
-	got, err := g.svc().UpdateTopology(t.Context(), "grid", topology.TopologyPatch{}, false)
-	if err != nil || len(got.Sites) != 1 || got.Sites[0].JPDID != localID {
+	got, err := g.svc().UpdateTopology(t.Context(), "grid", topology.TopologyPatch{Sites: &[]string{localID, dublinID}})
+	if err != nil || len(got.Sites) != 2 || statuses(got)["Gone"] != "" {
 		t.Errorf("update %+v, %v", got, err)
 	}
 }
@@ -538,7 +527,7 @@ func TestUnitTopologyRefusalsAndFailures(t *testing.T) {
 		"get":    func(s topology.Service) error { _, err := s.GetTopology(ctx, "grid"); return err },
 		"create": func(s topology.Service) error { _, err := s.CreateTopology(ctx, in); return err },
 		"update": func(s topology.Service) error {
-			_, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{}, false)
+			_, err := s.UpdateTopology(ctx, "grid", topology.TopologyPatch{})
 			return err
 		},
 		"delete": func(s topology.Service) error { return s.DeleteTopology(ctx, "grid") },

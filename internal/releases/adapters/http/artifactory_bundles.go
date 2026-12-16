@@ -2,6 +2,8 @@ package releaseshttp
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"strings"
 	"time"
 
@@ -165,8 +167,11 @@ func manifestBody(v bundlev1.Version) artgen.GetReleaseBundleVersion200JSONRespo
 }
 
 // DeleteReleaseBundleVersion deletes a signed source version: its folder in
-// the storing repository, then its record. The text is artifactweave's
-// (research 17 §5 has no example).
+// the storing repository, then its record, and answers 200 with an empty
+// object. A version marked keep while retention is enabled is 400 here, as
+// 7.161.26's ReleaseBundleServiceImpl.deleteReleaseBundle refuses it
+// (ReleaseBundleDeletionException, a BadRequestException); the Distribution
+// routes keep apiError's 403, since Distribution's answer is closed.
 func (s ReleaseBundlesAPI) DeleteReleaseBundleVersion(
 	ctx context.Context, req artgen.DeleteReleaseBundleVersionRequestObject,
 ) (artgen.DeleteReleaseBundleVersionResponseObject, error) {
@@ -174,9 +179,13 @@ func (s ReleaseBundlesAPI) DeleteReleaseBundleVersion(
 	if err != nil {
 		return nil, err
 	}
-	if err := v.Delete(ctx, req.BundleName, req.BundleVersion); err != nil {
+	err = v.Delete(ctx, req.BundleName, req.BundleVersion)
+	if errors.Is(err, bundlev1.ErrKept) {
+		return nil, apierror.New(http.StatusBadRequest, "Release Bundle "+req.BundleName+"/"+req.BundleVersion+
+			" cannot be deleted because it was marked as 'Keep'. To delete the Release Bundle, clear the 'Keep' selection.")
+	}
+	if err != nil {
 		return nil, apiError(ctx, err)
 	}
-	return artgen.DeleteReleaseBundleVersion200TextResponse(
-		"Release bundle " + req.BundleName + "/" + req.BundleVersion + " deleted"), nil
+	return artgen.DeleteReleaseBundleVersion200JSONResponse{}, nil
 }

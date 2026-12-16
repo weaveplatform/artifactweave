@@ -12,7 +12,7 @@ import (
 // must run before that transaction opens, once the caller is known to hold
 // Delete on each path, and the handler then uses the request it returns,
 // whose deletes the item service does not gate again. The first refusal is
-// answered as any item error, 403 with the worker's message.
+// answered as any item error, 409 with the worker's message.
 func (k *Kit) GateDeletes(r *http.Request, paths ...string) (*http.Request, error) {
 	ctx := r.Context()
 	c := RequestFrom(r).Repo

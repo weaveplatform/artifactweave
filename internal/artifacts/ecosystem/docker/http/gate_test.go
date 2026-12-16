@@ -17,7 +17,7 @@ import (
 )
 
 // TestAccPullRefusedByAWorker: a download gate's refusal of a manifest or
-// a blob answers 403 DENIED with the worker's message, on GET and HEAD,
+// a blob answers 409 DENIED with the worker's message, on GET and HEAD,
 // before anything of it is served; a path the gate lets through is pulled;
 // another error is the registry's own.
 func TestAccPullRefusedByAWorker(t *testing.T) {
@@ -44,7 +44,7 @@ func TestAccPullRefusedByAWorker(t *testing.T) {
 	}
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		rec := w.do(method, "/v2/docker-local/team/app/manifests/secret", "", nil)
-		if rec.Code != http.StatusForbidden || rec.Header().Get(contentDigestHeader) != "" {
+		if rec.Code != http.StatusConflict || rec.Header().Get(contentDigestHeader) != "" {
 			t.Fatalf("%s refused manifest: %d %v %s", method, rec.Code, rec.Header(), rec.Body)
 		}
 		if method == http.MethodGet {
@@ -66,7 +66,7 @@ func TestAccPullRefusedByAWorker(t *testing.T) {
 	}
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		rec := w.do(method, "/v2/docker-local/team/app/blobs/"+digestOf("layer"), "", nil)
-		if rec.Code != http.StatusForbidden {
+		if rec.Code != http.StatusConflict {
 			t.Fatalf("%s refused blob: %d %s", method, rec.Code, rec.Body)
 		}
 	}
@@ -95,7 +95,7 @@ func (g *pushGate) Before(_ context.Context, req artapi.GateRequest) (artapi.Gat
 }
 
 // TestAccPushRefusedByAWorker: a BEFORE_CREATE refusal of a manifest or of
-// a blob's upload answers 403 DENIED with the worker's message (HOOK-03),
+// a blob's upload answers 409 DENIED with the worker's message (HOOK-03),
 // and stores neither; a push the gate lets through is stored.
 func TestAccPushRefusedByAWorker(t *testing.T) {
 	g := &pushGate{refuse: func(p string) bool {
@@ -108,7 +108,7 @@ func TestAccPushRefusedByAWorker(t *testing.T) {
 		var env struct {
 			Errors []struct{ Code, Message string } `json:"errors"`
 		}
-		if rec.Code != http.StatusForbidden || json.Unmarshal(rec.Body.Bytes(), &env) != nil || len(env.Errors) != 1 ||
+		if rec.Code != http.StatusConflict || json.Unmarshal(rec.Body.Bytes(), &env) != nil || len(env.Errors) != 1 ||
 			env.Errors[0].Code != CodeDenied || env.Errors[0].Message != "push refused" {
 			t.Fatalf("refusal %d %s", rec.Code, rec.Body)
 		}

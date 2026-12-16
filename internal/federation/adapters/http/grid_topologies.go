@@ -18,7 +18,7 @@ type TopologyManager interface {
 	ListTopologies(ctx context.Context) (topology.TopologyList, error)
 	GetTopology(ctx context.Context, key string) (api.GridTopology, error)
 	CreateTopology(ctx context.Context, in topology.TopologyInput) (api.GridTopology, error)
-	UpdateTopology(ctx context.Context, key string, p topology.TopologyPatch, force bool) (api.GridTopology, error)
+	UpdateTopology(ctx context.Context, key string, p topology.TopologyPatch) (api.GridTopology, error)
 	DeleteTopology(ctx context.Context, key string) error
 }
 
@@ -107,8 +107,7 @@ func (g GridAPI) UpdateGridTopology(
 		names := siteNames(*req.Body.Sites)
 		p.Sites = &names
 	}
-	force := req.Params.Force != nil && *req.Params.Force
-	t, err := g.Topologies.UpdateTopology(ctx, req.Key, p, force)
+	t, err := g.Topologies.UpdateTopology(ctx, req.Key, p)
 	if v, ok := validationError(err); ok {
 		return gridgen.UpdateGridTopology400JSONResponse(v), nil
 	}
@@ -118,9 +117,7 @@ func (g GridAPI) UpdateGridTopology(
 	return gridgen.UpdateGridTopology200JSONResponse(topologyWire(t)), nil
 }
 
-// DeleteGridTopology removes a topology, administrators only. force is
-// accepted and changes nothing: the delete has no per-site federation to
-// clean up that could fail.
+// DeleteGridTopology removes a topology, administrators only.
 func (g GridAPI) DeleteGridTopology(
 	ctx context.Context,
 	req gridgen.DeleteGridTopologyRequestObject,

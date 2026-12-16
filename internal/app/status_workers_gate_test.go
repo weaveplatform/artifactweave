@@ -17,7 +17,7 @@ import (
 // gate stands in for the workers module: it refuses every download from
 // gated-local, so its rows sit beside the shared fixture's without changing
 // them. Authentication and read rights are decided before the gate, and a
-// missing item answers 404 without asking it. The registry's 403 DENIED is
+// missing item answers 404 without asking it. The registry's 409 DENIED is
 // TestAccPullRefusedByAWorker's, and the real worker's
 // TestAccWorkersBeforeDownloadOverStores's.
 
@@ -43,9 +43,9 @@ var workersGateStatusPart = statusPart{
 			file = "/artifactory/" + stGatedRepo + "/a/file.bin"
 		)
 		return []statusCase{
-			{get, file, "admin", "", 403},
-			{head, file, "admin", "", 403},
-			{get, file, "admin-token", "", 403},
+			{get, file, "admin", "", 409},
+			{head, file, "admin", "", 409},
+			{get, file, "admin-token", "", 409},
 			{get, file, "", "", 401},
 			{get, file, "user", "", 403},
 			{get, "/artifactory/" + stGatedRepo + "/a/missing.bin", "admin", "", 404},

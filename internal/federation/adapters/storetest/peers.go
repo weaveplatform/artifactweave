@@ -934,10 +934,7 @@ func testTopologies(t *testing.T, s port.Store) {
 		storekit.Get[model.Topology](t)(ps.Topology(ctx, "eu")),
 	)
 
-	// A site pending removal keeps its mark across a replace.
-	pending := site("paris", 2)
-	pending.PendingRemoval = true
-	wantEU.Sites, wantEU.Modified = []model.TopologySite{site("berlin", 3), pending}, storekit.At(9)
+	wantEU.Sites, wantEU.Modified = []model.TopologySite{site("berlin", 3), site("paris", 2)}, storekit.At(9)
 	storekit.Must(t, ps.PutTopology(ctx, wantEU))
 	storekit.Same(
 		t,

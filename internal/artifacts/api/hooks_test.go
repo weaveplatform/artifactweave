@@ -40,11 +40,11 @@ func TestUnitGateWarningCarrier(t *testing.T) {
 	}
 }
 
-// TestUnitGateRefusalIsForbidden: a refusal is ErrForbidden with the
-// worker's message.
-func TestUnitGateRefusalIsForbidden(t *testing.T) {
+// TestUnitGateRefusalIsConflict: a refusal is ErrConflict with the
+// worker's message, as 7.x answers every STOP with 409.
+func TestUnitGateRefusalIsConflict(t *testing.T) {
 	var err error = &artapi.GateRefusal{Action: artapi.ActionBeforeDownload, Worker: "w", Message: "no"}
-	if !errors.Is(err, kernel.ErrForbidden) || errors.Is(err, kernel.ErrNotFound) || err.Error() != "no" {
+	if !errors.Is(err, kernel.ErrConflict) || errors.Is(err, kernel.ErrForbidden) || errors.Is(err, kernel.ErrNotFound) || err.Error() != "no" {
 		t.Fatalf("%v", err)
 	}
 }

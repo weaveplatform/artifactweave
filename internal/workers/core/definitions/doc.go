@@ -35,7 +35,9 @@
 //     the project named (the body's projectKey on a save, the query's on a
 //     read or delete), and only on that project's workers. A worker outside
 //     the project named answers not found (baseline rule 12). A source change
-//     also requires the recorded creator acting with full execution scope.
+//     also requires full execution scope and, for a project administrator,
+//     the recorded creator; any platform administrator may change it, as
+//     7.x's Update Worker asks only for Platform Admin (#2505).
 //   - The action must be in the catalogue, an alias included; it is stored
 //     as sent. The filter follows the action's filterType and
 //     mandatoryFilter (baseline rule 6), the mandatory member being required
@@ -72,7 +74,8 @@
 // here: the catalogue made BEFORE_REPO_CREATE's repository filter
 // mandatory, so the filter rule above refuses an enabled one without it.
 //
-// SEC-14 restricts source changes to the recorded creator acting with full execution scope.
+// SEC-14 restricted source changes to the recorded creator acting with full
+// execution scope; #2505 lets any platform administrator change them too.
 //
 // # Testing
 //

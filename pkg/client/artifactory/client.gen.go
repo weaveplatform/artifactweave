@@ -4624,7 +4624,7 @@ type FederatedMirrorEvents struct {
 	// RemoteUrl Optional within this object. The member instance base URL.
 	RemoteUrl *string `json:"remoteUrl,omitempty"`
 
-	// Status Optional within this object. Version 1 uses SYNCED or OUT_OF_SYNC; version 2 uses its detailed member state.
+	// Status Optional within this object. Version 1 uses SYNC or OUT_OF_SYNC; version 2 uses its detailed member state.
 	Status *string `json:"status,omitempty"`
 
 	// UpdateEvents Optional within this object. Undelivered updates. Entries written before operation categories were recorded count as updates.
@@ -11718,7 +11718,7 @@ type ClientInterface interface {
 
 	// DeleteReleaseBundleVersion Delete a source release bundle version
 	//
-	// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
+	// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. While bundle retention is enabled a version marked keep is refused with 400. Requires an administrator.
 	//
 	// Corresponds with DELETE /api/release/bundles/source/{bundleName}/{bundleVersion} (the `DeleteReleaseBundleVersion` operationId).
 	DeleteReleaseBundleVersion(ctx context.Context, bundleName string, bundleVersion string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17732,7 +17732,7 @@ func (c *Client) GetAllBundles(ctx context.Context, params *GetAllBundlesParams,
 
 // DeleteReleaseBundleVersion Delete a source release bundle version
 //
-// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
+// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. While bundle retention is enabled a version marked keep is refused with 400. Requires an administrator.
 //
 // Corresponds with DELETE /api/release/bundles/source/{bundleName}/{bundleVersion} (the `DeleteReleaseBundleVersion` operationId).
 func (c *Client) DeleteReleaseBundleVersion(ctx context.Context, bundleName string, bundleVersion string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -42384,7 +42384,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteReleaseBundleVersionWithResponse Delete a source release bundle version
 	//
-	// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
+	// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. While bundle retention is enabled a version marked keep is refused with 400. Requires an administrator.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -61543,6 +61543,10 @@ type DeleteReleaseBundleVersionResponse503Headers struct {
 type DeleteReleaseBundleVersionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *map[string]interface{}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -61559,6 +61563,16 @@ type DeleteReleaseBundleVersionResponse struct {
 	Headers429 *DeleteReleaseBundleVersionResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *DeleteReleaseBundleVersionResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteReleaseBundleVersionResponse) GetJSON200() *map[string]interface{} {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteReleaseBundleVersionResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -85162,7 +85176,7 @@ func (c *ClientWithResponses) GetAllBundlesWithResponse(ctx context.Context, par
 
 // DeleteReleaseBundleVersionWithResponse Delete a source release bundle version
 //
-// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.
+// Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. While bundle retention is enabled a version marked keep is refused with 400. Requires an administrator.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -109162,6 +109176,20 @@ func ParseDeleteReleaseBundleVersionResponse(rsp *http.Response) (*DeleteRelease
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest map[string]interface{}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

@@ -89,7 +89,7 @@ func TestUnitGateChanges(t *testing.T) {
 		}
 		passes, err := gateRun(user, g, func() []Change { return batch })
 		var refused *artifactsapi.GateRefusal
-		if !errors.As(err, &refused) || refused.Message != "keys start with team-" || !errors.Is(err, kernel.ErrForbidden) ||
+		if !errors.As(err, &refused) || refused.Message != "keys start with team-" || !errors.Is(err, kernel.ErrConflict) ||
 			passes != 1 || g.keys() != "BEFORE_REPO_CREATE team-a,BEFORE_REPO_CREATE plain" {
 			t.Fatalf("%d passes, %v, asked %s", passes, err, g.keys())
 		}

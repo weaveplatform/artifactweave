@@ -150,12 +150,12 @@ func TestUnitDownloadWithoutWorkersAsksNothing(t *testing.T) {
 	}
 }
 
-// TestUnitDownloadRefusedBeforeAnything: a BEFORE_DOWNLOAD STOP answers 403
+// TestUnitDownloadRefusedBeforeAnything: a BEFORE_DOWNLOAD STOP answers 409
 // with the worker's message in the Artifactory envelope, on a repository
 // that would redirect and to a request that would be answered 304: no blob
 // is opened, no URL signed, nothing counted, and no 304 sent. An empty
 // message names the file and the worker. A HEAD is gated with headOnly and
-// answers 403 with no body.
+// answers 409 with no body.
 func TestUnitDownloadRefusedBeforeAnything(t *testing.T) {
 	message := "secrets stay here"
 	gate := &fakeGate{
@@ -177,7 +177,7 @@ func TestUnitDownloadRefusedBeforeAnything(t *testing.T) {
 	r := kittest.Request(t, http.MethodGet, "/artifactory/redirect-local/a.secret")
 	r.Header.Set("If-None-Match", `"`+it.Actual.SHA1+`"`)
 	rec := g.do(t, r)
-	if rec.Code != http.StatusForbidden || errorMessage(t, rec) != message {
+	if rec.Code != http.StatusConflict || errorMessage(t, rec) != message {
 		t.Fatalf("refused: %d %s", rec.Code, rec.Body)
 	}
 	if g.blobs.opens.Load() != 0 || g.blobs.signs.Load() != 0 || rec.Header().Get("Location") != "" {
@@ -200,7 +200,7 @@ func TestUnitDownloadRefusedBeforeAnything(t *testing.T) {
 
 	message = ""
 	head := g.do(t, kittest.Request(t, http.MethodHead, "/artifactory/redirect-local/a.secret"))
-	if head.Code != http.StatusForbidden {
+	if head.Code != http.StatusConflict {
 		t.Fatalf("HEAD: %d", head.Code)
 	}
 	gate.mu.Lock()
@@ -273,7 +273,7 @@ func TestUnitVirtualDownloadGatesTheMember(t *testing.T) {
 }
 
 // TestUnitDownloadRequestGate: BEFORE_DOWNLOAD_REQUEST runs on the item
-// route before the path is resolved, once: a STOP is 403, a WARN adds the
+// route before the path is resolved, once: a STOP is 409, a WARN adds the
 // header, and a modifiedRepoPath serves the other path, which is
 // authorised and gated by BEFORE_DOWNLOAD as if asked for; a path the
 // caller may not read answers as that path would.
@@ -295,7 +295,7 @@ func TestUnitDownloadRequestGate(t *testing.T) {
 
 	request = artapi.GateDecision{Outcome: artapi.GateRefuse, Message: "not today", Worker: "req"}
 	rec := g.do(t, kittest.Request(t, http.MethodGet, "/artifactory/libs-local/asked.txt"))
-	if rec.Code != http.StatusForbidden || errorMessage(t, rec) != "not today" {
+	if rec.Code != http.StatusConflict || errorMessage(t, rec) != "not today" {
 		t.Fatalf("refused: %d %s", rec.Code, rec.Body)
 	}
 	if got := gate.actions(); len(got) != 1 || got[0] != artapi.ActionBeforeDownloadRequest {
@@ -379,7 +379,7 @@ func TestUnitArchiveEntryAndRemoteStreamAreGated(t *testing.T) {
 	}
 	g.world.Put(t, g.world.Local, false, "b.zip", zipped.Bytes())
 	rec := g.do(t, kittest.Request(t, http.MethodGet, "/artifactory/libs-local/b.zip!/in.txt"))
-	if rec.Code != http.StatusForbidden || g.blobs.opens.Load() != 0 {
+	if rec.Code != http.StatusConflict || g.blobs.opens.Load() != 0 {
 		t.Fatalf("archive entry: %d %s, %d opens", rec.Code, rec.Body, g.blobs.opens.Load())
 	}
 	gate.mu.Lock()
@@ -396,7 +396,7 @@ func TestUnitArchiveEntryAndRemoteStreamAreGated(t *testing.T) {
 	g.kit.ServeRemoteStream(rec, kittest.Request(t, http.MethodGet, "/artifactory/libs-remote/r.bin"),
 		source.Result{Stream: stream}, g.world.Remote, itemkit.ItemRequest{Key: kittest.RemoteKey, Path: "r.bin"},
 		source.Resource{}, "", false)
-	if rec.Code != http.StatusForbidden || body.closed.Load() != 1 || rec.Body.Len() == 0 ||
+	if rec.Code != http.StatusConflict || body.closed.Load() != 1 || rec.Body.Len() == 0 ||
 		strings.Contains(rec.Body.String(), "upstream") {
 		t.Fatalf("remote stream: %d %s, closed %d", rec.Code, rec.Body, body.closed.Load())
 	}
@@ -409,14 +409,14 @@ type closeCounter struct {
 
 func (c *closeCounter) Close() error { c.closed.Add(1); return nil }
 
-// TestUnitGateRefusalError maps a refusal onto the Artifactory 403 and
+// TestUnitGateRefusalError maps a refusal onto the Artifactory 409 and
 // leaves any other error.
 func TestUnitGateRefusalError(t *testing.T) {
 	err := itemkit.GateRefusalError(&artapi.GateRefusal{Message: "m"})
 	rec := httptest.NewRecorder()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	httpkit.WriteErr(rec, r, err)
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `"m"`) {
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"m"`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if other := io.EOF; itemkit.GateRefusalError(other) != other || itemkit.GateRefusalError(nil) != nil {

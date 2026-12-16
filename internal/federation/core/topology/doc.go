@@ -35,13 +35,11 @@
 // id.
 //
 // GridTopologies and GridTopology read the topologies with each site's
-// status derived from its JPD's (api.SiteStatusOf), a pending removal
-// outranking it. ListTopologies, GetTopology, CreateTopology,
+// status derived from its JPD's (api.SiteStatusOf). ListTopologies, GetTopology, CreateTopology,
 // UpdateTopology and DeleteTopology serve the /grid/api/v1/topology
 // operations to an administrator with the 7.x name, key and site rules
-// (Key derives a key), one topology at most, Pending Removal for a forced
-// removal of a disconnected site until a later update finds it reachable,
-// linked federated repositories following each update's sites in its
+// (Key derives a key), one topology at most, a 400 for the removal of a
+// disconnected site, linked federated repositories following each update's sites in its
 // transaction (Follow), and no delete while a repository links the
 // topology. A refusal is an
 // *Error whose Kind is kernel.ErrInvalid (with a Detail per failing site),

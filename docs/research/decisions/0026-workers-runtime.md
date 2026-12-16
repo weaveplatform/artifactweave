@@ -314,7 +314,13 @@ The allow-list is the stricter of the two (DV-006).
 **Hook points.** Before-actions run synchronously in the request path of the item, upload,
 download, copy, move, delete, property, repository, build-info, token and push replication
 services (a background push asks them per item; see Replication gates); their result (`{status, message}`) decides whether the request proceeds, is
-refused (403 with the message) or proceeds with a warning header. After-actions are
+refused (409 with the message) or proceeds with a warning header. Every `STOP` answers 409
+Conflict, as 7.161.26 answers it: `UnifiedEventServiceImpl.dispatchUnifiedEvent` turns a
+response that does not proceed into a 409, which `DownloadServiceImpl`, `RepoFilter`,
+`RemoveRepositoryServiceImpl` and `WorkerStopExceptionMapper` keep
+([#2505](https://github.com/weaveplatform/artifactweave/issues/2505)). This replaces the
+403 of P17 baseline rule 8 ([#2239](https://github.com/weaveplatform/artifactweave/issues/2239)).
+The token actions keep 403 **[I]**: Access, which dispatches them in 7.x, is closed. After-actions are
 dispatched from the event bus that also feeds webhooks
 ([0011](0011-webhooks.md)), with retries, except the download after-actions: a
 download commits nothing and has no event, so the download routes hand their outcome
@@ -344,8 +350,9 @@ next refresh. `Before` runs the selected workers one after another in worker-key
 with `"; "`, an empty one reading `Worker '<key>' returned a warning` **[I]**; the first
 `modifiedRepoPath` wins. A worker that fails (script error, timeout, limit, blocked)
 lets the download through, logged at WARN with its trace ID and recorded as any failed
-execution **[I]**. A refusal is 403 with the worker's message in the envelope of the API
-called (the Artifactory errors list, a protocol's own error, the registry's `DENIED`); an
+execution **[I]**. A refusal is 409 with the worker's message in the envelope of the API
+called (the Artifactory errors list, a protocol's own error, the registry's `DENIED`, whose
+code is **[I]** since 7.x's Docker support is closed); an
 empty message reads `Download of '<repo>/<path>' was refused by worker '<key>'` **[I]**. A
 warning proceeds and sets `X-JFrog-Worker-Warning` **[I]**. 7.x enforces a
 `BEFORE_DOWNLOAD` or `BEFORE_DOWNLOAD_REQUEST` `STOP` only with a JAS or Curation
@@ -417,7 +424,7 @@ there; the answer stays the transfer's usual 200 report **[I]**. A `WARN` adds a
 `WARNING` message to the report and the warning header. A dry run asks no worker, and a
 move asks `BEFORE_MOVE` only, not `BEFORE_DELETE` of its source **[I]**. `BEFORE_DELETE`
 runs before the delete's transaction for the target and each file below it (folders
-below are not asked), and the first `STOP` refuses the whole delete with 403, deleting
+below are not asked), and the first `STOP` refuses the whole delete with 409, deleting
 nothing **[I]**. A file added between that listing and the transaction is deleted
 without being asked **[I]**. It covers a REST delete (`DELETE /{repo}/{path}`, a remote
 repository's cache included), an AQL `items.delete()` (one refused row refuses every row
@@ -445,7 +452,7 @@ the same combination, failure and warning rules. The unit is an item and a key *
 the item lacks removes nothing and runs no worker, as it answers 204 **[I]**. Both run
 before the edit's transaction for the target and, for a recursive edit of a folder, each
 item below it, listed with the paging the transaction uses. An edit is one transaction,
-so it is all or nothing: the first `STOP` refuses the whole request with 403 and nothing
+so it is all or nothing: the first `STOP` refuses the whole request with 409 and nothing
 changes **[I]**. An item added below the folder between that listing and the transaction
 is changed without being asked **[I]**; its creation was gated. The producers are
 `PUT` and `DELETE /api/storage/{repo}/{path}?properties=` (`jf rt sp` and `jf rt delp`,
@@ -471,7 +478,8 @@ the access module asks a token gate, the `TokenGate` contract in `internal/acces
 `token.go`) over the same index and `internal/app` registers, so access never imports
 workers. With no enabled worker of the action, `Wants` is a map lookup and a token costs
 no store query. The combination, failure and warning rules are the download gate's; a
-refusal is 403 with the worker's message in the envelope of the API called, an empty one
+refusal is 403 with the worker's message in the envelope of the API called **[I]** (Access is
+closed, so the 409 of the other actions is not known to hold for it), an empty one
 reading `Token creation was refused by worker '<key>'` or `Token revocation …` **[I]**.
 `BEFORE_CREATE_TOKEN` runs once the request is validated and authorised and before the
 token is signed or stored, for every token a user or client asks for: the Access and
@@ -514,9 +522,14 @@ asking again only for a change that came out differently (at most three passes);
 asked outside that wrapper is an error. Following JFrog's 7.x documentation
 ([workers code samples](https://docs.jfrog.com/administration/docs/workers-code-samples.md),
 [worker event types](https://docs.jfrog.com/administration/docs/worker-event-types.md)),
-one `STOP` refuses the whole request, 403 with the worker's message in the envelope of the
-API called (the Artifactory errors list, or the removal report of a delete): a batch create,
-update or delete writes nothing, which supersedes the ticket's per-key batch-delete rule.
+one `STOP` refuses the whole request, 409 with the worker's message in the envelope of the
+API called (the Artifactory errors list, or the removal report of a delete, whose `statusMsg`
+reads `Cannot delete repository: '<key>', Reason: <message>` as 7.161.26's
+`RemoveRepositoryServiceImpl.triggerRepoConfigChangeInterceptors` reports it): a batch create
+or update writes nothing. A batch delete is best effort, as 7.161.26's
+`RemoveRepositoryServiceImpl.removeRepositoriesInternal` is: a `STOP` fails its own key in
+the report and the other keys are still deleted, so the batch answers 207, or 409 when every
+key was stopped ([#2505](https://github.com/weaveplatform/artifactweave/issues/2505)).
 An empty message reads `Creation of repository '<key>' was refused by worker '<worker>'`,
 `Update of …` or `Deletion of …` **[I]**. The payloads are JFrog's samples: `context.actor`,
 `metadata` (`repositoryKey`, `repositoryType` in lower case, `packageType`, `isFederated`,
@@ -559,7 +572,7 @@ same combination, failure and warning rules, before a build-info document is pub
 (`PUT /api/build`, `jf rt bp`). `BEFORE_BUILD_INFO_SAVE` runs once the document is parsed,
 its duplicate entries and `buildRetention` checked and the caller authorised, so an invalid
 or unauthorised publish keeps its 400 or 403 and reaches no worker, and before the
-publish's transaction. A `STOP` (or `2`) refuses with 403 and the worker's message in the
+publish's transaction. A `STOP` (or `2`) refuses with 409 and the worker's message in the
 Artifactory errors list, and no run, document item or retention is stored, so a run with
 the same identity that was published before stays as it was; an empty message reads
 `Saving build '<name>' number '<number>' was refused by worker '<key>'` **[I]**. A `WARN`
@@ -690,11 +703,12 @@ the same origin only; the engine also reads `requestHeaders` (research 17's spel
 messages are joined into the warning header, and the first worker to set a header name
 wins **[I]**; a worker may not set `Authorization`, `Proxy-Authorization`, `Cookie`,
 `Host`, `Content-Length`, hop-by-hop headers, the conditional headers or `Range`, which
-are dropped with a WARN line naming the worker **[I]**. A `STOP` refuses the read with 403
+are dropped with a WARN line naming the worker **[I]**. A `STOP` refuses the read with 409
 and the worker's message (by default `Download of '<repo>/<path>' was refused by
 worker '<key>'`) in the API's own error envelope; it is not an upstream failure, so the
 remote records no failure, no negative cache entry and no cached item, and serves no
-stale copy **[I]**. In 7.x a `STOP` is enforced only with a JAS or Curation entitlement;
+stale copy, as 7.161.26's `RemoteRepoBase.getRemoteResource` rethrows the worker's stop past
+its missed-retrieval and expired-cache handling. In 7.x a `STOP` is enforced only with a JAS or Curation entitlement;
 artifactweave always enforces it (DV-215). A worker error proceeds, as every gate does.
 `AFTER_REMOTE_DOWNLOAD` is queued once per fill after the cached copy is committed,
 through Download after-actions' `Dispatch`, with `{metadata, userContext,
@@ -739,7 +753,7 @@ then `AFTER_REMOTE_DOWNLOAD` (`TestAccRemoteHooksRunInWorkflowOrder`).
   404. 7.x's event page says it triggers "before downloading the remote content", and
   its workflow page lists it after `AFTER_REMOTE_DOWNLOAD`. Placing it before admission
   is the only position where a refusal can still leave nothing cached **[I]**.
-- A `STOP` from any of them answers 403 with the worker's message. The body is closed
+- A `STOP` from any of them answers 409 with the worker's message. The body is closed
   unread, and nothing is cached or recorded: no item, no negative entry, no response or
   failure state, no stale copy **[I]**. `WARN` adds `X-JFrog-Worker-Warning`, and a worker
   error proceeds. 7.x enforces an `ALT_REMOTE_PATH`, `ALT_ALL_RESPONSES` or
@@ -873,12 +887,16 @@ Execution history keeps the payload, result, logs, duration and status per execu
 pruned by age.
 
 **Authoring authority.** Creation records the worker's creator. An executable
-revision and every test supplying code for a saved key require that creator,
-admitted as a platform administrator or an administrator of the named project,
-with a credential carrying the creator's full execution scope. A project-bound
-or named-role-only token can be sufficient for metadata management and still
-receive 403 for authoring. Other admitted administrators can update metadata,
-including resending the approved source. Shared execution and reruns run the
+revision and every test supplying code for a saved key require a platform
+administrator, or the creator admitted as an administrator of the named project,
+with a credential carrying full execution scope. Any platform administrator may
+change the code, as 7.x's [Update Worker](https://docs.jfrog.com/administration/reference/updateWorker)
+asks only for Platform Admin ([#2505](https://github.com/weaveplatform/artifactweave/issues/2505),
+which drops SEC-14's creator-only rule for them): the code still runs as the creator, whose
+permissions cannot exceed a platform administrator's. Another project administrator cannot,
+since they would gain the creator's permissions. A project-bound or named-role-only token
+can be sufficient for metadata management and still receive 403 for authoring. Other
+admitted administrators can update metadata, including resending the approved source. Shared execution and reruns run the
 approved program with the creator's current permissions through the platform
 handler. Keyed tests of new workers retain the pre-deploy CLI workflow. This
 is the maintainer's P18 authoring decision **[I]**. [SEC-14](https://github.com/weaveplatform/artifactweave/issues/2411)
@@ -968,7 +986,7 @@ Alternatives considered (by the owner):
   `workers_remote_hooks.feature`, on SQLite and PostgreSQL.
 - An `ALT_REMOTE_PATH` worker sends a remote fetch that `jf rt direct-download` asks for
   to another path, and the copy is served, cached, at the requested path; an
-  `ALT_REMOTE_CONTENT` worker's `STOP` answers 403 and caches nothing. Both run since
+  `ALT_REMOTE_CONTENT` worker's `STOP` answers 409 and caches nothing. Both run since
   HOOK-11: `workers_remote_alt_path.feature` on SQLite and PostgreSQL, and the
   `core/remote` tests in `hooks_alt_test.go`.
 - An infinite loop is interrupted at the timeout and recorded as failed; ten failures

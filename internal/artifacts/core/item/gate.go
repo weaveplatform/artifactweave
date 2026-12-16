@@ -63,7 +63,7 @@ func (s *Service) wants(ctx context.Context, action string, c repo.Config, cache
 
 // before runs action's gate for p in c, once wants said yes: payload builds
 // the worker's input for the caller ctx carries. A refusal is a
-// *format.RejectionError of 403 whose Cause is the *artapi.GateRefusal, so
+// *format.RejectionError of 409 whose Cause is the *artapi.GateRefusal, so
 // every API answers it in its own envelope (baseline rule 8); a warning is
 // added to ctx's carrier. A gate that cannot decide lets the write proceed,
 // as a failing worker does [I] (HOOK-01).
@@ -102,12 +102,13 @@ var refusedTexts = map[string]string{
 	artapi.ActionBeforePropertyDelete: "Removing a property of '%s/%s' was refused by worker '%s'",
 }
 
-// gateRefusal is the 403 a refused decision answers with.
+// gateRefusal is the 409 a refused decision answers with, as 7.161.26's
+// RepoFilter answers a WorkerStopException.
 func gateRefusal(d artapi.GateDecision, action, key, p string) error {
 	if d.Message == "" {
 		d.Message = fmt.Sprintf(refusedTexts[action], key, p, d.Worker)
 	}
-	return &format.RejectionError{Status: http.StatusForbidden, Message: d.Message, Cause: d.Refusal(action)}
+	return &format.RejectionError{Status: http.StatusConflict, Message: d.Message, Cause: d.Refusal(action)}
 }
 
 // msgRetargetRefused is the refusal of a modifiedRepoPath the write cannot

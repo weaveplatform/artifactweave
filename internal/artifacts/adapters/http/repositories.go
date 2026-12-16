@@ -51,11 +51,14 @@ const (
 // page shows the update confirmation, so its wording is our own, as are the
 // error messages not listed here.
 const (
-	msgKeyExists  = artifactsapi.MsgKeyExists
-	msgProtected  = "Cannot delete repository: repository key is blank, trash or support bundle"
-	msgRemoved    = "Repository '%s' and all its content have been removed successfully."
-	msgNoConfig   = "Cannot delete repository: '%s', repository config does not exist"
-	msgNoRight    = "Cannot delete repository: '%s', Reason: User: ('%s') has insufficient permission to delete repositories: %s"
+	msgKeyExists = artifactsapi.MsgKeyExists
+	msgProtected = "Cannot delete repository: repository key is blank, trash or support bundle"
+	msgRemoved   = "Repository '%s' and all its content have been removed successfully."
+	msgNoConfig  = "Cannot delete repository: '%s', repository config does not exist"
+	msgNoRight   = "Cannot delete repository: '%s', Reason: User: ('%s') has insufficient permission to delete repositories: %s"
+	// msgStopped is a BEFORE_REPO_DELETE STOP's report, the worker's message
+	// after 7.161.26's RemoveRepositoryServiceImpl prefix.
+	msgStopped    = "Cannot delete repository: '%s', Reason: %s"
 	msgAllRemoved = "All repositories were removed successfully"
 	msgSomeFailed = "Some repositories failed to be removed"
 	msgAllFailed  = "Repositories batch removal failed"
@@ -1356,8 +1359,10 @@ func failFast403(msg string) artgen.DeleteRepositories403JSONResponse {
 // DeleteRepository deletes a repository and everything in it, for
 // current repository administrators, and answers with JFrog's removal report even when it
 // refuses: 403 for a signed-in user without the right and for the
-// build-info repository, 400 for a protected key and 404 for a missing one.
-// Only an anonymous caller gets the ordinary 401.
+// build-info repository, 400 for a protected key, 404 for a missing one and
+// 409 for a BEFORE_REPO_DELETE worker's STOP, as 7.161.26's
+// RemoveRepositoryServiceImpl.triggerRepoConfigChangeInterceptors reports
+// it. Only an anonymous caller gets the ordinary 401.
 func (s ArtifactoryAPI) DeleteRepository(
 	ctx context.Context,
 	req artgen.DeleteRepositoryRequestObject,
@@ -1369,7 +1374,7 @@ func (s ArtifactoryAPI) DeleteRepository(
 		})
 	})
 	if refused, ok := gateRefusal(err); ok {
-		return artgen.DeleteRepository403JSONResponse(failed(key, refused.Message)), nil
+		return artgen.DeleteRepository409JSONResponse(failed(key, fmt.Sprintf(msgStopped, key, refused.Message))), nil
 	}
 	if errors.Is(err, kernel.ErrForbidden) {
 		p, _ := kernel.FromContext(ctx)
@@ -1423,9 +1428,11 @@ func (s ArtifactoryAPI) deleteRepository(
 // DeleteRepositories deletes a list of repositories with current administrative
 // privileges, and answers with a report per key: 200 when every key was removed
 // (a missing key counts as removed), 207 when some failed and 500 when all
-// did. A refused key refuses the whole list before anything is deleted, and
-// so does a BEFORE_REPO_DELETE worker's STOP for any key (HOOK-06), 403
-// with the worker's message.
+// did, 409 when a BEFORE_REPO_DELETE worker stopped every one. A refused key
+// refuses the whole list before anything is deleted. A worker's STOP
+// (HOOK-06) fails only its own key, and the others are still deleted, as
+// 7.161.26's RemoveRepositoryServiceImpl.removeRepositoriesInternal records
+// each failure and goes on.
 func (s ArtifactoryAPI) DeleteRepositories(
 	ctx context.Context,
 	req artgen.DeleteRepositoriesRequestObject,
@@ -1474,21 +1481,25 @@ func (s ArtifactoryAPI) DeleteRepositories(
 			return artgen.DeleteRepositories400JSONResponse{StatusMessage: msg}, nil
 		}
 	}
-	// BEFORE_REPO_DELETE is asked about every key before the first delete:
-	// one STOP refuses the whole list, as JFrog's bulk delete aborts on one
-	// (workers-code-samples.md), and nothing is deleted. Without a worker
-	// that could want a key, no configuration is read.
-	if repos.Wanted(s.repositoryGate(), artifactsapi.ActionBeforeRepoDelete, keys...) {
-		if refused, err := s.gateBatchDelete(ctx, keys); refused != "" {
-			return failFast403(refused), nil
-		} else if err != nil {
-			return nil, err
-		}
-	}
 	report := artgen.RepoBulkRemovalReport{Reports: []artgen.RepoBulkRemovalReport_Reports_Item{}}
-	failures := 0
+	failures, stopped := 0, 0
 	for _, key := range keys {
 		var item artgen.RepoBulkRemovalReport_Reports_Item
+		// Without a worker that could want the key, no configuration is
+		// read.
+		if repos.Wanted(s.repositoryGate(), artifactsapi.ActionBeforeRepoDelete, key) {
+			refused, err := s.gateBatchDelete(ctx, []string{key})
+			if err != nil {
+				return nil, err
+			}
+			if refused != "" {
+				failures++
+				stopped++
+				_ = item.FromRemoveRepositoryFailureReport(failed(key, fmt.Sprintf(msgStopped, key, refused)))
+				report.Reports = append(report.Reports, item)
+				continue
+			}
+		}
 		result, err := repositoryMutation(ctx, s, func(ctx context.Context) (repositoryRemoval, error) {
 			st, err := s.content()
 			if err != nil {
@@ -1521,11 +1532,14 @@ func (s ArtifactoryAPI) DeleteRepositories(
 		}
 		report.Reports = append(report.Reports, item)
 	}
-	switch failures {
-	case 0:
+	switch {
+	case failures == 0:
 		report.StatusMessage = msgAllRemoved
 		return artgen.DeleteRepositories200JSONResponse(report), nil
-	case len(keys):
+	case stopped == len(keys):
+		report.StatusMessage = msgAllFailed
+		return artgen.DeleteRepositories409JSONResponse(report), nil
+	case failures == len(keys):
 		report.StatusMessage = msgAllFailed
 		return artgen.DeleteRepositories500JSONResponse(report), nil
 	default:

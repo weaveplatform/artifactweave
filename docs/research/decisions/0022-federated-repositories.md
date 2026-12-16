@@ -389,7 +389,13 @@ Alternatives considered:
 - Provider 12.11.14 has no `mode` attribute, so a receiver member is configured through the
   repositories API, not Terraform.
 - A repository cannot be both federated and the target of push replication from the same
-  source, to avoid two writers on one path set.
+  source, to avoid two writers on one path set. `migrate` of a repository with push
+  replication answers 400. 7.x converts it and deletes its replication definitions
+  ([Convert Between Repository Types](https://docs.jfrog.com/artifactory/docs/convert-between-repository-types));
+  artifactweave keeps the stricter refusal (owner decision,
+  [#2503](https://github.com/weaveplatform/artifactweave/issues/2503)), since a conversion
+  that silently drops a replication definition loses configuration and no client converts
+  through `migrate`.
 - The status DTOs' JSON names follow 7.161.26's field names, which carry no
   `@JsonProperty`; P19 confirms them (#216).
 

@@ -1639,10 +1639,11 @@
     "spec": "artifactory.openapi.yaml",
     "operation_id": "deleteReleaseBundleVersion",
     "state": "implemented",
-    "contract": "Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. Requires an administrator.",
+    "contract": "Deletes one signed version of a source release bundle: its folder in the `releasebundles` storing repository, which holds the signed manifest and the stored copies, and its record. The artifacts the bundle pinned stay in their repositories, and copies already distributed to edges are untouched; remove those through the Distribution API. While bundle retention is enabled a version marked keep is refused with 400. Requires an administrator.",
     "handler": "internal/releases/adapters/http/artifactory_bundles.go: ReleaseBundlesAPI.DeleteReleaseBundleVersion",
     "direct_calls": [
-      "artgen.DeleteReleaseBundleVersion200TextResponse",
+      "apierror.New",
+      "errors.Is",
       "s.view",
       "v.Delete"
     ],
@@ -2316,6 +2317,7 @@
     "direct_calls": [
       "artgen.DeleteRepositories200JSONResponse",
       "artgen.DeleteRepositories207JSONResponse",
+      "artgen.DeleteRepositories409JSONResponse",
       "artgen.DeleteRepositories500JSONResponse",
       "errors.Is",
       "fmt.Errorf",
@@ -2709,7 +2711,7 @@
     "spec": "grid.openapi.yaml",
     "operation_id": "deleteGridTopology",
     "state": "implemented",
-    "contract": "Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. force is accepted and changes nothing. Administrators only.",
+    "contract": "Removes a topology. A topology that a repository's gridTopologyId links is kept and the call answers 409. Administrators only.",
     "handler": "internal/federation/adapters/http/grid_topologies.go: GridAPI.DeleteGridTopology",
     "direct_calls": [
       "g.Topologies.DeleteTopology"
@@ -16882,7 +16884,7 @@
     "spec": "grid.openapi.yaml",
     "operation_id": "updateGridTopology",
     "state": "implemented",
-    "contract": "Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400 unless force is true, which keeps the site as Pending Removal; any later update, even of the name alone, completes the removal once the instance is reachable. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them; a site in Pending Removal is no member. Administrators only.",
+    "contract": "Changes the name, description or site list; the key never changes. A new site list replaces the old one and follows the same rules as at creation. A removed site whose instance is reachable is removed at once. Removing a site whose instance is disconnected answers 400. Each federated repository whose gridTopologyId names the topology takes the sites that remain, other than this instance, as its members in the same update, and its configuration is sent to them. Administrators only.",
     "handler": "internal/federation/adapters/http/grid_topologies.go: GridAPI.UpdateGridTopology",
     "direct_calls": [
       "g.Topologies.UpdateTopology",
@@ -19629,7 +19631,6 @@
     "direct_calls": [
       "a.ops",
       "artgen.ConvertLocalRepositoryToFederated200TextResponse",
-      "fmt.Sprintf",
       "ops.Migrate"
     ],
     "review_family": "content-and-configuration",

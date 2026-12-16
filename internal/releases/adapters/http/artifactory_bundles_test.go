@@ -12,6 +12,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 	"github.com/weaveplatform/artifactweave/internal/platform/tx/memtx"
 	relinmem "github.com/weaveplatform/artifactweave/internal/releases/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/releases/core/bundlev1"
@@ -224,8 +225,9 @@ func TestUnitViewVersion(t *testing.T) {
 }
 
 // TestUnitViewDelete: a signed source version's folder and record go and
-// the answer is the confirmation text; OPEN, received and unknown versions
-// are 404.
+// the answer is 200 with an empty JSON object, as 7.161.26's
+// ReleaseBundleResource.deleteSourceBundle answers; OPEN, received and
+// unknown versions are 404.
 func TestUnitViewDelete(t *testing.T) {
 	s, st, items := viewAPI(t)
 	ctx := as(t.Context(), admin)
@@ -234,8 +236,8 @@ func TestUnitViewDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := body(t, resp.VisitDeleteReleaseBundleVersionResponse)
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/plain" ||
-		rec.Body.String() != "Release bundle app/1 deleted" {
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" ||
+		rec.Body.String() != "{}\n" {
 		t.Fatalf("delete = %d %q %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 	}
 	if _, err := st.Bundles().Get(t.Context(), "app", "1"); !errors.Is(err, kernel.ErrNotFound) {
@@ -247,6 +249,36 @@ func TestUnitViewDelete(t *testing.T) {
 	for _, nv := range [][2]string{{"app", "3"}, {"edge", "1"}, {"app", "9"}} {
 		_, err := s.DeleteReleaseBundleVersion(ctx, artgen.DeleteReleaseBundleVersionRequestObject{BundleName: nv[0], BundleVersion: nv[1]})
 		wantStatus(t, err, http.StatusNotFound)
+	}
+}
+
+// TestUnitViewDeleteKept: while retention is enabled a kept version is
+// refused with 7.x's 400 and text on this route, and stays; with retention
+// disabled the same delete goes through.
+func TestUnitViewDeleteKept(t *testing.T) {
+	s, st, _ := viewAPI(t)
+	ctx := as(t.Context(), admin)
+	if err := st.Bundles().SetKeep(ctx, "app", "1", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	del := artgen.DeleteReleaseBundleVersionRequestObject{BundleName: "app", BundleVersion: "1"}
+	_, err := s.DeleteReleaseBundleVersion(ctx, del)
+	var typed *apierror.Error
+	if !errors.As(err, &typed) || typed.Status != http.StatusBadRequest || typed.Message !=
+		"Release Bundle app/1 cannot be deleted because it was marked as 'Keep'. To delete the Release Bundle, clear the 'Keep' selection." {
+		t.Fatalf("kept delete = %v", err)
+	}
+	if _, err := st.Bundles().Get(ctx, "app", "1"); err != nil {
+		t.Fatalf("the kept version went: %v", err)
+	}
+	if err := st.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DeleteReleaseBundleVersion(ctx, del); err != nil {
+		t.Fatalf("delete with retention disabled: %v", err)
 	}
 }
 

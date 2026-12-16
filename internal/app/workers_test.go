@@ -298,14 +298,6 @@ func runStatusRows() []statusCase {
 // open is r answered whatever credential comes with it.
 func open(r matrixRow) matrixRow { r.open = true; return r }
 
-// The seeded hook belongs to admin. Other administrators may invoke it.
-func seededWorkerAuthor(p matrixPrincipal) int {
-	if p.admin && p.user != "admin" {
-		return http.StatusForbidden
-	}
-	return administrators(p)
-}
-
 var workersMatrixPart = matrixPart{
 	tune: withWorkers,
 	rows: func() []matrixRow {
@@ -328,8 +320,10 @@ var workersMatrixPart = matrixPart{
 				seeding(hookSeeded),
 			at(stWrkHistory, "", administrators, 200),
 			at(stWrkTest, testRunBody, administrators, 200),
-			row(stWrkTestKey, "/worker/api/v1/test/x-{p}", testRunBody, seededWorkerAuthor, 200).seeding(hookSeeded),
-			row(stWrkTestV2, "/worker/api/v2/test/x-{p}", testRunBodyV2, seededWorkerAuthor, 200).seeding(hookSeeded),
+			// The seeded hook belongs to admin; any platform administrator
+			// may test code against it, as 7.x lets any of them update it.
+			row(stWrkTestKey, "/worker/api/v1/test/x-{p}", testRunBody, administrators, 200).seeding(hookSeeded),
+			row(stWrkTestV2, "/worker/api/v2/test/x-{p}", testRunBodyV2, administrators, 200).seeding(hookSeeded),
 		}
 	},
 }

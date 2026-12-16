@@ -10,7 +10,7 @@ import (
 
 // gateAQLDeletes runs BEFORE_DELETE (HOOK-04) for every row items.delete
 // is about to delete, before it deletes any: one refusal refuses the whole
-// action, 403 with the worker's message, and nothing is deleted [I], as a
+// action, 409 with the worker's message, and nothing is deleted [I], as a
 // DELETE of a folder deletes nothing when one of its files is refused. A
 // row below a folder row already asked about is not asked about again. It
 // returns ctx marked so the deletes do not ask again.

@@ -558,15 +558,23 @@ Posted on [#216](https://github.com/weaveplatform/artifactweave/issues/216) for 
    `updateMemberUrl` notify the other members.
 6. The JSON names of the status DTOs, which carry no `@JsonProperty` (section 7).
 7. The 400 or other answer 7.x gives for a member URL it does not trust (section 10).
-8. The success bodies of `migrate` and `convertToLocal`, which jfrog-client-go does not
-   read. artifactweave answers `Repository '<key>' was converted to a federated repository`
-   and `Converted to local repositories: <keys>` (FED-01).
+8. **Resolved by source:** the success bodies of `migrate` and `convertToLocal` are open
+   (`FederatedRepoResource.migrate` and `convertToLocal`): `Migration finished successfully`
+   and `Successfully converted from federated to local repositories: [<k1>, <k2>]`, the
+   requested keys in Java's list form. artifactweave answers both (FED-01,
+   [#2503](https://github.com/weaveplatform/artifactweave/issues/2503)).
 9. Whether 7.x refuses two members on one instance. artifactweave does, since its
    membership table holds one member per peer.
 10. The message 7.x gives a federated repository naming a proxy that does not exist.
     artifactweave answers `Proxy '<key>' does not exist`.
-11. Whether 7.x refuses `migrate` for a repository with push replication. artifactweave
-    does, as decision 0022 forbids a repository being both federated and a push target.
+11. **Resolved by documentation, kept stricter:** 7.x does not refuse conversion of a
+    repository with push replication. [Convert Between Repository Types](https://docs.jfrog.com/artifactory/docs/convert-between-repository-types)
+    says federation and replication cannot both be active on one local repository and that
+    conversion to federated deletes the replication definitions. artifactweave refuses
+    `migrate` with 400 instead (owner decision,
+    [#2503](https://github.com/weaveplatform/artifactweave/issues/2503)): a conversion that
+    silently drops a replication definition loses configuration, and no client converts
+    through `migrate` (jfrog-client-go's `ConvertLocalToFederated` reads only the status).
 12. `connectionStates.memberConnections[].mode` is inferred; the receiving-only
     documentation publishes `Receiving_Only` as the target mode separately from
     connection health but its API schema has no mode property. Registered on
