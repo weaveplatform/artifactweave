@@ -3,7 +3,7 @@
 # Hex is pinned separately because it ships as an archive. Dependabot cannot
 # list hexpm/elixir's tags, so deps-refresh.yml moves this base with
 # tools/depsync/hex_image.py.
-FROM hexpm/elixir:1.20.5-erlang-29.2-alpine-3.25.0@sha256:79f1f3a6f7230206772be0d15acae43b0492a0a3f2d3cdec054238616a267a34
+FROM hexpm/elixir:1.20.5-erlang-29.2-alpine-3.25.1@sha256:61460c1b941dda3ccaeff97b7e0475d4ab612c6db8d3a36fa62209071605c721
 ENV MIX_ARCHIVES=/usr/local/share/mix/archives
 RUN mix local.hex 2.6.0 --force
 
