@@ -44,7 +44,8 @@ func listed(l port.RepoListing, c repo.Config) bool {
 		return false
 	}
 	for _, s := range l.Visible {
-		if !s.Every && !slices.Contains(s.Classes, c.Class) && !slices.Contains(s.Keys, c.Key) {
+		if !s.Every && !slices.Contains(s.Classes, c.Class) && !slices.Contains(s.Keys, c.Key) &&
+			(c.Class != repo.Remote || !slices.Contains(s.RemoteKeys, c.Key)) {
 			return false
 		}
 	}

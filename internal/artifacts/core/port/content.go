@@ -28,6 +28,8 @@ type RepoSet struct {
 	Every   bool
 	Classes []repo.Class
 	Keys    []string
+	// RemoteKeys hold a repository of their key only when it is a remote.
+	RemoteKeys []string
 }
 
 // RepoListing asks RepoStore.Page for a window of the repository list

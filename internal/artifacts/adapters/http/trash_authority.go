@@ -101,9 +101,10 @@ func (a *trashRestoreAuthority) permit(
 // type (AuthorizationServiceImpl.createArtifactPermissionScope), which only
 // a grant on every repository matches, and the delete has already taken
 // its key out of every permission
-// (RepositoryServiceImpl.deleteRepoFromAllRelatedRepoAcls). A permission
-// here keeps a deleted repository's key, so the zero Config, judged under
-// no key, is what only such a grant reaches.
+// (RepositoryServiceImpl.deleteRepoFromAllRelatedRepoAcls), as ours does
+// (permission.ForgetRepository). A permission a federation peer sends may
+// still name the key, so the zero Config, judged under no key, is what
+// keeps only a grant on every repository reaching it.
 func (a *trashRestoreAuthority) origin(ctx context.Context, key string) (repo.Config, error) {
 	c, err := a.store.Repos().Get(ctx, key)
 	switch {

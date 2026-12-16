@@ -33,7 +33,7 @@ type Projects struct {
 	// GuardFunc can observe or refuse transactional authority admission.
 	GuardFunc            func(context.Context) error
 	BindRepositoryFunc   func(context.Context, string, string, []string, bool) error
-	RemoveRepositoryFunc func(context.Context, string) error
+	RemoveRepositoryFunc func(context.Context, string, accessapi.RemovedRepository) error
 	IncarnationFunc      func(context.Context, string) (string, error)
 	// Projects maps a project key to the project.
 	Projects map[string]Project
@@ -57,9 +57,9 @@ func (p *Projects) BindRepository(ctx context.Context, key, project string, envi
 }
 
 // RemoveRepository observes binding removal when configured, or returns Err.
-func (p *Projects) RemoveRepository(ctx context.Context, key string) error {
+func (p *Projects) RemoveRepository(ctx context.Context, key string, removed accessapi.RemovedRepository) error {
 	if p.RemoveRepositoryFunc != nil {
-		return p.RemoveRepositoryFunc(ctx, key)
+		return p.RemoveRepositoryFunc(ctx, key, removed)
 	}
 	return p.Err
 }

@@ -73,8 +73,9 @@ key. `repo.ResolveKey` maps `<repo>-cache` to (`<repo>`, cached) on the way in.
 - AQL, storage info, file lists and search results show `<repo>-cache`;
 - `GET`/`HEAD` on `/<repo>-cache/<path>` read cache only; `DELETE` and
   `api/zap` may target the alias, with distinct delete versus metadata-expiry effects;
-- repository listings, configuration CRUD and permission targets never see `-cache`
-  (`ANY REMOTE` and a remote's own grants cover its cache);
+- repository listings and configuration CRUD never see `-cache`, and `ANY REMOTE` and a
+  remote's own grants cover its cache; a permission target may name `<remote>-cache`,
+  which 7.161.26 treats as the remote itself, so it covers both (decision 0006);
 - deleting the remote deletes its cache;
 - properties can be set on cache items.
 

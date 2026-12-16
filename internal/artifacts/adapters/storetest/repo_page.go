@@ -91,6 +91,10 @@ func testRepoPages(t *testing.T, r port.RepoStore) {
 		{"visible by class or key", port.RepoListing{Visible: []port.RepoSet{
 			{Classes: []repo.Class{repo.Remote}, Keys: []string{"a-local", "gone-local"}},
 		}}, want{keys: []string{"a-local", "c-remote"}}},
+		// A target "<remote>-cache" reaches a remote of that key only.
+		{"visible as a remote's key", port.RepoListing{Visible: []port.RepoSet{
+			{RemoteKeys: []string{"c-remote", "a-local"}},
+		}}, want{keys: []string{"c-remote"}}},
 		{"visible by class and key", port.RepoListing{Visible: []port.RepoSet{
 			{Classes: []repo.Class{repo.Local, repo.Federated}},
 			{Keys: []string{"a-local", "b-fed", "c-remote"}},

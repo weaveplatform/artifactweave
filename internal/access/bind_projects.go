@@ -9,6 +9,7 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
+	"github.com/weaveplatform/artifactweave/internal/access/core/permission"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
@@ -46,10 +47,17 @@ func (b projects) BindRepository(ctx context.Context, key, project string, envir
 	})
 }
 
-func (b projects) RemoveRepository(ctx context.Context, key string) error {
+func (b projects) RemoveRepository(ctx context.Context, key string, removed accessapi.RemovedRepository) error {
 	return b.st.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // binding steps preserve their own error context
 		if err := b.Guard(ctx); err != nil {
 			return err
+		}
+		if removed != accessapi.RemovedNone {
+			err := permission.ForgetRepository(ctx, b.st.Permissions(), key,
+				removed == accessapi.RemovedReleaseBundles, time.Now().UTC())
+			if err != nil {
+				return fmt.Errorf("remove repository from permissions: %w", err)
+			}
 		}
 		// A missing binding is valid for a repository predating this lifecycle.
 		// Detect it before DeleteAssignment's nested transaction can mark the

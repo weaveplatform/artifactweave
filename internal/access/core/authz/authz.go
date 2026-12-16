@@ -257,6 +257,9 @@ func (d *Decider) visibleRepos() accessapi.RepoVisibility {
 				s.Classes = append(s.Classes, "distribution")
 			default:
 				s.Keys = append(s.Keys, r.target)
+				if remote, ok := strings.CutSuffix(r.target, model.RemoteCacheSuffix); ok && remote != "" {
+					s.RemoteKeys = append(s.RemoteKeys, remote)
+				}
 			}
 		}
 		out = append(out, compact(s))
@@ -300,7 +303,8 @@ func scopePathReaches(path string) bool {
 func compact(s accessapi.RepoSet) accessapi.RepoSet {
 	slices.Sort(s.Classes)
 	slices.Sort(s.Keys)
-	s.Classes, s.Keys = slices.Compact(s.Classes), slices.Compact(s.Keys)
+	slices.Sort(s.RemoteKeys)
+	s.Classes, s.Keys, s.RemoteKeys = slices.Compact(s.Classes), slices.Compact(s.Keys), slices.Compact(s.RemoteKeys)
 	return s
 }
 
@@ -315,9 +319,10 @@ func (d *Decider) Holds(g model.Grants, want accessapi.Actions) bool {
 // Grantable returns the actions the subject may grant or revoke in a
 // permission section whose grants are g. An administrator may change any.
 // A holder of MANAGE in g may change only the other actions it holds in g:
-// Artifactory 7.x's default exclude-manage rule, without which a holder
-// could hand out rights it lacks, or appoint and remove other managers
-// (decision 0006). Anyone else may change none, so a holder of MANAGE in
+// Artifactory 7.x's documented default exclude-manage rule, without which a
+// holder could hand out rights it lacks, or appoint and remove other
+// managers. 7.161.26's open v2 handler does not enforce it; it is kept on
+// purpose (decision 0006). Anyone else may change none, so a holder of MANAGE in
 // one section changes nothing in another. Only the permission service asks
 // it, so accessapi.Decider leaves it out.
 func (d *Decider) Grantable(g model.Grants) accessapi.Actions {
@@ -557,9 +562,12 @@ func (r rule) allowsAll(folder string) bool {
 	return false
 }
 
-// covers reports whether a permission target names repo. A target naming a
-// repository that no longer exists simply never matches, as Artifactory
-// keeps such targets and ignores them.
+// covers reports whether a permission target names repo. A request for a
+// remote's "<key>-cache" is judged as the remote. A target naming a key no
+// repository has matches nothing: deleting a repository removes its key
+// from every target (permission.ForgetRepository, as 7.161.26's
+// RepositoryServiceImpl.deleteRepoFromAllRelatedRepoAcls does), so only a
+// permission a federation peer sends can still name one.
 func covers(target string, repo accessapi.Repo) bool {
 	key, cached := artrepo.ResolveKey(repo.Key)
 	class := repo.Class

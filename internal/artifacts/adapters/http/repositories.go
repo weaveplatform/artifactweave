@@ -277,7 +277,7 @@ func (s ArtifactoryAPI) visibleTo(ctx context.Context) ([]port.RepoSet, error) {
 	v := acc.Decider.VisibleRepos()
 	sets := make([]port.RepoSet, 0, len(v))
 	for _, vs := range v {
-		set := port.RepoSet{Every: vs.Every, Keys: vs.Keys}
+		set := port.RepoSet{Every: vs.Every, Keys: vs.Keys, RemoteKeys: vs.RemoteKeys}
 		for _, c := range vs.Classes {
 			set.Classes = append(set.Classes, repo.Class(c))
 		}

@@ -47,9 +47,12 @@
 //   - New reads the permissions once, and the Decider answers from that
 //     snapshot without writing, so one Decider may serve several goroutines
 //     and a permission change applies from the next request's Decider.
-//   - A permission target naming a repository that no longer exists never
-//     matches, as Artifactory keeps such targets and ignores them, and a
-//     key "<remote>-cache" is judged as its remote.
+//   - A permission target naming a key no repository has matches nothing.
+//     Deleting a repository removes its key from every target
+//     (permission.ForgetRepository), so only a permission a federation peer
+//     sends still names one. A request for "<remote>-cache" is judged as its
+//     remote, and a target "<remote>-cache" covers the remote, as 7.x
+//     aliases the two spellings for a remote only.
 //   - Every error starts "authz: " and names the read that failed: the
 //     subject's permissions, a user or a group.
 //   - VisibleRepos().Has(r) equals IsRepoVisible(r) for every stored
