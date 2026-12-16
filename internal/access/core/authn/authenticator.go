@@ -138,9 +138,8 @@ func NewAuthenticator(
 // enabled directory can accept the password; with none enabled, the login
 // writes the switch back on and goes on (forceInternalPasswords), and only
 // when it stays off does every password answer ErrBasicAuthDisabled.
-// While the password encryption
-// policy is required, a clear-text password outside a UI request
-// (WithUIRequest) answers ErrClearTextPassword. A locked account
+// While the password encryption policy is required, a clear-text password
+// outside a UI request (WithUIRequest) answers ErrClearTextPassword. A locked account
 // answers kernel.ErrAccountLocked whatever the password. A correct but
 // expired password answers kernel.ErrPasswordExpired with the principal,
 // marked PasswordExpired.

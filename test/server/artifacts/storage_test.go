@@ -717,6 +717,21 @@ func TestAccStoragePermissions(t *testing.T) {
 	if p := cachePerms(); !reflect.DeepEqual(p["users"], map[string]any{"user": []any{"r"}}) {
 		t.Fatalf("Any Remote does not show on a remote: %v", p)
 	}
+	// A target spelled as the remote's cache is a target on the remote, as
+	// the authorizer judges it.
+	if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
+		Name: "up-cache-deployers", Resources: map[accessapi.ResourceType]accesstest.Resource{
+			accessapi.ResourceArtifact: {
+				Actions: accesstest.Grants{Users: map[string]accessapi.Actions{"deployer": accessapi.ActionWrite}},
+				Targets: map[string]accesstest.Target{"up-cache": {}},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if p := cachePerms(); !reflect.DeepEqual(p["users"], map[string]any{"user": []any{"r"}, "deployer": []any{"w"}}) {
+		t.Fatalf("a target on the remote's cache does not show: %v", p)
+	}
 	wantStatus(
 		t,
 		w.do(
