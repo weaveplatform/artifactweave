@@ -10,7 +10,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
-	"github.com/weaveplatform/artifactweave/internal/configuration/core/quota"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 )
@@ -40,8 +39,10 @@ func quotaWorld(t *testing.T) (*policyWorld, *quotaVolume) {
 	t.Helper()
 	v := &quotaVolume{used: 100}
 	db := inmem.NewWithCapacity(v)
+	// The kind and key are configuration/core/quota's ConfigKind and
+	// ConfigKey, which this module may not import (decision 0044).
 	if err := db.Configs().Put(t.Context(), configdoc.ConfigDocument{
-		Kind: quota.ConfigKind, Key: quota.ConfigKey, Enabled: true,
+		Kind: "storage_quota", Key: "default", Enabled: true,
 		Document: []byte(`{"enabled":true,"diskSpaceLimitPercentage":95}`),
 	}); err != nil {
 		t.Fatal(err)
