@@ -190,9 +190,10 @@ func OverwriteRefusal(ctx context.Context, e *item.OverwriteDeniedError) error {
 // answer that hides it. While the global hideUnauthorizedResources is on,
 // 7.161.26's assertNonRootPathDelete records ARTIFACT_NOT_FOUND for an
 // overwrite (3428-3444), and handleInvalidDeployPathError sends its 404 with
-// no challenge, since only a 403 earns the anonymous user one. Package
-// formats' own upload endpoints are closed code in 7.x, so they keep
-// OverwriteRefusal whatever the setting.
+// no challenge, since only a 403 earns the anonymous user one. The PyPI
+// upload answers so too, as pypa/twine#918 shows it hidden; the other
+// package formats' own upload endpoints are closed code in 7.x, so they
+// keep OverwriteRefusal whatever the setting.
 func DeployRefusal(ctx context.Context, e *item.OverwriteDeniedError) error {
 	return apierror.Hide(OverwriteRefusal(ctx, e), apierror.New(http.StatusNotFound, e.NotFound()))
 }

@@ -3,6 +3,7 @@ package pypihttp
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,8 +12,10 @@ import (
 	"golang.org/x/crypto/blake2b"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/itemkit"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	pypifmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pypi"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
@@ -72,8 +75,7 @@ func (h handler) uploadTo(w http.ResponseWriter, r *http.Request, via *repo.Conf
 		return
 	}
 	// The complete uploaded content is known, even when a client omitted the
-	// digest field. Declaring its computed SHA256 enables identical-content
-	// reuploads without granting permission to replace different bytes.
+	// digest field, so its computed SHA256 is declared as a client's would be.
 	if declared.SHA256 == "" {
 		declared.SHA256 = form.File.Digests.SHA256
 	}
@@ -98,6 +100,13 @@ func (h handler) uploadTo(w http.ResponseWriter, r *http.Request, via *repo.Conf
 			return path, nil
 		},
 	)
+	var overwrite *item.OverwriteDeniedError
+	if errors.As(err, &overwrite) {
+		// The upload's overwrite refusal is hidden as the item deploy's is:
+		// pypa/twine#918 shows 7.x's PyPI upload answering it 404 "Could not
+		// locate artifact" while hideUnauthorizedResources was on.
+		err = itemkit.DeployRefusal(r.Context(), overwrite)
+	}
 	if err != nil {
 		h.k.Error(w, r, err)
 		return

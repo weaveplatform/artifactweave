@@ -24,6 +24,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem"
 	pypifmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/pypi"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
@@ -122,14 +123,32 @@ func TestAccUploads(t *testing.T) {
 		fields["md5_digest"] = base64.RawURLEncoding.EncodeToString(sum[:])
 		b2 := blake2b.Sum256(content)
 		fields["blake2_256_digest"] = hex.EncodeToString(b2[:])
-		for _, path := range []string{api, strings.TrimSuffix(api, "/")} {
-			rec := f.upload(t, path, "deployer", filename, content, fields)
-			wantStatus(t, rec, http.StatusOK)
-			if rec.Body.Len() != 0 {
-				t.Fatalf("upload body: %s", rec.Body)
-			}
+		rec := f.upload(t, strings.TrimSuffix(api, "/"), "deployer", filename, content, fields)
+		wantStatus(t, rec, http.StatusOK)
+		if rec.Body.Len() != 0 {
+			t.Fatalf("upload body: %s", rec.Body)
 		}
 		path := "demo-pkg/1.0/" + filename
+		// The same file again needs Delete too, as 7.x's twine re-run does
+		// (#2499): 403 with 7.x's text, or its 404 while
+		// hideUnauthorizedResources is on.
+		rec = f.upload(t, api, "deployer", filename, content, fields)
+		wantStatus(t, rec, http.StatusForbidden)
+		if want := "Artifact deletion error: Not enough permissions to delete/overwrite all artifacts under " +
+			"'pypi-local/" + path + "' (user: 'deployer' needs DELETE permission)."; !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("repeat upload: %s", rec.Body)
+		}
+		rec = httptest.NewRecorder()
+		body, typ := twineForm(t, filename, content, fields)
+		req := httptest.NewRequest(http.MethodPost, api, body)
+		req.Header.Set("Content-Type", typ)
+		req.Header.Set("X-Test-User", "deployer")
+		httpkit.HideUnauthorized(func(context.Context) (bool, error) { return true, nil })(f.h).ServeHTTP(rec, req)
+		wantStatus(t, rec, http.StatusNotFound)
+		if want := "Artifact deletion error: Could not locate artifact. Path: 'pypi-local/" + path + "'"; !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("hidden repeat upload: %s", rec.Body)
+		}
+		wantStatus(t, f.upload(t, api, "writer", filename, content, fields), http.StatusOK)
 		it, err := f.db.Items().Get(t.Context(), "pypi-local", false, path)
 		if err != nil {
 			t.Fatal(err)
@@ -213,8 +232,8 @@ func TestAccUploadRefusals(t *testing.T) {
 	}
 	f := newFixture(t, pypifmt.Settings{})
 	wantStatus(t, f.do(http.MethodPost, api, "writer", "Content-Type", "text/xml"), 415)
-	// Without checksums, equal bytes still require only Deploy.
-	for range 2 {
+	// Without checksums, equal bytes need Delete the second time as well.
+	for _, status := range []int{http.StatusOK, http.StatusForbidden} {
 		wantStatus(
 			t,
 			f.upload(
@@ -225,7 +244,7 @@ func TestAccUploadRefusals(t *testing.T) {
 				content,
 				map[string]string{":action": "file_upload"},
 			),
-			200,
+			status,
 		)
 	}
 }

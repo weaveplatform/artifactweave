@@ -1,6 +1,7 @@
 package pkgroute
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
@@ -13,9 +14,14 @@ import (
 
 // StoreResolved commits an upload whose inspection determines its destination.
 // The resolved path needs Deploy before the transaction, while the item service
-// checks Delete against the content actually present inside that transaction.
-// The caller has already verified declared against info, including any digest
-// algorithms the item service does not support.
+// checks Delete inside that transaction against any file already there, the
+// same bytes included: 7.161.26's RepositoryServiceImpl.assertNonRootPathDelete
+// refuses an overwrite by a caller without Delete without comparing content,
+// and a repeated twine upload of one file answers so (pypa/twine#1251). The
+// caller has already verified declared against info, including any digest
+// algorithms the item service does not support. That refusal is returned as
+// the item service's *item.OverwriteDeniedError, unmapped, for the caller to
+// answer in the form its route gives it.
 func (k *Kit) StoreResolved(
 	r *http.Request,
 	filename string,
@@ -24,6 +30,7 @@ func (k *Kit) StoreResolved(
 	resolve func(any) (string, error),
 ) (model.Item, error) {
 	d := k.fileDeploy(r, filename, nil, declared)
+	d.OverwriteIdentical = false
 	d.ResolvePath = func(inspection any) (string, error) {
 		path, err := resolve(inspection)
 		if err != nil {
@@ -35,7 +42,11 @@ func (k *Kit) StoreResolved(
 		return path, nil
 	}
 	it, err := k.o.Items().DeployCommitted(r.Context(), d, info)
-	if err != nil {
+	var overwrite *item.OverwriteDeniedError
+	switch {
+	case errors.As(err, &overwrite):
+		return model.Item{}, overwrite
+	case err != nil:
 		return model.Item{}, k.o.ItemError(r.Context(), "deploy", err)
 	}
 	return it, nil
