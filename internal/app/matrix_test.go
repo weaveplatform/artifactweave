@@ -435,6 +435,17 @@ func sees(repoKey string) rule {
 	}
 }
 
+// restoring: a caller that may restore an item trashed from work/ in from
+// into the same path in to: deploy or manage and delete where it was, and
+// delete where it lands (TrashServiceImpl.restoreBulk's flat move).
+func restoring(from, to string) rule {
+	return allOf(
+		holdsEither(from, "work/", api.ActionWrite, api.ActionManage),
+		holds(from, "work/", api.ActionDelete),
+		holds(to, "work/", api.ActionDelete),
+	)
+}
+
 // trashRule is r with Artifactory's trash refusal: 400, not 403, for a
 // signed-in caller.
 func trashRule(r rule) rule {
@@ -1117,10 +1128,7 @@ func trashMatrix() []matrixRow {
 		row(
 			"POST /artifactory/api/trash/restore/{fromPath}",
 			"/artifactory/api/trash/restore/libs-local/work/off-{p}.txt?to=libs-local", "",
-			trashRule(allOf(
-				holds("libs-local", "", api.ActionManage),
-				holdsEither("libs-local", "work/", api.ActionDelete, api.ActionManage),
-			)), 202,
+			trashRule(restoring("libs-local", "libs-local")), 202,
 		).seeding(trashedThenOff("libs-local", "work/off-{p}.txt")),
 		row(
 			"DELETE /artifactory/api/trash/clean/{repoPath}",
@@ -1128,24 +1136,19 @@ func trashMatrix() []matrixRow {
 			trashRule(holdsEither("libs-local", "work/", api.ActionDelete, api.ActionManage)),
 			204,
 		).seeding(trashed("libs-local", "work/trash-{p}.txt")),
-		// Restoring needs manage on the destination and delete or manage
-		// where the item was trashed from (#380).
+		// Restoring needs, where the item was trashed from, deploy or
+		// manage and delete, and delete where it lands (#380, #2496).
 		row(
 			"POST /artifactory/api/trash/restore/{fromPath}",
 			"/artifactory/api/trash/restore/libs-local/work/trash-{p}.txt?to=libs-local", "",
-			trashRule(allOf(
-				holds("libs-local", "", api.ActionManage),
-				holdsEither("libs-local", "work/", api.ActionDelete, api.ActionManage),
-			)), 202,
+			trashRule(restoring("libs-local", "libs-local")), 202,
 		).seeding(trashed("libs-local", "work/trash-{p}.txt")),
-		// From B into A: tok-admin-repo manages A but holds nothing in B.
+		// From B into A: tok-admin-repo holds everything in A but nothing
+		// in B.
 		row(
 			"POST /artifactory/api/trash/restore/{fromPath}",
 			"/artifactory/api/trash/restore/libs-b/work/b-trash-{p}.txt?to=libs-local", "",
-			trashRule(allOf(
-				holds("libs-local", "", api.ActionManage),
-				holdsEither("libs-b", "work/", api.ActionDelete, api.ActionManage),
-			)), 202,
+			trashRule(restoring("libs-b", "libs-local")), 202,
 		).seeding(trashed("libs-b", "work/b-trash-{p}.txt")),
 		// A deleted repository's content stays in the trash can under its
 		// key, where only administrators see, clean or restore it, into a

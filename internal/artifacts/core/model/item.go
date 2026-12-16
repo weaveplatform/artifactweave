@@ -120,6 +120,27 @@ func ValidatePropertyKey(key string) error {
 
 func isSpaceOrControl(r rune) bool { return r <= ' ' || r == 0x7f }
 
+// DeployPropertyNameRule is how 7.161.26's PropertyNameValidator words the
+// rule CheckDeployPropertyName applies, which its refusal quotes.
+const DeployPropertyNameRule = "Name must begin with a letter, cannot contain a whitespace, " +
+	"and cannot contain the following special characters: )(}{][*+^$\\/~`!@#%&<>;=,±§."
+
+// CheckDeployPropertyName refuses a key that 7.161.26 refuses in a deploy's
+// matrix parameters (UploadServiceUtils.validateProperties): one that does
+// not start with an ASCII letter, or holds white space or a character
+// DeployPropertyNameRule lists. Only a deploy applies it: 7.x's properties
+// API and the keys already stored are not held to it. ValidatePropertyKey
+// still applies first, so a key it refuses for its own reasons, such as "|",
+// stays refused although 7.x would take it.
+func CheckDeployPropertyName(key string) error {
+	first, _ := utf8.DecodeRuneInString(key)
+	if (('a' > first || first > 'z') && ('A' > first || first > 'Z')) ||
+		strings.ContainsAny(key, " \t\n\v\f\r)(}{][*+^$\\/~`!@#%&<>;=,±§") {
+		return fmt.Errorf("%w: %q", ErrInvalidPropertyKey, key)
+	}
+	return nil
+}
+
 // PropertyKeyMax is the longest property key, in characters: the limit
 // JFrog's 7.x documentation gives ("JFrog Properties"), and the width of
 // Artifactory's VARCHAR(255) key columns. Artifactory checks nothing before

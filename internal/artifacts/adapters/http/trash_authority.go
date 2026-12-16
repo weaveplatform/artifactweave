@@ -13,59 +13,129 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
-// trashRestoreAuthority shares the native restore restrictions between initial
-// selection and each current-authority batch, keeping their refusal messages.
-// Each request owns its instance; its disposition is never shared across callers.
+// trashRestoreAuthority shares the restore's permission rule and its native
+// restrictions between initial selection and each current-authority batch,
+// keeping their refusal messages. Each request owns its instance; its
+// disposition is never shared across callers.
 type trashRestoreAuthority struct {
 	store                                     Store
 	from, to                                  string
 	destination                               repo.Config
 	nativeMetadataRelocation, modelRelocation bool
+	// landingRefused is the destination of an item refused only for want
+	// of delete there.
+	landingRefused string
+	// landing is where each selected item lands, by its original path,
+	// recorded when the restore first asks about it: a batch is handed its
+	// entries alone, and must judge each at the same destination.
+	landing map[string]string
 }
 
-func (a *trashRestoreAuthority) permit(ctx context.Context, p kernel.Principal, acc itemkit.Access) (func(model.Item) bool, error) {
+// trashRestoreRefusal names what a restore needs of an item, at the path a
+// refusal reports.
+const trashRestoreRefusal = "Delete permission, and deploy or manage permission, on everything " +
+	"trashed at '%s', and delete permission where it is restored, are required"
+
+// permit is the restore's rule for a caller who is not an administrator, as
+// 7.161.26's flat move applies it to each item (TrashServiceImpl.restoreBulk,
+// RepositoryServiceImpl.moveFlat): the caller sees the item in the trash
+// can, which is deploy or manage at its original path
+// (AuthorizationServiceBase.canRestoreFromTrashcan), and holds delete there
+// (AuthorizationMoveValidator) and delete where it lands
+// (AuthorizationMoveCopyValidator, whose target item the flat move always
+// sets, so it never falls back to deploy). What the origin needs is also
+// asked at from before the trash is read, so a refusal there never tells
+// the caller whether anything is trashed.
+func (a *trashRestoreAuthority) permit(
+	ctx context.Context,
+	p kernel.Principal,
+	acc itemkit.Access,
+) (func(model.TrashRecord, string) bool, error) {
+	if p.Admin {
+		return nil, nil //nolint:nilnil // a nil permit admits every item
+	}
 	fromKey, fromPath := cutRepoPath(a.from)
 	toKey, toPath := cutRepoPath(a.to)
-	from := a.from
+	origin, err := a.origin(ctx, fromKey)
+	if err != nil {
+		return nil, err
+	}
+	if !restores(acc, origin, fromPath, false) {
+		return nil, trashRefusalf(p,
+			"Delete permission, and deploy or manage permission, on '%s' are required",
+			strings.Trim(a.from, "/"))
+	}
+	// An exclude pattern, or an include that admits from but not what lies
+	// below it, can still refuse an item the checks above allowed.
+	relocated := toKey != fromKey || toPath != "" && toPath != fromPath
+	return func(rec model.TrashRecord, to string) bool {
+		it := rec.Item
+		if !restores(acc, origin, it.FullPath(), it.Folder) {
+			return false
+		}
+		if !acc.File(a.destination, to, api.ActionDelete) {
+			a.landingRefused = a.destination.Key + "/" + to
+			return false
+		}
+		c := origin
+		if c.Key == "" {
+			c = repo.Config{Key: fromKey, PackageType: repo.PackageType(rec.PackageType)}
+		}
+		// Restored native metadata bytes must remain behind the native filtering route.
+		// Restore preflights the entire selection before its first batch.
+		if (protocolPrivateItem(c, it.FullPath()) || chefMetadataItem(c, it.FullPath())) &&
+			relocated {
+			a.nativeMetadataRelocation = true
+			return false
+		}
+		if machineLearningPrivate(c, it.FullPath()) && relocated {
+			a.modelRelocation = true
+			return false
+		}
+		return true
+	}, nil
+}
 
-	if !acc.File(a.destination, toPath, api.ActionManage) {
-		return nil, trashRefusalf(p, "Manage permission on '%s' is required", toKey)
+// origin returns the repository the items were trashed from, or the zero
+// Config once it is gone. 7.161.26 then judges its paths with no repository
+// type (AuthorizationServiceImpl.createArtifactPermissionScope), which only
+// a grant on every repository matches, and the delete has already taken
+// its key out of every permission
+// (RepositoryServiceImpl.deleteRepoFromAllRelatedRepoAcls). A permission
+// here keeps a deleted repository's key, so the zero Config, judged under
+// no key, is what only such a grant reaches.
+func (a *trashRestoreAuthority) origin(ctx context.Context, key string) (repo.Config, error) {
+	c, err := a.store.Repos().Get(ctx, key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return repo.Config{}, nil
+	case err != nil:
+		return repo.Config{}, fmt.Errorf("current trash origin: %w", err)
 	}
-	var permit func(model.Item) bool
-	if !p.Admin {
-		origin, err := a.store.Repos().Get(ctx, fromKey)
-		switch {
-		case errors.Is(err, kernel.ErrNotFound):
-			return nil, trashRefusalf(
-				p,
-				"Only an administrator can restore trash of a deleted repository",
-			)
-		case err != nil:
-			return nil, fmt.Errorf("current trash origin: %w", err)
-		case !removes(acc, origin, fromPath):
-			return nil, trashRefusalf(p, "Delete or manage permission on '%s' is required",
-				strings.Trim(from, "/"))
-		}
-		// An exclude pattern, or an include that admits from but not what
-		// lies below it, can still refuse an item the check above allowed.
-		relocated := toKey != fromKey || toPath != "" && toPath != fromPath
-		permit = func(it model.Item) bool {
-			if !removes(acc, origin, it.FullPath()) {
-				return false
-			}
-			// Restored native metadata bytes must remain behind the native filtering route.
-			// Restore preflights the entire selection before its first batch.
-			if (protocolPrivateItem(origin, it.FullPath()) || chefMetadataItem(origin, it.FullPath())) &&
-				relocated {
-				a.nativeMetadataRelocation = true
-				return false
-			}
-			if machineLearningPrivate(origin, it.FullPath()) && relocated {
-				a.modelRelocation = true
-				return false
-			}
-			return true
-		}
+	return c, nil
+}
+
+// restores reports whether a may restore what lies at path in c: it sees it
+// in the trash can and may delete it there.
+func restores(a itemkit.Access, c repo.Config, path string, folder bool) bool {
+	return seesTrash(a, c, path, folder) && a.File(c, path, api.ActionDelete)
+}
+
+// record notes where rec lands, and returns permit's answer for it.
+func (a *trashRestoreAuthority) record(
+	permit func(model.TrashRecord, string) bool,
+	rec model.TrashRecord,
+	to string,
+) bool {
+	if a.landing == nil {
+		a.landing = map[string]string{}
 	}
-	return permit, nil
+	a.landing[rec.Item.RepoKey+"/"+rec.Item.FullPath()] = to
+	return permit == nil || permit(rec, to)
+}
+
+// landed returns where rec was recorded to land.
+func (a *trashRestoreAuthority) landed(rec model.TrashRecord) (string, bool) {
+	to, ok := a.landing[rec.Item.RepoKey+"/"+rec.Item.FullPath()]
+	return to, ok
 }

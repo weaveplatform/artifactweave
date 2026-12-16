@@ -78,9 +78,11 @@ func TestAccDeployThroughVirtual(t *testing.T) {
 		body["downloadUri"] != uri || rec.Header().Get("Location") != uri {
 		t.Fatalf("deploy through virt answered %v, Location %q", body, rec.Header().Get("Location"))
 	}
+	// deployer may not annotate libs-local, so the matrix parameter is
+	// dropped and the file is still stored, as 7.161.26 does (#2496).
 	it := w.item("libs-local", false, "d/v.txt")
 	props, err := w.db.Items().Properties(t.Context(), it.ID)
-	if err != nil || it.CreatedBy != "deployer" || !props.Has("team", "core") {
+	if err != nil || it.CreatedBy != "deployer" || props.Has("team", "core") {
 		t.Fatalf("stored %+v with %v, %v", it, props, err)
 	}
 	// Replacing the file needs Delete on the deployment repository's

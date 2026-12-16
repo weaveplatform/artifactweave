@@ -182,7 +182,7 @@ func (s ArtifactoryAPI) RestoreItemFromTrashCan(
 	if err := s.restoreTrash(
 		ctx,
 		req.FromPath,
-		req.Params.To,
+		httpkit.Deref(req.Params.To),
 		req.Params.TransactionSize,
 	); err != nil {
 		return nil, err
@@ -216,14 +216,10 @@ func (s ArtifactoryAPI) restoreTrashPath(w http.ResponseWriter, r *http.Request)
 }
 
 // restoreTrash moves what was trashed at from into to, a repository key
-// with an optional path. The destination must be a local repository, and
-// the caller needs manage permission on it, as documented. The caller also
-// needs delete or manage on the original repository, as for clean, at from
-// and at every restored item's original path: checking the destination
-// alone let manage on one repository take another repository's trashed files
-// and read them (#380). The check at from refuses before the trash is read,
-// so a refusal never tells the caller whether anything is trashed there.
-// Once the original repository is gone only an admin can restore from it.
+// with an optional path, or, when to is empty, back to where it was, as
+// 7.161.26's TrashcanResource.restoreFromTrash takes the trashed path for a
+// missing to. The destination must be a local or federated repository.
+// trashRestoreAuthority says what the caller needs of each item.
 func (s ArtifactoryAPI) restoreTrash(
 	ctx context.Context,
 	from, to string,
@@ -233,13 +229,13 @@ func (s ArtifactoryAPI) restoreTrash(
 	if err != nil {
 		return err
 	}
+	if strings.TrimSpace(to) == "" {
+		to = from
+	}
 	fromKey, fromPath := cutRepoPath(from)
 	toKey, toPath := cutRepoPath(to)
 	if fromKey == "" {
 		return httpkit.BadRequestf("a trash path starts with the original repository key")
-	}
-	if toKey == "" {
-		return httpkit.BadRequestf("the 'to' parameter names the destination repository")
 	}
 	p, acc, err := s.ItemCaller(ctx, st)
 	if err != nil {
@@ -256,9 +252,8 @@ func (s ArtifactoryAPI) restoreTrash(
 			toKey, dst.Class)
 
 	}
-	authority := trashRestoreAuthority{store: st, from: from, to: to, destination: dst}
-	authorize := authority.permit
-	permit, err := authorize(ctx, p, acc)
+	authority := &trashRestoreAuthority{store: st, from: from, to: to, destination: dst}
+	permit, err := authority.permit(ctx, p, acc)
 	if err != nil {
 		return s.ItemError(ctx, "trash restore authority", err)
 	}
@@ -269,13 +264,14 @@ func (s ArtifactoryAPI) restoreTrash(
 		if err != nil {
 			return fmt.Errorf("current trash restorer: %w", err)
 		}
-		permit, err := authorize(ctx, current, acc)
+		permit, err := authority.permit(ctx, current, acc)
 		if err != nil {
 			return err
 		}
 		if permit != nil {
 			for _, entry := range entries {
-				if !permit(entry.Record.Item) {
+				to, ok := authority.landed(entry.Record)
+				if !ok || !permit(entry.Record, to) {
 					return trash.ErrNotPermitted
 				}
 			}
@@ -286,7 +282,8 @@ func (s ArtifactoryAPI) restoreTrash(
 		svc.Batch = *size
 	}
 	_, err = svc.Restore(ctx, fromKey, fromPath,
-		trash.Destination{Repo: dst, Path: toPath}, p.Name, permit)
+		trash.Destination{Repo: dst, Path: toPath}, p.Name,
+		func(rec model.TrashRecord, to string) bool { return authority.record(permit, rec, to) })
 	switch {
 	case errors.Is(err, trash.ErrNotPermitted):
 		if authority.modelRelocation {
@@ -301,9 +298,10 @@ func (s ArtifactoryAPI) restoreTrash(
 				"Native metadata must be restored to its original repository and paths",
 			)
 		}
-		return trashRefusalf(p,
-			"Delete or manage permission on everything trashed at '%s' is required",
-			strings.Trim(from, "/"))
+		if authority.landingRefused != "" {
+			return trashRefusalf(p, "Delete permission on '%s' is required", authority.landingRefused)
+		}
+		return trashRefusalf(p, trashRestoreRefusal, strings.Trim(from, "/"))
 	case errors.Is(err, trash.ErrNothingTrashed):
 		return apierror.New(http.StatusNotFound, fmt.Sprintf("Nothing is trashed at '%s'", from))
 	case errors.Is(err, item.ErrConflict), errors.Is(err, kernel.ErrInvalidItemPath):

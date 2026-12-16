@@ -148,6 +148,95 @@ func TestAccMatrixResolution(t *testing.T) {
 	)
 }
 
+// TestAccDeployMatrixNeedsAnnotate: a deploy's matrix parameters are set
+// only for a caller who may annotate where the item lands; anyone else's
+// deploy succeeds without them, as 7.161.26's
+// UploadServiceUtils.populateAndValidateItemPropertiesFromRequest and
+// UploadServiceImpl.createDirectory drop them after validateCanAnnotate.
+// Their keys are then held to 7.x's PropertyNameValidator, which only a
+// caller who may annotate meets (#2496).
+func TestAccDeployMatrixNeedsAnnotate(t *testing.T) {
+	w := newItemWorld(t, false)
+	ctx := context.Background()
+	props := func(p string) artmodel.Properties {
+		t.Helper()
+		got, err := w.db.Items().Properties(ctx, w.item("libs-local", false, p).ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	wantStatus(t, w.do("PUT", "/artifactory/libs-local/seed.bin", "admin", "seed"),
+		http.StatusCreated)
+	sum := sha256.Sum256([]byte("seed"))
+	deploys := map[string][]string{
+		"plain.txt":    nil,
+		"dir/":         nil,
+		"checksum.bin": {"X-Checksum-Deploy", "true", "X-Checksum-Sha256", hex.EncodeToString(sum[:])},
+	}
+	for p, headers := range deploys {
+		path := strings.TrimSuffix(p, "/")
+		target := "/artifactory/libs-local/" + path + ";env=prod;1bad=v"
+		if strings.HasSuffix(p, "/") {
+			target = "/artifactory/libs-local/" + path + "/;env=prod;1bad=v"
+		}
+		wantStatus(t, w.do("PUT", target, "deployer", p, headers...), http.StatusCreated)
+		if got := props(path); got.Has("env", "prod") || len(got["1bad"]) != 0 {
+			t.Errorf("%s keeps matrix parameters its deployer may not set: %v", p, got)
+		}
+	}
+
+	if err := w.db.Permissions().Create(ctx, accesstest.Permission{
+		Name: "annotate-libs",
+		Resources: map[api.ResourceType]accesstest.Resource{api.ResourceArtifact: {
+			Actions: accesstest.Grants{Users: map[string]api.Actions{
+				"deployer": api.ActionAnnotate,
+			}},
+			Targets: map[string]accesstest.Target{"libs-local": {Include: []string{"**"}}},
+		}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for p, headers := range deploys {
+		path := "annotated-" + strings.TrimSuffix(p, "/")
+		target := "/artifactory/libs-local/" + path + ";env=prod"
+		if strings.HasSuffix(p, "/") {
+			target = "/artifactory/libs-local/" + path + "/;env=prod"
+		}
+		wantStatus(t, w.do("PUT", target, "deployer", p, headers...), http.StatusCreated)
+		if got := props(path); !got.Has("env", "prod") {
+			t.Errorf("%s lacks the matrix parameters of a deployer who may annotate: %v", p, got)
+		}
+	}
+	// A key 7.x's validator refuses answers 400, naming it, and stores
+	// nothing: one that starts with a digit, holds a character it lists or
+	// starts with a letter outside ASCII.
+	for _, key := range []string{"1bad", "a(b", "a*b", "a@b", "a%23b", "a%C2%A7b", "%C3%A9t%C3%A9"} {
+		for p, headers := range deploys {
+			path := "refused-" + strings.TrimSuffix(p, "/")
+			target := "/artifactory/libs-local/" + path + ";" + key + "=v"
+			if strings.HasSuffix(p, "/") {
+				target = "/artifactory/libs-local/" + path + "/;" + key + "=v"
+			}
+			rec := w.do("PUT", target, "deployer", p, headers...)
+			wantStatus(t, rec, http.StatusBadRequest)
+			if !strings.Contains(rec.Body.String(), "is invalid due to Name must begin with a letter") {
+				t.Errorf("%s with key %s: %s", p, key, rec.Body)
+			}
+			if _, err := w.db.Items().Get(ctx, "libs-local", false, path); err == nil {
+				t.Errorf("%s with key %s was stored", p, key)
+			}
+		}
+	}
+	// Keys the validator admits are kept, those with characters it does not
+	// list included.
+	wantStatus(t, w.do("PUT", "/artifactory/libs-local/kept.txt;a.b-c_d:e%3F=v", "deployer", "k"),
+		http.StatusCreated)
+	if got := props("kept.txt"); !got.Has("a.b-c_d:e?", "v") {
+		t.Errorf("an admitted key is kept: %v", got)
+	}
+}
+
 func TestAccChecksumPolicyAndSidecars(t *testing.T) {
 	w := newItemWorld(t, false)
 	wrong := strings.Repeat("0", 40)
@@ -693,15 +782,26 @@ func TestAccChecksumDeployIdenticalContent(t *testing.T) {
 		t.Fatalf("an unreadable hit %q differs from a miss %q", hidden.Body, miss.Body)
 	}
 
-	// The setting turns the check back on for checksum deploys alone; the
-	// jf rt u that follows a refused checksum deploy uploads, and passes.
+	// The setting turns the check back on for every deploy that declares
+	// checksums, as 7.161.26's DbStoringRepoMixin.isFileOverwrite applies it
+	// to any request checksum: a checksum deploy, and the jf rt u upload
+	// that follows a refused one, which sends X-Checksum-Sha1 and
+	// X-Checksum-Sha256 (#2496).
 	strict := newItemWorld(t, false, func(c *Config) { c.EnforceIdenticalChecksumDeploy = true })
 	wantStatus(t, strict.do("PUT", "/artifactory/libs-local/same.bin", "admin", "content"),
 		http.StatusCreated)
 	wantStatus(t, byChecksum(strict, "libs-local/same.bin", "deployer", "content"),
 		http.StatusForbidden)
 	wantStatus(t, byChecksum(strict, "libs-local/same.bin", "admin", "content"), http.StatusCreated)
-	wantStatus(t, strict.do("PUT", "/artifactory/libs-local/same.bin", "deployer", "content",
+	for _, header := range [][]string{
+		{"X-Checksum-Sha1", sha1Hex("content")},
+		{"X-Checksum-Sha256", sha256Hex("content")},
+		{"X-Checksum-Sha1", sha1Hex("content"), "X-Checksum-Sha256", sha256Hex("content")},
+	} {
+		wantStatus(t, strict.do("PUT", "/artifactory/libs-local/same.bin", "deployer", "content",
+			header...), http.StatusForbidden)
+	}
+	wantStatus(t, strict.do("PUT", "/artifactory/libs-local/same.bin", "admin", "content",
 		"X-Checksum-Sha1", sha1Hex("content")), http.StatusCreated)
 }
 

@@ -546,35 +546,27 @@ func (s *Service) Artifacts(
 }
 
 // SearchArtifacts returns the items run b's artifacts are that the caller
-// may read, in module and artifact order, found as a promotion finds them:
-// of the items that in passes (nil passes all), hold an artifact's checksum
-// and carry the run's build properties, the one with its name, else the
-// first. Artifacts, which the JFrog CLI ranks itself, matches by checksum
-// alone.
+// may read, in module and artifact order, found as a promotion finds them
+// (artifactFiles) among the items in passes (nil passes all), each once.
+// Artifacts, which the JFrog CLI ranks itself, matches by checksum alone.
 func (s *Service) SearchArtifacts(
 	ctx context.Context,
 	b model.Build,
 	in func(model.Item) bool,
 	a Access,
 ) ([]model.Item, error) {
-	keep := s.artifactOf(b, in)
-	seen, taken := map[int64]bool{}, claims{}
+	ms, err := s.artifactFiles(ctx, b, in)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[int64]bool{}
 	var out []model.Item
-	for _, m := range b.Modules {
-		for _, bf := range m.Artifacts {
-			if bf.Checksums == (kernel.Checksums{}) {
-				continue
-			}
-			f, ok, err := s.findFile(ctx, bf, keep, taken, artifactKey(bf))
-			if err != nil {
-				return nil, err
-			}
-			if !ok || seen[f.it.ID] || !a.Item(f.repo, f.it.FullPath(), api.ActionRead) {
-				continue
-			}
-			seen[f.it.ID] = true
-			out = append(out, f.it)
+	for _, m := range ms {
+		if !m.found || seen[m.file.it.ID] || !a.Item(m.file.repo, m.file.it.FullPath(), api.ActionRead) {
+			continue
 		}
+		seen[m.file.it.ID] = true
+		out = append(out, m.file.it)
 	}
 	return out, nil
 }

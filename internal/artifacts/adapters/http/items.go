@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -142,7 +144,7 @@ func (s ArtifactoryAPI) deployEscapedItem(
 	existing, err := st.Items().Get(ctx, c.Key, false, req.Path)
 	switch {
 	case err == nil && !existing.Folder && !req.IsFolder && !explode &&
-		item.OverwriteNeedsDelete(req.Path) && !s.MayBeIdentical(byChecksum) &&
+		item.OverwriteNeedsDelete(req.Path) && !s.MayBeIdentical() &&
 		!acc.File(c, req.Path, api.ActionDelete):
 		httpkit.WriteErr(w, r, refuse(ctx, &item.OverwriteDeniedError{
 			Repo: c.Key, Path: req.Path, User: p.Name,
@@ -155,7 +157,12 @@ func (s ArtifactoryAPI) deployEscapedItem(
 	var it model.Item
 	switch {
 	case req.IsFolder:
-		it, err = svc.MakeFolder(ctx, t, req.Props, p.Name)
+		props, perr := s.deployProperties(ctx, acc, c, req, p)
+		if perr != nil {
+			httpkit.WriteErr(w, r, perr)
+			return
+		}
+		it, err = svc.MakeFolder(ctx, t, props, p.Name)
 	case explode:
 		it, err = svc.Explode(ctx, item.Explode{
 			Deploy: s.deployRequest(r, t, req, p),
@@ -165,10 +172,16 @@ func (s ArtifactoryAPI) deployEscapedItem(
 			CanOverwrite: acc.File(c, req.Path, api.ActionDelete),
 		})
 	case byChecksum:
+		props, perr := s.deployProperties(ctx, acc, c, req, p)
+		if perr != nil {
+			httpkit.WriteErr(w, r, perr)
+			return
+		}
 		d := s.fileDeploy(r, t, req, p, acc)
+		d.Properties = props
 		d.Retarget = retarget(st, acc, s.PublicationCheck)
 		d.Reusable = s.reusable(st, r.Header.Get("X-Checksum-Deploy-Token"))
-		d.OverwriteIdentical = s.MayBeIdentical(true)
+		d.OverwriteIdentical = s.MayBeIdentical()
 		it, err = svc.DeployByChecksum(ctx, d)
 	default:
 		if artifact, alg, ok := item.Sidecar(req.Path); ok &&
@@ -178,11 +191,30 @@ func (s ArtifactoryAPI) deployEscapedItem(
 			s.recordChecksum(w, r, svc, checksumTarget, alg)
 			return
 		}
+		props, perr := s.deployProperties(ctx, acc, c, req, p)
+		if perr != nil {
+			httpkit.WriteErr(w, r, perr)
+			return
+		}
 		d := s.fileDeploy(r, t, req, p, acc)
+		d.Properties = props
 		d.Retarget = retarget(st, acc, s.PublicationCheck)
-		d.OverwriteIdentical = s.MayBeIdentical(false)
+		d.OverwriteIdentical = s.MayBeIdentical()
 		it, err = svc.Deploy(ctx, d)
 	}
+	s.answerDeploy(w, r, it, err, explode, refuse)
+}
+
+// answerDeploy writes the answer to a deploy the item service took or refused.
+func (s ArtifactoryAPI) answerDeploy(
+	w http.ResponseWriter,
+	r *http.Request,
+	it model.Item,
+	err error,
+	explode bool,
+	refuse func(context.Context, *item.OverwriteDeniedError) error,
+) {
+	ctx := r.Context()
 	if answered(w, err) {
 		return
 	}
@@ -211,6 +243,38 @@ func (s ArtifactoryAPI) deployEscapedItem(
 	httpkit.WriteJSON(w, http.StatusCreated, itemkit.ItemCreated(ctx, it))
 }
 
+// deployProperties returns the matrix parameters a file or folder deploy
+// sets on what it stores. As 7.161.26 does
+// (UploadServiceUtils.populateAndValidateItemPropertiesFromRequest,
+// UploadServiceImpl.createDirectory), a caller who may not annotate where
+// the item lands deploys it without them, which is logged, not refused, and
+// the keys a caller who may annotate sends must meet 7.x's property-name
+// rule, or the deploy answers 400. An archive's explode is 7.x's closed
+// code, so its matrix parameters are left as they were.
+func (s ArtifactoryAPI) deployProperties(
+	ctx context.Context,
+	acc itemkit.Access,
+	c repo.Config,
+	req itemkit.ItemRequest,
+	p kernel.Principal,
+) (model.Properties, error) {
+	if len(req.Props) == 0 {
+		return req.Props, nil
+	}
+	if !acc.Item(c, req.Path, req.IsFolder, api.ActionAnnotate) {
+		s.Log().WarnContext(ctx, "deploy matrix parameters dropped: the caller may not annotate",
+			"request_id", httpkit.RequestIDFrom(ctx), "user", p.Name, "repo", c.Key, "path", req.Path)
+		return nil, nil //nolint:nilnil // no properties is a deploy without them
+	}
+	for _, key := range slices.Sorted(maps.Keys(req.Props)) {
+		if model.CheckDeployPropertyName(key) != nil {
+			return nil, httpkit.BadRequestf("Property key: %s is invalid due to %s",
+				key, model.DeployPropertyNameRule)
+		}
+	}
+	return req.Props, nil
+}
+
 // answered writes the status of a write the format took without making it
 // (format.AcceptedError), with no body, as Artifactory answers one.
 func answered(w http.ResponseWriter, err error) bool {
@@ -234,6 +298,7 @@ func (ArtifactoryAPI) deployRequest(
 		Body:       r.Body,
 		Declared:   pkgroute.DeclaredChecksums(r.Header),
 		Properties: req.Props,
+		Requested:  req.Props,
 		By:         p.Name,
 	}
 }

@@ -355,12 +355,17 @@ The cached definitions in `.specoracle/artifactory-searches-api/` match the spec
   ([capability roadmap](../implementation/capability-roadmap.md)).
   - `buildArtifacts` takes `buildNumber: LATEST`, the latest promotion status as
     `buildStatus`, and `mappings[].input` regular expressions. No page documents a 404.
-  - [S] Artifactory 6.20's `BuildArtifactsSearchResource` refuses a blank `buildName`,
-    neither or both of `buildNumber` and `buildStatus` (400s), then an unauthenticated
-    caller (401), and answers 404 `Could not find any build artifacts for build '<name>'
-    number '<n>'` (or `status '<s>'`) whenever it finds no file.
-  - [S] It finds a run's files as a promotion does (`BuildServiceImpl.getBuildArtifactsFileInfos`,
-    §3.6): by the run's build properties and an artifact's SHA-1, limited to `repos`.
+  - [S] Artifactory's `BuildArtifactsSearchResource.get` (6.20 and 7.161.26) refuses a blank
+    `buildName`, neither or both of `buildNumber` and `buildStatus` (400s), then a caller
+    that is not authenticated (401), and answers 404 `Could not find any build artifacts for
+    build '<name>' number '<n>'` (or `status '<s>'`) whenever it finds no file. In 7.161.26
+    the anonymous user is authenticated while anonymous access is on, so it may search, and
+    `BuildArtifactService.getBuildArtifacts` then needs read on the run (403 otherwise) and
+    leaves out the files the caller may not read.
+  - [S] It finds a run's files as a promotion does (7.161.26,
+    `BuildArtifactService.getBuildArtifactsFileInfos`, §3.6), limited to `repos`, and then
+    matches the artifacts left by checksum alone
+    (`BuildAqlService.matchRemainingArtifactsBySha1`).
 - **[S] No JFrog CLI caller.** jfrog-client-go v1.55.0 and jfrog-cli-core v2.60.0 call none of
   GAVC, versions, latest version, latest version by properties, dependency or build artifacts
   search: `jf rt dl --build` finds a build's files through
@@ -503,6 +508,21 @@ itself is in the closed Pro build add-on.
     whose SHA-1 is an artifact's, in `sourceRepo` when one is given. Dependencies are found
     by checksum alone, in any repository, filtered by `scopes`. An unmatched artifact or
     dependency is an error: `Unable to find artifact '<name>' of build '<name>' #<number>`.
+  - [S] 7.161.26 chooses the files differently (`BuildPromotionService.collectItems`,
+    `BuildArtifactService.getBuildArtifactsFileInfos`). With no `sourceRepo`, when every
+    artifact names its `originalDeploymentRepo` (a virtual one standing for its default
+    deployment repository) and its path, each is the file there if its SHA-1 matches; one
+    miss sends every artifact to the property route
+    (`collectBuildArtifactFileInfosByManifest`; the deduplication switch
+    `build.artifacts.query.deduplication.enabled` is off by default). The property route
+    queries files with the run's `build.name`, `build.number` and `build.timestamp`, then
+    without the timestamp if that finds none (`BuildAqlArtifacts`), and each file takes the
+    entry with its SHA-1 at its own path with its name, else the first such entry left,
+    consuming it (`BuildAqlService.matchDistinctArtifactsToFileInfos`). Files in virtual,
+    release bundle or trash repositories are skipped. A dependency is the readable file with
+    its SHA-1 that `BuildDependencyService.getDependencyFileInfoSelector` settles on: local
+    or federated over a cache, then at the dependency's path, then named as its id, else the
+    first found. Decision 0014 follows this.
   - Files are moved or copied to the target at the paths they had, with the dry-run and
     fail-fast flags passed on. What a fail-fast move had done before the error stays done.
   - `properties` are added to the files at the target, or where they are without one; a
@@ -668,6 +688,11 @@ The search APIs' rate limiting ([7.125.4](https://docs.jfrog.com/releases/docs/a
 - **Duplicate entries.** From 7.90.15 self-managed and 7.98.5 SaaS,
   `artifactory.build.block.duplicate.entries` (default `true`) fails a build-info publish that
   has duplicate entries ([known issues](https://docs.jfrog.com/releases/docs/artifactory-known-issues), RTDEV-47671).
+  - **[S] The source's default differs.** 7.161.26 defines the setting with a default of
+    false (`ConstantValues.buildBlockDuplicateEntries`, `build.block.duplicate.entries`,
+    read by `BuildSysConfigService.isBuildBlockDuplicateEntries` in `BuildCreateCommand`),
+    where the known issue documents true. artifactweave follows the documented default
+    (decision 0014, #2496).
   - **What the sources say.** The known issue describes the case as "the same artifact was
     used in the build more than once", and the [7.90.13 note](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-79013-self-managed) as "duplicate artifacts"
     making the publish fail "with an error". Neither defines a duplicate, or gives the status
@@ -687,8 +712,9 @@ The search APIs' rate limiting ([7.125.4](https://docs.jfrog.com/releases/docs/a
   - **[I] artifactweave's rule** follows from these: within one module, two artifacts with
     the same name, path and checksums, or two dependencies with the same id and checksums,
     are a duplicate, answered with 400 (decision 0014).
-- **Same-checksum dependencies.** Promotion promotes every dependency, even when several share
+- **Same-checksum dependencies.** Promotion finds every dependency, even when several share
   a SHA ([7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed)).
+  In 7.161.26 each is chosen without regard to the others, so several may be one file.
 - **Folder entries.** Build-info entries that name a folder are ignored rather than failing
   ([7.161.15](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-716115-self-managed)).
 - **Failed searches.** A failed build-info search by artifact answers 400, not 500

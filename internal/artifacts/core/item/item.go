@@ -186,7 +186,10 @@ type Deploy struct {
 	Declared kernel.Checksums
 	// Properties are set on the item (matrix parameters).
 	Properties model.Properties
-	By         string
+	// Requested are the matrix parameters as sent, which Properties may
+	// leave out; see format.Write.Requested.
+	Requested model.Properties
+	By        string
 	// IfAbsent stores the file only when nothing is at its path, and
 	// refuses with ErrExists otherwise, for a file published once, such as
 	// an npm version's tarball. The check is made in the write's
@@ -390,7 +393,7 @@ func (s *Service) inspected(
 ) (format.Env, error) {
 	return inspect(ctx, s.format(d.Repo.PackageType), s.env(), d.Repo, format.Write{
 		Op: format.OpDeploy, Path: strings.Trim(d.Path, "/"), Cached: d.Cached, By: d.By,
-		Properties: d.Properties, Size: size, Checksums: actual,
+		Properties: d.Properties, Requested: d.Requested, Size: size, Checksums: actual,
 	})
 }
 
@@ -540,7 +543,7 @@ func (s *Service) putFile(
 	w := format.Write{
 		CachePolicy: d.cachePolicy,
 		Op:          format.OpDeploy, Path: strings.Trim(d.Path, "/"), Cached: d.Cached, By: d.By,
-		Properties: d.Properties, Size: size, Checksums: actual,
+		Properties: d.Properties, Requested: d.Requested, Size: size, Checksums: actual,
 	}
 	if err := guardWrite(ctx, h, env, d.Repo, w); err != nil {
 		return model.Item{}, hookFault(ctx, d, err)

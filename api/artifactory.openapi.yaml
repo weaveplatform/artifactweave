@@ -1092,7 +1092,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     put:
-      description: Stores one run's build-info document. The artifacts in modules[].artifacts are not checked against stored files. Promotion and the build artifacts search later find each one as an item holding its checksums and carrying build.name and build.number equal to the document's name and number. Uploading a run that already exists overwrites it and needs delete permission as well as deploy. The body may use the vendor media type or application/json.
+      description: Stores one run's build-info document. The artifacts in modules[].artifacts are not checked against stored files. Promotion and the build artifacts search later find each one at the path it names in the repository it was deployed to, or as an item holding its checksums and carrying build.name and build.number equal to the document's name and number (and build.timestamp equal to its start, when any such item carries one). Uploading a run that already exists overwrites it and needs delete permission as well as deploy. The body may use the vendor media type or application/json.
       operationId: uploadBuild
       parameters:
         - description: Optional query parameter. Key of the build-info repository that stores the run. It must be the repository project selects; another key answers 400. Omitted derives it from project.
@@ -12966,7 +12966,7 @@ paths:
       x-pagination-next: none
   /api/search/buildArtifacts:
     post:
-      description: Lists the artifacts a build run produced, in module and artifact order. Each artifact is the file, among those holding its checksums and carrying the run's build.name and build.number properties, with its name, else the first found, as a promotion finds it; files the caller may not read are left out. The run is selected by name and either its number (or LATEST) or the status of its latest promotion; giving neither or both is a 400. repos limits where files are found and mappings narrows them. Only builds of the default project are searched. Requires a named user, so anonymous callers get 401. Returns 404 when no file is found, whether the run is missing or the filters leave nothing.
+      description: Lists the artifacts a build run produced, in module and artifact order, found as a promotion finds them. Without repos, and when every artifact names the repository it was deployed to and its path, each is the file there. Otherwise the files are those carrying the run's build.name, build.number and build.timestamp properties, or its name and number when none carries the timestamp; each file, in the order the server holds them, is the artifact at its own path with its name, else the first artifact left with its checksum, and each artifact is found once. Files the caller may not read are left out. The run is selected by name and either its number (or LATEST) or the status of its latest promotion; giving neither or both is a 400. repos limits where files are found and mappings narrows them. Only builds of the default project are searched. The anonymous user may search while anonymous access is on, with the same reads required. Returns 404 when no file is found, whether the run is missing or the filters leave nothing.
       operationId: searchBuildArtifacts
       requestBody:
         content:
@@ -17803,7 +17803,7 @@ paths:
       x-cost: expensive
   /api/trash/restore/{fromPath}:
     post:
-      description: Moves a trashed item or folder back into a repository. The destination may differ from the original so content can be restored into another repository. Allowed for admins, project admins and callers that hold Manage permission on the destination and also Delete or Manage permission on the original repository, both at fromPath and at the original path of every item restored. If any item below fromPath is not covered, nothing is restored and the answer is 400. Only an admin can restore items whose original repository no longer exists. The destination must be an existing local or federated repository, otherwise the answer is 400; a restore never creates one, so the content of a deleted repository is restored into a repository created for it first. Answers 202 with the plain-text message Successfully restored trash items.
+      description: Moves a trashed item or folder back into a repository. The destination may differ from the original so content can be restored into another repository; without to, everything goes back where it was. Allowed for admins, project admins and callers that hold, at fromPath and at the original path of every item restored, Delete permission and Deploy or Manage permission, and Delete permission where each item lands. If any item below fromPath is not covered, nothing is restored and the answer is 400. Once the original repository no longer exists, only a permission on every repository (ANY) covers its items. The destination must be an existing local or federated repository, otherwise the answer is 400; a restore never creates one, so the content of a deleted repository is restored into a repository created for it first. Answers 202 with the plain-text message Successfully restored trash items.
       operationId: restoreItemFromTrashCan
       parameters:
         - description: 'Required path parameter. Trashed location: original repository key followed by the item path, or the key alone for everything trashed from that repository.'
@@ -17813,10 +17813,10 @@ paths:
           schema:
             description: The parameter value.
             type: string
-        - description: Required query parameter. Destination repository key, optionally followed by a path, for example npm-local2 or npm-local2/restored.
+        - description: Optional query parameter. Destination repository key, optionally followed by a path, for example npm-local2 or npm-local2/restored. Defaults to fromPath, the original repository and path.
           in: query
           name: to
-          required: true
+          required: false
           schema:
             description: The parameter value.
             type: string
@@ -25049,7 +25049,7 @@ components:
           type: array
       type: object
     Artifact:
-      description: One artifact a module produced. The upload does not check that the file exists; promotion and the build artifacts search find it later by its checksums and its build.name and build.number properties.
+      description: One artifact a module produced. The upload does not check that the file exists; promotion and the build artifacts search find it later at the path it names in the repository it was deployed to (originalDeploymentRepo), or by its checksums and its build.name, build.number and build.timestamp properties.
       properties:
         md5:
           description: Optional within this object. MD5 of the file, 32 lowercase hexadecimal characters. Used to find the stored file; the upload does not check it.

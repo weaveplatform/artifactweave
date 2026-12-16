@@ -730,20 +730,20 @@ func TestUnitSearchArtifacts(t *testing.T) {
 		}
 		return out
 	}
-	// The file named like the artifact wins over the one found first, and
-	// one without the run's build properties never counts.
-	if got := paths(nil, everyone); !slices.Equal(got, []string{"app/a.bin"}) {
+	// The file found first wins, whatever its name, as the entry names no
+	// path; one without the run's build properties never counts.
+	if got := paths(nil, everyone); !slices.Equal(got, []string{"other/x.bin"}) {
 		t.Errorf("artifacts %v", got)
 	}
-	notApp := func(it model.Item) bool { return !strings.HasPrefix(it.Path, "app") }
-	if got := paths(notApp, everyone); !slices.Equal(got, []string{"other/x.bin"}) {
-		t.Errorf("outside app/ %v", got)
+	inApp := func(it model.Item) bool { return strings.HasPrefix(it.Path, "app") }
+	if got := paths(inApp, everyone); !slices.Equal(got, []string{"app/a.bin"}) {
+		t.Errorf("in app/ %v", got)
 	}
 	// A file the caller may not read is left out, not replaced.
-	noApp := perms{item: func(_ repo.Config, path string, _ api.Actions) bool {
-		return !strings.HasPrefix(path, "app/")
+	noOther := perms{item: func(_ repo.Config, path string, _ api.Actions) bool {
+		return !strings.HasPrefix(path, "other/")
 	}}
-	if got := paths(nil, noApp); got != nil {
+	if got := paths(nil, noOther); got != nil {
 		t.Errorf("unreadable %v", got)
 	}
 	if got := must(w.svc.Artifacts(ctx, "", "app", "1", everyone)); len(got) != 3 {

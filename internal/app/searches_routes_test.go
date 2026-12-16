@@ -39,8 +39,9 @@ func seedStatusSearches(t *testing.T, db *inmem.Store, blobs blob.Store) {
 // moreSearchStatusRows: GAVC and dependency search answer anyone while
 // anonymous access is on, with what each may read; versions and latest
 // version answer 404 to a caller who reads no match. The build artifacts
-// search checks its body first, then needs a named user who reads the run;
-// the latest version by properties needs a named user.
+// search checks its body first, then needs a caller who reads the run, the
+// anonymous user included while anonymous access is on (#2496); the latest
+// version by properties needs a named user.
 func moreSearchStatusRows() []statusCase {
 	const (
 		gavc       = "GET /artifactory/api/search/gavc"
@@ -151,21 +152,9 @@ func built(name string) seeder {
 	}
 }
 
-// signedInHolds: a signed-in caller holding want at path in repoKey;
-// anonymous is told to authenticate even when it holds them.
-func signedInHolds(repoKey, path string, want api.Actions) rule {
-	held := holds(repoKey, path, want)
-	return func(p matrixPrincipal) int {
-		if s := signedIn(p); s != 0 {
-			return s
-		}
-		return held(p)
-	}
-}
-
 // moreSearchMatrix: GAVC and dependency search answer anyone; versions,
 // latest version and latest version by properties find a match only for who
-// reads it; build artifacts search needs a named user who reads the run.
+// reads it; build artifacts search needs a caller who reads the run.
 func moreSearchMatrix() []matrixRow {
 	const s = "/artifactory/api/search/"
 	bi := api.BuildInfoRepository
@@ -189,7 +178,7 @@ func moreSearchMatrix() []matrixRow {
 			"POST "+s+"buildArtifacts",
 			s+"buildArtifacts",
 			`{"buildName":"b-{p}","buildNumber":"1"}`,
-			signedInHolds(bi, "", api.ActionRead),
+			holds(bi, "", api.ActionRead),
 			200,
 		).seeding(built("b-{p}")),
 	}

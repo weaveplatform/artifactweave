@@ -86,8 +86,9 @@ type Deps struct {
 	// TrackRemoteReads hands them each read's downstream request. Nil
 	// hands nothing.
 	Remote artifactsapi.RemoteHooks
-	// EnforceIdenticalChecksumDeploy makes a checksum deploy over a file
-	// with the same content need the delete permission (MayBeIdentical).
+	// EnforceIdenticalChecksumDeploy makes a deploy that declares checksums,
+	// over a file with the same content, need the delete permission
+	// (MayBeIdentical).
 	EnforceIdenticalChecksumDeploy bool
 	// DownloadRedirectMinSize reads the descriptor's minimum redirect size
 	// on each redirect: ok false leaves Redirect.MinSize, and an error is

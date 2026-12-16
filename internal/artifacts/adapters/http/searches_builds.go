@@ -109,8 +109,11 @@ func (s ArtifactoryAPI) SearchDependency(
 // build.Service.Find chooses it, and the files as a promotion finds them
 // (build.Service.SearchArtifacts), in the repositories in repos, narrowed to
 // the paths any mapping matches in full. It checks the body before the
-// caller, needs a named user, and answers 404 whenever it finds no file, as
-// Artifactory's BuildArtifactsSearchResource does.
+// caller and answers 404 whenever it finds no file, as Artifactory's
+// BuildArtifactsSearchResource does. The anonymous user may search while
+// anonymous access is on, as that resource asks only isAuthenticated,
+// which 7.161.26's anonymous user is; it still needs read on the run and
+// sees only the files it may read.
 func (s ArtifactoryAPI) SearchBuildArtifacts(
 	ctx context.Context,
 	req artgen.SearchBuildArtifactsRequestObject,
@@ -135,7 +138,7 @@ func (s ArtifactoryAPI) SearchBuildArtifacts(
 				"or omit build status to search for specific build version.",
 		)
 	}
-	r, err := s.newSearch(ctx, true)
+	r, err := s.newSearch(ctx, false)
 	if err != nil {
 		return nil, err
 	}

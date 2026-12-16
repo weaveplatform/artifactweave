@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/build"
 	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -217,8 +218,10 @@ func TestAccSearchBuildArtifacts(t *testing.T) {
 	}
 	wantStatus(t, w.do("POST", q, "deployer", `{"buildName":"tool","buildNumber":"5"}`, json...),
 		http.StatusForbidden)
-	// Anonymous callers are told to authenticate, even with anonymous
-	// access on and read on the run, which the dependency search shows.
+	// With anonymous access on, an anonymous caller searches as any user
+	// does, as 7.161.26's BuildArtifactsSearchResource.get asks only that
+	// the caller is authenticated, which the anonymous user is then: it
+	// needs read on the run, and finds only the files it may read (#2496).
 	if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
 		Name: "anonymous-builds", Resources: map[api.ResourceType]accesstest.Resource{
 			api.ResourceBuild: {
@@ -237,7 +240,27 @@ func TestAccSearchBuildArtifacts(t *testing.T) {
 		"", ""))); n != 2 {
 		t.Fatalf("anonymous reads %d of app's runs", n)
 	}
-	wantStatus(t, w.do("POST", q, "", `{"buildName":"app","buildNumber":"1"}`, json...),
+	if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
+		Name: "anonymous-app-a", Resources: map[api.ResourceType]accesstest.Resource{
+			api.ResourceArtifact: {
+				Actions: accesstest.Grants{
+					Users: map[string]api.Actions{kernel.AnonymousUser: api.ActionRead},
+				},
+				Targets: map[string]accesstest.Target{"libs-local": {Include: []string{"app/a.bin"}}},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := artifacts(`{"buildName":"app","buildNumber":"1"}`, ""); !slices.Equal(got,
+		[]string{"libs-local/app/a.bin"}) {
+		t.Fatalf("anonymous %v", got)
+	}
+	wantStatus(t, w.do("POST", q, "", `{"buildName":"tool","buildNumber":"5"}`, json...),
+		http.StatusUnauthorized)
+	// With anonymous access off, the caller is told to authenticate.
+	closed := buildSearchWorld(t, false)
+	wantStatus(t, closed.do("POST", q, "", `{"buildName":"app","buildNumber":"1"}`, json...),
 		http.StatusUnauthorized)
 	wantStatus(t, w.do("POST", q, "admin", "", "Content-Type", "text/plain"),
 		http.StatusBadRequest)
@@ -261,7 +284,8 @@ func TestAccBuildSearchStoreErrors(t *testing.T) {
 	for fail, req := range map[string][2]string{
 		"dependencies": {"GET /artifactory/api/search/dependency?sha1=" + sha1Hex("dep"), ""},
 		"runs":         {"POST /artifactory/api/search/buildArtifacts", `{"buildName":"app","buildNumber":"1"}`},
-		"find":         {"POST /artifactory/api/search/buildArtifacts", `{"buildName":"app","buildNumber":"1"}`},
+		// The build's files are found by their build properties (#2496).
+		"search": {"POST /artifactory/api/search/buildArtifacts", `{"buildName":"app","buildNumber":"1"}`},
 	} {
 		w := buildSearchWorld(
 			t,
@@ -288,7 +312,7 @@ func (f buildSearchFaults) Builds() port.BuildStore {
 }
 
 func (f buildSearchFaults) Items() port.ItemStore {
-	return faultyChecksumSearch{f.Store.Items(), f.fail}
+	return faultyItemSearch{f.Store.Items(), f.fail}
 }
 
 type faultyBuildSearch struct {
@@ -318,18 +342,18 @@ func (f faultyBuildSearch) Runs(
 	return f.BuildStore.Runs(ctx, project, name, p)
 }
 
-type faultyChecksumSearch struct {
+type faultyItemSearch struct {
 	port.ItemStore
 	fail string
 }
 
-func (f faultyChecksumSearch) FindByChecksum(
+func (f faultyItemSearch) Search(
 	ctx context.Context,
-	c kernel.Checksums,
-	p kernel.Page,
-) ([]artmodel.Item, string, error) {
-	if f.fail == "find" {
-		return nil, "", errBoom
+	q *aql.Query,
+	o aql.Options,
+) ([]aql.Hit, error) {
+	if f.fail == "search" {
+		return nil, errBoom
 	}
-	return f.ItemStore.FindByChecksum(ctx, c, p)
+	return f.ItemStore.Search(ctx, q, o)
 }

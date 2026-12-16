@@ -204,17 +204,17 @@ type Destination struct {
 // Each batch is one transaction that recreates the items and drops their
 // entries; a conflict stops the restore with the earlier batches kept.
 //
-// permit is asked about every selected item, at its original path, before
-// any batch moves, so one refusal restores nothing and answers
-// ErrNotPermitted. Asking per batch instead would leave the batches before
-// the refused item restored. A nil permit allows every item, for a caller
-// such as an administrator that may restore anything.
+// permit is asked about every selected item, with the path in dst.Repo it
+// lands at, before any batch moves, so one refusal restores nothing and
+// answers ErrNotPermitted. Asking per batch instead would leave the batches
+// before the refused item restored. A nil permit allows every item, for a
+// caller such as an administrator that may restore anything.
 func (s *Service) Restore(
 	ctx context.Context,
 	repoKey, from string,
 	dst Destination,
 	by string,
-	permit func(model.Item) bool,
+	permit func(rec model.TrashRecord, to string) bool,
 ) (int, error) {
 	from = strings.Trim(from, "/")
 	entries, err := s.Entries(ctx, repoKey, from)
@@ -231,7 +231,7 @@ func (s *Service) Restore(
 	}
 	if permit != nil {
 		for _, r := range selected {
-			if !permit(r.entry.Record.Item) {
+			if !permit(r.entry.Record, r.path) {
 				return 0, fmt.Errorf("%w: %s/%s", ErrNotPermitted,
 					r.entry.Record.Item.RepoKey, r.entry.Record.Item.FullPath())
 			}
