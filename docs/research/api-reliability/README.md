@@ -297,11 +297,15 @@ served `complete` operation that collects without one.
 
 ## Validation and compatibility boundaries
 
-With all four download permits held, SQLite and PostgreSQL tests show that
-ordinary requests receive 429 while all eleven probes, metrics and recovery
-remain available. Held AQL queries exercise both expensive-work limits. A
-cancelled repository page returns its permit, and a burst of 64 clients
-consumes exactly 16 allowances on either budget store. In 7.x the optional
+`TestAccOverloadAnswersWhilePermitsAreHeld` holds all four download permits
+on SQLite and PostgreSQL. Ordinary requests receive 429 while all eleven
+probes, metrics and recovery remain available. `TestAccOverloadExpensiveLane`
+holds AQL queries to exercise both expensive-work limits.
+`TestAccExpensiveDeadlineFreesItsPermit` verifies that a cancelled repository
+page returns its permit. In `TestAccAdmissionCountsExactlyUnderConcurrentClients`
+64 clients consume exactly 16 allowances on either budget store.
+
+In 7.x the optional
 [AQL limit](https://docs.jfrog.com/artifactory/docs/aql-performance.md)
 waits 10 seconds by default before returning 429 and is off by default since
 7.84.16 [D]. The [connector defaults](https://docs.jfrog.com/installation/docs/artifactory-system-yaml.md)
