@@ -15,8 +15,7 @@ import (
 // TestUnitInternalPasswordSwitchSparesDirectories: with internal password
 // login off, an internal password verifies nothing, while an enabled
 // directory still accepts its own users' passwords, a local user's included;
-// with no directory enabled every password gets the switch's own refusal,
-// the answer it gave before LDAP existed.
+// with no directory enabled the switch goes back on (#2495).
 func TestUnitInternalPasswordSwitchSparesDirectories(t *testing.T) {
 	w := newDirectoryWorld(t)
 	ctx := t.Context()
@@ -46,11 +45,32 @@ func TestUnitInternalPasswordSwitchSparesDirectories(t *testing.T) {
 	if p, err := w.a.Basic(ctx, "admin", "directory-pw"); err != nil || p.PasswordRevision != w.dir.login.Proof {
 		t.Fatalf("a local user's directory login: %+v %v", p, err)
 	}
-	// Without any directory the switch's own refusal answers too.
-	bare, _ := newAuth(t, w.db, Options{})
-	if _, err := bare.Basic(ctx, "admin", "pw"); !errors.Is(err, ErrBasicAuthDisabled) {
-		t.Errorf("no directory: %v", err)
+	// With no directory enabled a login writes the switch back on and goes
+	// on, as 7.161.26's SecurityUtils.forceEnableBasicAuthIfNeeded does, and
+	// so does the recheck of a login that outlives its request.
+	off := func() {
+		t.Helper()
+		if err := w.db.Settings().Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+			t.Fatal(err)
+		}
 	}
+	switchOn := func(what string, want bool) {
+		t.Helper()
+		on, err := BasicAuthEnabled(ctx, w.db.Settings())
+		if err != nil || on != want {
+			t.Errorf("%s: the switch reads %v, %v; want %v", what, on, err, want)
+		}
+	}
+	bare, _ := newAuth(t, w.db, Options{})
+	if p, err := bare.Basic(ctx, "admin", "pw"); err != nil || p.Name != "admin" {
+		t.Errorf("no directory: %+v %v", p, err)
+	}
+	switchOn("no directory", true)
+	off()
+	if _, err := bare.Current(ctx, local, w.db.Tokens()); err != nil {
+		t.Errorf("Current with no directory: %v", err)
+	}
+	switchOn("Current with no directory", true)
 	// A switch that cannot be read fails the recheck with the store's error.
 	broken, err := NewAuthenticator(w.db.Users(), failingSettings{w.db.Settings()}, Options{})
 	if err != nil {
@@ -59,15 +79,24 @@ func TestUnitInternalPasswordSwitchSparesDirectories(t *testing.T) {
 	if _, err := broken.Current(ctx, local, w.db.Tokens()); err == nil || errors.Is(err, kernel.ErrBadCredentials) {
 		t.Errorf("Current with an unreadable switch: %v", err)
 	}
-	for name, dir := range map[string]*fakeDirectory{
-		"none enabled":    {disabled: true},
-		"unreadable list": {enabledErr: errPublish},
+	// A disabled connection is no provider; a list that cannot be read
+	// writes nothing and keeps the switch's refusal. Neither directory is
+	// asked about the password.
+	for name, c := range map[string]struct {
+		dir  *fakeDirectory
+		want error
+		on   bool
+	}{
+		"none enabled":    {&fakeDirectory{disabled: true}, nil, true},
+		"unreadable list": {&fakeDirectory{enabledErr: errPublish}, ErrBasicAuthDisabled, false},
 	} {
-		a, _ := newAuth(t, w.db, Options{Directory: dir, Tx: w.db, Guard: w.db.Projects().Guard})
-		if _, err := a.Basic(ctx, "admin", "pw"); !errors.Is(err, ErrBasicAuthDisabled) {
-			t.Errorf("%s: %v", name, err)
+		off()
+		a, _ := newAuth(t, w.db, Options{Directory: c.dir, Tx: w.db, Guard: w.db.Projects().Guard})
+		if _, err := a.Basic(ctx, "admin", "pw"); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
-		if dir.logins != 0 {
+		switchOn(name, c.on)
+		if c.dir.logins != 0 {
 			t.Errorf("%s: the directory was asked", name)
 		}
 	}
@@ -130,16 +159,34 @@ func TestUnitPasswordEncryptionPolicy(t *testing.T) {
 		t.Fatalf("Current of an encrypted password while supported: %v", err)
 	}
 	// The encrypted password stands for the internal password, which the
-	// internal password switch turns off.
-	if err := db.Settings().Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
-		t.Fatal(err)
+	// internal password switch turns off while a directory is enabled.
+	off := func() {
+		t.Helper()
+		if err := db.Settings().Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+			t.Fatal(err)
+		}
+		a.ForgetPolicies()
 	}
-	a.ForgetPolicies()
+	off()
+	a.directory = &fakeDirectory{}
 	if _, err := a.Token(ctx, "enc", "dev"); !errors.Is(err, kernel.ErrBadCredentials) {
 		t.Fatalf("the encrypted password with internal passwords off: %v", err)
 	}
 	if _, err := a.Current(ctx, p, db.Tokens()); !errors.Is(err, kernel.ErrBadCredentials) {
 		t.Fatalf("Current of an encrypted password with internal passwords off: %v", err)
+	}
+	// With none enabled it logs in, and writes the switch back on, as an
+	// internal password does.
+	a.directory = &fakeDirectory{disabled: true}
+	if _, err := a.Token(ctx, "enc", "dev"); err != nil {
+		t.Fatalf("the encrypted password with no directory: %v", err)
+	}
+	if on, err := BasicAuthEnabled(ctx, db.Settings()); err != nil || !on {
+		t.Fatalf("the switch after an encrypted password with no directory: %v %v", on, err)
+	}
+	off()
+	if _, err := a.Current(ctx, p, db.Tokens()); err != nil {
+		t.Fatalf("Current of an encrypted password with no directory: %v", err)
 	}
 
 	broken, err := NewAuthenticator(db.Users(), failingSettings{db.Settings()}, Options{})

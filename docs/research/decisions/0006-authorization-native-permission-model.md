@@ -26,7 +26,10 @@ include and exclude patterns) with converters to and from the v1 and v2 legacy f
 Evaluation order for a request: admin flag; then the union of permission targets that
 name the principal directly or through group membership, filtered by target (`ANY`,
 `ANY LOCAL`, `ANY REMOTE`, `ANY DISTRIBUTION` or a repository key; remote caches are
-covered by their remote repository's grants) and by Ant-style include and exclude
+covered by their remote repository's grants, and a target `<remote>-cache` is the remote,
+as 7.161.26 stores a remote's key in that form and aliases the two spellings for a remote
+only, `AuthorizationServiceBase.makeRemoteRepoKeysAclCompatible` and
+`AuthorizationServiceImpl.createArtifactPermissionScope`) and by Ant-style include and exclude
 patterns against the item path; then project roles for project-scoped resources; then
 token scopes, which can only remove actions. `anonymous` is an ordinary principal whose
 grants only apply when anonymous access is enabled.
@@ -47,6 +50,10 @@ grant access with no permission defined
 ([DV-092](../../implementation/deviations.md#security)). Permission targets stay the one
 place access is granted, where an administrator can see and revoke it, and a scope written
 by a token's minter, or taken from an OIDC claim, can never reach past them.
+
+Include and exclude patterns belong to each repository target, not to the whole
+permission as in 7.x, so a permission whose last repository is deleted loses its patterns
+with it ([DV-218](../../implementation/deviations.md#data-model)).
 
 **Alternatives considered:**
 - *Cedar as in hostweave*: good for a policy model we own; here every policy would be a
@@ -74,7 +81,8 @@ permissions can grant only permissions that they have, except for manage permiss
 "Users with the manage permission cannot grant or revoke the manage action"
 ([permissions](https://docs.jfrog.com/administration/docs/permissions)). Nor may such a holder
 change its own entry: the same page lets it "assign and modify permissions granted to other
-users and groups". The v2 PUT is the only
+users and groups". 7.161.26's open v2 handler enforces none of these grant rules; they are
+kept on purpose ([permission APIs](#implementation-notes-permission-apis-82)). The v2 PUT is the only
 write such a holder reaches; the v1 and Access writes need an administrator. So does the admin
 scope: `applied-permissions/admin` makes the token an admin token whatever its subject, a user
 who is no administrator or one that does not exist
@@ -112,8 +120,22 @@ where here a token's artifact entries only narrow what its user and groups alrea
 
 - Pattern matching follows Ant semantics (`*`, `**`, `?`), case-sensitive, and is tested
   against the documented examples.
-- A permission target that names a repository that no longer exists is kept and ignored,
-  as Artifactory does.
+- Deleting a repository removes its key, and its `<key>-cache` form, from every
+  permission's artifact targets, and from release-bundle targets when it stored release
+  bundles, in the delete's transaction (#2509; 7.161.26's
+  `RepositoryServiceImpl.deleteRepoFromAllRelatedRepoAcls` and
+  `deleteRepoFromAllRelatedReleaseBundleAcls`), so a repository created again under the
+  key inherits no grant. Build sections and the `ANY` targets are left alone.
+  - A permission whose last target goes is kept, with its grants, and matches nothing.
+    7.x keeps it too, though its v2 PUT refuses an empty repository list ("Permission
+    target must contain at least one repository.",
+    `RestSecurityRequestHandlerV2Impl.validateRepoPermissionModel`), so only the delete
+    produces one. Its patterns go with the target
+    ([DV-218](../../implementation/deviations.md#data-model)).
+  - 7.x joins its two removals with a short-circuit, so a target listing both spellings
+    keeps the `-cache` one. That is its bug, not its intent: both go.
+  - A target naming a key no repository has, which only an Access Federation peer can
+    still send, matches nothing.
 - Build and release-bundle resources are accepted in permission targets. The legacy v1
   permission API writes the artifact section. Build and release-bundle authorization use
   the same evaluator.
@@ -243,6 +265,15 @@ undocumented.
       members' grants, so a change there would rewrite the holder's own rights.
     - **[I]** Such a change answers 403, the status `createorreplacepermissiontargetv2.json`
       gives a caller without the rights the operation needs.
+    - 7.161.26's open v2 route checks only that the holder manages each section it sends
+      and changes no repository or pattern
+      (`RestSecurityRequestHandlerV2Impl.updatePermissionTarget`,
+      `AuthorizationServiceBase.validateUnmodifiedPermissionTarget`). It takes principals
+      and actions from the body as sent: no rule on held actions, MANAGE, revoking, or the
+      holder's own and group entries. The documented `exclude-manage` rule is not in its
+      open code. The stricter rules are kept on purpose (user decision, 2026-12-16): no
+      JFrog client sends such a change as a holder, and a holder replaying the document
+      unchanged still passes (#2495).
     - `permission.CheckManagerEdit` runs inside the write's transaction, against the
       permission it replaces, so a concurrent change cannot slip between the check and the
       write.

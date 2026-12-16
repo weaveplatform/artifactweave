@@ -271,6 +271,11 @@ func TestAccPlatformGroupFlow(t *testing.T) {
 	w.call(t, http.MethodGet, "/access/api/v2/groups/ops", admin, "", http.StatusNotFound, nil)
 }
 
+// TestAccBasicAuthenticationSwitch: the switch reads back what was written,
+// tokens work while it is off, and with no login provider enabled an
+// internal password login writes it back on, as 7.161.26's
+// SecurityUtils.forceEnableBasicAuthIfNeeded does (#2495); the refusal while
+// a directory is enabled is TestAccInternalPasswordLogin's.
 func TestAccBasicAuthenticationSwitch(t *testing.T) {
 	w := newIdentityWorld(t)
 	const sw = "/access/api/v1/config/security/authentication/basic_authentication_enabled"
@@ -280,16 +285,17 @@ func TestAccBasicAuthenticationSwitch(t *testing.T) {
 		t.Fatalf("default %+v", st)
 	}
 	tok := w.bearer(t, "admin", "")
-	w.call(t, http.MethodPut, sw, admin, `{"enabled":false}`, http.StatusOK, nil)
-	rec := do(t, w.h, http.MethodGet, sw, admin, "")
-	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "disabled") {
-		t.Fatalf("Basic with basic authentication off: %d %s", rec.Code, rec.Body)
+	enabled := func() bool {
+		t.Helper()
+		w.call(t, http.MethodGet, sw, tok, "", http.StatusOK, &st)
+		return *st.Enabled
 	}
-	// Tokens keep working, as Bearer and as the Basic password.
-	w.call(t, http.MethodGet, sw, tok, "", http.StatusOK, &st)
-	if *st.Enabled {
+	w.call(t, http.MethodPut, sw, admin, `{"enabled":false}`, http.StatusOK, nil)
+	if enabled() {
 		t.Fatal("still reported on")
 	}
+	// A token is no internal password: as the Basic password it works and
+	// leaves the switch off.
 	issued, err := w.tokens.Issue(
 		context.Background(),
 		token.Request{Username: "admin", ByAdmin: true},
@@ -298,8 +304,18 @@ func TestAccBasicAuthenticationSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.call(t, http.MethodGet, sw, basic("admin", issued.AccessToken), "", http.StatusOK, nil)
-	w.call(t, http.MethodPut, sw, tok, `{"enabled":true}`, http.StatusOK, nil)
+	if enabled() {
+		t.Fatal("a token login turned the switch on")
+	}
 	w.call(t, http.MethodGet, sw, admin, "", http.StatusOK, nil)
+	if !enabled() {
+		t.Fatal("a password login with no provider left the switch off")
+	}
+	w.call(t, http.MethodPut, sw, tok, `{"enabled":false}`, http.StatusOK, nil)
+	w.call(t, http.MethodPut, sw, tok, `{"enabled":true}`, http.StatusOK, nil)
+	if !enabled() {
+		t.Fatal("switched on and reported off")
+	}
 	w.call(t, http.MethodPut, sw, admin, ``, http.StatusBadRequest, nil)
 }
 

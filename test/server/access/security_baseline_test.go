@@ -252,7 +252,7 @@ security:
 // enabling the first connection turns internal passwords off, internal and
 // directory passwords with the switch on and off and LDAP enabled and
 // disabled, an administrator's explicit choice surviving later connection
-// writes, and the answer without LDAP unchanged.
+// writes, and the switch going back on once no connection is enabled.
 func TestAccInternalPasswordLogin(t *testing.T) {
 	ep := containertest.OpenLDAP(t)
 	accesstest.SeedDirectory(t, ep)
@@ -300,23 +300,22 @@ func internalPasswordLogin(t *testing.T, ep containertest.LDAPEndpoint, backend 
 	w.wantLogin("the administrator with LDAP and the switch on", admin, http.StatusNotFound)
 	w.wantLogin("alice with LDAP and the switch on", alice, http.StatusNotFound)
 
-	// LDAP disabled, switch on: internal passwords only. Disabling never
-	// writes the switch.
+	// LDAP disabled, switch on: internal passwords only.
 	ldapCall(t, w.h, http.MethodPut, settings, w.admin, ldapBody(ep, "corp", url, map[string]any{"enabled": false}),
 		http.StatusOK)
 	internal(true)
 	w.wantLogin("dev with LDAP disabled and the switch on", dev, http.StatusNotFound)
 	w.wantLogin("alice with LDAP disabled", alice, http.StatusUnauthorized)
 
-	// LDAP disabled, switch off: no password logs in, with the answer the
-	// switch gave before LDAP existed; tokens go on.
+	// LDAP disabled, switch off: with no external login provider the next
+	// internal login writes the switch back on and logs in, as 7.161.26's
+	// SecurityUtils.forceEnableBasicAuthIfNeeded does (#2495); tokens go on.
 	turn(false)
-	if body := w.wantLogin("dev with LDAP disabled and the switch off", dev, http.StatusUnauthorized); !strings.Contains(
-		body, "Basic authentication with a password is disabled") {
-		t.Fatalf("switch off without LDAP: %s", body)
-	}
-	w.wantLogin("alice with LDAP disabled and the switch off", alice, http.StatusUnauthorized)
+	internal(false)
 	w.wantLogin("the administrator's token with the switch off", w.admin, http.StatusNotFound)
+	w.wantLogin("dev with LDAP disabled and the switch off", dev, http.StatusNotFound)
+	internal(true)
+	w.wantLogin("alice with LDAP disabled and the switch off", alice, http.StatusUnauthorized)
 
 	// An administrator's explicit choice survives enabling the connection
 	// again: only a switch never written is turned off.
@@ -325,4 +324,12 @@ func internalPasswordLogin(t *testing.T, ep containertest.LDAPEndpoint, backend 
 	internal(true)
 	w.wantLogin("dev after re-enabling LDAP", dev, http.StatusNotFound)
 	w.wantLogin("alice after re-enabling LDAP", alice, http.StatusNotFound)
+
+	// Deleting the last enabled connection while the switch is off writes
+	// it back on at once, as 7.x's security reload does, before any login.
+	turn(false)
+	w.wantLogin("the administrator's password with LDAP and the switch off again", admin, http.StatusUnauthorized)
+	ldapCall(t, w.h, http.MethodDelete, settings+"/corp", w.admin, "", http.StatusNoContent)
+	internal(true)
+	w.wantLogin("the administrator after the last connection is deleted", admin, http.StatusNotFound)
 }

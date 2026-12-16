@@ -125,3 +125,28 @@ func TestUnitVisibleReposDescribesIsRepoVisible(t *testing.T) {
 		t.Fatalf("%d of %d visible: the matrix does not tell sets apart", visible, total)
 	}
 }
+
+// TestUnitVisibleReposRemoteCacheTarget: a target "<remote>-cache" shows the
+// remote in a listing, as IsRepoVisible does, and the same spelling for a
+// local shows nothing, so a store filter keeps the alias to remotes.
+func TestUnitVisibleReposRemoteCacheTarget(t *testing.T) {
+	ctx := context.Background()
+	db := world(t)
+	d, err := New(ctx, Sources{Permissions: db.Permissions(), Groups: db.Groups()}, accessapi.Subject{Name: "frank"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := d.VisibleRepos()
+	for _, c := range []struct {
+		repo accessapi.Repo
+		want bool
+	}{
+		{accessapi.Repo{Key: "jcenter", Class: "remote"}, true},
+		{accessapi.Repo{Key: "libs-local", Class: "local"}, false},
+		{accessapi.Repo{Key: "other-remote", Class: "remote"}, false},
+	} {
+		if got, is := v.Has(c.repo), d.IsRepoVisible(c.repo); got != c.want || is != c.want {
+			t.Errorf("%s: VisibleRepos %v holds it: %v, IsRepoVisible %v, want %v", c.repo.Key, v, got, is, c.want)
+		}
+	}
+}

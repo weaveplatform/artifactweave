@@ -22,7 +22,8 @@ import (
 // The permissions view renders what Grants answers in the legacy letters,
 // leaving out a name that holds no action. It asks about the item's full
 // path through the item's repository, then ANY, then the ANY LOCAL or ANY
-// REMOTE target that the repository's class adds, and passes a Grants error
+// REMOTE target that the repository's class adds (a remote's also under its
+// "<key>-cache" spelling), and passes a Grants error
 // up as it came, since ItemGrants names the target it was reading.
 func TestUnitStoragePermissionsRenderGrants(t *testing.T) {
 	var asked []string
@@ -57,7 +58,7 @@ func TestUnitStoragePermissionsRenderGrants(t *testing.T) {
 	for class, targets := range map[repo.Class][]string{
 		repo.Local:     {"libs", accessapi.TargetAny, accessapi.TargetAnyLocal},
 		repo.Federated: {"libs", accessapi.TargetAny, accessapi.TargetAnyLocal},
-		repo.Remote:    {"libs", accessapi.TargetAny, accessapi.TargetAnyRemote},
+		repo.Remote:    {"libs", accessapi.TargetAny, "libs-cache", accessapi.TargetAnyRemote},
 		repo.Virtual:   {"libs", accessapi.TargetAny},
 	} {
 		f := itemkit.Found{Repo: repo.Config{Key: "libs", Class: class}, Item: item}

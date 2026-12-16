@@ -68,6 +68,15 @@ func world(t *testing.T) *inmem.Store {
 				Targets: map[string]model.Target{"libs-local": target([]string{"**/*.jar"}, []string{""})},
 			},
 		}},
+		{Name: "remote-cache", Resources: map[accessapi.ResourceType]model.Resource{
+			accessapi.ResourceArtifact: {
+				Actions: model.Grants{Users: map[string]accessapi.Actions{"frank": r}},
+				Targets: map[string]model.Target{
+					"jcenter-cache":    target([]string{"org/**"}, nil),
+					"libs-local-cache": target(nil, nil),
+				},
+			},
+		}},
 		{Name: "deleted-repo", Resources: map[accessapi.ResourceType]model.Resource{
 			accessapi.ResourceArtifact: {
 				Actions: model.Grants{Users: map[string]accessapi.Actions{"bob": m}},
@@ -155,7 +164,12 @@ func TestUnitEvaluation(t *testing.T) {
 			dir(libs, "org/other", r, false),
 			dir(libs, "org/acme/secret", r, false),
 		}},
-		{"a target naming a deleted repository grants nothing elsewhere", bob, false, false, []check{
+		{"a remote's -cache target is the remote, a local's is nothing", accessapi.Subject{Name: "frank"}, false, false, []check{
+			art(jcenter, "org/a.jar", r, true), art(cache, "org/a.jar", r, true),
+			art(jcenter, "a.jar", r, false), art(jcenter, "org/a.jar", w, false),
+			art(libs, "org/a.jar", r, false),
+		}},
+		{"a target naming a missing repository grants nothing elsewhere", bob, false, false, []check{
 			art(libs, "org/acme/a.txt", m, false),
 			art(accessapi.Repo{Key: "gone-local", Class: "local"}, "x", m, true),
 		}},

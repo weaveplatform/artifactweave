@@ -63,7 +63,9 @@ makes an administrator's token whatever its subject
 - `expires_in` is 31536000 seconds, one year, configurable through `default_expiry`. JFrog's
   access-tokens page says 3600 instead; [the 7.x check](#artifactory-7x-check) records the
   conflict, which is on #216.
-- The legacy `POST /api/security/token` keeps its own default of 3600 seconds.
+- The legacy `POST /api/security/token` keeps its own default, one year: 7.161.26's
+  `TokenResource.getExpiryDefault` reads `access.token.expiresIn.default` (`ConstantValues`,
+  365 days), not `default_expiry`. Its refresh keeps the refreshed token's lifetime.
 - `0` means never. Only an administrator may ask for it; anyone else is answered 403.
 - Tokens shorter than the 21600 second revocable threshold are non-revocable unless
   `force_revocable` or `refreshable`.
@@ -495,6 +497,13 @@ decodes them; string spellings such as `"true"` and `"60"` are accepted on write
   `Bearer`. When the switch cannot be read, the password is checked as usual; the policy
   read then fails the request, so a broken settings store never lets a password in that
   the switch would refuse. The switch is cached with the account policies.
+  - While no external login provider is enabled (an LDAP connection, the only one before
+    P21), a switch that is off is written back on: by the next internal or encrypted
+    password login, its recheck, and any LDAP change that leaves no connection enabled,
+    as 7.161.26's `SecurityUtils.forceEnableBasicAuthIfNeeded` does from
+    `AccessInternalAuthenticationProvider.authenticate` and `SecurityServiceImpl.reload`
+    (#2495). Which providers Access counts is closed **[I]**. A directory list that
+    cannot be read writes nothing.
 - **An expired password may set its own replacement.** The middleware lets a correct but
   expired password through for two requests: `PUT /access/api/v2/users/{own name}/password`
   and the legacy `POST /artifactory/api/security/users/authorization/changePassword`. The
@@ -627,19 +636,61 @@ changes it
 ([#406](https://github.com/weaveplatform/artifactweave/issues/406)).
 The access-tokens page's 3600 seconds conflicts with this, and the live check on
 [#216](https://github.com/weaveplatform/artifactweave/issues/216) settles which one 7.x applies. The
-legacy route, the OIDC exchange and the registry token keep their own one-hour defaults.
+legacy route keeps its own one-year default, and the OIDC exchange and the registry token
+their own one-hour defaults.
 
 **Tokens:**
-- A non-administrator's `expires_in: 0` answers 403, "The requested token details are
-  forbidden". That is the status and message createtoken gives a refused request, and its
-  field note reads "0 for non-expirable (admin only)"
+- A non-administrator's `expires_in: 0` on `POST /access/api/v1/tokens` answers 403, "The
+  requested token details are forbidden". That is the status and message createtoken gives a
+  refused request, and its field note reads "0 for non-expirable (admin only)"
   ([createtoken](https://docs.jfrog.com/administration/reference/createtoken);
   [#406](https://github.com/weaveplatform/artifactweave/issues/406)).
   The recommended configurations page says that while `token.max-expiry` is at its default 0
   "users can set the `expires_in` parameter to any value"
   ([recommended configurations](https://docs.jfrog.com/administration/reference/recommended-configurations)).
-  Whether 7.x refuses it at all is therefore inferred **[I]**, and on
+  Access is closed, so whether 7.x refuses it there at all is inferred **[I]**, and on
   [#216](https://github.com/weaveplatform/artifactweave/issues/216).
+- On the legacy `POST /api/security/token` a non-administrator's `expires_in` must be more
+  than 0 and at most 31536000 seconds. Anything else answers 400 with an OAuth error body,
+  `{"error":"invalid_request","error_description":"The user: '<name>' can only create user
+  token with expires in larger than 0 and smaller than 31536000 seconds (requested: <n>)"}`
+  (#2495). 7.161.26 decides that route itself: `AccessServiceImpl.assertValidExpiresInForNonAdmin`
+  refuses against `access.token.non.admin.max.expires.in`, 365 days by default, and
+  `TokenResource.createOrRefreshToken` turns the refusal into `invalid_request`, 400; the same
+  text is in [J] [RTFACT-22853](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-22853)
+  (7.6.0). artifactweave fixes the limit at 365 days, with no setting. A transient user's
+  tokens keep their own ceiling
+  ([DV-093](../../implementation/deviations.md#security)).
+- The legacy route's other refusals of a non-administrator are 7.161.26's too, in its order
+  (`AccessServiceImpl.assertNonAdminUserCanCreateToken` and the checks it calls), each 400
+  `invalid_request` with 7.x's text, where the Access route answers 403:
+  - another user's name: "The user: '<caller>' can only create user token(s) for themselves
+    (requested: <name>)";
+  - `jfrt@<service id>:admin`: "Logged in user cannot request token with scope: <entry>"
+    (`assertValidScopeForNonAdmin`);
+  - a `member-of-groups:` or `applied-permissions/groups:` group the caller is not in: "The
+    user: '<caller>' is not a member of the following groups: <g,...>"
+    (`assertValidGroupsForNonAdmin`); 7.x joins a hash set, so with several groups the order
+    is sorted here **[I]**;
+  - `applied-permissions/user` asked by a token whose own scope lacks it: "user cannot create
+    token with 'applied-permissions/user' if it not exists in authentication token"
+    (`assertUserPermissionScopeForNonAdmin`);
+  - a negative `expires_in`, which the lifetime bound above covers.
+
+  `jfrt@*:admin` and `applied-permissions/admin` keep the 403: 7.x accepts them through a
+  pattern and a matcher whose source is not open, so its text for them is unknown. 7.x lets a
+  non-administrator mint a token for its own groups, `api:*` with them, and repository-path
+  tokens; artifactweave still refuses those with the Access route's 403.
+- The legacy route refuses a create or refresh whose caller authenticated with a reference
+  token, administrators included, as Bearer, as the Basic password or as the API key header:
+  400 `{"error":"invalid_request","error_description":"This endpoint does not support
+  reference tokens as the bearer credential. Use the Access API to create or refresh
+  tokens."}`. 7.161.26's `TokenResource.assertNotReferenceToken` does so while
+  `access.token.block.reference.legacy.token.endpoint` is at its default, true
+  (`ConstantValues.blockReferenceTokenOnLegacyTokenEndpoint`); its default provider,
+  `AccessTokenAuthenticationProviderV2`, keeps the presented value for each of those
+  credentials. artifactweave has no setting for it. The same user's JWT and the Access route
+  are unaffected, so `jf rt atc` configured with a reference token fails as it does on 7.x.
 - A refreshable token is revocable, and listed, whatever its lifetime
   ([revoketokenbyvalue](https://docs.jfrog.com/administration/reference/revoketokenbyvalue):
   "created with `force_revocable: true` or `refreshable: true`";

@@ -12,6 +12,22 @@ const (
 // BuiltinEnvironments are the global environments every instance has.
 var BuiltinEnvironments = []string{EnvironmentDev, EnvironmentProd}
 
+// RemovedRepository says what Projects.RemoveRepository removes from
+// permission targets.
+type RemovedRepository int
+
+const (
+	// RemovedNone is a deletion that found no repository under the key:
+	// targets naming it, which only a federation peer can send, stay.
+	RemovedNone RemovedRepository = iota
+	// RemovedArtifacts removes the key and "<key>-cache" from artifact
+	// targets.
+	RemovedArtifacts
+	// RemovedReleaseBundles also removes the key from release-bundle
+	// targets: the repository stored release bundles.
+	RemovedReleaseBundles
+)
+
 // Projects reads projects, their environments and their members (decision
 // 0013), for the modules that check a repository's project and
 // environments. Each call uses ctx for the store it reads, so a call inside
@@ -26,9 +42,13 @@ type Projects interface {
 	// caller's transaction. fresh discards shares from an earlier repository
 	// lifetime; updates retain current shares. Call after taking Guard.
 	BindRepository(ctx context.Context, key, project string, environments []string, fresh bool) error
-	// RemoveRepository removes binding and shares, tolerating an absent binding.
-	// It joins the guarded transaction that deletes the repository configuration.
-	RemoveRepository(ctx context.Context, key string) error
+	// RemoveRepository is the access module's part of a repository
+	// deletion: it removes the binding and shares, tolerating an absent
+	// binding, and, unless removed is RemovedNone, the key from every
+	// permission target, so a repository created later under the key
+	// inherits no grant. It joins the guarded transaction that deletes the
+	// repository configuration.
+	RemoveRepository(ctx context.Context, key string, removed RemovedRepository) error
 	// Environments returns the names of a project's environments, or of the
 	// global environments for project "", ordered by name and spelled as
 	// stored; a project that does not exist has none. The built-in DEV and

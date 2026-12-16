@@ -330,9 +330,10 @@ A repository that no longer exists is judged as 7.161.26 judges it. Its paths ge
 permission scope with no repository type
 (`AuthorizationServiceImpl.createArtifactPermissionScope`), which only a plain ANY grant
 matches, and its delete has already taken its key out of every permission
-(`RepositoryServiceImpl.deleteOrphanRepo`, `deleteRepoFromAllRelatedRepoAcls`). A
-permission here keeps a deleted repository's key, so the restore judges such a path under
-no repository at all, which only an ANY grant covers.
+(`RepositoryServiceImpl.deleteOrphanRepo`, `deleteRepoFromAllRelatedRepoAcls`), as it
+is here (#2509, decision 0006). A permission an Access Federation peer sends may still name
+the key, so the restore judges such a path under no repository at all, which only an ANY
+grant covers.
 
 Listing the trash can follows the same page. From 7.41.4 a holder of deploy or manage on a
 repository sees what was trashed from it, and only that, and a user holding neither on any

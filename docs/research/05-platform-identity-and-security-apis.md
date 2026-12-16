@@ -79,7 +79,7 @@ and https://docs.jfrog.com/integrations/docs/deprecated-jfrog-apis.
 | GET | `/api/v2/security/permissions/{name}` | 200 | |
 | HEAD | `/api/v2/security/permissions/{name}` | 200 / 404 | existence check |
 | POST | `/api/v2/security/permissions/{name}` | **201** | create only; 409 when it exists (jfrog-client-go treats 409 as "exists") |
-| PUT | `/api/v2/security/permissions/{name}` | **200** | create or replace; an omitted section (`build`, `releaseBundle`) is deleted. A `build` section without `repositories` targets `artifactory-build-info`, which "cannot be changed", and a `releaseBundle` section `release-bundles` ([createorreplacepermissiontargetv2](https://docs.jfrog.com/administration/reference/createorreplacepermissiontargetv2)). A Manage holder who is neither an admin nor a Manage Resources holder changes only actions, granting only those it holds and never `manage` (`exclude-manage`, the default), and only in the entries of "other users and groups": never its own entry, nor, **[I]**, the entry of a group it belongs to ([permissions](https://docs.jfrog.com/administration/docs/permissions)) |
+| PUT | `/api/v2/security/permissions/{name}` | **200** | create or replace; an omitted section (`build`, `releaseBundle`) is deleted. A `build` section without `repositories` targets `artifactory-build-info`, which "cannot be changed", and a `releaseBundle` section `release-bundles` ([createorreplacepermissiontargetv2](https://docs.jfrog.com/administration/reference/createorreplacepermissiontargetv2)). A Manage holder who is neither an admin nor a Manage Resources holder changes only actions, granting only those it holds and never `manage` (`exclude-manage`, the default), and only in the entries of "other users and groups": never its own entry, nor, **[I]**, the entry of a group it belongs to ([permissions](https://docs.jfrog.com/administration/docs/permissions)). 7.161.26's open handler checks only that the holder manages each section and changes no repository or pattern (`RestSecurityRequestHandlerV2Impl.updatePermissionTarget`); the stricter grant rules are kept on purpose (decision 0006) |
 | DELETE | `/api/v2/security/permissions/{name}` | 200 | |
 | GET | `/api/v2/security/permissions/users/{u}`, `/groups/{g}` | 200 | targets per principal |
 | POST | `/api/security/apiKey` | **201** | jfrog-client-go hard-checks 201 although the docs say 200. artifactweave answers 400 "API key creation is disabled", matching Artifactory ≥7.98 defaults |
@@ -392,7 +392,13 @@ records the maintainer's choice of one year. `0` means never expires: "0 for non
 (admin only)", and a refused `expires_in` is 403, "The requested token details are forbidden"
 ([createtoken](https://docs.jfrog.com/administration/reference/createtoken)), although the
 [recommended configurations](https://docs.jfrog.com/administration/reference/recommended-configurations)
-page says users may set any value while `token.max-expiry` is 0;
+page says users may set any value while `token.max-expiry` is 0. The legacy
+`POST /api/security/token` holds a non-administrator to more than 0 and at most 31536000
+seconds (`access.token.non.admin.max.expires.in`, 365 days by default) and answers 400
+`{"error":"invalid_request","error_description":"The user: '<name>' can only create user token
+with expires in larger than 0 and smaller than 31536000 seconds (requested: <n>)"}` otherwise
+(7.161.26 `AccessServiceImpl.assertValidExpiresInForNonAdmin`, `TokenResource.createOrRefreshToken`;
+[J] [RTFACT-22853](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-22853));
 tokens with an expiry below the `revocable-expiry-threshold` (default 21600 s) are not
 revocable unless `force_revocable` or, for a JWT, `refreshable`
 ([revoketokenbyvalue](https://docs.jfrog.com/administration/reference/revoketokenbyvalue));
@@ -741,14 +747,24 @@ exclusion list. Implemented by CFG-04
   another form, so a switch that turns internal passwords off is read as turning it off
   too; before CFG-04 artifactweave accepted it with the switch off. A directory's password goes on logging in through an
   enabled LDAP connection, a local user's included, as do access tokens. With no
-  connection enabled no password can verify, and the answer is the 401 the switch gave
-  before LDAP existed: "Basic authentication with a password is disabled; use an access
-  token".
+  connection enabled the switch does not hold: see below.
 - **The default.** Unset means on. Writing the first enabled connection, through the
   Access API or the descriptor, writes it off in the same transaction while it was never
-  written; a value an administrator wrote is never overwritten, and disabling or deleting
-  connections never writes it back on **[I]**: JFrog documents the default, not when it
-  is applied, nor what an install upgraded with LDAP already enabled sees.
+  written, and a value an administrator wrote is never overwritten by a connection write.
+  JFrog documents the default, not when it is applied, nor what an install upgraded with
+  LDAP already enabled sees **[I]**.
+- **Back on with no provider.** While no external login provider is enabled, a switch
+  that is off is written back on, as 7.161.26's `SecurityUtils.forceEnableBasicAuthIfNeeded`
+  does ("Force enabling basic auth due to 0 external authentication providers"): on every
+  internal login (`AccessInternalAuthenticationProvider.authenticate`, encrypted passwords
+  included) and after every security configuration change (`SecurityServiceImpl.reload`).
+  artifactweave writes it on at the next internal or encrypted password login, at the
+  recheck of one, and when an LDAP change, through the Access API or the descriptor,
+  leaves no connection enabled; `GET basic_authentication_enabled` then reads `true`.
+  LDAP connections are its only external login provider until P21; which providers Access
+  counts (`isAnyExternalProviderEnabled`) is closed **[I]**. A directory list that cannot
+  be read writes nothing, and the login answers 401 "Basic authentication with a password
+  is disabled; use an access token".
 - **No exemption.** 7.x exempts only the users of the UI's "Internal users allowed to use
   basic authentication" list, which has no documented REST or configuration surface;
   artifactweave has no UI and exempts no one, the local administrator included. This
@@ -1094,18 +1110,23 @@ records.
 - The default lifetime of an Access token. **[D]** The configuration reference and the JFrog
   CLI say one year, which artifactweave follows; the access-tokens page says 3600 s (Access
   tokens v1).
-- Whether a non-administrator's `expires_in: 0` succeeds while `token.max-expiry` is at its
-  default 0. **[I]** It is refused 403, as createtoken's field note and its 403 describe;
-  recommended configurations says users may then set any value.
+- Whether a non-administrator's `expires_in: 0` succeeds on the Access route while
+  `token.max-expiry` is at its default 0. **[I]** It is refused 403, as createtoken's field
+  note and its 403 describe; recommended configurations says users may then set any value.
+  The legacy route is settled: 400 `invalid_request` for 0, a negative value or more than
+  31536000 seconds, from 7.161.26's `AccessServiceImpl.assertValidExpiresInForNonAdmin`; its
+  other non-administrator refusals, and its 400 for a caller that presents a reference token
+  (`TokenResource.assertNotReferenceToken`), are in
+  [decision 0005](decisions/0005-authentication-and-tokens.md).
 - How the user API answers for a transient user, and how its tokens are revoked. **[I]**
   `GET` and `DELETE /api/security/users/<name>` answer 404, deleting the name revokes nothing,
   and its tokens are listed and revoked through the token API as any other; the access-tokens
   page says only that the user is not saved.
-- The lifetime of a legacy `POST /api/security/token` without `expires_in`. **[J]**
-  [RTFACT-29239](https://jfrog.atlassian.net/browse/RTFACT-29239) says it rose from one hour
-  to one year in 7.46.x, but the issue is open and the statement is not a JFrog staff comment.
-  `jf rt atc` sends 3600 itself. artifactweave keeps 3600 s there, whatever `default_expiry`
-  says.
+- The lifetime of a legacy `POST /api/security/token` without `expires_in`. Settled from
+  7.161.26: one year, `TokenResource.getExpiryDefault` reading `access.token.expiresIn.default`
+  (`ConstantValues`, 365 days), as [RTFACT-29239](https://jfrog.atlassian.net/browse/RTFACT-29239)
+  says it rose from one hour in 7.46.x. A refresh keeps the refreshed token's lifetime there.
+  `jf rt atc` sends 3600 itself.
 - Whether token details carry `audience` and `project_key` (Access tokens v1).
 - Whether `unexpirePassword/{userName}` still exists (the legacy table).
 - The answer of the Access APIs to a correct password that has expired, and to a locked

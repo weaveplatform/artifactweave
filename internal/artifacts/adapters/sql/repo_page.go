@@ -113,6 +113,13 @@ func repoListingWhere(l port.RepoListing) (string, []any) {
 				args = append(args, k)
 			}
 		}
+		if len(s.RemoteKeys) > 0 {
+			or = append(or, "(r.rclass = ? AND "+inList("r.key", len(s.RemoteKeys))+")")
+			args = append(args, string(repo.Remote))
+			for _, k := range s.RemoteKeys {
+				args = append(args, k)
+			}
+		}
 		if or == nil {
 			or = []string{"1 = 0"}
 		}

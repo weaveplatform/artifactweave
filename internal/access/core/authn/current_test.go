@@ -61,7 +61,15 @@ func TestUnitCurrentPrincipalRechecksIdentity(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := a.Current(ctx, p, db.Tokens()); err == nil {
+			_, err := a.Current(ctx, p, db.Tokens())
+			switch {
+			case change == "basic off":
+				// No directory is enabled, so the recheck writes the
+				// switch back on and goes on, as a login would.
+				if on, _ := BasicAuthEnabled(ctx, db.Settings()); err != nil || !on {
+					t.Fatalf("basic off with no directory: %v, switch %v", err, on)
+				}
+			case err == nil:
 				t.Fatal("revoked password accepted")
 			}
 			if change == "deleted" {

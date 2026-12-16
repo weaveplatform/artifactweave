@@ -125,7 +125,8 @@ type Service struct {
 	// Configs holds the connections.
 	Configs configdoc.ConfigStore
 	// Settings holds the internal password switch, which writing an enabled
-	// connection turns off while it was never written (put). Nil leaves the
+	// connection turns off while it was never written (put), and leaving no
+	// connection enabled turns back on (forceInternalPasswords). Nil leaves the
 	// switch alone, which only tests that are not about it should do.
 	Settings settings.SettingsStore
 	// Tx and Guard give Snapshot its own guarded transaction.
@@ -263,7 +264,7 @@ func (s Service) write(
 	if err := s.put(ctx, conn, password); err != nil {
 		return accessapi.LDAPConnection{}, err
 	}
-	return conn, nil
+	return conn, s.forceInternalPasswords(ctx)
 }
 
 // prepare merges a change into base and its password into the stored one,
@@ -321,10 +322,43 @@ func (s Service) put(ctx context.Context, conn accessapi.LDAPConnection, passwor
 // an enabled connection is written and the switch was never written: "Enabling
 // LDAP disables internal password authentication by default" (JFrog's LDAP
 // page; security configuration, "Disable Basic Authentication Method", from
-// 7.104.0). An administrator's own choice, on or off, is never overwritten,
-// and a later disable or delete of the connection does not turn it back on,
-// as the stored Access setting it is in 7.x stays as written [I]. It joins
-// the connection's transaction, so the two commit or roll back together.
+// 7.104.0). An administrator's own choice, on or off, is never overwritten
+// here; forceInternalPasswords turns it back on once no connection is
+// enabled. It joins the connection's transaction, so the two commit or roll
+// back together.
+// forceInternalPasswords writes the internal password switch back on when
+// it is off and no connection is enabled, as 7.161.26's
+// SecurityServiceImpl.reload does after every security configuration change
+// (SecurityUtils.forceEnableBasicAuthIfNeeded): with no external login
+// provider left, internal passwords are the only way in. LDAP connections
+// are artifactweave's only such provider until P21; Access's own list is
+// closed [I]. A login while none is enabled does the same
+// (authn.Authenticator). It joins the change's transaction.
+func (s Service) forceInternalPasswords(ctx context.Context) error {
+	if s.Settings == nil {
+		return nil
+	}
+	on := true
+	if err := s.Settings.Get(ctx, settings.SettingBasicAuthEnabled, &on); err != nil &&
+		!errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("ldap: read the internal password switch: %w", err)
+	}
+	if on {
+		return nil
+	}
+	all, err := s.all(ctx)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(all, func(st stored) bool { return st.conn.Enabled }) {
+		return nil
+	}
+	if err := s.Settings.Put(ctx, settings.SettingBasicAuthEnabled, true); err != nil {
+		return fmt.Errorf("ldap: turn internal password login back on: %w", err)
+	}
+	return nil
+}
+
 func (s Service) defaultInternalPasswordsOff(ctx context.Context) error {
 	if s.Settings == nil {
 		return nil
@@ -360,6 +394,13 @@ func (s Service) revision() (string, error) {
 
 // Delete removes a connection; ErrNotFound when there is none.
 func (s Service) Delete(ctx context.Context, key string) error {
+	if err := s.remove(ctx, key); err != nil {
+		return err
+	}
+	return s.forceInternalPasswords(ctx)
+}
+
+func (s Service) remove(ctx context.Context, key string) error {
 	err := s.Configs.Delete(ctx, configdoc.ConfigLDAP, key)
 	if errors.Is(err, kernel.ErrNotFound) {
 		return ErrNotFound
@@ -440,7 +481,8 @@ func (s Service) plan(ctx context.Context, changes []accessapi.LDAPChange) ([]pl
 
 // Apply plans the changes as Plan does and writes those that change a
 // connection, so applying the same descriptor again writes nothing and keeps
-// every revision.
+// every revision. The internal password switch is judged once, after every
+// change, as 7.x judges it on the reload that follows a descriptor save.
 func (s Service) Apply(ctx context.Context, changes []accessapi.LDAPChange) ([]accessapi.LDAPResult, error) {
 	plans, err := s.plan(ctx, changes)
 	if err != nil {
@@ -451,7 +493,7 @@ func (s Service) Apply(ctx context.Context, changes []accessapi.LDAPChange) ([]a
 		out[i] = p.result
 		switch p.result.Outcome {
 		case accessapi.LDAPDeleted:
-			err = s.Delete(ctx, p.result.Key)
+			err = s.remove(ctx, p.result.Key)
 		case accessapi.LDAPCreated, accessapi.LDAPUpdated:
 			err = s.put(ctx, p.conn, p.password)
 		case accessapi.LDAPUnchanged:
@@ -459,6 +501,9 @@ func (s Service) Apply(ctx context.Context, changes []accessapi.LDAPChange) ([]a
 		if err != nil {
 			return nil, err
 		}
+	}
+	if err := s.forceInternalPasswords(ctx); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
