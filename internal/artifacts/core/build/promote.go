@@ -210,40 +210,51 @@ func (pr *promoter) promote(ctx context.Context) error {
 	return pr.record(ctx)
 }
 
-// collect finds the run's files: each artifact's item that carries the
-// run's build.name and build.number, in SourceRepo when one is named, and
-// each dependency's item, wherever it is. A file found for nothing is
-// reported as an error.
+// collect finds the run's files: its artifacts' files as artifactFiles
+// finds them, in SourceRepo when one is named, and each dependency's file,
+// wherever it is, as dependencyFile chooses it. An entry found as no file
+// is reported as an error. Each file is collected once, however many
+// entries name it.
 func (pr *promoter) collect(ctx context.Context) ([]located, error) {
 	var out []located
 	seen := map[int64]bool{}
-	artifacts, dependencies := claims{}, claims{}
 	add := func(f located) {
 		if !seen[f.it.ID] {
 			seen[f.it.ID] = true
 			out = append(out, f)
 		}
 	}
+	var artifacts []artifactMatch
+	if pr.p.Artifacts {
+		var in func(model.Item) bool
+		if pr.p.SourceRepo != "" {
+			in = pr.fromSource
+		}
+		var err error
+		if artifacts, err = pr.s.artifactFiles(ctx, pr.run, in); err != nil {
+			return nil, err
+		}
+	}
 	label := fmt.Sprintf("of build '%s' #%s", pr.run.Name, pr.run.Number)
 	// A file without a checksum is found nowhere and reported nowhere, as
 	// Artifactory leaves it out.
 	unsummed := func(bf model.BuildFile) bool { return bf.Checksums == (kernel.Checksums{}) }
+	next := 0
 	for _, m := range pr.run.Modules {
 		if pr.p.Artifacts {
-			for _, bf := range slices.DeleteFunc(slices.Clone(m.Artifacts), unsummed) {
-				f, ok, err := pr.s.findFile(ctx, bf, pr.s.artifactOf(pr.run, pr.fromSource),
-					artifacts, artifactKey(bf))
-				if err != nil {
-					return nil, err
-				}
-				if !ok {
-					pr.sayf(item.LevelError, "Unable to find artifact '%s' %s", bf.Name, label)
+			for range m.Artifacts {
+				a := artifacts[next]
+				next++
+				switch {
+				case unsummed(a.bf):
+				case !a.found:
+					pr.sayf(item.LevelError, "Unable to find artifact '%s' %s", a.bf.Name, label)
 					if pr.aborted() {
 						return nil, nil
 					}
-					continue
+				default:
+					add(a.file)
 				}
-				add(f)
 			}
 		}
 		if !pr.p.Dependencies {
@@ -256,7 +267,7 @@ func (pr *promoter) collect(ctx context.Context) ([]located, error) {
 				}) {
 				continue
 			}
-			f, ok, err := pr.s.findFile(ctx, bf, nil, dependencies, dependencyKey(bf))
+			f, ok, err := pr.s.dependencyFile(ctx, bf, pr.a)
 			if err != nil {
 				return nil, err
 			}
@@ -273,99 +284,9 @@ func (pr *promoter) collect(ctx context.Context) ([]located, error) {
 	return out, nil
 }
 
-// fromSource accepts the items in the promotion's source repository, or
-// every item when it names none.
+// fromSource accepts the items in the promotion's source repository.
 func (pr *promoter) fromSource(it model.Item) bool {
-	return pr.p.SourceRepo == "" || it.ReportedRepoKey() == pr.p.SourceRepo
-}
-
-// claims records which build file each item was found for, by the file's
-// key (artifactKey or dependencyKey), so that files of one run sharing a
-// checksum find different items while there are enough. Artifactory 7.x
-// promotes every one of several dependencies with one SHA (7.125.4), and
-// one build may hold several artifacts with one checksum at different paths
-// (7.161.15). Artifacts and dependencies keep separate claims: a module's
-// dependency on another module's artifact is the same file.
-type claims map[int64]string
-
-func (c claims) free(id int64, key string) bool {
-	owner, ok := c[id]
-	return !ok || owner == key
-}
-
-// findFile returns the item a build file is: of those holding its checksum
-// that keep passes, one taken claims leaves free for key, then the one with
-// its name, else the first. A promotion and the build artifacts search both
-// find files this way, as Artifactory's getBuildArtifactsFileInfos does
-// (research 22 §3.6). The item found is claimed for key.
-func (s *Service) findFile(
-	ctx context.Context,
-	bf model.BuildFile,
-	keep func(context.Context, model.Item) (bool, error),
-	taken claims,
-	key string,
-) (located, bool, error) {
-	found, err := collect(s.Page, func(pg kernel.Page) ([]model.Item, string, error) {
-		return s.Store.Items().FindByChecksum(ctx, bf.Checksums, pg)
-	})
-	if err != nil {
-		return located{}, false, fmt.Errorf("build: find %s: %w", bf.Name, err)
-	}
-	var match model.Item
-	for _, it := range found {
-		if keep != nil {
-			ok, err := keep(ctx, it)
-			if err != nil {
-				return located{}, false, err
-			}
-			if !ok {
-				continue
-			}
-		}
-		if match.ID == 0 || better(taken, key, bf.Name, match, it) {
-			match = it
-		}
-	}
-	if match.ID == 0 {
-		return located{}, false, nil
-	}
-	if _, ok := taken[match.ID]; !ok {
-		taken[match.ID] = key
-	}
-	c, err := s.Store.Repos().Get(ctx, match.RepoKey)
-	if err != nil {
-		return located{}, false, fmt.Errorf("build: repository %s: %w", match.RepoKey, err)
-	}
-	return located{repo: c, it: match}, true, nil
-}
-
-// better reports whether it is a better match than match for the build file
-// key named name: free where match is taken, else named name where match
-// is not.
-func better(taken claims, key, name string, match, it model.Item) bool {
-	if m, i := taken.free(match.ID, key), taken.free(it.ID, key); m != i {
-		return i
-	}
-	return match.Name != name && it.Name == name
-}
-
-// artifactOf returns findFile's keep for run's artifacts as Artifactory
-// finds them: the items that in passes (nil passes all) and that carry the
-// run's build.name and build.number.
-func (s *Service) artifactOf(
-	run model.Build,
-	in func(model.Item) bool,
-) func(context.Context, model.Item) (bool, error) {
-	return func(ctx context.Context, it model.Item) (bool, error) {
-		if in != nil && !in(it) {
-			return false, nil
-		}
-		props, err := s.Store.Items().Properties(ctx, it.ID)
-		if err != nil {
-			return false, fmt.Errorf("build: properties of %s: %w", it.FullPath(), err)
-		}
-		return props.Has("build.name", run.Name) && props.Has("build.number", run.Number), nil
-	}
+	return it.ReportedRepoKey() == pr.p.SourceRepo
 }
 
 // relocate copies or moves each file to the target, at its own path, and

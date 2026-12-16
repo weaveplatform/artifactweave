@@ -209,8 +209,10 @@ func TestUnitCopyAndMoveFolder(t *testing.T) {
 	if !ok || !sameHistory(moved, one) || w.refs(one.Actual.SHA256) != before {
 		t.Fatalf("moved %+v refs %d", moved, w.refs(one.Actual.SHA256))
 	}
-	if st, _ := w.db.Items().Stats(ctx, moved.ID); st.DownloadCount != 1 {
-		t.Fatalf("statistics did not move: %+v", st)
+	// A move keeps no download statistics, as 7.161.26's mover copies a
+	// file's info and properties alone (BaseRepoPathMover.copyVfsFile).
+	if st, _ := w.db.Items().Stats(ctx, moved.ID); st != (model.ItemStats{}) {
+		t.Fatalf("statistics moved: %+v", st)
 	}
 }
 
@@ -567,7 +569,7 @@ func TestUnitTransferStoreFailures(t *testing.T) {
 	ctx := context.Background()
 	for _, fail := range []string{
 		"get", "descendants", "properties", "put", "putFolder", "ref", "unref", "patch",
-		"stats", "putStats", "delete", "children", "versionOf",
+		"delete", "children", "versionOf",
 	} {
 		w := newWorld(t)
 		one := w.must("d/1.txt", "one")

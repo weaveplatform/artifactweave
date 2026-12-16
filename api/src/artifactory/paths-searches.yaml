@@ -923,13 +923,16 @@ paths:
       x-pagination-next: none
   /api/search/buildArtifacts:
     post:
-      description: Lists the artifacts a build run produced, in module and artifact order. Each artifact is the
-        file, among those holding its checksums and carrying the run's build.name and build.number properties, with
-        its name, else the first found, as a promotion finds it; files the caller may not read are left out. The
-        run is selected by name and either its number (or LATEST) or the status of its latest promotion; giving
-        neither or both is a 400. repos limits where files are found and mappings narrows them. Only builds of the
-        default project are searched. Requires a named user, so anonymous callers get 401. Returns 404 when no
-        file is found, whether the run is missing or the filters leave nothing.
+      description: Lists the artifacts a build run produced, in module and artifact order, found as a promotion
+        finds them. Without repos, and when every artifact names the repository it was deployed to and its path,
+        each is the file there. Otherwise the files are those carrying the run's build.name, build.number and
+        build.timestamp properties, or its name and number when none carries the timestamp; each file, in the
+        order the server holds them, is the artifact at its own path with its name, else the first artifact left
+        with its checksum, and each artifact is found once. Files the caller may not read are left out. The run is
+        selected by name and either its number (or LATEST) or the status of its latest promotion; giving neither
+        or both is a 400. repos limits where files are found and mappings narrows them. Only builds of the default
+        project are searched. The anonymous user may search while anonymous access is on, with the same reads
+        required. Returns 404 when no file is found, whether the run is missing or the filters leave nothing.
       operationId: searchBuildArtifacts
       requestBody:
         content:

@@ -146,10 +146,11 @@ func TestUnitAppendDuplicateEntries(t *testing.T) {
 	}
 }
 
-// TestUnitPromoteFilesSharingAChecksum promotes every dependency, even those
-// sharing a SHA with another, as Artifactory 7.x does from 7.125.4, and
-// every artifact of a run held at different paths with one checksum
-// (7.161.15), while one file listed by several modules stays one file.
+// TestUnitPromoteFilesSharingAChecksum finds every dependency, even those
+// sharing a SHA with another, as Artifactory 7.x does from 7.125.4, though
+// they may be one file, and every artifact of a run held at different paths
+// with one checksum (7.161.15), while one file listed by several modules
+// stays one file.
 func TestUnitPromoteFilesSharingAChecksum(t *testing.T) {
 	w := promotionWorld(t)
 	ctx := context.Background()
@@ -179,7 +180,9 @@ func TestUnitPromoteFilesSharingAChecksum(t *testing.T) {
 			promoted = append(promoted, p)
 		}
 	}
-	if want := []string{"deps/x.jar", "deps/y.jar", "one/a.bin", "two/a.bin"}; !slices.Equal(
+	// The two dependencies with one checksum are one file, as 7.161.26's
+	// BuildDependencyService chooses each without regard to the other.
+	if want := []string{"deps/x.jar", "one/a.bin", "two/a.bin"}; !slices.Equal(
 		promoted, want) {
 		t.Errorf("promoted %v, want %v\n%s", promoted, want, texts(res.Messages))
 	}

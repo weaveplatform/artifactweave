@@ -646,12 +646,13 @@ func (s *Service) apply(ctx context.Context, t Transfer, steps []step, res *Tran
 	return nil
 }
 
-// carry gives landed, the item st wrote, the source's properties, and a
-// move the source's statistics too. A file landing on another replaces it
-// whole, as 6.20's mover deletes the target before it writes the source's
-// info and properties (BaseRepoPathMover.overrideTargetFileIfExist), so
-// none of the replaced file's properties or statistics are left. A folder
-// landing on another keeps the properties the source does not set.
+// carry gives landed, the item st wrote, the source's properties and no
+// download statistics, on a move as on a copy: 7.161.26's mover copies a
+// file's info and properties alone (BaseRepoPathMover.copyVfsFile). A file
+// landing on another replaces it whole, as the mover deletes the target
+// before it writes the source (MoveCopyHelper.overrideTargetFileIfExist),
+// so none of the replaced file's properties or statistics are left. A
+// folder landing on another keeps the properties the source does not set.
 func (s *Service) carry(
 	ctx context.Context,
 	t Transfer,
@@ -672,17 +673,10 @@ func (s *Service) carry(
 			return fmt.Errorf("item: properties of %s: %w", st.dst, err)
 		}
 	}
-	var stats model.ItemStats
-	if t.Move && st.src.ID != 0 {
-		var err error
-		if stats, err = items.Stats(ctx, st.src.ID); err != nil {
-			return fmt.Errorf("item: statistics of %s: %w", st.src.FullPath(), err)
-		}
-	}
-	if stats == (model.ItemStats{}) && !replaced {
+	if !replaced {
 		return nil
 	}
-	if err := items.PutStats(ctx, landed.ID, stats); err != nil {
+	if err := items.PutStats(ctx, landed.ID, model.ItemStats{}); err != nil {
 		return fmt.Errorf("item: statistics of %s: %w", st.dst, err)
 	}
 	return nil

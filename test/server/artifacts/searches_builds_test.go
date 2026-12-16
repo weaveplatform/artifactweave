@@ -217,8 +217,10 @@ func TestAccSearchBuildArtifacts(t *testing.T) {
 	}
 	wantStatus(t, w.do("POST", q, "deployer", `{"buildName":"tool","buildNumber":"5"}`, json...),
 		http.StatusForbidden)
-	// Anonymous callers are told to authenticate, even with anonymous
-	// access on and read on the run, which the dependency search shows.
+	// With anonymous access on, an anonymous caller searches as any user
+	// does, as 7.161.26's BuildArtifactsSearchResource.get asks only that
+	// the caller is authenticated, which the anonymous user is then: it
+	// needs read on the run, and finds only the files it may read (#2496).
 	if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
 		Name: "anonymous-builds", Resources: map[api.ResourceType]accesstest.Resource{
 			api.ResourceBuild: {
@@ -237,7 +239,27 @@ func TestAccSearchBuildArtifacts(t *testing.T) {
 		"", ""))); n != 2 {
 		t.Fatalf("anonymous reads %d of app's runs", n)
 	}
-	wantStatus(t, w.do("POST", q, "", `{"buildName":"app","buildNumber":"1"}`, json...),
+	if err := w.db.Permissions().Create(context.Background(), accesstest.Permission{
+		Name: "anonymous-app-a", Resources: map[api.ResourceType]accesstest.Resource{
+			api.ResourceArtifact: {
+				Actions: accesstest.Grants{
+					Users: map[string]api.Actions{kernel.AnonymousUser: api.ActionRead},
+				},
+				Targets: map[string]accesstest.Target{"libs-local": {Include: []string{"app/a.bin"}}},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := artifacts(`{"buildName":"app","buildNumber":"1"}`, ""); !slices.Equal(got,
+		[]string{"libs-local/app/a.bin"}) {
+		t.Fatalf("anonymous %v", got)
+	}
+	wantStatus(t, w.do("POST", q, "", `{"buildName":"tool","buildNumber":"5"}`, json...),
+		http.StatusUnauthorized)
+	// With anonymous access off, the caller is told to authenticate.
+	closed := buildSearchWorld(t, false)
+	wantStatus(t, closed.do("POST", q, "", `{"buildName":"app","buildNumber":"1"}`, json...),
 		http.StatusUnauthorized)
 	wantStatus(t, w.do("POST", q, "admin", "", "Content-Type", "text/plain"),
 		http.StatusBadRequest)

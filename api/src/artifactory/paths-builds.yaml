@@ -72,7 +72,9 @@ components:
       type: object
     Artifact:
       description: One artifact a module produced. The upload does not check that the file exists; promotion and
-        the build artifacts search find it later by its checksums and its build.name and build.number properties.
+        the build artifacts search find it later at the path it names in the repository it was deployed to
+        (originalDeploymentRepo), or by its checksums and its build.name, build.number and build.timestamp
+        properties.
       properties:
         md5:
           description: Optional within this object. MD5 of the file, 32 lowercase hexadecimal characters. Used to
@@ -607,8 +609,10 @@ paths:
       x-pagination-next: none
     put:
       description: Stores one run's build-info document. The artifacts in modules[].artifacts are not checked
-        against stored files. Promotion and the build artifacts search later find each one as an item holding its
-        checksums and carrying build.name and build.number equal to the document's name and number. Uploading a
+        against stored files. Promotion and the build artifacts search later find each one at the path it names in
+        the repository it was deployed to, or as an item holding its checksums and carrying build.name and
+        build.number equal to the document's name and number (and build.timestamp equal to its start, when any
+        such item carries one). Uploading a
         run that already exists overwrites it and needs delete permission as well as deploy. The body may use the
         vendor media type or application/json.
       operationId: uploadBuild
