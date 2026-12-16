@@ -129,7 +129,8 @@ local gate and [hosted run 48281292907](https://github.com/weaveplatform/artifac
 |---|---|---|---|---|
 | T-WRK-02 | [#2408](https://github.com/weaveplatform/artifactweave/issues/2408) | Open | Yes | Waived for this release |
 
-On 2026-12-16 the maintainer chose to release with #2408 outstanding.
+On 2026-12-16 the maintainer selected [0.6.0](https://github.com/weaveplatform/artifactweave/pull/2417)
+and chose to release with #2408 outstanding.
 The [Workers threat register](../security/threat-model.md#workers-sandbox)
 still records T-WRK-02 as needing a fix. The helper runs with the registry
 account's filesystem and network permissions. The exception applies only to
