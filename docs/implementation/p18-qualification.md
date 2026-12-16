@@ -127,7 +127,13 @@ local gate and [hosted run 48281292907](https://github.com/weaveplatform/artifac
 
 | Item | Issue or pull request | State | Usable by a non-administrator | Tag blocker |
 |---|---|---|---|---|
-| T-WRK-02 | [#2408](https://github.com/weaveplatform/artifactweave/issues/2408) | Open | Yes | Yes |
+| T-WRK-02 | [#2408](https://github.com/weaveplatform/artifactweave/issues/2408) | Open | Yes | Waived for this release |
+
+On 2026-12-16 the maintainer chose to release with #2408 outstanding.
+The [Workers threat register](../security/threat-model.md#workers-sandbox)
+still records T-WRK-02 as needing a fix. The helper runs with the registry
+account's filesystem and network permissions. The exception applies only to
+the release decision. It does not establish operating-system confinement.
 
 ## Inferred answers
 
