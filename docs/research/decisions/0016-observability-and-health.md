@@ -58,7 +58,7 @@ and each probe checks what its service needs
   are, and Access while the database answers. No page documents them, so their bodies are
   **[I]**.
 
-**Stopping.** A stop signal immediately withdraws readiness. Artifactory, Access
+**Readiness while draining.** A stop signal immediately withdraws readiness. Artifactory, Access
 and Router readiness answer 500 in their usual envelopes. The Artifactory and
 Access pings answer 500 in plain text. All five say “The server is shutting down”
 without reading a store. We keep the documented readiness failure status **[D]**
@@ -236,7 +236,8 @@ already scrapes. Reusing the hostweave seam keeps the platform consistent.
 - Health endpoint shape tests, and probe tests with a failing database and a failing binary
   store: each probe's status, body and reason, the services router health marks unhealthy,
   and that no answer repeats the cause while the log keeps it.
-- Metrics endpoint parse test with the Prometheus text parser.
+- `TestAccMetricsServed` parses the Artifactory scrape with the Prometheus text parser.
+- `TestAccDistributionMetricsServed` verifies the Distribution scrape.
 - Log field tests for request id propagation.
 - Telemetry sink tests: a body over 1 MiB answers 413 on each sink and is not read to the
   end; a client's report answers 200.
