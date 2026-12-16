@@ -48,7 +48,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P16 Cold storage archive and retention | Qualified on merged main | [P16 qualification record](p16-qualification.md) · [Operator guide](../operations/cold-storage.md) |
 | P17 Workers | Qualified on merged main | **M4**. [P17 qualification record](p17-qualification.md) · [Workers guide](../operations/workers.md) · backlog [#2239](https://github.com/weaveplatform/artifactweave/issues/2239). Epic closure and M4 signoff are the maintainer's |
 | P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) published and [verified](p18-qualification.md#release). Maintainer closeout in [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
-| P19 Live Artifactory comparison and tidy-up | Not started | After P18. Brings artifactweave up to the latest Artifactory 7.x release: one comparison against a JFrog trial of that release for everything earlier phases could only infer (#216) |
+| P19 Live Artifactory comparison and tidy-up | Not started | After P18. Observes Artifactory 7.x on a closed list of questions that affect security, stored data or a client, and changes artifactweave where it differs (#216) |
 | P19a Observation-dependent compatibility | Not started | After P19: project-aware remotes #487, observed webhook delivery/test/troubleshooting and cleanup additions; separate implementation and qualification |
 | P20 Capability inventory and contract coverage | Not started | Operation/client/format ownership and an automated unmapped-gap check |
 | P21 Browser and enterprise authentication | Not started | #262; SAML, human OIDC/OAuth, Crowd, HTTP-SSO, sessions and MFA |
@@ -87,7 +87,7 @@ of 2026-10-21, separate from the dated exit evidence above.
 | [#262: browser approval login](https://github.com/weaveplatform/artifactweave/issues/262) | P21 owns shared npm web login and Terraform `login.v1` with PKCE. P7 legacy npm login and P8 Terraform pasted-token login are implemented |
 | [#303: anonymous registry acceptance](https://github.com/weaveplatform/artifactweave/issues/303) | The `security.anonAccessEnabled` prerequisite is implemented. Native Docker/crane acceptance uses fresh credentials and explicit anonymous Read, including push refusal and grant revocation; required Linux CI qualifies the scenarios. Shared request cancellation #1816 is a separate actionable fix, not a dependency on completing the P18 wave |
 | [#523: JFrog Maven 3.10 acceptance](https://github.com/weaveplatform/artifactweave/issues/523) | Delivered: `jf mvn` runs on the runner's Maven 3.10 with the JFrog Maven extractor 2.44.1 that `jf` 2.131.0 downloads, the first release that starts there |
-| [#216: live Artifactory captures](https://github.com/weaveplatform/artifactweave/issues/216) | Deliberately scheduled for P19 after P1 to P18. The P8 inference checklists have been added; successful native-client tests do not replace captures from Artifactory |
+| [#216: live Artifactory comparison](https://github.com/weaveplatform/artifactweave/issues/216) | P19, after P1 to P18. Its sub-issues hold the questions; its comments are background |
 
 ## Milestones
 
@@ -1639,7 +1639,7 @@ Distribution to edges (0023, 0021):
 
 Retention and archive (0023):
 - RET-01: bundle retention v1, eight operations: configuration, enable (405 when disabled), keep marks, report, delete, audit and the cron run.
-- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its live-capture dependency. Accepting the flag without effect does not close it. Result: no source establishes the effect, so `archive=true` answers 400 and deletes nothing (DV-213). P19 #216 owns live capture and P19a #2146 owns the observed effect.
+- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its live-capture dependency. Accepting the flag without effect does not close it. Result: no source establishes the effect, so `archive=true` answers 400 and deletes nothing (DV-213). P19a #2146 owns observing and implementing the effect.
 
 Qualification:
 - QUA-01: source-and-edge `acceptance-peers` scenarios for every exit criterion, on SQLite and PostgreSQL, driven by `jf ds`, including a manifest altered in transit.
@@ -1729,7 +1729,7 @@ P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
 | [Retention and the archive flag #2078](https://github.com/weaveplatform/artifactweave/issues/2078) | Criterion 5 and RET-01 cover count and age rules, keep marks, disabled responses, authorization, and audit. RET-02 records the archive flag as DV-213 and assigns capture to P19 #216 and implementation to P19a #2146. |
 | [P15 qualification #2079](https://github.com/weaveplatform/artifactweave/issues/2079) | The criteria table, 16-operation ledger, full coverage gate, task table and #216 capture entries form the qualification evidence. |
 
-P19 ([#216](https://github.com/weaveplatform/artifactweave/issues/216)) owns live 7.x confirmation of the bundle-delete archive flag (DV-213) and the three bundle view paths noted by the 7.146.7 release notes. P19a owns the observed bundle-delete effect ([#2146](https://github.com/weaveplatform/artifactweave/issues/2146)) and receiver-observed webhook delivery. P24 owns
+P19a owns observing and implementing the bundle-delete archive flag (DV-213, [#2146](https://github.com/weaveplatform/artifactweave/issues/2146)) and receiver-observed webhook delivery. P24 owns
 Distribution v2 and Lifecycle. P26 owns the scan trigger. P18 owns Distribution
 metrics and P38 owns the support bundles. P37 owns vendor Edge interoperability,
 and P40 owns estate and bridge integration.
@@ -1796,11 +1796,11 @@ Decision: [0024](../research/decisions/0024-cold-storage-tier.md).
 **Tasks**
 1. A cold blob tier configured beside the hot store; archive policies, runs, search
    across tiers, legacy restore jobs and executions.
-2. Serve Smart archive policy controls and archive-run reports. P19 captures the
-   JFrog Smart package search-to-restore handoff and restore report lookup. P19a
+2. Serve Smart archive policy controls and archive-run reports. P19a observes the
+   JFrog Smart package search-to-restore handoff and restore report lookup, then
    implements and qualifies those two deferred package routes and the restore
    case of the shared summary operation. [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) tracks the
-   capture and [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) tracks implementation.
+   observation and [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) tracks implementation.
 
 **Exit criteria**
 - An archive policy moves eligible versions to the cold tier in MinIO on SQLite
@@ -1899,65 +1899,39 @@ review decisions and remaining work.
 
 ## P19: Live Artifactory comparison and tidy-up
 
-Decided on 2026-10-16, with P11 scope refactored on 2026-11-19: P1 to P18 are implemented first, and the comparison with a real
-Artifactory runs once, here, against a JFrog trial instance, rather than as captures along the
-way. Until then every phase labels what it can only infer, as [I] in the research documents and
-as entries in the [deviations register](deviations.md), and adds each such item to #216.
+P1 to P18 were built from JFrog's documentation, published source and inference. P19 checks the
+answers that matter against Artifactory 7.x and changes artifactweave where they differ.
+Decided on 2026-12-16: P19 is a loop that produces changes, not a capture of every inferred item.
 
-The 2026-10-21 scope expansion preserves this checkpoint for P0 to P18. Newly scheduled
-product families collect their own contract/capture evidence in P20 to P40 and receive
-the expanded comparison in P41; their unfinished work does not disappear at P19 sign-off.
+**The loop**
+1. Observe what Artifactory 7.x does: the published 7.161.26 source, documentation and release
+   notes first, then a live server.
+2. If it is the same, tick the question.
+3. If it differs and it matters, open a pull request that changes artifactweave, with a
+   regression test and any correction to the decisions, research or deviations.
+4. Take the next question.
 
-**Target: the latest Artifactory 7.x release** (decided on 2026-10-17). P19 brings artifactweave
-up to the newest self-hosted 7.x release current when P19 runs, as listed in the
-[Artifactory release notes](https://docs.jfrog.com/releases/docs/artifactory-release-notes),
-and not to the release the research started from. Every claim sourced from the Artifactory
-OSS 6.20 code is confirmed or corrected against it
-([research sources](../research/README.md#target-version-and-sources)).
+A difference matters when it affects security, stored data, or something `jf`, a Terraform
+provider or a package client relies on.
 
-**Tracking.** Milestone "P19 Live Artifactory comparison and tidy-up", starting with #216.
+**Tracking.** Milestone "P19 Live Artifactory comparison and tidy-up". The sub-issues of
+[#216](https://github.com/weaveplatform/artifactweave/issues/216) are the whole of P19, each with a closed list of questions.
 
-**P16 capture handoff.** [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) records a licensed Artifactory
-package-search result, the
-actual successful Smart restore request for that copy, and the summary lookup
-through terminal completion. Preserve the manifest spelling and path structure
-in the redacted fixture, including any client transformation. Provide the
-version-qualified evidence to P19a.
+**P19a.** Its tickets observe the behaviour they need themselves. Smart Archiving
+([#2230](https://github.com/weaveplatform/artifactweave/issues/2230)) is one of them.
 
-**P19a capture handoff.** Observe project-aware producer sharing/connection and the
-full #487 matrix; webhook signed/unsigned requests, byte-sensitive payloads, actor
-context, custom handlers, test and troubleshooting responses; and the additional
-cleanup path criteria. Capture the vendor even when artifactweave has not implemented
-that contract. P19a consumes those fixtures after this observation gate. P19 does not
-wait for P19a implementation, avoiding a circular prerequisite.
-
-**Tasks**
-1. Read the 7.x release notes from the release each research document was last checked
-   against up to the trial's release. Add every behaviour change in an area artifactweave
-   implements to the capture list, as a fix, or as a deviation.
-2. Stand up a JFrog trial instance of that release and a capture harness that records requests
-   and responses for the JFrog CLI, the Terraform providers and the native clients of every
-   format. Each fixture records the release it was captured from.
-3. Capture every item listed on #216 for P0 to P18, every [I] fact in that scope, every related
-   claim sourced from the 6.20 code, and every related deviation whose Artifactory side is
-   unconfirmed. Newly identified later-family captures retain their P20 to P41 owners.
-4. Replace inferred fixtures with captured ones. Each divergence becomes a fix, or a deviation
-   recorded with the captured evidence. Observation-dependent deferred scope becomes an
-   evidence-backed P19a implementation ticket; capture completion does not imply feature delivery.
-5. Settle the decisions that rest on inferences, amending them in place, and update each
-   document's `Checked against` release.
+**Later families.** Product families scheduled after P19 observe their own behaviour in P20 to P40
+and are compared in P41.
 
 **Exit criteria**
-- Every item on #216 has captured evidence and is matched by an implemented fixture,
-  recorded as a deviation, or assigned to its explicit P19a implementation ticket; no [I] fact remains where a capture could settle it.
-- Every research document and decision for P0 to P18 is checked against the trial's release,
-  and no claim in that scope rests on the 6.20 source alone where the trial could settle it.
-
+- Every P19 sub-issue is closed: each question is the same, changed, or not observed with a reason.
+- A question nobody could observe keeps artifactweave's answer and its [I] mark, and does not hold
+  the phase open.
 
 ## P19a: Observation-dependent compatibility
 
-**Depends on:** P19 captured contracts and the specific delivered P11 services used
-by each implementation. P11 has already completed its own exit. Existing P20–P41
+**Depends on:** P19 and the specific delivered P11 services used by each implementation.
+Each ticket first observes the Artifactory behaviour it needs. P11 has already completed its own exit. Existing P20–P41
 phase numbers are retained.
 
 **Tracking.** [P11/P19a implementation baseline #1736](https://github.com/weaveplatform/artifactweave/issues/1736); existing [#487](https://github.com/weaveplatform/artifactweave/issues/487)
@@ -1965,25 +1939,25 @@ retains its feature scope, delivery history and complete acceptance matrix here.
 
 **Tasks**
 1. Complete project-scoped remote configuration, producer sharing-mode administration,
-   connectable/consumer discovery and effective native retrieval from P19 observations.
+   connectable/consumer discovery and effective native retrieval from observed behaviour.
    Prove warm/in-flight revocation, source/project delete-recreate, cycles, filtered
    metadata and signed/redirect delivery authority before closing #487.
-2. Turn P19 webhook observations into sanitized byte-sensitive fixtures, then implement
+2. Observe webhook requests and responses, then implement
    serialization, signing/authentication, actor context, both handler executions,
    durable per-delivery retry/order, attempt logs, test and troubleshooting operations.
    Qualify delivered producer domains through a controlled receiver; later expanded
    product phases retain their own producer completion.
-3. Implement the cleanup path criteria established by P19, including exact wire fields,
+3. Observe and implement the cleanup path criteria, including exact wire fields,
    combined selection and dry-run/run/report effects, or retain evidence of absence or
    supersession rather than inventing a schema.
 4. Qualify the full observed scope on actual merged main with native/provider/receiver,
    SQL migration, authorization, rollback and recovery evidence.
-5. Serve Smart archived package search and restore ([#2231](https://github.com/weaveplatform/artifactweave/issues/2231)) using the captured manifest
+5. Serve Smart archived package search and restore ([#2231](https://github.com/weaveplatform/artifactweave/issues/2231)) using the observed manifest
    contract and restore-summary lookup. Qualify the public search-to-restore
    round trip, current project scope, recovery and byte-identical output.
 
 **Exit criteria**
-- Each feature traces to captured vendor contracts or an evidence-backed deviation;
+- Each feature traces to observed Artifactory behaviour or an evidence-backed deviation;
   no guessed public field or schema-only success stands in for runtime completion.
 - The #487 matrix, receiver-observed webhook delivery/test/troubleshooting and cleanup
   additions pass, with the unchanged full 95% total/90% per-package gate.
