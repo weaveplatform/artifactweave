@@ -348,19 +348,28 @@ func TestAccTokenCreateRules(t *testing.T) {
 		form string
 		want string
 	}{
-		"another user": {basic("user", "pw"), "username=admin&expires_in=0",
-			"The user: 'user' can only create user token(s) for themselves (requested: admin)"},
-		"the legacy admin scope": {basic("user", "pw"), "scope=api:*+jfrt@01234567-89ab-4cde-8f01-23456789abcd:admin&expires_in=0",
-			"Logged in user cannot request token with scope: jfrt@01234567-89ab-4cde-8f01-23456789abcd:admin"},
-		"a group the user is not in": {basic("user", "pw"), "scope=member-of-groups:ops&expires_in=0",
-			"The user: 'user' is not a member of the following groups: ops"},
+		"another user": {
+			basic("user", "pw"), "username=admin&expires_in=0",
+			"The user: 'user' can only create user token(s) for themselves (requested: admin)",
+		},
+		"the legacy admin scope": {
+			basic("user", "pw"), "scope=api:*+jfrt@01234567-89ab-4cde-8f01-23456789abcd:admin&expires_in=0",
+			"Logged in user cannot request token with scope: jfrt@01234567-89ab-4cde-8f01-23456789abcd:admin",
+		},
+		"a group the user is not in": {
+			basic("user", "pw"), "scope=member-of-groups:ops&expires_in=0",
+			"The user: 'user' is not a member of the following groups: ops",
+		},
 		"the user scope from a token without it": {
 			bearerAuth(userGroups["access_token"].(string)), //nolint:forcetypeassert // fixture
 			"scope=applied-permissions/user&expires_in=0",
-			"user cannot create token with 'applied-permissions/user' if it not exists in authentication token"},
-		"a negative lifetime": {basic("user", "pw"), "expires_in=-5",
+			"user cannot create token with 'applied-permissions/user' if it not exists in authentication token",
+		},
+		"a negative lifetime": {
+			basic("user", "pw"), "expires_in=-5",
 			"The user: 'user' can only create user token with expires in larger than 0 and smaller than " +
-				"31536000 seconds (requested: -5)"},
+				"31536000 seconds (requested: -5)",
+		},
 	} {
 		rec = do(t, h, http.MethodPost, "/artifactory/api/security/token", formAs(c.auth), c.form)
 		want := `{"error":"invalid_request","error_description":"` + c.want + `"}`
