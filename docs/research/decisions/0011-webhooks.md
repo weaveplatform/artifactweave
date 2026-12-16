@@ -35,7 +35,7 @@ owns the execution contract after P19 observations: serialization, authenticatio
 actor context, actual handler delivery, test and troubleshooting. P11 completes against
 its administrative and event-foundation exits without awaiting that phase.
 
-**Unresolved (owner: P19a, [#1767](https://github.com/weaveplatform/artifactweave/issues/1767)).**
+**Unresolved (owner: P19a, [#1767](https://github.com/weaveplatform/artifactweave/issues/1767)).** [#216](https://github.com/weaveplatform/artifactweave/issues/216) tracks the signing and event payload observations for P19.
 Delivery tests and troubleshooting belong to #1768 and qualification to #1769.
 Delivery in P19a is asynchronous with retry and backoff; every attempt is logged so
 `/event/api/v1/troubleshooting` can answer. Signing follows Artifactory: the

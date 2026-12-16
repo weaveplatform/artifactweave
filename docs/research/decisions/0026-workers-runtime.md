@@ -5,9 +5,7 @@ Checked against: Artifactory 7.161.32
 Status: Proposed
 
 Implementation status (2026-12-15): **features delivered, P17 qualified on merged main**
-([P17 qualification record](../../implementation/p17-qualification.md)). The status stays
-Proposed until P18 reviews this decision with its [threat model](../../security/threat-model.md#workers-sandbox) (definition of done, phase
-rule 4). Operators and authors use the [Workers guide](../../operations/workers.md). The
+([P17 qualification record](../../implementation/p17-qualification.md)). The [Workers threat register](../../security/threat-model.md#workers-sandbox) records the helper boundary and the outstanding confinement work in #2408. Operators and authors use the [Workers guide](../../operations/workers.md). The
 tasks amended the decision below in place as they settled each fact, in this order.
 On 2026-12-06 RT-01 implemented the compiler that Compilation describes
 (`internal/workers/adapters/sandbox`); since API-03

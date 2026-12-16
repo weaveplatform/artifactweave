@@ -193,7 +193,7 @@ delivery choices, not captured vendor notification text or SMTP observations.
 
 ## Project-scoped remote source boundary (#614)
 
-**Unresolved (owner: P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487)).**
+**Unresolved (owner: P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487)).** [#216](https://github.com/weaveplatform/artifactweave/issues/216) tracks the sharing fields and cache behavior after unsharing.
 **Phase allocation (2026-11-19):** P11 owns documented project lifecycle, current
 role authorization, environments, attachment, standard sharing and quotas. The
 observation-dependent project-aware connection feature #487 belongs to P19a after
