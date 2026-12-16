@@ -48,8 +48,8 @@ type Settings struct {
 	AllowDuplicateBuildEntries bool
 	// EnforceIdenticalChecksumDeploy is
 	// deploy.enforce_permission_check_on_identical_checksum_deploy: a
-	// checksum deploy over a file with the same content needs the delete
-	// permission.
+	// deploy that declares checksums, over a file with the same content,
+	// needs the delete permission.
 	EnforceIdenticalChecksumDeploy bool
 	// NPMLoginTokenExpiry is npm.login_token_expiry: how long a token from
 	// npm login lasts.

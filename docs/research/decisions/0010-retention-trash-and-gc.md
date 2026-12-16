@@ -257,13 +257,13 @@ sections with the effective values, Artifactory's defaults included.
     - A remote's cache is released, as the trash can holds what was deleted from local repositories, and so is everything while the trash can is off.
     - The root's own properties go with the repository and are not restored.
   - Restoring the deleted repository's root, or a path below it, brings the items back into a local or federated repository that exists, at their original paths or below the path `to` names. A restore does not create the repository again.
-  - `restore` takes the newest trashed copy of each path. Without a path in `to`, items return to their original paths; with one, the restored path lands there. A file at the destination is replaced, as a deploy replaces one. Every restored item carries `trash.originalRepository` and `trash.restoredTime` beside its own properties ([Artifactory 7.x check](#artifactory-7x-check)).
+  - `restore` takes the newest trashed copy of each path. Without `to`, items return to their original repository and paths. Without a path in `to`, items return to their original paths; with one, the restored path lands there. A file at the destination is replaced, as a deploy replaces one. Every restored item carries `trash.originalRepository` and `trash.restoredTime` beside its own properties ([Artifactory 7.x check](#artifactory-7x-check)).
   - The trash can answers the storage API under the `auto-trashcan` key with the views any repository serves: the item info, `?list` with all its parameters, `?properties`, `?stats` and `?lastModified`. `?permissions` answers 400 to an administrator. An administrator sees all of it. Anyone else sees only what was trashed from repositories it holds deploy or manage on, judged at each item's original path, so exclude patterns hold, in every view.
   - A caller holding deploy or manage on no repository is refused. A path where the caller sees nothing is refused before the trash is read, and a listing leaves out what the caller does not see. Anonymous is refused even when it holds deploy, and only an admin sees what was trashed from a repository that no longer exists.
   - A refusal and a miss answer as in any local repository, under the `auto-trashcan` key, as 7.x keeps the trash can in one ([#1600](https://github.com/weaveplatform/artifactweave/issues/1600)). The item info and `?stats` refuse with 403 "Request for 'auto-trashcan:<path>' is forbidden for user: '<user>'.", anonymous included. `?properties` answers 404 "No properties could be found.". `?list`, `?lastModified` and `?permissions` refuse with 403 "Forbidden", or 401 "Unauthorized" with the challenge to anonymous, and `?list` refuses anonymous first with 403 "This resource is available to authenticated users only.". A path holding nothing the caller sees answers 404 "Unable to find item", `?stats` "Unable to find item path", `?lastModified` "Could not find item: auto-trashcan:<path>" and `?permissions` "Item auto-trashcan:<path> does not exist".
   - A trashed item carries its own properties and `trash.time`, `trash.deletedBy`, `trash.originalRepository`, `trash.originalRepositoryType` and `trash.originalPath`. `trash.time` is in Unix milliseconds. The repository's package type is recorded when the item is deleted, so it is still shown once the repository is gone.
-  - `restore` needs Manage on the destination and delete or manage on the repository the items were deleted from, as `clean` does. The origin is checked at the requested path and at every restored item's original path, so an exclude pattern is honoured. One item not covered refuses the whole restore before anything moves.
-  - The check at the requested path runs before the trash is read, so a refusal does not reveal whether anything is trashed there. Only an admin restores from a repository that no longer exists.
+  - `restore` needs, at each restored item's original path, delete and deploy or manage (what lets the caller see the item in the trash can), and delete where the item lands, as 7.x's move out of the trash can does ([Artifactory 7.x check](#artifactory-7x-check)). The origin is also checked at the requested path, and an exclude pattern is honoured. One item not covered refuses the whole restore before anything moves. `clean` keeps its own rule, delete or manage at each item's original path.
+  - The check at the requested path runs before the trash is read, so a refusal does not reveal whether anything is trashed there. Once the repository the items were deleted from no longer exists, its paths are covered only by a permission on every repository (ANY), and an admin.
   - Permission failures on `clean`, `empty` and `restore` answer 400, as Artifactory reports them.
   - While the trash can is off, a delete removes the item for good, and every `auto-trashcan` storage view, its root included, answers 404 "Could not find resource" to every caller, an administrator too, as a path that was not there did when this was decided (#490). The check comes before the caller's rights, as a repository that does not exist answers 404 before them. Without credentials while anonymous access is off, the caller still gets 401.
   - What the trash can held when it was turned off stays. `restore`, `clean` and `empty` still act on it, and nothing in it expires until the trash can is on again, when the retention period applies to it as before.
@@ -307,20 +307,32 @@ The decision stands against 7.161.32. The audit of P1 to P7
 can's defaults (on, 14 days, local deletes only), the trash and GC endpoints' statuses and
 the 400 for their permission failures.
 
-Restoring needs permission on both repositories. The destination needs Manage, as the
-[reference page](https://docs.jfrog.com/artifactory/reference/restoreitemfromtrashcan.md)
-states. The repository the items were deleted from needs delete or manage: from 7.41.4 a
-non-admin restores only items deleted from repositories it holds delete permission on, and
-cannot restore any other repository's
+Restoring follows 7.161.26's code
+([#2496](https://github.com/weaveplatform/artifactweave/issues/2496); maintainer decision to
+align with Artifactory). `TrashcanResource.restoreFromTrash` takes the trashed path for a
+missing `to` and answers every failure 400 and success 202 "Successfully restored trash
+items". `TrashServiceImpl.restoreBulk` moves the items with the flat mover
+(`RepositoryServiceImpl.moveFlat`), whose validators decide who may restore each item:
+- `AuthorizationMoveCopyValidator` asks read of the source and, as the flat mover always sets a target item, delete of the target. The destination needs delete, not Manage.
+- `AuthorizationMoveValidator` asks delete of the source.
+- A path in the trash can is judged at its original path (`AuthorizationServiceBase.isGrantedOnTrashcan`, `RepoPathUtils.getOriginRepoPathForTrash`), where read means `canRestoreFromTrashcan`, deploy or manage. So the origin needs delete and deploy or manage. Manage alone is not enough, as no 7.x check accepts it for delete.
+
+This replaces the earlier reading of the reference page, which names Manage on the
+destination, and of the 7.41.4 general settings note, which names delete on the origin
 ([general settings](https://docs.jfrog.com/installation/docs/general-settings), "Restoring
 Deleted Repositories";
 [7.125.4](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-71254-self-managed),
-RTDEV-58624). 7.x refuses a restore without it with "Needs delete permissions"
-(**[J]** [RTFACT-29653](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29653), open,
-affects 7.55.13). Manage on the origin is accepted as well because the reference page names
-it, and a permission can grant Manage without delete. Two details are inferred:
-- **[I]** RTFACT-29653 reports that 7.x wants delete on the whole origin repository, so a folder-level grant does not let its holder restore that folder. artifactweave checks the requested path and every restored item's original path, so a folder-level grant is enough and its exclude patterns still hold.
-- **[I]** The general settings page suggests a holder of delete on the origin restores into it without Manage; the reference page names Manage. artifactweave requires Manage on the destination.
+RTDEV-58624; **[J]** [RTFACT-29653](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29653)).
+artifactweave checks each item at its own original path, as the validators do, so a
+folder-level grant restores that folder and exclude patterns hold.
+
+A repository that no longer exists is judged as 7.161.26 judges it. Its paths get a
+permission scope with no repository type
+(`AuthorizationServiceImpl.createArtifactPermissionScope`), which only a plain ANY grant
+matches, and its delete has already taken its key out of every permission
+(`RepositoryServiceImpl.deleteOrphanRepo`, `deleteRepoFromAllRelatedRepoAcls`). A
+permission here keeps a deleted repository's key, so the restore judges such a path under
+no repository at all, which only an ANY grant covers.
 
 Listing the trash can follows the same page. From 7.41.4 a holder of deploy or manage on a
 repository sees what was trashed from it, and only that, and a user holding neither on any
@@ -335,7 +347,7 @@ repositories that they have permission to". artifactweave applies this rule to t
 `auto-trashcan` storage path. Three details are inferred:
 - **[I]** The page and both issues describe the UI's tree. artifactweave refuses a signed-in caller at a path where it sees nothing, as the storage API refuses an unreadable path, and leaves what it does not see out of folder listings.
 - **[I]** artifactweave judges each trashed item at its original path, so a folder-level grant shows only that folder's items and exclude patterns hold. 7.x may judge the repository as a whole, as RTFACT-29653 reports for restore.
-- **[I]** Anonymous is refused even when it holds deploy, and only an admin sees what was trashed from a repository that no longer exists, as only an admin cleans or restores it. The refusal is the view's, as for any repository (#1600). 7.161.26's code grants more: `AuthorizationServiceBase.isGrantedOnTrashcan` lets the trash can's root be read by `canAccessTrashcan` (admin, or deploy or manage on any repository) and a path below it by `canRestoreFromTrashcan` (deploy or manage at the item's original path), with no rule for anonymous, and a repository that no longer exists gets a permission scope with no repository type (`AuthorizationServiceImpl.createArtifactPermissionScope`), which a plain ANY grant matches. No JFrog page, KB article or Jira issue says that either is intended: the general settings page, RTFACT-13242 and RTFACT-27280 speak of signed-in users holding deploy or manage on a repository, and none of them, nor [RTFACT-30167](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-30167) or the KB's [How to Restore a Deleted Repository](https://jfrog.com/help/r/how-to-restore-a-deleted-repository/how-to-restore-a-deleted-repository), names anonymous access to the trash can or who sees a deleted repository's trash. So the rule stands until a live 7.x shows otherwise (#216).
+- **[I]** Anonymous is refused even when it holds deploy, and only an admin sees what was trashed from a repository that no longer exists, as only an admin cleans it. The refusal is the view's, as for any repository (#1600). 7.161.26's code grants more: `AuthorizationServiceBase.isGrantedOnTrashcan` lets the trash can's root be read by `canAccessTrashcan` (admin, or deploy or manage on any repository) and a path below it by `canRestoreFromTrashcan` (deploy or manage at the item's original path), with no rule for anonymous, and a repository that no longer exists gets a permission scope with no repository type (`AuthorizationServiceImpl.createArtifactPermissionScope`), which a plain ANY grant matches. No JFrog page, KB article or Jira issue says that either is intended: the general settings page, RTFACT-13242 and RTFACT-27280 speak of signed-in users holding deploy or manage on a repository, and none of them, nor [RTFACT-30167](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-30167) or the KB's [How to Restore a Deleted Repository](https://jfrog.com/help/r/how-to-restore-a-deleted-repository/how-to-restore-a-deleted-repository), names anonymous access to the trash can or who sees a deleted repository's trash. So the rule stands until a live 7.x shows otherwise (#216).
 
 The trash can serves the storage API's views as a repository does
 ([#455](https://github.com/weaveplatform/artifactweave/issues/455)). JFrog documents the
@@ -354,11 +366,11 @@ milliseconds: **[J]** [RTFACT-29920](https://jfrog.atlassian.net/rest/api/2/issu
 (Done, affects 7.61.1) compares it with an epoch in milliseconds. The other values are 6.20's
 (`TrashServiceImpl.buildDeletedItemProperties`):
 - **[I]** `trash.originalRepositoryType` is the repository's package type as `RepoType.getType()` spells it, the type's enumeration name in lower case, which is `yum` for rpm.
-- **[I]** `trash.deletedBy`, `trash.originalRepository` and `trash.originalPath` are who deleted the item, the key of its repository and its path there.
+- `trash.deletedBy`, `trash.originalRepository` and `trash.originalPath` are who deleted the item, the key of its repository and its path there, as 7.161.26 sets them (`TrashServiceImpl.buildDeletedDirectoryProperties`).
 
-A restore sets `trash.originalRepository` and `trash.restoredTime` on every item it brings back, beside the item's own properties (**[J]** [RTFACT-29810](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29810), Done, affects 7.55.10: the expected and the observed properties of restored items both include them). Their values are inferred from 6.20 (`TrashService`, `TrashInterceptor.afterMove`):
-- **[I]** `trash.originalRepository` is the key of the repository the item was deleted from, also when it is restored into another repository.
-- **[I]** `trash.restoredTime` is the time of the restore in Unix milliseconds. A restore time recorded by an earlier restore gives way to the new one.
+A restore sets `trash.originalRepository` and `trash.restoredTime` on every item it brings back, beside the item's own properties (**[J]** [RTFACT-29810](https://jfrog.atlassian.net/rest/api/2/issue/RTFACT-29810), Done, affects 7.55.10: the expected and the observed properties of restored items both include them). 7.161.26 settles their values:
+- `trash.originalRepository` is the key of the repository the item was deleted from, also when it is restored into another repository: the trashed item carries it from its delete (`TrashServiceImpl.buildDeletedDirectoryProperties`), and the move keeps its properties.
+- `trash.restoredTime` is the time of the restore in Unix milliseconds (`TrashInterceptor.afterMove`). **[I]** A restore time recorded by an earlier restore gives way to the new one.
 
 The storage summary follows 7.x
 ([#390](https://github.com/weaveplatform/artifactweave/issues/390)): an administrator or a

@@ -147,11 +147,8 @@ the import and export row the one their pages document, `errors[]` beside `error
 **Base URL resolver.** Embedded absolute URLs (npm `dist.tarball`, Helm `urls`, NuGet
 `@id`, Terraform `download_url`, Docker `Location` and `WWW-Authenticate` realm,
 file-info `uri` and `downloadUri`, repository `url`) come from one resolver in
-`internal/platform/httpkit/baseurl` with Artifactory's precedence (OSS 6.20
-`HttpUtils.getServletContextUrl`, research 17; the 7.x
-[HTTP settings](https://docs.jfrog.com/installation/docs/http-settings) page documents the
-`X-JFrog-Override-Base-Url` header and the Custom Base URL but not their precedence, so the
-order is **[I]**, unconfirmed for 7.x): `X-JFrog-Override-Base-Url`, then the
+`internal/platform/httpkit/baseurl` with Artifactory's precedence (OSS 7.161.26
+`HttpUtils.getServletContextUrl`, research 17): `X-JFrog-Override-Base-Url`, then the
 configured base URL, then `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-Port`, then
 the request. The configured base URL is the descriptor's `urlBase` while an administrator has
 stored one (`PUT /api/system/configuration/baseUrl`, P12 CFG-02), else the installation's
@@ -162,8 +159,10 @@ headers came first, which let a client that could set `X-Forwarded-Host` choose 
 token realm other clients send credentials to. A middleware puts the resolved base into the
 request context. Each `X-Forwarded-*` header can be a comma-separated list, one entry per
 proxy; the resolver takes the first entry, the client-facing hop, ignores an empty first
-entry, and accepts only `http` or `https` as the forwarded scheme and a number as the
-forwarded port (#249, research 17). The Docker subdomain method still reads the host the
+entry, and accepts only a number as the forwarded port (#249, DV-217, research 17). As 7.161.26 does,
+it takes a URL from a header only when it is `http` or `https`, has a host, and carries no user
+information, query or fragment, and it takes a forwarded host only beside a forwarded scheme;
+otherwise the next source decides (#2494). The Docker subdomain method still reads the host the
 client addressed (the first `X-Forwarded-Host` entry, else `Host`) to pick the repository,
 under the configured base URL's host, but the URLs it answers with take their host from the
 resolved base URL. The legacy

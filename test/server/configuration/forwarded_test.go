@@ -133,3 +133,40 @@ func TestAccConfiguredBaseURLWinsOverForwardedHeaders(t *testing.T) {
 		t.Errorf("probe with the override: challenge %q", got)
 	}
 }
+
+// Without a configured base_url the request decides, but a header only names
+// the token realm when it gives a trusted URL (#2494): a client that can set
+// one header must not send other clients' credentials somewhere else. The
+// request itself is still answered, under the next source's base.
+func TestAccUntrustedBaseURLHeadersAreIgnored(t *testing.T) {
+	h := statusFixture(t, false)
+	realm := func(t *testing.T, headers map[string]string) string {
+		t.Helper()
+		rec := do(t, h, http.MethodGet, "/v2/", headers, "")
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("probe: %d %s", rec.Code, rec.Body)
+		}
+		return rec.Header().Get("WWW-Authenticate")
+	}
+	own := realm(t, map[string]string{})
+	for name, headers := range map[string]map[string]string{
+		"forwarded host alone":    {"X-Forwarded-Host": "evil.example"},
+		"override with fragment":  {"X-JFrog-Override-Base-Url": "https://evil.example#"},
+		"override with user info": {"X-JFrog-Override-Base-Url": "https://art.example.com@evil.example"},
+		"override without scheme": {"X-JFrog-Override-Base-Url": "evil.example"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := realm(t, headers); got != own {
+				t.Errorf("challenge %q, want the request's own %q", got, own)
+			}
+		})
+	}
+	got := realm(t, map[string]string{
+		"X-JFrog-Override-Base-Url": "evil.example",
+		"X-Forwarded-Host":          "art.example.com",
+		"X-Forwarded-Proto":         "https",
+	})
+	if !strings.HasPrefix(got, `Bearer realm="https://art.example.com/`) {
+		t.Errorf("challenge %q, want the forwarded headers after a refused override", got)
+	}
+}

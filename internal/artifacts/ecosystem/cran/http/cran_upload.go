@@ -132,8 +132,11 @@ func (s CranAPI) uploadCran(
 	it, err := svc.Deploy(ctx, item.Deploy{
 		Target: item.Target{Repo: c, Path: pkg.Path}, Body: tmp,
 		Declared: pkgroute.DeclaredChecksums(r.Header), By: p.Name,
-		CanOverwritePath:   func(full string) bool { return acc.File(c, full, api.ActionDelete) },
-		OverwriteIdentical: s.MayBeIdentical(false),
+		CanOverwritePath: func(full string) bool { return acc.File(c, full, api.ActionDelete) },
+		// The setting MayBeIdentical reads is 7.x's generic upload's
+		// (UploadServiceImpl), which no source shows CRAN's closed upload
+		// endpoint using, so identical content always passes here.
+		OverwriteIdentical: true,
 	})
 	if errors.Is(err, cran.ErrPackage) {
 		httpkit.WriteErr(w, r, httpkit.BadRequestf("invalid CRAN package archive"))

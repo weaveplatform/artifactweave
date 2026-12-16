@@ -84,7 +84,13 @@ Artifactory 7.x refuses it by default from 7.90.15 (RTDEV-47671).
   '<name>' more than once`, before anything is stored.
 - **Append** checks the modules it adds, not those the run already has.
 - **The switch.** `build.block_duplicate_entries` (default `true`) is Artifactory's
-  `artifactory.build.block.duplicate.entries`; `false` accepts such a publish.
+  `artifactory.build.block.duplicate.entries`; `false` accepts such a publish. The default
+  follows JFrog's documentation of 7.90.15 (RTDEV-47671), which says such a publish fails by
+  default. 7.161.26's source defaults the setting to false
+  (`ConstantValues.buildBlockDuplicateEntries`, read by
+  `BuildSysConfigService.isBuildBlockDuplicateEntries` for `BuildCreateCommand`), so a server
+  run from that source accepts the publish unless the setting is turned on. artifactweave
+  keeps the documented default (#2496).
 
 **The document as an item.**
 - **Where it lives.** Each run's document is also written as the item
@@ -129,18 +135,39 @@ its folder:
 
 **Promotion** acts on the latest run of the number, following Artifactory's source
 (research 22 §3.6):
-- **What moves.** The artifacts are the items holding an artifact's checksum that carry the
-  run's `build.name` and `build.number` properties, in `sourceRepo` when one is named; the
-  item named like the artifact is preferred. Dependencies are found by checksum in any
-  repository, limited by `scopes`. `artifacts` defaults to true, `dependencies` to false.
-  An artifact or dependency that is nowhere is an error line.
-- **Files sharing a checksum.** Each artifact or dependency takes an item no other entry of
-  the run has taken while one is left, so several dependencies with one SHA move several
-  files (7.125.4), as do a run's artifacts held at different paths with one checksum. An
-  entry for the same file (an artifact's name and path, a dependency's id) takes the same
-  item, and artifacts and dependencies are matched apart, so a dependency on another
-  module's artifact is that artifact's file. The build artifacts search finds files the same
-  way.
+- **What moves.** The artifacts are found as 7.161.26 finds them
+  (`BuildArtifactService.getBuildArtifactsFileInfos`;
+  [#2496](https://github.com/weaveplatform/artifactweave/issues/2496)):
+  - *By the manifest.* With no `sourceRepo`, and when every artifact names the repository it
+    was deployed to (`originalDeploymentRepo`) and its path, each artifact is the file at
+    that path. A virtual repository stands for its default deployment repository. If any
+    artifact names no such repository or path, or the file there is missing or has another
+    SHA-1, every artifact is found by its properties instead
+    (`collectBuildArtifactFileInfosByManifest`).
+  - *By properties.* The files carrying the run's `build.name`, `build.number` and
+    `build.timestamp` (its start in Unix milliseconds), in `sourceRepo` when one is named;
+    when none carries the timestamp, those carrying the name and number. Each file, in the
+    order the store holds them, takes the artifact entry left with its checksum whose path
+    and name are its own, else the first entry left with its checksum, and an entry once
+    taken is taken by no other file (`BuildAqlService.getDistinctBuildArtifactsByAQL`,
+    `matchExactArtifact`, `matchAnyArtifactToFileInfo`). Files in a release bundle
+    repository are never taken. The entries no file took are the error lines.
+  - Dependencies are found by checksum in any repository, limited by `scopes`, among the
+    files the caller may read and outside release bundle repositories. Of those, in item
+    order, the first is taken, and a later one replaces it when it is in a local or federated
+    repository and the current one is a cache, else when it is at the dependency's path
+    (`<repo>/<path>`) and the current one is not, else when it is named as the dependency's
+    id and the current one is not
+    (`BuildDependencyService.getBuildDependenciesFileInfos`, `getDependencyFileInfoSelector`).
+  - `artifacts` defaults to true, `dependencies` to false. An artifact or dependency that is
+    nowhere is an error line, in artifactweave's words.
+- **Files sharing a checksum.** A run's artifacts held at different paths with one checksum
+  are different files, as each file takes one entry. Several dependencies with one SHA are
+  all found (7.125.4), and as each is chosen without regard to the others they may be one
+  file, which moves once. Artifacts and dependencies are matched apart, so a dependency on
+  another module's artifact is that artifact's file. The build artifacts search finds
+  artifacts the same way. 7.161.26's search then matches the artifacts left by checksum
+  alone (`BuildAqlService.matchRemainingArtifactsBySha1`), which artifactweave does not do.
 - **Folder entries.** An entry without checksums, such as one naming a folder, is found
   nowhere and reported nowhere (7.161.15).
 - **Where it goes.** Each file is copied or moved to `targetRepo` at the path it had,
@@ -246,7 +273,7 @@ brought this record up to date:
 - A publish with duplicate entries fails by default, unless
   `artifactory.build.block.duplicate.entries` is false (7.90.15): **Duplicate entries**
   above.
-- Promotion promotes every dependency, even those that share a checksum (7.125.4): **Files
+- Promotion finds every dependency, even those that share a checksum (7.125.4): **Files
   sharing a checksum** above.
 - Entries that name a folder are ignored (7.161.15): **Folder entries** above.
 - A failed build-info search by artifact answers 400 (7.161.15). The build artifacts search
@@ -256,8 +283,10 @@ brought this record up to date:
 
 What 7.x documents of the duplicate rule is "the same artifact used in the build more than
 once", with no status or message, so the rule above, its 400 and its message are inferred,
-as are the claim rule for files sharing a checksum and the check on append
-([#216](https://github.com/weaveplatform/artifactweave/issues/216)).
+as is the check on append
+([#216](https://github.com/weaveplatform/artifactweave/issues/216)). The choice of files for
+entries that share a checksum is no longer inferred: 7.161.26's source settles it
+(**What moves** above).
 
 The audit against KB, Jira and client sources on 2026-10-18
 ([#378](https://github.com/weaveplatform/artifactweave/issues/378)) found where the Builds

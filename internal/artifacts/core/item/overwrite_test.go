@@ -130,19 +130,22 @@ func TestUnitOverwriteKeepsWhatTheFormatAdds(t *testing.T) {
 // A file a copy or move lands on is replaced whole, as 6.20's mover deletes
 // it first: the target has the source's properties and none of its own,
 // and the download statistics of neither a copy's target nor the file it
-// replaced; a move brings the source's.
+// replaced; a move brings the source's, unless it resets them as the move
+// API's do (#2496).
 func TestUnitTransferOntoAFileReplacesItsMetadata(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {
 		name      string
 		move      bool
+		reset     bool
 		srcProps  model.Properties
 		expected  model.Properties
 		downloads int64
 	}{
-		{"copy", false, model.Properties{"k": {"v"}}, model.Properties{"k": {"v"}}, 0},
-		{"copy of a bare file", false, nil, model.Properties{}, 0},
-		{"move", true, model.Properties{"k": {"v"}}, model.Properties{"k": {"v"}}, 1},
+		{"copy", false, false, model.Properties{"k": {"v"}}, model.Properties{"k": {"v"}}, 0},
+		{"copy of a bare file", false, false, nil, model.Properties{}, 0},
+		{"move", true, false, model.Properties{"k": {"v"}}, model.Properties{"k": {"v"}}, 1},
+		{"move that resets", true, true, model.Properties{"k": {"v"}}, model.Properties{"k": {"v"}}, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWorld(t)
@@ -159,6 +162,7 @@ func TestUnitTransferOntoAFileReplacesItsMetadata(t *testing.T) {
 				},
 				To:           Target{Repo: w.loc, Path: "dst.txt"},
 				Move:         c.move,
+				ResetStats:   c.reset,
 				CanOverwrite: true,
 			})
 			if res.Files != 1 || res.Failed != 0 {

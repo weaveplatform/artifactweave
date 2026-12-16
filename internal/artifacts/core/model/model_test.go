@@ -107,6 +107,25 @@ func TestUnitProperties(t *testing.T) {
 	}
 }
 
+// A deploy's keys follow 7.161.26's PropertyNameValidator: an ASCII letter
+// first, and none of the characters it lists.
+func TestUnitCheckDeployPropertyName(t *testing.T) {
+	for _, ok := range []string{"build.number", "a", "Z9", "a-b_c.d:e?f|g\"h'", "aé"} {
+		if err := model.CheckDeployPropertyName(ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		"", "1a", "_a", ".a", "éa", "a b", "a\tb", "a\vb", "a(b", "a)b", "a{b", "a}b", "a[b", "a]b",
+		"a*b", "a+b", "a^b", "a$b", "a\\b", "a/b", "a~b", "a`b", "a!b", "a@b", "a#b", "a%b",
+		"a&b", "a<b", "a>b", "a;b", "a=b", "a,b", "a±b", "a§b",
+	} {
+		if err := model.CheckDeployPropertyName(bad); !errors.Is(err, model.ErrInvalidPropertyKey) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+}
+
 func TestUnitTruncatePropertyValue(t *testing.T) {
 	// "é" is two UTF-8 bytes and one UTF-16 code unit; "😀" is four bytes
 	// and a surrogate pair.

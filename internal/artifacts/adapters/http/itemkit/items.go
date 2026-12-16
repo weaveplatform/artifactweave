@@ -302,17 +302,18 @@ func NoDeployTarget(key string) error {
 
 // MayBeIdentical reports whether a deploy over a file the caller may not
 // delete goes on to the item service, which stores it only with the file's
-// own content: an upload always does, and a checksum deploy unless
-// deploy.enforce_permission_check_on_identical_checksum_deploy is on. The
+// own content as its declared checksums name it: always, unless
+// deploy.enforce_permission_check_on_identical_checksum_deploy is on, which
+// makes every deploy that declares checksums need delete, as 7.161.26's
+// DbStoringRepoMixin.isFileOverwrite does for any request checksum, a
+// checksum deploy's or an upload's X-Checksum-Sha1 or X-Checksum-Sha256. The
 // declared checksums are not compared here, as 6.20's isFileOverwrite
 // compares them before it reads the body: a 403 for a wrong checksum and
 // none for the right one would tell a caller that may deploy but not read
-// what the file holds. Compared with the content, after the checksum
-// policy and, for a checksum deploy, the read check (#379), the answer
-// tells only a caller that already holds the content.
-func (s *Kit) MayBeIdentical(byChecksum bool) bool {
-	return !byChecksum || !s.EnforceIdenticalChecksumDeploy
-}
+// what the file holds. Compared with the content, after the checksum policy
+// and, for a checksum deploy, the read check (#379), the answer tells only
+// a caller that already holds the content.
+func (s *Kit) MayBeIdentical() bool { return !s.EnforceIdenticalChecksumDeploy }
 
 // ItemCreated is the ItemCreated body of a deploy. Unlike the storage API's
 // item info, its uri is the item's download URL, the same as downloadUri

@@ -399,11 +399,13 @@ and stays the first thing the parser must pass:
 **GET searches.** The GET search endpoints build AQL internally, run it through the item
 store's search, and render their documented response shapes (research 22 §2), including
 `X-Result-Detail`.
-- **Callers.** Quick, property, checksum, bad checksum, GAVC, versions, latest version and
-  dependency search allow anonymous callers, as JFrog's page for each says. Creation, dates,
-  usage, pattern, latest version by properties and build artifacts search need a named user
-  and answer an anonymous caller 401; build artifacts search does so although its page says
-  "can be anonymous", because Artifactory's handler refuses an unauthenticated caller. Results are what the caller may read,
+- **Callers.** Quick, property, checksum, bad checksum, GAVC, versions, latest version,
+  dependency and build artifacts search allow anonymous callers, as JFrog's page for each
+  says. Creation, dates, usage, pattern and latest version by properties search need a named
+  user and answer an anonymous caller 401. Build artifacts search refuses only a caller that
+  is not authenticated, as 7.161.26's `BuildArtifactsSearchResource.get` does, and the
+  anonymous user is authenticated while anonymous access is on
+  ([#2496](https://github.com/weaveplatform/artifactweave/issues/2496)). Results are what the caller may read,
   filtered as AQL's are, so a caller who may read nothing gets no results rather than a 403.
 - **`repos`.** A remote's key and its `-cache` key both search the cache, and results
   report the cache key. Quick, creation, dates, usage and pattern search ignore a virtual
@@ -505,20 +507,27 @@ the caller may read in
   read whose dependencies include that SHA-1, in the order the runs were published, with
   `?project=` for another project's build.
 - **Build artifacts search** reads the default project's builds, and follows Artifactory's
-  `BuildArtifactsSearchResource` (OSS 6.20).
+  `BuildArtifactsSearchResource` (7.161.26).
   - The body is checked before the caller, with Artifactory's messages: a blank `buildName`
     is a 400 `Cannot search without build name.`; neither `buildNumber` nor `buildStatus` is
     a 400 `Cannot search without build number or build status.`; both is a 400 naming both.
-    Blank means empty or white space only. Then an anonymous caller is a 401.
+    Blank means empty or white space only. Then a caller without credentials while anonymous
+    access is off is a 401.
   - The run is the most recently started run of `buildNumber`, or of the build for `LATEST`;
     or, given `buildStatus` instead, the most recently started run whose latest promotion
     has exactly that status; among the runs the caller may read. When the caller may read
     none of the runs that qualify, it is the build-info API's refusal.
-  - The files are found as a promotion finds them, as in Artifactory (research 22 §3.6):
-    for each artifact, of the items in `repos` that hold its checksums and carry the run's
-    `build.name` and `build.number`, the one with its name, else the first. In `repos` a
-    remote key stands for its cache and a virtual key for its members; without `repos` every
-    repository counts. A file the caller may not read is left out. `mappings` keep the files
+  - The files are found as a promotion finds them, as in Artifactory (research 22 §3.6).
+    Without `repos`, and when every artifact names the repository it was deployed to and its
+    path, the files are those at those paths. Otherwise they are the items in `repos` that
+    carry the run's `build.name`, `build.number` and `build.timestamp`, or its name and
+    number when none carries the timestamp; each, in item order, takes the artifact at its
+    own path with its name, else the first artifact left with its checksum, and an artifact
+    is taken once. In `repos` a remote key stands for its cache and a virtual key for its
+    members; without `repos` every repository counts. A file the caller may not read is left
+    out. 7.161.26 then matches the artifacts left by checksum alone, without the build
+    properties (`BuildAqlService.matchRemainingArtifactsBySha1`), which artifactweave does
+    not do. `mappings` keep the files
     whose whole path matches any `input`, an RE2 expression; an empty `input` is ignored and
     an invalid one is a 400. `GET /api/builds/buildArtifacts/...` still matches by checksum
     alone, since the JFrog CLI ranks its matches itself.
@@ -631,8 +640,11 @@ Artifactory's behaviour set `search.aql.max_results: 0`.
 - *Maven's `ComparableVersion` order for the versions searches:* what Maven itself resolves
   with, but not what Artifactory answers when a snapshot and a pre-release of one base
   version coexist.
-- *Build artifacts search allowing anonymous callers, and answering 200 with no results:*
-  what JFrog's page implies, but not what Artifactory's handler does.
+- *Build artifacts search answering 200 with no results:* what JFrog's page implies, but
+  not what Artifactory's handler does.
+- *Build artifacts search refusing the anonymous user:* what this decision first did,
+  reading the handler's authentication check as a refusal of anonymous, but 7.161.26's
+  handler accepts any authenticated caller, the anonymous user included.
 
 ## Artifactory 7.x check
 
@@ -723,16 +735,15 @@ Inferred, to verify against a live Artifactory
 - that 7.x leaves out an item's `stats` row when its record holds none of the included
   values, as 6.20's `InflatableRow.clean` does.
 
-Two differences are kept on purpose, because **Build searches** follows Artifactory 6.20's
-`BuildArtifactsSearchResource`. Each is a deviation registered by #378, to verify against a
-live Artifactory ([#216](https://github.com/weaveplatform/artifactweave/issues/216)):
-- 7.x differs: the build artifacts search's schema requires `buildNumber` and makes
-  `buildStatus` an optional filter beside it, and its example sends `"buildNumber":
-  "LATEST"` with `"buildStatus": "Released"`, where artifactweave answers 400 to both
-  ([searchbuildartifacts](https://docs.jfrog.com/artifactory/reference/searchbuildartifacts.md)).
-- 7.x differs: the same page says the search "Requires a privileged user (can be
-  anonymous)", where artifactweave answers an anonymous caller 401
-  ([searchbuildartifacts](https://docs.jfrog.com/artifactory/reference/searchbuildartifacts.md)).
+One difference from JFrog's page is kept on purpose, because **Build searches** follows
+Artifactory's `BuildArtifactsSearchResource`, which 7.161.26's source confirms (DV-072): the
+build artifacts search's schema requires `buildNumber` and makes `buildStatus` an optional
+filter beside it, and its example sends `"buildNumber": "LATEST"` with `"buildStatus":
+"Released"`, where artifactweave answers 400 to both, as the handler does
+([searchbuildartifacts](https://docs.jfrog.com/artifactory/reference/searchbuildartifacts.md)).
+The same page says the search "Requires a privileged user (can be anonymous)", which the
+7.161.26 handler bears out, so artifactweave now accepts the anonymous user
+([#2496](https://github.com/weaveplatform/artifactweave/issues/2496)).
 
 ## Constraints
 

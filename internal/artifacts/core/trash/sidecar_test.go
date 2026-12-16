@@ -132,7 +132,9 @@ func TestUnitRestoreSidecarPermit(t *testing.T) {
 	w := keeping(t)
 	w.remove(t, w.libs, "a/x.bin")
 	_, err := w.trash.Restore(ctx, "libs", "a/x.bin", trash.Destination{Repo: w.libs}, "bob",
-		func(it model.Item) bool { return !strings.HasSuffix(it.FullPath(), ".sig") })
+		func(rec model.TrashRecord, _ string) bool {
+			return !strings.HasSuffix(rec.Item.FullPath(), ".sig")
+		})
 	if !errors.Is(err, trash.ErrNotPermitted) || w.exists(w.libs, "a/x.bin") {
 		t.Fatalf("a refused sidecar: %v", err)
 	}

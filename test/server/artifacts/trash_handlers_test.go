@@ -219,9 +219,13 @@ func TestAccTrashListingReadFailure(t *testing.T) {
 	wantStatus(t, w.do("GET", tc+"/libs-local", "deployer", ""), http.StatusInternalServerError)
 }
 
-// TestAccTrashRestoreNeedsOrigin: manage on the destination is not enough to
-// restore; the caller also needs delete or manage where the items were
-// trashed from, at every restored path (#380).
+// TestAccTrashRestoreNeedsOrigin: a restore needs, for every item, what
+// 7.161.26's flat move asks of it (TrashServiceImpl.restoreBulk through
+// RepositoryServiceImpl.moveFlat): to see it in the trash (deploy or manage
+// at its original path, AuthorizationServiceBase.canRestoreFromTrashcan),
+// delete at its original path (AuthorizationMoveValidator) and delete where
+// it lands (AuthorizationMoveCopyValidator). Manage on the destination is
+// neither needed nor enough (#380, #2496).
 func TestAccTrashRestoreNeedsOrigin(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
@@ -239,10 +243,10 @@ func TestAccTrashRestoreNeedsOrigin(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, p := range []string{"a/one.txt", "a/secret/two.txt", "b/three.txt"} {
+	for _, p := range []string{"a/one.txt", "a/secret/two.txt", "b/three.txt", "c/four.txt"} {
 		wantStatus(t, w.do("PUT", "/artifactory/libs-local/"+p, "admin", p), http.StatusCreated)
 	}
-	for _, p := range []string{"a", "b"} {
+	for _, p := range []string{"a", "b", "c"} {
 		wantStatus(t, w.do("DELETE", "/artifactory/libs-local/"+p, "admin", ""),
 			http.StatusNoContent)
 	}
@@ -258,51 +262,110 @@ func TestAccTrashRestoreNeedsOrigin(t *testing.T) {
 		t.Helper()
 		return w.do("POST", "/artifactory/api/trash/restore/"+from+"?to=other-local", "user", "")
 	}
-	grant("restore-dest", "other-local", api.ActionManage, []string{"**"}, nil)
+	restored := func(p string) bool {
+		t.Helper()
+		return w.do("GET", "/artifactory/other-local/"+p, "admin", "").Code == http.StatusOK
+	}
 
 	// Manage on the destination alone: refused, and nothing moves.
+	grant("dest-manage", "other-local", api.ActionManage, []string{"**"}, nil)
 	wantStatus(t, restore("libs-local/a"), http.StatusBadRequest)
-	wantStatus(t, w.do("GET", "/artifactory/other-local/a/one.txt", "admin", ""),
-		http.StatusNotFound)
-	if n := trashed(); n != 6 {
-		t.Fatalf("a refused restore keeps the trash: %d entries", n)
+	if restored("a/one.txt") || trashed() != 8 {
+		t.Fatalf("a refused restore keeps the trash: %d entries", trashed())
 	}
 	// Refused before the trash is read: no hint whether anything is there.
 	wantStatus(t, restore("libs-local/absent"), http.StatusBadRequest)
 
-	// Delete on a/ but not a/secret/: a/ as a whole is refused, with
-	// nothing restored, while the permitted file alone is restored.
-	grant("restore-a", "libs-local", api.ActionDelete,
+	// Deploy and delete on a/ but not a/secret/, and delete on the
+	// destination: a/ as a whole is refused, with nothing restored, while
+	// the permitted file alone is restored.
+	grant("dest-delete", "other-local", api.ActionDelete, []string{"**"}, nil)
+	grant("origin-a", "libs-local", api.ActionWrite|api.ActionDelete,
 		[]string{"a/**"}, []string{"a/secret/**"})
 	rec := restore("libs-local/a")
 	wantStatus(t, rec, http.StatusBadRequest)
 	if !strings.Contains(rec.Body.String(), "everything trashed at 'libs-local/a'") {
 		t.Fatalf("refusal: %s", rec.Body)
 	}
-	wantStatus(t, w.do("GET", "/artifactory/other-local/a/one.txt", "admin", ""),
-		http.StatusNotFound)
+	if restored("a/one.txt") {
+		t.Fatal("a refused restore moves nothing")
+	}
 	wantStatus(t, restore("libs-local/a/one.txt"), http.StatusAccepted)
-	wantStatus(t, w.do("GET", "/artifactory/other-local/a/one.txt", "admin", ""), http.StatusOK)
+	if !restored("a/one.txt") {
+		t.Fatal("the permitted file is restored")
+	}
 	// Permitted, with nothing trashed there: now the caller may know.
 	wantStatus(t, restore("libs-local/a/absent"), http.StatusNotFound)
-	// b/ is outside the grant.
+	// b/ is outside the grants.
 	wantStatus(t, restore("libs-local/b"), http.StatusBadRequest)
 
-	// Manage without delete on the origin is enough too.
-	grant("restore-secret", "libs-local", api.ActionManage, []string{"a/secret/**"}, nil)
+	// Manage on the origin lets the caller see the trashed items, but
+	// taking them out of it needs delete there, as a move does.
+	grant("origin-secret", "libs-local", api.ActionManage, []string{"a/secret/**"}, nil)
+	wantStatus(t, restore("libs-local/a/secret"), http.StatusBadRequest)
+	grant("origin-secret-delete", "libs-local", api.ActionDelete, []string{"a/secret/**"}, nil)
 	wantStatus(t, restore("libs-local/a/secret"), http.StatusAccepted)
-	wantStatus(t, w.do("GET", "/artifactory/other-local/a/secret/two.txt", "admin", ""),
-		http.StatusOK)
+	if !restored("a/secret/two.txt") {
+		t.Fatal("manage and delete on the origin restore")
+	}
+	// Delete alone on the origin does not show the items in the trash.
+	grant("origin-b", "libs-local", api.ActionDelete, []string{"b/**"}, nil)
+	wantStatus(t, restore("libs-local/b"), http.StatusBadRequest)
 
-	// Once the original repository is gone, only an admin restores from it.
+	// Without delete on where an item lands it is refused: deploy there is
+	// not enough, as 7.x's flat move asks delete of every target.
+	grant("origin-c", "libs-local", api.ActionWrite|api.ActionDelete, []string{"c/**"}, nil)
+	rec = w.do("POST", "/artifactory/api/trash/restore/libs-local/c?to=server-local", "user", "")
+	wantStatus(t, rec, http.StatusBadRequest)
+	if !strings.Contains(rec.Body.String(),
+		"Delete permission on 'server-local/c' is required") {
+		t.Fatalf("destination refusal: %s", rec.Body)
+	}
+	grant("dest-server-write", "server-local", api.ActionWrite|api.ActionManage, []string{"**"}, nil)
+	wantStatus(t, w.do("POST", "/artifactory/api/trash/restore/libs-local/c?to=server-local",
+		"user", ""), http.StatusBadRequest)
+
+	// Without to, the items return to their original paths, which need
+	// delete there as any destination does.
+	wantStatus(t, w.do("POST", "/artifactory/api/trash/restore/libs-local/c", "user", ""),
+		http.StatusAccepted)
+	wantStatus(t, w.do("GET", "/artifactory/libs-local/c/four.txt", "admin", ""), http.StatusOK)
+
+	// Once the original repository is gone, a permission naming it no
+	// longer counts, nor does one on every local repository: 7.x removes the
+	// key from every permission when the repository is deleted, and judges a
+	// path of a repository it no longer has by a grant on every repository
+	// (AuthorizationServiceImpl.createArtifactPermissionScope).
 	if err := w.db.Repos().Delete(ctx, "libs-local"); err != nil {
 		t.Fatal(err)
 	}
-	grant("restore-any", "ANY LOCAL", api.ActionDelete|api.ActionManage, []string{"**"}, nil)
+	grant("origin-b-all", "libs-local", api.ActionWrite|api.ActionDelete|api.ActionManage,
+		[]string{"**"}, nil)
+	grant("any-local", api.TargetAnyLocal, api.ActionWrite|api.ActionDelete|api.ActionManage,
+		[]string{"**"}, nil)
 	wantStatus(t, restore("libs-local/b"), http.StatusBadRequest)
-	wantStatus(t, w.do("POST", "/artifactory/api/trash/restore/libs-local/b?to=other-local",
-		"admin", ""), http.StatusAccepted)
-	wantStatus(t, w.do("GET", "/artifactory/other-local/b/three.txt", "admin", ""), http.StatusOK)
+	grant("any", api.TargetAny, api.ActionWrite|api.ActionDelete, []string{"**"}, nil)
+	wantStatus(t, restore("libs-local/b"), http.StatusAccepted)
+	if !restored("b/three.txt") {
+		t.Fatal("a grant on every repository restores from a deleted one")
+	}
+}
+
+// TestAccTrashRestoreWholeRepositoryInPlace: restoring a repository key
+// without to puts everything back where it was, as 7.161.26's
+// TrashcanResource.restoreFromTrash takes the trashed path for a missing to.
+func TestAccTrashRestoreWholeRepositoryInPlace(t *testing.T) {
+	w := newItemWorld(t, false)
+	for _, p := range []string{"a/one.txt", "b/two.txt"} {
+		wantStatus(t, w.do("PUT", "/artifactory/libs-local/"+p, "admin", p), http.StatusCreated)
+		wantStatus(t, w.do("DELETE", "/artifactory/libs-local/"+p, "admin", ""),
+			http.StatusNoContent)
+	}
+	wantStatus(t, w.do("POST", "/artifactory/api/trash/restore/libs-local", "admin", ""),
+		http.StatusAccepted)
+	for _, p := range []string{"a/one.txt", "b/two.txt"} {
+		wantStatus(t, w.do("GET", "/artifactory/libs-local/"+p, "admin", ""), http.StatusOK)
+	}
 }
 
 // A failure reading the original repository is a server error, not a

@@ -91,7 +91,11 @@ func uniquePath(
 		return "", err
 	}
 	var b UniqueBuild
-	switch ms := clientTimestamp(w.Properties); {
+	sent := w.Properties
+	if w.Requested != nil {
+		sent = w.Requested
+	}
+	switch ms := clientTimestamp(sent); {
 	case ms > 0:
 		b = builds.byTimestamp(time.UnixMilli(ms).UTC().Format(uniqueTimestamp))
 	case w.Op == format.OpChecksum:

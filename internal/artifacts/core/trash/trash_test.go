@@ -317,7 +317,11 @@ func TestUnitRestorePermit(t *testing.T) {
 	w.remove(t, w.libs, "a")
 	var asked []string
 	_, err := w.trash.Restore(ctx, "libs", "a", trash.Destination{Repo: w.other}, "bob",
-		func(it model.Item) bool {
+		func(rec model.TrashRecord, to string) bool {
+			it := rec.Item
+			if to != it.FullPath() {
+				t.Errorf("%s is asked about with destination %q", it.FullPath(), to)
+			}
 			asked = append(asked, it.RepoKey+"/"+it.FullPath())
 			return it.FullPath() != "a/secret.txt"
 		})
@@ -334,14 +338,17 @@ func TestUnitRestorePermit(t *testing.T) {
 	if left, _ := w.trash.Entries(ctx, "libs", ""); len(left) != 4 {
 		t.Fatalf("a refused restore keeps every entry: %v", left)
 	}
-	n, err := w.trash.Restore(ctx, "libs", "a/1.txt", trash.Destination{Repo: w.other}, "bob",
-		func(model.Item) bool { return true })
-	if err != nil || n != 1 || !w.exists(w.other, "a/1.txt") {
+	// The permit is told where an item lands, not where it was.
+	var landing string
+	n, err := w.trash.Restore(ctx, "libs", "a/1.txt",
+		trash.Destination{Repo: w.other, Path: "moved/1.txt"}, "bob",
+		func(_ model.TrashRecord, to string) bool { landing = to; return true })
+	if err != nil || n != 1 || !w.exists(w.other, "moved/1.txt") || landing != "moved/1.txt" {
 		t.Fatalf("permitted restore: %d, %v", n, err)
 	}
 	// Nothing trashed is reported before any item is asked about.
 	_, err = w.trash.Restore(ctx, "libs", "absent", trash.Destination{Repo: w.other}, "bob",
-		func(model.Item) bool { t.Fatal("asked with nothing selected"); return false })
+		func(model.TrashRecord, string) bool { t.Fatal("asked with nothing selected"); return false })
 	if !errors.Is(err, trash.ErrNothingTrashed) {
 		t.Fatalf("restore of nothing: %v", err)
 	}

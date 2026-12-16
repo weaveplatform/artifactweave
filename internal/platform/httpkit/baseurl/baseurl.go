@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -14,19 +15,22 @@ type ctxKey struct{}
 const OverrideHeader = "X-JFrog-Override-Base-Url"
 
 // Resolve returns the base URL for r without a trailing slash. configured is
-// the operator-supplied base URL and may be empty.
+// the operator-supplied base URL and may be empty. A header that does not form
+// a trusted URL is passed over for the next source, not refused: the request
+// itself is fine, only its claim about the public address is not.
 func Resolve(r *http.Request, configured string) string {
-	if v := strings.TrimSpace(r.Header.Get(OverrideHeader)); v != "" {
+	if v := strings.TrimSpace(r.Header.Get(OverrideHeader)); trusted(v) {
 		return strings.TrimRight(v, "/")
 	}
 	if configured != "" {
 		return strings.TrimRight(configured, "/")
 	}
-	if host := ForwardedHost(r); host != "" {
-		scheme := strings.ToLower(first(r.Header.Get("X-Forwarded-Proto")))
-		if scheme != "http" && scheme != "https" {
-			scheme = requestScheme(r)
-		}
+	// A forwarded host counts only beside a forwarded scheme, as in Artifactory:
+	// a proxy that describes the public address sends both, while a host alone
+	// may be one a client sent and the proxy passed on.
+	host := ForwardedHost(r)
+	scheme := strings.ToLower(first(r.Header.Get("X-Forwarded-Proto")))
+	if host != "" && trusted(scheme+"://"+host) {
 		// A forwarded port is only meaningful when the host carries none; proxies
 		// that put the port in X-Forwarded-Host must not get it twice.
 		if port := first(r.Header.Get("X-Forwarded-Port")); isPort(port) && !hasPort(host) &&
@@ -36,6 +40,22 @@ func Resolve(r *http.Request, configured string) string {
 		return scheme + "://" + host
 	}
 	return requestScheme(r) + "://" + r.Host
+}
+
+// trusted reports whether a URL taken from a request header may become the base
+// of the links clients follow and send credentials to: http or https, with a
+// host, and without user information, a query or a fragment, any of which
+// would change where a path appended to it leads. The rule is Artifactory
+// 7.161.26's (HttpUtils.isTrustedOverrideBaseUrl, research 17).
+func trusted(raw string) bool {
+	// Artifactory's parser refuses these and url.Parse does not. An empty query
+	// or fragment also has to be caught here, since url.Parse drops a lone "#".
+	if strings.ContainsAny(raw, "?#\\\"<>^`{|} ") {
+		return false
+	}
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
+		u.Hostname() != "" && u.User == nil
 }
 
 // ForwardedHost is the host the client addressed as the outermost proxy saw
