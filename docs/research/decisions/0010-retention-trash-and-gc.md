@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P11 and P12 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). Package cleanup, trash and garbage collection are available. P24 owns build and release-bundle cleanup.
+
 Checked against: Artifactory 7.161.32; audited against KB, Jira and client sources on 2026-10-18 ([#378](https://github.com/weaveplatform/artifactweave/issues/378))
 
 ## Context
@@ -15,12 +17,15 @@ reclaims storage. Cron expressions use Quartz syntax (six or seven fields, with 
 
 ## Decision
 
-The trash can and garbage collection below are implemented. Package cleanup policies and
-their Quartz scheduler remain P11. The additional path-pattern wire field whose
+The trash can and garbage collection below are implemented. Package cleanup policies run on the Quartz scheduler.
+[Cold-tier archive policies](0024-cold-storage-tier.md) move infrequently used content.
+
+**Unresolved (owner: P19a, [#1770](https://github.com/weaveplatform/artifactweave/issues/1770)).**
+The additional path-pattern wire field whose
 contract is unsettled is deferred to P19 observations and P19a implementation; its
-absence does not defer documented package-policy execution. Build/bundle policies
-still belong to P24; cold-tier archive policies remain P16. P24 owns
-release-bundle lifecycle cleanup, P35 owns multi-node scheduling, and P38 owns background
+absence does not defer documented package-policy execution.
+
+P24 owns build and release-bundle lifecycle cleanup, P35 owns multi-node scheduling, and P38 owns background
 task inspection and pruning controls. These are separate exits in the
 [capability roadmap](../../implementation/capability-roadmap.md); the existing persistent
 work queue and GC lease do not imply those features are complete.

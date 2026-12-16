@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P11 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). Subscription administration is available. P19a owns delivery, testing and troubleshooting.
+
 Checked against: Artifactory 7.161.32
 
 ## Context
@@ -18,7 +20,7 @@ when webhooks are built, since it only removes a secret from a read.
 
 ## Decision
 
-The planned `/event/api/v1/subscriptions` implementation uses the documented domains,
+The `/event/api/v1/subscriptions` API uses the documented domains,
 event types, criteria and both handler types from
 [07-webhooks-retention-projects](../07-webhooks-retention-projects.md). Event type names
 are stored and echoed verbatim. The custom handler renders its payload with Go
@@ -33,6 +35,8 @@ owns the execution contract after P19 observations: serialization, authenticatio
 actor context, actual handler delivery, test and troubleshooting. P11 completes against
 its administrative and event-foundation exits without awaiting that phase.
 
+**Unresolved (owner: P19a, [#1767](https://github.com/weaveplatform/artifactweave/issues/1767)).** [#216](https://github.com/weaveplatform/artifactweave/issues/216) tracks the signing and event payload observations for P19.
+Delivery tests and troubleshooting belong to #1768 and qualification to #1769.
 Delivery in P19a is asynchronous with retry and backoff; every attempt is logged so
 `/event/api/v1/troubleshooting` can answer. Signing follows Artifactory: the
 `X-JFrog-Event-Auth` header carries the raw secret when `use_secret_for_signing` is off

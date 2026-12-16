@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+Implementation status (2026-12-15): **implemented in P11 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). Project roles, membership, sharing and storage accounting are available. P19a owns project-scoped remotes.
+
 Checked against: Artifactory 7.161.32
 
 Project-aware sharing introduction checked separately against 7.173.4 SaaS and
@@ -112,7 +114,7 @@ defines quota over the total virtual size of assigned repositories and documents
 the 75% warning and deployment refusal. Accounting uses owned logical content,
 before CAS deduplication: live item rows, separately retained raw remote bodies
 and virtual-owned transformed copies. Item-backed cache is counted through its
-item; a standard share adds no receiving-project charge. Archive quotas remain P16.
+item; a standard share adds no receiving-project charge. [Cold storage](0024-cold-storage-tier.md) moves archived content out of the live item inventory.
 The precise treatment of these internal representations is an **[I]** local
 accounting decision, not a vendor runtime observation.
 
@@ -191,6 +193,7 @@ delivery choices, not captured vendor notification text or SMTP observations.
 
 ## Project-scoped remote source boundary (#614)
 
+**Unresolved (owner: P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487)).** [#216](https://github.com/weaveplatform/artifactweave/issues/216) tracks the sharing fields and cache behavior after unsharing.
 **Phase allocation (2026-11-19):** P11 owns documented project lifecycle, current
 role authorization, environments, attachment, standard sharing and quotas. The
 observation-dependent project-aware connection feature #487 belongs to P19a after
@@ -214,8 +217,7 @@ sharing-mode administration, `projectScopedReadUpstream`, `upstreamRepoKey`,
 `upstreamProjectKey`, `connectableRepos`, `projectScopedConsumers`, authorization and
 native acceptance. Durable project/policy/share records are internal foundations, not
 evidence that those administration and retrieval workflows are implemented.
-P9 keeps the current URL requirement and parity exceptions; this design does not close
-#487 or change this decision's Proposed status.
+Remote repositories still require a URL. P19a owns the project-scoped contract in #487.
 
 ## Verification
 
