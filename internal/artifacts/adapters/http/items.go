@@ -202,6 +202,19 @@ func (s ArtifactoryAPI) deployEscapedItem(
 		d.OverwriteIdentical = s.MayBeIdentical()
 		it, err = svc.Deploy(ctx, d)
 	}
+	s.answerDeploy(w, r, it, err, explode, refuse)
+}
+
+// answerDeploy writes the answer to a deploy the item service took or refused.
+func (s ArtifactoryAPI) answerDeploy(
+	w http.ResponseWriter,
+	r *http.Request,
+	it model.Item,
+	err error,
+	explode bool,
+	refuse func(context.Context, *item.OverwriteDeniedError) error,
+) {
+	ctx := r.Context()
 	if answered(w, err) {
 		return
 	}
@@ -251,7 +264,7 @@ func (s ArtifactoryAPI) deployProperties(
 	if !acc.Item(c, req.Path, req.IsFolder, api.ActionAnnotate) {
 		s.Log().WarnContext(ctx, "deploy matrix parameters dropped: the caller may not annotate",
 			"request_id", httpkit.RequestIDFrom(ctx), "user", p.Name, "repo", c.Key, "path", req.Path)
-		return nil, nil
+		return nil, nil //nolint:nilnil // no properties is a deploy without them
 	}
 	for _, key := range slices.Sorted(maps.Keys(req.Props)) {
 		if model.CheckDeployPropertyName(key) != nil {

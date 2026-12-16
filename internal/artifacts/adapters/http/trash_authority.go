@@ -52,7 +52,7 @@ func (a *trashRestoreAuthority) permit(
 	acc itemkit.Access,
 ) (func(model.TrashRecord, string) bool, error) {
 	if p.Admin {
-		return nil, nil
+		return nil, nil //nolint:nilnil // a nil permit admits every item
 	}
 	fromKey, fromPath := cutRepoPath(a.from)
 	toKey, toPath := cutRepoPath(a.to)

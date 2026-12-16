@@ -134,7 +134,7 @@ const DeployPropertyNameRule = "Name must begin with a letter, cannot contain a 
 // stays refused although 7.x would take it.
 func CheckDeployPropertyName(key string) error {
 	first, _ := utf8.DecodeRuneInString(key)
-	if !('a' <= first && first <= 'z' || 'A' <= first && first <= 'Z') ||
+	if (('a' > first || first > 'z') && ('A' > first || first > 'Z')) ||
 		strings.ContainsAny(key, " \t\n\v\f\r)(}{][*+^$\\/~`!@#%&<>;=,±§") {
 		return fmt.Errorf("%w: %q", ErrInvalidPropertyKey, key)
 	}

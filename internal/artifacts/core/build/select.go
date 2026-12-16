@@ -60,7 +60,7 @@ func (s *Service) artifactFiles(
 type manifestEntry struct {
 	Modules []struct {
 		Artifacts []struct {
-			OriginalDeploymentRepo string `json:"originalDeploymentRepo"`
+			OriginalDeploymentRepo string `json:"originalDeploymentRepo"` //nolint:tagliatelle // build-info's own name
 		} `json:"artifacts"`
 	} `json:"modules"`
 }

@@ -25,7 +25,8 @@ use this precedence, matching Artifactory:
 **Set `base_url` in production.** It is the public URL clients reach artifactweave at, and once
 it is set no request header except `X-JFrog-Override-Base-Url` changes the URLs artifactweave
 hands out. Without it, artifactweave builds them from the forwarded headers, and failing those
-from the request; a client whose proxy passes on its own `X-Forwarded-Host` then chooses those
+from the request; a client whose proxy passes on its own `X-Forwarded-Host` and
+`X-Forwarded-Proto` then chooses those
 URLs, the Docker token realm among them. Have the proxy set or overwrite the `X-Forwarded-*`
 headers rather than pass on what the client sent, and strip `X-JFrog-Override-Base-Url` from
 client requests unless the proxy sets it itself: artifactweave, like Artifactory, honours it on
@@ -34,6 +35,15 @@ every request. The legacy `X-Artifactory-Override-Base-Url` is ignored; use
 ingress, each header can arrive as a comma-separated list, one entry per proxy. artifactweave
 uses each header's first entry, the client-facing one, so the outermost proxy must set the
 headers and inner proxies must append to them or pass them through, never replace them.
+
+A header that does not give a usable URL is skipped, and the next source in the list decides,
+as in Artifactory:
+
+- `X-JFrog-Override-Base-Url` must be an `http` or `https` URL with a host and without user
+  information, a query or a fragment.
+- `X-Forwarded-Host` counts only together with an `X-Forwarded-Proto` of `http` or `https`. A
+  proxy that sends only the host must send both; otherwise the URLs name the request's own
+  host.
 
 ## Docker
 
