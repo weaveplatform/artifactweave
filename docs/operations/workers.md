@@ -32,6 +32,8 @@ These operations are served ([#2247](https://github.com/weaveplatform/artifactwe
 | `GET /worker/api/v1/scaffold/tsconfig` | as `v2/actions` | the TypeScript settings `jf worker init` writes: ES2022, strict, no output |
 | `GET /worker/api/v1/options` | as `v2/actions` | the settings `jf worker deploy` reads; `edition.maxCodeChars` is `workers.source_limit` |
 
+See [health probes](monitoring.md#health-probes) and [Worker metrics](monitoring.md#workers) for monitoring the service.
+
 `jf worker init <ACTION> <name>` scaffolds a worker from these, and
 `jf worker list-event` prints the action names. The sample payloads, sample
 code and type definitions are artifactweave's own. Four older action names,
