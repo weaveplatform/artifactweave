@@ -1115,7 +1115,8 @@ records.
   note and its 403 describe; recommended configurations says users may then set any value.
   The legacy route is settled: 400 `invalid_request` for 0, a negative value or more than
   31536000 seconds, from 7.161.26's `AccessServiceImpl.assertValidExpiresInForNonAdmin`; its
-  other non-administrator refusals are in
+  other non-administrator refusals, and its 400 for a caller that presents a reference token
+  (`TokenResource.assertNotReferenceToken`), are in
   [decision 0005](decisions/0005-authentication-and-tokens.md).
 - How the user API answers for a transient user, and how its tokens are revoked. **[I]**
   `GET` and `DELETE /api/security/users/<name>` answer 404, deleting the name revokes nothing,

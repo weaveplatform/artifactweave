@@ -394,6 +394,45 @@ func TestAccTokenCreateRules(t *testing.T) {
 	}
 }
 
+// TestAccLegacyTokenRefusesReferenceCaller: the legacy create and refresh
+// refuse a caller that authenticated with a reference token, as Bearer, as
+// the Basic password or as the API key header, administrators included, as
+// 7.161.26's TokenResource.assertNotReferenceToken does by default. The
+// same caller's JWT and the Access route are not affected.
+func TestAccLegacyTokenRefusesReferenceCaller(t *testing.T) {
+	h := tokenFixture(t, allowBasicTokens)
+	minted := mintAdmin(t, h, `{"include_reference_token":true,"refreshable":true}`)
+	ref, _ := minted["reference_token"].(string)
+	jwt, _ := minted["access_token"].(string)
+	refresh, _ := minted["refresh_token"].(string)
+	if ref == "" || refresh == "" {
+		t.Fatalf("mint: %v", minted)
+	}
+	const legacy = "/artifactory/api/security/token"
+	const want = `{"error":"invalid_request","error_description":"This endpoint does not support reference ` +
+		`tokens as the bearer credential. Use the Access API to create or refresh tokens."}`
+	for name, c := range map[string]struct {
+		auth map[string]string
+		form string
+	}{
+		"bearer":         {bearerAuth(ref), "username=admin"},
+		"basic password": {basic("admin", ref), "username=admin"},
+		"api key":        {map[string]string{"X-JFrog-Art-Api": ref}, "username=admin"},
+		"refresh":        {bearerAuth(ref), "grant_type=refresh_token&access_token=" + jwt + "&refresh_token=" + refresh},
+	} {
+		rec := do(t, h, http.MethodPost, legacy, formAs(c.auth), c.form)
+		if rec.Code != http.StatusBadRequest || strings.TrimSpace(rec.Body.String()) != want {
+			t.Errorf("%s: %d %s, want 400 %s", name, rec.Code, rec.Body, want)
+		}
+	}
+	if rec := do(t, h, http.MethodPost, legacy, formAs(bearerAuth(jwt)), "username=admin"); rec.Code != http.StatusOK {
+		t.Errorf("the same caller's JWT: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(t, h, http.MethodPost, "/access/api/v1/tokens", jsonAs(bearerAuth(ref)), `{}`); rec.Code != http.StatusOK {
+		t.Errorf("a reference token on the Access route: %d %s", rec.Code, rec.Body)
+	}
+}
+
 // TestAccRevokeNonRevocable: a token below the revocable threshold that is
 // neither refreshable nor forced revocable answers 400 by id and 404 by
 // value, "Token not found or not revocable"; a refreshable one of the same

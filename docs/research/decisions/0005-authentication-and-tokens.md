@@ -681,6 +681,16 @@ their own one-hour defaults.
   pattern and a matcher whose source is not open, so its text for them is unknown. 7.x lets a
   non-administrator mint a token for its own groups, `api:*` with them, and repository-path
   tokens; artifactweave still refuses those with the Access route's 403.
+- The legacy route refuses a create or refresh whose caller authenticated with a reference
+  token, administrators included, as Bearer, as the Basic password or as the API key header:
+  400 `{"error":"invalid_request","error_description":"This endpoint does not support
+  reference tokens as the bearer credential. Use the Access API to create or refresh
+  tokens."}`. 7.161.26's `TokenResource.assertNotReferenceToken` does so while
+  `access.token.block.reference.legacy.token.endpoint` is at its default, true
+  (`ConstantValues.blockReferenceTokenOnLegacyTokenEndpoint`); its default provider,
+  `AccessTokenAuthenticationProviderV2`, keeps the presented value for each of those
+  credentials. artifactweave has no setting for it. The same user's JWT and the Access route
+  are unaffected, so `jf rt atc` configured with a reference token fails as it does on 7.x.
 - A refreshable token is revocable, and listed, whatever its lifetime
   ([revoketokenbyvalue](https://docs.jfrog.com/administration/reference/revoketokenbyvalue):
   "created with `force_revocable: true` or `refreshable: true`";

@@ -71,6 +71,9 @@ type mintRequest struct {
 	// isLegacy translates the legacy scope forms first, and makes a refresh
 	// present the token it refreshes as accessToken.
 	isLegacy bool
+	// presentsReference marks a legacy request whose caller authenticated
+	// with a reference token.
+	presentsReference bool
 }
 
 // mint issues or refreshes a token for the caller p.
@@ -80,11 +83,15 @@ func (t tokenAPI) mint(ctx context.Context, m mintRequest) (token.Issued, error)
 		return token.Issued{}, err
 	}
 	switch m.grant {
-	case "", grantClient:
-	case grantRefresh:
-		return t.refresh(ctx, svc, m)
+	case "", grantClient, grantRefresh:
 	default:
 		return token.Issued{}, httpkit.BadRequestf("unsupported grant_type %q", m.grant)
+	}
+	if m.isLegacy && m.presentsReference {
+		return token.Issued{}, errLegacyReferenceCaller
+	}
+	if m.grant == grantRefresh {
+		return t.refresh(ctx, svc, m)
 	}
 	p, err := kernel.RequireAuthenticated(ctx)
 	if err != nil {
@@ -449,6 +456,32 @@ func legacyMissingGroups(entries, groups []string) []string {
 
 func scopeHas(s kernel.Scope, kind kernel.ScopeKind) bool {
 	return slices.ContainsFunc(s.Entries, func(e kernel.ScopeEntry) bool { return e.Kind == kind })
+}
+
+// errLegacyReferenceCaller refuses a create or refresh on the legacy route
+// whose caller authenticated with a reference token, administrators
+// included, as 7.161.26's TokenResource.assertNotReferenceToken does while
+// access.token.block.reference.legacy.token.endpoint is at its default,
+// true (ConstantValues.blockReferenceTokenOnLegacyTokenEndpoint). Its
+// default provider keeps the presented value (AccessTokenAuthenticationProviderV2),
+// so a reference token as Bearer, as the Basic password or as the API key
+// header is refused alike. The message is 7.x's wire text.
+const errLegacyReferenceCaller = legacyTokenRequestError("This endpoint does not support reference tokens as " +
+	"the bearer credential. Use the Access API to create or refresh tokens.")
+
+// presentsReferenceToken reports whether r's credential, read in the order
+// the authentication middleware reads it, is a reference token.
+func presentsReferenceToken(r *http.Request) bool {
+	if key, ok := accessapi.APIKey(r.Header); ok {
+		return accessapi.IsReferenceToken(key)
+	}
+	h := r.Header.Get("Authorization")
+	if strings.HasPrefix(h, "Basic ") {
+		_, password, ok := accessapi.BasicCredentials(h)
+		return ok && accessapi.IsReferenceToken(password)
+	}
+	token, ok := accessapi.BearerToken(h)
+	return ok && accessapi.IsReferenceToken(token)
 }
 
 // legacyTokenRequestError is a refusal the legacy token route answers as
@@ -960,6 +993,10 @@ func (s SecurityAPI) createLegacyToken(w http.ResponseWriter, r *http.Request) {
 		grant: f.Get("grant_type"), username: f.Get("username"), scope: f.Get("scope"),
 		audience: f.Get("audience"), refreshToken: f.Get("refresh_token"),
 		accessToken: f.Get("access_token"), isLegacy: true,
+	}
+	// Only a caller the middleware accepted presents a credential at all.
+	if p, ok := kernel.FromContext(r.Context()); ok && p.TokenID != "" {
+		m.presentsReference = presentsReferenceToken(r)
 	}
 	var err error
 	if v := f.Get("refreshable"); v != "" {
