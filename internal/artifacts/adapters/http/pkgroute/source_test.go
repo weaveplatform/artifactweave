@@ -180,6 +180,7 @@ func TestAccSourceErrorEnvelopes(t *testing.T) {
 		{errors.New("fault"), false, 500},
 		{format.Rejectf(404, "excluded"), false, 404},
 		{&source.HTTPError{Status: 429, RetryAfter: 1500 * time.Millisecond}, false, 429},
+		{kernel.ErrDiskQuota, true, 413},
 	} {
 		res := httptest.NewRecorder()
 		apierror.Write(res, apierror.ProfileNPM, pkgroute.SourceError(tc.err, tc.anonymous))

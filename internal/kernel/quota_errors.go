@@ -50,8 +50,10 @@ var ErrStorageCapacity = &apierror.Error{
 }
 
 // StorageRefusal reports a quota refusal of optional retained storage, a
-// remote cache copy or a transformed copy, which a read then serves
-// without retaining rather than failing.
+// transformed copy, which a read then serves without retaining rather than
+// failing. A remote's cache fill is not optional: 7.x refuses it at
+// ErrDiskQuota and ErrStorageQuota (RemoteRepoBase.downloadAndSave), and
+// only ErrStorageCapacity, which 7.x lacks, serves it without keeping it.
 func StorageRefusal(err error) bool {
 	return errors.Is(err, ErrStorageQuota) || errors.Is(err, ErrDiskQuota) || errors.Is(err, ErrStorageCapacity)
 }

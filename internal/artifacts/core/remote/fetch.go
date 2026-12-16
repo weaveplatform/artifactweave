@@ -177,8 +177,17 @@ func (p *Policy) fetch(
 	u := p.upload(q, permit, opts.Revision, token, res, false)
 	committed, err := p.cache(ctx, q, permit, opts, u)
 	if err != nil {
-		if kernel.StorageRefusal(err) {
-			// Retaining a copy is optional for this read. Quota admission has
+		if quota := quotaRefusal(err); quota != nil {
+			// The upstream answered; only this server refused to keep the
+			// file, so the remote's state records the answer, not a failure.
+			if err := p.RecordResponse(ctx, q, permit, opts.Revision, res); err != nil {
+				return out, err
+			}
+			return out, quota
+		}
+		if errors.Is(err, kernel.ErrStorageCapacity) {
+			// An unmeasurable volume has no 7.x counterpart, so retaining the
+			// copy stays optional for this read [I]. Quota admission has
 			// already rolled its metadata back; do not turn that local refusal
 			// into an upstream failure or disclose another caller's shared
 			// reader. As with an unknown no-store response, each reader makes
@@ -204,6 +213,23 @@ func (p *Policy) fetch(
 	}
 	p.afterDownload(ctx, q, res)
 	return out, nil
+}
+
+// quotaRefusal is the storage quota's refusal of a cache fill, the sentinel
+// alone, or nil. 7.161.26's RemoteRepoBase.downloadAndSave checks the
+// global and project quotas (RepositoryServiceImpl.assertStorageQuota)
+// before it keeps a file in a remote's cache, and DownloadServiceImpl
+// answers the RepoRejectException with its 413, so a fill at the limit is
+// refused rather than served without being kept. 7.x checks before it
+// downloads; the refusal here comes after, at the cache's commit, which no
+// client can tell apart.
+func quotaRefusal(err error) error {
+	for _, quota := range []error{kernel.ErrDiskQuota, kernel.ErrStorageQuota} {
+		if errors.Is(err, quota) {
+			return quota
+		}
+	}
+	return nil
 }
 
 func (p *Policy) direct(

@@ -191,7 +191,10 @@ func Resource(r *http.Request, path, escaped string) source.Resource {
 // existing internal-fault treatment; no upstream body or challenge is relayed.
 // The download policy's refusal answers its own status and message, and
 // IsRefusal still recognises it, so a virtual repository passes over a
-// remote member that refuses.
+// remote member that refuses. The storage quota's refusal of a cache fill
+// (kernel.ErrDiskQuota, kernel.ErrStorageQuota) is passed on as the quota's
+// own answer, 413 under Artifactory's envelope; 7.x's package handlers are
+// closed code, so that they answer the item route's 413 too is inferred [I].
 func SourceError(err error, anonymous bool) error {
 	var failure *source.HTTPError
 	var rejected *format.RejectionError

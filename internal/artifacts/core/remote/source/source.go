@@ -1076,6 +1076,11 @@ func safeError(err error) error {
 	if errors.Is(err, format.ErrStorageFault) || errors.Is(err, kernel.ErrStore) {
 		return err
 	}
+	// The storage quota's refusal of a cache fill is this server's own
+	// answer, 7.x's 413, which names no upstream and no other caller.
+	if errors.Is(err, kernel.ErrDiskQuota) || errors.Is(err, kernel.ErrStorageQuota) {
+		return err
+	}
 	var failure *HTTPError
 	if errors.As(err, &failure) {
 		if failure.Status == 401 || failure.Status == 403 || failure.Status == 429 ||
