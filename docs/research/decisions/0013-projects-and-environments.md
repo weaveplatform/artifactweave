@@ -152,11 +152,18 @@ global `quotaConfig` check that answers 413 too; for a hard limit
 `ProjectsUtils.handleStatusUpdateByQuotaLimitType` sets `PROJ_LIMIT_MSG` with
 `SC_REQUEST_TOO_LONG`, and `UploadServiceImpl` sends that status and message
 back ([#1881](https://github.com/weaveplatform/artifactweave/issues/1881)).
-artifactweave refuses on the committed delta, so a checksum deploy, a copy,
-a move, a trash restore and a repository's move into another project (`POST
-/api/repositories/{key}` with a new `projectKey`) can be refused where 7.x,
-which counts the request's `Content-Length` and checks only deploys, would not;
-in Artifactory's envelope they give the same 413 and message **[I]**. Every other envelope keeps `403`
+7.x checks copy, move and build promotion too: `RepoPathMover` asks
+`projectStorageQuotaDenied`, whose `StorageQuotaMoveCopyValidator` counts the
+file's size, skips a target that is `auto-trashcan` or the source repository,
+and records the same 413 and message, and `BuildPromotionService` checks
+through `BuildRepoGateway.assertStorageQuota` (#2495). artifactweave refuses on
+the committed delta, so a copy, a move and a promotion give that 413 and message
+in Artifactory's envelope. A checksum deploy, a trash restore and a repository's
+move into another project (`POST /api/repositories/{key}` with a new
+`projectKey`) can be refused where 7.x, which counts a deploy's
+`Content-Length`, might not; they give the same 413 and message **[I]**. A trash
+restore targets the original repository, not `auto-trashcan`, so the copy and
+move validator plausibly applies to it too. Every other envelope keeps `403`
 and `project storage quota exceeded` **[I]**, among them the Access attach route
 (`FORBIDDEN`), Docker (`DENIED`) and pub (`FORBIDDEN`): 7.x's Access server and
 its Docker, pub and other package handlers are not in its open sources, and no
