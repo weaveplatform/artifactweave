@@ -66,11 +66,18 @@ Items no source settles are marked **[I]** and listed on
   The message is the page's response description.
 - **Signing fallback.** Debian, RPM and Opkg repositories sign with their own pair:
   `primaryKeyPairRef` for local and federated repositories, `keyPair` for virtual ones.
-  When that field is empty, they sign with the instance key. This happens when the metadata
-  is built, not when the repository is saved. **[I]** 7.161.26's UI writes the reference
-  at save time, but no source shows the REST repository API doing so. Choosing at signing
-  time leaves repository configuration answers unchanged and covers repositories created
-  before the key. A repository's own reference is always used first, including its errors
+  When that field is empty, they sign with the instance key. JFrog's own client settles
+  this: jfrog-cli-artifactory's `artifactory/commands/apt/auth.go`
+  `FetchAndInstallPublicKey` reads the repository's `primaryKeyPairRef` and, when it is
+  empty, fetches the default key from `/api/gpg/key/public` to verify the repository, and
+  the [jf apt](https://docs.jfrog.com/artifactory/docs/jf-apt) page says "If no named
+  primary key is available, the CLI requests the default Artifactory GPG public key", with
+  a troubleshooting row whose cause is "no primary or default GPG key". The choice is made
+  when the metadata is built, not when the repository is saved: 7.161.26's UI writes the
+  reference at save time (`RepoConfigDescriptorBuilder.setDefaultGpgKeyIfNeeded`), which
+  does not change which key signs, and no source shows the REST repository API doing so.
+  Choosing at signing time leaves repository configuration answers unchanged and covers
+  repositories created before the key. A repository's own reference is always used first, including its errors
   (a named pair that does not exist still fails as before).
 - **When the instance key signs.** The instance key signs only once both halves are set
   and the private key unlocks with the stored passphrase and matches the public key. Until

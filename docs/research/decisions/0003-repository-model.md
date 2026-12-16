@@ -144,7 +144,11 @@ handler serves them.
   ([#216 build-info comparison](https://github.com/weaveplatform/artifactweave/issues/216#issuecomment-7580800565)).
 - **Secrets:** reads mask the remote password and sensitive header values for everyone,
   and an update that leaves the password out or sends a masked header back keeps the
-  stored secret.
+  stored secret. A masked value is `""`. 7.x masks a sensitive value to `***`
+  (`Sensitive.maskValue`), and JFrog documents such values as "masked in API
+  responses", but 7.161.26's shared remote configuration (`maskData`) sends header values
+  as stored; that is taken to be a defect, and `""` is kept everywhere, since a `***`
+  written back would need its own keep-the-stored-value rule (research 03).
 - **Non-admin reads:** callers other than administrators see the repositories a
   permission lets them read, holding READ on a target that covers the repository, and
   receive the public subset of its configuration. Path patterns are evaluated in P4.
