@@ -1467,12 +1467,12 @@ func trashStatusRows() []statusCase {
 		{list, tc + "?list", "", "", 401},
 
 		{restore, rs + del + "?to=virt", "admin", "", 400},
-		{restore, rs + del, "admin", "", 400},
 		{restore, rs + del + "?to=missing-repo", "admin", "", 400},
 		{restore, rs + del + "?to=libs-local&transaction-size=0", "admin", "", 400},
 		{restore, rs + del + "?to=libs-local", "user", "", 400},
 		{restore, rs + del + "?to=libs-local", "", "", 401},
-		{restore, rs + del + "?to=libs-local&transaction-size=10", "admin", "", 202},
+		// Without to, a restore puts the item back where it was (#2496).
+		{restore, rs + del + "?transaction-size=10", "admin", "", 202},
 		{restore, rs + del + "?to=libs-local", "admin", "", 404},
 		{restore, rs + "libs-local?to=libs-local", "admin", "", 404},
 		// An admin may restore from a repository that is gone (#380).
