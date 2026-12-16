@@ -209,6 +209,12 @@ type Write struct {
 	// parameters, or the properties a copy or move carries over. Admit may
 	// add or change them.
 	Properties model.Properties
+	// Requested are the matrix parameters a deploy was sent with, whether or
+	// not they are stored: a caller who may not annotate stores none, yet
+	// 7.161.26 still names a Maven snapshot from its build.timestamp
+	// (UploadServiceUtils.adjustMavenSnapshotPath reads the request). Nil
+	// for every other write.
+	Requested model.Properties
 	// Size and Checksums describe the content. For OpChecksum, Checksums is
 	// empty and Size is the length of the sidecar's body as the client
 	// declared it, or -1.

@@ -1135,7 +1135,8 @@ func TestAccCondaShardTrashRestorePreservesNativeBoundary(t *testing.T) {
 			}{
 				{"restore-source-manage", c.Key, api.ActionManage | api.ActionDelete, nil},
 				{"restore-source-metadata", c.Key, api.ActionRead, []string{"**/*.tar.bz2"}},
-				{"restore-generic", "other-local", api.ActionManage | api.ActionRead, nil},
+				// A restore needs Delete where the item lands (#2496).
+				{"restore-generic", "other-local", api.ActionManage | api.ActionRead | api.ActionDelete, nil},
 			} {
 				if err := w.db.Permissions().Create(t.Context(), accesstest.Permission{
 					Name: grant.name,

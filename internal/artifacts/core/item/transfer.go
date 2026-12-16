@@ -64,7 +64,13 @@ type Transfer struct {
 	// IfAbsent requires a new destination file, including when another
 	// writer creates it after planning. A collision rolls back the transfer.
 	IfAbsent bool
-	By       string
+	// ResetStats leaves a moved file without its download statistics, as
+	// 7.161.26's generic mover does for the move API and build promotion
+	// (#2496). A format's own moves (CRAN's archive migration, npm's work
+	// folders, Docker's retained tags and promotions) run on 7.x code that
+	// is closed, so they keep the statistics, as they did before.
+	ResetStats bool
+	By         string
 }
 
 // TransferResult reports a copy or move. Files and Folders count what was
@@ -646,9 +652,10 @@ func (s *Service) apply(ctx context.Context, t Transfer, steps []step, res *Tran
 	return nil
 }
 
-// carry gives landed, the item st wrote, the source's properties and no
-// download statistics, on a move as on a copy: 7.161.26's mover copies a
-// file's info and properties alone (BaseRepoPathMover.copyVfsFile). A file
+// carry gives landed, the item st wrote, the source's properties, and a
+// move the source's statistics too unless t.ResetStats, as a move through
+// 7.161.26's generic mover carries none: it copies a file's info and
+// properties alone (BaseRepoPathMover.copyVfsFile). A file
 // landing on another replaces it whole, as the mover deletes the target
 // before it writes the source (MoveCopyHelper.overrideTargetFileIfExist),
 // so none of the replaced file's properties or statistics are left. A
@@ -673,10 +680,17 @@ func (s *Service) carry(
 			return fmt.Errorf("item: properties of %s: %w", st.dst, err)
 		}
 	}
-	if !replaced {
+	var stats model.ItemStats
+	if t.Move && !t.ResetStats && st.src.ID != 0 {
+		var err error
+		if stats, err = items.Stats(ctx, st.src.ID); err != nil {
+			return fmt.Errorf("item: statistics of %s: %w", st.src.FullPath(), err)
+		}
+	}
+	if stats == (model.ItemStats{}) && !replaced {
 		return nil
 	}
-	if err := items.PutStats(ctx, landed.ID, model.ItemStats{}); err != nil {
+	if err := items.PutStats(ctx, landed.ID, stats); err != nil {
 		return fmt.Errorf("item: statistics of %s: %w", st.dst, err)
 	}
 	return nil

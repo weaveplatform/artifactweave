@@ -298,6 +298,7 @@ func (ArtifactoryAPI) deployRequest(
 		Body:       r.Body,
 		Declared:   pkgroute.DeclaredChecksums(r.Header),
 		Properties: req.Props,
+		Requested:  req.Props,
 		By:         p.Name,
 	}
 }

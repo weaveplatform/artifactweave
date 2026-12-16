@@ -331,6 +331,7 @@ func (pr *promoter) relocate(ctx context.Context, files []located) ([]located, e
 				To:   item.Target{Repo: pr.target, Path: full},
 				Move: !pr.p.Copy, Dry: pr.p.DryRun, FailFast: pr.p.FailFast,
 				CanOverwrite: overwrite && pr.a.Item(pr.target, full, api.ActionDelete),
+				ResetStats:   true,
 				By:           pr.p.By,
 			})
 			if errors.Is(err, item.ErrInvalidTransfer) {

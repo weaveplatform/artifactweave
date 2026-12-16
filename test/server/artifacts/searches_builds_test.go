@@ -12,6 +12,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/aql"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/build"
 	artmodel "github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
@@ -283,7 +284,8 @@ func TestAccBuildSearchStoreErrors(t *testing.T) {
 	for fail, req := range map[string][2]string{
 		"dependencies": {"GET /artifactory/api/search/dependency?sha1=" + sha1Hex("dep"), ""},
 		"runs":         {"POST /artifactory/api/search/buildArtifacts", `{"buildName":"app","buildNumber":"1"}`},
-		"find":         {"POST /artifactory/api/search/buildArtifacts", `{"buildName":"app","buildNumber":"1"}`},
+		// The build's files are found by their build properties (#2496).
+		"search": {"POST /artifactory/api/search/buildArtifacts", `{"buildName":"app","buildNumber":"1"}`},
 	} {
 		w := buildSearchWorld(
 			t,
@@ -310,7 +312,7 @@ func (f buildSearchFaults) Builds() port.BuildStore {
 }
 
 func (f buildSearchFaults) Items() port.ItemStore {
-	return faultyChecksumSearch{f.Store.Items(), f.fail}
+	return faultyItemSearch{f.Store.Items(), f.fail}
 }
 
 type faultyBuildSearch struct {
@@ -340,18 +342,18 @@ func (f faultyBuildSearch) Runs(
 	return f.BuildStore.Runs(ctx, project, name, p)
 }
 
-type faultyChecksumSearch struct {
+type faultyItemSearch struct {
 	port.ItemStore
 	fail string
 }
 
-func (f faultyChecksumSearch) FindByChecksum(
+func (f faultyItemSearch) Search(
 	ctx context.Context,
-	c kernel.Checksums,
-	p kernel.Page,
-) ([]artmodel.Item, string, error) {
-	if f.fail == "find" {
-		return nil, "", errBoom
+	q *aql.Query,
+	o aql.Options,
+) ([]aql.Hit, error) {
+	if f.fail == "search" {
+		return nil, errBoom
 	}
-	return f.ItemStore.FindByChecksum(ctx, c, p)
+	return f.ItemStore.Search(ctx, q, o)
 }

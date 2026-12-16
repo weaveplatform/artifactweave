@@ -109,6 +109,10 @@ against Jira and the legacy release notes (2026-10-18, #378).
   properties alone (`BaseRepoPathMover.copyVfsFile`, which `moveFile` uses too); the flat
   mover the trash restore uses builds the target's row with properties and no statistics
   (`BulkProvider.getItemInfoRow`). Before #2496 a move here kept the source's statistics.
+  That holds for the move API and build promotion, which use that mover. A format's own
+  moves (CRAN's archive migration, npm's work folders, Docker's retained tags and
+  promotions) run on 7.x code that is closed, so they keep the source's statistics as
+  before (`item.Transfer.ResetStats`).
 
 **Blobs.** `internal/platform/blob` is a content-addressed store keyed by sha256. Every
 upload computes four checksums in one pass: SHA-256, SHA-512, SHA-1 and MD5. The other three
