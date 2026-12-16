@@ -147,7 +147,8 @@ qualification. The two workflows are recorded separately from v3 in the P9 exit 
 `POST /artifactory/api/nuget/<repository>/reindex` and the same endpoint with
 `<repository>-cache` schedule one persistent `reindex` job under the owning remote key
 ([#700](https://github.com/weaveplatform/artifactweave/issues/700)). Both require current
-Manage on that remote. A permission naming only the cache alias does not grant access.
+Manage on that remote. A permission target naming the cache form grants it, as it names
+the remote ([decision 0006](../research/decisions/0006-authorization-native-permission-model.md)).
 HTTP 200 and `NuGet reindex calculation for repository '<requested-key>' accepted.` mean
 that scheduling succeeded; they do not mean the worker has finished.
 

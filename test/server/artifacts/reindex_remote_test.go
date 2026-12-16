@@ -64,22 +64,21 @@ func TestAccRemoteReindexRechecksCurrentAuthority(t *testing.T) {
 	}
 }
 
-func TestAccRemoteReindexCacheAliasDoesNotGrantManage(t *testing.T) {
+// A target spelled as the remote's cache names the remote, as 7.x stores a
+// remote's key in an ACL (decision 0006), so it grants Manage through either
+// key and the work lands under the remote's own key.
+func TestAccRemoteReindexCacheAliasGrantsManage(t *testing.T) {
 	w := newItemWorld(t, false)
 	createRemoteReindexGrant(t, w, "remote-cache")
 	for _, key := range []string{"remote", "remote-cache"} {
 		wantStatus(
 			t,
 			w.do("POST", "/artifactory/api/nuget/"+key+"/reindex", "deployer", ""),
-			http.StatusForbidden,
+			http.StatusOK,
 		)
 	}
-	if _, err := w.db.WorkQueue().
-		Get(t.Context(), format.KindReindex, "remote"); !errors.Is(
-		err,
-		kernel.ErrNotFound,
-	) {
-		t.Fatal("alias-only grant queued work", err)
+	if _, err := w.db.WorkQueue().Get(t.Context(), format.KindReindex, "remote"); err != nil {
+		t.Fatal("a grant on the cache spelling queued no work", err)
 	}
 }
 
