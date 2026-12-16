@@ -4,7 +4,7 @@ Qualification record for [#2336](https://github.com/weaveplatform/artifactweave/
 The candidate commit is `b9371b27e6261f3c249e9d35ffd30e5105423065`. Request deadlines, health and metrics,
 recovery drills and release image tests have landed. Qualification uses the passing
 full hosted workflow under the maintainer’s 2026-12-16 direction. v0.6.0 is
-published. Verification of the published artifacts is tracked in #2379.
+published and its artifacts passed verification. Maintainer closeout is tracked in #2379.
 
 ## Tasks
 
@@ -26,7 +26,7 @@ published. Verification of the published artifacts is tracked in #2379.
 | OBS-07 | [#2371](https://github.com/weaveplatform/artifactweave/issues/2371) | [#2480](https://github.com/weaveplatform/artifactweave/pull/2480) | [`15da5c2dd`](https://github.com/weaveplatform/artifactweave/commit/15da5c2dd4e0c29a020ea175e72ab9b93f4c6d88) | `TestAccDistributionMetricsServed` |
 | OBS-08 | [#2355](https://github.com/weaveplatform/artifactweave/issues/2355) | [#2398](https://github.com/weaveplatform/artifactweave/pull/2398) | [`b16b09408`](https://github.com/weaveplatform/artifactweave/commit/b16b094083095725d52ce57ca9bf285f6df7b32f) | `docs/implementation/capability-roadmap.md` |
 | QUA-01 | [#2378](https://github.com/weaveplatform/artifactweave/issues/2378) | [#2490](https://github.com/weaveplatform/artifactweave/pull/2490) | Recorded by its merge | This record |
-| QUA-02 | [#2379](https://github.com/weaveplatform/artifactweave/issues/2379) | pending QUA-02 | Pending | See Release, added by QUA-02 |
+| QUA-02 | [#2379](https://github.com/weaveplatform/artifactweave/issues/2379) | [#2491](https://github.com/weaveplatform/artifactweave/pull/2491) | Recorded by its merge | See [Release](#release). Maintainer closeout remains open. |
 | REC-01 | [#2356](https://github.com/weaveplatform/artifactweave/issues/2356) | [#2406](https://github.com/weaveplatform/artifactweave/pull/2406) | [`c75fa5043`](https://github.com/weaveplatform/artifactweave/commit/c75fa5043f3b9513edc825ffc71f377729df0562) | `docs/research/recovery-point-rules.md` |
 | REC-02 | [#2357](https://github.com/weaveplatform/artifactweave/issues/2357) | [#2423](https://github.com/weaveplatform/artifactweave/pull/2423) | [`295378e4f`](https://github.com/weaveplatform/artifactweave/commit/295378e4f26dd48981ddb3f952ae628b34fbc822) | `test/acceptance/features/restore_drill.feature` |
 | REC-03 | [#2372](https://github.com/weaveplatform/artifactweave/issues/2372) | [#2480](https://github.com/weaveplatform/artifactweave/pull/2480) | [`15da5c2dd`](https://github.com/weaveplatform/artifactweave/commit/15da5c2dd4e0c29a020ea175e72ab9b93f4c6d88) | `docs/operations/backup-restore.md` |
@@ -89,8 +89,8 @@ list against the qualifying commit before signoff.
 | Criterion | Evidence |
 |---|---|
 | Release tagged | [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0), see [Release](#release) |
-| Fresh-instance Terraform apply | Job 153338903789 applied all 19 scenarios, verified empty plans and destroyed the fixtures |
-| Container smoke list | Job 153338903789 recorded 11 passes, zero failures and one inapplicable check |
+| Fresh-instance Terraform apply | Qualification job 153338903789 and published-image job 153417820453 applied all 19 scenarios, verified empty plans and destroyed the fixtures |
+| Container smoke list | Qualification job 153338903789 passed 11 checks. Published-image job 153417820453 passed all 12, including signature verification. |
 | Metrics and runtime | OBS-01 through OBS-08 and RUN-01 through RUN-05 |
 | Threat review and fuzzing | SEC-01 through SEC-06. Whole-document review remains unrecorded. |
 | Packaging and operations | #507, #510, REL-03, REL-04 and REC-03 |
@@ -140,7 +140,7 @@ are identified where they remain outstanding.
 | REL | Snapshot | Job 153338903789 passed the smoke list and all 19 Terraform scenarios. |
 | REL | Coverage | Coverage job 153375312709 passed both floors. |
 | REL | Published image dispatch | #2385 and #2399 define the dispatch. The release-tag run belongs to #2379. |
-| REL | Installation | [Installation guide](../operations/install.md) and #2400. Published release walkthrough remains with #2379. |
+| REL | Installation | [Installation guide](../operations/install.md) and #2400. See [Release](#release) for the verified macOS arm64 first start. |
 | REL | Fixture inventory | Makefile, [deployment index](../../deploy/artifactweave/README.md) and [CI guide](../testing/ci.md#terraform-scenarios) |
 | REL | Operator references | [Monitoring guide](../operations/monitoring.md) and configuration changes in #2486 |
 | REL | Exit wording | [P18 plan](plan.md#p18-hardening-and-release) links the automated smoke list. |
@@ -148,9 +148,9 @@ are identified where they remain outstanding.
 | QUA | Task coverage | 36 rows in Tasks. Release verification remains open. |
 | QUA | Build status | See Earlier phases. |
 | QUA | Comparison register | See Inferred answers. |
-| QUA | Published checksums and signatures | Awaiting #2379 |
-| QUA | Published image | Awaiting the #2379 dispatch at the release tag |
-| QUA | Duplicate tag and Latest | Maintainer verification under #2379 |
+| QUA | Published checksums and signatures | See the verified checksum and image signatures in [Release](#release). |
+| QUA | Published image | Job 153417820453 passed the smoke list and all 19 Terraform scenarios at the release tag. |
+| QUA | Duplicate tag and Latest | GitHub marks v0.6.0 Latest. The duplicate release and tag remain. |
 | QUA | Blocker closure | #2408 remains open. The all-closed condition remains unmet. |
 
 ## Merged-main gate
@@ -234,7 +234,7 @@ started at 12:16:26 UTC and succeeded at 12:28:33 UTC.
 | Installation | The macOS arm64 archive reported `artifactweave 0.6.0` and commit `ae93fb3e2d120f627067403d8e2b377cef516d60`. A fresh instance on loopback returned `{"code":"OK"}` on the documented readiness path and exited cleanly after SIGTERM. |
 | Image index | `sha256:3638797f22166973c836202ad4efa42dd3a4a3587fc815383e0677e8bcc3852b`. The tags `0.6.0`, `0.6` and `latest` resolved to this same digest. |
 | Image signature and attestations | Cosign verified the index digest against the same release workflow identity and OIDC issuer. The index has `linux/amd64` and `linux/arm64` manifests and the expected release commit annotation. Buildx returned both SBOM and provenance attestations. |
-| Published image smoke and Terraform | [Run 49796662636](https://github.com/weaveplatform/artifactweave/actions/runs/49796662636/job/153417820453) was dispatched at `v0.6.0`. Result pending. |
+| Published image smoke and Terraform | [Run 49796662636](https://github.com/weaveplatform/artifactweave/actions/runs/49796662636/job/153417820453) succeeded at 12:36:37 UTC after pulling the verified index digest above. Smoke summary `12 passed, 0 failed, 0 not applicable`. All 19 Terraform scenarios applied, planned empty and were destroyed against `ghcr.io/weaveplatform/artifactweave:0.6.0`. |
 
 | Platform | Archive | SBOM |
 |---|---|---|
