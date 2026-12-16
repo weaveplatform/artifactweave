@@ -7,4 +7,4 @@
 # file, the image and the ".NET" scenario label name no version (#1241). The
 # job builds it as artifactweave-accept-dotnet and runs it with --network
 # host, so NuGet reaches the binary on 127.0.0.1.
-FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d
+FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01
