@@ -3,8 +3,8 @@
 Qualification record for [#2336](https://github.com/weaveplatform/artifactweave/issues/2336), baseline `286ced7a4`.
 The candidate commit is `b9371b27e6261f3c249e9d35ffd30e5105423065`. Request deadlines, health and metrics,
 recovery drills and release image tests have landed. Qualification uses the passing
-full hosted workflow under the maintainer’s 2026-12-16 direction. Publication
-and verification of the released artifacts are tracked in #2379.
+full hosted workflow under the maintainer’s 2026-12-16 direction. v0.6.0 is
+published. Verification of the published artifacts is tracked in #2379.
 
 ## Tasks
 
@@ -88,7 +88,7 @@ list against the qualifying commit before signoff.
 
 | Criterion | Evidence |
 |---|---|
-| Release tagged | pending QUA-02 |
+| Release tagged | [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0), see [Release](#release) |
 | Fresh-instance Terraform apply | Job 153338903789 applied all 19 scenarios, verified empty plans and destroyed the fixtures |
 | Container smoke list | Job 153338903789 recorded 11 passes, zero failures and one inapplicable check |
 | Metrics and runtime | OBS-01 through OBS-08 and RUN-01 through RUN-05 |
@@ -205,6 +205,53 @@ log establishes the failed assertion. Its cause remains unconfirmed.
 The run was stopped at 12:12:04 UTC after 49 minutes and 20 seconds,
 with 600 passing package results and one reported failing package. The local
 coverage report, vulnerability check and cross-compiles did not run.
+
+## Release
+
+The maintainer selected 0.6.0 on 2026-12-16. Release-please already proposed
+that version. The range from the qualification commit to the tag contains
+two commits.
+
+| Commit | Change |
+|---|---|
+| `c48af622` | Phase 18 qualification record, #2490 |
+| `ae93fb3e2d120f627067403d8e2b377cef516d60` | Release version and changelog, #2417 |
+
+The [release pull request](https://github.com/weaveplatform/artifactweave/pull/2417)
+merged at 12:16:04 UTC. GitHub published the
+[v0.6.0 release](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0)
+at 12:16:24 UTC and marked it Latest. The tag points to the release merge.
+Running `GOWORK=off go run ./tools/releaseversion -tag v0.6.0` on that
+commit confirmed the tag, manifest, CHANGELOG and version markers all say
+0.6.0. [Build and signing run 49794436398](https://github.com/weaveplatform/artifactweave/actions/runs/49794436398)
+started at 12:16:26 UTC and succeeded at 12:28:33 UTC.
+
+| Check | Published evidence |
+|---|---|
+| Checksum signature | Cosign v3.1.6 returned `Verified OK` for `artifactweave_0.6.0_checksums.txt`, using the `release.yml@refs/tags/v0.6.0` identity and the GitHub Actions OIDC issuer. |
+| Asset inventory and checksums | 14 assets total. `shasum -a 256 -c` returned 12 `OK` lines, covering the six archives and six SBOMs, with every checksum entry present. |
+| SBOMs | Six SPDX-2.3 documents, one for each archive listed below. |
+| Installation | The macOS arm64 archive reported `artifactweave 0.6.0` and commit `ae93fb3e2d120f627067403d8e2b377cef516d60`. A fresh instance on loopback returned `{"code":"OK"}` on the documented readiness path and exited cleanly after SIGTERM. |
+| Image index | `sha256:3638797f22166973c836202ad4efa42dd3a4a3587fc815383e0677e8bcc3852b`. The tags `0.6.0`, `0.6` and `latest` resolved to this same digest. |
+| Image signature and attestations | Cosign verified the index digest against the same release workflow identity and OIDC issuer. The index has `linux/amd64` and `linux/arm64` manifests and the expected release commit annotation. Buildx returned both SBOM and provenance attestations. |
+| Published image smoke and Terraform | [Run 49796662636](https://github.com/weaveplatform/artifactweave/actions/runs/49796662636/job/153417820453) was dispatched at `v0.6.0`. Result pending. |
+
+| Platform | Archive | SBOM |
+|---|---|---|
+| macOS amd64 | `artifactweave_0.6.0_darwin_amd64.tar.gz` | `artifactweave_0.6.0_darwin_amd64.tar.gz.sbom.spdx.json` |
+| macOS arm64 | `artifactweave_0.6.0_darwin_arm64.tar.gz` | `artifactweave_0.6.0_darwin_arm64.tar.gz.sbom.spdx.json` |
+| Linux amd64 | `artifactweave_0.6.0_linux_amd64.tar.gz` | `artifactweave_0.6.0_linux_amd64.tar.gz.sbom.spdx.json` |
+| Linux arm64 | `artifactweave_0.6.0_linux_arm64.tar.gz` | `artifactweave_0.6.0_linux_arm64.tar.gz.sbom.spdx.json` |
+| Windows amd64 | `artifactweave_0.6.0_windows_amd64.zip` | `artifactweave_0.6.0_windows_amd64.zip.sbom.spdx.json` |
+| Windows arm64 | `artifactweave_0.6.0_windows_arm64.zip` | `artifactweave_0.6.0_windows_arm64.zip.sbom.spdx.json` |
+
+The other two assets are `artifactweave_0.6.0_checksums.txt` and
+`artifactweave_0.6.0_checksums.txt.sigstore.json`.
+
+As of the release merge, #2408 remained open with no closure timestamp.
+The original tag-blocker criterion remains unmet. The duplicate `v0.3.1`
+release and tag still exist, and `v0.4.0` still points to
+`160081ffb503f7c55ad0039dc98a6954928360ab`.
 
 ## Earlier phases
 
