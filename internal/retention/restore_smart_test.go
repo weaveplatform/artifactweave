@@ -242,3 +242,29 @@ func TestUnitSmartRestoreRefreshKeepsProjectLifetime(t *testing.T) {
 	_, err = m.RefreshRestoreCaller(ctx, kernel.CredentialReference{}, smart)
 	storekit.WantErr(t, err, kernel.ErrBadCredentials)
 }
+
+// TestUnitSmartRestoreReplayConfirmsScopeAndReceipt covers the keyed replay's
+// module checks: a signed-in guard, the scope check SmartRestore makes first,
+// and a receipt that must name a Smart restore in the request's scope.
+func TestUnitSmartRestoreReplayConfirmsScopeAndReceipt(t *testing.T) {
+	w := newSmartRestoreWorld(t)
+	m := w.module(t)
+	lead := smartCaller(t.Context(), "lead")
+	storekit.WantErr(t, m.GuardSmartRestoreReplay(t.Context()), kernel.ErrUnauthenticated)
+	storekit.Must(t, m.GuardSmartRestoreReplay(lead))
+	storekit.Must(t, m.AuthorizeSmartRestore(lead, "team"))
+	storekit.WantErr(t, m.AuthorizeSmartRestore(lead, ""), kernel.ErrForbidden)
+	storekit.WantErr(t, m.ConfirmSmartRestoreReplay(smartCaller(t.Context(), "dev"), "team", 1), kernel.ErrForbidden)
+
+	w.units = teamUnit("team", "life-1")
+	req := model.RestoreRequest{Type: model.RestorePackage, ManifestPaths: []string{"a-1.0-1.json"}, NewPath: "team-libs/restored"}
+	execution := storekit.Get[model.ArchiveExecution](t)(m.SmartRestore(lead, "team", req))
+	storekit.Must(t, m.ConfirmSmartRestoreReplay(lead, "team", execution.ID))
+	storekit.WantErr(t, m.ConfirmSmartRestoreReplay(lead, "team", execution.ID+100), kernel.ErrNotFound)
+	admin := smartCaller(t.Context(), "admin")
+	storekit.WantErr(t, m.ConfirmSmartRestoreReplay(admin, "", execution.ID), kernel.ErrStore)
+	archive := storekit.Get[model.ArchiveExecution](t)(w.db.Archive().CreateExecution(admin, model.ArchiveExecution{
+		Kind: model.ExecutionArchive, PolicyFamily: model.ArchiveSmartV2, ProjectKey: "team",
+	}))
+	storekit.WantErr(t, m.ConfirmSmartRestoreReplay(lead, "team", archive.ID), kernel.ErrStore)
+}
