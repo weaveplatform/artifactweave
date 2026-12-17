@@ -209,7 +209,7 @@ func TestUnitDeliverySendsEachSubscriptionsEventsInOrder(t *testing.T) {
 	if r.count() != 3 || !strings.Contains(r.bodies[0], `"path":"one.jar"`) || !strings.Contains(r.bodies[1], `"path":"two.jar"`) {
 		t.Fatalf("receiver got %v", r.bodies)
 	}
-	if err := (deliveryVerify(r, 0)); err != nil {
+	if err := deliveryVerify(r, 0); err != nil {
 		t.Error(err)
 	}
 	if got := f.records(); len(got) != 0 {

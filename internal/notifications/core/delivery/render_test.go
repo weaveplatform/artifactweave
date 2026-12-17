@@ -156,8 +156,10 @@ func TestUnitDeliveryContentRefusals(t *testing.T) {
 		"rendered URL":     sub(model.WebhookHandler{Type: model.HandlerCustomWebhook, URL: "{{.data.repo_key}}"}),
 		"bad header":       sub(custom("{}", model.Header{Name: "X-Bad", Value: "{{.data.repo_key}}\n"})),
 		"too many secrets": sub(model.WebhookHandler{Type: model.HandlerCustomWebhook, URL: "https://h.example", Secrets: secrets}),
-		"secrets too big": sub(model.WebhookHandler{Type: model.HandlerCustomWebhook, URL: "https://h.example",
-			Secrets: []model.NamedSecret{{Name: "s", Value: strings.Repeat("v", delivery.MaxSecretBytes)}}}),
+		"secrets too big": sub(model.WebhookHandler{
+			Type: model.HandlerCustomWebhook, URL: "https://h.example",
+			Secrets: []model.NamedSecret{{Name: "s", Value: strings.Repeat("v", delivery.MaxSecretBytes)}},
+		}),
 		"no handler":     {Key: "sub"},
 		"unknown type":   sub(model.WebhookHandler{Type: "other", URL: "https://h.example"}),
 		"predefined URL": sub(model.WebhookHandler{Type: model.HandlerWebhook, URL: "ftp://h.example"}),
