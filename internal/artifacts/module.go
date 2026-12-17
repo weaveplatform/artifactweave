@@ -636,7 +636,10 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 			}
 			return model.SourceIdentity{}, source.ErrSuperseded
 		}
-		if port.RemotePolicyChanged(c, current) {
+		// A request carries a project-scoped remote's derived upstream
+		// settings (remote.SourceConfig), which the saved one never has;
+		// compared raw, every read through the share would be superseded.
+		if port.RemotePolicyChanged(remote.SourceConfig(c), remote.SourceConfig(current)) {
 			return model.SourceIdentity{}, source.ErrSuperseded
 		}
 		id, err := platformtx.Remember(ctx, inTx, remoteIdentityKey(c.Key), func() (model.SourceIdentity, error) {

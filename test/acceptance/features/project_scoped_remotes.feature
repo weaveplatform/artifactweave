@@ -59,7 +59,7 @@ Feature: Project-scoped remote repositories read a repository another project sh
     When I run curl "-fsS -u admin:{password} {url}/beta-virtual/tools/tool.txt"
     Then the command succeeds
     And the output contains "shared tool"
-    When I run jf "rt dl beta-generic/tools/tool.txt downloaded/ --flat"
+    When I run jf "rt dl beta-generic/tools/tool.txt {dir}/downloaded/ --flat --url {url} --user admin --password {password}"
     Then the command succeeds
     And the file "downloaded/tool.txt" contains "shared tool"
     # A read-only share serves only what the shared repository holds.
