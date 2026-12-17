@@ -35,12 +35,16 @@ type smartPackageForm struct {
 	IncludeAllProjects      bool                `json:"includeAllProjects"`
 	IncludedProjects        []string            `json:"includedProjects"`
 	CreatedBefore           int                 `json:"createdBeforeInDays"`
+	CreatedBeforeMonths     int                 `json:"createdBeforeInMonths"`
 	LastDownloadedBefore    int                 `json:"lastDownloadedBeforeInDays"`
+	LastDownloadedMonths    int                 `json:"lastDownloadedBeforeInMonths"`
 	KeepLast                int                 `json:"keepLastNVersions"`
 	IncludedProperties      map[string][]string `json:"includedProperties"`
 	ExcludedProperties      map[string][]string `json:"excludedProperties"`
 	IncludedPackageVersions []string            `json:"includedPackageVersions"`
 	ExcludedPackageVersions []string            `json:"excludedPackageVersions"`
+	IncludedFolderPaths     []string            `json:"includedFolderPaths"`
+	ExcludedFolderPaths     []string            `json:"excludedFolderPaths"`
 }
 
 type packageRule struct {
@@ -51,6 +55,7 @@ type packageRule struct {
 	protectNewest                          bool
 	matchesAge                             func(artifactsapi.IndexVersion) bool
 	includedProperties, excludedProperties map[string][]string
+	folders                                selection.Folders
 }
 
 func legacyPackages(project string, raw []byte) (packageRule, error) {
@@ -128,13 +133,14 @@ func smartPackages(policy model.ArchivePolicy, at time.Time) (packageRule, error
 		excludedPackages:   form.ExcludedPackages,
 		excludedVersions:   selection.CompilePatterns(form.ExcludedPackageVersions),
 		includedProperties: form.IncludedProperties, excludedProperties: form.ExcludedProperties,
+		folders: selection.NewFolders(form.IncludedFolderPaths, form.ExcludedFolderPaths),
 		matchesAge: func(v artifactsapi.IndexVersion) bool {
 			downloaded := v.LastDownloaded
 			if downloaded.IsZero() {
 				downloaded = v.Created
 			}
-			return selection.OldEnough(v.Created, at, form.CreatedBefore, 0) &&
-				selection.OldEnough(downloaded, at, form.LastDownloadedBefore, 0)
+			return selection.OldEnough(v.Created, at, form.CreatedBefore, form.CreatedBeforeMonths) &&
+				selection.OldEnough(downloaded, at, form.LastDownloadedBefore, form.LastDownloadedMonths)
 		},
 	}, nil
 }
@@ -143,7 +149,7 @@ func validateSmartPackages(project string, f smartPackageForm) error {
 	if len(f.PackageTypes) == 0 || len(f.Repos) == 0 || len(f.IncludedPackages) != 1 {
 		return invalidSelection("searchCriteria requires packageTypes, repos and exactly one included package")
 	}
-	if f.KeepLast < 0 || f.CreatedBefore < 0 || f.LastDownloadedBefore < 0 {
+	if f.KeepLast < 0 || f.CreatedBefore < 0 || f.LastDownloadedBefore < 0 || f.CreatedBeforeMonths < 0 || f.LastDownloadedMonths < 0 {
 		return invalidSelection("age and keepLastNVersions must be nonnegative")
 	}
 	if project != "" && (f.IncludeAllProjects || len(f.IncludedProjects) != 0) {
@@ -280,6 +286,7 @@ func (s Selector) walkVersionFiles(
 			props[key] = append(props[key], accepted...)
 		}
 	}
+	needsLead := len(props) != 0 || rule.folders.Active()
 	files := versionFiles{items: []CandidateItem{}, leadMatches: true}
 	err := walkIndex(func(page kernel.Page) ([]artifactsapi.IndexFile, string, error) {
 		return s.PackageIndex.Files(ctx, version, props, page)
@@ -295,7 +302,7 @@ func (s Selector) walkVersionFiles(
 		if file.LastDownloaded.After(files.lastDownloaded) {
 			files.lastDownloaded = file.LastDownloaded
 		}
-		if len(props) != 0 {
+		if needsLead {
 			return files.checkLead(file, rule)
 		}
 		return nil
@@ -303,7 +310,7 @@ func (s Selector) walkVersionFiles(
 	if err != nil {
 		return err
 	}
-	if len(files.items) == 0 || files.unsafe || (len(props) != 0 && (!files.hasLead || !files.leadMatches)) {
+	if len(files.items) == 0 || files.unsafe || (needsLead && (!files.hasLead || !files.leadMatches)) {
 		return nil
 	}
 	current, err := s.PackageIndex.Version(ctx, version, rule.keep)
@@ -338,8 +345,10 @@ func (f *versionFiles) checkLead(file artifactsapi.IndexFile, rule packageRule) 
 	if f.hasLead && f.bestLead.Lead.Single != lead.Single {
 		return fmt.Errorf("mixed archive lead classifications: %w", kernel.ErrStore)
 	}
+	folder := selection.FolderOf(file.Path)
 	matches := !matchesPropertyValue(rule.excludedProperties, file.Properties) &&
-		(len(rule.includedProperties) == 0 || matchesPropertyValue(rule.includedProperties, file.Properties))
+		(len(rule.includedProperties) == 0 || matchesPropertyValue(rule.includedProperties, file.Properties)) &&
+		!rule.folders.Excluded(folder) && rule.folders.Included(folder)
 	switch {
 	case !f.hasLead:
 		f.bestLead, f.leadMatches = file, matches

@@ -3258,6 +3258,12 @@ type ArchiveSearchCriteria struct {
 	// CreatedBeforeInDays Optional within this object. Select versions created at least this many days before the run starts. A day is 24 hours counted back from the run.
 	CreatedBeforeInDays *int `json:"createdBeforeInDays,omitempty"`
 
+	// CreatedBeforeInMonths Optional within this object. Month-based form of createdBeforeInDays; a month counts as 30 days. Ignored when createdBeforeInDays is set.
+	CreatedBeforeInMonths *int `json:"createdBeforeInMonths,omitempty"`
+
+	// ExcludedFolderPaths Optional within this object. Folder patterns that protect a version, compared with the folder that holds its lead file, as in the package cleanup policy's excludedFolderPaths.
+	ExcludedFolderPaths *[]string `json:"excludedFolderPaths,omitempty"`
+
 	// ExcludedPackageVersions Optional within this object. Versions to protect, exact or with a leading or trailing wildcard.
 	ExcludedPackageVersions *[]string `json:"excludedPackageVersions,omitempty"`
 
@@ -3272,6 +3278,9 @@ type ArchiveSearchCriteria struct {
 
 	// IncludeAllProjects Optional within this object. Global policies only. When true the policy covers repositories of every project. Defaults to false.
 	IncludeAllProjects *bool `json:"includeAllProjects,omitempty"`
+
+	// IncludedFolderPaths Optional within this object. Folder patterns that narrow the policy to versions whose lead file sits in a matching folder, as in the package cleanup policy's includedFolderPaths.
+	IncludedFolderPaths *[]string `json:"includedFolderPaths,omitempty"`
 
 	// IncludedPackageVersions Optional within this object. Versions to include, exact or with a leading or trailing wildcard such as 1.* or *-rc.
 	IncludedPackageVersions *[]string `json:"includedPackageVersions,omitempty"`
@@ -3290,6 +3299,9 @@ type ArchiveSearchCriteria struct {
 
 	// LastDownloadedBeforeInDays Optional within this object. Select versions not downloaded for at least this many days. A version never downloaded counts from its creation.
 	LastDownloadedBeforeInDays *int `json:"lastDownloadedBeforeInDays,omitempty"`
+
+	// LastDownloadedBeforeInMonths Optional within this object. Month-based form of lastDownloadedBeforeInDays (30-day months). Ignored when the day form is set.
+	LastDownloadedBeforeInMonths *int `json:"lastDownloadedBeforeInMonths,omitempty"`
 
 	// PackageTypes Required within this object. Package types the policy covers, for example docker or npm. At least one.
 	PackageTypes []string `json:"packageTypes"`
@@ -5509,6 +5521,9 @@ type PackageCleanupSearchCriteria struct {
 	// CreatedBeforeInMonths Optional within this object. Month-based form of createdBeforeInDays; a month counts as 30 days. Ignored when createdBeforeInDays is set.
 	CreatedBeforeInMonths *int `json:"createdBeforeInMonths,omitempty"`
 
+	// ExcludedFolderPaths Optional within this object. Folder patterns that protect a version: a version whose lead file sits in a matching folder is never deleted. Each pattern is compared with the folder that holds the lead file, from the repository root: an entry without * must equal it, x/* matches folders that start with x/, and */x matches folders that end with /x. Entries are trimmed; absent or empty means no folder is excluded.
+	ExcludedFolderPaths *[]string `json:"excludedFolderPaths,omitempty"`
+
 	// ExcludedPackageVersions Optional within this object. Version strings or wildcard patterns (for example *.0) that are never deleted.
 	ExcludedPackageVersions *[]string `json:"excludedPackageVersions,omitempty"`
 
@@ -5526,6 +5541,9 @@ type PackageCleanupSearchCriteria struct {
 
 	// IncludeAllStages Optional within this object. When true the policy covers repositories in every environment and includedStages must be empty. Defaults to true.
 	IncludeAllStages *bool `json:"includeAllStages,omitempty"`
+
+	// IncludedFolderPaths Optional within this object. Folder patterns that narrow the policy to versions whose lead file sits in a matching folder, compared as for excludedFolderPaths. A version with no lead file is then never selected. Absent or empty means every folder.
+	IncludedFolderPaths *[]string `json:"includedFolderPaths,omitempty"`
 
 	// IncludedPackageVersions Optional within this object. Version strings or wildcard patterns (for example 1.*) to clean up. Omitted means every version that meets the other conditions.
 	IncludedPackageVersions *[]string `json:"includedPackageVersions,omitempty"`

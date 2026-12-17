@@ -249,3 +249,35 @@ func TestUnitArchivePackageRefreshAllowsMetadataOnlyChange(t *testing.T) {
 		})
 	}
 }
+
+// Before #1770 the folder lists and month ages were kept in the stored
+// document but ignored by selection, so every case below was archived.
+func TestUnitArchiveSmartSelectionAppliesFolderPathsAndMonths(t *testing.T) {
+	at := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	const base = `{"packageTypes":["maven"],"repos":["libs*"],"includedPackages":["widget"]`
+	for name, tc := range map[string]struct {
+		extra string
+		want  int
+	}{
+		"no path rule":               {``, 1},
+		"included folder":            {`,"includedFolderPaths":["com/acme/*"]`, 1},
+		"folder not included":        {`,"includedFolderPaths":["org/other/*"]`, 0},
+		"folder excluded":            {`,"excludedFolderPaths":["*/widget/1.0"]`, 0},
+		"exclusion wins":             {`,"includedFolderPaths":["com/*"],"excludedFolderPaths":["com/acme/widget/1.0"]`, 0},
+		"created months too recent":  {`,"createdBeforeInMonths":1`, 0},
+		"download months too recent": {`,"lastDownloadedBeforeInMonths":1`, 0},
+		"days override months":       {`,"createdBeforeInDays":3,"createdBeforeInMonths":1`, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			index, v := packagePreviewIndex(at)
+			for i := range index.files[v.ID] {
+				index.files[v.ID][i].Path = "com/acme/widget/1.0/" + index.files[v.ID][i].Path
+			}
+			s := Selector{Tx: previewTx{}, PackageIndex: index}
+			got, err := s.Select(t.Context(), archivePolicy(model.ArchiveSmartV2, base+tc.extra+`}`), at)
+			if err != nil || len(got) != tc.want {
+				t.Fatalf("selected %d versions, %v; want %d", len(got), err, tc.want)
+			}
+		})
+	}
+}

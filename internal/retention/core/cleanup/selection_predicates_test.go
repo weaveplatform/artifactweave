@@ -82,3 +82,32 @@ func TestUnitCleanupSelectionAgeBoundaryAndNeverDownloaded(t *testing.T) {
 		t.Fatal("month form overrode explicit day form")
 	}
 }
+
+// Before #1770 both path lists were dropped on input, so these versions were
+// all selected. Path rules join the other criteria with AND and an exclusion wins.
+func TestUnitCleanupVersionSelectionAppliesFolderPaths(t *testing.T) {
+	facts := func(folder string) versionFacts {
+		return versionFacts{Package: "com.acme:app", Version: "1.0", LeadFolder: folder, LeadProperties: map[string][]string{"stage": {"rc"}}}
+	}
+	for _, tc := range []struct {
+		name     string
+		criteria model.CleanupCriteria
+		folder   string
+		want     Reason
+	}{
+		{"included prefix", model.CleanupCriteria{IncludedFolderPaths: []string{"com/acme/*"}}, "com/acme/app/1.0", ReasonSelected},
+		{"outside included", model.CleanupCriteria{IncludedFolderPaths: []string{"com/acme/*"}}, "org/other/app/1.0", ReasonPathNotIncluded},
+		{"excluded suffix", model.CleanupCriteria{ExcludedFolderPaths: []string{"*/1.0"}}, "com/acme/app/1.0", ReasonPathExcluded},
+		{"exclusion beats inclusion", model.CleanupCriteria{IncludedFolderPaths: []string{"com/*"}, ExcludedFolderPaths: []string{"com/acme/app/1.0"}}, "com/acme/app/1.0", ReasonPathExcluded},
+		{"path and property both hold", model.CleanupCriteria{IncludedFolderPaths: []string{"com/*"}, IncludedProperties: map[string][]string{"stage": {"rc"}}}, "com/acme/app/1.0", ReasonSelected},
+		{"property fails before path", model.CleanupCriteria{IncludedFolderPaths: []string{"com/*"}, IncludedProperties: map[string][]string{"stage": {"ga"}}}, "com/acme/app/1.0", ReasonPropertyNotIncluded},
+		{"version fails before path", model.CleanupCriteria{IncludedFolderPaths: []string{"com/*"}, IncludedPackageVersions: []string{"2.*"}}, "com/acme/app/1.0", ReasonVersionNotIncluded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.criteria.IncludedPackages = []string{"**"}
+			if got := newVersionCriteria(tc.criteria, time.Now()).reason(facts(tc.folder)); got != tc.want {
+				t.Fatalf("reason = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

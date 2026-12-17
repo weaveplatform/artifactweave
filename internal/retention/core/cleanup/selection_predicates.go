@@ -19,12 +19,15 @@ type versionFacts struct {
 	Protected               bool
 	Created, LastDownloaded time.Time
 	LeadProperties          map[string][]string
+	// LeadFolder is the repository-relative folder holding the lead file.
+	LeadFolder string
 }
 
 type versionCriteria struct {
 	criteria                             model.CleanupCriteria
 	now                                  time.Time
 	packages, versions, excludedVersions []*regexp.Regexp
+	folders                              selection.Folders
 }
 
 func newVersionCriteria(c model.CleanupCriteria, now time.Time) versionCriteria {
@@ -34,6 +37,7 @@ func newVersionCriteria(c model.CleanupCriteria, now time.Time) versionCriteria 
 		packages:         selection.CompilePatterns(c.IncludedPackages),
 		versions:         selection.CompilePatterns(c.IncludedPackageVersions),
 		excludedVersions: selection.CompilePatterns(c.ExcludedPackageVersions),
+		folders:          selection.NewFolders(c.IncludedFolderPaths, c.ExcludedFolderPaths),
 	}
 }
 
@@ -73,6 +77,13 @@ func (c versionCriteria) reason(v versionFacts) Reason {
 		if !slices.ContainsFunc(v.LeadProperties[key], func(value string) bool { return slices.Contains(included, value) }) {
 			return ReasonPropertyNotIncluded
 		}
+	}
+	// Path rules narrow the scope admitted above; an exclusion always wins.
+	if c.folders.Excluded(v.LeadFolder) {
+		return ReasonPathExcluded
+	}
+	if !c.folders.Included(v.LeadFolder) {
+		return ReasonPathNotIncluded
 	}
 	if !selection.OldEnough(v.Created, c.now, c.criteria.CreatedBeforeInDays, c.criteria.CreatedBeforeInMonths) {
 		return ReasonCreated

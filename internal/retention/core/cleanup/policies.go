@@ -331,7 +331,7 @@ func configuration(p model.CleanupPolicy) model.CleanupPolicy {
 	// SQL JSON omits empty optional collections; the in-memory adapter retains
 	// them. Compare their stored meaning so an identical PUT cannot invalidate
 	// queued work merely because a backend round-trip changed [] into nil.
-	for _, list := range []*[]string{&c.ExcludedRepos, &c.ExcludedPackages, &c.IncludedProjects, &c.IncludedStages, &c.IncludedPackageVersions, &c.ExcludedPackageVersions} {
+	for _, list := range []*[]string{&c.ExcludedRepos, &c.ExcludedPackages, &c.IncludedProjects, &c.IncludedStages, &c.IncludedPackageVersions, &c.ExcludedPackageVersions, &c.IncludedFolderPaths, &c.ExcludedFolderPaths} {
 		if len(*list) == 0 {
 			*list = nil
 		}
