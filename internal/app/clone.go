@@ -142,7 +142,7 @@ func cloneInstance(
 }
 
 func refuseClone(format string, a ...any) error {
-	return fmt.Errorf("%w: "+format, append([]any{ErrCloneRefused}, a...)...)
+	return fmt.Errorf("%w: %s", ErrCloneRefused, fmt.Sprintf(format, a...))
 }
 
 // cloneInUse refuses a database that a process still uses: one that holds

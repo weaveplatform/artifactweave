@@ -134,7 +134,7 @@ func testFederatedClone(t *testing.T, driver peers.Driver) {
 	if _, ok := p.Peer(t, id.InstanceID); ok {
 		t.Fatal("the peer knows the clone before it paired")
 	}
-	if got := expect(t, p, http.MethodGet, stPairings+"federated-repo/*", "", http.StatusOK); got != baseURLs(a.URL) {
+	if got := expect(t, p, http.MethodGet, stPairings+"federated-repo/*", "", http.StatusOK); strings.TrimSpace(got) != baseURLs(a.URL) {
 		t.Fatalf("peer pairings before the clone paired: %s", got)
 	}
 	if r, ok := readRepo(t, p, "fed"); !ok || len(r.Members) != 2 || strings.Contains(strings.Join(r.urls(), " "), clone.URL) {
