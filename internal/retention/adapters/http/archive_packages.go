@@ -8,6 +8,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	artgen "github.com/weaveplatform/artifactweave/internal/platform/gen/artifactory"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
+	"github.com/weaveplatform/artifactweave/internal/platform/idempotency"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
 )
 
@@ -75,5 +76,10 @@ func (s ArchiveRestoreAPI) RestoreArchivedPackages(
 	if err != nil {
 		return nil, restoreError(ctx, err)
 	}
-	return artgen.RestoreArchivedPackages200JSONResponse{ResponseMessage: restoreInitialized, RunSummaryId: int(e.ID)}, nil
+	idempotency.Report(ctx, e.ID)
+	return smartRestoreAccepted(e.ID), nil
+}
+
+func smartRestoreAccepted(id int64) artgen.RestoreArchivedPackages200JSONResponse {
+	return artgen.RestoreArchivedPackages200JSONResponse{ResponseMessage: restoreInitialized, RunSummaryId: int(id)}
 }

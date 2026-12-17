@@ -77,7 +77,7 @@ func TestUnitDeliveryEnvelope(t *testing.T) {
 	}{
 		"user":      {outbox.Actor{Name: "alice"}, `{"id":"alice","isToken":false,"realm":"internal"}`},
 		"ldap":      {outbox.Actor{Name: "carol", Realm: "ldap"}, `{"id":"carol","isToken":false,"realm":"ldap"}`},
-		"token":     {outbox.Actor{Name: "alice", Token: true, Realm: "internal"}, `{"id":"jfac@0001/users/alice","isToken":true,"realm":"internal"}`},
+		"token":     {outbox.Actor{Name: "alice", ViaToken: true, Realm: "internal"}, `{"id":"jfac@0001/users/alice","isToken":true,"realm":"internal"}`},
 		"anonymous": {outbox.Actor{Name: "anonymous", Anonymous: true}, `{"id":"anonymous","isToken":false,"realm":""}`},
 		"system":    {outbox.Actor{System: true}, `{"id":"_system_","isToken":false,"realm":""}`},
 	} {

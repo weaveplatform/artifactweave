@@ -76,7 +76,7 @@ func (o Origin) userContext(f Facts) UserContext {
 		return UserContext{ID: "_system_"}
 	case a.Anonymous:
 		return UserContext{ID: kernel.AnonymousUser}
-	case a.Token:
+	case a.ViaToken:
 		return UserContext{ID: o.issuer() + "/users/" + a.Name, IsToken: true, Realm: realmOr(a.Realm)}
 	default:
 		return UserContext{ID: a.Name, Realm: realmOr(a.Realm)}

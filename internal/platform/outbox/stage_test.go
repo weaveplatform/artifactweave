@@ -21,7 +21,7 @@ func TestUnitActorAllowlist(t *testing.T) {
 	raw, err := json.Marshal(actor)
 	// Whether a token was used, and the realm, are what a webhook's
 	// userContext states (OBS-02); the token's id never leaves.
-	if err != nil || string(raw) != `{"name":"alice","token":true}` {
+	if err != nil || string(raw) != `{"name":"alice","via_token":true}` {
 		t.Fatalf("actor=%s,error=%v", raw, err)
 	}
 	ldap := outbox.ActorFrom(kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "carol", Realm: "ldap"}), "")

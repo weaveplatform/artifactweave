@@ -15,17 +15,25 @@ type Actor struct {
 	Name      string `json:"name,omitempty"`
 	Anonymous bool   `json:"anonymous,omitempty"`
 	System    bool   `json:"system,omitempty"`
-	// Token and Realm are webhook userContext.isToken and .realm. The token
-	// subject is not stored: it is the instance's issuer and Name.
-	Token bool   `json:"token,omitempty"`
-	Realm string `json:"realm,omitempty"`
+	// ViaToken and Realm are webhook userContext.isToken and .realm. The
+	// token subject is not stored: it is the instance's issuer and Name. The
+	// key avoids "token", which event payload guards treat as secret material.
+	ViaToken bool   `json:"via_token,omitempty"`
+	Realm    string `json:"realm,omitempty"`
 }
 
 // ActorFrom captures only public caller identity. A service's explicit by-name
 // is used without request context; unnamed maintenance is identified as system.
 func ActorFrom(ctx context.Context, by string) Actor {
 	if p, ok := kernel.FromContext(ctx); ok {
-		return Actor{Name: p.Name, Anonymous: p.Anonymous, Token: p.ViaToken(), Realm: p.Realm}
+		// The internal realm is stored as no realm, which webhooks render as
+		// "internal", so a request and an in-process call by the same user
+		// record the same fact; a service call's principal carries no realm.
+		realm := p.Realm
+		if realm == "internal" {
+			realm = ""
+		}
+		return Actor{Name: p.Name, Anonymous: p.Anonymous, ViaToken: p.ViaToken(), Realm: realm}
 	}
 	if by != "" {
 		return Actor{Name: by}

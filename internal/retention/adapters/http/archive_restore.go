@@ -28,6 +28,11 @@ type ArchiveRestoreAPI struct {
 	Failures      func(context.Context, int64) ([]restore.FailedUnit, error)
 	GuardReplay   func(context.Context) error
 	ConfirmReplay func(context.Context, int64) error
+	// The Smart restore's keyed replay: its scope check and receipt
+	// confirmation, by the request's projectKey.
+	SmartGuard     func(context.Context) error
+	SmartAuthorize func(context.Context, string) error
+	SmartConfirm   func(context.Context, string, int64) error
 }
 
 // RestoreFromArchive admits a legacy restore and returns its durable string ID.

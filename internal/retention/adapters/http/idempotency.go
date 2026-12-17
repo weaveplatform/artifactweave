@@ -99,5 +99,59 @@ func (s ArchiveRestoreAPI) KeyedBindings() map[string]idempotency.Binding {
 			return restoreError(ctx, err)
 		},
 	}
-	return map[string]idempotency.Binding{"restoreFromArchive": binding}
+	return map[string]idempotency.Binding{"restoreFromArchive": binding, "restoreArchivedPackages": s.smartRestoreBinding()}
+}
+
+// smartRestoreBinding binds a Smart restore admission receipt to its run
+// summary, scoped by the request's projectKey.
+func (s ArchiveRestoreAPI) smartRestoreBinding() idempotency.Binding {
+	project := func(request any) (string, error) {
+		req, ok := request.(artgen.RestoreArchivedPackagesRequestObject)
+		if !ok {
+			return "", errReplayRequest
+		}
+		return httpkit.Deref(req.Params.ProjectKey), nil
+	}
+	return idempotency.Binding{
+		Name: "archive restore admission",
+		Guard: func(ctx context.Context) error {
+			if s.SmartGuard == nil {
+				return fmt.Errorf("smart archive restore replay unavailable: %w", kernel.ErrStore)
+			}
+			return s.SmartGuard(ctx)
+		},
+		Resource: func(ctx context.Context, request any) (any, error) {
+			key, err := project(request)
+			if err != nil {
+				return nil, err
+			}
+			if s.SmartAuthorize == nil {
+				return nil, fmt.Errorf("smart archive restore replay unavailable: %w", kernel.ErrStore)
+			}
+			if err := s.SmartAuthorize(ctx, key); err != nil {
+				return nil, fmt.Errorf("authorize smart archive restore: %w", err)
+			}
+			return struct{ ProjectKey string }{key}, nil
+		},
+		Reload: func(ctx context.Context, request any, receipt idempotency.ReplayReceipt) (any, error) {
+			key, err := project(request)
+			if err != nil {
+				return nil, err
+			}
+			if s.SmartConfirm == nil {
+				return nil, fmt.Errorf("smart archive restore replay unavailable: %w", kernel.ErrStore)
+			}
+			if err := s.SmartConfirm(ctx, key, receipt.ResourceID); err != nil {
+				return nil, err
+			}
+			return smartRestoreAccepted(receipt.ResourceID), nil
+		},
+		Error: func(ctx context.Context, _ any, err error) error {
+			var typed *apierror.Error
+			if errors.As(err, &typed) {
+				return typed
+			}
+			return restoreError(ctx, err)
+		},
+	}
 }

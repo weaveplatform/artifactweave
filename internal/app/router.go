@@ -835,6 +835,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		restoreOps.Smart, restoreOps.Search = cfg.Retention.SmartRestore, cfg.Retention.SearchArchivedPackages
 		restoreOps.Failures = cfg.Retention.RestoreFailures
 		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
+		restoreOps.SmartGuard, restoreOps.SmartAuthorize = cfg.Retention.GuardSmartRestoreReplay, cfg.Retention.AuthorizeSmartRestore
+		restoreOps.SmartConfirm = cfg.Retention.ConfirmSmartRestoreReplay
 	}
 	replicationOps := federationhttp.ReplicationAPI{ManagementBodyLimit: cfg.ManagementBodyLimit}
 	if cfg.Federation != nil {

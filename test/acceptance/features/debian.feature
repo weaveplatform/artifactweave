@@ -43,16 +43,19 @@ Feature: Debian repositories deliver signed apt metadata and real packages
       {"rclass":"<class>","packageType":"debian","ddebSupported":<setting>}
       """
     Then the response status is 200
-    Given a dpkg-built Debian package "alpha" at "1.0" under "debian"
+    # The .ddeb is its own package (beta here), not a renamed copy of the
+    # .deb, which an index lists once. It goes first, so an index that lists
+    # the later .deb was rebuilt after the .ddeb was stored.
+    Given a dpkg-built Debian package "beta" at "1.0" under "debian"
+    And a dpkg-built Debian package "alpha" at "1.0" under "debian"
+    When I deploy the file "debian/beta_1.0_amd64.deb" to "/artifactory/<repo>/pool/main/b/beta/beta_1.0_amd64.ddeb;deb.distribution=stable;deb.component=main;deb.architecture=amd64" as admin
+    Then the response status is 201
+    When I GET "/artifactory/<repo>/pool/main/b/beta/beta_1.0_amd64.ddeb" as admin
+    Then the response status is 200
     When I deploy the file "debian/alpha_1.0_amd64.deb" to "/artifactory/<repo>/pool/main/a/alpha/alpha_1.0_amd64.deb;deb.distribution=stable;deb.component=main;deb.architecture=amd64" as admin
     Then the response status is 201
-    When I deploy the file "debian/alpha_1.0_amd64.deb" to "/artifactory/<repo>/pool/main/a/alpha/alpha-dbgsym_1.0_amd64.ddeb;deb.distribution=stable;deb.component=main;deb.architecture=amd64" as admin
-    Then the response status is 201
-    When I GET "/artifactory/<repo>/pool/main/a/alpha/alpha-dbgsym_1.0_amd64.ddeb" as admin
-    Then the response status is 200
-    When I GET "/artifactory/<repo>/dists/stable/main/binary-amd64/Packages" as admin until the response status is 200
-    Then the response body contains "Filename: pool/main/a/alpha/alpha_1.0_amd64.deb"
-    And the response body <listed> "Filename: pool/main/a/alpha/alpha-dbgsym_1.0_amd64.ddeb"
+    When I GET "/artifactory/<repo>/dists/stable/main/binary-amd64/Packages" as admin until the response body contains "Filename: pool/main/a/alpha/alpha_1.0_amd64.deb"
+    Then the response body <listed> "Filename: pool/main/b/beta/beta_1.0_amd64.ddeb"
 
     Examples:
       | class     | repo          | setting | listed           |

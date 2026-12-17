@@ -175,3 +175,37 @@ func (m *Module) SearchArchivedPackages(
 	}
 	return out, nil
 }
+
+// GuardSmartRestoreReplay fences a keyed Smart restore before its replay:
+// the caller must be signed in. Authority over the scope is checked by the
+// binding's resource and on every replay, since a project administrator may
+// replay only within their project.
+func (m *Module) GuardSmartRestoreReplay(ctx context.Context) error {
+	if _, err := kernel.RequireAuthenticated(ctx); err != nil {
+		return fmt.Errorf("authorize smart archive restore replay: %w", err)
+	}
+	return nil
+}
+
+// AuthorizeSmartRestore makes the scope check SmartRestore makes first, for a
+// keyed request's resource.
+func (m *Module) AuthorizeSmartRestore(ctx context.Context, projectKey string) error {
+	_, err := m.archivedScope(ctx, projectKey)
+	return err
+}
+
+// ConfirmSmartRestoreReplay confirms the receipt points to a Smart restore in
+// the scope the request names, which the caller must still administer.
+func (m *Module) ConfirmSmartRestoreReplay(ctx context.Context, projectKey string, id int64) error {
+	if _, err := m.archivedScope(ctx, projectKey); err != nil {
+		return err
+	}
+	execution, err := m.deps.Store.Archive().Execution(ctx, id)
+	if err != nil {
+		return fmt.Errorf("read smart archive restore receipt execution: %w", err)
+	}
+	if execution.Kind != model.ExecutionRestore || execution.PolicyFamily != model.ArchiveSmartV2 || execution.ProjectKey != projectKey {
+		return fmt.Errorf("smart archive restore receipt identifies another operation: %w", kernel.ErrStore)
+	}
+	return nil
+}
