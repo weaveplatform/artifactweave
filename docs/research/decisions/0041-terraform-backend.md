@@ -2,7 +2,7 @@
 
 Status: Proposed
 
-Implementation status (2026-12-14): **implemented in P8 (Done 2026-10-21)** ([build status](../../implementation/plan.md#build-status)).
+Implementation status (2026-12-17): **implemented in P8 (Done 2026-10-21)** ([build status](../../implementation/plan.md#build-status)); P19 adds the state files' creator properties ([#2512](https://github.com/weaveplatform/artifactweave/issues/2512)) and the decryption when `encryptStates` is turned off ([#2513](https://github.com/weaveplatform/artifactweave/issues/2513)).
 Terraform exercises local execution against the remote state backend, including state history, locking and encrypted storage. P28 owns cloud execution, state-version outputs and legacy-backend migration proof, P28/P41 own OpenTofu proof, P35 owns multi-process locking, P36 owns state migration tooling, and P37 owns advanced replication.
 The 2026-12-14 review left this decision Proposed pending the raw upload contract. The P18 request-body review ([#2363](https://github.com/weaveplatform/artifactweave/issues/2363)) specified a separate 64 MiB limit for buffered raw state.
 
@@ -126,12 +126,24 @@ state version answers 404.
 |---|---|
 | `workspaces/<ws>/` | the workspace folder; while locked, the properties `locked.by` (the user, as 7.x) and `locked.at` (epoch milliseconds) |
 | `workspaces/<ws>/workspace.json` | the workspace record: `name`, `id`, `terraform-version`, `created`, `createdBy`. Never sealed. The workspace exists while this item does **[I]** |
-| `workspaces/<ws>/state.latest.json` | the current state |
-| `workspaces/<ws>/state.<ms>.json` | each earlier state, named by its state version's `<ms>` |
+| `workspaces/<ws>/state.latest.json` | the current state; the properties `terraform.creator` and `terraform.time.created` |
+| `workspaces/<ws>/state.<ms>.json` | each earlier state, named by its state version's `<ms>`, with the same two properties |
 
 - **A state write** is one transaction: `state.latest.json`, if any, moves to
   `state.<its ms>.json`, the new state becomes `state.latest.json`, and the package index
   follows. The server makes the move, so a caller with Deploy needs no Delete for it.
+- **Who wrote a state.** The new `state.latest.json` gets `terraform.creator`, the writing
+  user's name (for a token, the user its subject names, as for `locked.by`), and
+  `terraform.time.created`, its state version's `<ms>` in decimal. The move to
+  `state.<ms>.json` keeps them, so every state file names its own writer. 7.161.26's UI
+  state view (`TerraformBackendViewService`) reads these two properties from the state
+  file it shows **[S]**; which write sets them is in the closed add-on, so setting them on
+  each state's own write is **[I]** ([#2512](https://github.com/weaveplatform/artifactweave/issues/2512)).
+  They are ordinary item properties: the properties API, AQL and the property search see
+  them. 7.x's `TerraformBackendMetadataProvider` leaves them out of the package metadata's
+  user properties **[S]**; artifactweave serves no package-metadata property list, so
+  there is nothing to leave them out of. The properties API does not refuse a client's
+  change to them, as it does for the lock's, since no source says 7.x does **[I]**.
 - **The latest pointer** is the name `state.latest.json`, as in 7.x. The package index
   caches what the API answers without reading the content.
 - **The package index** (decision 0018): the package is the workspace; each state is a
@@ -179,8 +191,34 @@ state version answers 404.
   nothing of the content.
 - A read tells a sealed file from a plain one by the envelope's header, which no state JSON
   starts with. `encryptStates` may therefore change on a repository update or a descriptor
-  PATCH: a change applies to later writes, and files keep the form they were written in. It
-  defaults to `true` at create, and an update that leaves it out keeps it.
+  PATCH, and every read finds each file in whichever form it is in. It defaults to `true` at
+  create, and an update that leaves it out keeps it. A change applies to later writes at
+  once.
+- **Turning it off decrypts the stored states**, as JFrog's knowledge base says 7.x does
+  **[KB]** ([#2513](https://github.com/weaveplatform/artifactweave/issues/2513)). The update
+  (the repository API's or a descriptor PATCH's, through `Repositories.Update`) queues
+  `terraformbackend.decrypt`, keyed by the repository, on the persistent work queue
+  (decision [0033](0033-persistent-work-queue.md)) in its own transaction, and answers
+  without waiting. The work rewrites each sealed state in place, one state per
+  transaction: the same path, times and properties; the plain bytes, their size and
+  checksums; and the package index follows. Work that finds the repository gone, or
+  `encryptStates` on again, does nothing; work that finds it on again part way stops there.
+  7.161.26 hands an `encryptStates` change to its package handler only after the update
+  is saved, and logs a failure there without failing the update **[S]**; how and when its
+  handler decrypts is closed source, so running it as queued work is **[I]**.
+- **A decryption that fails part way.** The update has already succeeded and stays.
+  A state that does not decrypt (one that does not open under the master key, or a store or
+  blob failure) stays sealed, and readable through the backend API wherever the key opens
+  it; each is logged at Warn with its repository and path; the rest are decrypted. The work
+  then fails naming them (the first ten, and a count), so the queue retries it with its
+  backoff and parks it once its attempts run out (decision 0033). A parked decryption runs
+  again on the next state write to the repository, which asks for it afresh, and states
+  already plain are skipped, so a rerun redoes nothing. No source says what 7.x does here
+  **[I]**; the product owner chose this rule (2026-12-17).
+- **Turning it on** applies to later writes only: states already stored keep their form
+  **[I]**. The knowledge base's post-rotation check that states are "re-encrypted with the
+  new master.key" suggests 7.x re-encrypts them too, and 7.161.26 marks a change either way
+  alike **[S]**, but neither says so; the live comparison (#216) settles it.
 - Losing the master key loses every sealed state, as 7.x warns. A state sealed under an old
   key version stays readable while that version is kept; `artifactweave keys rotate`
   (decision 0017) reseals state blobs before an old version can be retired.
@@ -235,7 +273,8 @@ that is not. The tokens page answers 404. Clients using `login.v1` take the sepa
   the folder deletes the workspace. A move out of the repository is a delete here. The
   package index follows through the format hooks.
 - Listings, item info, the storage API, AQL and property searches see the files, their
-  sizes and checksums, and the lock properties.
+  sizes and checksums, the lock properties and each state's `terraform.creator` and
+  `terraform.time.created`.
 - `blackedOut`, the include and exclude patterns, `downloadRedirect` and CDN download do not
   apply to the backend API. 7.x offers neither the blackout nor CDN download for Terraform BE,
   and the download URL must unseal, so it cannot redirect; the patterns are left out
@@ -293,11 +332,18 @@ that is not. The tokens page answers 404. Clients using `login.v1` take the sepa
   file **[J]**; and JFrog's knowledge base (2026-09-24, "How to fix Terraform backend state
   file decryption failures after master.key rotation") says `encryptStates` defaults to true,
   that turning it off decrypts the stored states, and that a key rotation does not re-encrypt
-  existing ones **[KB]**. Here an `encryptStates` change applies to later writes only, and a
-  key rotation reseals (above).
+  existing ones **[KB]**. Here turning `encryptStates` off decrypts the stored states as the
+  article says (above), and a key rotation reseals.
 - **`encryptStates` may change.** JFrog's replication note has users turn the flag off on an
-  existing repository. Reading by the envelope's header makes a change safe without
-  rewriting stored states.
+  existing repository, and its knowledge base has them turn it off around a master key
+  rotation. Reading by the envelope's header keeps every state readable whatever form it is
+  in, so the decryption can run after the update, a state at a time, and a state it has
+  not reached yet, or could not decrypt, is still served.
+- **Decrypt as queued work, and let the update stand.** Decrypting inside the update would
+  make a repository update as slow as its largest workspace history, and one state that
+  does not open would refuse the change the administrator asked for, while 7.x lets the
+  update stand whatever its handler does. The work queue already gives retries, logs and a
+  parked state, and one transaction per state means a failure undoes no other state.
 - **Generic writes refused.** A file put through the item routes would bypass the lock and the
   seal and could replace `state.latest.json` under a running apply. Deleting stays allowed,
   as for any item, and the trash can undoes it.
@@ -322,6 +368,12 @@ that is not. The tokens page answers 404. Clients using `login.v1` take the sepa
   content, and the item model would need items without blobs.
 - *Refuse `encryptStates` changes after create:* would refuse what JFrog's replication note
   asks users to do.
+- *Decrypt in the update's request,* refusing or rolling back the update when a state fails:
+  the update would wait on every state, and one unreadable state would keep a repository
+  sealed that its administrator turned off.
+- *Keep later writes only* (the answer before [#2513](https://github.com/weaveplatform/artifactweave/issues/2513)):
+  leaves states sealed that 7.x stores plain, so the replication and master key rotation
+  steps JFrog documents would not work.
 - *Guard the login fallback* by answering `account/details` with an error whose detail says
   to put a token in `credentials.tfrc.json`: it explains, but refuses a login that can work.
 
@@ -395,6 +447,18 @@ These assignments describe planned work, not current runtime support.
 - #557: the storage, the index and the lock on every store; two concurrent locks yield one
   holder; force-unlock needs Delete; a sealed state round-trips and its item download serves
   the envelope; `encryptStates` off serves the plain state; a trash restore of a workspace.
+- #2512: `TestUnitStateFilesRecordTheirWriting` (each state file's two properties, kept by
+  the move), `TestAccCapabilityPreservesTokenIdentityScopeAndExpiry` (a token caller's
+  creator), `TestAccStatePropertiesAreSearchable` (the properties API, AQL and the property
+  search) and `terraform_backend_api.feature`.
+- #2513: `TestUnitRepositoriesUpdateQueuesTheDecryption` (only turning it off queues the
+  work, in the update's transaction), `TestUnitDecryptStoresSealedStatesPlain` (on every
+  store), `TestUnitDecryptWorkLeavesWhatFailsSealed` (a state that does not open: logged,
+  kept sealed and readable, the work parked and revived by the next write),
+  `TestUnitDecryptWorkNamesTenFailures`, `TestUnitDecryptWorkOwesNothingWhenNotOff`,
+  `TestUnitFaults/Decrypt` (every store or content failure leaves a state sealed and
+  fails the work), `TestAccEncryptStatesOffDecryptsStoredStates`
+  and `terraform_backend_api.feature`.
 - #558: `TestAccRemoteBackendSequence`, `TestAccUploadCapability`,
   `TestAccConcurrentLocksAndUploads` and `TestAccBodyLimitsAndDisconnect`; permanent
   `terraform_backend_api.feature`; status and route-by-principal rows for every route, `account/details` with a valid,

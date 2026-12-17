@@ -28,6 +28,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/removal"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/terraformstate"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/transfer"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/usage"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
@@ -510,14 +511,19 @@ func (m *Module) MavenEager() *maven.MavenEager { return m.mavenEager }
 // 0033); the cache maintenance writes its schedule, so it cannot run in New.
 // It also creates the garbage collector's Quartz schedule at Artifactory's
 // default when no descriptor has set one; an existing schedule is kept, so
-// a restart adds none. The errors are the item service's and the
-// collector's, unwrapped.
+// a restart adds none. It registers the Terraform backend's decryption
+// (terraformbackend.KindDecrypt) too. The errors are the item service's, the
+// state service's and the collector's, unwrapped.
 func (m *Module) RegisterWork(ctx context.Context) error {
 	if err := m.items.RegisterWork(m.work); err != nil {
 		return err //nolint:wrapcheck // the item service names its own errors
 	}
 	if err := m.items.RegisterCacheMaintenance(ctx, m.work); err != nil {
 		return err //nolint:wrapcheck // as above
+	}
+	states := &terraformstate.Service{Items: m.items, Keys: m.keys, Log: m.log}
+	if err := states.RegisterWork(m.work); err != nil {
+		return err //nolint:wrapcheck // the state service names its own errors
 	}
 	return gc.Policies{Store: m.store}.EnsureSchedule(ctx, time.Now()) //nolint:wrapcheck // the collector names its own errors
 }

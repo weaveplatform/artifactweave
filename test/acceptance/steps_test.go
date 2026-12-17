@@ -264,6 +264,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	sc.Step(`^I GET "([^"]*)"$`, w.get)
 	sc.Step(`^I GET "([^"]*)" as admin$`, w.getAsAdmin)
 	sc.Step(`^I GET "([^"]*)" as admin until the response status is (\d+)$`, w.getAsAdminUntil)
+	sc.Step(`^I GET "([^"]*)" as admin until the response body contains "([^"]*)"$`, w.getAsAdminUntilBody)
 	sc.Step(`^I GET "([^"]*)" as "([^"]*)" with password "([^"]*)"$`, w.getAs)
 	sc.Step(`^I GET "([^"]*)" with the kept token "([^"]*)"$`, w.getWithToken)
 	sc.Step(`^the response status is not (\d+)$`, w.statusIsNot)
@@ -567,6 +568,21 @@ func (w *world) getAsAdminUntil(path string, want int) error {
 		}
 		if time.Now().After(deadline) {
 			return w.statusIs(want)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// getAsAdminUntilBody asks again until the body holds want, for content
+// the server's queued work rewrites, such as a decrypted Terraform state.
+func (w *world) getAsAdminUntilBody(path, want string) error {
+	deadline := time.Now().Add(queuedWait)
+	for {
+		if err := w.getAsAdmin(path); err != nil || strings.Contains(string(w.body), want) {
+			return err
+		}
+		if time.Now().After(deadline) {
+			return w.bodyContains(want)
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
