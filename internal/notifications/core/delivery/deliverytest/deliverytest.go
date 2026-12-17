@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"slices"
 	"strings"
 )
@@ -36,14 +37,19 @@ type Fixture struct {
 }
 
 // Fixtures returns every fixture, by file name.
-func Fixtures() ([]Fixture, error) {
-	entries, err := files.ReadDir("testdata")
+func Fixtures() ([]Fixture, error) { return fixturesIn(files) }
+
+// fixturesIn reads the fixtures of fsys's testdata directory, refusing a
+// file with a field the format does not have, so a misspelt key fails
+// rather than leaving its value unchecked.
+func fixturesIn(fsys fs.FS) ([]Fixture, error) {
+	entries, err := fs.ReadDir(fsys, "testdata")
 	if err != nil {
 		return nil, fmt.Errorf("deliverytest: %w", err)
 	}
 	out := make([]Fixture, 0, len(entries))
 	for _, e := range entries {
-		raw, err := files.ReadFile("testdata/" + e.Name())
+		raw, err := fs.ReadFile(fsys, "testdata/"+e.Name())
 		if err != nil {
 			return nil, fmt.Errorf("deliverytest: %w", err)
 		}
@@ -60,8 +66,10 @@ func Fixtures() ([]Fixture, error) {
 }
 
 // For returns the fixture of domain's eventType.
-func For(domain, eventType string) (Fixture, error) {
-	all, err := Fixtures()
+func For(domain, eventType string) (Fixture, error) { return forIn(files, domain, eventType) }
+
+func forIn(fsys fs.FS, domain, eventType string) (Fixture, error) {
+	all, err := fixturesIn(fsys)
 	if err != nil {
 		return Fixture{}, err
 	}

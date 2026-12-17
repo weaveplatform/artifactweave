@@ -16,7 +16,12 @@ func TestUnitShape(t *testing.T) {
 		`{"a":"2","b":{"c":"y","d":[]},"f":[],"g":null}`:                          "$.a: want number, got string",
 		`{"a":2,"b":{"c":"y","d":[{"e":"no"}]},"f":[],"g":null}`:                  "$.b.d[0].e",
 		`{"a":2,"b":{"c":"y","d":[]},"f":[],"g":null} {}`:                         "trailing data",
-		`{"a":`: "payload",
+		`{"a":`:  "payload",
+		`{1:2}`:  "payload",
+		`[,]`:    "payload",
+		`[1`:     "payload",
+		`{"a":1`: "payload",
+		`[{"a":`: "payload",
 	} {
 		err := deliverytest.Shape([]byte(want), []byte(got))
 		switch {
