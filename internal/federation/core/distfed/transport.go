@@ -182,3 +182,50 @@ func (t Transport) Close(ctx context.Context, stream string) error {
 	}
 	return nil
 }
+
+// Diverged reports whether the source's stream has diverged from its edge:
+// the sync engine marked the edge's cursor on it, or this instance's
+// applied position on the edge's status entries (REC-04). An edge's stream
+// and one not registered here read false.
+func (t Transport) Diverged(ctx context.Context, stream string) (bool, error) {
+	s := t.Stream
+	j, ok, err := s.job(ctx, stream)
+	if err != nil || !ok || j.Role != model.DistributionSource {
+		return false, err
+	}
+	c, err := s.Store.Outbox().Cursor(ctx, j.Peer, stream)
+	switch {
+	case err == nil && !c.DivergedAt.IsZero():
+		return true, nil
+	case err != nil && !errors.Is(err, kernel.ErrNotFound):
+		return false, fmt.Errorf("peer %s cursor on %s: %w", j.Peer, stream, err)
+	}
+	m, err := s.Store.Outbox().Applied(ctx, j.Peer, stream)
+	if err != nil {
+		return false, fmt.Errorf("status position on %s: %w", stream, err)
+	}
+	return !m.DivergedAt.IsZero(), nil
+}
+
+// Abandon forgets the source's stream now (forget), in one transaction:
+// its entries, numbering, cursor with the divergence mark and pending
+// notice, applied position, failed fetches and registration. Unlike Cancel
+// it appends no abort, which a diverged stream would never deliver. A late
+// status from the edge then finds no stream here and the edge forgets its
+// own (PushRefused).
+func (t Transport) Abandon(ctx context.Context, stream string) error {
+	s := t.Stream
+	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the callback names its failures
+		j, ok, err := s.lockJob(ctx, stream)
+		switch {
+		case err != nil:
+			return err
+		case !ok:
+			return fmt.Errorf("distribution stream %s: %w", stream, kernel.ErrNotFound)
+		case j.Role != model.DistributionSource:
+			return fmt.Errorf("distribution stream %s is an edge's: %w", stream, kernel.ErrInvalid)
+		}
+		s.log().WarnContext(ctx, "distribution stream abandoned: its records are forgotten", "stream", stream, "edge", j.Peer)
+		return s.forget(ctx, j)
+	})
+}

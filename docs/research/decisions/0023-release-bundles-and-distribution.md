@@ -527,15 +527,26 @@ refused 403 and anonymous 401.
 - A tracker is stuck when one of its jobs that is not final started an hour or more
   ago **[I]** and reads no further than `In queue`: its edge has acknowledged none of its
   entries, or its stream is gone **[I]**. A distribution still moving is never stuck,
-  however long it takes. `GET .../maintenance/stuck_distributions` lists them oldest
-  first as `RBV1` entries, `IN_PROGRESS` when the tracker reads `In progress` and
-  `QUEUED` otherwise. `UNLOCK_STUCK` fails each such job with `general_error`
-  `Unlocked by maintenance` **[I]**, cancelling its stream, and settles the tracker. Its
-  report is the stuck list, with `unlocked` set on a run.
+  however long it takes. A tracker is also stuck at once, whatever its age and progress,
+  when the stream of one of its jobs that is not final diverged from its edge after a
+  restore from backup **[I]** (decision 0021, "Ordered outbox"; DIST-RESET-01,
+  [#2414](https://github.com/weaveplatform/artifactweave/issues/2414)).
+  `GET .../maintenance/stuck_distributions` lists them oldest first as `RBV1` entries,
+  `IN_PROGRESS` when the tracker reads `In progress` and `QUEUED` otherwise.
+  `UNLOCK_STUCK` fails each job stuck by age with `general_error`
+  `Unlocked by maintenance` **[I]**, cancelling its stream, and settles the tracker. A
+  diverged job fails instead with `Distribution stream diverged` **[I]**, and its stream
+  is forgotten at once with every record of it and no `abort` entry, which the stream
+  could not deliver. A tracker listed only for a diverged job keeps its other jobs
+  running and settles when the last of them is final. Its report is the stuck list, with
+  `unlocked` set on a run.
 - `STOP_ALL` aborts every job that is not final, as `abort` does (sent as `Failed` with
   `Distribution aborted`), and every unfinished tracker ends `Failed`. JFrog's flush of
   the task queue is served by cancelling each job's stream, which withdraws the entries
-  its edge has not acknowledged **[I]**; `tasksQueueFlushed` is `true` on a run.
+  its edge has not acknowledged **[I]**; `tasksQueueFlushed` is `true` on a run. A job
+  whose stream diverged is aborted the same way, but its stream is forgotten at once, as
+  `UNLOCK_STUCK` forgets it, with no `abort` entry the stream could not deliver
+  (#2414); before, the entry stayed queued until the stream was lost.
   `affectedTrackers` counts the unfinished trackers, `affectedEdgeTrackers` their jobs
   that are not final, and `affectedEdgeTrackerArtifacts` those jobs' files not yet
   distributed **[I]**.
@@ -619,7 +630,30 @@ Two source-side gaps of the same kind close with it ([#2164](https://github.com/
   `Distribution stream lost` **[I]**. The edge reports within one bound of its last
   progress, its own expiry included, and keeps that status for one more before it
   forgets the stream. Before, such a job read `In progress` for ever, and the
-  maintenance stuck list covers only `In queue`.
+  maintenance stuck list covers only `In queue` jobs and, since #2414, diverged ones.
+
+**A diverged stream after a restore ([#2414](https://github.com/weaveplatform/artifactweave/issues/2414)).**
+A source restored from a backup taken while a job was open can find its edge holding an
+entry the backup lacks, the `abort` sent since, and REC-04 marks the stream diverged on
+both sides; a restored edge diverges on its own status entry. The stream carries nothing
+more and is never resynchronised, while other jobs, edges and new distributions run on
+streams of their own. Left alone, the source's job reads as it did at the backup and fails
+with `Distribution stream lost` at the retention window, or after twice the idle bound
+when the edge acknowledged every entry; a restored edge's source job is final already.
+`UNLOCK_STUCK` ends a diverged job sooner, as above, and so does `STOP_ALL`, which
+aborts it and forgets its stream along with ending every other distribution. The operator then redistributes the
+version to that edge with `distribute` or `distributeByLastDays`, JFrog's documented
+answer to a failed distribution **[D]**
+([Distribute a Release Bundle (v1)](https://docs.jfrog.com/artifactory/docs/distribute-a-release-bundle-v1.md),
+[Distribution Task Maintenance](https://docs.jfrog.com/artifactory/docs/distribution-task-maintenance.md)).
+The redistribution opens a new stream for the same signed manifest: an edge holding the
+version with that manifest completes again without change, and one holding another
+manifest under the same name and version refuses it **[J]**
+([RTFACT-16221](https://jfrog.atlassian.net/browse/RTFACT-16221)). The edge's own job of
+the forgotten stream ends at its idle bound and its late status is refused, after which
+it forgets the stream. Nothing in the product ends a diverged job by itself sooner than
+its loss, and the unlock never sends content. The steps are in
+[Backup and restore](../../operations/backup-restore.md#distribution-jobs-after-a-restore).
 
 The source records an abort immediately. Acknowledgement and pruning of the abort
 entry leave the closed stream registered until the source applies the edge's status
