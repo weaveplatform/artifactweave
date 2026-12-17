@@ -768,7 +768,7 @@ func lookupMemberPath(
 			deny(ctx, dl, res, m, f.Item.FullPath())
 			return Found{}, passedOver, nil
 		case err != nil:
-			return Found{}, passedOver, fmt.Errorf("share of %s: %w", m.Key, err)
+			return Found{}, passedOver, err
 		}
 	}
 	served := exactMatch

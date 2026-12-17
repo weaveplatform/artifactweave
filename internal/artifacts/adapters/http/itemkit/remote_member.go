@@ -459,8 +459,10 @@ func (s *Kit) projectShare(ctx context.Context, m repo.Config, p string) error {
 	if s.RemoteSources == nil || s.RemoteSources.Project == nil {
 		return source.ErrDenied
 	}
-	_, err := s.RemoteSources.Project(ctx, source.Request{Repo: m, Resource: source.Resource{Path: p}})
-	return err
+	if _, err := s.RemoteSources.Project(ctx, source.Request{Repo: m, Resource: source.Resource{Path: p}}); err != nil {
+		return fmt.Errorf("project share of %s: %w", m.Key, err)
+	}
+	return nil
 }
 
 // admitShared is dl's check of a project-scoped remote member's copy at p
