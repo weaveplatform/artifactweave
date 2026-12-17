@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 )
@@ -87,15 +88,30 @@ func (s *Store) moveEventOrigin(ctx context.Context, from, to string) error {
 			return err //nolint:wrapcheck // Exec names the operation
 		}
 	}
-	_, err := s.Exec(ctx, "clone: drop the old module event sequence",
-		"DELETE FROM outbox_sequences WHERE origin = ? AND stream = ?", from, stream)
-	return err //nolint:wrapcheck // Exec names the operation
+	if _, err := s.Exec(ctx, "clone: drop the old module event sequence",
+		"DELETE FROM outbox_sequences WHERE origin = ? AND stream = ?", from, stream); err != nil {
+		return err //nolint:wrapcheck // Exec names the operation
+	}
+	// Each consumer's dispatch work is keyed by the origin. Left under the
+	// old one, the clone's bus refuses it on every retry until it parks,
+	// beside the item its start enqueues under the new one.
+	kinds, err := s.workKinds(ctx)
+	if err != nil {
+		return err
+	}
+	for _, k := range kinds {
+		if !strings.HasPrefix(k, events.WorkKind("")) {
+			continue
+		}
+		if _, err := s.Exec(ctx, "clone: move the event dispatch work",
+			"UPDATE work_items SET key = ? WHERE kind = ? AND key = ?", to, k, from); err != nil {
+			return err //nolint:wrapcheck // Exec names the operation
+		}
+	}
+	return nil
 }
 
-// dropWork deletes the work items whose kind starts with one of prefixes
-// and returns how many. The kinds are read first and matched here rather
-// than with LIKE, whose _ would match any character in a kind.
-func (s *Store) dropWork(ctx context.Context, prefixes []string) (int64, error) {
+func (s *Store) workKinds(ctx context.Context) ([]string, error) {
 	var kinds []string
 	err := s.Rows(ctx, "clone: list work kinds", "SELECT DISTINCT kind FROM work_items ORDER BY kind", nil,
 		func(rs *sql.Rows) error {
@@ -106,8 +122,16 @@ func (s *Store) dropWork(ctx context.Context, prefixes []string) (int64, error) 
 			kinds = append(kinds, k)
 			return nil
 		})
+	return kinds, err //nolint:wrapcheck // Rows names the operation
+}
+
+// dropWork deletes the work items whose kind starts with one of prefixes
+// and returns how many. The kinds are read first and matched here rather
+// than with LIKE, whose _ would match any character in a kind.
+func (s *Store) dropWork(ctx context.Context, prefixes []string) (int64, error) {
+	kinds, err := s.workKinds(ctx)
 	if err != nil {
-		return 0, err //nolint:wrapcheck // Rows names the operation
+		return 0, err
 	}
 	var dropped int64
 	for _, k := range kinds {

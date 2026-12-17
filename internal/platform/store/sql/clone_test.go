@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 	"github.com/weaveplatform/artifactweave/internal/platform/sql/dialect"
@@ -52,6 +53,8 @@ func TestAccPrepareClone(t *testing.T) {
 			for _, kind := range []string{"federation.peer-probe", "replication:run", "releases.receive-bundle", "workers.run-after"} {
 				must(t, q.Enqueue(ctx, kind, "k", nil, now))
 			}
+			dispatch := events.WorkKind("webhooks")
+			must(t, q.Enqueue(ctx, dispatch, cloneOld, nil, now))
 
 			var r instance.CloneReport
 			c := instance.Clone{Old: instance.InstanceIdentity{InstanceID: cloneOld}, New: instance.InstanceIdentity{InstanceID: cloneNew}}
@@ -96,6 +99,12 @@ func TestAccPrepareClone(t *testing.T) {
 					t.Fatalf("work %s kept %v: %v", kind, kept, err)
 				}
 			}
+			if _, err := q.Get(ctx, dispatch, cloneNew); err != nil {
+				t.Fatalf("the consumer's dispatch work under the clone's origin: %v", err)
+			}
+			if _, err := q.Get(ctx, dispatch, cloneOld); !errors.Is(err, kernel.ErrNotFound) {
+				t.Fatalf("the consumer's dispatch work under the original's origin: %v", err)
+			}
 			for label, want := range map[string]int64{
 				"peer stream entries": 1, "peer stream sequences": 1, "peer cursors": 1, "applied peer positions": 1,
 				"failed blob fetches": 1, "queued peer, replication and distribution work": 3,
@@ -112,12 +121,13 @@ func TestAccPrepareCloneFails(t *testing.T) {
 	c := instance.Clone{Old: instance.InstanceIdentity{InstanceID: cloneOld}, New: instance.InstanceIdentity{InstanceID: cloneNew}}
 	for _, f := range []struct{ op, table string }{
 		{"INSERT", "outbox_sequences"}, {"UPDATE", "outbox_consumers"}, {"UPDATE", "outbox"},
-		{"DELETE", "outbox_sequences"}, {"DELETE", "peer_cursors"}, {"DELETE", "work_items"},
+		{"DELETE", "outbox_sequences"}, {"DELETE", "peer_cursors"}, {"UPDATE", "work_items"}, {"DELETE", "work_items"},
 	} {
 		t.Run(f.op+" "+f.table, func(t *testing.T) {
 			s := platsql.New(sqltest.OpenSQLite(t, platsql.Module))
 			ctx := t.Context()
 			must(t, s.WorkQueue().Enqueue(ctx, "federation.peer-probe", "k", nil, time.Now()))
+			must(t, s.WorkQueue().Enqueue(ctx, events.WorkKind("webhooks"), cloneOld, nil, time.Now()))
 			// SQLite's triggers fire per row, so every table holds one.
 			_, err := s.Events().AppendEvent(ctx, outbox.Event{Origin: cloneOld, Topic: "artifact.deployed", Key: "a", At: time.Now()})
 			must(t, err)
