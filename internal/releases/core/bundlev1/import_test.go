@@ -486,3 +486,124 @@ func TestUnitImportUpload(t *testing.T) {
 	}
 	empty()
 }
+
+// faultyLookups is a store whose receipt or bundle reads fail with err.
+type faultyLookups struct {
+	port.Store
+	receipts, bundles bool
+	err               error
+}
+
+type faultyReceipts struct {
+	port.ReceiveStore
+	err error
+}
+
+func (f faultyReceipts) Receipt(context.Context, string, string) (model.BundleReceipt, error) {
+	return model.BundleReceipt{}, f.err
+}
+
+type faultyBundles struct {
+	port.BundleStore
+	err error
+}
+
+func (f faultyBundles) Get(context.Context, string, string) (model.ReleaseBundle, error) {
+	return model.ReleaseBundle{}, f.err
+}
+
+func (f faultyLookups) Received() port.ReceiveStore {
+	if f.receipts {
+		return faultyReceipts{ReceiveStore: f.Store.Received(), err: f.err}
+	}
+	return f.Store.Received()
+}
+
+func (f faultyLookups) Bundles() port.BundleStore {
+	if f.bundles {
+		return faultyBundles{BundleStore: f.Store.Bundles(), err: f.err}
+	}
+	return f.Store.Bundles()
+}
+
+// TestUnitImportReplayKeepsCompletion (#2396): a replayed item whose file
+// its own success removed keeps COMPLETED when the version is placed as
+// received, or when it was a dry run; a COMPLETED receipt without that
+// placement, and an import still IN_PROGRESS, record the missing file's
+// FAILED as before; a store failure while checking is retried.
+func TestUnitImportReplayKeepsCompletion(t *testing.T) {
+	ctx := t.Context()
+	gone := func(dryRun bool) work.WorkItem {
+		payload, _ := json.Marshal(importRequest{File: "gone.zip", DryRun: dryRun})
+		return work.WorkItem{Kind: ImportKind, Key: "import:app/1", Payload: payload}
+	}
+	completed := func(t *testing.T, f importFixture) {
+		t.Helper()
+		if err := f.im.record(ctx, Imported{Name: "app", Version: "1", Artifacts: 3}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		origin model.BundleOrigin
+		dryRun bool
+		want   model.ImportStatus
+	}{
+		{"placed", model.BundleReceived, false, model.ImportCompleted},
+		{"dry run", "", true, model.ImportCompleted},
+		{"not placed", "", false, model.ImportFailed},
+		{"placed as a source", model.BundleSource, false, model.ImportFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newImportFixture(t)
+			completed(t, f)
+			if tc.origin != "" {
+				if err := f.store.Bundles().Create(ctx, model.ReleaseBundle{Name: "app", Version: "1", Origin: tc.origin}, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := f.im.Run(ctx, gone(tc.dryRun)); err != nil {
+				t.Fatal(err)
+			}
+			if st, msg := f.status(t); st != tc.want || st == model.ImportFailed && !strings.Contains(msg, "names no file") {
+				t.Fatalf("replayed: %s %q", st, msg)
+			}
+		})
+	}
+	t.Run("in progress", func(t *testing.T) {
+		f := newImportFixture(t)
+		if _, err := f.im.Start(ctx, "app-1.zip", false); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.im.Run(ctx, gone(false)); err != nil {
+			t.Fatal(err)
+		}
+		if st, msg := f.status(t); st != model.ImportFailed || !strings.Contains(msg, "names no file") {
+			t.Fatalf("in progress: %s %q", st, msg)
+		}
+	})
+	down := errors.New("store down")
+	for _, which := range []string{"receipts", "bundles"} {
+		t.Run(which+" down", func(t *testing.T) {
+			f := newImportFixture(t)
+			completed(t, f)
+			f.im.Store = faultyLookups{Store: f.store, receipts: which == "receipts", bundles: which == "bundles", err: down}
+			if err := f.im.Run(ctx, gone(false)); !errors.Is(err, down) {
+				t.Fatalf("a failed check: %v", err)
+			}
+			f.im.Store = f.store
+			if st, _ := f.status(t); st != model.ImportCompleted {
+				t.Fatalf("after a failed check: %s", st)
+			}
+		})
+	}
+	t.Run("never started", func(t *testing.T) {
+		f := newImportFixture(t)
+		if err := f.im.Run(ctx, gone(false)); err != nil {
+			t.Fatal(err)
+		}
+		if st, _ := f.status(t); st != model.ImportFailed {
+			t.Fatalf("never started: %s", st)
+		}
+	})
+}

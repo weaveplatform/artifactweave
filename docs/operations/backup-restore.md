@@ -324,8 +324,9 @@ reconciliation is not drilled (P36, with cross-instance work in P37).
 - Scheduled or retried replication can transfer, replace or delete content a
   peer already processed. A resumed federated cleanup can encounter different
   peer exclusions or recorded outcomes.
-- An admitted bundle import can fail if its ZIP is gone even after the bundle
-  was placed. Compare the receipt and deployed version. Previously observed
+- An admitted bundle import whose ZIP is gone fails unless its receipt reads
+  `COMPLETED` with the version placed, which a replay keeps; restore the ZIP
+  of an import you need to resume. Previously observed
   distribution receipts and deletion outcomes can be newer than the restored
   tracker.
 - An after-action or scheduled Worker can run again and repeat an existing
@@ -476,7 +477,6 @@ controls in a backup restore are not drilled (P36).
 | Backup command and completeness check | Inventory roots, keys and credentials and verify representative reads. | P36 |
 | Replaying security changes | Reapply later changes from an independent audit trail. | P36 |
 | External effects and ancillary files | Compare external outcomes and preserve staged inputs for work you need to resume. | P36 |
-| Bundle import replay after ZIP removal | Compare the placed bundle with its recorded receipt before retrying. | [#2396](https://github.com/weaveplatform/artifactweave/issues/2396) |
 | Reset of a diverged Distribution stream | The affected job stays refused and cannot be resynchronized. | [#2414](https://github.com/weaveplatform/artifactweave/issues/2414) |
 | Independent clone identity | Keep the clone disconnected. | [#2395](https://github.com/weaveplatform/artifactweave/issues/2395) |
 | Several nodes sharing a database | Stop all writers before copying. Multi-node recovery is not drilled. | P35 |

@@ -49,6 +49,11 @@ const errConfined = "file_name must name a file in the import directory"
 // goes to the log only.
 var errImportFailed = errors.New("the import failed; the server log has its cause")
 
+// errNoArchive marks the refusal of an archive the import directory does
+// not hold, which a replayed import may meet after its own success
+// removed the file (Importer.Run).
+var errNoArchive = errors.New("no such archive")
+
 // uploadPattern names an archive spooled from a request body, which the
 // import removes whatever its outcome: no client named it.
 const uploadPattern = ".upload-*.zip"
@@ -152,7 +157,7 @@ func (im Importer) open(name string) (*os.File, error) {
 	f, err := root.Open(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, invalidf("file_name %q names no file in the import directory", name)
+		return nil, &invalidError{msg: fmt.Sprintf("file_name %q names no file in the import directory", name), cause: errNoArchive}
 	case err != nil:
 		return nil, invalidf("%s", errConfined)
 	}
@@ -459,6 +464,22 @@ func (im Importer) Run(ctx context.Context, item work.WorkItem) error {
 	name, version, _ := strings.Cut(strings.TrimPrefix(item.Key, "import:"), "/")
 	got := Imported{Name: name, Version: version, DryRun: req.DryRun}
 	err := im.runImport(ctx, req, &got)
+	if errors.Is(err, errNoArchive) {
+		// The queue delivers at least once (decision 0033): the run that
+		// placed the version and recorded COMPLETED may have removed the
+		// file before the queue settled the item, and the replay must not
+		// record FAILED over it (#2396). A new request records IN_PROGRESS
+		// in the transaction that enqueues it (start), so COMPLETED here is
+		// this item's own outcome.
+		done, cerr := im.completed(ctx, got, req.DryRun)
+		if cerr != nil {
+			return cerr
+		}
+		if done {
+			im.log().InfoContext(ctx, "release bundle import already completed", "bundle", name, "version", version)
+			return nil
+		}
+	}
 	if err != nil && !errors.Is(err, kernel.ErrInvalid) && !item.FinalAttempt {
 		return err
 	}
@@ -475,6 +496,31 @@ func (im Importer) Run(ctx context.Context, item work.WorkItem) error {
 		return im.remove(req.File)
 	}
 	return nil
+}
+
+// completed reports whether got's import is recorded COMPLETED and, unless
+// it was a dry run, which places nothing, its version is placed as a
+// received one.
+func (im Importer) completed(ctx context.Context, got Imported, dryRun bool) (bool, error) {
+	rc, err := im.Store.Received().Receipt(ctx, ImportOrigin, ImportStream(got.Name, got.Version))
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("import status of %s/%s: %w", got.Name, got.Version, err)
+	case rc.Status != model.ImportCompleted:
+		return false, nil
+	case dryRun:
+		return true, nil
+	}
+	b, err := im.Store.Bundles().Get(ctx, got.Name, got.Version)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("release bundle %s/%s: %w", got.Name, got.Version, err)
+	}
+	return b.Origin == model.BundleReceived, nil
 }
 
 // runImport imports req's file and records COMPLETED with the placement.
