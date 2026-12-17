@@ -53,6 +53,20 @@ func (x faultSettings) Put(ctx context.Context, k string, v any) error {
 	return x.SettingsStore.Put(ctx, k, v) //nolint:wrapcheck // test fake
 }
 
+func (x faultSettings) Keys(ctx context.Context) ([]string, error) {
+	if x.fail["settings.keys"] {
+		return nil, errBoom
+	}
+	return x.SettingsStore.Keys(ctx) //nolint:wrapcheck // test fake
+}
+
+func (x faultSettings) Delete(ctx context.Context, k string) error {
+	if x.fail["settings.delete"] {
+		return errBoom
+	}
+	return x.SettingsStore.Delete(ctx, k) //nolint:wrapcheck // test fake
+}
+
 type faultKeys struct {
 	port.KeyStore
 	fail map[string]bool

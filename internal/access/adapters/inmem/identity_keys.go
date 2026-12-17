@@ -139,6 +139,7 @@ func (ts tokens) List(
 		var err error
 		out, next, err = ts.t().Page(func(_ string, t model.Token) bool {
 			return (f.Subject == "" || t.Subject == f.Subject) &&
+				(len(f.Subjects) == 0 || slices.Contains(f.Subjects, t.Subject)) &&
 				(f.Purpose == "" || t.Purpose == f.Purpose)
 		}, compareTokens,
 			p,

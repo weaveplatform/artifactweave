@@ -47,11 +47,6 @@ func (t tokenAPI) service() (*token.Service, error) {
 	return t.deps.Tokens, nil
 }
 
-// subject is the token subject of a user name on this instance.
-func subjectOf(svc *token.Service, name string) string {
-	return svc.Issuer() + "/users/" + name
-}
-
 // mintRequest is a create or refresh request from either surface.
 type mintRequest struct {
 	grant                  string
@@ -665,7 +660,7 @@ func (t tokenAPI) visible(ctx context.Context) (
 	}
 	var filter port.TokenFilter
 	if !p.Admin {
-		filter.Subject = subjectOf(svc, p.Name)
+		filter.Subjects = svc.Subjects(p.Name)
 	}
 	// One instant for the whole list, as when it was read whole.
 	now := time.Now()
@@ -706,7 +701,7 @@ func (t tokenAPI) own(ctx context.Context, id string) (model.Token, *token.Servi
 	if err != nil {
 		return model.Token{}, nil, t.internalError(ctx, "get token", err)
 	}
-	if rec.Subject != subjectOf(svc, p.Name) && !p.Admin {
+	if !slices.Contains(svc.Subjects(p.Name), rec.Subject) && !p.Admin {
 		return model.Token{}, nil, apierror.New(http.StatusForbidden,
 			"Only an administrator can manage other users' tokens")
 	}

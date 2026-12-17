@@ -134,6 +134,10 @@ const (
 // TokenFilter narrows token listings.
 type TokenFilter struct {
 	Subject string
+	// Subjects, when set, lists only tokens of one of these subjects: a
+	// clone's user owns the tokens issued under its own issuer and under
+	// the issuer of the instance it was cloned from (CLONE-01).
+	Subjects []string
 	// Purpose, when set, lists only tokens of that purpose.
 	Purpose string
 }
