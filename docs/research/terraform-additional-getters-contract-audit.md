@@ -578,3 +578,17 @@ the combined standalone and in-process native covdata also merged successfully.
 The integrated evidence packet is `cover/terraform-getters/integrated-final`.
 These remain local results; fresh exact-head full Linux qualification is still
 required, with no replacement of the repository's 95%/90% gates.
+
+**Closure (2026-12-17).** That qualification passed: exact-head
+[full workflow 44522799712](https://github.com/weaveplatform/artifactweave/actions/runs/44522799712)
+(attempt 2, head `33f67ae99f5e760ce663d1b5fedc46a07c4d36fb`) ran Linux native
+acceptance, coverage and the quality gate green, and #1734 merged as `4b556853`.
+A re-read of the unchanged pins (Terraform 1.17.1 with go-getter v1.8.6, OpenTofu
+1.13.9 with go-getter v1.8.8) found two more native details, recorded in the
+[operations guide](../operations/terraform-remote-modules.md#implemented-forms-and-remaining-owners):
+OpenTofu's decompressor map has no `tbz2` key while Terraform's does, which delivery
+already absorbs because the client receives a signed canonical archive; and
+`Client.Get` refuses an inline checksum on a non-archive URL, whereas the adapter
+carries a vanity URL's pin to the selected archive [I]. No additional HTTPS GitHub
+shorthand exists in either client's detectors: `bitbucket.org/` and `git@host:`
+expand to Git clones, which stay unadmitted with the other conditional families.
