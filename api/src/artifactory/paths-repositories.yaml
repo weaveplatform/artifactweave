@@ -1928,10 +1928,54 @@ components:
       x-go-type-import:
         path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
     RemoteRepositoryReadConfiguration:
-      description: The administrator configuration with a required upstream URL, or the public subset without the upstream settings.
+      description: The administrator configuration of a remote with its upstream URL, that of a project-scoped
+        remote, whose url is empty, or the public subset without the upstream settings.
       oneOf:
-      - $ref: '#/components/schemas/RemoteRepositoryConfiguration'
+      - $ref: '#/components/schemas/UpstreamRemoteRepositoryReadConfiguration'
+      - $ref: '#/components/schemas/ProjectScopedRemoteRepositoryReadConfiguration'
       - $ref: '#/components/schemas/PublicRemoteRepositoryConfiguration'
+      x-go-type: repo.Config
+      x-go-type-import:
+        path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
+    UpstreamRemoteRepositoryReadConfiguration:
+      description: The administrator configuration of a remote repository that reads an upstream URL.
+      allOf:
+      - $ref: '#/components/schemas/RemoteRepositoryConfiguration'
+      - properties:
+          url:
+            description: Required within this object. The upstream registry URL, never empty.
+            minLength: 1
+            type: string
+        required:
+        - url
+        type: object
+      x-go-type: repo.Config
+      x-go-type-import:
+        path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
+    ProjectScopedRemoteRepositoryReadConfiguration:
+      description: The administrator configuration of a project-scoped remote repository, which reads
+        upstreamRepoKey through this server and has no upstream URL of its own.
+      allOf:
+      - $ref: '#/components/schemas/RemoteRepositoryConfiguration'
+      - properties:
+          projectScopedReadUpstream:
+            description: Required within this object. Always true in this view.
+            enum:
+            - true
+            type: boolean
+          upstreamRepoKey:
+            description: Required within this object. The shared repository the remote reads.
+            type: string
+          url:
+            description: Required within this object. Always an empty string in this view.
+            enum:
+            - ''
+            type: string
+        required:
+        - projectScopedReadUpstream
+        - upstreamRepoKey
+        - url
+        type: object
       x-go-type: repo.Config
       x-go-type-import:
         path: github.com/weaveplatform/artifactweave/internal/artifacts/api/repo
@@ -3133,9 +3177,8 @@ paths:
                       description: 'Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.'
                       type: string
                     upstreamRepoKey:
-                      description: Required within this object. The shared repository a project-scoped remote
-                        repository reads; null for every other repository.
-                      nullable: true
+                      description: Optional within this object. The shared repository a project-scoped remote
+                        repository reads, on that remote's entry only.
                       type: string
                     url:
                       description: Required within this object. The upstream URL of a remote repository, without
@@ -3147,7 +3190,6 @@ paths:
                   - key
                   - packageType
                   - type
-                  - upstreamRepoKey
                   - url
                   type: object
                 type: array
@@ -3177,9 +3219,8 @@ paths:
                       description: 'Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.'
                       type: string
                     upstreamRepoKey:
-                      description: Required within this object. The shared repository a project-scoped remote
-                        repository reads; null for every other repository.
-                      nullable: true
+                      description: Optional within this object. The shared repository a project-scoped remote
+                        repository reads, on that remote's entry only.
                       type: string
                     url:
                       description: Required within this object. The upstream URL of a remote repository, without
@@ -3191,7 +3232,6 @@ paths:
                   - key
                   - packageType
                   - type
-                  - upstreamRepoKey
                   - url
                   type: object
                 type: array

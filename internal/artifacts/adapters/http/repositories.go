@@ -189,7 +189,7 @@ type repoListEntry = struct {
 	Key             string  `json:"key"`
 	PackageType     string  `json:"packageType"`
 	Type            string  `json:"type"`
-	UpstreamRepoKey *string `json:"upstreamRepoKey"`
+	UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
 	Url             string  `json:"url"`
 }
 
@@ -199,10 +199,13 @@ type repoListEntry = struct {
 // RepositoriesResource.addRemoteRepoDetails builds the entry
 // (getRepoConfigUrl); every other repository's url is its root here
 // (RepositoriesUtils.addNonRemoteRepoConfigDetails). upstreamRepoKey is the
-// repository a project-scoped remote reads, whose url is "", and null on
-// every other entry (getrepositoriesbytypeandproject.md). The upstream URL holds
-// no user name and password: a save moves them into the username and
-// password (repos.PrepareCreate and repos.Merge), as 7.x's does.
+// repository a project-scoped remote reads, whose url is "", and absent from
+// every other entry: getrepositoriesbytypeandproject.md's prose calls it null
+// there, but its list example leaves it out of the other rows, and 7.161.26's
+// REST JsonProvider writes no null field (NON_NULL), which is also why an
+// entry without a description or configuration leaves those out. The
+// upstream URL holds no user name and password: a save moves them into the
+// username and password (repos.PrepareCreate and repos.Merge), as 7.x's does.
 func repoEntry(base string, c port.RepoSummary) repoListEntry {
 	e := repoListEntry{
 		Key: c.Key, Type: strings.ToUpper(string(c.Class)),

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strconv"
 	"strings"
 	"testing"
@@ -115,6 +116,18 @@ func domainRemoteRepositoryReads(t *testing.T, art *openapi3.T, world *itemWorld
 					assertDomainFields(t, got, `{"username":"fixture"}`)
 				} else {
 					assertDomainOmissions(t, got, "handleReleases", "dockerApiVersion")
+				}
+				// A project-scoped remote answers url "" with the key it reads,
+				// and matches only its own branch of the oneOf (#487); an
+				// ordinary remote's empty url matches none.
+				scoped := maps.Clone(got)
+				scoped["url"], scoped["projectScopedReadUpstream"], scoped["upstreamRepoKey"] = "", true, "shared"
+				if err := read.schema(t).VisitJSON(scoped, openapi3.VisitAsResponse()); err != nil {
+					t.Errorf("project-scoped administrator response: %v", err)
+				}
+				got["url"] = ""
+				if err := read.schema(t).VisitJSON(got, openapi3.VisitAsResponse()); err == nil {
+					t.Error("an ordinary remote's administrator response must not have an empty upstream URL")
 				}
 				delete(got, "url")
 				if err := read.schema(t).VisitJSON(got, openapi3.VisitAsResponse()); err == nil {

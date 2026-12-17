@@ -5756,6 +5756,9 @@ type ProjectScopedConsumersResponse struct {
 	Consumers []ProjectScopedConsumer `json:"consumers"`
 }
 
+// ProjectScopedRemoteRepositoryReadConfiguration The administrator configuration of a project-scoped remote repository, which reads upstreamRepoKey through this server and has no upstream URL of its own.
+type ProjectScopedRemoteRepositoryReadConfiguration = repo.Config
+
 // PromotionMessage One line of a promotion report.
 type PromotionMessage struct {
 	// Level Optional within this object. Severity of the message, in upper case.
@@ -6195,7 +6198,7 @@ type RemoteRepoChecksumPolicyType string
 // RemoteRepositoryConfiguration Configuration of a remote repository: a proxy and cache of an upstream registry. The cache is addressed as <key>-cache in item paths and search results but is not itself a repository.
 type RemoteRepositoryConfiguration = repo.Config
 
-// RemoteRepositoryReadConfiguration The administrator configuration with a required upstream URL, or the public subset without the upstream settings.
+// RemoteRepositoryReadConfiguration The administrator configuration of a remote with its upstream URL, that of a project-scoped remote, whose url is empty, or the public subset without the upstream settings.
 type RemoteRepositoryReadConfiguration = repo.Config
 
 // RemoveRepositoryFailureReport Report returned when deleting a repository did not fully succeed. The configuration is kept whenever this shape is returned.
@@ -6922,6 +6925,9 @@ type UploadsConfig struct {
 	// Supported Optional within this object. True when the server can stage parts, which it can whenever a blob store is configured.
 	Supported *bool `json:"supported,omitempty"`
 }
+
+// UpstreamRemoteRepositoryReadConfiguration The administrator configuration of a remote repository that reads an upstream URL.
+type UpstreamRemoteRepositoryReadConfiguration = repo.Config
 
 // UriSearchResult The common search result: a list of file info URIs. With X-Result-Detail each entry also carries the file info fields and, when requested, a properties map.
 type UriSearchResult struct {
@@ -63677,8 +63683,8 @@ type GetRepositoriesByTypeAndProjectResponse struct {
 		// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 		Type string `json:"type"`
 
-		// UpstreamRepoKey Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
-		UpstreamRepoKey *string `json:"upstreamRepoKey"`
+		// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+		UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
 
 		// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 		Url string `json:"url"`
@@ -63700,8 +63706,8 @@ type GetRepositoriesByTypeAndProjectResponse struct {
 		// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 		Type string `json:"type"`
 
-		// UpstreamRepoKey Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
-		UpstreamRepoKey *string `json:"upstreamRepoKey"`
+		// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+		UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
 
 		// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 		Url string `json:"url"`
@@ -63743,8 +63749,8 @@ func (r GetRepositoriesByTypeAndProjectResponse) GetJSON200() *[]struct {
 	// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 	Type string `json:"type"`
 
-	// UpstreamRepoKey Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
-	UpstreamRepoKey *string `json:"upstreamRepoKey"`
+	// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+	UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
 
 	// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 	Url string `json:"url"`
@@ -63769,8 +63775,8 @@ func (r GetRepositoriesByTypeAndProjectResponse) GetApplicationvndOrgJfrogArtifa
 	// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 	Type string `json:"type"`
 
-	// UpstreamRepoKey Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
-	UpstreamRepoKey *string `json:"upstreamRepoKey"`
+	// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+	UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
 
 	// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 	Url string `json:"url"`
@@ -111890,8 +111896,8 @@ func ParseGetRepositoriesByTypeAndProjectResponse(rsp *http.Response) (*GetRepos
 			// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 			Type string `json:"type"`
 
-			// UpstreamRepoKey Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
-			UpstreamRepoKey *string `json:"upstreamRepoKey"`
+			// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+			UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
 
 			// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 			Url string `json:"url"`
@@ -111918,8 +111924,8 @@ func ParseGetRepositoriesByTypeAndProjectResponse(rsp *http.Response) (*GetRepos
 			// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 			Type string `json:"type"`
 
-			// UpstreamRepoKey Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
-			UpstreamRepoKey *string `json:"upstreamRepoKey"`
+			// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+			UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
 
 			// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 			Url string `json:"url"`

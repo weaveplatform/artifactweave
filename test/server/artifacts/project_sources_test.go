@@ -154,16 +154,18 @@ func TestAccProjectScopedRemoteReadsThroughTheShare(t *testing.T) {
 	if err := json.Unmarshal([]byte(w.want("GET", "/artifactory/api/repositories", "admin", "", 200)), &rows); err != nil {
 		t.Fatal(err)
 	}
+	// Only the project-scoped remote's row names upstreamRepoKey; every
+	// other row leaves it out rather than writing null (repoEntry).
 	for _, row := range rows {
-		want := any(nil)
-		if row["key"] == "beta-generic" {
-			want = "alpha-generic"
-			if row["url"] != "" {
-				t.Errorf("project-scoped list row url %v", row["url"])
+		v, ok := row["upstreamRepoKey"]
+		if row["key"] != "beta-generic" {
+			if ok {
+				t.Errorf("list row %v: upstreamRepoKey %v, want it absent", row["key"], v)
 			}
+			continue
 		}
-		if v, ok := row["upstreamRepoKey"]; !ok || v != want {
-			t.Errorf("list row %v: upstreamRepoKey %v, want %v", row["key"], v, want)
+		if row["url"] != "" || v != "alpha-generic" {
+			t.Errorf("project-scoped list row: url %v, upstreamRepoKey %v", row["url"], v)
 		}
 	}
 
