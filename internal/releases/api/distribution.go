@@ -54,6 +54,11 @@ const (
 	// nothing for the outbox retention window (#2136). No published 7.x
 	// text covers either.
 	GeneralLost = "Distribution stream lost"
+	// GeneralCloned is the general error of a source job that was not
+	// final when `artifactweave instance clone` prepared this instance
+	// from a backup [I]: the clone keeps no stream to the job's edge, and
+	// the original may still be delivering it. No 7.x text covers it.
+	GeneralCloned = "Instance was cloned"
 )
 
 // ReceivedJob names one source's job on one stream on the edge
