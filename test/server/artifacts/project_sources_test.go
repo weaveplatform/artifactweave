@@ -223,11 +223,19 @@ func TestAccProjectScopedRemoteReadsThroughTheShare(t *testing.T) {
 		t.Fatalf("bob reads alpha-generic directly: %d", status)
 	}
 	w.want("GET", "/artifactory/beta-generic/dir/absent.txt", "bob", "", 404)
+	w.want("PUT", "/artifactory/api/repositories/beta-virtual", "admin",
+		`{"rclass":"virtual","packageType":"generic","projectKey":"beta","repositories":["beta-generic"]}`, 200)
+	if body := w.want("GET", "/artifactory/beta-virtual/dir/file.txt", "bob", "", 200); body != "shared bytes" {
+		t.Fatalf("read through a virtual over the remote: %q", body)
+	}
 
 	// Revoked while warm: the cached copy is refused with 403 (owner
-	// decision 5), and served again once shared again.
+	// decision 5), through a virtual too, whose cache step would otherwise
+	// serve it, and served again once shared again.
 	w.unshare("alpha-generic")
 	w.want("GET", "/artifactory/beta-generic/dir/file.txt", "bob", "", 403)
+	w.want("GET", "/artifactory/beta-virtual/dir/file.txt", "bob", "", 403)
+	w.want("GET", "/artifactory/beta-virtual/dir/file.txt", "admin", "", 403)
 	if got := w.object("GET", "/artifactory/api/admin/repositories/alpha-generic/projectScopedConsumers", "admin", "", 200); len(got["consumers"].([]any)) != 0 {
 		t.Fatalf("a disconnected consumer is listed: %v", got)
 	}

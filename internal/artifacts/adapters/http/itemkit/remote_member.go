@@ -449,3 +449,25 @@ func traceMiss(dl *Download, m repo.Config, read remoteRead) {
 		dl.stepf("Failed to retrieve information: %s", read.err)
 	}
 }
+
+// projectShare admits m's cached copy at p, m a project-scoped remote
+// member of a walk, with the check its direct read's source authority makes
+// (source.Service.Project): source.ErrDenied once its project no longer
+// holds the share, and kernel.ErrNotFound for a read that would return to a
+// remote it came through. Without the hook nothing admits the copy.
+func (s *Kit) projectShare(ctx context.Context, m repo.Config, p string) error {
+	if s.RemoteSources == nil || s.RemoteSources.Project == nil {
+		return source.ErrDenied
+	}
+	_, err := s.RemoteSources.Project(ctx, source.Request{Repo: m, Resource: source.Resource{Path: p}})
+	return err
+}
+
+// admitShared is dl's check of a project-scoped remote member's copy at p
+// (projectShare); a download without the hook admits none.
+func (dl *Download) admitShared(ctx context.Context, m repo.Config, p string) error {
+	if dl.projectShare == nil {
+		return source.ErrDenied
+	}
+	return dl.projectShare(ctx, m, p)
+}

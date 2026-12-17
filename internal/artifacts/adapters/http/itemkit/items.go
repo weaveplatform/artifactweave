@@ -21,6 +21,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/reindexauth"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/alpine"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/cran"
@@ -406,6 +407,9 @@ type Download struct {
 	// passed over as expired, with how it matched, for the member's
 	// upstream step to fall back on (expiredCopy).
 	expired map[string]expiredCopy
+	// projectShare admits a project-scoped remote member's cached copy at a
+	// path (Kit.projectShare); nil refuses every one.
+	projectShare func(ctx context.Context, m repo.Config, p string) error
 }
 
 // expiredCopy is a copy a remote member's cache step passed over as
@@ -752,6 +756,21 @@ func lookupMemberPath(
 		deny(ctx, dl, res, m, f.Item.FullPath())
 		return Found{}, passedOver, nil
 	}
+	// A project-scoped remote's copy is served only while its project still
+	// holds the share, as its direct read's source authority checks before
+	// lookup: the cache step would otherwise serve it after an unshare
+	// (decision 5, #487).
+	if m.ProjectScoped() && !f.Item.Folder {
+		switch err := dl.admitShared(ctx, m, f.Item.FullPath()); {
+		case errors.Is(err, kernel.ErrNotFound):
+			return Found{}, passedOver, nil
+		case errors.Is(err, source.ErrDenied):
+			deny(ctx, dl, res, m, f.Item.FullPath())
+			return Found{}, passedOver, nil
+		case err != nil:
+			return Found{}, passedOver, fmt.Errorf("share of %s: %w", m.Key, err)
+		}
+	}
 	served := exactMatch
 	if len(dl.matrix.Props) > 0 {
 		props, err := st.Items().Properties(ctx, f.Item.ID)
@@ -935,6 +954,7 @@ func (s *Kit) getItem(w http.ResponseWriter, r *http.Request) {
 	dl := newDownload(req.Path, req.IsFolder, req.matrix(), items.Resolve)
 	dl.selectVirtual = items.SelectVirtual
 	dl.translate = ReadTranslator(items, c)
+	dl.projectShare = s.projectShare
 	lookupRequest, _ := pomLookupRequest(ctx, r, c, req)
 	dl.upstream = s.walkStep(lookupRequest, req, p, acc)
 	if req.Path == "" {
