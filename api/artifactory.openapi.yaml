@@ -903,6 +903,7 @@ paths:
       description: Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
       operationId: restoreArchivedPackages
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - description: Optional query parameter. Project whose policies are meant. Required for project administrators; a platform administrator who omits it acts on global policies.
           in: query
           name: projectKey

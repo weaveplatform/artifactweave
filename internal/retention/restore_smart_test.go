@@ -117,6 +117,10 @@ func TestUnitSmartRestoreRefusesBeforeAdmission(t *testing.T) {
 	w.deps.ColdBlobs = nil
 	_, err := w.module(t).SmartRestore(smartCaller(t.Context(), "admin"), "", newPath)
 	storekit.WantErr(t, err, artapi.ErrColdTierUnavailable)
+	// Authority comes before the cold tier: a caller who may not restore is
+	// refused, not told the tier is down.
+	_, err = w.module(t).SmartRestore(smartCaller(t.Context(), "dev"), "", newPath)
+	storekit.WantErr(t, err, kernel.ErrForbidden)
 	_, err = newSmartRestoreWorld(t).module(t).SmartRestore(t.Context(), "", newPath)
 	storekit.WantErr(t, err, kernel.ErrUnauthenticated)
 }

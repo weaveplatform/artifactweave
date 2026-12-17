@@ -22,6 +22,11 @@ const MaxSmartRestoreFiles = 10_000
 // scope for an administrator when empty, otherwise the project's current
 // lifetime for its administrator.
 func (m *Module) SmartRestore(ctx context.Context, projectKey string, req model.RestoreRequest) (model.ArchiveExecution, error) {
+	// Authority first, as the legacy restore does, so a caller who may not
+	// restore learns nothing about the cold tier from a 503.
+	if _, err := m.archivedScope(ctx, projectKey); err != nil {
+		return model.ArchiveExecution{}, err
+	}
 	if m.deps.ColdBlobs == nil || m.deps.ArchiveRestorer == nil {
 		return model.ArchiveExecution{}, artapi.ErrColdTierUnavailable
 	}

@@ -78,7 +78,7 @@ files. The first archived record of each version carries the manifest name,
 draft [D], with a unique index per namespace. On a clash the version's archive
 time moves forward 1 ms. The search reads only those records, and a restore
 resolves each name to the whole version within the caller's scope. Records
-written before artifacts migration 0013 have no name and are not listed (no
+written before artifacts migration 0012 have no name and are not listed (no
 backfill before release). The remaining [I] points are in the
 [compatibility record](../p16-jfrog-archive-compatibility.md#what-the-716126-source-settles-p19-checked-2026-12-17).
 

@@ -18404,7 +18404,7 @@
     ],
     "review_family": "archive-restore",
     "effects": "resolve each manifest to its whole archived version in the caller's scope; atomically admit a Smart restore execution and ID-only work, or a failed execution past 10,000 files; publication runs in the background",
-    "retry": "key: Idempotency-Key not accepted yet and answers 400; reconcile ambiguous completion before retrying",
+    "retry": "key: optional quoted Idempotency-Key: same credential/resource/body replays the committed effect under current authorization for 24h; a duplicate in flight waits up to 30s, then 503 Retry-After; without a key every call repeats the effect",
     "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; platform administrator, or project administrator with projectKey",
     "pagination_execution": "one bounded plan with at most 10,000 distinct files after expansion",
     "evidence": [

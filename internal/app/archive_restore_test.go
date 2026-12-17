@@ -358,8 +358,19 @@ func archiveRestoreMatrix() []matrixRow {
 	return []matrixRow{
 		at(http.MethodPost+" "+archiveRestorePath, legacyRestoreProbe, administrators, http.StatusServiceUnavailable),
 		at(http.MethodGet+" "+archiveRestoreStatus, "", administrators, http.StatusOK),
+		// Without a cold tier an allowed caller is told to retry; nothing
+		// archived exists for the search to find.
+		at(http.MethodPost+" "+smartRestorePath, smartRestoreProbe, administrators, http.StatusServiceUnavailable),
+		at(http.MethodPost+" "+smartSearchPath, smartSearchProbe, administrators, http.StatusOK),
 	}
 }
+
+const (
+	smartRestorePath  = "/artifactory/api/archive/v2/restore/packages"
+	smartSearchPath   = "/artifactory/api/retention/searchPackages"
+	smartRestoreProbe = `{"manifestPaths":["app-1.0-1.json"],"newDestinationPath":"libs-local"}`
+	smartSearchProbe  = `{"packageType":"npm"}`
+)
 
 const legacyRestoreProbe = `{"restoreType":"ARTIFACT_RESTORE","restoreToOriginal":true,"itemsToRestore":["origin/file"]}`
 
@@ -372,6 +383,13 @@ func archiveRestoreStatusRows() []statusCase {
 		{get, archiveRestoreStatus, "admin", "", http.StatusOK},
 		{get, archiveRestoreStatus, "user", "", http.StatusForbidden},
 		{get, archiveRestoreStatus, "", "", http.StatusUnauthorized},
+		{http.MethodPost + " " + smartRestorePath, smartRestorePath, "admin", smartRestoreProbe, http.StatusServiceUnavailable},
+		{http.MethodPost + " " + smartRestorePath, smartRestorePath, "user", smartRestoreProbe, http.StatusForbidden},
+		{http.MethodPost + " " + smartRestorePath, smartRestorePath, "", smartRestoreProbe, http.StatusUnauthorized},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "admin", smartSearchProbe, http.StatusOK},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "admin", `{}`, http.StatusBadRequest},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "user", smartSearchProbe, http.StatusForbidden},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "", smartSearchProbe, http.StatusUnauthorized},
 	}
 }
 

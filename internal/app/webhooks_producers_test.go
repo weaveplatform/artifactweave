@@ -119,9 +119,14 @@ func testWebhookProducersOverServer(t *testing.T, backend string) {
 	s.must(http.StatusOK, http.MethodPut, "/artifactory/api/security/userLockPolicy", `{"enabled":"true","loginAttempts":"2"}`)
 	s.must(http.StatusCreated, http.MethodPut, "/artifactory/api/security/users/lockme",
 		`{"name":"lockme","email":"lockme@example.com","password":"Lockme-pass-123"}`)
-	for range 3 {
-		if got := send(http.MethodGet, "/artifactory/api/repositories", "", "", "lockme", "not-the-password"); got != http.StatusUnauthorized {
-			t.Fatalf("a wrong password: %d", got)
+	// As test/server/access/lock_events_test.go: two refused passwords lock
+	// the user, so the right one is then refused with 403.
+	for _, attempt := range []struct {
+		password string
+		status   int
+	}{{"not-the-password", http.StatusUnauthorized}, {"not-the-password", http.StatusUnauthorized}, {"Lockme-pass-123", http.StatusForbidden}} {
+		if got := send(http.MethodGet, "/artifactory/api/security/users", "", "", "lockme", attempt.password); got != attempt.status {
+			t.Fatalf("login with %q: %d, want %d", attempt.password, got, attempt.status)
 		}
 	}
 

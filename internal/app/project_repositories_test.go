@@ -28,6 +28,12 @@ func projectRepositoryMatrix() []matrixRow {
 		row("DELETE "+share, base+"/share/repositories/binding-{p}", "", administrators, 204).seeding(seed),
 		row("PUT "+share+"/{targetProjectKey}", base+"/share/repositories/binding-{p}/target-{p}?readOnly=true", "", administrators, 204).seeding(seed),
 		row("DELETE "+share+"/{targetProjectKey}", base+"/share/repositories/binding-{p}/target-{p}", "", administrators, 204).seeding(seed),
+		// The matrix has no project administrators, so only a platform
+		// administrator may discover; projects_status_test.go has the rest.
+		row("GET /artifactory/api/admin/projects/{projectKey}/connectableRepos",
+			"/artifactory/api/admin/projects/target-{p}/connectableRepos", "", administrators, 200).seeding(seed),
+		row("GET /artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers",
+			"/artifactory/api/admin/repositories/binding-{p}/projectScopedConsumers", "", administrators, 200).seeding(seed),
 	}
 }
 

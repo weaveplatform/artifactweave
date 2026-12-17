@@ -1579,6 +1579,7 @@ paths:
         once with nothing restored, and its summary reports it. Files already at the destination are kept.
       operationId: restoreArchivedPackages
       parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
       - description: Optional query parameter. Project whose policies are meant. Required for project administrators;
           a platform administrator who omits it acts on global policies.
         in: query
