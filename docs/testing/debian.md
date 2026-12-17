@@ -191,7 +191,9 @@ the [pinned Ubuntu client image with apt](ci-client-images.md) and genuine `dpkg
 binary and source fixtures. It proves fresh apt installs through local,
 remote, virtual and one-node federated repositories; ordered virtual member
 selection; remote refresh and offline cache reuse; source download through
-local and remote; malformed metadata and archive rejection; reindex;
+local and remote; malformed metadata and archive rejection; a `.ddeb` stored
+by a local or federated repository and listed in Packages only with
+`ddebSupported` on; reindex;
 snapshot creation, duplicate-tag refusal, async work, real apt snapshot
 install and remote/virtual snapshot resolution. A fixture mismatch is
 investigated against apt's actual expected wire format before changing the
