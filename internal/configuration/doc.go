@@ -87,8 +87,15 @@
 // Admission in the store's accounting and runs its Monitor and Delivery
 // (https://github.com/weaveplatform/artifactweave/issues/1830).
 //
+// P37 CLONE-01 (#2395): StoredBaseURLs names the stored urlBase and
+// federatedRepoUrlBase, and PrepareClone writes the clone's --base-url over
+// each, checked as a descriptor write checks it.
+//
 // # Testing
 //
+//   - clone_test.go: TestAccPrepareCloneBaseURLs (only stored scalars are
+//     written; a missing, malformed or CDN --base-url is refused) and
+//     TestAccPrepareCloneBaseURLFails.
 //   - TestUnitNew: a store is required, New calls none of its methods, and
 //     the API and Settings are bound.
 //   - TestUnitConfigsReachTheStore: the configuration documents the binding

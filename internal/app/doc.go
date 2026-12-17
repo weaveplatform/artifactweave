@@ -169,7 +169,20 @@
 // SEC-14 verifies the creator's execution authority over worker revisions and
 // keyed tests through the public routes on SQLite and PostgreSQL.
 //
+// P37 CLONE-01 (#2395): CloneInstance is `artifactweave instance clone`. It
+// checks the master key, --from, held leases and leased work and --base-url
+// before any change, then in one transaction writes the new identity and runs
+// the composite store's clone hooks, the releases, token and configuration
+// steps, and leaves a setting that the first start's announceClone logs once
+// and deletes. A dry run rolls the same transaction back.
+//
 // # Testing
+//
+//   - clone_test.go: TestAccCloneInstanceRefusals (each check refuses with
+//     its message and changes nothing), TestAccCloneInstance (a dry run and
+//     a failure part way change nothing, the run prepares the clone and
+//     reports it, the first start announces it once, and a second run
+//     reports it already prepared) and TestUnitCloneStoreLocation.
 //
 // The tests start the runtime from a configuration as serve would, each
 // beside the file it tests: run_test.go covers Run; runtime_test.go
