@@ -29,6 +29,7 @@ Each claim is labelled:
 | **[D]** | documented at the cited URL, read on 2026-10-19 |
 | **[S]** | seen in source code at the cited commit, or observed running that client (section 1.5) |
 | **[J]** | recorded in JFrog's public Jira, read on 2026-10-19; it counts as 7.x behaviour under the rules in the [research README](README.md) |
+| **[KB]** | stated in a JFrog knowledge-base article, cited by number and date |
 | **[C]** | seen in a community report at the cited URL: a user's capture of what Artifactory sent or logged, not JFrog's statement |
 | **[I]** | inferred from the documented facts; not stated by any source |
 
@@ -87,7 +88,12 @@ Sources:
   `resource_artifactory_archive_policy.go` and `docs/resources/local_terraformbackend_repository.md`.
 
 Artifactory's Terraform backend is closed source and newer than 6.20, so the open-source
-edition holds nothing for it.
+edition holds nothing for it. JFrog's published 7.161.26 source holds only the edges of it:
+`TerraformBackendViewService` (the UI's state view), `TerraformBackendMetadataProvider`
+(the package metadata) and `PackageConfigurationChangesInterceptorImpl` (the repository
+update hand-off), cited in sections 3.3 and 3.5. JFrog's knowledge base adds article
+[000007176](https://jfrog.com/help/r/artifactory-how-to-fix-terraform-backend-state-file-decryption-failures-after-master-key-rotation)
+(2026-09-24).
 
 ## 1. The client: Terraform's `remote` backend
 
@@ -298,7 +304,9 @@ deliberately ignores the configuration directory when that override is set. Logi
 | JFrog's blog shows "the state.latest.json of our current active state and the state.timestamp.json of our previous state within the tf-backend repository and the jfrog-k8s-webinar workspace", with "who created it, when it was created" per state | [D] blog, Tour Terraform Registries in Artifactory |
 | A workspace keeps a `workspace.json` that records a Terraform version: a reporter's workaround was to create the workspace with 1.2.9 so that "the workspace.json remains untouched an still references verision 1.2.9" | [J] RTFACT-29616 (closed without a fix version or a JFrog comment) |
 | The workspace folder is the remote workspace's full name, prefix included | [I] from the request paths of RTFACT-30122 and the folder names above |
-| What `workspace.json` holds, and which properties a state file carries | [I] |
+| What `workspace.json` holds | [I] |
+| Each state file carries `terraform.creator` (the user) and `terraform.time.created` (epoch milliseconds): 7.161.26's UI state view (`TerraformBackendViewService`) reads both from the properties of the state file it shows, `state.latest.json` or an earlier one, for its "created by" and "created at", and `TerraformBackendMetadataProvider` lists both as excluded user properties, so the package metadata (the Packages view) leaves them out ([#2512](https://github.com/weaveplatform/artifactweave/issues/2512)) | [S] |
+| Which write sets them (the closed Terraform add-on, absent from the public source), and that a token caller's creator is its user name, as for `locked.by` | [I] |
 | The UI shows a workspace's metadata in a "Terraform Info" tab and in the Packages view | [D] Internet Archive, View Individual Terraform Workspace Information |
 | A `.tfstate` MIME type was requested for the legacy backend; the request is still open | [J] RTFACT-16947 |
 
@@ -320,7 +328,9 @@ deliberately ignores the configuration directory when that override is set. Logi
 | A `state.latest.json` copied to another instance cannot be read there: "javax.crypto.BadPaddingException: Given final block not properly padded. Such issues can arise if a bad key is used during decryption", logged reading "the current state version"; the workaround is `terraform state pull` from the old instance and `terraform state push` to the new one | [J] RTFACT-29763 (Done, no fix version) |
 | A repository converted to federated could not be read on the other member ("Bad Key encryption", 400 on `terraform init`); the issue was closed | [J] RTFACT-29721 |
 | Which algorithm and mode 7.x uses; a padding error suggests a block cipher with PKCS#5 padding | [I] |
-| Whether a download of an encrypted state through `/artifactory/<repo>/...` answers the stored bytes or the plain state, which checksums the item shows, and what turning `encryptStates` off does to states already stored | [I] |
+| "Disabling this setting decrypts the stored state files and temporarily stores them without master.key encryption"; a master key rotation does not re-encrypt existing state files; the article's post-rotation step sets `encryptStates` back to true and asks to "Confirm that state files are securely re-encrypted with the new master.key" | [KB] 000007176, "How to fix Terraform backend state file decryption failures after master.key rotation", 2026-09-24 ([#2513](https://github.com/weaveplatform/artifactweave/issues/2513)) |
+| 7.161.26 marks a repository update whose `encryptStates` changed, either way, as `TERRAFORM_BACKEND_ENCRYPT_STATE` and hands it to the package handler's listener only after the configuration is saved (`PackageConfigurationChangesInterceptorImpl.onAfterSave`); a failure there is logged per repository and never fails the update. The listener is closed source, so whether it decrypts at once or in the background, and what it does with a state that will not open, is unknown | [S] |
+| Whether a download of an encrypted state through `/artifactory/<repo>/...` answers the stored bytes or the plain state, and which checksums the item shows | [I] |
 
 ### 3.6 Size
 
@@ -431,8 +441,10 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
    name contains `__`, and which workspace names it accepts.
 
 **Storage and locking**
-6. What `workspace.json` holds, which properties the workspace folder and the state files
-   carry, and whether `locked.by` is on the folder or on `workspace.json`.
+6. What `workspace.json` holds, which properties the workspace folder carries, and whether
+   `locked.by` is on the folder or on `workspace.json`. The state files' `terraform.creator`
+   and `terraform.time.created` are settled from source (section 3.3); which write sets
+   them is not.
 7. Whether the timestamp in `state.<epoch-ms>.json` is the state's creation time or the time
    it was superseded.
 8. Whether 7.x refuses a state write from a user other than the lock holder, and a write
@@ -447,8 +459,10 @@ These go to the live-capture list ([#216](https://github.com/weaveplatform/artif
 **Encryption and size**
 12. The algorithm and mode `encryptStates` uses; what a download of an encrypted state
     through `/artifactory/<repo>/...` answers; the checksums the item shows.
-13. What turning `encryptStates` off or on does to states already stored, and whether a
-    REST update may change it.
+13. Whether 7.x decrypts at once or in the background when `encryptStates` is turned off,
+    and what it does with a state that will not open (section 3.5); what turning it on does
+    to states already stored, which the knowledge base's re-encryption check suggests but
+    does not state; and whether a REST update may change it.
 14. Whether 7.x limits a state's size after the 7.68.11 fix, and the status above a limit.
 
 **Repository fields and cleanup**
@@ -493,7 +507,8 @@ and SaaS 7.80.0 to 7.174.0 ([SaaS releases](https://docs.jfrog.com/releases/docs
 the [known issues](https://docs.jfrog.com/releases/docs/artifactory-known-issues) and the
 [deprecations](https://docs.jfrog.com/releases/docs/artifactory-deprecations); the Jira
 issues above; and the Internet Archive's copies of two JFrog pages that have gone. No JFrog
-KB article on the backend was found. The latest releases on 2026-10-19 are 7.161.32
+KB article on the backend was found then; article 000007176 (2026-09-24, section 3.5) was
+found later, while settling [#2500](https://github.com/weaveplatform/artifactweave/issues/2500). The latest releases on 2026-10-19 are 7.161.32
 (self-managed, 6 October) and 7.174.0 (SaaS, 15 October); neither changes the backend.
 
 **Confirmed for 7.x:**

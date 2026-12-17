@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -298,6 +299,20 @@ var faultOps = map[string]func(w *world) error{
 	"Reseal": func(w *world) error {
 		w.useKeys(keyring(w.t, masterKey(1, 'a'), masterKey(2, 'b')))
 		_, err := w.svc.Reseal(w.ctx)
+		return err
+	},
+	// A failure that leaves a state sealed is a failure of the queued
+	// work, which retries it (decryptWork).
+	"Decrypt": func(w *world) error {
+		c := w.c
+		c.EncryptStates = new(bool)
+		if err := w.st.Repos().Update(w.ctx, c); err != nil {
+			return err
+		}
+		rep, err := w.svc.Decrypt(w.ctx, c)
+		if err == nil && len(rep.Failed) > 0 {
+			err = errors.New(strings.Join(rep.Failed, "; "))
+		}
 		return err
 	},
 	"Reindex": func(w *world) error {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
@@ -90,6 +91,9 @@ type Service struct {
 	Keys *crypt.Keyring
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// Log records each state a decryption leaves sealed (Decrypt); nil
+	// discards.
+	Log *slog.Logger
 }
 
 func (s *Service) checkCurrent(ctx context.Context, c repo.Config, path string, folder bool, want accessapi.Actions) error {

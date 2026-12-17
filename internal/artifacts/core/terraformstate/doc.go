@@ -16,8 +16,10 @@
 // # Inputs
 //
 //   - Driving: the Terraform backend API (workspaces, state versions,
-//     locks and uploads), and keys rotate, which re-seals stored states
-//     through the composition root (Reseal).
+//     locks and uploads); keys rotate, which re-seals stored states
+//     through the composition root (Reseal); and the work queue, which runs
+//     the decryption a repository owes once its encryptStates is turned off
+//     (RegisterWork, Decrypt).
 //   - Driven: the item service (Items), whose store (item.Store) holds the
 //     states and whose formats give the Terraform backend's the same Keys;
 //     the package index; and the master keyring
@@ -29,7 +31,9 @@
 //   - Workspaces created, read, listed, locked, unlocked and deleted
 //     (Workspace, Lock), and state versions written and read (State,
 //     StateWrite, LatestVersion), each an item.
-//   - ResealReport: what a re-seal changed.
+//   - ResealReport: what a re-seal changed; DecryptReport: what a
+//     decryption changed and which states it left sealed (ErrUndecrypted).
+//   - Each state file's terraform.creator and terraform.time.created.
 //   - Errors the API maps onto statuses: ErrNoRepository, ErrInvalidName,
 //     ErrTaken, ErrWritten, ErrWorkspaceChanged, ErrNoKeyring, LockedError,
 //     NotLockedError and InvalidStateError.
@@ -70,6 +74,8 @@
 //   - workspace_test.go: workspaces, locks, force-unlock and deletes.
 //   - state_test.go: state versions, sealing while encryptStates is on, and
 //     re-sealing.
+//   - decrypt_test.go: the creator properties, and the decryption once
+//     encryptStates is off, its failures and its work.
 //   - fault_test.go: every store failure surfaces; helpers_test.go builds
 //     the service over a store.
 package terraformstate

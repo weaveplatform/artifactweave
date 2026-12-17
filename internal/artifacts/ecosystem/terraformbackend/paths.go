@@ -26,6 +26,13 @@ const (
 	// the user holding it and when they took it, in epoch milliseconds.
 	PropLockedBy = "locked.by"
 	PropLockedAt = "locked.at"
+	// PropCreator and PropCreated are on each state file: the user who
+	// wrote it and its state version's epoch milliseconds, the two
+	// properties 7.161.26's TerraformBackendViewService reads for a state's
+	// "created by" and "created at", and that TerraformBackendMetadataProvider
+	// leaves out of the package metadata's user properties.
+	PropCreator = "terraform.creator"
+	PropCreated = "terraform.time.created"
 	// Purpose is the purpose a state is sealed under (crypt.Keyring.Seal).
 	Purpose = "terraform-state"
 

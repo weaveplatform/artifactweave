@@ -49,10 +49,14 @@
 //     named by its epoch milliseconds, with the state's Meta as the
 //     version's metadata.
 //   - The layout and identifier rules the state service and the API share:
-//     Root, RecordName, LatestName, PropLockedBy, PropLockedAt and Purpose;
+//     Root, RecordName, LatestName, PropLockedBy, PropLockedAt, PropCreator,
+//     PropCreated and Purpose;
 //     File, FileOf and ParseFile; Version, Created and Row; Meta, Encode and
 //     DecodeMeta; Parse, MD5 and SHA256; ErrInvalidName, ErrNotState and
 //     ErrNoKeyring.
+//   - The encryptStates rules: Encrypts, and OwesDecrypt, which names the
+//     repository update that owes the KindDecrypt work the state service
+//     runs.
 //
 // # Invariants
 //
