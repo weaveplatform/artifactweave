@@ -95,7 +95,9 @@ func TestUnitNotificationsWithoutAQueueDeliversNothing(t *testing.T) {
 // brokenIdentity fails every read of the instance identity.
 type brokenIdentity struct{ instance.InstanceStore }
 
-func (brokenIdentity) ID(context.Context) (string, error) { return "", errors.New("identity unreadable") }
+func (brokenIdentity) ID(context.Context) (string, error) {
+	return "", errors.New("identity unreadable")
+}
 
 type brokenInstance struct{}
 
