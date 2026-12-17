@@ -15,13 +15,17 @@ type Actor struct {
 	Name      string `json:"name,omitempty"`
 	Anonymous bool   `json:"anonymous,omitempty"`
 	System    bool   `json:"system,omitempty"`
+	// Token and Realm are webhook userContext.isToken and .realm. The token
+	// subject is not stored: it is the instance's issuer and Name.
+	Token bool   `json:"token,omitempty"`
+	Realm string `json:"realm,omitempty"`
 }
 
 // ActorFrom captures only public caller identity. A service's explicit by-name
 // is used without request context; unnamed maintenance is identified as system.
 func ActorFrom(ctx context.Context, by string) Actor {
 	if p, ok := kernel.FromContext(ctx); ok {
-		return Actor{Name: p.Name, Anonymous: p.Anonymous}
+		return Actor{Name: p.Name, Anonymous: p.Anonymous, Token: p.ViaToken(), Realm: p.Realm}
 	}
 	if by != "" {
 		return Actor{Name: by}
