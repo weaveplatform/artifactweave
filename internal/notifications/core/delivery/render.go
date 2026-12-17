@@ -59,7 +59,7 @@ func (o Origin) issuer() string { return "jfac@" + strings.TrimPrefix(o.Instance
 // UserContext is the payload's userContext [D].
 type UserContext struct {
 	ID      string `json:"id"`
-	IsToken bool   `json:"isToken"`
+	IsToken bool   `json:"isToken"` //nolint:tagliatelle // the documented userContext name
 	Realm   string `json:"realm"`
 }
 
@@ -99,7 +99,7 @@ type envelope struct {
 	SubscriptionKey string          `json:"subscription_key"`
 	JPDOrigin       string          `json:"jpd_origin"`
 	Source          string          `json:"source"`
-	UserContext     UserContext     `json:"userContext"`
+	UserContext     UserContext     `json:"userContext"` //nolint:tagliatelle // the documented root name
 }
 
 // Body is the predefined JSON payload of f for subscription key.

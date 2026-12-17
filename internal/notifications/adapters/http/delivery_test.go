@@ -245,3 +245,47 @@ func TestUnitWebhookDeliveryRoutesWithoutAStore(t *testing.T) {
 		t.Error("test without a body")
 	}
 }
+
+// A HEAD of the live stream answers the GET's status and ends at once.
+func TestUnitWebhookTroubleshootingHeadEnds(t *testing.T) {
+	h := newDeliveryHarness(t)
+	h.want(h.do(http.MethodPost, "subscriptions", "application/json", testBody), http.StatusCreated)
+	h.record("probe", "https://hooks.example/x", 1)
+	api := SubscriptionsAPI{Subscriptions: webhook.Administration{
+		Service: webhook.Service{Store: h.store},
+		Authorize: func(context.Context, kernel.ScopeActions) (webhook.Policy, error) {
+			return projectPolicy{}, nil
+		},
+	}}
+	handler := Middleware(func(ctx context.Context, w http.ResponseWriter, _ *http.Request, req any) (any, error) {
+		res, err := api.StreamWebhookTroubleshooting(ctx, req.(eventgen.StreamWebhookTroubleshootingRequestObject))
+		if err != nil {
+			return nil, err
+		}
+		return nil, res.VisitStreamWebhookTroubleshootingResponse(w)
+	}, "StreamWebhookTroubleshooting")
+	zero := int64(0)
+	for _, req := range []eventgen.StreamWebhookTroubleshootingRequestObject{{}, {Params: eventgen.StreamWebhookTroubleshootingParams{Start: &zero}}} {
+		rec := httptest.NewRecorder()
+		done := make(chan error, 1)
+		go func() {
+			_, err := handler(t.Context(), rec, httptest.NewRequest(http.MethodHead, "/", nil), req)
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			if err != nil || rec.Code != http.StatusOK || rec.Body.Len() != 0 || rec.Header().Get("Content-Type") != "application/json" {
+				t.Fatalf("HEAD %d %q %v", rec.Code, rec.Body.String(), err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a HEAD of the live stream did not end")
+		}
+	}
+	other := Middleware(func(ctx context.Context, _ http.ResponseWriter, _ *http.Request, _ any) (any, error) {
+		if ctx.Value(headKey{}) != nil {
+			t.Error("another operation saw the HEAD mark")
+		}
+		return nil, nil
+	}, "GetWebhookSubscriptions")
+	_, _ = other(t.Context(), httptest.NewRecorder(), httptest.NewRequest(http.MethodHead, "/", nil), nil)
+}

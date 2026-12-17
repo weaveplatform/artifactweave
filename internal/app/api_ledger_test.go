@@ -1062,6 +1062,7 @@ func apiReviewCompleteText(e *apiReviewOperation) string {
 // content is known only once every element is read, so writing it as it
 // is read would change the bytes.
 var apiReviewCollected = map[string]string{
+	"GET /event/api/v1/troubleshooting":                         "the stored records are read before the first byte, so that the read authorizes and a refused caller gets 401 or 403 rather than a 200 stream; they are at most 10,000, the bound the trim keeps every 30 seconds, and the answer is one JSON record per line rather than the array httpkit.StreamList writes",
 	"GET /pfed/api/v1/jpd":                                      "the followers are read through the Grid JPD view, which collects and orders every JPD, and are then ordered by follower id; they are paired instances, bounded by pairing",
 	"GET /access/api/v1/system/federation":                      "each target is reported by its peer's Access URL, so the targets and then the paired peers are read before the first byte; targets are administrator configuration, one per paired peer at most",
 	"GET /pfed/api/v1/federations":                              "the answer is ordered by name, which the store does not index, so every federation is read before the first is written; federations are administrator configuration, a handful per controller",
@@ -1368,6 +1369,16 @@ func apiReviewPersistence(path string) (string, string, []string) {
 			"internal/notifications/core/webhook/validation.go",
 			"internal/notifications/adapters/sql/webhooks.go",
 			"test/server/notifications/subscriptions_test.go",
+		}
+	}
+	if path == "/event/api/v1/subscriptions/test" || path == "/event/api/v1/subscriptions/{key}/secrets/{name}" ||
+		path == "/event/api/v1/troubleshooting" {
+		return "webhook-delivery", "test: one sample request, no retry and nothing stored; secret: one sealed value replaced in the subscription's transaction; troubleshooting: records the caller's current policy may read, oldest first by id in pages of 500, then polled once a second while the stream stays open", []string{
+			"internal/notifications/adapters/http/delivery.go",
+			"internal/notifications/core/webhook/delivery.go",
+			"internal/notifications/core/delivery/test.go",
+			"internal/notifications/adapters/sql/webhooks.go",
+			"internal/notifications/adapters/http/delivery_test.go: TestAccWebhookTroubleshootingFetch",
 		}
 	}
 	if strings.HasPrefix(path, apiRestrictionPath) || path == apiRestrictionAuditPath {

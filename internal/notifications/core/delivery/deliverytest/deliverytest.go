@@ -14,6 +14,13 @@ import (
 	"strings"
 )
 
+// Errors the fixtures and the receiver check return.
+var (
+	ErrNoFixture = errors.New("deliverytest: no fixture")
+	ErrMismatch  = errors.New("deliverytest: shape differs")
+	ErrSignature = errors.New("deliverytest: X-JFrog-Event-Auth does not match")
+)
+
 //go:embed testdata/*.json
 var files embed.FS
 
@@ -21,7 +28,7 @@ var files embed.FS
 type Fixture struct {
 	Name       string          `json:"-"`
 	Source     string          `json:"source"`
-	UpdatedAt  string          `json:"updatedAt"`
+	UpdatedAt  string          `json:"updatedAt"` //nolint:tagliatelle // the fixture file format
 	Domain     string          `json:"domain"`
 	EventTypes []string        `json:"event_types"`
 	Inferred   []string        `json:"inferred"`
@@ -63,7 +70,7 @@ func For(domain, eventType string) (Fixture, error) {
 			return f, nil
 		}
 	}
-	return Fixture{}, fmt.Errorf("deliverytest: no fixture for %s %s", domain, eventType)
+	return Fixture{}, fmt.Errorf("%w for %s %s", ErrNoFixture, domain, eventType)
 }
 
 // node is a parsed JSON value that keeps its object keys in order.
@@ -120,7 +127,7 @@ func parse(dec *json.Decoder) (node, error) {
 	case nil:
 		return node{kind: "null"}, nil
 	}
-	return node{}, fmt.Errorf("unexpected token %v", tok)
+	return node{}, fmt.Errorf("%w: token %v", ErrMismatch, tok)
 }
 
 func parseAll(raw []byte) (node, error) {
@@ -131,7 +138,7 @@ func parseAll(raw []byte) (node, error) {
 		return node{}, err
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return node{}, errors.New("trailing data after the JSON value")
+		return node{}, fmt.Errorf("%w: trailing data after the JSON value", ErrMismatch)
 	}
 	return n, nil
 }
@@ -154,12 +161,12 @@ func Shape(want, got []byte) error {
 
 func compare(at string, w, g node) error {
 	if w.kind != g.kind {
-		return fmt.Errorf("%s: want %s, got %s", at, w.kind, g.kind)
+		return fmt.Errorf("%w: %s: want %s, got %s", ErrMismatch, at, w.kind, g.kind)
 	}
 	switch w.kind {
 	case "object":
 		if !slices.Equal(w.keys, g.keys) {
-			return fmt.Errorf("%s: want keys %v, got %v", at, w.keys, g.keys)
+			return fmt.Errorf("%w: %s: want keys %v, got %v", ErrMismatch, at, w.keys, g.keys)
 		}
 		for _, k := range w.keys {
 			if err := compare(at+"."+k, w.items[k], g.items[k]); err != nil {
@@ -190,7 +197,7 @@ func Verify(secret string, body []byte, header string, signed bool) error {
 		want = hex.EncodeToString(mac.Sum(nil))
 	}
 	if !hmac.Equal([]byte(want), []byte(header)) {
-		return errors.New("deliverytest: X-JFrog-Event-Auth does not match")
+		return ErrSignature
 	}
 	return nil
 }

@@ -1131,7 +1131,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		eventgen.HandlerWithOptions(
-			eventgen.NewStrictHandlerWithOptions(eventService{SubscriptionsAPI: subscriptions}, keyed.event(), eventOpts),
+			eventgen.NewStrictHandlerWithOptions(eventService{SubscriptionsAPI: subscriptions},
+				append(keyed.event(), notificationshttp.Middleware), eventOpts),
 			eventgen.ChiServerOptions{
 				BaseURL:          "/event",
 				BaseRouter:       g,

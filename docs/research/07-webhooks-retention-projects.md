@@ -44,10 +44,12 @@ this is not a captured vendor authorization result. Project administrators' curr
 role selection stays limited to their own four documented domains; content Read and
 repository management are not webhook administration privileges.
 
-CRUD validates Go-template syntax and the documented `json` function without
-rendering templates, resolving hosts or sending requests. Each URL/header/payload
-template is limited to 64 KiB as a local parser bound. Delivery must validate the
-rendered URL separately when its deferred owner is implemented.
+CRUD validates Go-template syntax and the documented `json` and `yaml` functions
+without rendering templates, resolving hosts or sending requests. Each
+URL/header/payload template is limited to 64 KiB as a local parser bound. Delivery
+validates the rendered URL separately: it must be absolute `http` or `https`, and its
+address must not be loopback, private or link-local unless
+`webhooks.allow_private_targets` is set.
 
 
 | Method | Path | Status | Notes |
@@ -57,8 +59,9 @@ rendered URL separately when its deferred owner is implemented.
 | GET | `/event/api/v1/subscriptions/{key}` | 200 | |
 | PUT | `/event/api/v1/subscriptions/{key}` | **204** | `project_key` is immutable; custom-webhook secrets: omit keeps, a value rotates, `""` wipes, an absent name removes |
 | DELETE | `/event/api/v1/subscriptions/{key}` | 204 | the [reference page](https://docs.jfrog.com/integrations/reference/deletewebhooksubscription) documents 204, 401, 403 and 404 |
-| POST | `/event/api/v1/subscriptions/test` | 200 | body is a create body; scope `:x` |
-| GET | `/event/api/v1/troubleshooting?subscription&target&start&end&count` | 200 | streams when only `start` is given |
+| PUT | `/event/api/v1/subscriptions/{key}/secrets/{name}` | 204 **[I]** | `text/plain` body replaces one named custom-webhook secret ([custom webhooks](https://docs.jfrog.com/integrations/docs/custom-webhooks.md)); 404 for an unknown subscription or secret name, 400 for a predefined handler |
+| POST | `/event/api/v1/subscriptions/test` | 200, 400 **[I]** | body is a create body; scope `:x`. One sample event, sent once, nothing stored: 200 when the receiver answered 2xx, 400 with `test delivery failed: <reason>` otherwise |
+| GET | `/event/api/v1/troubleshooting?subscription&target&start&end&count` | 200 | newline-separated JSON records; `target` matches a URL substring; no `start` streams new records, `start` alone sends stored records and then streams, `start` with `end` or `count` ends; 400 for `end` or `count` without `start` **[I]** |
 
 Subscription shape:
 
@@ -80,7 +83,7 @@ Handler types:
 | `handler_type` | Fields |
 |---|---|
 | `webhook` | `url, proxy, secret, use_secret_for_signing, custom_http_headers[{name,value}]` |
-| `custom-webhook` | `url, proxy, method (POST\|PUT\|GET\|PATCH\|DELETE), payload, http_headers[{name,value}], secrets[{name,value}]`; `payload` is a Go template with `{{.data.x}}`, `{{json .data}}`, `{{.secrets.name}}`, `{{.userContext.id}}` |
+| `custom-webhook` | `url, proxy, method (POST\|PUT\|GET\|PATCH\|DELETE), payload, http_headers[{name,value}], secrets[{name,value}]`; `payload` is a Go template with `{{.data.x}}`, `{{json .data}}`, `{{yaml .data}}`, `{{.secrets.name}}`, `{{.userContext.id}}`; the roots are `domain, event_type, data, subscription_key, jpd_origin, source, userContext, secrets`, and a missing key renders `<no value>` ([RTFACT-29750](https://jfrog.atlassian.net/browse/RTFACT-29750), [RTFACT-29754](https://jfrog.atlassian.net/browse/RTFACT-29754)) [J] |
 
 Domains and event types. The Terraform provider validates names client-side with `OneOf`
 and the server must echo them verbatim
@@ -101,13 +104,15 @@ https://docs.jfrog.com/integrations/docs/webhook-event-types):
 | `release_bundle_v2_promotion` | `release_bundle_v2_promotion_started`, `release_bundle_v2_promotion_failed`, `release_bundle_v2_promotion_completed` | `selectedEnvironments[]` |
 | `artifact_lifecycle` | `archive`, `restore` | as `artifact` |
 | `xray_scan_status` | `done`, `failed`, `partial`, `not_supported` | Xray 3.150+; P26 producer, not emitted today |
-| `app_trust` | gate, application, version and release lifecycle events | `projectKey, applicationKeys[], stages[]`; P25 producer, not emitted today |
+| `app_trust` | the 24 documented gate, application, version and release names, for example `exit_gate_evaluation_validation_failed` | `projectKey, applicationKeys[], stages[]`; P25 producer, not emitted today |
 | `curation` | block, waiver and policy events | none; P27 producer, not emitted today |
 
-P11 service producers emit internal events; the P19a delivery engine serializes `artifact`, `artifact_property`, `docker`,
-`build` and `user` events. WEB-02 serves the five protected subscription CRUD operations;
-configuration can be enabled and round-tripped without starting delivery. Subscription
-test execution and troubleshooting retain their generated 501 owners. Release/Distribution producers belong to
+P11 service producers emit internal events; the delivery engine (#1767,
+`internal/notifications/core/delivery`) serializes `artifact`, `artifact_property`,
+`docker`, `build`, `user`, `release_bundle`, `distribution`, `artifactory_release_bundle`
+and `destination` events in the documented envelope, with one fixture per domain in
+`deliverytest`. WEB-02 serves the five protected subscription CRUD operations; #1768
+serves test execution and troubleshooting. Release/Distribution producers belong to
 P15: the releases module stages typed `release_bundle`, `distribution`, `artifactory_release_bundle` and
 `destination` events (topics `<domain>.<event_type>` in `internal/releases/api/events.go`) in the transaction
 of each write they describe, the source emitting the first, second and fourth and the edge the third **[I]**
@@ -118,14 +123,19 @@ estate/pipeline integration events belong to P40 under the
 [capability roadmap](../implementation/capability-roadmap.md).
 
 Signing: the `X-JFrog-Event-Auth` request header carries the raw secret when
-`use_secret_for_signing` is false and the hex HMAC-SHA256 of the body when it is true. This
-comes from JFrog's guide text; no reference page in the index documents the header
-*(unverified)*, so P19 captures a real delivery before P19a fixes the format
-(see [12-open-questions.md](12-open-questions.md)). The current webhook pages still do not
-document it: **[I]**, unconfirmed for 7.x. From 7.161.15, artifact event payloads carry a
-`user_context` naming the user or token that caused the event ([7.161.15 self-managed release notes](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-716115-self-managed)); the
-[event types](https://docs.jfrog.com/integrations/docs/webhook-event-types) page does not
-show its shape yet (**[I]**).
+`use_secret_for_signing` is false ([predefined webhooks](https://docs.jfrog.com/integrations/docs/predefined-webhooks.md),
+step 12; JFrog's own example receiver checks the header the same way) [D]. When it is true
+the body is signed: the documented check is `echo -n '<payload>' | openssl sha256 -hmac
+"<secret>"`, the lowercase hex HMAC-SHA256 of the exact body bytes [D]. No JFrog page names
+the header the signature travels in; artifactweave sends it in `X-JFrog-Event-Auth`, where a
+third-party receiver checks it **[I]** (see [12-open-questions.md](12-open-questions.md)).
+From 7.161.15, artifact event payloads carry a `user_context` naming the user or token that
+caused the event ([7.161.15 self-managed release notes](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-716115-self-managed)).
+The [event types](https://docs.jfrog.com/integrations/docs/webhook-event-types) page shows
+the top-level `userContext` with `id`, `isToken` and `realm` [D]; a token caller's `id` is
+`jfac@<service id>/users/<name>`, and an event no user caused names `_system_` or
+`anonymous` with an empty realm, as Workers events do (7.161.26
+`UnifiedEventContextProvider.getUserContext`) **[I]**.
 
 ## Package cleanup policies (`/artifactory/api/cleanup`, Artifactory ≥7.98.2)
 

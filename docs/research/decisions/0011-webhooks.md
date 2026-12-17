@@ -2,7 +2,7 @@
 
 Status: Proposed
 
-Implementation status (2026-12-15): **implemented in P11 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). Subscription administration is available. P19a owns delivery, testing and troubleshooting.
+Implementation status (2026-12-17): **implemented in P11 (Done 2026-11-23)** ([build status](../../implementation/plan.md#build-status)). Subscription administration is available. Delivery, testing and troubleshooting are implemented from documentation, Jira and source ([#1766](https://github.com/weaveplatform/artifactweave/issues/1766)–[#1769](https://github.com/weaveplatform/artifactweave/issues/1769)); the [I] items below wait for a live comparison on [#216](https://github.com/weaveplatform/artifactweave/issues/216).
 
 Checked against: Artifactory 7.161.32
 
@@ -23,9 +23,15 @@ when webhooks are built, since it only removes a secret from a read.
 The `/event/api/v1/subscriptions` API uses the documented domains,
 event types, criteria and both handler types from
 [07-webhooks-retention-projects](../07-webhooks-retention-projects.md). Event type names
-are stored and echoed verbatim. The custom handler renders its payload with Go
-`text/template` and the documented functions (`{{.data.x}}`, `{{json .data}}`,
-`{{.secrets.name}}`, `{{.userContext.id}}`). Secrets are sealed
+are stored and echoed verbatim. The custom handler renders its URL, payload and
+header values with Go `text/template` and the documented functions (`{{.data.x}}`,
+`{{json .data}}`, `{{yaml .data}}`, `{{.secrets.name}}`, `{{.userContext.id}}`). The
+template roots are `domain`, `event_type`, `data`, `subscription_key`, `jpd_origin`,
+`source`, `userContext` and `secrets`, and a missing key renders `<no value>`
+([RTFACT-29750](https://jfrog.atlassian.net/browse/RTFACT-29750),
+[RTFACT-29754](https://jfrog.atlassian.net/browse/RTFACT-29754)) [J].
+`PUT /event/api/v1/subscriptions/{key}/secrets/{name}` replaces one named secret of a
+custom handler and answers 204 [I]. Secrets are sealed
 ([0017](0017-sealed-columns-and-master-key.md)) and redacted on read, with the documented
 update semantics (omit keeps, a value rotates, an empty string wipes).
 
@@ -35,14 +41,38 @@ owns the execution contract after P19 observations: serialization, authenticatio
 actor context, actual handler delivery, test and troubleshooting. P11 completes against
 its administrative and event-foundation exits without awaiting that phase.
 
-**Unresolved (owner: P19a, [#1767](https://github.com/weaveplatform/artifactweave/issues/1767)).** [#216](https://github.com/weaveplatform/artifactweave/issues/216) tracks the signing and event payload observations for P19.
-Delivery tests and troubleshooting belong to #1768 and qualification to #1769.
-Delivery in P19a is asynchronous with retry and backoff; every attempt is logged so
-`/event/api/v1/troubleshooting` can answer. Signing follows Artifactory: the
-`X-JFrog-Event-Auth` header carries the raw secret when `use_secret_for_signing` is off
-and the HMAC-SHA256 of the body when it is on; the exact format is captured from a real
-delivery in P19 before it is fixed in P19a. These signing details remain **[I]**
-until that observation; the implementation follows the captured contract.
+**Delivery (2026-12-17, [#1767](https://github.com/weaveplatform/artifactweave/issues/1767)).**
+A subscription's handler is sent every committed event of its domain and event types that
+its criteria select, after the change commits and asynchronously
+(`internal/notifications/core/delivery`). Each subscription keeps its own queue and sends
+its events in commit order; a failing receiver delays only its own subscription. An event
+is tried up to `webhooks.retry_count` times (5), `webhooks.retry_wait` apart (10s), each
+try bounded by `webhooks.timeout` (30s), the defaults of JFrog's event service
+([system YAML](https://docs.jfrog.com/installation/docs/artifactory-system-yaml.md)) [D].
+A 2xx answer is success; a 5xx answer or a request that could not be sent is retried [D];
+other answers end the event. Redirects are never followed ([DV-219](../../implementation/deviations.md#api-behaviour)).
+Loopback, private and link-local targets are refused unless
+`webhooks.allow_private_targets` is set, as JFrog's `event.security.blacklist` does [D]. The predefined body is the documented
+envelope (`domain`, `event_type`, `data`, `subscription_key`, `jpd_origin`, `source`,
+`userContext`) with `Content-Type: application/json` [D];
+[`deliverytest`](../../../internal/notifications/core/delivery/deliverytest) holds one
+fixture per documented domain, each citing its page and listing its [I] items.
+
+Signing: `X-JFrog-Event-Auth` carries the raw secret when `use_secret_for_signing` is off
+([Predefined Webhooks](https://docs.jfrog.com/integrations/docs/predefined-webhooks.md),
+step 12) [D], and the lowercase hex HMAC-SHA256 of the exact body bytes when it is on, the
+value the documented `openssl sha256 -hmac` check prints [D]. That the signature travels in
+the same header is **[I]**: no JFrog page names the header for the signed mode, and one
+third-party receiver checks it there.
+
+Every event handling leaves one record, readable through
+`/event/api/v1/troubleshooting` as newline-separated JSON in the documented record shape
+([webhooks troubleshooting](https://docs.jfrog.com/integrations/docs/webhooks-troubleshooting.md)) [D];
+secrets in the recorded request are masked. `POST /event/api/v1/subscriptions/test` sends one
+sample event once, without retry or record, and answers 200 when the receiver answered 2xx
+and 400 otherwise [I]. The test and troubleshooting work belongs to
+[#1768](https://github.com/weaveplatform/artifactweave/issues/1768) and the qualification to
+[#1769](https://github.com/weaveplatform/artifactweave/issues/1769).
 
 Events are emitted by the item, docker, build, user and repository services at the point
 of the state change, never by HTTP handlers, so replication and future event consumers
@@ -70,11 +100,11 @@ the entry point.
 
 ## Constraints
 
-- P11 owns subscription administration and shared event foundations; P19a owns
-  observed delivery behavior. Domains whose products are not yet implemented produce no events until their owning phases land: P24/P25 supply Lifecycle
+- P11 owns subscription administration and shared event foundations; #1766–#1769 add
+  delivery; P19 compares the [I] items with a live instance. Domains whose products are not yet implemented produce no events until their owning phases land: P24/P25 supply Lifecycle
   and AppTrust producers, while P15 supplies release-bundle and Distribution events
   ([0023](0023-release-bundles-and-distribution.md), "Events as built", DIST-08). Those phases prove their committed
-  producer events; P19a qualifies the delivered pre-observation producers through its transport, and later phases prove delivery
+  producer events; #1769 qualifies the delivered producers through the transport, and later phases prove delivery
   through that existing transport; accepting a subscription alone does not complete
   an event domain ([capability roadmap](../../implementation/capability-roadmap.md)).
 - Delivery order is per subscription, not global.
@@ -82,8 +112,10 @@ the entry point.
 ## Verification
 
 - P11: subscription CRUD and event-type echo tests for every domain.
-- P19a: delivery tests against a chi receiver with signing on and off, retries and the
-  troubleshooting log.
+- #1767–#1769: delivery tests against a chi receiver with signing on and off, retries,
+  order, the private-target block and the troubleshooting log
+  (`TestAccWebhookDeliveryOverStores` on SQLite and PostgreSQL, real producer mutations
+  checked against the `deliverytest` fixtures).
 - P11: all 24 `artifactory_*_webhook` and `artifactory_*_custom_webhook` resources in the
   Terraform acceptance fixture.
 

@@ -16,7 +16,7 @@ func EventID(at time.Time, key string) string {
 	var b [16]byte
 	ms := uint64(max(at.UnixMilli(), 0)) //nolint:gosec // clamped to zero above
 	for i := range 6 {
-		b[i] = byte(ms >> (40 - 8*i))
+		b[i] = byte(ms >> (40 - 8*i) & 0xff) //nolint:gosec // masked to one byte
 	}
 	digest := sha256.Sum256([]byte(key))
 	copy(b[6:], digest[:10])

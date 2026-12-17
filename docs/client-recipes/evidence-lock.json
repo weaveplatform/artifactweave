@@ -9,7 +9,7 @@
   "docs/research/39-vcs-legacy.md": "a9e3360f764be13eaf0a27b97f1343108048085b19a8d2ee7a9ae5a946b86136",
   "go.mod": "bee43ee33372683ab0df090193ae143b40eafbb697c814192470f30b190c4b62",
   "internal/access/adapters/http/authn_middleware.go": "32bfc004790fe81e6b10e7cdeeacb20281a2d67b7b257d66cc7fec969fe4f74f",
-  "internal/access/core/authn/token.go": "4b630d5a0b7393a150cbf6dea191be650189cb3f37e9edcb5c5f26388baaef73",
+  "internal/access/core/authn/token.go": "0eeced339fd5b551db8743e8fc34bbd1aaf4b818bbc001d7b91474654b210a6c",
   "internal/access/core/authn/token_test.go": "f938bc246161c84e57e91880fe75d7edfa84e1652ab48e61fa8afa04a7ad6cb2",
   "internal/artifacts/ecosystem/bazelmodules/http/bazelmodules_test.go": "0452494712fe3f7156ec69bda9c5ad825f584b09e4537b35238bbfb8e52dab1a",
   "internal/artifacts/ecosystem/huggingface/http/migration_scope_test.go": "d7cde7e663a7d894c16bec33561b1dc784cc1b698f888f816ff5a22bdf95bda7",

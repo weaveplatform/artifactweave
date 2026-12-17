@@ -204,7 +204,7 @@ func (s *Service) step(ctx context.Context, item work.WorkItem) (bool, error) {
 		return err
 	})
 	if err != nil || done {
-		return done, err
+		return done, err //nolint:wrapcheck // prepare's errors are wrapped where they arise
 	}
 	if h.request.Method == "" {
 		// Its content could not be produced: final, like a refusal.
@@ -234,7 +234,7 @@ func (s *Service) step(ctx context.Context, item work.WorkItem) (bool, error) {
 		return s.guard(ctx, item)
 	})
 	if err != nil {
-		return false, err
+		return false, err //nolint:wrapcheck // wrapped inside the transaction
 	}
 	return false, errRetry
 }

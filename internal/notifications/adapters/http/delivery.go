@@ -59,6 +59,25 @@ func (s SubscriptionsAPI) UpdateWebhookSubscriptionSecret(
 // pollEvery is how often a live troubleshooting stream reads new records.
 const pollEvery = time.Second
 
+// headKey marks a HEAD of the troubleshooting stream.
+type headKey struct{}
+
+// Middleware tells StreamWebhookTroubleshooting that a request is a HEAD,
+// which the strict handler does not pass on. A HEAD answers the GET's
+// status and headers and ends, where the GET of a live stream would hold
+// the connection open until the client leaves.
+func Middleware(f eventgen.StrictHandlerFunc, operationID string) eventgen.StrictHandlerFunc {
+	if operationID != "StreamWebhookTroubleshooting" {
+		return f
+	}
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, req any) (any, error) {
+		if r.Method == http.MethodHead {
+			ctx = context.WithValue(ctx, headKey{}, true)
+		}
+		return f(ctx, w, r, req)
+	}
+}
+
 // StreamWebhookTroubleshooting answers the documented three modes: no
 // start streams new records live; start alone sends the stored records
 // from start and then streams; start with end or count sends the matching
@@ -98,6 +117,9 @@ func (s SubscriptionsAPI) StreamWebhookTroubleshooting(
 		first = nil
 	}
 	live := p.Start == nil || p.End == nil && p.Count == nil
+	if head, _ := ctx.Value(headKey{}).(bool); head {
+		first, live = nil, false
+	}
 	return troubleshootingStream{ctx: ctx, admin: s.Subscriptions, query: q, first: first, last: last, live: live}, nil
 }
 

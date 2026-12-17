@@ -40,7 +40,7 @@ func subscriptionRouter(service webhook.Administration) http.Handler {
 		Match: func(path string) bool { return strings.HasPrefix(path, "/event/") }, Profile: apierror.ProfileAccess,
 	}}))
 	return eventgen.HandlerWithOptions(eventgen.NewStrictHandlerWithOptions(
-		subscriptionServer{SubscriptionsAPI: SubscriptionsAPI{Subscriptions: service}}, nil,
+		subscriptionServer{SubscriptionsAPI: SubscriptionsAPI{Subscriptions: service}}, []eventgen.StrictMiddlewareFunc{Middleware},
 		eventgen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),

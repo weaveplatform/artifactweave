@@ -70,7 +70,7 @@ func testWebhookRecords(t *testing.T, s port.Store) {
 		Status: 500, Errors: []string{"error executing webhook: unexpected HTTP response status"},
 		Request: []byte(`{"url":"https://h"}`), Event: []byte(`{"id":"E"}`),
 	}
-	var ids []int64
+	ids := make([]int64, 0, 4)
 	for range 4 {
 		ids = append(ids, storekit.Get[model.WebhookDelivery](t)(ws.AddDelivery(ctx, rec)).ID)
 	}
