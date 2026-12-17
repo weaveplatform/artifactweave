@@ -179,7 +179,15 @@ func TestAccProjectScopedRemoteReadsThroughTheShare(t *testing.T) {
 	}
 	w.want("GET", "/artifactory/api/admin/repositories/alpha-generic/projectScopedConsumers?projectKey=beta", "bob", "", 403)
 	w.want("GET", "/artifactory/api/admin/repositories/absent/projectScopedConsumers", "admin", "", 400)
-	if got := w.object("GET", "/artifactory/api/admin/repositories/alpha-generic/projectScopedConsumers?projectKey=beta&limit=5", "admin", "", 200); len(got["consumers"].([]any)) != 1 {
+	if got := w.object(
+		"GET",
+		"/artifactory/api/admin/repositories/alpha-generic/projectScopedConsumers?projectKey=beta&limit=5",
+		"admin",
+		"",
+		200,
+	); len(
+		got["consumers"].([]any),
+	) != 1 {
 		t.Fatalf("consumers of beta: %v", got)
 	}
 	if got := w.object("GET", "/artifactory/api/admin/repositories/alpha-generic/projectScopedConsumers?projectKey=alpha", "admin", "", 200); len(got["consumers"].([]any)) != 0 {

@@ -133,7 +133,8 @@ func TestUnitProjectScopedRemoteRefusesCycles(t *testing.T) {
 	if err := db.Repos().Delete(ctx, "alpha-npm"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: "alpha-npm", Class: repo.Remote, PackageType: repo.NPM, ProjectKey: "alpha", URL: "https://registry.npmjs.org"})); err != nil {
+	if err := db.Repos().
+		Create(ctx, *repo.Defaults(&repo.Config{Key: "alpha-npm", Class: repo.Remote, PackageType: repo.NPM, ProjectKey: "alpha", URL: "https://registry.npmjs.org"})); err != nil {
 		t.Fatal(err)
 	}
 	loop := scopedRemote("alpha-npm", "alpha", "beta-npm", repo.NPM)

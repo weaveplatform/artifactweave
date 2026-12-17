@@ -214,8 +214,10 @@ func (g *adapterGraph) connect() {
 	}{
 		{http.MethodPut, "/access/api/v1/projects/_/share/repositories/" + scopedProducer + "/beta?mode=READ_WRITE_PROXIED", "", http.StatusNoContent},
 		{http.MethodPut, "/access/api/v1/projects/_/attach/repositories/origin/beta", "", http.StatusNoContent},
-		{http.MethodPost, "/artifactory/api/repositories/origin",
-			`{"projectScopedReadUpstream":true,"upstreamRepoKey":"` + scopedProducer + `"}`, http.StatusOK},
+		{
+			http.MethodPost, "/artifactory/api/repositories/origin",
+			`{"projectScopedReadUpstream":true,"upstreamRepoKey":"` + scopedProducer + `"}`, http.StatusOK,
+		},
 	} {
 		r := g.w.Request(call.method, call.path, "admin", call.body, "Content-Type", "application/json")
 		if r.Code != call.status {

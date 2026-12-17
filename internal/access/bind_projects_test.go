@@ -75,6 +75,7 @@ func (p failingProjects) Guard(context.Context) error {
 	}
 	return p.err
 }
+
 func (p failingProjects) Assignment(context.Context, string) (model.RepositoryAssignment, error) {
 	return model.RepositoryAssignment{}, p.err
 }
