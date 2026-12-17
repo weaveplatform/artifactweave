@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/trash"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraformbackend"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
@@ -118,6 +119,14 @@ func (r repositories) Update(ctx context.Context, c repo.Config) error {
 		}
 		if err := r.st.Repos().Update(ctx, c); err != nil {
 			return err //nolint:wrapcheck // preserves upstream error identity
+		}
+		// Queued, not run here: a state that does not open must not refuse
+		// the update, as 7.161.26's PackageConfigurationChangesInterceptorImpl
+		// hands the change on only after the save and logs what fails.
+		if terraformbackend.OwesDecrypt(stored, c) {
+			if err := r.st.WorkQueue().Enqueue(ctx, terraformbackend.KindDecrypt, c.Key, nil, time.Now().UTC()); err != nil {
+				return fmt.Errorf("queue the decryption of %s: %w", c.Key, err)
+			}
 		}
 		if r.projects != nil {
 			if err := r.projects.BindRepository(ctx, c.Key, c.ProjectKey, c.Environments, false); err != nil {

@@ -276,6 +276,179 @@ func TestUnitStuckAndUnlock(t *testing.T) {
 	}
 }
 
+// TestUnitUnlockDiverged: a tracker one of whose jobs has a diverged
+// stream is stuck at once, whatever the job's age and progress
+// (DIST-RESET-01, #2414). A dry run, a refused token and an unlock whose
+// Abandon fails change nothing and leave the token to run; the unlock
+// fails only the diverged job, with "Distribution stream diverged",
+// forgets its stream instead of cancelling it, and leaves the tracker's
+// other job running, so the tracker settles only once that job reports.
+// Before #2414 such a tracker was not listed while its job read In
+// progress, and UNLOCK_STUCK ended every job of a listed tracker.
+func TestUnitUnlockDiverged(t *testing.T) {
+	ctx := t.Context()
+	g, c := maintRig(t, 41, 42)
+	g.version(t, "app", "1", model.BundleSigned)
+	both, err := g.d.Distribute(ctx, admin, "app", "1", Request{Rules: []model.DistributionRule{{CountryCodes: []string{"*"}}}})
+	must(t, err)
+	const diverged, sibling = "distribution:41:jfrt@lisbon", "distribution:41:jfrt@paris"
+	// Lisbon acknowledged the manifest before the source's backup was
+	// taken; the restored source then found its stream diverged.
+	g.tr.progress[diverged] = [2]int64{3, 3}
+	g.tr.diverged = map[string]bool{diverged: true}
+	g.tr.opened, g.tr.canceled = nil, nil
+
+	list, err := g.d.StuckDistributions(ctx, admin)
+	must(t, err)
+	if len(list) != 1 || list[0].Tracker.ID != both.Tracker || list[0].Status != StuckInProgress {
+		t.Fatalf("stuck %+v", list)
+	}
+	jobOf := func(stream string) model.DistributionJob {
+		t.Helper()
+		for _, j := range g.jobs(t, both.Tracker) {
+			if j.Stream == stream {
+				return j
+			}
+		}
+		t.Fatalf("no job on %s", stream)
+		return model.DistributionJob{}
+	}
+	unchanged := func(when string) {
+		t.Helper()
+		for _, s := range []string{diverged, sibling} {
+			if j := jobOf(s); j.Status != model.JobInQueue || j.GeneralError != "" {
+				t.Fatalf("%s: job on %s %+v", when, s, j)
+			}
+		}
+		if len(g.tr.abandoned) != 0 || len(g.tr.canceled) != 0 || !g.tracker(t, both.Tracker).Finished.IsZero() {
+			t.Fatalf("%s: abandoned %v, canceled %v", when, g.tr.abandoned, g.tr.canceled)
+		}
+	}
+
+	token, err := g.d.IssueToken(ctx, admin, model.UnlockStuck)
+	must(t, err)
+	dry, err := g.d.Unlock(ctx, admin, token, true)
+	must(t, err)
+	if len(dry) != 1 || dry[0].Tracker.ID != both.Tracker {
+		t.Fatalf("dry run %+v", dry)
+	}
+	unchanged("dry run")
+
+	_, err = g.d.Unlock(ctx, admin, "not a token", false)
+	wantRefusal(t, err, kernel.ErrInvalid, "unknown or was already used")
+	if _, err := g.d.Unlock(ctx, kernel.Principal{Name: "dev"}, token, false); !errors.Is(err, kernel.ErrForbidden) {
+		t.Fatalf("unlock by a user: %v", err)
+	}
+	unchanged("refused")
+
+	token, err = g.d.IssueToken(ctx, admin, model.UnlockStuck)
+	must(t, err)
+	g.tr.abandonErr = errors.New("store down")
+	if _, err := g.d.Unlock(ctx, admin, token, false); !errors.Is(err, g.tr.abandonErr) {
+		t.Fatalf("unlock with Abandon failing: %v", err)
+	}
+	unchanged("failed")
+	g.tr.abandonErr = nil
+
+	c.at = t0.Add(time.Minute)
+	done, err := g.d.Unlock(ctx, admin, token, false)
+	must(t, err)
+	if len(done) != 1 || done[0].Tracker.ID != both.Tracker {
+		t.Fatalf("unlocked %+v", done)
+	}
+	if j := jobOf(diverged); j.Status != model.JobFailed || j.GeneralError != GeneralDiverged || !j.Finished.Equal(c.at) {
+		t.Fatalf("diverged job %+v", j)
+	}
+	if j := jobOf(sibling); j.Status != model.JobInQueue || j.GeneralError != "" {
+		t.Fatalf("sibling job %+v", j)
+	}
+	if !slices.Equal(g.tr.abandoned, []string{diverged}) || len(g.tr.canceled) != 0 {
+		t.Fatalf("abandoned %v, canceled %v", g.tr.abandoned, g.tr.canceled)
+	}
+	if tr := g.tracker(t, both.Tracker); !tr.Finished.IsZero() {
+		t.Fatalf("tracker finished with a job running: %+v", tr)
+	}
+	delete(g.tr.diverged, diverged)
+	if list, err := g.d.StuckDistributions(ctx, admin); err != nil || len(list) != 0 {
+		t.Fatalf("stuck after the unlock %+v, %v", list, err)
+	}
+	must(t, g.d.Received(ctx, "jfrt@paris", sibling, releasesapi.StatusEntry{V: 1, Status: releasesapi.StatusCompleted}))
+	if tr := g.tracker(t, both.Tracker); tr.Status != model.JobFailed || tr.Finished.IsZero() {
+		t.Fatalf("tracker once its other job reported %+v", tr)
+	}
+}
+
+// TestUnitUnlockDivergedAndAged: a tracker stuck by age that also has a
+// diverged job is unlocked as before for its other jobs, which fail with
+// "Unlocked by maintenance" and are cancelled, while the diverged job's
+// stream is forgotten and the job fails with "Distribution stream
+// diverged".
+func TestUnitUnlockDivergedAndAged(t *testing.T) {
+	ctx := t.Context()
+	g, c := maintRig(t, 51)
+	g.version(t, "app", "1", model.BundleSigned)
+	both, err := g.d.Distribute(ctx, admin, "app", "1", Request{Rules: []model.DistributionRule{{CountryCodes: []string{"*"}}}})
+	must(t, err)
+	const diverged, aged = "distribution:51:jfrt@lisbon", "distribution:51:jfrt@paris"
+	g.tr.diverged = map[string]bool{diverged: true}
+	c.at = t0.Add(DefaultStuckAfter)
+	token, err := g.d.IssueToken(ctx, admin, model.UnlockStuck)
+	must(t, err)
+	done, err := g.d.Unlock(ctx, admin, token, false)
+	must(t, err)
+	if len(done) != 1 || done[0].Status != StuckQueued {
+		t.Fatalf("unlocked %+v", done)
+	}
+	for _, j := range g.jobs(t, both.Tracker) {
+		want := map[string]string{diverged: GeneralDiverged, aged: GeneralUnlocked}[j.Stream]
+		if j.Status != model.JobFailed || j.GeneralError != want {
+			t.Fatalf("job on %s %+v, want %q", j.Stream, j, want)
+		}
+	}
+	if !slices.Equal(g.tr.abandoned, []string{diverged}) || !slices.Equal(g.tr.canceled, []string{aged}) {
+		t.Fatalf("abandoned %v, canceled %v", g.tr.abandoned, g.tr.canceled)
+	}
+	if tr := g.tracker(t, both.Tracker); tr.Status != model.JobFailed || tr.Finished.IsZero() {
+		t.Fatalf("tracker %+v", tr)
+	}
+}
+
+// TestUnitUnlockDivergedFaults: a failure to read a stream's divergence
+// fails the listing and the unlock, which changes nothing; a diverged
+// stream the transport no longer knows still ends its job; without a
+// transport nothing reads as diverged.
+func TestUnitUnlockDivergedFaults(t *testing.T) {
+	ctx := t.Context()
+	g, _ := maintRig(t, 61)
+	g.version(t, "app", "1", model.BundleSigned)
+	id := g.distributeTo(t, "app", "1")
+	const stream = "distribution:61:jfrt@lisbon"
+	g.tr.diverged = map[string]bool{stream: true}
+
+	g.tr.divergedErr = errors.New("store down")
+	if _, err := g.d.StuckDistributions(ctx, admin); !errors.Is(err, g.tr.divergedErr) {
+		t.Fatalf("listing: %v", err)
+	}
+	token, err := g.d.IssueToken(ctx, admin, model.UnlockStuck)
+	must(t, err)
+	if _, err := g.d.Unlock(ctx, admin, token, false); !errors.Is(err, g.tr.divergedErr) {
+		t.Fatalf("unlock: %v", err)
+	}
+	g.tr.divergedErr = nil
+
+	g.tr.abandonErr = kernel.ErrNotFound
+	done, err := g.d.Unlock(ctx, admin, token, false)
+	must(t, err)
+	if j := g.jobs(t, id)[0]; len(done) != 1 || j.Status != model.JobFailed || j.GeneralError != GeneralDiverged {
+		t.Fatalf("unlocked %+v, job %+v", done, j)
+	}
+
+	g.d.Transport = nil
+	if list, err := g.d.StuckDistributions(ctx, admin); err != nil || len(list) != 0 {
+		t.Fatalf("without a transport %+v, %v", list, err)
+	}
+}
+
 // TestUnitStopAll: a dry run counts the unfinished trackers, their jobs
 // that are not final and those jobs' artifacts not yet distributed, and
 // changes nothing; a run aborts every such job, cancelling its stream, and
@@ -328,6 +501,66 @@ func TestUnitStopAll(t *testing.T) {
 	}
 	if len(g.tr.canceled) != 3 {
 		t.Fatalf("canceled %v", g.tr.canceled)
+	}
+}
+
+// TestUnitStopAllDiverged: STOP_ALL aborts a job whose stream diverged
+// like any other, but forgets its stream instead of cancelling it, since
+// the abort entry Cancel appends could never be delivered; a failure to
+// read divergence or forget the stream changes nothing and keeps the
+// token, and a stream already gone is no failure.
+func TestUnitStopAllDiverged(t *testing.T) {
+	ctx := t.Context()
+	g, _ := maintRig(t, 71, 72)
+	g.version(t, "app", "1", model.BundleSigned)
+	both, err := g.d.Distribute(ctx, admin, "app", "1", Request{Rules: []model.DistributionRule{{CountryCodes: []string{"*"}}}})
+	must(t, err)
+	const diverged, sibling = "distribution:71:jfrt@lisbon", "distribution:71:jfrt@paris"
+	g.tr.diverged = map[string]bool{diverged: true}
+	g.tr.canceled = nil
+
+	token, err := g.d.IssueToken(ctx, admin, model.StopAll)
+	must(t, err)
+	for _, fault := range []*error{&g.tr.divergedErr, &g.tr.abandonErr} {
+		*fault = errors.New("store down")
+		if _, err := g.d.StopAll(ctx, admin, token, false); !errors.Is(err, *fault) {
+			t.Fatalf("stop all: %v", err)
+		}
+		*fault = nil
+		for _, j := range g.jobs(t, both.Tracker) {
+			if j.Status != model.JobInQueue {
+				t.Fatalf("a failed stop changed %+v", j)
+			}
+		}
+	}
+
+	rep, err := g.d.StopAll(ctx, admin, token, false)
+	must(t, err)
+	if rep != (StopReport{Flushed: true, Trackers: 1, Jobs: 2, Artifacts: 4}) {
+		t.Fatalf("run %+v", rep)
+	}
+	if !slices.Equal(g.tr.abandoned, []string{diverged}) || !slices.Equal(g.tr.canceled, []string{sibling}) {
+		t.Fatalf("abandoned %v, canceled %v", g.tr.abandoned, g.tr.canceled)
+	}
+	for _, j := range g.jobs(t, both.Tracker) {
+		if status, general := j.Wire(); status != model.JobFailed || general != model.GeneralAborted {
+			t.Fatalf("job %+v", j)
+		}
+	}
+	if tr := g.tracker(t, both.Tracker); tr.Status != model.JobFailed || tr.Finished.IsZero() {
+		t.Fatalf("tracker %+v", tr)
+	}
+
+	g.version(t, "app", "2", model.BundleSigned)
+	gone := g.distributeTo(t, "app", "2")
+	g.tr.diverged = map[string]bool{g.jobs(t, gone)[0].Stream: true}
+	g.tr.abandonErr = kernel.ErrNotFound
+	token, err = g.d.IssueToken(ctx, admin, model.StopAll)
+	must(t, err)
+	_, err = g.d.StopAll(ctx, admin, token, false)
+	must(t, err)
+	if j := g.jobs(t, gone)[0]; j.Status != model.JobAborted {
+		t.Fatalf("job of a stream already gone %+v", j)
 	}
 }
 

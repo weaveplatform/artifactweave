@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/pkgindex"
 	tfbe "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraformbackend"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // State is one state version of a workspace.
@@ -187,7 +190,8 @@ func (s *Service) NewState(ctx context.Context, c repo.Config, name, by string) 
 // to its timestamped name, the new one becomes state.latest.json, and the
 // format's hooks index both. The state is sealed under the master key
 // while c's encryptStates is on (or unset, which means on); otherwise it
-// is stored as it is.
+// is stored as it is. The new state file carries tfbe.PropCreator, w.By,
+// and tfbe.PropCreated, its version's milliseconds.
 //
 // The state must be a Terraform state whose MD5 and serial are the
 // declared ones, or an *InvalidStateError. Another user's lock refuses it
@@ -208,7 +212,7 @@ func (s *Service) WriteState(
 		return State{}, fmt.Errorf("terraformstate: read the state: %w", err)
 	}
 	stored := plain
-	if c.EncryptStates == nil || *c.EncryptStates {
+	if tfbe.Encrypts(c) {
 		if stored, err = tfbe.Seal(s.Keys, c.Key, name, plain); err != nil {
 			return State{}, err //nolint:wrapcheck // the format names it
 		}
@@ -274,6 +278,9 @@ func (s *Service) WriteState(
 		}) {
 			return fmt.Errorf("%w: %s", ErrWritten, tfbe.StateID(c.Key, name, ms))
 		}
+		if err := s.reviveDecrypt(ctx, c); err != nil {
+			return err
+		}
 		ctx = tfbe.Writing(ctx, &meta)
 		items := s.at(tfbe.Created(ms))
 		for _, it := range files {
@@ -285,6 +292,7 @@ func (s *Service) WriteState(
 		}
 		if _, err := items.DeployCommitted(ctx, item.Deploy{
 			Target: target(c, tfbe.LatestPath(name)), By: w.By, Trusted: true, IfAbsent: true,
+			Properties: created(w.By, ms),
 		}, info); err != nil {
 			return fmt.Errorf("terraformstate: store the state of %s: %w", name, err)
 		}
@@ -294,6 +302,38 @@ func (s *Service) WriteState(
 		return State{}, err //nolint:wrapcheck // the transaction returns ours
 	}
 	return s.State(ctx, c, name, ms)
+}
+
+// created is what a state file records of its writing (tfbe.PropCreator
+// and tfbe.PropCreated). The move to its timestamped name keeps them, so
+// every state file names its own writer.
+func created(by string, ms int64) model.Properties {
+	props := model.Properties{tfbe.PropCreated: {strconv.FormatInt(ms, 10)}}
+	if by != "" {
+		props[tfbe.PropCreator] = []string{by}
+	}
+	return props
+}
+
+// reviveDecrypt asks again for c's decryption (tfbe.KindDecrypt) when the
+// queue parked it after its retries ran out, so a write to a repository
+// whose encryptStates is off gives the states left sealed another run.
+func (s *Service) reviveDecrypt(ctx context.Context, c repo.Config) error {
+	if tfbe.Encrypts(c) {
+		return nil
+	}
+	q := s.store().WorkQueue()
+	it, err := q.Get(ctx, tfbe.KindDecrypt, c.Key)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound) || err == nil && it.State != work.WorkParked:
+		return nil
+	case err != nil:
+		return fmt.Errorf("terraformstate: the decryption of %s: %w", c.Key, err)
+	}
+	if err := q.Enqueue(ctx, tfbe.KindDecrypt, c.Key, nil, s.now()); err != nil {
+		return fmt.Errorf("terraformstate: queue the decryption of %s: %w", c.Key, err)
+	}
+	return nil
 }
 
 // retire moves workspace name's current state, version ms, to its

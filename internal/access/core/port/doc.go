@@ -84,6 +84,9 @@
 // and removes KeyStore.DefaultSigningKey, which nothing called: token
 // signing keys have no default flag.
 //
+// P37 CLONE-01 (#2395): TokenFilter.Subjects selects the tokens of any of
+// several subjects, for a clone's owner checks.
+//
 // # Testing
 //
 // The package declares only ports, so it has no tests of its own. The

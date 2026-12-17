@@ -101,8 +101,19 @@
 // (gate.go: SetGate, GateCreates and the checks in Issue and revocation)
 // and the BEFORE_TOKEN_EXPIRY sweep (expiry.go: SweepExpiry).
 //
+// P37 CLONE-01 (#2395): on a clone the service knows the original's issuer,
+// from the identity's ClonedFrom, and Subjects returns a user's subject under
+// both issuers for the owner checks. PrepareClone drops every peer's imported
+// token keys and rotates the signing key without the OnRotate hooks, since the
+// clone has no peer to share it with; it runs inside the clone's transaction,
+// against rotateMu's rule, because nothing else runs on the stopped copy.
+//
 // # Testing
 //
+//   - clone_test.go: TestUnitPrepareClone (peer keys and their validity
+//     settings go, the active key changes with no OnRotate call, a pre-clone
+//     token still verifies, a new one names the new issuer, and Subjects
+//     lists both issuers only on a clone) and TestUnitPrepareCloneFails.
 //   - token_test.go: TestUnitIssueAndVerify, TestUnitIssueRefuses,
 //     TestUnitTamperedTokens, TestUnitExpiryAndTouch, TestUnitRevoke,
 //     TestUnitRefresh, TestUnitRestrictionPreservesRefreshCredential,

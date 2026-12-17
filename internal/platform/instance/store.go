@@ -17,7 +17,8 @@ type InstanceStore interface {
 	// SetNamespaceIfEmpty assigns the namespace to a legacy singleton. A
 	// caller racing another initializer must read back the persisted value.
 	SetNamespaceIfEmpty(ctx context.Context, id string) error
-	// Update replaces the identity, for key rotation; kernel.ErrNotFound
-	// before Init.
+	// Update replaces the identity, ClonedFrom and ClonedAt included, for
+	// key rotation and for `artifactweave instance clone`;
+	// kernel.ErrNotFound before Init.
 	Update(ctx context.Context, id InstanceIdentity) error
 }

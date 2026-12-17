@@ -57,6 +57,12 @@ type recTransport struct {
 	closed   []string
 	progress map[string][2]int64
 	openErr  error
+	// diverged are the streams Diverged reports, abandoned those Abandon
+	// was asked to forget; abandonErr fails Abandon.
+	diverged    map[string]bool
+	divergedErr error
+	abandoned   []string
+	abandonErr  error
 }
 
 func newTransport() *recTransport {
@@ -97,6 +103,18 @@ func (r *recTransport) Progress(_ context.Context, stream string) (int64, int64,
 
 func (r *recTransport) Close(_ context.Context, stream string) error {
 	r.closed = append(r.closed, stream)
+	return nil
+}
+
+func (r *recTransport) Diverged(_ context.Context, stream string) (bool, error) {
+	return r.diverged[stream], r.divergedErr
+}
+
+func (r *recTransport) Abandon(_ context.Context, stream string) error {
+	if r.abandonErr != nil {
+		return r.abandonErr
+	}
+	r.abandoned = append(r.abandoned, stream)
 	return nil
 }
 

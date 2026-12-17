@@ -68,11 +68,16 @@
 //     distributes it under that id, removing it again should the
 //     distribution fail to start. StuckDistributions lists the trackers
 //     with a job queued StuckAfter or longer with nothing acknowledged
-//     [I]. IssueToken issues a single-use, three-minute token for one
-//     action, storing only its SHA-256; Unlock (UNLOCK_STUCK) and StopAll
-//     (STOP_ALL) redeem it in the transaction that fails the stuck jobs
-//     with "Unlocked by maintenance" [I] or aborts every job that is not
-//     final, cancelling their streams, unless a dry run.
+//     [I], and at once those with a job whose stream diverged from its
+//     edge [I] (DistributionTransport.Diverged, DIST-RESET-01). IssueToken
+//     issues a single-use, three-minute token for one action, storing only
+//     its SHA-256; Unlock (UNLOCK_STUCK) and StopAll (STOP_ALL) redeem it
+//     in the transaction that fails the stuck jobs with "Unlocked by
+//     maintenance" [I], cancelling their streams, or a diverged job alone
+//     with "Distribution stream diverged" [I], forgetting its stream
+//     (DistributionTransport.Abandon), or aborts every job that is not
+//     final, cancelling their streams or forgetting a diverged one, unless
+//     a dry run.
 //     RedistributeLastDays distributes to one edge each version
 //     distributed and completed somewhere in a window of up to seven UTC
 //     days [I].
@@ -138,4 +143,6 @@
 // artifactory_release_bundle events (DIST-08, #2102), the expiry of a lost
 // job's staging (#2136) and the last matching rule's priority (#2157).
 // P18 records an accepted Distribution request after its tracker commits.
+// P37: UNLOCK_STUCK ends a job whose stream diverged after a restore
+// (DIST-RESET-01, #2414).
 package distribution

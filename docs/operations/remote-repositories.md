@@ -31,9 +31,12 @@ When a mutable repository file expires and its origin answers 404, GET/HEAD can
 serve its complete current cached copy, refresh its validation clock and record
 no new negative. Read alone permits retaining these admitted bytes. Fresh or
 immutable copies need no origin check. This file rule does not replace native
-API endpoints' own missing-document behavior. Network failures retain their
-existing `hardFail` and HTTP cache restrictions and do not advance the validation
-clock. See the [source trace and file/API boundary](../research/expired-remote-copy.md).
+API endpoints' own missing-document behavior. A network failure, 429 or 5xx serves an
+expired cached file whatever `hardFail` says, as Artifactory 7.x's source does
+(its documentation says `hardFail` fails immediately), keeps the HTTP cache
+restrictions and does not advance the validation clock. With no cached copy,
+`hardFail` answers a connection failure or timeout with 500 and a virtual
+repository stops at that member. See the [source trace and file/API boundary](../research/expired-remote-copy.md).
 
 The first GET validates a complete upstream representation before publishing it.
 A cold range therefore fetches and checks the full artifact, then serves the requested

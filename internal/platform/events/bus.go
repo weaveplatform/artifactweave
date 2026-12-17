@@ -16,7 +16,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
-const dispatchPrefix = "events.dispatch/"
+const dispatchPrefix = outbox.DispatchWorkPrefix
 
 // Store joins consumer effects, acknowledgements and the dispatch lease guard
 // in the same metadata transaction. Queue and Bus must use this same store.

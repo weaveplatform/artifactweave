@@ -12,15 +12,19 @@ or trial was contacted.
   explicit `-cache` reads, and missed-retrieval caching from retained artifacts.
   Its offline/timeout example serves an older cached artifact after expiry.
 - [Managing configuration entities](https://docs.jfrog.com/artifactory/docs/managing-configuration-entities)
-  describes `hardFail` as failing immediately on a network error.
+  describes `hardFail` as failing immediately on a network error. The 7.161.26
+  source serves an expired copy under `hardFail` all the same
+  (`RemoteRepoBase.handleGenericException`, `internalGetInfo`), and artifactweave
+  follows the source ([#2515](https://github.com/weaveplatform/artifactweave/issues/2515)).
 - [Configuration XSD](https://docs.jfrog.com/installation/docs/artifactory-configuration-xsd)
   defines the retrieval and missed-retrieval periods and the default false
   `hardFail`. These pages do not specify the validation-clock write following
   an actual 404 for an already complete cached file.
 
 These sources do not support treating every failure as an origin miss. Existing
-network timeout, disconnect, 429 and 5xx fallback, `hardFail`, and the stricter
-HTTP cache rules in RC-3 remain unchanged.
+network timeout, disconnect, 429 and 5xx fallback and the stricter HTTP cache
+rules in RC-3 remain unchanged by this note; `hardFail`'s part in them changed
+later ([#2515](https://github.com/weaveplatform/artifactweave/issues/2515)).
 
 ## Official source trace and the clock correction
 

@@ -14394,6 +14394,52 @@ paths:
       x-cost: ordinary
       x-idempotency: safe
       x-oracle-source: https://docs.jfrog.com/administration/reference/getkeypair.md
+  /api/security/keypair/{keyPairName}/public:
+    get:
+      description: Returns the public half of the named pair as plain text, which `jf setup apt --import-key` fetches for a Debian repository that names a primaryKeyPairRef and installs as an APT keyring unchanged. Any authenticated caller may read it. A request without credentials reads it as the anonymous user while anonymous access is enabled, and is refused with 401 while it is disabled. 404 when no pair has the name, or the pair has no public half yet.
+      operationId: getKeyPairPublicKey
+      parameters:
+        - description: Required path parameter. The pair name.
+          in: path
+          name: keyPairName
+          required: true
+          schema:
+            description: A key pair name.
+            type: string
+      responses:
+        '200':
+          content:
+            text/plain:
+              schema:
+                description: PEM or ASCII-armored public key.
+                type: string
+          description: The public key, as an attachment.
+          headers:
+            Content-Disposition:
+              description: '`attachment`, with the file name `<alias>.rsa.pub` for an RSA pair or `<alias>.gpg.pub` for a GPG pair, where `<alias>` is the pair''s alias.'
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/SecurityUnauthorized'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Not returned.
+        '404':
+          $ref: '#/components/responses/SecurityNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/SecurityInternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Get the public key of a key pair
+      tags:
+        - security
+      x-cost: ordinary
+      x-idempotency: safe
   /api/security/keys/trusted:
     get:
       description: Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.

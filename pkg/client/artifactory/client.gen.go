@@ -12525,6 +12525,13 @@ type ClientInterface interface {
 	// Corresponds with GET /api/security/keypair/{keyPairName} (the `GetKeyPair` operationId).
 	GetKeyPair(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetKeyPairPublicKey Get the public key of a key pair
+	//
+	// Returns the public half of the named pair as plain text, which `jf setup apt --import-key` fetches for a Debian repository that names a primaryKeyPairRef and installs as an APT keyring unchanged. Any authenticated caller may read it. A request without credentials reads it as the anonymous user while anonymous access is enabled, and is refused with 401 while it is disabled. 404 when no pair has the name, or the pair has no public half yet.
+	//
+	// Corresponds with GET /api/security/keypair/{keyPairName}/public (the `GetKeyPairPublicKey` operationId).
+	GetKeyPairPublicKey(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetTrustedKeys List trusted public keys
 	//
 	// Lists the public keys trusted for release-bundle signature verification. Admin only. Release bundles themselves are not served.
@@ -19570,6 +19577,23 @@ func (c *Client) DeleteKeyPair(ctx context.Context, keyPairName string, reqEdito
 // Corresponds with GET /api/security/keypair/{keyPairName} (the `GetKeyPair` operationId).
 func (c *Client) GetKeyPair(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetKeyPairRequest(c.Server, keyPairName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKeyPairPublicKey Get the public key of a key pair
+//
+// Returns the public half of the named pair as plain text, which `jf setup apt --import-key` fetches for a Debian repository that names a primaryKeyPairRef and installs as an APT keyring unchanged. Any authenticated caller may read it. A request without credentials reads it as the anonymous user while anonymous access is enabled, and is refused with 401 while it is disabled. 404 when no pair has the name, or the pair has no public half yet.
+//
+// Corresponds with GET /api/security/keypair/{keyPairName}/public (the `GetKeyPairPublicKey` operationId).
+func (c *Client) GetKeyPairPublicKey(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKeyPairPublicKeyRequest(c.Server, keyPairName)
 	if err != nil {
 		return nil, err
 	}
@@ -34687,6 +34711,40 @@ func NewGetKeyPairRequest(server string, keyPairName string) (*http.Request, err
 	return req, nil
 }
 
+// NewGetKeyPairPublicKeyRequest constructs an http.Request for the GetKeyPairPublicKey method
+func NewGetKeyPairPublicKeyRequest(server string, keyPairName string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "keyPairName", keyPairName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/security/keypair/%s/public", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetTrustedKeysRequest constructs an http.Request for the GetTrustedKeys method
 func NewGetTrustedKeysRequest(server string) (*http.Request, error) {
 	var err error
@@ -43306,6 +43364,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/security/keypair/{keyPairName} (the `GetKeyPair` operationId).
 	GetKeyPairWithResponse(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*GetKeyPairResponse, error)
+
+	// GetKeyPairPublicKeyWithResponse Get the public key of a key pair
+	//
+	// Returns the public half of the named pair as plain text, which `jf setup apt --import-key` fetches for a Debian repository that names a primaryKeyPairRef and installs as an APT keyring unchanged. Any authenticated caller may read it. A request without credentials reads it as the anonymous user while anonymous access is enabled, and is refused with 401 while it is disabled. 404 when no pair has the name, or the pair has no public half yet.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/security/keypair/{keyPairName}/public (the `GetKeyPairPublicKey` operationId).
+	GetKeyPairPublicKeyWithResponse(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*GetKeyPairPublicKeyResponse, error)
 
 	// GetTrustedKeysWithResponse List trusted public keys
 	//
@@ -69257,6 +69324,107 @@ func (r GetKeyPairResponse) ContentType() string {
 	return ""
 }
 
+// GetKeyPairPublicKeyResponse200Headers the declared response headers of an HTTP 200 response for GetKeyPairPublicKey
+type GetKeyPairPublicKeyResponse200Headers struct {
+	ContentDisposition *string
+}
+
+// GetKeyPairPublicKeyResponse429Headers the declared response headers of an HTTP 429 response for GetKeyPairPublicKey
+type GetKeyPairPublicKeyResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// GetKeyPairPublicKeyResponse503Headers the declared response headers of an HTTP 503 response for GetKeyPairPublicKey
+type GetKeyPairPublicKeyResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetKeyPairPublicKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *SecurityUnauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *SecurityNotFound
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *SecurityInternalServerError
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetKeyPairPublicKeyResponse200Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetKeyPairPublicKeyResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetKeyPairPublicKeyResponse503Headers
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetKeyPairPublicKeyResponse) GetJSON401() *SecurityUnauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetKeyPairPublicKeyResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetKeyPairPublicKeyResponse) GetJSON404() *SecurityNotFound {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetKeyPairPublicKeyResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetKeyPairPublicKeyResponse) GetJSON500() *SecurityInternalServerError {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetKeyPairPublicKeyResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKeyPairPublicKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKeyPairPublicKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKeyPairPublicKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKeyPairPublicKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetTrustedKeysResponse429Headers the declared response headers of an HTTP 429 response for GetTrustedKeys
 type GetTrustedKeysResponse429Headers struct {
 	RateLimit       *string
@@ -86728,6 +86896,21 @@ func (c *ClientWithResponses) GetKeyPairWithResponse(ctx context.Context, keyPai
 		return nil, err
 	}
 	return ParseGetKeyPairResponse(rsp)
+}
+
+// GetKeyPairPublicKeyWithResponse Get the public key of a key pair
+//
+// Returns the public half of the named pair as plain text, which `jf setup apt --import-key` fetches for a Debian repository that names a primaryKeyPairRef and installs as an APT keyring unchanged. Any authenticated caller may read it. A request without credentials reads it as the anonymous user while anonymous access is enabled, and is refused with 401 while it is disabled. 404 when no pair has the name, or the pair has no public half yet.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/security/keypair/{keyPairName}/public (the `GetKeyPairPublicKey` operationId).
+func (c *ClientWithResponses) GetKeyPairPublicKeyWithResponse(ctx context.Context, keyPairName string, reqEditors ...RequestEditorFn) (*GetKeyPairPublicKeyResponse, error) {
+	rsp, err := c.GetKeyPairPublicKey(ctx, keyPairName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKeyPairPublicKeyResponse(rsp)
 }
 
 // GetTrustedKeysWithResponse List trusted public keys
@@ -118111,6 +118294,128 @@ func ParseGetKeyPairResponse(rsp *http.Response) (*GetKeyPairResponse, error) {
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers GetKeyPairResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetKeyPairPublicKeyResponse parses an HTTP response from a GetKeyPairPublicKeyWithResponse call
+func ParseGetKeyPairPublicKeyResponse(rsp *http.Response) (*GetKeyPairPublicKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKeyPairPublicKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest SecurityUnauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest SecurityNotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest SecurityInternalServerError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetKeyPairPublicKeyResponse200Headers
+		if values := rsp.Header.Values("Content-Disposition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Disposition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentDisposition = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetKeyPairPublicKeyResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetKeyPairPublicKeyResponse503Headers
 		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

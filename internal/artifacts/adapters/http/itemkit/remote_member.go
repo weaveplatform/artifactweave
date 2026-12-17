@@ -389,13 +389,17 @@ const (
 // store failures are, and a read the remote's new configuration
 // superseded, whose answer asks the client to retry. A refused fill and a
 // storage fault are judged first: the one unwraps to a miss, and the other
-// may wrap a timeout.
+// may wrap a timeout. A hardFail remote's failure to reach its upstream
+// with no expired copy is answered too, ahead of the upstream failure it
+// wraps: 7.161.26 throws it from handleGenericException, and the walk does
+// not catch it (#2515).
 func upstreamMiss(read remoteRead) readMiss {
 	cause := read.cause
 	switch {
 	case read.err == nil,
 		errors.As(cause, new(*source.CacheFillDenied)),
-		errors.Is(cause, format.ErrStorageFault):
+		errors.Is(cause, format.ErrStorageFault),
+		errors.As(cause, new(*source.HardFailure)):
 		return readServes
 	case errors.Is(cause, source.ErrDenied):
 		return readDenies

@@ -101,9 +101,25 @@ func (s *Service) reseal(
 	if err != nil {
 		return false, err //nolint:wrapcheck // the format names it
 	}
-	meta := tfbe.MetaOf(s.Keys, c.Key, ws, sealed)
+	return s.replace(ctx, c, ws, it, sealed, nil)
+}
+
+// replace stores content as the content of it, a state of workspace ws,
+// keeping its path, times and properties, and lets the index follow. It
+// does nothing, and reports false, when the item was written or deleted
+// since it was read, or when still, given, says inside the transaction
+// that the change is no longer wanted.
+func (s *Service) replace(
+	ctx context.Context,
+	c repo.Config,
+	ws string,
+	it model.Item,
+	content []byte,
+	still func(context.Context) (bool, error),
+) (bool, error) {
+	meta := tfbe.MetaOf(s.Keys, c.Key, ws, content)
 	info, err := s.Items.Upload(ctx, item.Deploy{
-		Target: target(c, it.FullPath()), Body: bytes.NewReader(sealed),
+		Target: target(c, it.FullPath()), Body: bytes.NewReader(content),
 	})
 	if err != nil {
 		return false, fmt.Errorf("terraformstate: store %s: %w", it.FullPath(), err)
@@ -114,12 +130,17 @@ func (s *Service) reseal(
 	}
 	var done bool
 	err = s.store().Tx(ctx, func(ctx context.Context) error {
+		if still != nil {
+			if ok, err := still(ctx); err != nil || !ok {
+				return err
+			}
+		}
 		items := s.store().Items()
 		cur, err := items.Get(ctx, c.Key, false, it.FullPath())
 		if errors.Is(err, kernel.ErrNotFound) ||
 			err == nil && cur.Actual.SHA256 != it.Actual.SHA256 {
 			// Written or deleted since it was read: whatever is there now is
-			// the active version's, or gone.
+			// in the form its writer chose, or gone.
 			return nil
 		}
 		if err != nil {

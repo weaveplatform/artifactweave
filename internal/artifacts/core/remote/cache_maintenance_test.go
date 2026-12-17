@@ -76,15 +76,10 @@ func TestAccCacheMaintenanceZapRefreshAndStalePolicy(t *testing.T) {
 			}
 			metadata.Repo.HardFail = ptr(hard)
 			w.up.Set("/index.json", fakeupstream.Resource{Status: 503})
+			// hardFail does not refuse the zapped, expired copy either: 7.x's
+			// internalGetInfo returns it for the unfound 503 (#2515).
 			result, err := w.read(metadata)
-			if hard {
-				if err == nil {
-					if result.Stream != nil {
-						_ = result.Stream.Body.Close()
-					}
-					t.Fatal("hardFail served stale metadata")
-				}
-			} else if err != nil || w.bytes(result) != `{"version":2}` {
+			if err != nil || w.bytes(result) != `{"version":2}` {
 				t.Fatal("temporary source failure lost stale metadata", err)
 			}
 			entry, err := w.db.RemoteCache().
