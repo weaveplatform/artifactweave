@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -236,7 +237,7 @@ func TestUnitCloneStoreLocation(t *testing.T) {
 		want string
 	}{
 		{config.Blob{}, true, "none"},
-		{config.Blob{BlobBackend: config.BlobBackend{Backend: "fs"}}, true, "fs " + cfg.DataDir + "/cold-blobs"},
+		{config.Blob{BlobBackend: config.BlobBackend{Backend: "fs"}}, true, "fs " + filepath.Join(cfg.DataDir, "cold-blobs")},
 		{config.Blob{BlobBackend: config.BlobBackend{Backend: "s3", S3: config.BlobS3{Bucket: "b"}}}, false, "s3 bucket b"},
 		{config.Blob{BlobBackend: config.BlobBackend{Backend: "gcs", GCS: config.BlobGCS{Bucket: "g"}}}, false, "gcs bucket g"},
 		{config.Blob{BlobBackend: config.BlobBackend{Backend: "azure", Azure: config.BlobAzure{Container: "c"}}}, false, "azure container c"},
