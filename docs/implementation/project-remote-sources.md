@@ -59,7 +59,55 @@ available (owner decision 2, #487) [I].
 | Revocation | Every read, warm or cold, rechecks the share before lookup, before delivery and before a fill is kept: an unshared, re-owned or deleted source answers 403 (decision 5) [I]; a cold read-only miss is 404. The shared repository's and the projects' incarnations are part of the remote's settings revision, so a source deleted and created again serves nothing cached from the old one. |
 | Cycles and redirects | A save that would make a remote read itself through other project-scoped remotes, or a chain longer than 8, is refused with 400, batch updates included; a read checks the chain it came through again (decision 12) [I]. The shared repository is asked to stream, never to redirect (decision 9). |
 | Metadata | A project-scoped remote's metadata is cached per caller, since the shared repository filters it by the caller's rights; a miss the shared repository answered without fetching is not remembered for others [I]. |
-| Coverage | npm, Maven and generic natively (acceptance `project_scoped_remotes.feature`); Docker at the service level (decision 11). Other package types reach the shared repository's root path, `/artifactory/<key>`, which is not each type's own client root [I]. |
+| Coverage | npm, Maven and generic natively (acceptance `project_scoped_remotes.feature`); Docker at the service level (decision 11); every adapter in the virtual conformance set through the share (`TestAccProjectScopedAdapterConformance`). JFrog names no package type a project-scoped remote cannot have, so every type with a remote class can have one [I]; see [Package types](#package-types). |
+
+### Package types
+
+The published sources set no limit by type: sharing a repository across projects is
+described for every repository, and a remote's internal option needs only a shared
+repository of the same package type with project-aware download requests enabled
+(remote-repositories.md, share-repositories-across-multiple-projects.md,
+createrepository.md). JFrog's Terraform provider has no field for the option, and the
+7.161.26 source predates it. So no type is refused beyond those that have no remote
+class (Terraform backend, Vagrant, machine learning, release bundles, skills, agent
+plugins and agent packages), and the rules below are [I].
+
+A project-scoped remote keeps no URL. Wherever a request or a source read takes its
+configuration, `remote.SourceConfig` gives it the URL a remote pointing at another
+Artifactory would have, on the reserved host `project-source.invalid` that only the
+in-process transport answers, plus the other upstream settings its type reads:
+
+| Package types | Upstream root of shared repository `K` |
+|---|---|
+| npm, PyPI, NuGet, Go, Helm, Gems, Composer, Conan, Conda, Terraform, Bower, Chef, Puppet, Pub, Swift, Hex, Ansible, Bazel modules, LuaRocks, Nix, VCS, Hugging Face, JetBrains plugins, NIM | `/artifactory/api/<type>/K` |
+| Docker, OCI, Helm OCI | `/artifactory/api/docker/K` |
+| Cargo | `/artifactory/api/cargo/K/index` |
+| CocoaPods | `/artifactory/api/pods/K`, with `K`'s own archives allowed as external dependencies |
+| Git LFS | `/artifactory/api/lfs/K` |
+| AI editor extensions | `/artifactory/api/aieditorextensions/K/_apis/public/gallery` |
+| Maven family, generic, Debian, RPM, Alpine, opkg, P2, CRAN | `/artifactory/K` |
+
+PyPI also gets `simple` as its suffix; NuGet `K`'s V3 index and an empty feed context
+with `Download` downloads; Composer, Terraform and Bower their registry URLs; Bower and
+VCS the Artifactory provider. The transport sends GET and HEAD, plus two POSTs that only
+read: Git LFS's `objects/batch` and the gallery's `extensionquery`, at `K`'s root and up
+to 1 MiB; any other method is refused before the router runs. A local shared repository
+is never given the Write a fill needs [I].
+
+Three adapters read what a shared repository on this server writes differently from a
+public registry, each only for a project-scoped remote [I]: Bower names `K` in its refs
+and binary paths, which `K` answers only for its own key; Puppet joins a `file_uri` that
+starts at `/v3/` to `K`'s Forge root, as Puppet's clients do; Nix reads `K`'s archive
+name `nar/<hash>/<file>` as `nar/<file>` and fetches it at the nested name. A Hex remote
+verifies with `K`'s public key (`/artifactory/api/hex/K/public_key`), which its
+configuration must carry, as for any Hex remote over Artifactory.
+
+Edges that do not work through the share [I]: a remote Go repository answers no Go
+client route itself, so only a local Go repository can be shared to a project-scoped Go
+remote; CocoaPods sources in Git and Nix channels lead to hosts outside the shared
+repository and are refused by the source check; VCS owners containing `/` (GitLab
+subgroups) are refused as for any VCS remote over Artifactory; a NIM read is answered by
+`K` with the caller's rights, so an anonymous caller is refused there.
 
 ## Current implementation and P9 boundary
 
@@ -302,8 +350,9 @@ remote; the 400 for a different `upstreamProjectKey` and for a share in another 
 the wording of the refusals; the discovery filters' matching and order and their 400 for
 a missing project or repository; `stages`; the cycle check and the chain bound of 8;
 incarnation rebinding; per-caller metadata; unremembered misses; streaming instead of
-redirects; the descriptor's lack of the three fields; and the client roots of package
-types other than npm, Maven, generic and Docker. A deliberately stronger boundary is
+redirects; the descriptor's lack of the three fields; that no package type is refused;
+and each type's upstream root, read-only POSTs and adapter readings in
+[Package types](#package-types). A deliberately stronger boundary is
 documented as a deviation; revocation is never weakened to mimic a vendor cache bypass.
 
 The immediate P9 exit is narrower: #616 can register an HTTP source behind the tagged

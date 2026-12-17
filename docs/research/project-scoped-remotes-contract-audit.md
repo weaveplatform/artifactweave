@@ -269,8 +269,16 @@ them:
    at save time, batch included, and a read through a chain longer than 8 or back through a
    remote it came through is 404; metadata a shared repository filters is cached per
    caller; a miss answered without network is not remembered; reads always stream
-   (never redirect); the XML descriptor carries none of the three fields; package types
-   other than npm, Maven, generic and Docker read the shared repository's root path.
+   (never redirect); the XML descriptor carries none of the three fields.
+4. **Package types:** no published source limits the feature by type (remote-repositories.md
+   asks only for a shared repository of the same type; createrepository.md and the
+   sharing pages list none; JFrog's Terraform provider has no field for it; the 7.161.26
+   source predates it), so every type with a remote class can have a project-scoped
+   remote. Each reads the shared repository at the client root a remote over another
+   Artifactory would use; Git LFS's batch and the gallery's extension query are the only
+   POSTs sent; Bower, Puppet and Nix read the shared repository's own paths; a remote Go
+   repository, CocoaPods Git sources, Nix channels and VCS subgroups do not work through
+   the share ([implementation](../implementation/project-remote-sources.md#package-types)).
 
 A successful artifactweave fixture proves its implementation, not a live JFrog response.
 **[S/I]**
