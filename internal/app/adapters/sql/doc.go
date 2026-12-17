@@ -100,6 +100,10 @@
 // access/core/identitysync inside storage accounting around every root
 // transaction.
 //
+// P37 CLONE-01 (#2395): PrepareClone runs the platform, artifacts, access,
+// federation and workers clone hooks in the module order, in the caller's
+// transaction, and LeasedWork reports the platform's held work items.
+//
 // # Testing
 //
 //   - reseal_test.go: TestUnitModulesRegisterInTheCanonicalOrder,

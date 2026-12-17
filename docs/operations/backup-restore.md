@@ -151,9 +151,11 @@ unconditional download returns 500.
 
 ## Restore into a fresh instance
 
-1. Keep the new instance isolated and stopped. The original and restored
-   instance must never run at the same time. Install the recorded release
-   and verify it before continuing.
+1. Keep the new instance isolated and stopped. A restore is a replacement
+   unless you prepare it as a clone: the original and a replacement must never
+   run at the same time. To run the copy beside the original, follow
+   [Restore as an independent clone](#restore-as-an-independent-clone) before
+   step 5. Install the recorded release and verify it before continuing.
 
    ```bash
    install -m 0755 -- "$release_binary" "$binary"
@@ -282,7 +284,9 @@ Keep credentials and raw state out of the evidence transcript.
    ```
 
 7. Compare the service ID and archive namespace ID. Both endpoints must
-   return 200 with the recorded identities.
+   return 200 with the recorded identities. On a
+   [clone](#restore-as-an-independent-clone) both must differ from them and
+   match the clone report instead.
 
    ```bash
    curl -fsS -H "Authorization: Bearer $AW_TOKEN" "$AW_URL/artifactory/api/system/service_id" |
@@ -334,6 +338,77 @@ reconciliation is not drilled (P36, with cross-instance work in P37).
   before-create Worker.
 
 [Work queue replay](../research/recovery-point-rules.md#work-queue-replay).
+
+## Restore as an independent clone
+
+A clone is a restored copy that runs beside its original, for example as a
+staging copy of production. `artifactweave instance clone` gives the copy an
+identity of its own before it first starts, so it never reaches the
+original's peers as the original. Without it, a restore is a replacement and
+keeps the original's identity.
+
+1. Restore the copy as in [Restore into a fresh instance](#restore-into-a-fresh-instance)
+   steps 1 to 4, with its own data directory, database and blob stores. Never
+   point a clone at the original's buckets or cold store: the two expire and
+   collect each other's bytes whatever their archive namespaces. Keep the
+   untouched backup until the clone is verified.
+2. With the copy stopped and never started since the restore, run the
+   command under the copy's configuration and master key. Give `--from` the
+   original's instance id, the `service_id` recorded with the backup. Give
+   `--base-url` the clone's own address. The command refuses to run without
+   it when the copy stores a `urlBase` or `federatedRepoUrlBase`. A
+   `base_url` read from the file or the environment never stands in for it.
+   Run it once with `--dry-run` first: that run prints the same report and
+   changes nothing.
+
+   ```bash
+   "$binary" instance clone --config "$config_file" --from "$original_service_id" \
+     --base-url "$clone_url" --dry-run
+   "$binary" instance clone --config "$config_file" --from "$original_service_id" \
+     --base-url "$clone_url"
+   ```
+
+3. Start the clone. Its log has one INFO line,
+   `instance <new id> was prepared as a clone of <old id> at <time>`. Check
+   that `GET /artifactory/api/system/service_id` and
+   `GET /artifactory/api/retention/namespace` answer the new values that the
+   report printed.
+4. Pair the clone with the peers it should have, as a new instance, and turn
+   back on the replications and Workers it should run.
+
+The command checks, before it changes anything, that the master key opens the
+stored identity, that `--from` is the stored instance id, that no process
+holds a lease or a leased work item on the database, and that `--base-url` is
+given when needed. A failed check exits 1 with a message that starts
+`instance clone:`. Every change then runs in one database transaction. A failure
+part way leaves the copy as it was restored: fix the cause, do not start
+the copy, and run the command again. A run on a copy that is already
+prepared reports `this copy was already prepared as <new id> from <old id>
+at <time>; nothing changed` and exits 0.
+
+| State | On the clone |
+| --- | --- |
+| Instance id, peer key pair, archive namespace | New. Archived items move to the new namespace, so the clone restores the archive it copied. |
+| Users, groups, permissions, projects and their tokens | Kept. Pre-backup tokens work on the clone, and their owners still list and revoke them. |
+| Token signing key | Rotated. The inherited key verifies the kept tokens until they expire. |
+| Tokens and token keys from peers | Discarded. |
+| Peers, pairings, federation members, Access Federation, platform federations, topologies, distribution streams | Discarded. |
+| Peer streams, cursors, applied positions, snapshots, full-sync runs and failed fetches | Discarded. The clone's streams start afresh. |
+| Module events and their consumers' positions | Moved to the new identity. No local event is lost. |
+| Repositories and their content | Kept. A federated repository keeps its type and only its own member. |
+| Replications, and scheduled and after-action Workers | Kept, disabled. The report names each. |
+| Queued peer, replication and distribution work | Dropped. |
+| Open distributions | A source job that was not final ends `Failed` with `Instance was cloned` **[I]**. A received job not yet finished is discarded. Finished ones are kept as history. |
+| Stored `urlBase` and `federatedRepoUrlBase` | Set to `--base-url`. |
+| Files on disk | Not touched. |
+
+The clone still shares with the original the master key, the release bundle
+and repository signing keys, the credentials of users made before the backup,
+and every external system its configuration names, such as cloud buckets,
+LDAP and SMTP. Give it its own where that matters. The report prints the hot
+and cold store locations the configuration names.
+
+Proven by: TestAccFederatedCloneSQLite, A stopped instance's backup restores as an independent clone
 
 ## Federation members and clones
 
@@ -422,10 +497,11 @@ The following limits apply.
 - After `federation.outbox_retention` expires, a healthy peer with a lost
   acknowledgement can need a full sync. A peer with no recorded acknowledgement,
   or a backup that predates pairing, can escape detection at a pruned position.
-- A silent clone stays undetected. If both copies send conflicting histories,
-  peers can refuse the stream but cannot identify the original. Keep a second
-  copy disconnected from shared peers, clients and cold stores. Independent
-  identities belong to [#2395](https://github.com/weaveplatform/artifactweave/issues/2395).
+- A copy restored as a replacement keeps the original's identity, and a silent
+  one stays undetected. If both copies send conflicting histories, peers can
+  refuse the stream but cannot identify the original. Prepare a copy that must
+  run beside its original with
+  [`artifactweave instance clone`](#restore-as-an-independent-clone).
 - Only one prior stream ID is retained. A healthy peer absent through two resets
   needs another full sync.
 - Reset authority is tied to the sender process's start time. Coordinating
@@ -478,7 +554,6 @@ controls in a backup restore are not drilled (P36).
 | Replaying security changes | Reapply later changes from an independent audit trail. | P36 |
 | External effects and ancillary files | Compare external outcomes and preserve staged inputs for work you need to resume. | P36 |
 | Reset of a diverged Distribution stream | The affected job stays refused and cannot be resynchronized. | [#2414](https://github.com/weaveplatform/artifactweave/issues/2414) |
-| Independent clone identity | Keep the clone disconnected. | [#2395](https://github.com/weaveplatform/artifactweave/issues/2395) |
 | Several nodes sharing a database | Stop all writers before copying. Multi-node recovery is not drilled. | P35 |
 | Scheduled backups, Artifactory import/export and Access backup | Use the stopped manual procedure. The import/export and Access backup APIs currently answer `501`. | P36 |
 | Cloud object stores | Apply the stopped, database-first rules. Bucket snapshot and restore are not drilled. | P36 |

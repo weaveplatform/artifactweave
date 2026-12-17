@@ -94,7 +94,12 @@ construction, with no search.
 - **Issuer and subject:** the issuer is `jfac@<uuid>`, taken from the instance id `jfrt@<uuid>`
   created at first start. `GET /artifactory/api/system/service_id` returns that id to
   administrators, and the legacy scope `jfrt@<id>:admin` that `jf rt atc --grant-admin` builds
-  from it is `applied-permissions/admin` (#391).
+  from it is `applied-permissions/admin` (#391). On a copy that `artifactweave instance
+  clone` prepared (CLONE-01, #2395) the issuer follows the new instance id, and the tokens
+  kept from the backup still name the original's issuer in their subjects: listing one's own
+  tokens and revoking one without administrator rights accept either issuer. The clone
+  rotates its signing key, so its new tokens differ from the original's, and drops the
+  token keys and token records imported from peers.
 - **Records:** every token's record is stored, as only digests of its secrets. The one
   exception is the encrypted password's reference token, which is kept sealed so it can be
   shown again (#106). Verification needs the record, so revocation is deletion. GC removes

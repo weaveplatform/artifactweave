@@ -72,6 +72,7 @@ func newRoot() *cobra.Command {
 		configCmd(load),
 		mailCmd(load),
 		keysCmd(load),
+		instanceCmd(load),
 		versionCmd(),
 		workerHostCmd(),
 	)
@@ -224,6 +225,36 @@ func keysCmd(load func(*cobra.Command, string) (config.Config, error)) *cobra.Co
 			) //nolint:wrapcheck // names the command
 		},
 	})
+	return c
+}
+
+func instanceCmd(load func(*cobra.Command, string) (config.Config, error)) *cobra.Command {
+	c := &cobra.Command{Use: "instance", Short: "Manage this instance's identity"}
+	var opts app.CloneOptions
+	clone := &cobra.Command{
+		Use:   "clone",
+		Short: "Prepare a restored copy, before its first start, as an independent clone of --from",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := load(cmd, "")
+			if err != nil {
+				return err
+			}
+			// The persistent --base-url sets the configuration's base_url
+			// too; the clone writes it as the stored urlBase only when it
+			// is given here, so a base_url from the restored file or the
+			// environment never passes for the clone's own address.
+			if f := cmd.Flags().Lookup("base-url"); f != nil && f.Changed {
+				opts.BaseURL = f.Value.String()
+			}
+			return app.CloneInstance( //nolint:wrapcheck // names the command
+				cmd.Context(), cfg, opts, cmd.OutOrStdout(),
+			)
+		},
+	}
+	clone.Flags().StringVar(&opts.From, "from", "", "the instance id (jfrt@...) the backup was taken from")
+	clone.Flags().BoolVar(&opts.DryRun, "dry-run", false, "print what would change, writing nothing")
+	c.AddCommand(clone)
 	return c
 }
 

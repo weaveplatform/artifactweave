@@ -125,7 +125,15 @@
 // token.Service.GateCreates, and a token worker's refusal of a creation,
 // refresh, OIDC exchange or revocation answers 403 with its message.
 //
+// P37 CLONE-01 (#2395): listing one's own tokens and revoking one without
+// administrator rights accept the subject under the original's issuer on a
+// clone (token.Service.Subjects).
+//
 // # Testing
+//
+//   - test/server/access/clone_tokens_test.go: TestAccCloneOwnerKeepsTokens
+//     (on a clone a user lists, reads and revokes a token issued before the
+//     backup, and still cannot read another user's).
 //
 // The unit tests here call the middleware and the partials directly over
 // in-memory stores, without the router; TestUnitDeleteKeyPairIsOneTransaction

@@ -287,7 +287,7 @@ tests run as part of `make deploy-check`.
 | `oci-conformance` (`OCI conformance`) | `ubuntu-latest` | P6 | Builds `opencontainers/distribution-spec`'s conformance suite at the commit of tag `v1.1.1`, starts one `-cover` binary on SQLite and the fs blob store with two local `docker` repositories and a user with Read, Deploy and Delete on both, and runs the categories switched on in the Makefile; see [OCI conformance](#oci-conformance). Uploads the JUnit and HTML reports as `oci-conformance-report` and the coverage as `cover-oci` |
 | `terraform` | `ubuntu-latest` | P3 | Installs the pinned `jfrog/artifactory`, `jfrog/platform` and `jfrog/project` providers from a filesystem mirror of their release zips (checked against the release SHA-256s and the committed lock files) and validates all 19 scenarios in `deploy/artifactweave/terraform`: `repositories`, `identity`, `oidc`, `cdn-repositories`, `remote-repositories`, `virtual-repositories`, `webhooks`, `single-replication`, `projects`, `package-cleanup`, `archive-policy`, `configuration`, `reverse-proxy`, `general-security`, `ldap-groups`, `trashcan`, `federated-repositories`, `distribution-keys` and `workers`. Then it starts one `-cover` binary, mints an admin access token, and for each scenario applies, requires an empty `terraform plan` and destroys (`make terraform TERRAFORM_MODE=apply`, from P4, #69, #85 and #83); uploads `cover-terraform` |
 | `acceptance-peers` (`Go acceptance (Linux, multi-instance peers)`) | `ubuntu-latest` | P13 | Runs all [multi-instance scenarios](#multi-instance-scenarios-acceptance-peers) outside the restore group, including native client tests. Uploads `cover-accept-peers` and, on failure, `peer-logs` |
-| `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
+| `acceptance-peers-restore` (`Go acceptance (Linux, peer restores)`) | `ubuntu-latest` | P18 | Runs repository, clone and Access Federation restore scenarios on SQLite and PostgreSQL. Uploads `cover-accept-peers-restore` and, on failure, `peer-restore-logs` |
 | `deploy-terraform` | `ubuntu-latest` | P4b | `make deploy-check`: the `prove-matrix` table test and the reference-deployment contract lint, then over every Terraform root in `deploy/` and `test/terraform`: `terraform fmt -check`, `terraform validate`, tflint with the aws, google and azurerm rulesets, `trivy config`, `terraform test` against mocked providers, and the terraform-docs drift check (#124, decision 0030). Needs no cloud credentials |
 | `release-image` | `ubuntu-latest` | P18 | Runs the [release smoke list](#release-smoke-list) and all 19 Terraform scenarios against the GoReleaser snapshot and supplies its result to the full-profile gate |
 
@@ -359,7 +359,7 @@ once on `./test/peers/...` with whole-module atomic coverage. Each keeps the
 30-minute Go limit and the 45-minute job limit including preparation and uploads
 ([#2172](https://github.com/weaveplatform/artifactweave/issues/2172)).
 
-Both jobs use `^TestAcc(FederatedRestore|AccessFederationRestore)(SQLite|Postgres)$`.
+Both jobs use `^TestAcc(FederatedRestore|FederatedClone|AccessFederationRestore)(SQLite|Postgres)$`.
 `acceptance-peers-restore` passes this pattern to `-run` and includes every subtest.
 `acceptance-peers` passes it to `-skip`, so new peer tests outside the group run
 there automatically. The full coverage gate requires metadata and counters from
@@ -531,6 +531,20 @@ the backup on a separate HTTPS listener and uses the original's saved egress.
 The peer refuses the conflicting copy and accepts the original's next entry
 while retaining its divergence mark. The test stops both writers and restores
 the refused copy at the paired address before the two operator full syncs.
+`TestAccFederatedCloneSQLite` and `TestAccFederatedClonePostgres` (CLONE-01,
+[#2395](https://github.com/weaveplatform/artifactweave/issues/2395)) restore a
+stopped backup of a federated member as an independent clone while the original
+runs on. `Cluster.RestoreClone` gives the copy its own HTTPS listener, ingress and
+egress, and `Instance.Clone` runs `instance clone` in a process of its own
+(`peers.CloneTest`). A wrong `--from`, a missing `--base-url` for the stored
+`urlBase` and a held lease each exit 1 and leave the database unchanged, byte for
+byte on SQLite; a dry run changes nothing; the run succeeds and a second run
+reports the copy as already prepared. Started, the clone answers a new
+`service_id` and namespace, serves the original's files, restores the archive it
+copied and lists no pairing, while the original and its peer stay `SYNC` and
+`HEALTHY` with no divergence. `Cluster.Reach` lets the peer reach the clone's
+address, and the clone then pairs with it as a second peer and federates a new
+repository in both directions.
 `TestAccAccessFederationRestoreSQLite` and
 `TestAccAccessFederationRestorePostgres` exercise an access target's automatic
 snapshot request and the operator's full broadcast. Each repository subtest
@@ -553,6 +567,13 @@ On macOS, also set `ARTIFACTWEAVE_ACCEPT_LOCAL=1`.
   and both stores. After destroying the source, the drill verifies downloaded
   bytes and checksums, live and revoked tokens, a remote password, a worker
   secret, encrypted Terraform state, a cold archive and both registry identities.
+- **A stopped instance's backup restores as an independent clone** runs on SQLite.
+  The drill restores the backup and runs `artifactweave instance clone` on it
+  before its first start, first with `--dry-run`, which must leave the database
+  file unchanged, then for real (CLONE-01,
+  [#2395](https://github.com/weaveplatform/artifactweave/issues/2395)). The
+  started clone answers a new service ID and namespace and serves the original's
+  bytes and checksum.
 - **A fresh instance with another master key does not serve** verifies a restored
   SQLite instance refuses its sealed identity before serving requests.
 - **An unreferenced young hot blob survives manual collection** pairs an earlier

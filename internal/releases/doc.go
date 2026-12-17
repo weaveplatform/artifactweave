@@ -91,4 +91,11 @@
 // committed with their writes (DIST-08). The deletes' archive flag has no
 // established 7.x effect, so archive=true is refused with 400 until P16
 // (RET-02, DV-213). Release bundles v2 and lifecycle are P24's.
+//
+// P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
+// with GeneralCloned, "Instance was cloned" [I], through Distributor.Received
+// over a transport that sends nothing, and discards the received jobs the edge
+// had not finished through Receiver.Discard; finished trackers, receipts and
+// bundles stay as history. clone_test.go: TestAccPrepareClone,
+// TestAccPrepareCloneFails and TestUnitClonedTransport.
 package releases

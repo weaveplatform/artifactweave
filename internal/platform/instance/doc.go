@@ -43,7 +43,8 @@
 //   - The id is jfrt@<uuid>, with a random (version 4) UUID, and the Access
 //     token issuer jfac@<uuid> derives from it, so EnsureInstance never
 //     replaces a stored identity: a token issued before a restart must
-//     still verify after it.
+//     still verify after it. Only `artifactweave instance clone` replaces
+//     it, on a stopped restored copy, recording the previous id.
 //   - Two instances starting together on one database agree on whichever
 //     identity was stored first: Init refuses a second identity with
 //     kernel.ErrConflict, which EnsureInstance takes as success.
@@ -87,8 +88,19 @@
 // service can derive its issuer (issue 74, pull request 95). Moved here in
 // P9d: EnsureInstance and Store are declared here.
 //
+// P37 CLONE-01 (#2395): NewClone builds a clone's identity, a new instance id,
+// Ed25519 key pair and namespace with the previous id in ClonedFrom and the
+// time in ClonedAt, and CloneReport collects what each module's clone hook
+// changed. The identity is replaced only by `artifactweave instance clone`,
+// never at start.
+//
 // # Testing
 //
+//   - clone_test.go: TestUnitNewClone (every value but the protocol version
+//     is new and the old id and time are recorded) and TestUnitCloneReport
+//     (sections print in order with their counts and names, and an empty
+//     section prints none); clone_internal_test.go:
+//     TestUnitNewCloneKeyFails.
 //   - instance_test.go: TestUnitValidateInstanceID (a jfrt@ UUID passes; a
 //     short id, a jfac@ id and an empty one wrap ErrInvalidInstanceID).
 //   - ensure_test.go: TestAccEnsureInstance (a failed read and a failed
