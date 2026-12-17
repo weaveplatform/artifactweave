@@ -125,9 +125,11 @@ func testBundleItemsFederated(t *testing.T, driver peers.Driver) {
 		t.Fatalf("storage info of the source: %d %s", status, body)
 	}
 
-	// A client's deploy is refused on every member.
+	// A client's deploy is refused on every member, with 7.x's 404: a
+	// release bundles repository is not among its local repositories
+	// (UploadServiceImpl.sendInvalidTargetRepositoryError, #2504).
 	for _, in := range all {
-		do(t, in, http.MethodPut, "/artifactory/"+key+"/client.bin", "client", http.StatusForbidden)
+		do(t, in, http.MethodPut, "/artifactory/"+key+"/client.bin", "client", http.StatusNotFound)
 	}
 
 	bundleControl(t, a, "/put", artifactsapi.BundlePut{
