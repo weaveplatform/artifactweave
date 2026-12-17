@@ -46,6 +46,13 @@ func (w *world) registerRestore(sc *godog.ScenarioContext) {
 	sc.Step(`^the original instance is destroyed$`, w.destroyDrill)
 	sc.Step(`^a fresh registry starts from the backup$`, w.restoreDrillServer)
 	sc.Step(`^a fresh registry started from the backup with another master key exits without serving$`, w.restoreWrongKey)
+	sc.Step(`^a fresh registry starts from the backup as a clone of the kept "([^"]*)"$`, w.restoreDrillClone)
+	sc.Step(`^the response body differs from the kept "([^"]*)"$`, func(key string) error {
+		if want := w.vars[key]; want == "" || string(w.body) == want {
+			return fmt.Errorf("response equals saved %q", key)
+		}
+		return nil
+	})
 	sc.Step(`^the generic upstream requires the user "([^"]*)" with password "([^"]*)"$`, w.drillUpstream)
 	sc.Step(`^the generic upstream received the user "([^"]*)" with password "([^"]*)" for "([^"]*)"$`, w.drillUpstreamAuth)
 	sc.Step(`^I keep the response body as "([^"]*)"$`, func(key string) { w.vars[key] = string(w.body) })
@@ -249,6 +256,12 @@ func (w *world) prepareDrillRestore() (string, error) {
 	if err := w.drillSourceGone(); err != nil {
 		return "", err
 	}
+	return w.prepareDrillCopy()
+}
+
+// prepareDrillCopy restores the backup into a new directory and database,
+// whether or not the original still exists.
+func (w *world) prepareDrillCopy() (string, error) {
 	b := w.drill.backup
 	version, err := exec.Command(binary, "version").Output()
 	if err != nil {
@@ -295,6 +308,45 @@ func (w *world) restoreDrillServer() error {
 	}
 	w.markCommand()
 	return w.runDrill(dir)
+}
+
+// restoreDrillClone restores the backup and runs `artifactweave instance
+// clone` on it before its first start (CLONE-01): first a dry run, which
+// must leave the SQLite file as it was and the identity for the real run to
+// find, then the run itself.
+func (w *world) restoreDrillClone(key string) error {
+	from := strings.TrimSpace(w.vars[key])
+	dir, err := w.prepareDrillCopy()
+	if err != nil {
+		return err
+	}
+	db := filepath.Join(dir, "artifactweave.db")
+	before, _ := os.ReadFile(db)
+	out, err := w.instanceClone(dir, "--from", from, "--dry-run")
+	if err != nil || !strings.Contains(out, "dry run; nothing was changed") {
+		return fmt.Errorf("instance clone --dry-run: %v\n%s", err, out)
+	}
+	if after, _ := os.ReadFile(db); !bytes.Equal(before, after) {
+		return errors.New("the dry run changed the SQLite database")
+	}
+	out, err = w.instanceClone(dir, "--from", from)
+	if err != nil || !strings.Contains(out, " as a clone of "+from+"\n") {
+		return fmt.Errorf("instance clone: %v\n%s", err, out)
+	}
+	w.markCommand()
+	return w.runDrill(dir)
+}
+
+func (w *world) instanceClone(dir string, args ...string) (string, error) {
+	cmd := exec.Command(binary, append([]string{
+		"instance", "clone", "--config", filepath.Join(dir, drillConfig), "--data-dir", dir,
+	}, args...)...)
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(pair string) bool { return strings.HasPrefix(pair, "ARTIFACTWEAVE_") }), w.env...)
+	if coverDir != "" {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+coverDir)
+	}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
 }
 
 func (w *world) restoreWrongKey() error {
