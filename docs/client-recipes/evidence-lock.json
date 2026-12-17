@@ -83,7 +83,7 @@
   "test/acceptance/features/composer.feature": "16b8665e990f81180a429d57183cb653d74bebddd579ce9a611a7a674ce28b02",
   "test/acceptance/features/conda.feature": "0da6f06dedb8c3a72905f6ba059d5cdd32abeee397fe7bc0d5197f218cab93ef",
   "test/acceptance/features/cran.feature": "b039a5408406fc336108ffbfc7d59c269adc16e220dea0fdf2ce004d7d6dbf49",
-  "test/acceptance/features/debian.feature": "f0699b2857b79bb3d7b4d73d611f3f32e0f4300f14f7d981b26a1643c8b4e335",
+  "test/acceptance/features/debian.feature": "a7b1b48fc0dcf048af094d778a29cb763e116282666f864fce44a4a8ef9e3618",
   "test/acceptance/features/docker.feature": "4e306377edb885758dfb3ec518a807623f08dc6f94ebd873903b894456cf3bb0",
   "test/acceptance/features/gems.feature": "157a8b676e211236b6ff747c0fec060063154eedcc5d5798f8a46ee3fdfb60f0",
   "test/acceptance/features/gitlfs.feature": "6d5c6e5d81e4dde530c4b1b98316c3b4dad2b3865ffed8ed6d6bc381b9707770",

@@ -18399,6 +18399,7 @@
     "direct_calls": [
       "httpkit.BadRequestf",
       "httpkit.Deref",
+      "idempotency.Report",
       "kernel.RequireAuthenticated",
       "s.Smart"
     ],
