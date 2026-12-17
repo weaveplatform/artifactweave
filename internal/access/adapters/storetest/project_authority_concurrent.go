@@ -65,6 +65,7 @@ func testProjectAuthoritySnapshots(t *testing.T, newStore Factory) {
 						SharedReadOnly: generation%3 == 0,
 						Updated:        storekit.At(generation),
 					}
+					v.SharedAt, v.SharedWithAllAt = v.ShareTimes()
 					return v, ps.PutAssignment(ctx, v)
 				},
 			})

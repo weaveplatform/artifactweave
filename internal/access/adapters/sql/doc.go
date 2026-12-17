@@ -102,6 +102,9 @@
 // store (identity_bundle_keys.go), and drops signing_keys.is_default.
 // P17 HOOK-08 (#2263) adds tokens.expiry_notified_at (migration 0010),
 // with ExpiringUnnotified and MarkExpiryNotified.
+// P19a PSR-01 (#487) adds project_repositories.share_mode and
+// shared_with_all_at and project_repository_shares.shared_at (migration
+// 0011): the stored sharing mode and when each share was made.
 //
 // P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
 // a peer, and TokenFilter.Subjects lists the tokens of any of several

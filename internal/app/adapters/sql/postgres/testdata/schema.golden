@@ -1077,12 +1077,15 @@ column project_repositories.shared_with_all boolean NOT NULL DEFAULT false
 column project_repositories.shared_read_only boolean NOT NULL DEFAULT false
 column project_repositories.updated_at bigint
 column project_repositories.sharing_revision text COLLATE "C" NOT NULL DEFAULT ''::text
+column project_repositories.share_mode text NOT NULL DEFAULT ''::text
+column project_repositories.shared_with_all_at bigint
 constraint project_repositories.project_repositories_pkey PRIMARY KEY (repo_key)
 index project_repositories.project_repositories_pkey CREATE UNIQUE INDEX project_repositories_pkey ON project_repositories USING btree (repo_key)
 index project_repositories.project_repositories_project CREATE INDEX project_repositories_project ON project_repositories USING btree (project_key, repo_key)
 table project_repository_shares
 column project_repository_shares.repo_key text COLLATE "C" NOT NULL
 column project_repository_shares.project_key text COLLATE "C" NOT NULL
+column project_repository_shares.shared_at bigint
 constraint project_repository_shares.project_repository_shares_pkey PRIMARY KEY (repo_key, project_key)
 constraint project_repository_shares.project_repository_shares_repo_key_fkey FOREIGN KEY (repo_key) REFERENCES project_repositories(repo_key) ON DELETE CASCADE
 index project_repository_shares.project_repository_shares_pkey CREATE UNIQUE INDEX project_repository_shares_pkey ON project_repository_shares USING btree (repo_key, project_key)

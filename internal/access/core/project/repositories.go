@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -74,11 +75,6 @@ const (
 	ShareReadWriteProxied ShareMode = "READ_WRITE_PROXIED"
 )
 
-// ErrProxiedSharing refuses the proxied modes. They need project-scoped
-// smart-remote repositories, which #487 brings; until then a proxied share
-// must not degrade to a direct one, which would grant what the mode withholds.
-var ErrProxiedSharing = errors.New("proxied sharing modes need project-scoped smart-remote repositories, which are not available yet")
-
 var shareModes = []ShareMode{ShareReadWrite, ShareReadOnly, ShareReadOnlyProxied, ShareReadWriteProxied}
 
 // Proxied reports whether the mode reaches the repository through a
@@ -108,10 +104,13 @@ func ParseShareMode(mode *string, readOnly *bool) (ShareMode, error) {
 	return m, nil
 }
 
-// SharedMode is the effective mode of a stored share. Only the direct modes
-// are stored, so the read-only flag derives it, for shares made before mode
-// existed as for those made with one.
+// SharedMode is the effective mode of a stored share: the mode it was made
+// with. A repository shared with no one has none, and reads as its read-only
+// flag says, as the status API answered before mode existed.
 func SharedMode(a model.RepositoryAssignment) ShareMode {
+	if a.ShareMode != "" {
+		return ShareMode(a.ShareMode)
+	}
 	if a.SharedReadOnly {
 		return ShareReadOnly
 	}
@@ -119,24 +118,32 @@ func SharedMode(a model.RepositoryAssignment) ShareMode {
 }
 
 // ShareRepository adds a target or the all-project target without changing the
-// owner. Sharing has one repository-wide permission ceiling, as represented by
-// the status API; the mode sets it. A missing repository is invalid input, not
-// an absent path resource, as 7.x answers it. An explicit share refuses a
-// repository already shared with every project and a target it already has;
-// the all-project share refuses only a switch to or from READ_ONLY. Either
-// change needs an unshare first.
+// owner. Sharing has one repository-wide mode, as represented by the status
+// API, which every current share was made with. A missing repository is
+// invalid input, not an absent path resource, as 7.x answers it. An explicit
+// share refuses a repository already shared with every project and a target
+// it already has; the all-project share refuses only a switch to or from
+// READ_ONLY, which needs an unshare first, and may otherwise change the mode
+// by sharing again (sharerepositorywithallprojects.md). A share whose mode
+// differs from the repository's other current shares is refused: direct and
+// project-aware sharing never mix on one repository
+// (share-repositories-across-multiple-projects.md), and changing the mode
+// under other targets would change their access unasked [I].
 func (s Service) ShareRepository(ctx context.Context, key, target string, all bool, mode ShareMode) error {
-	if mode.Proxied() {
-		return fmt.Errorf("sharing mode %s: %w", mode, ErrProxiedSharing)
-	}
 	err := s.repositoryTransaction(ctx, key, false, func(ctx context.Context, c repo.Config, a model.RepositoryAssignment) error {
 		if c.Class != repo.Local && c.Class != repo.Remote {
 			return fmt.Errorf("only local and remote repositories can be shared: %w", ErrInvalid)
 		}
-		readOnly := mode == ShareReadOnly
+		current, now := SharedMode(a), time.Now().UTC()
 		if all {
-			if a.SharedWithAll && a.SharedReadOnly != readOnly {
+			if a.SharedWithAll && (current == ShareReadOnly) != (mode == ShareReadOnly) {
 				return fmt.Errorf("can't change readOnly value, already shared: %w", ErrInvalid)
+			}
+			if len(a.SharedWith) > 0 && current != mode {
+				return mixedModes(key, current, mode)
+			}
+			if !a.SharedWithAll {
+				a.SharedWithAllAt = now
 			}
 			a.SharedWithAll = true
 		} else {
@@ -149,9 +156,17 @@ func (s Service) ShareRepository(ctx context.Context, key, target string, all bo
 			if slices.Contains(a.SharedWith, target) {
 				return fmt.Errorf("resource `%s` is already shared with project `%s`: %w", key, target, ErrConflict)
 			}
+			if len(a.SharedWith) > 0 && current != mode {
+				return mixedModes(key, current, mode)
+			}
 			a.SharedWith = append(a.SharedWith, target)
+			a.SharedAt = maps.Clone(a.SharedAt)
+			if a.SharedAt == nil {
+				a.SharedAt = map[string]time.Time{}
+			}
+			a.SharedAt[target] = now
 		}
-		a.SharedReadOnly = readOnly
+		a.ShareMode, a.SharedReadOnly = string(mode), mode == ShareReadOnly
 		return s.publishRepositoryShares(ctx, a)
 	})
 	if errors.Is(err, errRepositoryNotFound) {
@@ -160,18 +175,32 @@ func (s Service) ShareRepository(ctx context.Context, key, target string, all bo
 	return err
 }
 
+// mixedModes refuses a share whose mode differs from the repository's other
+// current shares. No source words this refusal [I].
+func mixedModes(key string, current, mode ShareMode) error {
+	return fmt.Errorf("resource `%s` is already shared with mode `%s`; unshare it before sharing it with mode `%s`: %w",
+		key, current, mode, ErrInvalid)
+}
+
 // UnshareRepository removes only the selected target kind. Removing the
 // all-project share keeps explicit targets, and removing an explicit target
 // keeps the all-project share. Neither operation changes canonical ownership.
+// Once nothing is shared the repository has no mode, so a later share may
+// choose any.
 func (s Service) UnshareRepository(ctx context.Context, key, target string, all bool) error {
 	return s.repositoryTransaction(ctx, key, false, func(ctx context.Context, _ repo.Config, a model.RepositoryAssignment) error {
 		if all {
-			a.SharedWithAll = false
+			a.SharedWithAll, a.SharedWithAllAt = false, time.Time{}
 		} else {
 			if err := s.requireProject(ctx, target); err != nil {
 				return err
 			}
 			a.SharedWith = slices.DeleteFunc(a.SharedWith, func(project string) bool { return project == target })
+			a.SharedAt = maps.Clone(a.SharedAt)
+			delete(a.SharedAt, target)
+		}
+		if !a.SharedWithAll && len(a.SharedWith) == 0 {
+			a.ShareMode = ""
 		}
 		return s.publishRepositoryShares(ctx, a)
 	})
