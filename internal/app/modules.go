@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
@@ -22,14 +23,17 @@ import (
 	nimmodelhttp "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/nimmodel/http"
 	"github.com/weaveplatform/artifactweave/internal/configuration"
 	"github.com/weaveplatform/artifactweave/internal/federation"
+	"github.com/weaveplatform/artifactweave/internal/federation/adapters/pushhttp"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
 	"github.com/weaveplatform/artifactweave/internal/operations"
 	"github.com/weaveplatform/artifactweave/internal/platform/blob"
+	"github.com/weaveplatform/artifactweave/internal/platform/configdoc"
 	"github.com/weaveplatform/artifactweave/internal/platform/crypt"
 	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/logging"
 	"github.com/weaveplatform/artifactweave/internal/platform/observe"
+	"github.com/weaveplatform/artifactweave/internal/platform/outbound"
 	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 	"github.com/weaveplatform/artifactweave/internal/platform/work"
 	"github.com/weaveplatform/artifactweave/internal/releases"
@@ -105,6 +109,7 @@ type moduleStore interface {
 	artifacts.Store
 	configuration.Store
 	notifications.Store
+	work.Store
 	retention.Store
 	federation.Store
 	releases.Store
@@ -219,9 +224,16 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 	if err != nil {
 		return modules{}, fmt.Errorf("configuration: %w", err)
 	}
-	notify, err := notifications.New(notifications.Deps{
+	notifyDeps := notifications.Deps{
 		Store: d.store, Access: accessAPI, Repositories: artifactsAPI.Repositories, ServiceURL: cfg.BaseURL,
-	})
+		InstanceID: d.instanceID, Instance: d.store, Delivery: notifications.Delivery(cfg.Webhooks),
+		Revocation: d.revocation, Proxies: webhookProxies(d.store), Log: d.logging.Logger("artifactweave.notifications"),
+	}
+	if d.work != nil {
+		// Only with the runtime's queue: the queue table is the store's.
+		notifyDeps.Work = d.store
+	}
+	notify, err := notifications.New(notifyDeps)
 	if err != nil {
 		return modules{}, fmt.Errorf("notifications: %w", err)
 	}
@@ -286,6 +298,9 @@ func buildModules(ctx context.Context, cfg config.Config, d moduleDeps) (modules
 		if err := wrk.Subscribe(d.events); err != nil {
 			return modules{}, err //nolint:wrapcheck // names the workers module
 		}
+		if err := notify.Subscribe(d.events); err != nil {
+			return modules{}, err //nolint:wrapcheck // names the notifications module
+		}
 	}
 	// The gate is artifacts' contract and workers' implementation, so it is
 	// registered here, where both modules exist (decision 0044).
@@ -325,4 +340,12 @@ func openTokens(ctx context.Context, st token.Store, keyBits int) (*token.Servic
 		return nil, fmt.Errorf("access tokens: %w", err)
 	}
 	return tokens, nil
+}
+
+// webhookProxies resolves a webhook handler's named proxy from the proxies
+// the remotes and replication use (configdoc.ConfigProxy).
+func webhookProxies(st interface{ Configs() configdoc.ConfigStore }) func(context.Context, string) (*url.URL, *outbound.NTLMProxy, error) {
+	return func(ctx context.Context, key string) (*url.URL, *outbound.NTLMProxy, error) {
+		return pushhttp.NamedProxy(ctx, st.Configs(), key) //nolint:wrapcheck // delivery records a safe class only
+	}
 }

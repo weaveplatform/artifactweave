@@ -1,0 +1,33 @@
+{
+  "source": "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+  "updatedAt": "2026-07-22",
+  "domain": "destination",
+  "event_types": [
+    "received",
+    "delete_started",
+    "delete_completed",
+    "delete_failed"
+  ],
+  "inferred": [
+    "source is jfrog/ followed by the instance's jfrt@ service id, as the troubleshooting page's example event shows (webhooks-troubleshooting.md, updatedAt 2026-07-14)",
+    "userContext names _system_ or anonymous with an empty realm when no user caused the event, as Workers events name them (7.161.26 UnifiedEventContextProvider.getUserContext)",
+    "status_message after a receipt is the documented one; a failure's is its error; the deletion messages are artifactweave's"
+  ],
+  "payload": {
+    "domain": "destination",
+    "event_type": "received",
+    "data": {
+      "release_bundle_name": "bundle",
+      "release_bundle_version": "1.0",
+      "status_message": "Release bundle received!"
+    },
+    "subscription_key": "fixture-subscription",
+    "jpd_origin": "https://artifactweave.example",
+    "source": "jfrog/jfrt@00000000-0000-0000-0000-000000000000",
+    "userContext": {
+      "id": "fixture-user",
+      "isToken": false,
+      "realm": "internal"
+    }
+  }
+}

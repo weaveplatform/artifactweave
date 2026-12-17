@@ -25,6 +25,8 @@ type Administration struct {
 	Service   Service
 	Validator Validator
 	Authorize func(context.Context, kernel.ScopeActions) (Policy, error)
+	// Tester sends test deliveries; nil refuses them.
+	Tester Tester
 }
 
 func (a Administration) run(ctx context.Context, action kernel.ScopeActions, fn func(context.Context, Policy) error) error {
@@ -140,8 +142,8 @@ func (a Administration) List(ctx context.Context, filter port.WebhookFilter) ([]
 	return out, nil
 }
 
-// Delete removes an authorized subscription and its owned delivery rows in the
-// same transaction. It does not deliver, test, or troubleshoot a webhook.
+// Delete removes an authorized subscription, the events it still owes and
+// its troubleshooting records in the same transaction.
 func (a Administration) Delete(ctx context.Context, key string) error {
 	return a.run(ctx, kernel.ScopeDelete, func(ctx context.Context, policy Policy) error {
 		old, err := a.Service.Get(ctx, key)

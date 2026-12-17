@@ -684,6 +684,7 @@ var Table = []Operation{
 	{Service: "event", Method: "DELETE", Pattern: "/event/api/v1/subscriptions/{key}", OperationID: "deleteWebhookSubscription", Cost: "expensive", Idempotency: "natural"},
 	{Service: "event", Method: "GET", Pattern: "/event/api/v1/subscriptions/{key}", OperationID: "getWebhookSubscription", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "event", Method: "PUT", Pattern: "/event/api/v1/subscriptions/{key}", OperationID: "updateWebhookSubscription", Cost: "expensive", Idempotency: "natural"},
+	{Service: "event", Method: "PUT", Pattern: "/event/api/v1/subscriptions/{key}/secrets/{name}", OperationID: "updateWebhookSubscriptionSecret", Cost: "expensive", Idempotency: "natural"},
 	{Service: "event", Method: "GET", Pattern: "/event/api/v1/troubleshooting", OperationID: "streamWebhookTroubleshooting", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
 	{Service: "grid", Method: "GET", Pattern: "/grid/api/v1/jpds", OperationID: "listJPDs", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
 	{Service: "grid", Method: "GET", Pattern: "/grid/api/v1/topology", OperationID: "listGridTopologies", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},

@@ -131,8 +131,6 @@ func TestAccWebhookSubscriptionHTTPContract(t *testing.T) {
 	request(http.MethodDelete, "subscriptions/plain", "", http.StatusNotFound)
 	request(http.MethodPut, "subscriptions/plain", update, http.StatusNotFound)
 	request(http.MethodPost, "subscriptions", "{", http.StatusBadRequest)
-	request(http.MethodPost, "subscriptions/test", custom, http.StatusNotImplemented)
-	request(http.MethodGet, "troubleshooting", "", http.StatusNotImplemented)
 }
 
 func TestUnitWebhookHTTPRefusesMalformedInputAndUnknownStoredHandlers(t *testing.T) {

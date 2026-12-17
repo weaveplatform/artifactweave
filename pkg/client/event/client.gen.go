@@ -510,12 +510,15 @@ type ServiceUnavailable = ErrorResponse
 // TooManyRequests The error envelope used by every /event response.
 type TooManyRequests = ErrorResponse
 
+// UpdateWebhookSubscriptionSecretTextBody defines parameters for UpdateWebhookSubscriptionSecret.
+type UpdateWebhookSubscriptionSecretTextBody = string
+
 // StreamWebhookTroubleshootingParams defines parameters for StreamWebhookTroubleshooting.
 type StreamWebhookTroubleshootingParams struct {
 	// Subscription Optional query parameter. Only records of this subscription key.
 	Subscription *string `form:"subscription,omitempty" json:"subscription,omitempty"`
 
-	// Target Optional query parameter. Only records whose target URL equals this value.
+	// Target Optional query parameter. Only records whose target URL contains this text, as the documented example github.com selects every GitHub URL.
 	Target *string `form:"target,omitempty" json:"target,omitempty"`
 
 	// Start Optional query parameter. Earliest record to include, as Unix time in milliseconds, the unit of each record's timestamp; 0 means the oldest record held. Alone it keeps the stream live after the stored records; with end or count the call ends after them.
@@ -536,6 +539,9 @@ type TestWebhookSubscriptionJSONRequestBody = WebhookSubscriptionCreate
 
 // UpdateWebhookSubscriptionJSONRequestBody defines body for UpdateWebhookSubscription for application/json ContentType.
 type UpdateWebhookSubscriptionJSONRequestBody = WebhookSubscriptionUpdate
+
+// UpdateWebhookSubscriptionSecretTextRequestBody defines body for UpdateWebhookSubscriptionSecret for text/plain ContentType.
+type UpdateWebhookSubscriptionSecretTextRequestBody = UpdateWebhookSubscriptionSecretTextBody
 
 // Getter for additional properties for EventFilterCriteria. Returns the specified
 // element and whether it was found
@@ -1186,7 +1192,7 @@ type ClientInterface interface {
 
 	// CreateWebhookSubscriptionWithBody Create a webhook subscription
 	//
-	// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1195,7 +1201,7 @@ type ClientInterface interface {
 
 	// CreateWebhookSubscription Create a webhook subscription
 	//
-	// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1204,7 +1210,7 @@ type ClientInterface interface {
 
 	// TestWebhookSubscriptionWithBody Send a test delivery
 	//
-	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1213,7 +1219,7 @@ type ClientInterface interface {
 
 	// TestWebhookSubscription Send a test delivery
 	//
-	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1222,7 +1228,7 @@ type ClientInterface interface {
 
 	// DeleteWebhookSubscription Delete a webhook subscription
 	//
-	// Deletes the subscription configuration and its owned metadata. Administration performs no receiver requests; delivery execution is not currently implemented. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
+	// Deletes the subscription, the events it still owes and its troubleshooting records. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
 	//
 	// Corresponds with DELETE /api/v1/subscriptions/{key} (the `DeleteWebhookSubscription` operationId).
 	DeleteWebhookSubscription(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1252,9 +1258,27 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/subscriptions/{key} (the `UpdateWebhookSubscription` operationId).
 	UpdateWebhookSubscription(ctx context.Context, key string, body UpdateWebhookSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateWebhookSubscriptionSecretWithBody Replace a webhook subscription secret
+	//
+	// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+	UpdateWebhookSubscriptionSecretWithBody(ctx context.Context, key string, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWebhookSubscriptionSecretWithTextBody Replace a webhook subscription secret
+	//
+	// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	//
+	// Takes a body of the `text/plain` content type.
+	//
+	// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+	UpdateWebhookSubscriptionSecretWithTextBody(ctx context.Context, key string, name string, body UpdateWebhookSubscriptionSecretTextRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StreamWebhookTroubleshooting Read the webhook delivery log
 	//
-	// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. A record is kept for every failed attempt, and for every attempt of a subscription with debug set. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
+	// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. One record describes the handling of one event for one subscription, its retries included; it is kept when the handling failed, and always for a subscription with debug set. Records are separate JSON objects, one per line. The caller sees only records of subscriptions it may read. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
 	//
 	// Corresponds with GET /api/v1/troubleshooting (the `StreamWebhookTroubleshooting` operationId).
 	StreamWebhookTroubleshooting(ctx context.Context, params *StreamWebhookTroubleshootingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1279,7 +1303,7 @@ func (c *Client) GetWebhookSubscriptions(ctx context.Context, reqEditors ...Requ
 
 // CreateWebhookSubscriptionWithBody Create a webhook subscription
 //
-// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1298,7 +1322,7 @@ func (c *Client) CreateWebhookSubscriptionWithBody(ctx context.Context, contentT
 
 // CreateWebhookSubscription Create a webhook subscription
 //
-// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1317,7 +1341,7 @@ func (c *Client) CreateWebhookSubscription(ctx context.Context, body CreateWebho
 
 // TestWebhookSubscriptionWithBody Send a test delivery
 //
-// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1336,7 +1360,7 @@ func (c *Client) TestWebhookSubscriptionWithBody(ctx context.Context, contentTyp
 
 // TestWebhookSubscription Send a test delivery
 //
-// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -1355,7 +1379,7 @@ func (c *Client) TestWebhookSubscription(ctx context.Context, body TestWebhookSu
 
 // DeleteWebhookSubscription Delete a webhook subscription
 //
-// Deletes the subscription configuration and its owned metadata. Administration performs no receiver requests; delivery execution is not currently implemented. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
+// Deletes the subscription, the events it still owes and its troubleshooting records. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
 //
 // Corresponds with DELETE /api/v1/subscriptions/{key} (the `DeleteWebhookSubscription` operationId).
 func (c *Client) DeleteWebhookSubscription(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1425,9 +1449,47 @@ func (c *Client) UpdateWebhookSubscription(ctx context.Context, key string, body
 	return c.Client.Do(req)
 }
 
+// UpdateWebhookSubscriptionSecretWithBody Replace a webhook subscription secret
+//
+// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+func (c *Client) UpdateWebhookSubscriptionSecretWithBody(ctx context.Context, key string, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWebhookSubscriptionSecretRequestWithBody(c.Server, key, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWebhookSubscriptionSecretWithTextBody Replace a webhook subscription secret
+//
+// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+//
+// Takes a body of the `text/plain` content type.
+//
+// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+func (c *Client) UpdateWebhookSubscriptionSecretWithTextBody(ctx context.Context, key string, name string, body UpdateWebhookSubscriptionSecretTextRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWebhookSubscriptionSecretRequestWithTextBody(c.Server, key, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // StreamWebhookTroubleshooting Read the webhook delivery log
 //
-// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. A record is kept for every failed attempt, and for every attempt of a subscription with debug set. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
+// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. One record describes the handling of one event for one subscription, its retries included; it is kept when the handling failed, and always for a subscription with debug set. Records are separate JSON objects, one per line. The caller sees only records of subscriptions it may read. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
 //
 // Corresponds with GET /api/v1/troubleshooting (the `StreamWebhookTroubleshooting` operationId).
 func (c *Client) StreamWebhookTroubleshooting(ctx context.Context, params *StreamWebhookTroubleshootingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1664,6 +1726,60 @@ func NewUpdateWebhookSubscriptionRequestWithBody(server string, key string, cont
 	return req, nil
 }
 
+// NewUpdateWebhookSubscriptionSecretRequestWithTextBody calls the generic UpdateWebhookSubscriptionSecret builder with text/plain body
+func NewUpdateWebhookSubscriptionSecretRequestWithTextBody(server string, key string, name string, body UpdateWebhookSubscriptionSecretTextRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	if stringer, ok := interface{}(body).(fmt.Stringer); ok {
+		bodyReader = strings.NewReader(stringer.String())
+	} else {
+		bodyReader = strings.NewReader(fmt.Sprint(body))
+	}
+	return NewUpdateWebhookSubscriptionSecretRequestWithBody(server, key, name, "text/plain", bodyReader)
+}
+
+// NewUpdateWebhookSubscriptionSecretRequestWithBody constructs an http.Request for the UpdateWebhookSubscriptionSecret method, with any body, and a specified content type
+func NewUpdateWebhookSubscriptionSecretRequestWithBody(server string, key string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "key", key, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/subscriptions/%s/secrets/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewStreamWebhookTroubleshootingRequest constructs an http.Request for the StreamWebhookTroubleshooting method
 func NewStreamWebhookTroubleshootingRequest(server string, params *StreamWebhookTroubleshootingParams) (*http.Request, error) {
 	var err error
@@ -1821,7 +1937,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWebhookSubscriptionWithBodyWithResponse Create a webhook subscription
 	//
-	// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1830,7 +1946,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateWebhookSubscriptionWithResponse Create a webhook subscription
 	//
-	// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1839,7 +1955,7 @@ type ClientWithResponsesInterface interface {
 
 	// TestWebhookSubscriptionWithBodyWithResponse Send a test delivery
 	//
-	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1848,7 +1964,7 @@ type ClientWithResponsesInterface interface {
 
 	// TestWebhookSubscriptionWithResponse Send a test delivery
 	//
-	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+	// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -1857,7 +1973,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteWebhookSubscriptionWithResponse Delete a webhook subscription
 	//
-	// Deletes the subscription configuration and its owned metadata. Administration performs no receiver requests; delivery execution is not currently implemented. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
+	// Deletes the subscription, the events it still owes and its troubleshooting records. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -1891,9 +2007,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/subscriptions/{key} (the `UpdateWebhookSubscription` operationId).
 	UpdateWebhookSubscriptionWithResponse(ctx context.Context, key string, body UpdateWebhookSubscriptionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWebhookSubscriptionResponse, error)
 
+	// UpdateWebhookSubscriptionSecretWithBodyWithResponse Replace a webhook subscription secret
+	//
+	// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+	UpdateWebhookSubscriptionSecretWithBodyWithResponse(ctx context.Context, key string, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWebhookSubscriptionSecretResponse, error)
+
+	// UpdateWebhookSubscriptionSecretWithTextBodyWithResponse Replace a webhook subscription secret
+	//
+	// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+	//
+	// Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+	UpdateWebhookSubscriptionSecretWithTextBodyWithResponse(ctx context.Context, key string, name string, body UpdateWebhookSubscriptionSecretTextRequestBody, reqEditors ...RequestEditorFn) (*UpdateWebhookSubscriptionSecretResponse, error)
+
 	// StreamWebhookTroubleshootingWithResponse Read the webhook delivery log
 	//
-	// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. A record is kept for every failed attempt, and for every attempt of a subscription with debug set. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
+	// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. One record describes the handling of one event for one subscription, its retries included; it is kept when the handling failed, and always for a subscription with debug set. Records are separate JSON objects, one per line. The caller sees only records of subscriptions it may read. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -2444,6 +2578,100 @@ func (r UpdateWebhookSubscriptionResponse) ContentType() string {
 	return ""
 }
 
+// UpdateWebhookSubscriptionSecretResponse429Headers the declared response headers of an HTTP 429 response for UpdateWebhookSubscriptionSecret
+type UpdateWebhookSubscriptionSecretResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+// UpdateWebhookSubscriptionSecretResponse503Headers the declared response headers of an HTTP 503 response for UpdateWebhookSubscriptionSecret
+type UpdateWebhookSubscriptionSecretResponse503Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type UpdateWebhookSubscriptionSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateWebhookSubscriptionSecretResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *UpdateWebhookSubscriptionSecretResponse503Headers
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateWebhookSubscriptionSecretResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UpdateWebhookSubscriptionSecretResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateWebhookSubscriptionSecretResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateWebhookSubscriptionSecretResponse) GetJSON404() *ErrorResponse {
+	return r.JSON404
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UpdateWebhookSubscriptionSecretResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r UpdateWebhookSubscriptionSecretResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWebhookSubscriptionSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWebhookSubscriptionSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWebhookSubscriptionSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWebhookSubscriptionSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // StreamWebhookTroubleshootingResponse429Headers the declared response headers of an HTTP 429 response for StreamWebhookTroubleshooting
 type StreamWebhookTroubleshootingResponse429Headers struct {
 	RateLimit       *string
@@ -2523,6 +2751,8 @@ type StreamWebhookTroubleshootingResponse struct {
 		// Timestamp Optional within this object. When the delivery attempt was made, as Unix time in milliseconds.
 		Timestamp *int64 `json:"timestamp,omitempty"`
 	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -2602,6 +2832,11 @@ func (r StreamWebhookTroubleshootingResponse) GetJSON200() *struct {
 	return r.JSON200
 }
 
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StreamWebhookTroubleshootingResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
 func (r StreamWebhookTroubleshootingResponse) GetJSON401() *ErrorResponse {
 	return r.JSON401
@@ -2668,7 +2903,7 @@ func (c *ClientWithResponses) GetWebhookSubscriptionsWithResponse(ctx context.Co
 
 // CreateWebhookSubscriptionWithBodyWithResponse Create a webhook subscription
 //
-// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2683,7 +2918,7 @@ func (c *ClientWithResponses) CreateWebhookSubscriptionWithBodyWithResponse(ctx 
 
 // CreateWebhookSubscriptionWithResponse Create a webhook subscription
 //
-// Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+// Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2698,7 +2933,7 @@ func (c *ClientWithResponses) CreateWebhookSubscriptionWithResponse(ctx context.
 
 // TestWebhookSubscriptionWithBodyWithResponse Send a test delivery
 //
-// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2713,7 +2948,7 @@ func (c *ClientWithResponses) TestWebhookSubscriptionWithBodyWithResponse(ctx co
 
 // TestWebhookSubscriptionWithResponse Send a test delivery
 //
-// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+// Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -2728,7 +2963,7 @@ func (c *ClientWithResponses) TestWebhookSubscriptionWithResponse(ctx context.Co
 
 // DeleteWebhookSubscriptionWithResponse Delete a webhook subscription
 //
-// Deletes the subscription configuration and its owned metadata. Administration performs no receiver requests; delivery execution is not currently implemented. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
+// Deletes the subscription, the events it still owes and its troubleshooting records. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -2786,9 +3021,39 @@ func (c *ClientWithResponses) UpdateWebhookSubscriptionWithResponse(ctx context.
 	return ParseUpdateWebhookSubscriptionResponse(rsp)
 }
 
+// UpdateWebhookSubscriptionSecretWithBodyWithResponse Replace a webhook subscription secret
+//
+// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+func (c *ClientWithResponses) UpdateWebhookSubscriptionSecretWithBodyWithResponse(ctx context.Context, key string, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWebhookSubscriptionSecretResponse, error) {
+	rsp, err := c.UpdateWebhookSubscriptionSecretWithBody(ctx, key, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWebhookSubscriptionSecretResponse(rsp)
+}
+
+// UpdateWebhookSubscriptionSecretWithTextBodyWithResponse Replace a webhook subscription secret
+//
+// Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+//
+// Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/subscriptions/{key}/secrets/{name} (the `UpdateWebhookSubscriptionSecret` operationId).
+func (c *ClientWithResponses) UpdateWebhookSubscriptionSecretWithTextBodyWithResponse(ctx context.Context, key string, name string, body UpdateWebhookSubscriptionSecretTextRequestBody, reqEditors ...RequestEditorFn) (*UpdateWebhookSubscriptionSecretResponse, error) {
+	rsp, err := c.UpdateWebhookSubscriptionSecretWithTextBody(ctx, key, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWebhookSubscriptionSecretResponse(rsp)
+}
+
 // StreamWebhookTroubleshootingWithResponse Read the webhook delivery log
 //
-// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. A record is kept for every failed attempt, and for every attempt of a subscription with debug set. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
+// Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. One record describes the handling of one event for one subscription, its retries included; it is kept when the handling failed, and always for a subscription with debug set. Records are separate JSON objects, one per line. The caller sees only records of subscriptions it may read. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -3461,6 +3726,121 @@ func ParseUpdateWebhookSubscriptionResponse(rsp *http.Response) (*UpdateWebhookS
 	return response, nil
 }
 
+// ParseUpdateWebhookSubscriptionSecretResponse parses an HTTP response from a UpdateWebhookSubscriptionSecretWithResponse call
+func ParseUpdateWebhookSubscriptionSecretResponse(rsp *http.Response) (*UpdateWebhookSubscriptionSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWebhookSubscriptionSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers UpdateWebhookSubscriptionSecretResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers UpdateWebhookSubscriptionSecretResponse503Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseStreamWebhookTroubleshootingResponse parses an HTTP response from a StreamWebhookTroubleshootingWithResponse call
 func ParseStreamWebhookTroubleshootingResponse(rsp *http.Response) (*StreamWebhookTroubleshootingResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -3541,6 +3921,13 @@ func ParseStreamWebhookTroubleshootingResponse(rsp *http.Response) (*StreamWebho
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse

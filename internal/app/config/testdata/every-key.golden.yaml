@@ -247,6 +247,11 @@ workers:
     history_max_age: 48h0m0s
     history_max_entries: 20
     history_max_entry_size: 64KiB
+webhooks:
+    retry_count: 3
+    retry_wait: 2s
+    timeout: 15s
+    allow_private_targets: true
 server:
     read_header_timeout: 25s
     idle_timeout: 2m0s

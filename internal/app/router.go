@@ -784,10 +784,13 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	if cfg.Notifications == nil && cfg.Store != nil {
 		// New refuses only a nil store and performs no I/O.
+		// Without the runtime's queue it tests subscriptions but delivers
+		// no event.
 		cfg.Notifications, _ = notifications.New(notifications.Deps{
 			Store: cfg.Store, Access: cfg.Access,
 			Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
-			ServiceURL:   cfg.BaseURL,
+			ServiceURL:   cfg.BaseURL, Instance: cfg.Store, Revocation: cfg.Revocation,
+			Proxies: webhookProxies(cfg.Store),
 		})
 	}
 	subscriptions := &notificationshttp.SubscriptionsAPI{}
@@ -1778,8 +1781,9 @@ func accessFederationAPI(cfg RouterConfig) federationhttp.AccessFederationAPI {
 	return api
 }
 
-// eventStubs leaves observed delivery tests and troubleshooting with their
-// deferred owners. Its extra depth lets the concrete CRUD partial win promotion.
+// eventStubs answers 501 for any /event operation the notifications
+// partial does not serve. Its extra depth lets the concrete partial win
+// promotion.
 type eventStubs struct{ eventgen.UnimplementedStrict }
 
 // eventService composes subscription administration into /event.
