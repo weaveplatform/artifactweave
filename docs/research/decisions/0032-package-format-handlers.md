@@ -247,7 +247,15 @@ Vagrant downloads ([RTFACT-27264](https://jfrog.atlassian.net/browse/RTFACT-2726
 (2026-11-12, #1259). That route serves the stored box as the item download does: read
 permission on its path first (DV-057), then the blackout and the patterns. A path that
 ends `.box` and carries no matrix parameters is a box file, and any other path a box
-name [I]. A token in its `access_token` query authenticates nothing (DV-148). The
+name [I]. A token in its `access_token` query authenticates nothing (DV-148).
+`/api/vagrant/auth`, where older Artifactory handed out an `ATLAS_TOKEN`
+([RTFACT-17005](https://jfrog.atlassian.net/browse/RTFACT-17005)), is read as a repository
+named `auth` and answers 404 "Repository 'auth' does not exist" when there is none [I]
+(2026-12-17, #1271). JFrog's docs stopped naming the route at 7.25.7, and no client calls it:
+Vagrant's own [vagrant_cloud client](https://github.com/hashicorp/vagrant_cloud/blob/v2.0.3/lib/vagrant_cloud/client.rb)
+logs in at `<server path>/api/v1/authenticate` and checks a token at
+`<server path>/api/v2/authenticate`. Whether current 7.x still serves it waits for the live
+comparison (#216). The
 [client guide](../../testing/vagrant.md) records the local and one-node federated scope
 and native evidence.
 
