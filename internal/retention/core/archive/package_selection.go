@@ -1,6 +1,7 @@
 package archive
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -171,6 +172,9 @@ func validateSmartPackages(project string, f smartPackageForm) error {
 		if strings.ContainsAny(name, "*?") {
 			return invalidSelection("excludedPackages accepts exact names only")
 		}
+	}
+	if err := selection.ValidateFolders(f.IncludedFolderPaths, f.ExcludedFolderPaths); err != nil {
+		return invalidSelection(err.Error())
 	}
 	for _, list := range [][]string{f.IncludedPackageVersions, f.ExcludedPackageVersions} {
 		for _, version := range list {
@@ -376,27 +380,67 @@ func matchesPropertyValue(criterion, properties map[string][]string) bool {
 	return false
 }
 
-// normalizeSmartCriteria applies on input what 7.x's retention DTO applies
-// (PackageRetentionPolicySearchCriteriaDto, 7.161.26 [S]): two-year default
-// ages when the policy names no age, keep-count or included-property
-// condition. An explicit 0 counts as absent, matching the cleanup model [I].
-// Other fields keep their raw bytes.
+// normalizeSmartCriteria applies on input what 7.x's retention DTO and mapper
+// apply (7.161.26 [S]): folder paths trimmed and refused outside the documented
+// rules [D], and two-year default ages when the policy names no age,
+// keep-count or included-property condition. An explicit 0 counts as absent,
+// matching the cleanup model [I]. Other fields keep their raw bytes.
 func normalizeSmartCriteria(raw []byte) ([]byte, error) {
 	var doc map[string]json.RawMessage
 	// Selection reports a malformed document; normalizing never masks it.
 	if json.Unmarshal(raw, &doc) != nil || doc == nil {
 		return raw, nil
 	}
-	if !smartWithoutConditions(doc) {
+	changed, err := normalizeSmartFolders(doc)
+	if err != nil {
+		return nil, err
+	}
+	if smartWithoutConditions(doc) {
+		days := json.RawMessage(strconv.Itoa(selection.DefaultAgeDays))
+		doc["createdBeforeInDays"], doc["lastDownloadedBeforeInDays"], doc["keepLastNVersions"] = days, days, json.RawMessage("0")
+		changed = true
+	}
+	if !changed {
 		return raw, nil
 	}
-	days := json.RawMessage(strconv.Itoa(selection.DefaultAgeDays))
-	doc["createdBeforeInDays"], doc["lastDownloadedBeforeInDays"], doc["keepLastNVersions"] = days, days, json.RawMessage("0")
 	out, err := json.Marshal(doc)
 	if err != nil {
 		return nil, fmt.Errorf("encode smart archive criteria: %w", err)
 	}
 	return out, nil
+}
+
+func normalizeSmartFolders(doc map[string]json.RawMessage) (bool, error) {
+	lists := make(map[string][]string, 2)
+	for _, field := range []string{"includedFolderPaths", "excludedFolderPaths"} {
+		value, ok := doc[field]
+		if !ok {
+			continue
+		}
+		var list []string
+		if err := json.Unmarshal(value, &list); err != nil {
+			return false, invalidSelection(field + " must be a list of strings")
+		}
+		lists[field] = selection.NormalizeFolders(list)
+	}
+	if len(lists) == 0 {
+		return false, nil
+	}
+	if err := selection.ValidateFolders(lists["includedFolderPaths"], lists["excludedFolderPaths"]); err != nil {
+		return false, invalidSelection(err.Error())
+	}
+	changed := false
+	for field, list := range lists {
+		value, err := json.Marshal(list)
+		if err != nil {
+			return false, fmt.Errorf("encode smart archive %s: %w", field, err)
+		}
+		var stored bytes.Buffer
+		if json.Compact(&stored, doc[field]) != nil || !bytes.Equal(stored.Bytes(), value) {
+			doc[field], changed = value, true
+		}
+	}
+	return changed, nil
 }
 
 func smartWithoutConditions(doc map[string]json.RawMessage) bool {

@@ -3,6 +3,7 @@ package cleanup_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,6 +105,38 @@ func TestUnitPolicyWithoutConditionsGetsTwoYearAges(t *testing.T) {
 			must(t, err)
 			if updated.Criteria.LastDownloadedBeforeInDays != tc.days {
 				t.Fatalf("replace did not default the ages: %+v", updated.Criteria)
+			}
+		})
+	}
+}
+
+// TestUnitPolicyFolderPathsAreTrimmedAndLimited stores the trimmed,
+// repeat-free lists (trimFolderPaths, 7.161.26) and refuses the patterns the
+// docs rule out with 400 (#1770).
+func TestUnitPolicyFolderPathsAreTrimmedAndLimited(t *testing.T) {
+	s, _ := world(t, "*")
+	p := input("folder-policy", "")
+	p.Criteria.IncludedFolderPaths = []string{" releases/* ", "releases/*"}
+	p.Criteria.ExcludedFolderPaths = []string{"*/snapshots "}
+	got, err := s.Create(t.Context(), p.Key, p)
+	must(t, err)
+	if !slices.Equal(got.Criteria.IncludedFolderPaths, []string{"releases/*"}) ||
+		!slices.Equal(got.Criteria.ExcludedFolderPaths, []string{"*/snapshots"}) {
+		t.Fatalf("stored folder lists %q / %q", got.Criteria.IncludedFolderPaths, got.Criteria.ExcludedFolderPaths)
+	}
+	for name, edit := range map[string]func(*model.CleanupCriteria){
+		"inner wildcard": func(c *model.CleanupCriteria) { c.IncludedFolderPaths = []string{"a/*/b"} },
+		"in both lists": func(c *model.CleanupCriteria) {
+			c.IncludedFolderPaths, c.ExcludedFolderPaths = []string{"a"}, []string{" a"}
+		},
+		"blank entry": func(c *model.CleanupCriteria) { c.ExcludedFolderPaths = []string{"  "} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad := input("folder-refused", "")
+			edit(&bad.Criteria)
+			_, err := s.Create(t.Context(), bad.Key, bad)
+			if !errors.Is(err, kernel.ErrInvalid) {
+				t.Fatalf("create: %v", err)
 			}
 		})
 	}

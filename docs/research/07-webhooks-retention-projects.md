@@ -178,9 +178,38 @@ terraformbackend, yum. `itemType` is `package | build | releaseBundle`.
 Later additions in the release notes: version patterns (7.125.7, SaaS 7.127.0), lifecycle
 stages and optional path patterns (SaaS 7.147.1, self-managed 7.161.15), and time, property
 and version conditions combined in one policy (SaaS 7.161.5, self-managed 7.161.15)
-([7.161.15 self-managed release notes](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-716115-self-managed)). The published create-policy definition has no path-pattern field
-yet, so its name is **[I]**. P19 observes that addition and P19a implements it;
-documented selection criteria and package-policy execution remain P11.
+([7.161.15 self-managed release notes](https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases#artifactory-716115-self-managed)).
+The newer [Create a Cleanup Policy](https://docs.jfrog.com/administration/docs/create-cleanup-policy.md)
+page dates path patterns to self-managed 7.146.7.
+
+**Path patterns (#1770, checked 2026-12-17).** The wire names are
+`searchCriteria.includedFolderPaths` and `searchCriteria.excludedFolderPaths`, each a set
+of strings, in the shared `PackagePolicySearchCriteria`, the cleanup and retention
+criteria DTOs and `PackageCleanupPolicyDtoMapper`, which trims each entry and drops nulls;
+the run's frozen `CleanupRunConfig` records both [S]. The published create-policy reference
+still lacks them, and the public route lives in the closed cleanup add-on, so that the
+public route uses the UI route's names is **[I]**, strong ([RTFACT-31282](https://jfrog.atlassian.net/browse/RTFACT-31282), Done 2026-03-08 [J]).
+The docs give the matching [D]: both lists are optional; a wildcard only at the start or
+the end (`releases/*` starts with `releases/`, `*/production` ends with `/production`,
+no wildcard is an exact match); no `**`, no wildcard in the middle, no regex; up to 10
+entries each; the lists may not overlap; excluded paths protect their packages; and the
+folder holding the file matches nothing alone, so a pattern needs a parent folder.
+`GavcSearcher.addIncludedFolderPathsFilter` compares each pattern with `node_path`, the
+folder holding the file from the repository root, `*` becoming SQL `%` [S, Maven].
+artifactweave compares every pattern with the folder holding the version's lead file,
+from the repository root; for formats other than Maven that basis is **[I]**. REST
+enforces the documented limits with 400; the wording is **[I]**. The summary report and
+CSV document no path fields and gain none.
+
+**Default conditions [S][D].** When a package policy names no age, keep-count or
+included-property condition, `PackageCleanupPolicySearchCriteriaDto` (and the smart
+archive `PackageRetentionPolicySearchCriteriaDto`) sets `createdBeforeInDays` and
+`lastDownloadedBeforeInDays` to 730 and `keepLastNVersions` to 0; the docs say "The
+default is 2 years". artifactweave stores the same two ages. The source tests for null
+only, while its helper is named `isAllNullOrZero`; artifactweave stores 0 as absent, so
+an explicit 0 is defaulted too **[I]**.
+
+Documented selection criteria and package-policy execution remain P11.
 
 Run status enum: `IN_PROGRESS`, `IN_PROGRESS_WITH_ERRORS`, `COMPLETED`,
 `COMPLETED_WITH_ERRORS`, `STOPPED`, `STOPPING`, `FAILED`, `PENDING_WARM`, `PARTIAL_WARMED`,

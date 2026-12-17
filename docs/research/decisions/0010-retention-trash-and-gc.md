@@ -20,10 +20,15 @@ reclaims storage. Cron expressions use Quartz syntax (six or seven fields, with 
 The trash can and garbage collection below are implemented. Package cleanup policies run on the Quartz scheduler.
 [Cold-tier archive policies](0024-cold-storage-tier.md) move infrequently used content.
 
-**Unresolved (owner: P19a, [#1770](https://github.com/weaveplatform/artifactweave/issues/1770)).**
-The additional path-pattern wire field whose
-contract is unsettled is deferred to P19 observations and P19a implementation; its
-absence does not defer documented package-policy execution.
+**Path patterns (P19a, [#1770](https://github.com/weaveplatform/artifactweave/issues/1770)).**
+`searchCriteria.includedFolderPaths` and `excludedFolderPaths`, named as in the 7.161.26
+source, narrow package cleanup and smart archive policies. Each pattern is compared with
+the folder that holds the version's lead file, from the repository root (`GavcSearcher`
+[S] for Maven; [I] for other formats), with the documented wildcard and list limits
+enforced on input. Path rules join the other criteria with AND, run after repository,
+project and stage admission, and an exclusion wins. A version with no lead file is never
+selected when a path rule is set. A policy with no age, keep-count or included-property
+condition stores 7.x's two-year default ages ([research 07](../07-webhooks-retention-projects.md)).
 
 P24 owns build and release-bundle lifecycle cleanup, P35 owns multi-node scheduling, and P38 owns background
 task inspection and pruning controls. These are separate exits in the

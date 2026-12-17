@@ -1947,9 +1947,11 @@ retains its feature scope, delivery history and complete acceptance matrix here.
    durable per-delivery retry/order, attempt logs, test and troubleshooting operations.
    Qualify delivered producer domains through a controlled receiver; later expanded
    product phases retain their own producer completion.
-3. Observe and implement the cleanup path criteria, including exact wire fields,
-   combined selection and dry-run/run/report effects, or retain evidence of absence or
-   supersession rather than inventing a schema.
+3. Implement the cleanup path criteria (`includedFolderPaths`, `excludedFolderPaths`)
+   on package cleanup and Smart Archive policies from the 7.161.26 source and the
+   "Create a Cleanup Policy" rules ([#1770](https://github.com/weaveplatform/artifactweave/issues/1770)),
+   matching each pattern against the lead file's folder; the non-Maven basis and the
+   REST error wording stay [I] on #216.
 4. Qualify the full observed scope on actual merged main with native/provider/receiver,
    SQL migration, authorization, rollback and recovery evidence.
 5. Serve Smart archived package search and restore ([#2231](https://github.com/weaveplatform/artifactweave/issues/2231)) using the observed manifest

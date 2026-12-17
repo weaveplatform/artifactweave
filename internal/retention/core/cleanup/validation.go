@@ -29,6 +29,8 @@ func (s Service) validate(ctx context.Context, key string, p *model.CleanupPolic
 		return fmt.Errorf("itemType must be package: %w", kernel.ErrInvalid)
 	}
 	defaultConditions(&p.Criteria)
+	p.Criteria.IncludedFolderPaths = selection.NormalizeFolders(p.Criteria.IncludedFolderPaths)
+	p.Criteria.ExcludedFolderPaths = selection.NormalizeFolders(p.Criteria.ExcludedFolderPaths)
 	if !utf8.ValidString(p.Description) || utf8.RuneCountInString(p.Description) > 256 || p.DurationMinutes < 0 {
 		return fmt.Errorf("description must have at most 256 characters and duration must be nonnegative: %w", kernel.ErrInvalid)
 	}
@@ -111,6 +113,9 @@ func validateCriteria(project string, c model.CleanupCriteria) error {
 		if pattern(value) {
 			return fmt.Errorf("excludedPackages accepts exact names only: %w", kernel.ErrInvalid)
 		}
+	}
+	if err := selection.ValidateFolders(c.IncludedFolderPaths, c.ExcludedFolderPaths); err != nil {
+		return fmt.Errorf("%w: %w", err, kernel.ErrInvalid)
 	}
 	allStages := c.IncludeAllStages == nil || *c.IncludeAllStages
 	if allStages && len(c.IncludedStages) != 0 || !allStages && len(c.IncludedStages) == 0 {

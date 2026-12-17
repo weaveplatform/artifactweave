@@ -35,6 +35,13 @@ func folderPathRoutes(t *testing.T, db harness.Store) {
 	if read := w.request("GET", policies+"/folder-policy", "admin", "", 200).Body.String(); strings.Contains(read, "excludedFolderPaths") {
 		t.Fatal("an absent list was not removed on replace", read)
 	}
+	trimmed := strings.Replace(body, `["@scope/*"]`, `[" @scope/* ","@scope/*"]`, 1)
+	if got := w.request("PUT", policies+"/folder-policy", "admin", trimmed, 200).Body.String(); !strings.Contains(got, `"includedFolderPaths":["@scope/*"]`) {
+		t.Fatal("folder paths were not trimmed and deduplicated", got)
+	}
+	for _, refused := range []string{`["@scope/*/x"]`, `["@scope/**"]`, `["*/-"]`} {
+		w.request("PUT", policies+"/folder-policy", "admin", strings.Replace(body, `["@scope/*"]`, refused, 1), 400)
+	}
 }
 
 func TestAccPackageCleanupFolderPathRoutes(t *testing.T) { folderPathRoutes(t, inmem.New()) }

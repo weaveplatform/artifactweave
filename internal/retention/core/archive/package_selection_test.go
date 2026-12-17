@@ -313,3 +313,31 @@ func TestUnitArchiveSmartDefaultConditions(t *testing.T) {
 		})
 	}
 }
+
+// TestUnitArchiveSmartFolderPathsAreTrimmedAndLimited applies the cleanup
+// policy's folder rules to Smart Archive criteria (#1770).
+func TestUnitArchiveSmartFolderPathsAreTrimmedAndLimited(t *testing.T) {
+	got, err := normalizeSmartCriteria([]byte(`{"keepLastNVersions":1,"includedFolderPaths":[" releases/* ","releases/*"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != `{"includedFolderPaths":["releases/*"],"keepLastNVersions":1}` {
+		t.Fatalf("normalized criteria %s", got)
+	}
+	unchanged := `{"keepLastNVersions":1,"excludedFolderPaths":["*/snapshots"]}`
+	same, err := normalizeSmartCriteria([]byte(unchanged))
+	if err != nil || string(same) != unchanged {
+		t.Fatalf("normalized criteria %s, %v", same, err)
+	}
+	for name, criteria := range map[string]string{
+		"not a list":     `{"includedFolderPaths":"releases/*"}`,
+		"inner wildcard": `{"excludedFolderPaths":["a/*/b"]}`,
+		"in both lists":  `{"includedFolderPaths":["a"],"excludedFolderPaths":["a "]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := normalizeSmartCriteria([]byte(criteria)); !errors.Is(err, kernel.ErrInvalid) {
+				t.Fatalf("criteria %s: %v", criteria, err)
+			}
+		})
+	}
+}
