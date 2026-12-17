@@ -42,7 +42,15 @@ coordinates. A `.deb` it cannot read as a package is still stored, as JFrog's
 "Use Debian Metadata Validation" describes, but left out of every index: its
 `deb.index.status` property gives the reason, so a property search or an AQL
 query on `deb.index.status` finds it, and a readable package deployed in its
-place is indexed and loses the property. The server then builds Packages,
+place is indexed and loses the property. A `.ddeb` is indexed only when the
+repository's `ddebSupported` is true ("Enable indexing with debug symbols
+(.ddeb)"); otherwise it is stored as any other file, unchecked, with no
+`deb.name` or `deb.version`, and left out of every index (#1373). That 7.x
+stores it rather than refusing it is inferred from the setting's name and
+RTFACT-18780, where a `.ddeb` was stored but not indexed before 7.24.1. A
+change of the setting reaches `Packages` at the next index rebuild, and the
+package list at the next reindex. The
+server then builds Packages,
 Packages.gz, Release, InRelease,
 Release.gpg and SHA-256 by-hash metadata. Set the repository's
 `optionalIndexCompressionFormats` to any of `bz2`, `lzma` and `xz` to also
@@ -60,8 +68,7 @@ upstream sent it, whether or not it decodes, as 7.x does until RTFACT-27303
 is done; plain, gzip, xz, bzip2, lzma and zstd index encodings are read. An
 index short of the size the upstream declared, or of no declared size, still
 answers 502. It caches a `.ddeb` whatever `ddebSupported`
-says, since that setting governs a local repository's indexing; a local or
-federated repository without it refuses a `.ddeb` deploy with 400. It also
+says, since that setting governs a local repository's indexing. It also
 asks its upstream for an installer's
 Packages index and for any `by-hash/SHA256` file, checked against the
 SHA-256 its name gives; a Packages or Sources index's by-hash copy is served

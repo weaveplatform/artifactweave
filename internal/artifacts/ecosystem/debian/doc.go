@@ -62,9 +62,10 @@
 //     format registry as Handler's Settings (DisableMetadataValidation,
 //     #1374): 7.x's debian.metadata.validation, on by default. A
 //     repository's primaryKeyPairRef (keyPair for a virtual repository)
-//     names its signing pair, ddebSupported admits .ddeb debug packages to
-//     a local or federated repository (a remote caches them whatever it
-//     says, #1352), debianTrivialLayout refuses source packages, and
+//     names its signing pair, ddebSupported has a local or federated
+//     repository index .ddeb debug packages as it does a .deb (a remote
+//     caches them as packages whatever it says, #1352), debianTrivialLayout
+//     refuses source packages, and
 //     optionalIndexCompressionFormats names the forms besides plain and
 //     gzip (bz2, lzma, xz) each Packages index is written in.
 //
@@ -114,7 +115,12 @@
 //     stored too but never indexed or given a version: it carries the
 //     reason in deb.index.status in place of deb.name and deb.version
 //     until a readable package replaces it, as JFrog's "Use Debian Metadata
-//     Validation" describes (#1355). An Architecture: all package is
+//     Validation" describes (#1355). A .ddeb in a local or federated
+//     repository without ddebSupported is stored as any other file, with no
+//     checks, properties or index entry (#1373) [I]: every JFrog source
+//     calls the setting "Enable indexing with debug symbols (.ddeb)", and
+//     before 7.24.1 added it, 7.x stored a .ddeb it could not index
+//     (RTFACT-18780). An Architecture: all package is
 //     listed under binary-all, under every other architecture of its
 //     distribution and component, and under amd64 even when nothing else
 //     names it, so a fresh amd64 apt client finds it.
@@ -149,7 +155,10 @@
 //     https://docs.jfrog.com/artifactory/docs/debian-repositories, whose
 //     "Use Debian Metadata Validation" section says a malformed package is
 //     not indexed and is annotated with deb.index.status, the reason it
-//     failed; the metadata calculation API:
+//     failed, and whose "Enable indexing with debug symbols (.ddeb)" names
+//     ddebSupported; https://jfrog.atlassian.net/browse/RTFACT-18780 (a
+//     .ddeb stored but not indexed before 7.24.1); the metadata
+//     calculation API:
 //     https://docs.jfrog.com/artifactory/reference/calculatedebianrepositorymetadata;
 //     and the snapshot API:
 //     https://docs.jfrog.com/artifactory/reference/createdebiansnapshot.
@@ -189,8 +198,9 @@
 //     copies and Release, no row and the size limit; IndexArchitecture.
 //   - handler_security_test.go: admission of generated metadata,
 //     snapshots and package coordinates, stale inspections, class-specific
-//     work, the source lifecycle, a malformed binary kept with its reason
-//     and unavailable content.
+//     work, the source lifecycle, a malformed binary kept with its reason,
+//     a .ddeb stored unindexed without ddebSupported (#1373) and
+//     unavailable content.
 //   - validation_test.go: a binary's metadata read with
 //     debian.metadata_validation off: empty fields left out of its stanza,
 //     no Maintainer or Description admitted, and the archive and its

@@ -90,11 +90,14 @@ components:
             bytes is handled. client-checksums rejects, server-generated-checksums accepts and records both values.
         ddebSupported:
           # JFrog's Debian guide: "Enable indexing with debug symbols (.ddeb)". RTFACT-30304 and the
-          # Terraform provider's sample reads give false for a repository that never set it.
-          description: Optional within this object. When true a Debian repository accepts debug symbol packages
-            (.ddeb), checks them and lists them in its Packages indexes as it does a .deb; when false or unset a
-            .ddeb deploy answers 400. A Debian repository's v1 read gives false when unset, and any other
-            repository's false whatever was sent; the v2 read leaves it out but for a Debian repository.
+          # Terraform provider's sample reads give false for a repository that never set it. Storing a
+          # .ddeb unindexed when it is off follows RTFACT-18780 (stored but not indexed before 7.24.1);
+          # what current 7.x answers then is inferred (#1373, #216).
+          description: Optional within this object. When true a Debian repository checks debug symbol packages
+            (.ddeb), gives them deb.name and deb.version and lists them in its Packages indexes as it does a
+            .deb; when false or unset a .ddeb deploy is stored as any other file, unchecked and left out of
+            every index. A Debian repository's v1 read gives false when unset, and any other repository's
+            false whatever was sent; the v2 read leaves it out but for a Debian repository.
           type: boolean
         debianTrivialLayout:
           # JFrog's Debian guide: the trivial layout does not support source packages, and a
@@ -575,11 +578,14 @@ components:
           type: object
         ddebSupported:
           # JFrog's Debian guide: "Enable indexing with debug symbols (.ddeb)". RTFACT-30304 and the
-          # Terraform provider's sample reads give false for a repository that never set it.
-          description: Optional within this object. When true a Debian repository accepts debug symbol packages
-            (.ddeb), checks them and lists them in its Packages indexes as it does a .deb; when false or unset a
-            .ddeb deploy answers 400. A Debian repository's v1 read gives false when unset, and any other
-            repository's false whatever was sent; the v2 read leaves it out but for a Debian repository.
+          # Terraform provider's sample reads give false for a repository that never set it. Storing a
+          # .ddeb unindexed when it is off follows RTFACT-18780 (stored but not indexed before 7.24.1);
+          # what current 7.x answers then is inferred (#1373, #216).
+          description: Optional within this object. When true a Debian repository checks debug symbol packages
+            (.ddeb), gives them deb.name and deb.version and lists them in its Packages indexes as it does a
+            .deb; when false or unset a .ddeb deploy is stored as any other file, unchecked and left out of
+            every index. A Debian repository's v1 read gives false when unset, and any other repository's
+            false whatever was sent; the v2 read leaves it out but for a Debian repository.
           type: boolean
         debianTrivialLayout:
           # JFrog's Debian guide: the trivial layout does not support source packages, and a

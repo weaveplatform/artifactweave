@@ -66,8 +66,11 @@
 //     Maintainer marked malformed with debian.metadata_validation on and
 //     indexed with it off, and an unreadable one marked either way (#1374).
 //   - debian_remote_ddeb_test.go: a remote repository's .ddeb served and
-//     cached, and a local or federated .ddeb deploy refused without
-//     ddebSupported (#1352).
+//     cached (#1352), and a local or federated .ddeb deploy stored whatever
+//     ddebSupported says.
+//   - debian_ddeb_test.go: a local or federated repository's .ddeb stored
+//     with ddebSupported unset, false or true, given deb.name and
+//     deb.version and listed in Packages only with it on (#1373).
 //   - debian_malformed_test.go: a package that is not readable stored by a
 //     local or federated repository with deb.index.status, left out of
 //     Packages and Release, found by AQL, and indexed once a readable

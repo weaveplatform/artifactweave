@@ -259,6 +259,18 @@ comparison (#216). The
 [client guide](../../testing/vagrant.md) records the local and one-node federated scope
 and native evidence.
 
+**Debian debug packages** (2026-12-17, #1373) follow the same rule from the other side: a
+repository setting decides what is indexed, not what is stored. With `ddebSupported` false or
+unset, a `.ddeb` written to a local or federated Debian repository is stored as any other
+file: it is not read, gets no `deb.name` or `deb.version`, joins no package version and is
+left out of `Packages`. With the setting on it is indexed as a `.deb` is. Every JFrog source
+names the setting "Enable indexing with debug symbols (.ddeb)", and before 7.24.1 added it,
+7.x stored a `.ddeb` it could not index
+([RTFACT-18780](https://jfrog.atlassian.net/browse/RTFACT-18780)). What current 7.x answers to
+such a deploy is [I] (#216); before this change it answered 400 "Debian debug packages are
+disabled", which failed a `jf rt upload` of a debhelper build's `-dbgsym` package. A remote's
+cache keeps a `.ddeb` as a package whatever the setting says (#1352).
+
 **Which derived work goes through the work queue** (decision 0033; amended 2026-10-20, #533):
 - **Through the queue, one kind per format and kind of work:**
   - keyed by package: Maven metadata at the artifact and plugin levels, and at the snapshot
