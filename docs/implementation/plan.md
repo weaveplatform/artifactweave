@@ -49,7 +49,7 @@ Updated as phases land. "Done" means the exit criteria hold, the gate (95% merge
 | P17 Workers | Qualified on merged main | **M4**. [P17 qualification record](p17-qualification.md) · [Workers guide](../operations/workers.md) · backlog [#2239](https://github.com/weaveplatform/artifactweave/issues/2239). Epic closure and M4 signoff are the maintainer's |
 | P18 Hardening and release | Qualified on merged main | [Gate evidence](p18-qualification.md) · [v0.6.0](https://github.com/weaveplatform/artifactweave/releases/tag/v0.6.0) published and [verified](p18-qualification.md#release). Maintainer closeout in [QUA-02](https://github.com/weaveplatform/artifactweave/issues/2379). Epic closure remains with the maintainer |
 | P19 Live Artifactory comparison and tidy-up | Not started | After P18. Observes Artifactory 7.x on a closed list of questions that affect security, stored data or a client, and changes artifactweave where it differs (#216) |
-| P19a Observation-dependent compatibility | Not started | After P19: project-aware remotes #487, observed webhook delivery/test/troubleshooting and cleanup additions; separate implementation and qualification |
+| P19a Observation-dependent compatibility | Implemented; qualification #1771 pending | Project-scoped remotes #487, webhook delivery, test and troubleshooting #1766-#1769, cleanup path criteria and default ages #1770, the bundle v1 archive flag #2146 and Smart Archive search and restore #2230/#2231, built from the 7.161.26 source and docs with the remaining live items [I] on #216; #1771 qualifies them on merged main |
 | P20 Capability inventory and contract coverage | Not started | Operation/client/format ownership and an automated unmapped-gap check |
 | P21 Browser and enterprise authentication | Not started | #262; SAML, human OIDC/OAuth, Crowd, HTTP-SSO, sessions and MFA |
 | P22 SCIM and identity lifecycle | Not started | Provisioning, group reconciliation, deactivation and revocation |
@@ -1209,7 +1209,7 @@ epic #1742 is left to the maintainer.
 3. Implement webhook subscription CRUD, both handler configurations, criteria and
    template validation, sealed-secret lifecycle and redacted reads. Qualify the 24
    subscription resources required by the plan. Their management does not claim
-   outbound delivery, signature, test or troubleshooting support.
+   outbound delivery, signature, test or troubleshooting support (P19a adds those).
 4. Implement package cleanup policy administration, shared Quartz scheduling,
    package-index/version-aware selection, enablement, dry runs, actual execution,
    stop/force-stop/force-disable and accurate run reports. Preserve trash/GC semantics.
