@@ -249,18 +249,17 @@ func TestUnitReleaseBundleVersions(t *testing.T) {
 		t.Fatalf("signed update = %s", rec.Body)
 	}
 
-	// archive=true is refused in the Distribution envelope and keeps the
-	// version (DV-213).
+	// archive=true answers 204 and keeps the version, its record now showing
+	// archived (#2146; before, 400 naming DV-213).
 	for _, path := range []string{bundlesRoute + "/app/1.0?archive=true", bundlesRoute + "/app?archive=true"} {
-		rec = do(t, h, http.MethodDelete, path, admin, "")
-		wantStatus(t, rec, http.StatusBadRequest)
-		wantDistributionEnvelope(t, rec, http.StatusBadRequest)
-		if !strings.Contains(rec.Body.String(),
-			`"message":"archive is not supported: artifactweave archives no release bundle version (DV-213)"`) {
-			t.Fatalf("%s = %s", path, rec.Body)
-		}
+		wantStatus(t, do(t, h, http.MethodDelete, path, admin, ""), http.StatusNoContent)
 	}
-	wantStatus(t, do(t, h, http.MethodGet, bundlesRoute+"/app/1.0", admin, ""), http.StatusOK)
+	rec = do(t, h, http.MethodGet, bundlesRoute+"/app/1.0", admin, "")
+	wantStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"archived":true`) {
+		t.Fatalf("archived version = %s", rec.Body)
+	}
+	wantStatus(t, do(t, h, http.MethodDelete, bundlesRoute+"/missing?archive=true", admin, ""), http.StatusNotFound)
 
 	rec = do(t, h, http.MethodDelete, bundlesRoute+"/app/1.0", admin, "")
 	wantStatus(t, rec, http.StatusNoContent)

@@ -1383,7 +1383,7 @@ type ReleaseBundleV1Artifact struct {
 
 // ReleaseBundleV1Version A release bundle v1 version, as create, sign, list and get return it. state and status both carry the version state.
 type ReleaseBundleV1Version struct {
-	// Archived Optional within this object. Whether the version is archived. Always false, as no release bundle version is ever archived here (DV-213).
+	// Archived Optional within this object. Whether the version is archived, by a delete with archive=true. An archived version keeps its record and stored copy and is still read, listed and distributed.
 	Archived *bool `json:"archived,omitempty"`
 
 	// Artifacts Optional within this object. The artifacts the version pins.
@@ -1437,7 +1437,7 @@ type ReleaseBundleV1VersionState string
 
 // ReleaseBundleV1WriteVersion Version returned by create or update, with the resolved specification and source artifact details.
 type ReleaseBundleV1WriteVersion struct {
-	// Archived Optional within this object. Whether the version is archived. Always false, as no release bundle version is ever archived here (DV-213).
+	// Archived Optional within this object. Whether the version is archived, by a delete with archive=true. An archived version keeps its record and stored copy and is still read, listed and distributed.
 	Archived *bool `json:"archived,omitempty"`
 
 	// Artifacts Optional within this object. Artifacts pinned by this write, in target path order.
@@ -1856,7 +1856,7 @@ type CreateReleaseBundleV1VersionParams struct {
 
 // DeleteAllReleaseBundleV1VersionsParams defines parameters for DeleteAllReleaseBundleV1Versions.
 type DeleteAllReleaseBundleV1VersionsParams struct {
-	// Archive Optional query parameter. Asks for the versions to be archived instead of deleted permanently. No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and no version is deleted; `false`, or no value, deletes them.
+	// Archive Optional query parameter. Asks for the versions to be archived instead of deleted permanently. `true` keeps every version, its record and its stored copy, and marks each archived; `false`, or no value, deletes them.
 	Archive *bool `form:"archive,omitempty" json:"archive,omitempty"`
 }
 
@@ -1868,7 +1868,7 @@ type GetReleaseBundleV1VersionsByNameParams struct {
 
 // DeleteReleaseBundleV1VersionParams defines parameters for DeleteReleaseBundleV1Version.
 type DeleteReleaseBundleV1VersionParams struct {
-	// Archive Optional query parameter. Asks for the version to be archived instead of deleted permanently. No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and the version is not deleted; `false`, or no value, deletes it.
+	// Archive Optional query parameter. Asks for the version to be archived instead of deleted permanently. `true` keeps the version, its record and its stored copy, and marks it archived; a version already archived is left as it is. `false`, or no value, deletes it, archived or not.
 	Archive *bool `form:"archive,omitempty" json:"archive,omitempty"`
 }
 
@@ -10154,8 +10154,6 @@ type DeleteAllReleaseBundleV1VersionsResponse503Headers struct {
 type DeleteAllReleaseBundleV1VersionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -10170,11 +10168,6 @@ type DeleteAllReleaseBundleV1VersionsResponse struct {
 	Headers429 *DeleteAllReleaseBundleV1VersionsResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *DeleteAllReleaseBundleV1VersionsResponse503Headers
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DeleteAllReleaseBundleV1VersionsResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -10547,8 +10540,6 @@ type DeleteReleaseBundleV1VersionResponse503Headers struct {
 type DeleteReleaseBundleV1VersionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *ErrorResponse
 	// JSON401 the response for an HTTP 401 `application/json` response
 	JSON401 *ErrorResponse
 	// JSON403 the response for an HTTP 403 `application/json` response
@@ -10563,11 +10554,6 @@ type DeleteReleaseBundleV1VersionResponse struct {
 	Headers429 *DeleteReleaseBundleV1VersionResponse429Headers
 	// Headers503 the parsed response headers for an HTTP 503 response
 	Headers503 *DeleteReleaseBundleV1VersionResponse503Headers
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r DeleteReleaseBundleV1VersionResponse) GetJSON400() *ErrorResponse {
-	return r.JSON400
 }
 
 // GetJSON401 returns the response for an HTTP 401 `application/json` response
@@ -17538,13 +17524,6 @@ func ParseDeleteAllReleaseBundleV1VersionsResponse(rsp *http.Response) (*DeleteA
 	case rsp.StatusCode == 204:
 		break // No content-type
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -17996,13 +17975,6 @@ func ParseDeleteReleaseBundleV1VersionResponse(rsp *http.Response) (*DeleteRelea
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest ErrorResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest ErrorResponse

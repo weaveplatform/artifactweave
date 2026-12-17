@@ -1639,7 +1639,7 @@ Distribution to edges (0023, 0021):
 
 Retention and archive (0023):
 - RET-01: bundle retention v1, eight operations: configuration, enable (405 when disabled), keep marks, report, delete, audit and the cron run.
-- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its live-capture dependency. Accepting the flag without effect does not close it. Result: no source establishes the effect, so `archive=true` answers 400 and deletes nothing (DV-213). P19a #2146 owns observing and implementing the effect.
+- RET-02: the bundle-delete `archive` flag: its 7.x meaning researched from JFrog's sources, then the intended effect implemented, or a deviation recorded with its live-capture dependency. Accepting the flag without effect does not close it. Result: no source then established the effect, so `archive=true` answered 400 and deleted nothing. P19a #2146 then found the Distribution 1.x docs and implements their effect: the version is kept and marked archived [I], retiring DV-213.
 
 Qualification:
 - QUA-01: source-and-edge `acceptance-peers` scenarios for every exit criterion, on SQLite and PostgreSQL, driven by `jf ds`, including a manifest altered in transit.
@@ -1683,7 +1683,7 @@ P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
 | DIST-07 ([#2101](https://github.com/weaveplatform/artifactweave/issues/2101)) | [#2155](https://github.com/weaveplatform/artifactweave/pull/2155) | `e290c1b5ba33` | `TestAccDistributionMaintenanceSQLite` and `TestAccDistributionMaintenancePostgres` |
 | DIST-08 ([#2102](https://github.com/weaveplatform/artifactweave/issues/2102)) | [#2159](https://github.com/weaveplatform/artifactweave/pull/2159) | `b88651b8e060` | Release event unit and store contracts and the source/edge event sequence in the peer distribution and delete scenarios |
 | RET-01 ([#2092](https://github.com/weaveplatform/artifactweave/issues/2092)) | [#2124](https://github.com/weaveplatform/artifactweave/pull/2124) | `ef7867e0ce46` | `TestUnitBundleRetentionScheduledByRuntime` and the bundle retention status matrix |
-| RET-02 ([#2093](https://github.com/weaveplatform/artifactweave/issues/2093)) | [#2145](https://github.com/weaveplatform/artifactweave/pull/2145) | `d83e29aa3a2c` | Archive refusal status matrix and DV-213. P19a receives the observed effect through #2146 after P19 #216 captures it |
+| RET-02 ([#2093](https://github.com/weaveplatform/artifactweave/issues/2093)) | [#2145](https://github.com/weaveplatform/artifactweave/pull/2145) | `d83e29aa3a2c` | Archive refusal status matrix and DV-213, since retired: P19a #2146 keeps and marks the version as Distribution 1.x documented |
 | QUA-01 ([#2103](https://github.com/weaveplatform/artifactweave/issues/2103)) | [#2171](https://github.com/weaveplatform/artifactweave/pull/2171) | `f22136c420a7` | `TestAccReleaseBundleDistributionSQLite` and `TestAccReleaseBundleDistributionPostgres` |
 | QUA-02 ([#2104](https://github.com/weaveplatform/artifactweave/issues/2104)) | This qualification record | Commit containing this record | Merged-main full workflow and literal local `make gate` |
 
@@ -1726,10 +1726,10 @@ P15 started from main `8ac46bbf4` and the plan and decision 0023 at #2072 head
 | [Signing and trusted keys #2075](https://github.com/weaveplatform/artifactweave/issues/2075) | KEY-01–04 above cover both key upload forms, propagation, trusted-key Terraform import, separate token and bundle defaults, passphrase precedence and response secrecy. RB-05 and DIST-03 verify signing and edge verification. |
 | [Release bundles v1 #2076](https://github.com/weaveplatform/artifactweave/issues/2076) | Criteria 1 and 6 cover native bundle commands and the federated repository resource. RB-02–05 cover caller permissions, immutability, retained stored copies and repository write restrictions. The API ledger records every served and retained operation. |
 | [Distribution to edges #2077](https://github.com/weaveplatform/artifactweave/issues/2077) | Criteria 2–4 cover rule selection, verification failure, deletion and edge restrictions. DIST-01 and DIST-04 cover pairing version and role, partition recovery, blob reuse and abort. DIST-08 covers transactional event producers. |
-| [Retention and the archive flag #2078](https://github.com/weaveplatform/artifactweave/issues/2078) | Criterion 5 and RET-01 cover count and age rules, keep marks, disabled responses, authorization, and audit. RET-02 records the archive flag as DV-213 and assigns capture to P19 #216 and implementation to P19a #2146. |
+| [Retention and the archive flag #2078](https://github.com/weaveplatform/artifactweave/issues/2078) | Criterion 5 and RET-01 cover count and age rules, keep marks, disabled responses, authorization, and audit. RET-02 recorded the archive flag as DV-213; P19a #2146 implements the Distribution 1.x effect and retires it. |
 | [P15 qualification #2079](https://github.com/weaveplatform/artifactweave/issues/2079) | The criteria table, 16-operation ledger, full coverage gate, task table and #216 capture entries form the qualification evidence. |
 
-P19a owns observing and implementing the bundle-delete archive flag (DV-213, [#2146](https://github.com/weaveplatform/artifactweave/issues/2146)) and receiver-observed webhook delivery. P24 owns
+P19a implements the bundle-delete archive flag from the Distribution 1.x docs ([#2146](https://github.com/weaveplatform/artifactweave/issues/2146)) and owns receiver-observed webhook delivery. P24 owns
 Distribution v2 and Lifecycle. P26 owns the scan trigger. P18 owns Distribution
 metrics and P38 owns the support bundles. P37 owns vendor Edge interoperability,
 and P40 owns estate and bridge integration.

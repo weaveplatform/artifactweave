@@ -356,21 +356,15 @@ paths:
       parameters:
       - $ref: '#/components/parameters/releaseBundleNamePath'
       - description: Optional query parameter. Asks for the versions to be archived instead of deleted permanently.
-          No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and no version is
-          deleted; `false`, or no value, deletes them.
+          `true` keeps every version, its record and its stored copy, and marks each archived; `false`, or no value,
+          deletes them.
         in: query
         name: archive
         schema:
           type: boolean
       responses:
         '204':
-          description: Deleted.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: '`archive=true` was sent; nothing was deleted.'
+          description: Deleted, or archived with archive=true.
         '401':
           content:
             application/json:
@@ -544,21 +538,15 @@ paths:
       - $ref: '#/components/parameters/releaseBundleNamePath'
       - $ref: '#/components/parameters/releaseBundleVersionPath'
       - description: Optional query parameter. Asks for the version to be archived instead of deleted permanently.
-          No release bundle version is ever archived here (DV-213), so `true` is refused with 400 and the version is
-          not deleted; `false`, or no value, deletes it.
+          `true` keeps the version, its record and its stored copy, and marks it archived; a version already archived
+          is left as it is. `false`, or no value, deletes it, archived or not.
         in: query
         name: archive
         schema:
           type: boolean
       responses:
         '204':
-          description: Deleted.
-        '400':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: '`archive=true` was sent; the version was not deleted.'
+          description: Deleted, or archived with archive=true.
         '401':
           content:
             application/json:
