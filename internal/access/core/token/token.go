@@ -93,6 +93,9 @@ type Service struct {
 	now    func() time.Time
 	bits   int
 	issuer string
+	// previous is the issuer of the instance this one was cloned from
+	// (instance.InstanceIdentity.ClonedFrom), "" when it is no clone.
+	previous string
 
 	// mu guards keys and the load sequence numbers, and is never held
 	// across a store call: Issue takes it inside transactions that hold a
@@ -134,6 +137,9 @@ func New(ctx context.Context, st Store, o Options) (*Service, error) {
 		st: st, now: o.Now, bits: cmp.Or(o.KeyBits, DefaultKeyBits),
 		issuer: "jfac@" + strings.TrimPrefix(id.InstanceID, "jfrt@"),
 	}
+	if id.ClonedFrom != "" {
+		s.previous = "jfac@" + strings.TrimPrefix(id.ClonedFrom, "jfrt@")
+	}
 	if err := s.reload(ctx); err != nil {
 		return nil, err
 	}
@@ -150,6 +156,18 @@ func New(ctx context.Context, st Store, o Options) (*Service, error) {
 
 // Issuer is this instance's Access service id, the iss of its tokens.
 func (s *Service) Issuer() string { return s.issuer }
+
+// Subjects returns the subjects a token of the user name may carry here:
+// this issuer's and, on a clone, the issuer's of the instance it was cloned
+// from. A clone keeps the tokens issued before its backup, whose stored
+// subjects still name the original's issuer, and their owners still list
+// and revoke them (CLONE-01).
+func (s *Service) Subjects(name string) []string {
+	if s.previous == "" {
+		return []string{s.issuer + "/users/" + name}
+	}
+	return []string{s.issuer + "/users/" + name, s.previous + "/users/" + name}
+}
 
 // reload reads the keys from the store without holding mu, and installs
 // them unless a load that started later already has.

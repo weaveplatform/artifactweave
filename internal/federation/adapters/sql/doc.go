@@ -93,8 +93,16 @@
 // P15 DIST-01 (#2084) adds SetDistributionSite over the existing peer
 // columns, with no migration.
 //
+// P37 CLONE-01 (#2395): PrepareClone discards the peers, pairings, nonces,
+// members, full-sync runs, resync flags, snapshots, cleanup intents, Access
+// Federation, platform federations, topologies and distribution streams, and
+// disables every replication with its schedule, naming each.
+//
 // # Testing
 //
+//   - clone_test.go: TestAccPrepareClone (every peer table is emptied and
+//     each enabled replication is disabled and named, its schedule switched
+//     off) and TestAccPrepareCloneFails, on SQLite and PostgreSQL.
 //   - sql_test.go: TestAccContract runs the federation contract
 //     (adapters/storetest.Run) on SQLite in memory and in a file through
 //     sqltest.RunModule, explicitly including PostgreSQL for the competing

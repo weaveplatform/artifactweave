@@ -1185,6 +1185,9 @@ func keypairMatrix() []matrixRow {
 		// whether or not the caller reads it, answer any caller (getkeypair,
 		// getkeypairpublickeyperrepository).
 		row("GET "+kp+"/{keyPairName}", kp+"/kp-used", "", anyone, 200),
+		// Its public half by name, which jf setup apt --import-key reads
+		// (#2514).
+		row("GET "+kp+"/{keyPairName}/public", kp+"/kp-used/public", "", anyone, 200),
 		row("DELETE "+kp+"/{keyPairName}", kp+"/kp-{p}", "", administrators, 200),
 		row(
 			"GET "+kp+"/public/repositories/{repoKey}", kp+"/public/repositories/libs-local", "",

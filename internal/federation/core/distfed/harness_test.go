@@ -330,21 +330,32 @@ func (w *world) add(t *testing.T, edge bool) *node {
 		t.Fatal(err)
 	}
 	clock := t0
-	now := func() time.Time { return clock }
-	q, err := work.New(st, work.Options{
-		Workers: 1, Lease: time.Minute, MaxAttempts: 3, Holder: id,
+	n := &node{t: t, id: id, store: st, blobs: blobs, applier: newApplier(), sink: &sink{}, clock: &clock}
+	w.boot(n, edge)
+	return n
+}
+
+// boot gives n a new queue, engine and kind over its store, as a process
+// starting over the same database would, and makes it the world's node for
+// its id.
+func (w *world) boot(n *node, edge bool) {
+	t := n.t
+	t.Helper()
+	now := func() time.Time { return *n.clock }
+	q, err := work.New(n.store, work.Options{
+		Workers: 1, Lease: time.Minute, MaxAttempts: 3, Holder: n.id,
 		Backoff: func(int) time.Duration { return 0 }, Now: now,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := &node{t: t, id: id, store: st, blobs: blobs, queue: q, applier: newApplier(), sink: &sink{}, clock: &clock}
+	n.queue = q
 	n.engine = &streamsync.Engine{
-		Store: st, Kinds: &streamsync.Registry{}, Blobs: blobs, Remote: remote{w: w, from: n}, Queue: q,
-		Retention: retention, Now: now, Priority: distfed.Priority(st),
+		Store: n.store, Kinds: &streamsync.Registry{}, Blobs: n.blobs, Remote: remote{w: w, from: n}, Queue: q,
+		Retention: retention, Now: now, Priority: distfed.Priority(n.store), Log: slog.New(slog.DiscardHandler),
 	}
 	n.kind = distfed.Stream{
-		Store: st, Engine: n.engine, Applier: n.applier, Sink: n.sink, EdgeRole: edge, Now: now,
+		Store: n.store, Engine: n.engine, Applier: n.applier, Sink: n.sink, EdgeRole: edge, Now: now,
 		Log: slog.New(slog.DiscardHandler),
 	}
 	n.transport = distfed.Transport{Stream: n.kind}
@@ -352,13 +363,12 @@ func (w *world) add(t *testing.T, edge bool) *node {
 	if err := n.engine.Kinds.Register(n.kind); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.engine.Register(t.Context(), q, st.WorkQueue()); err != nil {
+	if err := n.engine.Register(t.Context(), q, n.store.WorkQueue()); err != nil {
 		t.Fatal(err)
 	}
 	w.mu.Lock()
-	w.nodes[id] = n
+	w.nodes[n.id] = n
 	w.mu.Unlock()
-	return n
 }
 
 // pair records a and b as each other's peers for uses, each with the edge
@@ -496,7 +506,7 @@ type remote struct {
 
 var errDown = errors.New("connection refused")
 
-func (r remote) to(peer model.Peer) (*node, model.Peer, error) {
+func (r remote) to(ctx context.Context, peer model.Peer) (*node, model.Peer, error) {
 	r.w.mu.Lock()
 	to := r.w.nodes[peer.InstanceID]
 	down := r.w.down[peer.InstanceID] || r.w.down[r.from.id]
@@ -504,7 +514,9 @@ func (r remote) to(peer model.Peer) (*node, model.Peer, error) {
 	if to == nil || down {
 		return nil, model.Peer{}, fmt.Errorf("%s: %w", peer.InstanceID, errDown)
 	}
-	caller, err := to.store.Peers().Get(context.Background(), r.from.id)
+	// ctx, not a fresh one: a restored node's peer may call it back
+	// inside the transaction that rewinds it (restore).
+	caller, err := to.store.Peers().Get(ctx, r.from.id)
 	if err != nil {
 		return nil, model.Peer{}, fmt.Errorf("401: %w", err)
 	}
@@ -512,7 +524,7 @@ func (r remote) to(peer model.Peer) (*node, model.Peer, error) {
 }
 
 func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (outbox.StreamPosition, error) {
-	to, caller, err := r.to(peer)
+	to, caller, err := r.to(ctx, peer)
 	if err != nil {
 		return outbox.StreamPosition{}, err
 	}
@@ -529,7 +541,7 @@ func (r remote) Push(ctx context.Context, peer model.Peer, b streamsync.Batch) (
 }
 
 func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after outbox.StreamPosition, limit int) (streamsync.Page, error) {
-	to, caller, err := r.to(peer)
+	to, caller, err := r.to(ctx, peer)
 	if err != nil {
 		return streamsync.Page{}, err
 	}
@@ -537,7 +549,7 @@ func (r remote) Pull(ctx context.Context, peer model.Peer, s string, after outbo
 }
 
 func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string, at outbox.StreamPosition, limit int) (streamsync.SnapshotPage, error) {
-	to, caller, err := r.to(peer)
+	to, caller, err := r.to(ctx, peer)
 	if err != nil {
 		return streamsync.SnapshotPage{}, err
 	}
@@ -545,7 +557,7 @@ func (r remote) Snapshot(ctx context.Context, peer model.Peer, s, cursor string,
 }
 
 func (r remote) FetchBlob(ctx context.Context, peer model.Peer, sha string, into func(io.Reader) error) error {
-	to, caller, err := r.to(peer)
+	to, caller, err := r.to(ctx, peer)
 	if err != nil {
 		return err
 	}

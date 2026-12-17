@@ -431,7 +431,7 @@ jobs:
     needs: [impact]
     if: &peers-selected needs.impact.outputs.peers == 'true'
     env: &peer-selection
-      PEER_RESTORE_TESTS: '^TestAcc(FederatedRestore|AccessFederationRestore)(SQLite|Postgres)$'
+      PEER_RESTORE_TESTS: '^TestAcc(FederatedRestore|FederatedClone|AccessFederationRestore)(SQLite|Postgres)$'
     runs-on: ubuntu-latest
     # The Go suite has its own timeout. Leave time for the pinned client
     # images, compilation, and artifact uploads around that test budget.

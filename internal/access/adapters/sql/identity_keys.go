@@ -239,6 +239,12 @@ func (ts tokens) List(
 		cond += " AND subject = ?"
 		args = append(args, f.Subject)
 	}
+	if len(f.Subjects) > 0 {
+		cond += " AND subject IN (" + strings.TrimSuffix(strings.Repeat("?, ", len(f.Subjects)), ", ") + ")"
+		for _, sub := range f.Subjects {
+			args = append(args, sub)
+		}
+	}
 	if f.Purpose != "" {
 		cond += " AND purpose = ?"
 		args = append(args, f.Purpose)

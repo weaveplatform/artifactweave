@@ -96,7 +96,12 @@ contracts, including vendor integration research.
 
 **Namespace.** Each instance generates a stable namespace id at first start and returns it
 from `/api/retention/namespace`; archived records carry it so content restored into
-another instance can be told apart.
+another instance can be told apart. `artifactweave instance clone` (CLONE-01, #2395) gives
+a restored copy a new namespace and moves its archived records to it in the same
+transaction, so the clone restores the archive it copied and the two instances never
+report one namespace. Archived bytes are addressed by digest, so only the records change;
+the clone still needs its own cold store, since two instances on one store can expire each
+other's bytes whatever their namespaces.
 
 ## Rationale
 

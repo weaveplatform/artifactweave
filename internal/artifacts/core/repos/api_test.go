@@ -13,11 +13,14 @@ import (
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
+	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
+	tfbe "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraformbackend"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/work"
 )
 
 // The binding's tests check that each method answers what the call it
@@ -179,6 +182,97 @@ func TestUnitRepositoriesUpdate(t *testing.T) {
 	}
 	absent := repo.Config{Key: "absent", Class: repo.Local}
 	sameError(t, r.Update(ctx, absent), db.Repos().Update(ctx, absent), kernel.ErrNotFound)
+}
+
+// Turning a Terraform backend repository's encryptStates off queues the
+// decryption of its stored states in the update's transaction (#2513);
+// turning it on, leaving it off, or any other repository's update does not.
+func TestUnitRepositoriesUpdateQueuesTheDecryption(t *testing.T) {
+	ctx := context.Background()
+	db := world(t)
+	r := bound(db)
+	on, off := true, false
+	for _, c := range []repo.Config{
+		{Key: "tf", Class: repo.Local, PackageType: repo.TerraformBackend},
+		{Key: "tf-plain", Class: repo.Local, PackageType: repo.TerraformBackend, EncryptStates: &off},
+	} {
+		if err := db.Repos().Create(ctx, *repo.Defaults(&c)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queued := func(key string) bool {
+		t.Helper()
+		_, err := db.WorkQueue().Get(ctx, tfbe.KindDecrypt, key)
+		if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+			t.Fatal(err)
+		}
+		return err == nil
+	}
+	update := func(key string, encrypt *bool) {
+		t.Helper()
+		c, err := db.Repos().Get(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.EncryptStates = encrypt
+		if err := r.Update(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A rolled-back update queues nothing.
+	if err := db.Tx(ctx, func(ctx context.Context) error {
+		c, err := db.Repos().Get(ctx, "tf")
+		if err != nil {
+			return err
+		}
+		c.EncryptStates = &off
+		if err := r.Update(ctx, c); err != nil {
+			return err
+		}
+		return errBoom
+	}); !errors.Is(err, errBoom) {
+		t.Fatal(err)
+	}
+	if queued("tf") {
+		t.Fatal("a rolled-back update queued the decryption")
+	}
+	update("tf", &on)
+	update("tf-plain", &off)
+	update("tf-plain", &on)
+	update("libs", &off)
+	if queued("tf") || queued("tf-plain") || queued("libs") {
+		t.Fatal("an update that does not turn encryptStates off queued the decryption")
+	}
+	update("tf", &off)
+	if !queued("tf") {
+		t.Fatal("turning encryptStates off queued no decryption")
+	}
+
+	// A queue that refuses the work refuses the update, which rolls back.
+	update("tf", &on)
+	c, err := db.Repos().Get(ctx, "tf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.EncryptStates = &off
+	if err := bound(refusingQueue{db}).Update(ctx, c); !errors.Is(err, errBoom) {
+		t.Fatalf("an update whose decryption is refused = %v", err)
+	}
+	if got, _ := db.Repos().Get(ctx, "tf"); !tfbe.Encrypts(got) {
+		t.Fatal("an update whose decryption was refused was stored")
+	}
+}
+
+// refusingQueue is a store whose work queue refuses every enqueue.
+type refusingQueue struct{ *inmem.Store }
+
+func (r refusingQueue) WorkQueue() work.WorkQueue { return refusingWork{r.Store.WorkQueue()} }
+
+type refusingWork struct{ work.WorkQueue }
+
+func (refusingWork) Enqueue(context.Context, string, string, []byte, time.Time) error {
+	return errBoom
 }
 
 func TestUnitRepositoriesRemove(t *testing.T) {

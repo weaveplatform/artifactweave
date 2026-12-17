@@ -773,6 +773,17 @@ func TestAccCapabilityPreservesTokenIdentityScopeAndExpiry(t *testing.T) {
 				return
 			}
 			expect(t, f.do("PUT", upload, "", stateBody(1)), 200)
+			// The state records the token's user as its creator, the name
+			// its subject ends in, as locked.by does (#2512).
+			latest, err := f.db.Items().Get(t.Context(), "states", false, tfbe.LatestPath("app"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			props, err := f.db.Items().Properties(t.Context(), latest.ID)
+			if err != nil || len(props[tfbe.PropCreator]) != 1 || props[tfbe.PropCreator][0] != name ||
+				len(props[tfbe.PropCreated]) != 1 || props[tfbe.PropCreated][0] != fmt.Sprint(f.now.UnixMilli()) {
+				t.Fatalf("the uploaded state's properties = %v, %v", props, err)
+			}
 			f.now = f.now.Add(time.Millisecond)
 			_, upload = f.pending("alice", stateBody(2), 2)
 			f.now = f.now.Add(30 * time.Second)

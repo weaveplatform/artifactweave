@@ -97,6 +97,22 @@ func (b *boundTransport) Close(ctx context.Context, stream string) error {
 	return t.Close(ctx, stream) //nolint:wrapcheck // the transport names the stream
 }
 
+func (b *boundTransport) Diverged(ctx context.Context, stream string) (bool, error) {
+	t, err := b.get()
+	if err != nil {
+		return false, err
+	}
+	return t.Diverged(ctx, stream) //nolint:wrapcheck // the transport names the stream
+}
+
+func (b *boundTransport) Abandon(ctx context.Context, stream string) error {
+	t, err := b.get()
+	if err != nil {
+		return err
+	}
+	return t.Abandon(ctx, stream) //nolint:wrapcheck // the transport names the stream
+}
+
 // distributionSink is the sink federation hands edges' status entries to:
 // the test seam's when a test instance passes one, else the releases
 // module's distribution, nil when the module has none.

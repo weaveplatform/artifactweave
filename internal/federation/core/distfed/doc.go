@@ -56,6 +56,10 @@
 // the edge's status until it arrives or twice the idle bound elapses
 // after the last push (#2477).
 //
+// Diverged reports a source's stream the sync engine marked diverged from
+// its edge (REC-04), and Abandon forgets such a stream at once, sending
+// nothing, when releases' UNLOCK_STUCK ends its job (DIST-RESET-01).
+//
 // # References
 //
 //   - Decision 0023:
@@ -71,6 +75,10 @@
 // cannot recreate a forgotten stream's cursor or identity (QUA-15, #2476).
 //
 // REC-04: A distribution whose stream diverges is refused. Its per-job streams have no snapshot reconciler.
+// Left alone, such a job is lost at the retention window, or after twice
+// the idle bound when the edge acknowledged every entry; Transport's
+// Diverged and Abandon let an operator end it sooner (DIST-RESET-01,
+// #2414).
 //
 // The stream kind, Transport and Retire implemented (DIST-04, issue #2097);
 // a forgotten stream's outbox records deleted (#2137), an abort's

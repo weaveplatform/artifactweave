@@ -1014,6 +1014,10 @@ func (UnimplementedStrict) GetKeyPair(context.Context, GetKeyPairRequestObject) 
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) GetKeyPairPublicKey(context.Context, GetKeyPairPublicKeyRequestObject) (GetKeyPairPublicKeyResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) GetTrustedKeys(context.Context, GetTrustedKeysRequestObject) (GetTrustedKeysResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

@@ -576,6 +576,11 @@ func testTokens(t *testing.T, s port.Store) {
 		return ts.List(ctx, port.TokenFilter{Subject: sub}, p)
 	})
 	storekit.Same(t, "List by subject", []string{"t1", "t3", "t4"}, tokenIDs(mine))
+	// A clone's user owns the tokens of both its issuers (CLONE-01).
+	either := storekit.Pages(t, 2, func(p kernel.Page) ([]model.Token, string, error) {
+		return ts.List(ctx, port.TokenFilter{Subjects: []string{sub, "jfac@01abc/users/carol"}}, p)
+	})
+	storekit.Same(t, "List by subjects", []string{"t1", "t2", "t3", "t4"}, tokenIDs(either))
 	for _, bad := range []string{"%%%", kernel.Cursor("x", "t1"), kernel.Cursor("t1")} {
 		_, _, err = ts.List(ctx, port.TokenFilter{}, kernel.Page{After: bad})
 		storekit.WantErr(t, err, kernel.ErrInvalidCursor)

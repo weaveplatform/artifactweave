@@ -64,3 +64,12 @@ func (b bundleItems) PruneFolder(ctx context.Context, repository, path string) e
 	}
 	return b.items.PruneBundleFolder(ctx, c, path) //nolint:wrapcheck // the item service names the item
 }
+
+// BundleItemsOver returns BundleItems over items for a caller that builds
+// no module: `artifactweave instance clone` releases the content an
+// unfinished received distribution job held through it. items needs only
+// the store for Release; the other methods need what the module gives its
+// own item service.
+func BundleItemsOver(st Store, items *item.Service) artifactsapi.BundleItems {
+	return bundleItems{store: st, items: items}
+}
