@@ -45248,13 +45248,6 @@ type GetConnectableRepositoriesResponse429Headers struct {
 	RetryAfter      int
 }
 
-// GetConnectableRepositoriesResponse503Headers the declared response headers of an HTTP 503 response for GetConnectableRepositories
-type GetConnectableRepositoriesResponse503Headers struct {
-	RateLimit       *string
-	RateLimitPolicy *string
-	RetryAfter      int
-}
-
 type GetConnectableRepositoriesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -45271,11 +45264,9 @@ type GetConnectableRepositoriesResponse struct {
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	JSON503 *ErrorResponse
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetConnectableRepositoriesResponse429Headers
-	// Headers503 the parsed response headers for an HTTP 503 response
-	Headers503 *GetConnectableRepositoriesResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -45309,7 +45300,7 @@ func (r GetConnectableRepositoriesResponse) GetJSON500() *ErrorResponse {
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetConnectableRepositoriesResponse) GetJSON503() *ServiceUnavailable {
+func (r GetConnectableRepositoriesResponse) GetJSON503() *ErrorResponse {
 	return r.JSON503
 }
 
@@ -45349,13 +45340,6 @@ type GetProjectScopedConsumersResponse429Headers struct {
 	RetryAfter      int
 }
 
-// GetProjectScopedConsumersResponse503Headers the declared response headers of an HTTP 503 response for GetProjectScopedConsumers
-type GetProjectScopedConsumersResponse503Headers struct {
-	RateLimit       *string
-	RateLimitPolicy *string
-	RetryAfter      int
-}
-
 type GetProjectScopedConsumersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -45372,11 +45356,9 @@ type GetProjectScopedConsumersResponse struct {
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
-	JSON503 *ServiceUnavailable
+	JSON503 *ErrorResponse
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *GetProjectScopedConsumersResponse429Headers
-	// Headers503 the parsed response headers for an HTTP 503 response
-	Headers503 *GetProjectScopedConsumersResponse503Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -45410,7 +45392,7 @@ func (r GetProjectScopedConsumersResponse) GetJSON500() *ErrorResponse {
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
-func (r GetProjectScopedConsumersResponse) GetJSON503() *ServiceUnavailable {
+func (r GetProjectScopedConsumersResponse) GetJSON503() *ErrorResponse {
 	return r.JSON503
 }
 
@@ -90117,7 +90099,7 @@ func ParseGetConnectableRepositoriesResponse(rsp *http.Response) (*GetConnectabl
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -90150,30 +90132,6 @@ func ParseGetConnectableRepositoriesResponse(rsp *http.Response) (*GetConnectabl
 			headers.RetryAfter = value
 		}
 		response.Headers429 = &headers
-	case rsp.StatusCode == 503:
-		var headers GetConnectableRepositoriesResponse503Headers
-		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimit = &value
-		}
-		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = value
-		}
-		response.Headers503 = &headers
 	}
 
 	return response, nil
@@ -90236,7 +90194,7 @@ func ParseGetProjectScopedConsumersResponse(rsp *http.Response) (*GetProjectScop
 		response.JSON500 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
+		var dest ErrorResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -90269,30 +90227,6 @@ func ParseGetProjectScopedConsumersResponse(rsp *http.Response) (*GetProjectScop
 			headers.RetryAfter = value
 		}
 		response.Headers429 = &headers
-	case rsp.StatusCode == 503:
-		var headers GetProjectScopedConsumersResponse503Headers
-		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimit = &value
-		}
-		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = value
-		}
-		response.Headers503 = &headers
 	}
 
 	return response, nil

@@ -2937,6 +2937,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unexpected failure.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Admission or a store is briefly unavailable; retry later.
       summary: Get connectable repositories
       tags:
       - repositories
@@ -2999,6 +3005,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Unexpected failure.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Admission or a store is briefly unavailable; retry later.
       summary: Get project-scoped consumers of a repository
       tags:
       - repositories
