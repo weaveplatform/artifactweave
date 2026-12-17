@@ -258,13 +258,18 @@ func (k *Kit) walkSource(ctx context.Context, v, m repo.Config, path, readAt str
 //     7.161.26's HttpRepo.shouldReturnUnfoundResource makes every upstream
 //     answer but 200 and 204 an unfound resource with status 404, and
 //     RemoteRepoBase.handleGenericException does the same for a connection
-//     failure or timeout, so ArtifactoryVirtualDownloadStrategy
+//     failure or timeout of a remote without hardFail, so
+//     ArtifactoryVirtualDownloadStrategy
 //     .processStandard passes over the member and never counts it toward
 //     its 403: the upstream's refusal is of this server's credentials, not
 //     the caller's.
 //
 // A fault of artifactweave's own storage (format.ErrStorageFault) never
 // passes over: a merge that dropped it would answer short without a sign.
+// Nor does a hardFail remote's failure to reach its upstream with no
+// expired copy (source.HardFailure), which 7.161.26 throws rather than
+// returning an unfound resource, so processStandard stops on it (#2515);
+// that 7.x's closed package handlers stop too is [I].
 // Nor does a storage quota's refusal of a cache fill (kernel.ErrDiskQuota,
 // kernel.ErrStorageQuota): 7.x's walk has already found the file when
 // RemoteRepoBase.downloadAndSave refuses to keep it, and the download
@@ -275,7 +280,8 @@ func PassedOver(err error) bool {
 	var upstream *source.HTTPError
 	switch {
 	case err == nil, errors.Is(err, format.ErrStorageFault),
-		errors.Is(err, kernel.ErrDiskQuota), errors.Is(err, kernel.ErrStorageQuota):
+		errors.Is(err, kernel.ErrDiskQuota), errors.Is(err, kernel.ErrStorageQuota),
+		errors.As(err, new(*source.HardFailure)):
 		return false
 	case errors.Is(err, kernel.ErrNotFound), IsRefusal(err), errors.Is(err, source.ErrDenied),
 		errors.Is(err, kernel.ErrForbidden), errors.Is(err, kernel.ErrUnauthenticated),

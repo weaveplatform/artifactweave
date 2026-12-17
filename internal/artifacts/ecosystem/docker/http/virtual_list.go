@@ -307,17 +307,17 @@ func (g *Registry) virtualTags(w http.ResponseWriter, r *http.Request, q Request
 	for {
 		page, err := readPage(r, open)
 		if err != nil {
-			g.writeErr(w, r, err)
+			g.listingError(w, r, q, err)
 			return
 		}
 		found, err := state.found(r.Context())
 		if err != nil {
-			g.writeErr(w, r, err)
+			g.listingError(w, r, q, err)
 			return
 		}
 		changed, err := state.fence(r.Context())
 		if err != nil {
-			g.writeErr(w, r, err)
+			g.listingError(w, r, q, err)
 			return
 		}
 		if changed {
@@ -362,16 +362,21 @@ func (s *listingWalk) catalogAccepts(m listingMember, name string) bool {
 	return ValidName(name) && m.accepts(name, true)
 }
 
+// listingError answers a virtual's listing stopped by a hardFail member as
+// that member's own listing would, not as a fault of this server.
 func (g *Registry) listingError(w http.ResponseWriter, r *http.Request, q Request, err error) {
-	if q.Repo.Class == repo.Remote {
+	if q.Repo.Class == repo.Remote || errors.As(err, new(*source.HardFailure)) {
 		g.remoteError(w, r, q, err)
 	} else {
 		g.writeErr(w, r, err)
 	}
 }
 
+// listingPassedOver stops on a hardFail remote's failure to reach its
+// upstream, as virtualPassedOver does (#2515).
 func listingPassedOver(err error) bool {
-	return !errors.Is(err, format.ErrStorageFault) && (virtualPassedOver(err) || retrievalFailed(err))
+	return !errors.Is(err, format.ErrStorageFault) && !errors.As(err, new(*source.HardFailure)) &&
+		(virtualPassedOver(err) || retrievalFailed(err))
 }
 
 func virtualListing(kind Kind, method string) bool {

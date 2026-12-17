@@ -535,6 +535,9 @@ func TestAccMemberRequestRefusesDirectCallers(t *testing.T) {
 
 func TestUnitPassedOver(t *testing.T) {
 	refused := format.Rejectf(http.StatusNotFound, "rejected")
+	hard := &source.HardFailure{Repo: "r", Path: "p", Err: &source.HTTPError{
+		Status: http.StatusBadGateway, Kind: source.FailureKindConnectivity,
+	}}
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -570,6 +573,8 @@ func TestUnitPassedOver(t *testing.T) {
 		{"answered superseded", pkgroute.SourceError(source.ErrSuperseded, false), false},
 		{"bad member", apierror.New(http.StatusBadRequest, "invalid virtual repository member"), false},
 		{"storage fault", fmt.Errorf("%w: %w", format.ErrStorageFault, context.DeadlineExceeded), false},
+		{"hard failure", fmt.Errorf("read: %w", hard), false},
+		{"answered hard failure", pkgroute.SourceError(hard, false), false},
 		{"other", errors.New("boom"), false},
 	} {
 		if got := pkgroute.PassedOver(tc.err); got != tc.want {

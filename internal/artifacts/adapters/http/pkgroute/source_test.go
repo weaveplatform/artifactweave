@@ -181,6 +181,7 @@ func TestAccSourceErrorEnvelopes(t *testing.T) {
 		{format.Rejectf(404, "excluded"), false, 404},
 		{&source.HTTPError{Status: 429, RetryAfter: 1500 * time.Millisecond}, false, 429},
 		{kernel.ErrDiskQuota, true, 413},
+		{&source.HardFailure{Repo: "r", Path: "p", Err: &source.HTTPError{Status: 504, Kind: source.FailureKindTimeout}}, false, 500},
 	} {
 		res := httptest.NewRecorder()
 		apierror.Write(res, apierror.ProfileNPM, pkgroute.SourceError(tc.err, tc.anonymous))
@@ -197,6 +198,12 @@ func TestAccSourceErrorEnvelopes(t *testing.T) {
 	}
 	if pkgroute.SourceError(nil, false) != nil {
 		t.Fatal("nil became error")
+	}
+	// A hardFail remote's failure answers RepoFilter.doDownload's message,
+	// not the upstream failure it wraps (#2515).
+	hard := pkgroute.SourceError(&source.HardFailure{Repo: "r", Path: "a/b", Err: source.ErrUnavailable}, false)
+	if hard.Error() != "Could not process download request: r: Error in getting information for 'a/b'." {
+		t.Fatalf("a hard failure became %v", hard)
 	}
 	// A policy refusal stays one, so a virtual repository passes over the
 	// remote member, and is no missing item to the protocol.

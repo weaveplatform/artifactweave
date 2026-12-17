@@ -213,7 +213,8 @@ func (g *Registry) findVirtual(r *http.Request, q Request, members []virtual.Mem
 		if err != nil {
 			var upstream *source.HTTPError
 			timestampFailure := q.Kind == KindManifest && q.Repo.ResolveDockerTagsByTimestamp != nil && *q.Repo.ResolveDockerTagsByTimestamp && !layout.ValidDigest(q.Reference) &&
-				read.remote && errors.As(err, &upstream) && upstream.Status >= http.StatusBadRequest
+				read.remote && errors.As(err, &upstream) && upstream.Status >= http.StatusBadRequest &&
+				!errors.As(err, new(*source.HardFailure))
 			if virtualPassedOver(err) || timestampFailure {
 				continue
 			}

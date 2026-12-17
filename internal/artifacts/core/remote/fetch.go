@@ -777,6 +777,14 @@ func (p *Policy) fallback(
 		parseCacheRules(e.CacheControl).permitsStale() {
 		return fillResult{key: key, entry: e, failure: err, result: "stale"}, nil
 	}
+	// RemoteRepoBase.handleGenericException throws only for a file getInfo
+	// asks for, a failure to reach the upstream (an HTTP answer is an
+	// unfound resource), and no expired copy (#2515). An upstream already
+	// assumed offline is not asked (offline), so it never gets here.
+	if enabled(q.Repo.HardFail) && fileRead(q) && e.Blob.Checksums.SHA256 == "" &&
+		failure != nil && (failure.Kind == source.FailureKindConnectivity || failure.Kind == source.FailureKindTimeout) {
+		return fillResult{key: key}, &source.HardFailure{Repo: q.Repo.Key, Path: q.Resource.Path, Err: err}
+	}
 	return fillResult{key: key}, err
 }
 

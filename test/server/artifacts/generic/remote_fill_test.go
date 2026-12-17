@@ -132,13 +132,19 @@ func TestAccRemoteAssumedOfflineAnswersFromTheCache(t *testing.T) {
 		)
 		const jar = "/org/acme/lib/1.0/lib-1.0.jar"
 		w.up.Set(jar, fakeupstream.Resource{Fault: fakeupstream.Fault{DropConnection: true}})
+		// Under hardFail each failure with no copy is RepoFilter.doDownload's
+		// 500 (#2515).
+		failed := http.StatusBadGateway
+		if hard {
+			failed = http.StatusInternalServerError
+		}
 		for range 10 {
 			if rec := w.request(
 				http.MethodGet,
 				"/artifactory/remote"+jar,
 				"reader",
 				"",
-			); rec.Code != http.StatusBadGateway {
+			); rec.Code != failed {
 				t.Fatalf("connection failure: %d %s", rec.Code, rec.Body)
 			}
 		}
