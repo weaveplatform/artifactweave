@@ -110,16 +110,26 @@ and never counts toward the 403: 7.161.26's `HttpRepo.shouldReturnUnfoundResourc
 every upstream answer to the info request but 200 and 204 an unfound resource with status
 404 (206 and 416 count as success with `useRangeForReplacedGet`), and
 `RemoteRepoBase.handleGenericException` marks the remote assumed offline and returns an
-unfound resource for a connection failure or timeout, which `processStandard` passes over
-like any miss ([#1535](https://github.com/weaveplatform/artifactweave/issues/1535)). The
+unfound resource for a connection failure or timeout of a remote without `hardFail`, which
+`processStandard` passes over like any miss ([#1535](https://github.com/weaveplatform/artifactweave/issues/1535)). The
 package handlers' shared walk does the same (`pkgroute.PassedOver`,
 [#2502](https://github.com/weaveplatform/artifactweave/issues/2502)); that 7.x's closed
 package handlers do is **[I]**. Two exceptions in 7.x: an upstream 403 that carries
 `X-Artifactory-Id` or Xray headers is a curation or Xray block
 (`HttpRepo.assertNotBlockedByCurationOrXray`), and a remote with `hardFail` turns a
 connection failure or timeout with no expired copy into a `RuntimeException` that stops
-the walk; artifactweave still passes over a `hardFail` member's network failure, a known
-difference not changed here. A cache fill that the storage quota refuses is no miss: the walk has
+the walk. artifactweave stops there too
+([#2515](https://github.com/weaveplatform/artifactweave/issues/2515), `source.HardFailure`):
+no catch on the way up takes it (`ArtifactoryVirtualDownloadStrategy.processStandard`,
+`VirtualRepo.getInfo`, and `DownloadServiceImpl.processDownloadInternal`, which catches only
+`IOException`), so `RepoFilter.doDownload` answers 500 `Could not process download request:
+<remote>: Error in getting information for '<path>'.` **[S]**, for a direct read of the
+remote as for a virtual over it. A `hardFail` member that holds an expired copy serves it
+and the walk stops there: 7.161.26's `RemoteRepoBase.handleGenericException` throws only when no expired copy is cached, and `internalGetInfo` returns the expired copy for any unfound upstream answer **[S]**, although JFrog's docs say `hardFail` fails immediately. An upstream's own HTTP answer, a 5xx included, is still an
+unfound resource, and a remote already assumed offline is not asked, so neither stops the
+walk. The package handlers' shared walk, the item route's and Docker's manifest, blob and
+tag-list walks stop with the same 500; that 7.x's closed package handlers do is **[I]**. A
+cache fill that the storage quota refuses is no miss: the walk has
 already found the file when `RemoteRepoBase.downloadAndSave` refuses to keep it, so the
 virtual repository answers that 413 (decision
 [0007](0007-remote-repositories.md), [#2497](https://github.com/weaveplatform/artifactweave/issues/2497)).

@@ -43,6 +43,7 @@ func (w *world) registerDebian(sc *godog.ScenarioContext) {
 	sc.Step(`^the apt snapshot repository is "([^"]*)" at tag "([^"]*)"$`,
 		w.setAptSnapshotRepository)
 	sc.Step(`^I run apt "([^"]*)"$`, w.runApt)
+	sc.Step(`^I run jf setup apt "([^"]*)" and then apt-get "([^"]*)"$`, w.runJFSetupApt)
 	sc.Step(`^a Debian upstream serves "([^"]*)" at "([^"]*)"$`, w.debianUpstream)
 	sc.Step(`^the Debian upstream redirects "([^"]*)" at "([^"]*)"$`, w.debianRedirect)
 	sc.Step(`^a Debian upstream serves the complete source package$`, w.debianSourceUpstream)
@@ -426,15 +427,20 @@ func (w *world) setAptRepositoryKind(key, kind string) error {
 	return w.setAptRepositoryURL("/artifactory/"+key, kind)
 }
 
+// debianBase is the registry URL as the Debian client container reaches it.
+func (w *world) debianBase() string {
+	if runtime.GOOS == "darwin" && os.Getenv("ARTIFACTWEAVE_DEBIAN_DESKTOP") == "1" {
+		return strings.Replace(w.url, "127.0.0.1", "host.docker.internal", 1)
+	}
+	return w.url
+}
+
 func (w *world) setAptRepositoryURL(repoPath, kind string) error {
 	dir, err := w.filesDir()
 	if err != nil {
 		return err
 	}
-	base := w.url
-	if runtime.GOOS == "darwin" && os.Getenv("ARTIFACTWEAVE_DEBIAN_DESKTOP") == "1" {
-		base = strings.Replace(base, "127.0.0.1", "host.docker.internal", 1)
-	}
+	base := w.debianBase()
 	u, err := url.Parse(base)
 	if err != nil {
 		return err
@@ -455,6 +461,36 @@ func (w *world) setAptRepositoryURL(repoPath, kind string) error {
 		}
 	}
 	return nil
+}
+
+// runJFSetupApt runs the pinned jf's persistent apt setup as root in the
+// Debian client, as JFrog's TestAptSetup_ImportKey runs it on a host: jf
+// writes the source, the pin and, with --import-key, the keyring it
+// downloads under /etc/apt, and runs apt-get update. The install follows in
+// the same container, which keeps that configuration only until it exits.
+// The image's own Ubuntu sources go first, so apt reaches the registry
+// alone.
+func (w *world) runJFSetupApt(setup, install string) error {
+	if err := w.jfAvailable(); err != nil {
+		return err
+	}
+	bin, err := filepath.Abs(os.Getenv("ARTIFACTWEAVE_JF_BIN"))
+	if err != nil {
+		return err
+	}
+	script := "rm -f /etc/apt/sources.list /etc/apt/sources.list.d/* && " +
+		"jf setup apt --url=" + w.debianBase() + "/artifactory/ --user=admin --password=" + testAdminPassword +
+		" " + w.expand(setup) + " && apt-get " + w.expand(install)
+	return w.runContainer(w.debianImage, []string{
+		"--platform", "linux/amd64", "--user", "0:0", "--entrypoint", "sh",
+		"-v", bin + ":/usr/local/bin/jf:ro",
+		"-e", "JFROG_CLI_HOME_DIR=/work/.jfrog-cli",
+		"-e", "JFROG_CLI_TEMP_DIR=/work/.jfrog-tmp",
+		"-e", "JFROG_CLI_REPORT_USAGE=false",
+		"-e", "JFROG_CLI_AVOID_NEW_VERSION_WARNING=true",
+		"-e", "CI=true",
+		"-e", "DEBIAN_FRONTEND=noninteractive",
+	}, []string{"-c", script})
 }
 
 func (w *world) runApt(args string) error {

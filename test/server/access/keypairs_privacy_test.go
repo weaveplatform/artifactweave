@@ -202,6 +202,15 @@ func TestAccKeypairPublicMaterialPrivacy(t *testing.T) {
 					}
 					privacyStatus(t, w, w.call(t, "GET", route+"/"+legacy.Name, "", ""), 500, good.PrivateKey)
 					privacyStatus(t, w, w.call(t, "GET", route+"/"+good.Name, "", ""), 200, good.PrivateKey)
+					// The by-name public half jf setup apt --import-key reads (#2514).
+					for _, user := range []string{"admin", "reader", ""} {
+						privacyStatus(t, w, w.call(t, "GET", route+"/"+legacy.Name+"/public", user, ""), 500, good.PrivateKey)
+						r := w.call(t, "GET", route+"/"+good.Name+"/public", user, "")
+						privacyStatus(t, w, r, 200, good.PrivateKey)
+						if r.Body.String() != good.PublicKey {
+							t.Fatal("valid named public bytes changed on the public half route")
+						}
+					}
 					for _, kind := range []repo.PackageType{repo.Debian, repo.RPM, repo.Opkg} {
 						name := legacy.Name + "-" + string(kind)
 						c := *repo.Defaults(&repo.Config{Key: name, Class: repo.Local, PackageType: kind, PrimaryKeyPairRef: legacy.Name})

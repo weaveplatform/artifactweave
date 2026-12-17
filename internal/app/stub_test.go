@@ -431,6 +431,7 @@ var generatedRoutes = map[string]bool{
 	"GET /artifactory/api/security/keypair/{keyPairName}":                     true,
 	"DELETE /artifactory/api/security/keypair/{keyPairName}":                  true,
 	"GET /artifactory/api/security/keypair/public/repositories/{repoKey}":     true,
+	"GET /artifactory/api/security/keypair/{keyPairName}/public":              true,
 	"GET /artifactory/api/security/keys/trusted":                              true,
 	"POST /artifactory/api/security/keys/trusted":                             true,
 	"DELETE /artifactory/api/security/keys/trusted/{keyId}":                   true,

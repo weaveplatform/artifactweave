@@ -772,10 +772,25 @@ func (p *Policy) fallback(
 	allowed := errors.As(err, &failure) &&
 		(failure.Kind == source.FailureKindConnectivity || failure.Kind == source.FailureKindTimeout ||
 			(failure.Kind == source.FailureKindHTTP && (failure.Status == 429 || failure.Status >= 500)))
-	if allowed && !enabled(q.Repo.HardFail) && e.NegativeUntil.IsZero() &&
+	// hardFail does not refuse an expired cached file: 7.161.26's
+	// RemoteRepoBase.internalGetInfo returns it for any unfound upstream
+	// answer, and handleGenericException throws only without one. JFrog's
+	// docs say hardFail "fails immediately"; this follows the source. A
+	// document 7.x keeps in memory has no such copy, so hardFail still
+	// refuses one [I].
+	hardRefuses := enabled(q.Repo.HardFail) && !fileRead(q)
+	if allowed && !hardRefuses && e.NegativeUntil.IsZero() &&
 		e.Blob.Checksums.SHA256 != "" &&
 		parseCacheRules(e.CacheControl).permitsStale() {
 		return fillResult{key: key, entry: e, failure: err, result: "stale"}, nil
+	}
+	// RemoteRepoBase.handleGenericException throws only for a file getInfo
+	// asks for, a failure to reach the upstream (an HTTP answer is an
+	// unfound resource), and no expired copy (#2515). An upstream already
+	// assumed offline is not asked (offline), so it never gets here.
+	if enabled(q.Repo.HardFail) && fileRead(q) && e.Blob.Checksums.SHA256 == "" &&
+		failure != nil && (failure.Kind == source.FailureKindConnectivity || failure.Kind == source.FailureKindTimeout) {
+		return fillResult{key: key}, &source.HardFailure{Repo: q.Repo.Key, Path: q.Resource.Path, Err: err}
 	}
 	return fillResult{key: key}, err
 }

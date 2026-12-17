@@ -1081,6 +1081,11 @@ func safeError(err error) error {
 	if errors.Is(err, kernel.ErrDiskQuota) || errors.Is(err, kernel.ErrStorageQuota) {
 		return err
 	}
+	// A hardFail remote's failure names only the remote and the path.
+	var hard *HardFailure
+	if errors.As(err, &hard) {
+		return &HardFailure{Repo: hard.Repo, Path: hard.Path, Err: safeError(hard.Err)}
+	}
 	var failure *HTTPError
 	if errors.As(err, &failure) {
 		if failure.Status == 401 || failure.Status == 403 || failure.Status == 429 ||

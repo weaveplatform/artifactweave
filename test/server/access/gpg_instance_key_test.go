@@ -28,6 +28,9 @@ const (
 	gpgPublicRoute     = "/artifactory/api/gpg/key/public"
 	gpgPassphraseRoute = "/artifactory/api/gpg/passphrase"
 	repoPublicRoute    = "/artifactory/api/security/keypair/public/repositories/"
+	// The instance pair by name, as jf setup apt --import-key reads a
+	// repository's primaryKeyPairRef (#2514).
+	namedPublicRoute = "/artifactory/api/security/keypair/" + accessapi.DefaultGPGKey + "/public"
 )
 
 // passphrase sets the instance key's passphrase as user, which travels in
@@ -76,6 +79,7 @@ func TestAccInstanceGPGKeyOperations(t *testing.T) {
 			wantText(t, w.call(t, "PUT", gpgPrivateRoute, "admin", key.Private), 200, "Private key is installed")
 			// A private half never makes a public answer.
 			privacyStatus(t, w, w.call(t, "GET", gpgPublicRoute, "reader", ""), 404, key.Private)
+			privacyStatus(t, w, w.call(t, "GET", namedPublicRoute, "reader", ""), 404, key.Private)
 			privacyStatus(t, w, w.call(t, "GET", "/artifactory/api/security/keypair", "admin", ""), 200, key.Private)
 
 			for _, bad := range []string{key.Private, key.Public + key.Private, "not a key"} {
@@ -84,6 +88,7 @@ func TestAccInstanceGPGKeyOperations(t *testing.T) {
 			privacyStatus(t, w, w.call(t, "PUT", gpgPublicRoute, "reader", key.Public), 403, key.Private)
 			wantText(t, w.call(t, "PUT", gpgPublicRoute, "admin", key.Public), 200, "Public key is installed")
 			wantText(t, w.call(t, "GET", gpgPublicRoute, "reader", ""), 200, key.Public)
+			wantText(t, w.call(t, "GET", namedPublicRoute, "reader", ""), 200, key.Public)
 			if got := w.call(t, "GET", gpgPublicRoute, "reader", "").Header().Get("Content-Type"); !strings.HasPrefix(got, "text/plain") {
 				t.Errorf("public key content type %q", got)
 			}
@@ -121,6 +126,7 @@ func TestAccInstanceGPGKeyOperations(t *testing.T) {
 				t.Fatal(err)
 			}
 			privacyStatus(t, w, w.call(t, "GET", gpgPublicRoute, "reader", ""), 500, key.Private)
+			privacyStatus(t, w, w.call(t, "GET", namedPublicRoute, "reader", ""), 500, key.Private)
 
 			// The key pair API may hold the name as another type; it is not
 			// given a GPG half.

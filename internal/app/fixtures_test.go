@@ -533,6 +533,7 @@ func keypairStatusRows() []statusCase {
 		get     = "GET /artifactory/api/security/keypair/{keyPairName}"
 		del     = "DELETE /artifactory/api/security/keypair/{keyPairName}"
 		public  = "GET /artifactory/api/security/keypair/public/repositories/{repoKey}"
+		byName  = "GET /artifactory/api/security/keypair/{keyPairName}/public"
 		certs   = "GET /artifactory/api/system/security/certificates"
 		addCert = "POST /artifactory/api/system/security/certificates/{certificateAlias}"
 		delCert = "DELETE /artifactory/api/system/security/certificates/{certificateAlias}"
@@ -593,6 +594,14 @@ func keypairStatusRows() []statusCase {
 		{public, pk + "missing", "user", "", 404},
 		{public, pk + "signed-local", "", "", 401},
 		{public, pk + "signed-local", "anonymous", "", 200},
+
+		// By name, as jf setup apt --import-key asks for a repository's
+		// primaryKeyPairRef (#2514), with getKeyPair's callers.
+		{byName, kp + "/kp-used/public", "admin", "", 200},
+		{byName, kp + "/kp-used/public", "user", "", 200},
+		{byName, kp + "/kp-used/public", "anonymous", "", 200},
+		{byName, kp + "/kp-used/public", "", "", 401},
+		{byName, kp + "/kp-absent/public", "user", "", 404},
 
 		// A pair in use is deleted all the same, and its repository then has
 		// no pair (#473).

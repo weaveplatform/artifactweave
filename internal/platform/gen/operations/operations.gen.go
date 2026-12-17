@@ -441,6 +441,7 @@ var Table = []Operation{
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/security/keypair/verify", OperationID: "verifyKeyPair", Cost: "expensive", Idempotency: "safe"},
 	{Service: "artifactory", Method: "DELETE", Pattern: "/artifactory/api/security/keypair/{keyPairName}", OperationID: "deleteKeyPair", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/security/keypair/{keyPairName}", OperationID: "getKeyPair", Cost: "ordinary", Idempotency: "safe"},
+	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/security/keypair/{keyPairName}/public", OperationID: "getKeyPairPublicKey", Cost: "ordinary", Idempotency: "safe"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/security/keys/trusted", OperationID: "getTrustedKeys", Cost: "ordinary", Idempotency: "safe", Pagination: "complete"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/security/keys/trusted", OperationID: "setDistributionPublicGpgKey", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "DELETE", Pattern: "/artifactory/api/security/keys/trusted/{keyId}", OperationID: "deleteTrustedKey", Cost: "expensive", Idempotency: "natural"},

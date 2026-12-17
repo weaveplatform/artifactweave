@@ -360,6 +360,47 @@ func (s SecurityAPI) GetKeyPairPublicKeyPerRepository(
 	}
 }
 
+// GetKeyPairPublicKey returns one pair's public half by name: what
+// `jf setup apt --import-key` fetches for a Debian repository naming a
+// primaryKeyPairRef and writes unchanged as an armoured APT keyring
+// (jfrog-cli-artifactory apt/auth.go FetchAndInstallPublicKey). JFrog's own
+// TestAptSetup_ImportKey (jfrog-cli apt_test.go) runs that against a live
+// 7.x, so the route answers 200 with the armoured text. The REST resource is
+// closed source; the caller roles and the attachment name follow its UI twin
+// (KeyPairsUIResource.getPublicKey, GetPublicKeyService), and the 404s follow
+// getKeyPair, which jf reports as "no GPG signing key configured".
+func (s SecurityAPI) GetKeyPairPublicKey(
+	ctx context.Context,
+	req artgen.GetKeyPairPublicKeyRequestObject,
+) (artgen.GetKeyPairPublicKeyResponseObject, error) {
+	st, err := s.content()
+	if err != nil {
+		return nil, err
+	}
+	k, err := st.Keys().Keypair(ctx, req.KeyPairName)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		return nil, keypairNotFound(req.KeyPairName)
+	case err != nil:
+		return nil, s.internalError(ctx, "get key pair", err)
+	case k.PublicKey == "":
+		// The instance GPG pair is set one half at a time (setGpgPrivateKey).
+		return nil, apierror.New(http.StatusNotFound,
+			fmt.Sprintf("Key pair '%s' has no public key", req.KeyPairName))
+	}
+	if err := keymaterial.CheckPublic(string(k.Type), k.PublicKey); err != nil {
+		return nil, s.internalError(ctx, "download key pair public material", err)
+	}
+	disposition := mime.FormatMediaType("attachment",
+		map[string]string{"filename": publicKeyFile(k)})
+	return artgen.GetKeyPairPublicKey200TextResponse{
+		Body: k.PublicKey,
+		Headers: artgen.GetKeyPairPublicKey200ResponseHeaders{
+			ContentDisposition: &disposition,
+		},
+	}, nil
+}
+
 // GetCertificates lists the client certificates remote repositories may
 // present to upstreams.
 func (s SecurityAPI) GetCertificates(
