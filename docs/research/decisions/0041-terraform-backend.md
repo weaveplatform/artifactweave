@@ -214,7 +214,7 @@ state version answers 404.
   backoff and parks it once its attempts run out (decision 0033). A parked decryption runs
   again on the next state write to the repository, which asks for it afresh, and states
   already plain are skipped, so a rerun redoes nothing. No source says what 7.x does here
-  **[I]**; this rule is recommended to the product owner and **awaits confirmation**.
+  **[I]**; the product owner chose this rule (2026-12-17).
 - **Turning it on** applies to later writes only: states already stored keep their form
   **[I]**. The knowledge base's post-rotation check that states are "re-encrypted with the
   new master.key" suggests 7.x re-encrypts them too, and 7.161.26 marks a change either way
