@@ -53,7 +53,8 @@
 //
 // Implemented P2: the webhook store, as the metadata store's (pull request
 // 3). Moved here in P9d, which added Store and New. The webhook services that
-// call it arrive with P11.
+// call it arrive with P11; the owed events (webhook_pending) with P21 OBS-02
+// (#1767).
 //
 // # Testing
 //

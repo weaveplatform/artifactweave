@@ -28,8 +28,8 @@
 //     (TestAccSchemaGolden, on SQLite and PostgreSQL).
 //   - No foreign key leaves the stream (decision 0044, "No cross-module foreign
 //     keys"), so the stream migrates up and down on its own.
-//   - The stream owns 3 tables, which no other stream creates or references:
-//     webhooks, webhook_secrets and webhook_deliveries.
+//   - The stream owns 4 tables, which no other stream creates or references:
+//     webhooks, webhook_secrets, webhook_deliveries and webhook_pending.
 //
 // # References
 //
@@ -49,7 +49,9 @@
 //
 // # Status
 //
-// Implemented P9d: the baseline (issue 994).
+// Implemented P9d: the baseline (issue 994). P19a OBS-02 (#1767):
+// 0002_webhook_delivery, the events a subscription owes its receiver and
+// the troubleshooting record's domain, errors and event.
 //
 // # Testing
 //

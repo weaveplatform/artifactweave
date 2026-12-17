@@ -32,7 +32,7 @@ func RunSubscriptionFamilies(t *testing.T, newStore Factory) {
 		{"release_bundle_v2_promotion", []string{"release_bundle_v2_promotion_started", "release_bundle_v2_promotion_failed", "release_bundle_v2_promotion_completed"}},
 		{"artifact_lifecycle", []string{"archive", "restore"}},
 		{"xray_scan_status", []string{"done", "failed", "partial", "not_supported"}},
-		{"app_trust", []string{"future-gate-name"}},
+		{"app_trust", []string{"exit_gate_evaluation_validation_failed"}},
 		{"curation", []string{"future-policy-name"}},
 	}
 	st, ctx := newStore(t), t.Context()

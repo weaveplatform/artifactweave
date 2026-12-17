@@ -241,13 +241,18 @@ func (w webhookStore) List(
 	return out, nil
 }
 
-const deliveryCols = "webhook_key, event_id, event_type, attempted_at, status, elapsed_ms, request, response"
+const deliveryCols = "webhook_key, event_id, event_type, attempted_at, status, elapsed_ms, request, response, " +
+	"domain, errors, event"
 
 func (w webhookStore) AddDelivery(
 	ctx context.Context,
 	d model.WebhookDelivery,
 ) (model.WebhookDelivery, error) {
-	err := w.s.Tx(ctx, func(ctx context.Context) error {
+	errs, err := dialect.ToJSON(d.Errors)
+	if err != nil {
+		return model.WebhookDelivery{}, err
+	}
+	err = w.s.Tx(ctx, func(ctx context.Context) error {
 		ok, err := w.s.Exists(
 			ctx,
 			"find webhook "+d.WebhookKey,
@@ -272,12 +277,16 @@ func (w webhookStore) AddDelivery(
 			dialect.Millis(d.Elapsed),
 			dialect.RawJSON(d.Request),
 			dialect.RawJSON(d.Response),
+			d.Domain,
+			errs,
+			dialect.RawJSON(d.Event),
 		)
 		return err
 	})
 	if err != nil {
 		return model.WebhookDelivery{}, err
 	}
+	d.ProjectKey = ""
 	return kernel.Normalise(d), nil
 }
 
@@ -288,46 +297,51 @@ func (w webhookStore) Deliveries(
 	where := []string{"1 = 1"}
 	var args []any
 	if f.WebhookKey != "" {
-		where, args = append(where, "webhook_key = ?"), append(args, f.WebhookKey)
+		where, args = append(where, "d.webhook_key = ?"), append(args, f.WebhookKey)
 	}
 	if !f.From.IsZero() {
-		where, args = append(where, "attempted_at >= ?"), append(args, f.From.UnixMicro())
+		where, args = append(where, "d.attempted_at >= ?"), append(args, f.From.UnixMicro())
 	}
 	if !f.To.IsZero() {
-		where, args = append(where, "attempted_at < ?"), append(args, f.To.UnixMicro())
+		where, args = append(where, "d.attempted_at < ?"), append(args, f.To.UnixMicro())
 	}
+	if f.AfterID > 0 {
+		where, args = append(where, "d.id > ?"), append(args, f.AfterID)
+	}
+	order := " ORDER BY COALESCE(d.attempted_at, 0) DESC, d.id DESC"
+	if f.Oldest {
+		order = " ORDER BY d.id"
+	}
+	cols := "d.id, d." + strings.ReplaceAll(deliveryCols, ", ", ", d.") + ", w.project_key"
 	var out []model.WebhookDelivery
 	err := w.s.Rows(
 		ctx,
 		"list deliveries",
-		"SELECT id, "+deliveryCols+" FROM webhook_deliveries WHERE "+
-			strings.Join(
-				where,
-				" AND ",
-			)+" ORDER BY COALESCE(attempted_at, 0) DESC, id DESC LIMIT ?",
+		"SELECT "+cols+" FROM webhook_deliveries d JOIN webhooks w ON w.key = d.webhook_key WHERE "+
+			strings.Join(where, " AND ")+order+" LIMIT ?",
 		append(args, dialect.LimitOr(f.Limit)),
 		func(r *sql.Rows) error {
 			var (
-				v         model.WebhookDelivery
-				attempted sql.NullInt64
-				elapsed   int64
-				req, resp sql.NullString
+				v                model.WebhookDelivery
+				attempted        sql.NullInt64
+				elapsed          int64
+				req, resp, event sql.NullString
+				errs             sql.NullString
 			)
 			err := r.Scan(
-				&v.ID,
-				&v.WebhookKey,
-				&v.EventID,
-				&v.EventType,
-				&attempted,
-				&v.Status,
-				&elapsed,
-				&req,
-				&resp,
+				&v.ID, &v.WebhookKey, &v.EventID, &v.EventType, &attempted, &v.Status, &elapsed,
+				&req, &resp, &v.Domain, &errs, &event, &v.ProjectKey,
 			)
+			if err != nil {
+				return err //nolint:wrapcheck // wrapped by Rows
+			}
 			v.AttemptedAt, v.Elapsed = dialect.FromMicros(attempted), dialect.FromMillis(elapsed)
-			v.Request, v.Response = dialect.FromRaw(req), dialect.FromRaw(resp)
+			v.Request, v.Response, v.Event = dialect.FromRaw(req), dialect.FromRaw(resp), dialect.FromRaw(event)
+			if err := dialect.FromJSON(errs, &v.Errors); err != nil {
+				return err
+			}
 			out = append(out, v)
-			return err //nolint:wrapcheck // wrapped by Rows
+			return nil
 		},
 	)
 	return out, err
@@ -340,4 +354,69 @@ func (w webhookStore) PruneDeliveries(ctx context.Context, before time.Time) (in
 		"DELETE FROM webhook_deliveries WHERE attempted_at < ?",
 		before.UnixMicro(),
 	)
+}
+
+func (w webhookStore) TrimDeliveries(ctx context.Context, keep int) (int64, error) {
+	// The derived table lets MySQL-like engines and both dialects here read
+	// the cut-off from the table the statement deletes from.
+	return w.s.Exec(ctx, "trim deliveries",
+		"DELETE FROM webhook_deliveries WHERE id <= (SELECT id FROM (SELECT id FROM webhook_deliveries "+
+			"ORDER BY id DESC LIMIT 1 OFFSET ?) AS cut)", keep)
+}
+
+const pendingCols = "webhook_key, delivery_key, event_id, created_at, started_at, attempts, errors, event"
+
+func (w webhookStore) AddPending(ctx context.Context, p model.PendingDelivery) (bool, error) {
+	errs, err := dialect.ToJSON(p.Errors)
+	if err != nil {
+		return false, err
+	}
+	var added bool
+	err = w.s.Tx(ctx, func(ctx context.Context) error {
+		ok, err := w.s.Exists(ctx, "find webhook "+p.WebhookKey,
+			"SELECT 1 FROM webhooks WHERE key = ?"+w.s.LockClause(ctx), p.WebhookKey)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return fmt.Errorf("webhook %s: %w", p.WebhookKey, kernel.ErrNotFound)
+		}
+		n, err := w.s.Exec(ctx, "add pending delivery "+p.WebhookKey,
+			dialect.InsertIgnore("webhook_pending", dialect.OpsCols(pendingCols), []string{"webhook_key", "delivery_key"}),
+			p.WebhookKey, p.DeliveryKey, p.EventID, dialect.Micros(p.Created), dialect.Micros(p.Started),
+			p.Attempts, errs, dialect.RawJSON(p.Event))
+		added = n == 1
+		return err
+	})
+	return added, err
+}
+
+func (w webhookStore) NextPending(ctx context.Context, webhookKey string) (model.PendingDelivery, error) {
+	var (
+		p                model.PendingDelivery
+		created, started sql.NullInt64
+		errs, event      sql.NullString
+	)
+	err := w.s.Q(ctx).QueryRowContext(ctx, w.s.Dialect().Rebind(
+		"SELECT id, "+pendingCols+" FROM webhook_pending WHERE webhook_key = ? ORDER BY id LIMIT 1"),
+		webhookKey).Scan(&p.ID, &p.WebhookKey, &p.DeliveryKey, &p.EventID, &created, &started, &p.Attempts, &errs, &event)
+	if err != nil {
+		return model.PendingDelivery{}, w.s.Wrap("next pending delivery "+webhookKey, err)
+	}
+	p.Created, p.Started, p.Event = dialect.FromMicros(created), dialect.FromMicros(started), dialect.FromRaw(event)
+	return p, dialect.FromJSON(errs, &p.Errors)
+}
+
+func (w webhookStore) UpdatePending(ctx context.Context, p model.PendingDelivery) error {
+	errs, err := dialect.ToJSON(p.Errors)
+	if err != nil {
+		return err
+	}
+	return w.s.ExecOne(ctx, "update pending delivery",
+		"UPDATE webhook_pending SET started_at = ?, attempts = ?, errors = ? WHERE id = ?",
+		dialect.Micros(p.Started), p.Attempts, errs, p.ID)
+}
+
+func (w webhookStore) DeletePending(ctx context.Context, id int64) error {
+	return w.s.ExecOne(ctx, "delete pending delivery", "DELETE FROM webhook_pending WHERE id = ?", id)
 }
