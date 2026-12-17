@@ -49,10 +49,8 @@ func (s ArtifactoryAPI) GetConnectableRepositories(
 		types = repo.PackageTypesNamed(*t)
 	}
 	search := strings.ToLower(httpkit.Deref(req.Params.KeySearch))
+	// requireProject has refused a server without projects.
 	out := artgen.GetConnectableRepositories200JSONResponse{Repos: []artgen.ConnectableRepo{}}
-	if projects == nil {
-		return out, nil
-	}
 	shares, err := projects.ProjectShares(ctx, req.ProjectKey)
 	if err != nil {
 		return nil, s.InternalError(ctx, "read project shares", err)

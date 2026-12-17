@@ -9,7 +9,9 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
@@ -179,4 +181,63 @@ func TestUnitProjectSourceChainsAndDerivedOwner(t *testing.T) {
 	// Without the access module's projects nothing is connectable.
 	r := NewRepositories(db, testKeys, nil)
 	badRequest(t, r.Create(ctx, scopedRemote("beta-npm", "beta", "alpha-npm", repo.NPM)), "not a connectable repository")
+}
+
+// sourceFailRepos fails reading the repository named key, and every owner
+// read, with err.
+type sourceFailRepos struct {
+	port.RepoStore
+	key string
+	err error
+}
+
+func (f sourceFailRepos) Get(ctx context.Context, key string) (repo.Config, error) {
+	if strings.EqualFold(key, f.key) {
+		return repo.Config{}, f.err
+	}
+	return f.RepoStore.Get(ctx, key) //nolint:wrapcheck // a test double
+}
+
+func (f sourceFailRepos) ProjectRepository(context.Context, string) (artifactsapi.ProjectRepository, error) {
+	return artifactsapi.ProjectRepository{}, f.err
+}
+
+// sourceFailStore is a store whose repository store fails as sourceFailRepos.
+type sourceFailStore struct {
+	*inmem.Store
+	key string
+	err error
+}
+
+func (f sourceFailStore) Repos() port.RepoStore {
+	return sourceFailRepos{RepoStore: f.Store.Repos(), key: f.key, err: f.err}
+}
+
+// TestUnitProjectSourceStoreFailures: a failed read of the shared
+// repository, its share, a chain link or its owner is the caller's error,
+// never a 400 that would blame the configuration.
+func TestUnitProjectSourceStoreFailures(t *testing.T) {
+	ctx := context.Background()
+	boom := errors.New("boom")
+	db, projects := sourceWorld(t)
+
+	r := NewRepositories(sourceFailStore{Store: db, key: "alpha-npm", err: boom}, testKeys, projects)
+	if err := r.Create(ctx, scopedRemote("beta-npm", "beta", "alpha-npm", repo.NPM)); !errors.Is(err, boom) {
+		t.Fatalf("shared repository read: %v", err)
+	}
+	failing := &accessapitest.Projects{Projects: projects.Projects, Err: boom}
+	r = NewRepositories(db, testKeys, failing)
+	if err := r.Create(ctx, scopedRemote("beta-npm", "beta", "alpha-npm", repo.NPM)); !errors.Is(err, boom) {
+		t.Fatalf("share read: %v", err)
+	}
+
+	link := scopedRemote("chain-x", "alpha", "chain-y", repo.Generic)
+	repos := sourceFailRepos{RepoStore: db.Repos(), key: "chain-y", err: boom}
+	if err := checkSourceCycle(ctx, repos, "new", link); !errors.Is(err, boom) {
+		t.Fatalf("chain read: %v", err)
+	}
+	c := scopedRemote("beta-npm", "beta", "alpha-npm", repo.NPM)
+	if err := UpstreamProject(ctx, repos, &c); !errors.Is(err, boom) {
+		t.Fatalf("owner read: %v", err)
+	}
 }
