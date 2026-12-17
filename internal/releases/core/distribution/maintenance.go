@@ -349,7 +349,8 @@ func (d *Distributor) unlock(ctx context.Context, s stuckTracker, now time.Time,
 // StopAll runs STOP_ALL for an administrator with token: it redeems the
 // token and, unless dryRun, aborts every job that is not final, as Abort
 // does, cancelling its stream, which withdraws the entries its edge has
-// not acknowledged [I], and settles each tracker, so every unfinished
+// not acknowledged [I], or forgetting it when it diverged, and settles
+// each tracker, so every unfinished
 // tracker ends Failed, in the transaction that redeems the token. The
 // report counts what it ended, or would end on a dry run, which changes
 // nothing but the token.
@@ -401,7 +402,7 @@ func (d *Distributor) StopAll(ctx context.Context, p kernel.Principal, token str
 }
 
 // end ends every job of tracker id that is not final, at now, as mark sets
-// it, after cancelling its stream, and settles the tracker, as by.
+// it, after releasing its stream, and settles the tracker, as by.
 func (d *Distributor) end(ctx context.Context, id int64, now time.Time, by string, mark func(*model.DistributionJob)) error {
 	jobs, err := d.Store.Distribution().Jobs(ctx, id)
 	if err != nil {
@@ -411,10 +412,8 @@ func (d *Distributor) end(ctx context.Context, id int64, now time.Time, by strin
 		if j.Status.Final() {
 			continue
 		}
-		if j.Stream != "" {
-			if err := d.Transport.Cancel(ctx, j.Stream); err != nil && !errors.Is(err, kernel.ErrNotFound) {
-				return fmt.Errorf("cancel %s: %w", j.Stream, err)
-			}
+		if err := d.release(ctx, j.Stream); err != nil {
+			return err
 		}
 		mark(&j)
 		j.Finished, j.FilesInProgress = now, nil
@@ -427,6 +426,31 @@ func (d *Distributor) end(ctx context.Context, id int64, now time.Time, by strin
 	}
 	_, err = d.settle(ctx, id, now, by)
 	return err
+}
+
+// release lets go of a job's stream as STOP_ALL ends the job: it forgets a
+// stream that diverged from its edge (DistributionTransport.Abandon), as
+// UNLOCK_STUCK does, since the abort entry Cancel appends could never reach
+// the edge and the stream would linger until it was lost (DIST-RESET-01);
+// it cancels any other. A stream already gone is no failure.
+func (d *Distributor) release(ctx context.Context, stream string) error {
+	if stream == "" {
+		return nil
+	}
+	diverged, err := d.Transport.Diverged(ctx, stream)
+	if err != nil {
+		return fmt.Errorf("divergence of %s: %w", stream, err)
+	}
+	if diverged {
+		if err := d.Transport.Abandon(ctx, stream); err != nil && !errors.Is(err, kernel.ErrNotFound) {
+			return fmt.Errorf("abandon %s: %w", stream, err)
+		}
+		return nil
+	}
+	if err := d.Transport.Cancel(ctx, stream); err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		return fmt.Errorf("cancel %s: %w", stream, err)
+	}
+	return nil
 }
 
 // LastDaysRequest is a distributeByLastDays body.

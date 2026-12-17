@@ -504,6 +504,66 @@ func TestUnitStopAll(t *testing.T) {
 	}
 }
 
+// TestUnitStopAllDiverged: STOP_ALL aborts a job whose stream diverged
+// like any other, but forgets its stream instead of cancelling it, since
+// the abort entry Cancel appends could never be delivered; a failure to
+// read divergence or forget the stream changes nothing and keeps the
+// token, and a stream already gone is no failure.
+func TestUnitStopAllDiverged(t *testing.T) {
+	ctx := t.Context()
+	g, _ := maintRig(t, 71, 72)
+	g.version(t, "app", "1", model.BundleSigned)
+	both, err := g.d.Distribute(ctx, admin, "app", "1", Request{Rules: []model.DistributionRule{{CountryCodes: []string{"*"}}}})
+	must(t, err)
+	const diverged, sibling = "distribution:71:jfrt@lisbon", "distribution:71:jfrt@paris"
+	g.tr.diverged = map[string]bool{diverged: true}
+	g.tr.canceled = nil
+
+	token, err := g.d.IssueToken(ctx, admin, model.StopAll)
+	must(t, err)
+	for _, fault := range []*error{&g.tr.divergedErr, &g.tr.abandonErr} {
+		*fault = errors.New("store down")
+		if _, err := g.d.StopAll(ctx, admin, token, false); !errors.Is(err, *fault) {
+			t.Fatalf("stop all: %v", err)
+		}
+		*fault = nil
+		for _, j := range g.jobs(t, both.Tracker) {
+			if j.Status != model.JobInQueue {
+				t.Fatalf("a failed stop changed %+v", j)
+			}
+		}
+	}
+
+	rep, err := g.d.StopAll(ctx, admin, token, false)
+	must(t, err)
+	if rep != (StopReport{Flushed: true, Trackers: 1, Jobs: 2, Artifacts: 4}) {
+		t.Fatalf("run %+v", rep)
+	}
+	if !slices.Equal(g.tr.abandoned, []string{diverged}) || !slices.Equal(g.tr.canceled, []string{sibling}) {
+		t.Fatalf("abandoned %v, canceled %v", g.tr.abandoned, g.tr.canceled)
+	}
+	for _, j := range g.jobs(t, both.Tracker) {
+		if status, general := j.Wire(); status != model.JobFailed || general != model.GeneralAborted {
+			t.Fatalf("job %+v", j)
+		}
+	}
+	if tr := g.tracker(t, both.Tracker); tr.Status != model.JobFailed || tr.Finished.IsZero() {
+		t.Fatalf("tracker %+v", tr)
+	}
+
+	g.version(t, "app", "2", model.BundleSigned)
+	gone := g.distributeTo(t, "app", "2")
+	g.tr.diverged = map[string]bool{g.jobs(t, gone)[0].Stream: true}
+	g.tr.abandonErr = kernel.ErrNotFound
+	token, err = g.d.IssueToken(ctx, admin, model.StopAll)
+	must(t, err)
+	_, err = g.d.StopAll(ctx, admin, token, false)
+	must(t, err)
+	if j := g.jobs(t, gone)[0]; j.Status != model.JobAborted {
+		t.Fatalf("job of a stream already gone %+v", j)
+	}
+}
+
 // TestUnitRedistributeLastDays: the window's versions with a completed
 // job are redistributed once each, oldest first, to the edge named; a
 // version only failed, distributed outside the window or deleted since is

@@ -543,7 +543,10 @@ refused 403 and anonymous 401.
 - `STOP_ALL` aborts every job that is not final, as `abort` does (sent as `Failed` with
   `Distribution aborted`), and every unfinished tracker ends `Failed`. JFrog's flush of
   the task queue is served by cancelling each job's stream, which withdraws the entries
-  its edge has not acknowledged **[I]**; `tasksQueueFlushed` is `true` on a run.
+  its edge has not acknowledged **[I]**; `tasksQueueFlushed` is `true` on a run. A job
+  whose stream diverged is aborted the same way, but its stream is forgotten at once, as
+  `UNLOCK_STUCK` forgets it, with no `abort` entry the stream could not deliver
+  (#2414); before, the entry stayed queued until the stream was lost.
   `affectedTrackers` counts the unfinished trackers, `affectedEdgeTrackers` their jobs
   that are not final, and `affectedEdgeTrackerArtifacts` those jobs' files not yet
   distributed **[I]**.
@@ -637,7 +640,8 @@ more and is never resynchronised, while other jobs, edges and new distributions 
 streams of their own. Left alone, the source's job reads as it did at the backup and fails
 with `Distribution stream lost` at the retention window, or after twice the idle bound
 when the edge acknowledged every entry; a restored edge's source job is final already.
-`UNLOCK_STUCK` ends a diverged job sooner, as above. The operator then redistributes the
+`UNLOCK_STUCK` ends a diverged job sooner, as above, and so does `STOP_ALL`, which
+aborts it and forgets its stream along with ending every other distribution. The operator then redistributes the
 version to that edge with `distribute` or `distributeByLastDays`, JFrog's documented
 answer to a failed distribution **[D]**
 ([Distribute a Release Bundle (v1)](https://docs.jfrog.com/artifactory/docs/distribute-a-release-bundle-v1.md),

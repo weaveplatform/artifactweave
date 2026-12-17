@@ -9,18 +9,35 @@ import (
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/releases/core/distribution"
+	"github.com/weaveplatform/artifactweave/internal/releases/core/model"
 	"github.com/weaveplatform/artifactweave/test/peers"
 )
 
 func TestAccDistributionResetSQLite(t *testing.T) {
 	t.Parallel()
-	testDistributionReset(t, peers.SQLite)
+	testDistributionReset(t, peers.SQLite, unlockStuck)
 }
 
 func TestAccDistributionResetPostgres(t *testing.T) {
 	t.Parallel()
-	testDistributionReset(t, peers.Postgres)
+	testDistributionReset(t, peers.Postgres, unlockStuck)
 }
+
+func TestAccDistributionResetStopAllSQLite(t *testing.T) {
+	t.Parallel()
+	testDistributionReset(t, peers.SQLite, stopAll)
+}
+
+func TestAccDistributionResetStopAllPostgres(t *testing.T) {
+	t.Parallel()
+	testDistributionReset(t, peers.Postgres, stopAll)
+}
+
+// The maintenance actions that end a diverged job.
+const (
+	unlockStuck = "UNLOCK_STUCK"
+	stopAll     = "STOP_ALL"
+)
 
 // resetTracker is the part of a tracker read the reset scenario checks.
 type resetTracker struct {
@@ -83,12 +100,14 @@ func manifestDigest(t *testing.T, in *peers.Instance, name, version string) stri
 // Paris keeps receiving: app/2 completes there. A refused unlock and a dry
 // run change nothing and leave the token to run; the unlock fails only
 // Lisbon's job, with "Distribution stream diverged", and forgets its
-// stream; Paris's job stays Completed. Redistributing app/1 to Lisbon is
-// an ordinary distribution: it completes with the same signed manifest,
-// and Lisbon serves the files. Before #2414 the tracker was not listed
-// and UNLOCK_STUCK left it as it was, until the job was lost after two
+// stream; Paris's job stays Completed. STOP_ALL, run instead, aborts
+// Lisbon's job and forgets its stream too, sending no abort. Redistributing
+// app/1 to Lisbon is an ordinary distribution: it completes with the same
+// signed manifest, and Lisbon serves the files. Before #2414 the tracker
+// was not listed and UNLOCK_STUCK left it as it was, and STOP_ALL kept the
+// stream with an abort it could not deliver, until it was lost after two
 // retention windows.
-func testDistributionReset(t *testing.T, driver peers.Driver) {
+func testDistributionReset(t *testing.T, driver peers.Driver, action string) {
 	c := peers.Start(t, peers.Options{
 		Instances: 3, Driver: driver,
 		Distribution: func(i int) map[string]any {
@@ -224,51 +243,57 @@ func testDistributionReset(t *testing.T, driver peers.Driver) {
 		var got struct {
 			Token string `json:"token"`
 		}
-		if err := json.Unmarshal([]byte(expect(t, src, http.MethodGet, maintenance+"/generate_token/UNLOCK_STUCK", "", http.StatusOK)), &got); err != nil || got.Token == "" {
+		if err := json.Unmarshal([]byte(expect(t, src, http.MethodGet, maintenance+"/generate_token/"+action, "", http.StatusOK)), &got); err != nil || got.Token == "" {
 			t.Fatalf("a token: %v", err)
 		}
 		return got.Token
 	}
 	execute := func(query, tok string, want int) string {
 		t.Helper()
-		status, _, out := src.DoHeader(t, http.MethodPost, maintenance+"/execute/UNLOCK_STUCK"+query, tok,
+		status, _, out := src.DoHeader(t, http.MethodPost, maintenance+"/execute/"+action+query, tok,
 			http.Header{"Content-Type": {"text/plain"}})
 		if status != want {
-			t.Fatalf("execute UNLOCK_STUCK%s: %d %s, want %d", query, status, out, want)
+			t.Fatalf("execute %s%s: %d %s, want %d", action, query, status, out, want)
 		}
 		return out
 	}
 	// Refused: anonymous, and a token that is not one. The token sent
 	// anonymously is not spent.
 	tok := token()
-	if status, out := src.DoAs(t, "", "", http.MethodPost, maintenance+"/execute/UNLOCK_STUCK?dryRun=false", tok); status != http.StatusUnauthorized {
-		t.Fatalf("anonymous unlock: %d %s", status, out)
+	if status, out := src.DoAs(t, "", "", http.MethodPost, maintenance+"/execute/"+action+"?dryRun=false", tok); status != http.StatusUnauthorized {
+		t.Fatalf("anonymous %s: %d %s", action, status, out)
 	}
 	execute("?dryRun=false", "not a token", http.StatusBadRequest)
 	restored("refused")
-	// A dry run lists the tracker and changes nothing.
-	if out := execute("", tok, http.StatusAccepted); !strings.Contains(out, `"unlocked":false`) || !strings.Contains(out, `"distributionTrackerId":`+strconv.FormatInt(first, 10)) {
+	// A dry run reports the tracker and changes nothing.
+	dry, run, general := `"unlocked":false`, `"unlocked":true`, distribution.GeneralDiverged
+	if action == stopAll {
+		dry, run, general = `"tasksQueueFlushed":false`, `"tasksQueueFlushed":true`, model.GeneralAborted
+	}
+	if out := execute("", tok, http.StatusAccepted); !strings.Contains(out, dry) ||
+		(action == unlockStuck && !strings.Contains(out, `"distributionTrackerId":`+strconv.FormatInt(first, 10))) ||
+		(action == stopAll && !strings.Contains(out, `"affectedTrackers":1`)) {
 		t.Fatalf("dry run: %s", out)
 	}
 	restored("dry run")
 
 	tok = token()
-	if out := execute("?dryRun=false", tok, http.StatusAccepted); !strings.Contains(out, `"unlocked":true`) {
-		t.Fatalf("unlock: %s", out)
+	if out := execute("?dryRun=false", tok, http.StatusAccepted); !strings.Contains(out, run) {
+		t.Fatalf("%s: %s", action, out)
 	}
 	execute("?dryRun=false", tok, http.StatusBadRequest)
 	r := trackerByID(t, src, "app", "1", first)
-	if pt, ptErr := r.site("edge-pt"); r.Status != "Failed" || pt != "Failed" || ptErr != distribution.GeneralDiverged {
-		t.Fatalf("unlocked: %+v", r)
+	if pt, ptErr := r.site("edge-pt"); r.Status != "Failed" || pt != "Failed" || ptErr != general {
+		t.Fatalf("after %s: %+v", action, r)
 	}
 	if fr, _ := r.site("edge-fr"); fr != "Completed" {
-		t.Fatalf("Paris's job after the unlock: %+v", r)
+		t.Fatalf("Paris's job after %s: %+v", action, r)
 	}
 	if src.KnowsDistributionStream(t, lisbonID, stream) {
 		t.Fatalf("the source kept %s", stream)
 	}
 	if list := stuck(); len(list) != 0 {
-		t.Fatalf("stuck after the unlock: %s", fmtJSON(list))
+		t.Fatalf("stuck after %s: %s", action, fmtJSON(list))
 	}
 	absent(t, []*peers.Instance{lisbon}, "dist/app/1/a.bin")
 

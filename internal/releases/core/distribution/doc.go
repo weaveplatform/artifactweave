@@ -76,7 +76,8 @@
 //     maintenance" [I], cancelling their streams, or a diverged job alone
 //     with "Distribution stream diverged" [I], forgetting its stream
 //     (DistributionTransport.Abandon), or aborts every job that is not
-//     final, cancelling their streams, unless a dry run.
+//     final, cancelling their streams or forgetting a diverged one, unless
+//     a dry run.
 //     RedistributeLastDays distributes to one edge each version
 //     distributed and completed somewhere in a window of up to seven UTC
 //     days [I].

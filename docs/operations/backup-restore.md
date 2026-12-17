@@ -488,6 +488,11 @@ To end the job sooner and deliver the version again, act on the source:
 5. Verify that the new tracker reads `Completed` and the edge serves the
    files.
 
+`STOP_ALL` also ends a diverged job at once, as part of stopping every
+unfinished distribution: the job fails with `Distribution aborted` and its
+stream is forgotten, with no abort sent. Use it only when every
+distribution is to stop.
+
 Only an administrator with a fresh token can unlock. Anonymous callers get
 401 and other users 403. A missing, used, expired or other-action token
 gets 400. A refused request, a dry run and a run that fails part way leave
@@ -499,7 +504,7 @@ The edge's own job of the forgotten stream ends at its idle bound, which
 releases anything it staged. The source refuses its late status, and the
 edge then forgets the stream. Nothing staged there is ever served.
 
-Proven by: TestAccDistributionResetSQLite
+Proven by: TestAccDistributionResetSQLite and TestAccDistributionResetStopAllSQLite
 
 ## Master key versions
 
