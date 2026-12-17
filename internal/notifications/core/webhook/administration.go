@@ -27,6 +27,9 @@ type Administration struct {
 	Authorize func(context.Context, kernel.ScopeActions) (Policy, error)
 	// Tester sends test deliveries; nil refuses them.
 	Tester Tester
+	// Troubleshooting is webhooks.troubleshooting_enabled: off, Records
+	// still authorizes its caller and then reads none.
+	Troubleshooting bool
 }
 
 func (a Administration) run(ctx context.Context, action kernel.ScopeActions, fn func(context.Context, Policy) error) error {

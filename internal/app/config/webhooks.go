@@ -19,6 +19,10 @@ type Webhooks struct {
 	// AllowPrivateTargets lets a receiver resolve to a loopback, private,
 	// link-local or unique-local address, which is refused by default.
 	AllowPrivateTargets bool `yaml:"allow_private_targets"`
+	// TroubleshootingEnabled keeps troubleshooting records, off by
+	// default as JFrog's self-managed event.webhooks.troubleshooting.enabled
+	// is.
+	TroubleshootingEnabled bool `yaml:"troubleshooting_enabled"`
 }
 
 func defaultWebhooks() Webhooks {
@@ -32,6 +36,7 @@ var webhookKeys = []string{
 	"webhooks.retry_wait",
 	"webhooks.timeout",
 	"webhooks.allow_private_targets",
+	"webhooks.troubleshooting_enabled",
 }
 
 func setWebhooks(w *Webhooks, sub, key, value string) error {
@@ -44,6 +49,8 @@ func setWebhooks(w *Webhooks, sub, key, value string) error {
 		return setDuration(&w.Timeout, key, value)
 	case "allow_private_targets":
 		return setBool(&w.AllowPrivateTargets, key, value)
+	case "troubleshooting_enabled":
+		return setBool(&w.TroubleshootingEnabled, key, value)
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownKey, key)
 	}

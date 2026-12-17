@@ -116,6 +116,8 @@ func newFixture(t *testing.T) *fixture {
 		Store: f.store, Queue: f.queue, Repositories: repos{"libs-local": repo.Local},
 		Transport: &delivery.Transport{Revocation: revocation.Off(), AllowPrivateTargets: true, Timeout: 2 * time.Second},
 		Origin:    func(context.Context) (delivery.Origin, error) { return origin, nil },
+		// The records are what most of these tests read.
+		Troubleshooting: true,
 	}
 	if err := f.svc.Subscribe(f.bus); err != nil {
 		t.Fatal(err)
@@ -525,5 +527,28 @@ func TestUnitDeliveryRetryable(t *testing.T) {
 		if got := delivery.Retryable(c.r, c.err); got != c.want {
 			t.Errorf("%+v %v: %v", c.r, c.err, got)
 		}
+	}
+}
+
+// With troubleshooting off (webhooks.troubleshooting_enabled, JFrog's
+// self-managed default) a failed handling and a debug subscription's
+// success are delivered and settled as before, and leave no record.
+func TestUnitDeliveryTroubleshootingOffKeepsNoRecord(t *testing.T) {
+	f := newFixture(t)
+	f.svc.Troubleshooting = false
+	failing, ok := newReceiver(t, http.StatusNotFound), newReceiver(t, http.StatusOK)
+	f.hook("a", failing.srv.URL+"/in")
+	f.hook("b", ok.srv.URL+"/in", func(w *model.WebhookSubscription) { w.Debug = true })
+	f.deploy("one.jar")
+	for _, key := range []string{"a", "b"} {
+		if err := f.run(key); err != nil {
+			t.Fatal(err)
+		}
+		if _, owed := f.pending(key); owed {
+			t.Errorf("%s still owes the event", key)
+		}
+	}
+	if failing.count() != 1 || ok.count() != 1 || len(f.records()) != 0 {
+		t.Fatalf("requests %d and %d, records %+v", failing.count(), ok.count(), f.records())
 	}
 }

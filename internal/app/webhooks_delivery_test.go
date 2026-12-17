@@ -93,6 +93,7 @@ func testWebhookDeliveryOverStores(t *testing.T, backend string) {
 	cfg.Listen = "127.0.0.1:0"
 	cfg.Bootstrap.AdminPassword = password
 	cfg.Webhooks.AllowPrivateTargets = true
+	cfg.Webhooks.TroubleshootingEnabled = true
 	cfg.Webhooks.RetryWait = 100 * time.Millisecond
 	cfg.Webhooks.RetryCount = 3
 	if backend == "postgres" {

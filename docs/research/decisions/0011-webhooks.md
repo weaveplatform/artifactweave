@@ -65,10 +65,20 @@ value the documented `openssl sha256 -hmac` check prints [D]. That the signature
 the same header is **[I]**: no JFrog page names the header for the signed mode, and one
 third-party receiver checks it there.
 
-Every event handling leaves one record, readable through
+With troubleshooting enabled, each failed event handling, and every handling of a
+subscription with `debug`, leaves one record, readable through
 `/event/api/v1/troubleshooting` as newline-separated JSON in the documented record shape
 ([webhooks troubleshooting](https://docs.jfrog.com/integrations/docs/webhooks-troubleshooting.md)) [D];
-secrets in the recorded request are masked. `POST /event/api/v1/subscriptions/test` sends one
+secrets in the recorded request are masked. Troubleshooting is off by default, as a self-managed
+platform ships `event.webhooks.troubleshooting.enabled: false`
+([system YAML](https://docs.jfrog.com/installation/docs/artifactory-system-yaml.md)) [D], and
+`webhooks.troubleshooting_enabled` turns it on (owner decision, 2026-12-17). Off, no record is kept and
+every troubleshooting read, after the caller is authorized, answers 200 with no record and ends [I].
+The `webhooks.*` keys keep this configuration file's snake_case names rather than JFrog's
+`retryCount`/`retryWaitMillis`/`timeoutMillis` (owner decision, 2026-12-17). A handler with no
+named proxy connects directly, not through the platform default proxy [I]. AppTrust's
+`projectKey`, `applicationKeys` and `stages` criteria are stored and echoed but not matched:
+nothing produces AppTrust events until P25, which owns matching them. `POST /event/api/v1/subscriptions/test` sends one
 sample event once, without retry or record, and answers 200 when the receiver answered 2xx
 and 400 otherwise [I]. The test and troubleshooting work belongs to
 [#1768](https://github.com/weaveplatform/artifactweave/issues/1768) and the qualification to

@@ -56,6 +56,9 @@ type Delivery struct {
 	RetryWait           time.Duration
 	Timeout             time.Duration
 	AllowPrivateTargets bool
+	// TroubleshootingEnabled keeps troubleshooting records; off, none is
+	// stored and the troubleshooting read answers none.
+	TroubleshootingEnabled bool
 }
 
 // Module owns subscription configuration and delivery: a consumer of the
@@ -85,13 +88,14 @@ func New(d Deps) (*Module, error) {
 	}
 	svc := &delivery.Service{
 		Store: d.Store, Repositories: d.Repositories, Transport: transport, Origin: d.origin,
-		RetryCount: d.Delivery.RetryCount, Log: d.Log,
+		RetryCount: d.Delivery.RetryCount, Troubleshooting: d.Delivery.TroubleshootingEnabled, Log: d.Log,
 	}
 	m := &Module{deliver: svc, subscriptions: webhook.Administration{
-		Service:   webhook.Service{Store: d.Store},
-		Validator: webhook.Validator{Repositories: d.Repositories},
-		Authorize: d.currentPolicy,
-		Tester:    svc,
+		Service:         webhook.Service{Store: d.Store},
+		Validator:       webhook.Validator{Repositories: d.Repositories},
+		Authorize:       d.currentPolicy,
+		Tester:          svc,
+		Troubleshooting: d.Delivery.TroubleshootingEnabled,
 	}}
 	if d.Work == nil {
 		return m, nil

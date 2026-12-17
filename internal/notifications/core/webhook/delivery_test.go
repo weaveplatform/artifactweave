@@ -38,7 +38,8 @@ func admin(st *inmem.Store, tester webhook.Tester) webhook.Administration {
 		Authorize: func(context.Context, kernel.ScopeActions) (webhook.Policy, error) {
 			return projectOnly{}, nil
 		},
-		Tester: tester,
+		Tester:          tester,
+		Troubleshooting: true,
 	}
 }
 
@@ -174,5 +175,29 @@ func TestUnitWebhookAdministrationRecords(t *testing.T) {
 	window, _, _ := a.Records(ctx, webhook.RecordQuery{From: time.Unix(120, 0)})
 	if len(window) != 0 {
 		t.Errorf("window %d", len(window))
+	}
+}
+
+// With troubleshooting off the caller is still authorized, and no record
+// is read, whatever the store holds.
+func TestUnitWebhookAdministrationRecordsOff(t *testing.T) {
+	st := inmem.New(memtx.New())
+	ctx := t.Context()
+	if _, err := (webhook.Service{Store: st}).Create(ctx, validInput()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Webhooks().AddDelivery(ctx, model.WebhookDelivery{
+		WebhookKey: validInput().Key, Domain: model.DomainArtifact, AttemptedAt: time.Unix(60, 0), Request: []byte(`{}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := admin(st, nil)
+	a.Troubleshooting = false
+	if got, last, err := a.Records(ctx, webhook.RecordQuery{}); err != nil || len(got) != 0 || last != 0 {
+		t.Fatalf("records with troubleshooting off: %d, %d, %v", len(got), last, err)
+	}
+	a.Authorize = func(context.Context, kernel.ScopeActions) (webhook.Policy, error) { return noWebhookPolicy{}, nil }
+	if _, _, err := a.Records(ctx, webhook.RecordQuery{}); !errors.Is(err, kernel.ErrForbidden) {
+		t.Fatalf("an unauthorized caller with troubleshooting off: %v", err)
 	}
 }

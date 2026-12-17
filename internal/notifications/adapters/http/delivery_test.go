@@ -53,7 +53,8 @@ func newDeliveryHarness(t *testing.T) *deliveryHarness {
 			h.scopes = append(h.scopes, scope)
 			return projectPolicy{}, h.err
 		},
-		Tester: h.tester,
+		Tester:          h.tester,
+		Troubleshooting: true,
 	})
 	return h
 }
@@ -256,6 +257,7 @@ func TestUnitWebhookTroubleshootingHeadEnds(t *testing.T) {
 		Authorize: func(context.Context, kernel.ScopeActions) (webhook.Policy, error) {
 			return projectPolicy{}, nil
 		},
+		Troubleshooting: true,
 	}}
 	handler := Middleware(func(ctx context.Context, w http.ResponseWriter, _ *http.Request, req any) (any, error) {
 		res, err := api.StreamWebhookTroubleshooting(ctx, req.(eventgen.StreamWebhookTroubleshootingRequestObject))
@@ -288,4 +290,32 @@ func TestUnitWebhookTroubleshootingHeadEnds(t *testing.T) {
 		return nil, nil
 	}, "GetWebhookSubscriptions")
 	_, _ = other(t.Context(), httptest.NewRecorder(), httptest.NewRequest(http.MethodHead, "/", nil), nil)
+}
+
+// With troubleshooting off every mode answers 200 with no record and
+// ends, the live stream included, and a refused caller still gets 403.
+func TestAccWebhookTroubleshootingOff(t *testing.T) {
+	h := newDeliveryHarness(t)
+	h.want(h.do(http.MethodPost, "subscriptions", "application/json", testBody), http.StatusCreated)
+	h.record("probe", "https://hooks.example/x", 1)
+	h.router = subscriptionRouter(webhook.Administration{
+		Service: webhook.Service{Store: h.store},
+		Authorize: func(context.Context, kernel.ScopeActions) (webhook.Policy, error) {
+			return projectPolicy{}, h.err
+		},
+	})
+	for _, query := range []string{"", "?start=0", "?start=0&count=5"} {
+		done := make(chan *httptest.ResponseRecorder, 1)
+		go func() { done <- h.do(http.MethodGet, "troubleshooting"+query, "", "") }()
+		select {
+		case w := <-done:
+			if w.Code != http.StatusOK || w.Body.Len() != 0 {
+				t.Errorf("%q: %d %q", query, w.Code, w.Body.String())
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%q: the stream did not end with troubleshooting off", query)
+		}
+	}
+	h.err = kernel.ErrForbidden
+	h.want(h.do(http.MethodGet, "troubleshooting?start=0", "", ""), http.StatusForbidden)
 }

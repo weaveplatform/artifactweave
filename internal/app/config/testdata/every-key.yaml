@@ -174,6 +174,7 @@ webhooks:
   retry_wait: 2s
   timeout: 15s
   allow_private_targets: true
+  troubleshooting_enabled: true
 server:
   read_header_timeout: 25s
   idle_timeout: 2m

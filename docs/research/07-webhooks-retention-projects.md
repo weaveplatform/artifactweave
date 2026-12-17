@@ -61,7 +61,7 @@ address must not be loopback, private or link-local unless
 | DELETE | `/event/api/v1/subscriptions/{key}` | 204 | the [reference page](https://docs.jfrog.com/integrations/reference/deletewebhooksubscription) documents 204, 401, 403 and 404 |
 | PUT | `/event/api/v1/subscriptions/{key}/secrets/{name}` | 204 **[I]** | `text/plain` body replaces one named custom-webhook secret ([custom webhooks](https://docs.jfrog.com/integrations/docs/custom-webhooks.md)); 404 for an unknown subscription or secret name, 400 for a predefined handler |
 | POST | `/event/api/v1/subscriptions/test` | 200, 400 **[I]** | body is a create body; scope `:x`. One sample event, sent once, nothing stored: 200 when the receiver answered 2xx, 400 with `test delivery failed: <reason>` otherwise |
-| GET | `/event/api/v1/troubleshooting?subscription&target&start&end&count` | 200 | newline-separated JSON records; `target` matches a URL substring; no `start` streams new records, `start` alone sends stored records and then streams, `start` with `end` or `count` ends; 400 for `end` or `count` without `start` **[I]** |
+| GET | `/event/api/v1/troubleshooting?subscription&target&start&end&count` | 200 | newline-separated JSON records; `target` matches a URL substring; no `start` streams new records, `start` alone sends stored records and then streams, `start` with `end` or `count` ends; 400 for `end` or `count` without `start` **[I]**. Records are kept only with `webhooks.troubleshooting_enabled`, off by default as self-managed `event.webhooks.troubleshooting.enabled` is ([system YAML](https://docs.jfrog.com/installation/docs/artifactory-system-yaml.md)); off, every mode answers 200 with no record and ends **[I]** |
 
 Subscription shape:
 

@@ -224,7 +224,10 @@ func TestUnitFileCoversEveryKey(t *testing.T) {
 			HTTPAllowList:  []string{"api.example.com", "hooks.example.com:8443"},
 			HistoryEnabled: true, HistoryMaxAge: 48 * time.Hour, HistoryMaxEntries: 20, HistoryMaxEntrySize: 64 << 10,
 		},
-		Webhooks: Webhooks{RetryCount: 3, RetryWait: 2 * time.Second, Timeout: 15 * time.Second, AllowPrivateTargets: true},
+		Webhooks: Webhooks{
+			RetryCount: 3, RetryWait: 2 * time.Second, Timeout: 15 * time.Second,
+			AllowPrivateTargets: true, TroubleshootingEnabled: true,
+		},
 		Server: Server{
 			ReadHeaderTimeout: 25 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ManagementBodyLimit: 8 << 20,
 			DrainTimeout: 35 * time.Second, ShutdownDelay: 15 * time.Second, BodyTimeout: 2 * time.Minute,
@@ -296,7 +299,7 @@ func TestUnitEnvCoversEveryKey(t *testing.T) {
 		cfg.Search.UserQueryLimit != 3 || !cfg.Search.LimitAnonymousUsersOnly ||
 		cfg.Work.Workers != 3 || cfg.Work.MaxAttempts != 3 || cfg.Work.Lease != 45*time.Second ||
 		cfg.Webhooks.RetryCount != 3 || cfg.Webhooks.RetryWait != 45*time.Second || cfg.Webhooks.Timeout != 45*time.Second ||
-		!cfg.Webhooks.AllowPrivateTargets ||
+		!cfg.Webhooks.AllowPrivateTargets || !cfg.Webhooks.TroubleshootingEnabled ||
 		cfg.NPM.MaxPublishSize != 8<<20 || cfg.NPM.LoginTokenExpiry != 45*time.Second ||
 		cfg.XZ.DictionaryBudget != 8<<20 ||
 		cfg.Database.MaxOpenConns != 3 || cfg.Database.MaxIdleConns != 3 ||

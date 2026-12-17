@@ -68,8 +68,11 @@ type Service struct {
 	// RetryCount is how many tries an event gets, the first included;
 	// zero uses DefaultRetryCount.
 	RetryCount int
-	Now        func() time.Time
-	Log        *slog.Logger
+	// Troubleshooting keeps the records of failed and debug handlings
+	// (webhooks.troubleshooting_enabled); off, none is kept.
+	Troubleshooting bool
+	Now             func() time.Time
+	Log             *slog.Logger
 }
 
 func (s *Service) now() time.Time {
@@ -286,8 +289,9 @@ func (s *Service) prepare(ctx context.Context, item work.WorkItem, origin Origin
 	}
 }
 
-// finish ends an event's handling: it is no longer owed, and its record is
-// kept when it failed or the subscription is in debug mode [D].
+// finish ends an event's handling: it is no longer owed, and, with
+// troubleshooting on, its record is kept when it failed or the
+// subscription is in debug mode [D].
 func (s *Service) finish(ctx context.Context, item work.WorkItem, h handling, debug, failed bool) error {
 	err := s.Store.Tx(ctx, func(ctx context.Context) error {
 		ws := s.Store.Webhooks()
@@ -297,7 +301,7 @@ func (s *Service) finish(ctx context.Context, item work.WorkItem, h handling, de
 			}
 			return fmt.Errorf("settle webhook event: %w", err)
 		}
-		if failed || debug {
+		if s.Troubleshooting && (failed || debug) {
 			if _, err := ws.AddDelivery(ctx, h.stored(s.now())); err != nil && !errors.Is(err, kernel.ErrNotFound) {
 				return fmt.Errorf("record webhook handling: %w", err)
 			}

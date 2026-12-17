@@ -8,6 +8,7 @@ import (
 )
 
 func TestUnitWebhooksDefaultsAreTheEventServices(t *testing.T) {
+	// TroubleshootingEnabled is false, as self-managed 7.x ships it.
 	if got := Default().Webhooks; got != (Webhooks{RetryCount: 5, RetryWait: 10 * time.Second, Timeout: 30 * time.Second}) {
 		t.Fatalf("defaults %+v", got)
 	}

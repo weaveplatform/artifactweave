@@ -111,6 +111,12 @@ func (a Administration) Records(ctx context.Context, q RecordQuery) ([]model.Web
 	out := []model.WebhookDelivery{}
 	last := q.AfterID
 	err := a.run(ctx, kernel.ScopeRead, func(ctx context.Context, policy Policy) error {
+		// Records kept while troubleshooting was on are not served once it
+		// is off, as nothing would be read from a store that keeps none
+		// [I].
+		if !a.Troubleshooting {
+			return nil
+		}
 		for {
 			page, err := a.Service.Store.Webhooks().Deliveries(ctx, port.DeliveryFilter{
 				WebhookKey: q.Subscription, From: q.From, To: q.To, AfterID: last, Oldest: true, Limit: recordPage,

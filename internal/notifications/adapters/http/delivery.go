@@ -117,7 +117,9 @@ func (s SubscriptionsAPI) StreamWebhookTroubleshooting(
 		first = nil
 	}
 	live := p.Start == nil || p.End == nil && p.Count == nil
-	if head, _ := ctx.Value(headKey{}).(bool); head {
+	// With troubleshooting off no record will arrive, so a live stream
+	// ends at once with none [I].
+	if head, _ := ctx.Value(headKey{}).(bool); head || !s.Subscriptions.Troubleshooting {
 		first, live = nil, false
 	}
 	return troubleshootingStream{ctx: ctx, admin: s.Subscriptions, query: q, first: first, last: last, live: live}, nil
