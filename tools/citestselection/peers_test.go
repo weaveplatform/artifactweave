@@ -133,6 +133,7 @@ func TestUnitPeerWorkflowPartitions(t *testing.T) {
 	}
 	restore := []string{
 		"TestAccAccessFederationRestorePostgres", "TestAccAccessFederationRestoreSQLite",
+		"TestAccFederatedClonePostgres", "TestAccFederatedCloneSQLite",
 		"TestAccFederatedRestorePostgres", "TestAccFederatedRestoreSQLite",
 	}
 	for _, tc := range []struct{ id, result, flag, label, dir, logs string }{
