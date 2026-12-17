@@ -8,7 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -123,24 +123,26 @@ func (o PoolOptions) withDefaults() PoolOptions {
 // helper at a time, and implements port.Sandbox. Construction does no I/O:
 // helpers start on SetActive(true) or on demand.
 type Pool struct {
+	policy       poolConfinement
 	opts         PoolOptions
 	readyTimeout time.Duration
 	// observe, when set by a test, sees starts, frames sent, breaches and
 	// kills as they happen.
 	observe func(poolEvent)
 
-	mu       sync.Mutex
-	active   bool
-	closing  bool
-	closed   chan struct{} // closed when Close begins
-	broken   bool          // maxStartFailures in a row; no starts until reset
-	failures int
-	starting int
-	busy     int
-	idle     []*helperProc
-	waiters  list.List // of *waiter, first in first out
-	procs    map[*helperProc]struct{}
-	dir      string
+	mu             sync.Mutex
+	active         bool
+	closing        bool
+	closed         chan struct{} // closed when Close begins
+	broken         bool          // maxStartFailures in a row; no starts until reset
+	failures       int
+	lastStartError error
+	starting       int
+	busy           int
+	idle           []*helperProc
+	waiters        list.List // of *waiter, first in first out
+	procs          map[*helperProc]struct{}
+	dir            string
 
 	// runs counts admitted Runs, which Close lets finish; bg counts the
 	// pool's own goroutines (starts, calls, shutdowns).
@@ -323,6 +325,7 @@ func (p *Pool) start() {
 			return
 		}
 		p.failures++
+		p.lastStartError = err
 		p.opts.Log.Warn("worker-host helper failed to start", "error", err, "consecutive_failures", p.failures)
 		if p.failures >= maxStartFailures && !p.broken {
 			p.broken = true
@@ -333,7 +336,10 @@ func (p *Pool) start() {
 		p.fillLocked()
 		return
 	}
-	p.failures = 0
+	if !p.broken {
+		p.failures = 0
+		p.lastStartError = nil
+	}
 	p.handOffLocked(h)
 }
 
@@ -347,43 +353,27 @@ func (p *Pool) spawn() (*helperProc, error) {
 		}
 	}
 	p.mu.Lock()
+	// Start under the lock Close sets closing under, so its snapshot contains
+	// every process. No helper receives a frame until it has sent Ready.
+	if p.closing {
+		p.mu.Unlock()
+		return nil, errPoolClosing
+	}
 	dir, err := p.workDirLocked()
 	if err != nil {
 		p.mu.Unlock()
 		return nil, err
 	}
-	// No context: a helper outlives the request that started it, and Close
-	// kills and reaps it.
-	cmd := exec.Command(exe, p.opts.Args...) //nolint:gosec,noctx // the server's own binary or the test's
-	cmd.Env = p.environment()
-	cmd.Dir = dir
 	stderr := &stderrLog{log: p.opts.Log}
-	cmd.Stderr = stderr
-	stdin, err := cmd.StdinPipe()
+	child, err := p.policy.launchHelper(exe, p.opts.Args, dir, p.environment(), stderr)
 	if err != nil {
 		p.mu.Unlock()
-		return nil, fmt.Errorf("worker-host standard input: %w", err)
+		return nil, err
 	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		p.mu.Unlock()
-		return nil, fmt.Errorf("worker-host standard output: %w", err)
-	}
-	// Started under the lock Close sets closing under, so Close's
-	// snapshot of procs holds every process that ever started.
-	if p.closing {
-		p.mu.Unlock()
-		return nil, errPoolClosing
-	}
-	if err := cmd.Start(); err != nil {
-		p.mu.Unlock()
-		return nil, fmt.Errorf("start worker-host: %w", err)
-	}
-	h := newHelperProc(p, cmd, stdin)
-	stderr.setPID(h.pid)
+	h := newHelperProc(p, child.process, child.stdin)
 	p.procs[h] = struct{}{}
 	p.mu.Unlock()
-	go h.read(stdout)
+	go h.read(child.stdout, child.diagnostics)
 	timer := time.NewTimer(p.readyTimeout)
 	defer timer.Stop()
 	select {
@@ -395,7 +385,7 @@ func (p *Pool) spawn() (*helperProc, error) {
 		h.kill()
 		if !ok {
 			<-h.exited
-			return nil, fmt.Errorf("%w: worker-host %d ended before Ready with exit code %d", errNotReady, h.pid, h.exitCode)
+			return nil, fmt.Errorf("%w: confined worker-host %d ended before Ready with exit code %d%s", errNotReady, h.pid, h.exitCode, stderr.startupHint())
 		}
 		return nil, fmt.Errorf("%w: worker-host %d sent %s before Ready", errNotReady, h.pid, m.FrameType())
 	case <-timer.C:
@@ -411,13 +401,19 @@ func (p *Pool) spawn() (*helperProc, error) {
 // temporary directory the pool creates on first use and removes on Close.
 func (p *Pool) workDirLocked() (string, error) {
 	if p.dir == "" {
-		dir, err := os.MkdirTemp("", "artifactweave-worker-host-")
+		dir, err := p.policy.tempRoot()
 		if err != nil {
 			return "", fmt.Errorf("worker-host working directory: %w", err)
 		}
+		// The executable staging area on Windows is a sibling of work, so
+		// granting the helper write access here cannot modify its image.
+		if err := os.Mkdir(filepath.Join(dir, "work"), 0o700); err != nil {
+			_ = os.Remove(dir)
+			return "", fmt.Errorf("create worker-host scratch directory: %w", err)
+		}
 		p.dir = dir
 	}
-	return p.dir, nil
+	return filepath.Join(p.dir, "work"), nil
 }
 
 // environment is a helper's environment: none of the server's, so no
@@ -543,7 +539,7 @@ func (p *Pool) Ready(context.Context) error {
 	case p.closing:
 		return errPoolClosing
 	case p.broken:
-		return fmt.Errorf("worker-host helpers failed to start %d times in a row", p.failures) //nolint:err113 // a readiness reason
+		return fmt.Errorf("worker-host helpers failed to start %d times in a row: %w", p.failures, p.lastStartError)
 	}
 	return nil
 }
@@ -588,12 +584,13 @@ func (p *Pool) Close(ctx context.Context) error {
 	// The executions the kill cut short end now.
 	<-drained
 	p.bg.Wait()
+	policyErr := p.policy.close()
 	if dir != "" {
 		if err := os.RemoveAll(dir); err != nil {
-			return fmt.Errorf("remove the worker-host working directory: %w", err)
+			return errors.Join(policyErr, fmt.Errorf("remove the worker-host working directory: %w", err))
 		}
 	}
-	return nil
+	return policyErr
 }
 
 // execute runs one execution on h and returns h to the pool, or discards
@@ -806,7 +803,7 @@ func serviceReply(ctx context.Context, svc port.ContextServices, c *Call) Reply 
 // helperProc is one worker-host process.
 type helperProc struct {
 	pool   *Pool
-	cmd    *exec.Cmd
+	proc   *os.Process
 	pid    int
 	stdin  io.WriteCloser
 	wmu    sync.Mutex
@@ -828,9 +825,9 @@ type helperProc struct {
 	runs     int
 }
 
-func newHelperProc(p *Pool, cmd *exec.Cmd, stdin io.WriteCloser) *helperProc {
+func newHelperProc(p *Pool, proc *os.Process, stdin io.WriteCloser) *helperProc {
 	return &helperProc{
-		pool: p, cmd: cmd, pid: cmd.Process.Pid, stdin: stdin,
+		pool: p, proc: proc, pid: proc.Pid, stdin: stdin,
 		frames: make(chan Message), killed: make(chan struct{}), exited: make(chan struct{}),
 		programs: map[string]bool{},
 	}
@@ -838,7 +835,7 @@ func newHelperProc(p *Pool, cmd *exec.Cmd, stdin io.WriteCloser) *helperProc {
 
 // read passes the helper's frames on until its output ends, then reaps
 // the process. A frame it cannot decode kills the helper.
-func (h *helperProc) read(stdout io.Reader) {
+func (h *helperProc) read(stdout *os.File, diagnostics <-chan struct{}) {
 	defer close(h.exited)
 	for {
 		m, err := ReadFrame(stdout)
@@ -864,18 +861,14 @@ func (h *helperProc) read(stdout io.Reader) {
 		}
 	}
 	close(h.frames)
-	err := h.cmd.Wait()
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
-	case errors.As(err, &exit):
-		h.exitCode = exit.ExitCode()
-	default:
-		h.exitCode = -1
+	_ = stdout.Close()
+	state, err := h.proc.Wait()
+	_ = h.stdin.Close()
+	h.exitCode = -1
+	if err == nil {
+		h.exitCode = state.ExitCode()
 	}
-	if s, ok := h.cmd.Stderr.(*stderrLog); ok {
-		s.flush()
-	}
+	<-diagnostics
 	h.pool.exited(h)
 }
 
@@ -927,18 +920,19 @@ func (h *helperProc) kill() {
 		close(h.killed)
 		h.pool.trace(poolEvent{Kind: "kill", PID: h.pid})
 		// An error means the process has already exited.
-		_ = h.cmd.Process.Kill()
+		_ = h.proc.Kill()
 	})
 }
 
 // stderrLog copies a helper's standard error to the server log at debug,
 // line by line, up to stderrLimit bytes.
 type stderrLog struct {
-	log  *slog.Logger
-	mu   sync.Mutex
-	pid  int
-	n    int
-	line []byte
+	log       *slog.Logger
+	mu        sync.Mutex
+	pid       int
+	n         int
+	line      []byte
+	firstLine string
 }
 
 func (s *stderrLog) setPID(pid int) {
@@ -977,7 +971,19 @@ func (s *stderrLog) flush() {
 
 func (s *stderrLog) emitLocked() {
 	if len(s.line) > 0 {
+		if s.firstLine == "" {
+			s.firstLine = string(s.line[:min(len(s.line), 1024)])
+		}
 		s.log.Debug("worker-host standard error", "pid", s.pid, "line", string(s.line))
 		s.line = s.line[:0]
 	}
+}
+
+func (s *stderrLog) startupHint() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.firstLine == "" {
+		return ""
+	}
+	return ": " + s.firstLine
 }

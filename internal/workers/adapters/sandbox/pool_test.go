@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"os"
 	"runtime"
 	"runtime/metrics"
@@ -30,6 +31,18 @@ const childEnv = "ARTIFACTWEAVE_TEST_WORKER_HOST"
 
 func TestMain(m *testing.M) {
 	switch os.Getenv(childEnv) {
+	case "access-fixture":
+		// The same confined process checks native fixture access and then
+		// runs the real JavaScript helper over the pool's pipes.
+		err := checkFixture(os.Getenv(fixtureEnv))
+		if err != nil {
+			_, _ = fmt.Fprintln(os.Stderr, err)
+		}
+		logFixtureDiagnostics(os.Stderr, "LPAC", ".")
+		if err != nil {
+			os.Exit(1)
+		}
+		fallthrough
 	case "1":
 		os.Exit(host.Main(context.Background(), os.Stdin, os.Stdout))
 	case "fake":
