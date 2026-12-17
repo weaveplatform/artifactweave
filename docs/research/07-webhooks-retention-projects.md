@@ -279,8 +279,9 @@ https://docs.jfrog.com/projects/docs/create-a-project.
 
 `mode` (7.174.0) is `READ_WRITE`, `READ_ONLY`, `READ_ONLY_PROXIED` or `READ_WRITE_PROXIED`,
 case-insensitive, and wins over `readOnly`; a direct mode with a `readOnly` that disagrees is
-400. The proxied modes reach the repository through a project-scoped smart remote, which #487
-brings, so they answer 501 for now
+400. The proxied modes grant no direct permission: members of the receiving project read the
+repository through a project-scoped remote of their project (#487). A share in another mode
+than the repository's existing shares is 400 [I]
 ([share with target project](https://docs.jfrog.com/projects/reference/sharerepositorywithtargetproject.md),
 [share with all projects](https://docs.jfrog.com/projects/reference/sharerepositorywithallprojects.md)).
 | POST / GET | `/access/api/v1/projects/{k}/environments` | 201 / 200 | rename and delete as for global environments |

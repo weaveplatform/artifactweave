@@ -200,7 +200,7 @@ delivery choices, not captured vendor notification text or SMTP observations.
 
 ## Project-scoped remote source boundary (#614)
 
-**Unresolved (owner: P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487)).** [#216](https://github.com/weaveplatform/artifactweave/issues/216) tracks the sharing fields and cache behavior after unsharing.
+**Implemented (P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487), 2026-12-17).** The runtime edges no source settles keep an **[I]** mark in the [design](../../implementation/project-remote-sources.md#answers-no-source-settles); they need no #216 entry.
 **Phase allocation (2026-11-19):** P11 owns documented project lifecycle, current
 role authorization, environments, attachment, standard sharing and quotas. The
 observation-dependent project-aware connection feature #487 belongs to P19a after
@@ -217,14 +217,13 @@ caller permissions gate every response, including explicit cache reads after uns
 
 The [2026-11-19 audit](../project-scoped-remotes-contract-audit.md) supersedes the older
 release and discovery-schema gaps. It distinguishes supported all-project sharing from
-the restricted All Projects connection context. The sharing-mode mutation wire contract
-remains unresolved; a read-only permission ceiling is not that mode. The design retains
-**[I]** validation, cache and race decisions and makes no live 7.161.32 observation. P19a owns
-sharing-mode administration, `projectScopedReadUpstream`, `upstreamRepoKey`,
-`upstreamProjectKey`, `connectableRepos`, `projectScopedConsumers`, authorization and
-native acceptance. Durable project/policy/share records are internal foundations, not
-evidence that those administration and retrieval workflows are implemented.
-Remote repositories still require a URL. P19a owns the project-scoped contract in #487.
+the restricted All Projects connection context. The sharing-mode wire contract is the
+`mode` parameter of the 2026-12-01 definitions; a read-only permission ceiling is not that
+mode. P19a implements sharing-mode administration, `projectScopedReadUpstream`,
+`upstreamRepoKey`, `upstreamProjectKey`, `connectableRepos`, `projectScopedConsumers`,
+authorization and native acceptance (npm, Maven, generic; Docker at service level), with
+**[I]** validation, cache and race decisions and no live observation. A project-scoped
+remote needs no URL; every other remote still does.
 
 ## Verification
 
