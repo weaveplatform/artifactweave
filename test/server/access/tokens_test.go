@@ -440,6 +440,16 @@ func TestAccLegacyTokenRefusesReferenceCaller(t *testing.T) {
 	if rec := do(t, h, http.MethodPost, "/access/api/v1/tokens", jsonAs(bearerAuth(ref)), `{}`); rec.Code != http.StatusOK {
 		t.Errorf("a reference token on the Access route: %d %s", rec.Code, rec.Body)
 	}
+	// jf config add stores the encrypted password in place of the password,
+	// then asks this route for a refreshable token with it: ours is a
+	// reference token, but it stands in for 7.x's encrypted password, which
+	// 7.x checks as a password.
+	enc := do(t, h, http.MethodGet, "/artifactory/api/security/encryptedPassword", basic("admin", "pw"), "")
+	mustStatus(t, enc, http.StatusOK, "encrypted password")
+	jf := "refreshable=true&scope=member-of-groups:*&username=admin&expires_in=3600"
+	if rec := do(t, h, http.MethodPost, legacy, formAs(basic("admin", enc.Body.String())), jf); rec.Code != http.StatusOK {
+		t.Errorf("the encrypted password as the Basic password: %d %s", rec.Code, rec.Body)
+	}
 }
 
 // TestAccRevokeNonRevocable: a token below the revocable threshold that is

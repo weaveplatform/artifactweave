@@ -469,6 +469,21 @@ func scopeHas(s kernel.Scope, kind kernel.ScopeKind) bool {
 const errLegacyReferenceCaller = legacyTokenRequestError("This endpoint does not support reference tokens as " +
 	"the bearer credential. Use the Access API to create or refresh tokens.")
 
+// isEncryptedPassword reports whether the token with id is its user's
+// encrypted password. Ours is a reference token, where 7.x's is a
+// credential of its own that it checks as a password, so its legacy route
+// never sees one as a reference token: jf config add stores the encrypted
+// password in place of the password (encryptedPassword), and the
+// refreshable token jf then asks this route for must still be issued. A
+// token that cannot be read is refused as any reference token is.
+func (s SecurityAPI) isEncryptedPassword(ctx context.Context, id string) bool {
+	if s.deps.Store == nil {
+		return false
+	}
+	rec, err := s.deps.Store.Tokens().Get(ctx, id)
+	return err == nil && rec.Purpose == model.TokenPurposeEncryptedPassword
+}
+
 // presentsReferenceToken reports whether r's credential, read in the order
 // the authentication middleware reads it, is a reference token.
 func presentsReferenceToken(r *http.Request) bool {
@@ -995,8 +1010,8 @@ func (s SecurityAPI) createLegacyToken(w http.ResponseWriter, r *http.Request) {
 		accessToken: f.Get("access_token"), isLegacy: true,
 	}
 	// Only a caller the middleware accepted presents a credential at all.
-	if p, ok := kernel.FromContext(r.Context()); ok && p.TokenID != "" {
-		m.presentsReference = presentsReferenceToken(r)
+	if p, ok := kernel.FromContext(r.Context()); ok && p.TokenID != "" && presentsReferenceToken(r) {
+		m.presentsReference = !s.isEncryptedPassword(r.Context(), p.TokenID)
 	}
 	var err error
 	if v := f.Get("refreshable"); v != "" {

@@ -691,6 +691,9 @@ their own one-hour defaults.
   `AccessTokenAuthenticationProviderV2`, keeps the presented value for each of those
   credentials. artifactweave has no setting for it. The same user's JWT and the Access route
   are unaffected, so `jf rt atc` configured with a reference token fails as it does on 7.x.
+  The user's encrypted password is not refused, though ours is a reference token: 7.x's is
+  a credential of its own that it checks as a password, and `jf config add` stores it in
+  place of the password, then asks this route for its refreshable token with it.
 - A refreshable token is revocable, and listed, whatever its lifetime
   ([revoketokenbyvalue](https://docs.jfrog.com/administration/reference/revoketokenbyvalue):
   "created with `force_revocable: true` or `refreshable: true`";
