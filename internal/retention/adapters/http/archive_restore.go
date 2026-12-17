@@ -22,6 +22,8 @@ import (
 // ArchiveRestoreAPI serves archive restore admission and history.
 type ArchiveRestoreAPI struct {
 	Legacy        func(context.Context, model.RestoreRequest) (model.ArchiveExecution, error)
+	Smart         func(context.Context, string, model.RestoreRequest) (model.ArchiveExecution, error)
+	Search        func(context.Context, string, artapi.ArchivedPackageQuery) ([]artapi.ArchivedPackageVersion, error)
 	History       func(context.Context, time.Time, time.Time) (*kernel.Pages[model.ArchiveExecution], error)
 	Failures      func(context.Context, int64) ([]restore.FailedUnit, error)
 	GuardReplay   func(context.Context) error
@@ -54,8 +56,13 @@ func (s ArchiveRestoreAPI) RestoreFromArchive(
 	return restoreAccepted(e.ID), nil
 }
 
+// restoreInitialized is RESTORE_OPERATION_INITIALIZED_SUCCESSFULLY in 7.161.26
+// [S], which the restorefromarchive reference quotes for its 202 [D]; the Smart
+// package restore answers it too [I].
+const restoreInitialized = "Restore process was initialized successfully."
+
 func restoreAccepted(executionID int64) artgen.RestoreFromArchive202JSONResponse {
-	id, message := strconv.FormatInt(executionID, 10), "Restore process started"
+	id, message := strconv.FormatInt(executionID, 10), restoreInitialized
 	return artgen.RestoreFromArchive202JSONResponse{RestoreOperationId: &id, Response: &message}
 }
 

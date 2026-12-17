@@ -2931,53 +2931,56 @@ type ArchivePackageSearchRequest struct {
 	// ArchiveTimeTo Optional within this object. Latest archive time, in epoch milliseconds.
 	ArchiveTimeTo *int64 `json:"archiveTimeTo,omitempty"`
 
-	// Name Required within this object. Package name; * and ? wildcards are allowed.
-	Name string `json:"name"`
+	// Name Optional within this object. Package name; * and ? wildcards are allowed. Omit for every package in scope.
+	Name *string `json:"name,omitempty"`
 
-	// PackageType Required within this object. Package type, for example docker.
+	// PackageType Required within this object. Package type, for example docker, in any case.
 	PackageType string `json:"packageType"`
 
-	// Repositories Required within this object. Repository keys the versions were archived from.
-	Repositories []string `json:"repositories"`
+	// Repositories Optional within this object. Repository keys the versions were archived from. Empty or omitted means every repository in scope.
+	Repositories *[]string `json:"repositories,omitempty"`
 
 	// Version Optional within this object. Version; * and ? wildcards are allowed. Omit for every version.
 	Version *string `json:"version,omitempty"`
 }
 
+// ArchivePackageSearchResult One archived package version.
+type ArchivePackageSearchResult struct {
+	// ArchivingTime Required within this object. When it was archived, in epoch milliseconds.
+	ArchivingTime int64 `json:"archivingTime"`
+
+	// ManifestName Required within this object. Manifest of the archived version; pass it in manifestPaths of the package restore operation.
+	ManifestName string `json:"manifestName"`
+
+	// OriginalRepository Required within this object. Repository the version was archived from.
+	OriginalRepository string `json:"originalRepository"`
+
+	// PackageName Required within this object. Package name.
+	PackageName string `json:"packageName"`
+
+	// PackageType Required within this object. Package type.
+	PackageType string `json:"packageType"`
+
+	// Version Required within this object. Version.
+	Version string `json:"version"`
+}
+
 // ArchivePackageSearchResults Archived package versions matching a search.
 type ArchivePackageSearchResults struct {
-	// Range Optional within this object. Paging of the result.
-	Range *struct {
-		// EndPos Optional within this object. Offset after the last result.
-		EndPos *int `json:"end_pos,omitempty"`
+	// Range Required within this object. Paging of the result. Every match is returned in one page.
+	Range struct {
+		// EndPos Required within this object. Offset after the last result.
+		EndPos int `json:"end_pos"`
 
-		// StartPos Optional within this object. Offset of the first result.
-		StartPos *int `json:"start_pos,omitempty"`
+		// StartPos Required within this object. Offset of the first result, always 0.
+		StartPos int `json:"start_pos"`
 
-		// Total Optional within this object. Number of results returned.
-		Total *int `json:"total,omitempty"`
-	} `json:"range,omitempty"`
+		// Total Required within this object. Number of results returned.
+		Total int `json:"total"`
+	} `json:"range"`
 
-	// Results Optional within this object. Matching versions, newest archive first.
-	Results *[]struct {
-		// ArchivingTime Optional within this object. When it was archived, in epoch milliseconds.
-		ArchivingTime *int64 `json:"archivingTime,omitempty"`
-
-		// ManifestName Optional within this object. Manifest of the archived version; pass it to the package restore operation.
-		ManifestName *string `json:"manifestName,omitempty"`
-
-		// OriginalRepository Optional within this object. Repository the version was archived from.
-		OriginalRepository *string `json:"originalRepository,omitempty"`
-
-		// PackageName Optional within this object. Package name.
-		PackageName *string `json:"packageName,omitempty"`
-
-		// PackageType Optional within this object. Package type.
-		PackageType *string `json:"packageType,omitempty"`
-
-		// Version Optional within this object. Version.
-		Version *string `json:"version,omitempty"`
-	} `json:"results,omitempty"`
+	// Results Required within this object. Matching versions, newest archive first.
+	Results []ArchivePackageSearchResult `json:"results"`
 }
 
 // ArchivePoliciesView Compact listing of smart archiving policies for display.
@@ -3114,23 +3117,23 @@ type ArchiveRestorePackagesRequest struct {
 	// FallbackDestinationPath Optional within this object. With restoreToOriginal, where to restore when the original repository no longer exists; must start with a repository key.
 	FallbackDestinationPath *string `json:"fallbackDestinationPath,omitempty"`
 
-	// ManifestPaths Required within this object. Manifests of the archived versions to restore, as returned in manifestName by the package archive search. Each manifest lists the files of one version.
+	// ManifestPaths Required within this object. Manifests of the archived versions to restore, at least one. Each entry is a manifestName the package archive search returned, alone or as the last segment of a path. Each manifest selects one whole archived version.
 	ManifestPaths []string `json:"manifestPaths"`
 
 	// NewDestinationPath Optional within this object. Restore under this repository path instead of the original location; must start with a repository key. Required unless restoreToOriginal is true.
 	NewDestinationPath *string `json:"newDestinationPath,omitempty"`
 
-	// RestoreToOriginal Optional within this object. When true, restore into the repository and path each version came from. Required unless newDestinationPath is set.
+	// RestoreToOriginal Optional within this object. When true, restore into the repository and path each version came from, and fallbackDestinationPath is required. Required unless newDestinationPath is set.
 	RestoreToOriginal *bool `json:"restoreToOriginal,omitempty"`
 }
 
 // ArchiveRestoreStarted Answer to a package restore.
 type ArchiveRestoreStarted struct {
-	// ResponseMessage Optional within this object. Human readable confirmation.
-	ResponseMessage *string `json:"responseMessage,omitempty"`
+	// ResponseMessage Required within this object. Always "Restore process was initialized successfully."
+	ResponseMessage string `json:"responseMessage"`
 
-	// RunSummaryId Optional within this object. Identifier of the restore run, usable with the summary report operation.
-	RunSummaryId *int `json:"runSummaryId,omitempty"`
+	// RunSummaryId Required within this object. Identifier of the restore run; pass it as triggerId to the smart archiving run summary report.
+	RunSummaryId int `json:"runSummaryId"`
 }
 
 // ArchiveRunConfiguration Optional within this object. The policy as it stood when the run started.
@@ -4252,7 +4255,7 @@ type ColdStorageNamespace struct {
 
 // ColdStorageRestoreAccepted Answer to a restore request.
 type ColdStorageRestoreAccepted struct {
-	// Response Optional within this object. Human readable confirmation.
+	// Response Optional within this object. Always "Restore process was initialized successfully."
 	Response *string `json:"response,omitempty"`
 
 	// RestoreOperationId Optional within this object. Identifier of the restore execution, as listed by the restore status operation.
@@ -10286,7 +10289,7 @@ type ClientInterface interface {
 
 	// RestoreArchivedPackagesWithBody Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10295,7 +10298,7 @@ type ClientInterface interface {
 
 	// RestoreArchivedPackages Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12179,7 +12182,7 @@ type ClientInterface interface {
 
 	// SearchPackageArchivesWithBody Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12188,7 +12191,7 @@ type ClientInterface interface {
 
 	// SearchPackageArchives Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14294,7 +14297,7 @@ func (c *Client) RunSmartArchivingPolicy(ctx context.Context, policyKey string, 
 
 // RestoreArchivedPackagesWithBody Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14313,7 +14316,7 @@ func (c *Client) RestoreArchivedPackagesWithBody(ctx context.Context, params *Re
 
 // RestoreArchivedPackages Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18789,7 +18792,7 @@ func (c *Client) GetRestoreProcessStatus(ctx context.Context, params *GetRestore
 
 // SearchPackageArchivesWithBody Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18808,7 +18811,7 @@ func (c *Client) SearchPackageArchivesWithBody(ctx context.Context, params *Sear
 
 // SearchPackageArchives Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -40738,7 +40741,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreArchivedPackagesWithBodyWithResponse Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40747,7 +40750,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreArchivedPackagesWithResponse Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42961,7 +42964,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchPackageArchivesWithBodyWithResponse Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42970,7 +42973,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchPackageArchivesWithResponse Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -82429,7 +82432,7 @@ func (c *ClientWithResponses) RunSmartArchivingPolicyWithResponse(ctx context.Co
 
 // RestoreArchivedPackagesWithBodyWithResponse Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -82444,7 +82447,7 @@ func (c *ClientWithResponses) RestoreArchivedPackagesWithBodyWithResponse(ctx co
 
 // RestoreArchivedPackagesWithResponse Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86217,7 +86220,7 @@ func (c *ClientWithResponses) GetRestoreProcessStatusWithResponse(ctx context.Co
 
 // SearchPackageArchivesWithBodyWithResponse Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86232,7 +86235,7 @@ func (c *ClientWithResponses) SearchPackageArchivesWithBodyWithResponse(ctx cont
 
 // SearchPackageArchivesWithResponse Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

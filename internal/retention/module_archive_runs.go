@@ -24,6 +24,11 @@ func (m *Module) ArchiveRuns() archive.Runs {
 		Selection: m.ArchiveSelection(), Move: m.MoveArchive, Repositories: d.Repositories,
 		Authorize: d.archiveRunAuthority, ColdAvailable: d.ColdBlobs != nil,
 	}
+	if restores, ok := d.Store.(interface {
+		ArchiveRestore() port.ArchiveRestoreStore
+	}); ok {
+		s.Restores = restores.ArchiveRestore()
+	}
 	if d.Access.Projects != nil {
 		s.Guard = d.Access.Projects.Guard
 		s.ProjectIncarnation = d.Access.Projects.Incarnation

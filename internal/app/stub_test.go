@@ -306,6 +306,8 @@ var generatedRoutes = map[string]bool{
 	"GET /artifactory/api/archive/v2/packages/policies/runs/summaryReports": true,
 	"PUT /artifactory/api/archive/v2/packages/policies/runs/{runId}":        true,
 	"PUT /artifactory/api/archive/v2/packages/policies/{policyKey}/run":     true,
+	"POST /artifactory/api/archive/v2/restore/packages":                     true,
+	"POST /artifactory/api/retention/searchPackages":                        true,
 
 	"GET /artifactory/api/v1/uploads/config": true,
 

@@ -802,10 +802,11 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		// New refuses only a nil store, excluded above.
 		if m, err := retention.New(retention.Deps{
 			Store: cfg.Store, Access: cfg.Access, Repositories: repos.NewProjectRepositoryLookup(cfg.Store),
-			PackageIndex: pkgindex.NewReader(cfg.Store, formats, &itemcore.Service{Store: cfg.Store}),
-			ColdBlobs:    cfg.ColdBlobs,
-			NamespaceID:  cfg.Store.Instance().NamespaceID,
-			ArchiveItems: search.ArchiveItemReader(cfg.Store),
+			PackageIndex:     pkgindex.NewReader(cfg.Store, formats, &itemcore.Service{Store: cfg.Store}),
+			ColdBlobs:        cfg.ColdBlobs,
+			NamespaceID:      cfg.Store.Instance().NamespaceID,
+			ArchiveItems:     search.ArchiveItemReader(cfg.Store),
+			ArchivedPackages: search.ArchivedPackageSearcher(cfg.Store, time.Now),
 		}); err == nil {
 			cfg.Retention = m
 		}
@@ -828,6 +829,7 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		legacyArchiveRuns.Runs = new(cfg.Retention.ArchiveRuns())
 		smartArchiveRuns.Runs, smartArchiveRuns.Policies = legacyArchiveRuns.Runs, &archive
 		restoreOps.Legacy, restoreOps.History = cfg.Retention.LegacyRestore, cfg.Retention.RestoreHistory
+		restoreOps.Smart, restoreOps.Search = cfg.Retention.SmartRestore, cfg.Retention.SearchArchivedPackages
 		restoreOps.Failures = cfg.Retention.RestoreFailures
 		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
 	}

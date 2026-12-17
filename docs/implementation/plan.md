@@ -1796,11 +1796,12 @@ Decision: [0024](../research/decisions/0024-cold-storage-tier.md).
 **Tasks**
 1. A cold blob tier configured beside the hot store; archive policies, runs, search
    across tiers, legacy restore jobs and executions.
-2. Serve Smart archive policy controls and archive-run reports. P19a observes the
-   JFrog Smart package search-to-restore handoff and restore report lookup, then
-   implements and qualifies those two deferred package routes and the restore
-   case of the shared summary operation. [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) tracks the
-   observation and [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) tracks implementation.
+2. Serve Smart archive policy controls and archive-run reports. P19a implements
+   the Smart package search and restore routes and the restore case of the
+   shared summary operation from the 7.161.26 source and docs
+   ([#2231](https://github.com/weaveplatform/artifactweave/issues/2231); the
+   [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) handoff
+   research is folded into it, its open points [I] on #216).
 
 **Exit criteria**
 - An archive policy moves eligible versions to the cold tier in MinIO on SQLite
@@ -1954,9 +1955,10 @@ retains its feature scope, delivery history and complete acceptance matrix here.
    REST error wording stay [I] on #216.
 4. Qualify the full observed scope on actual merged main with native/provider/receiver,
    SQL migration, authorization, rollback and recovery evidence.
-5. Serve Smart archived package search and restore ([#2231](https://github.com/weaveplatform/artifactweave/issues/2231)) using the observed manifest
-   contract and restore-summary lookup. Qualify the public search-to-restore
-   round trip, current project scope, recovery and byte-identical output.
+5. Serve Smart archived package search and restore ([#2231](https://github.com/weaveplatform/artifactweave/issues/2231)) using the manifest
+   contract and restore-summary lookup the 7.161.26 source and docs settle.
+   Qualify the public search-to-restore round trip over real HTTP, current
+   project scope and byte-identical output, with the 10,000-file Smart limit.
 
 **Exit criteria**
 - Each feature traces to observed Artifactory behaviour or an evidence-backed deviation;

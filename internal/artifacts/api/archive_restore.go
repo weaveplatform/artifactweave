@@ -51,10 +51,14 @@ type ArchiveRestoreLocation struct {
 	Repository, Prefix, Rule string
 }
 
-// ArchiveRestoreSelection identifies the already validated legacy paths and
-// the bound for their expansion.
+// ArchiveRestoreSelection identifies the already validated legacy paths, or
+// the Smart Archiving manifest names of whole versions in Namespace within
+// Scope, and the bound for their expansion.
 type ArchiveRestoreSelection struct {
 	Paths        []ArchiveRestorePath
+	Manifests    []string
+	Namespace    string
+	Scope        ArchivedScope
 	WholeVersion bool
 	MaxFiles     int
 }

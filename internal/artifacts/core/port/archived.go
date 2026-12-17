@@ -17,6 +17,9 @@ type ArchivedFilter struct {
 	// and unclassified legacy rows. Nil leaves the listing unrestricted.
 	// The caller authorizes the selected scope before querying the index.
 	Project *model.ArchivedProject
+	// ManifestsOnly keeps the one record of each version that carries its
+	// Smart Archiving manifest name.
+	ManifestsOnly bool
 }
 
 // ArchivedVersionKey is the logical cold identity of a package version.

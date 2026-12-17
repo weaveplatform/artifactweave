@@ -54,3 +54,17 @@ func (a archivedItemStore) RestoreVersion(
 	})
 	return records, err
 }
+
+func (a archivedItemStore) Manifest(ctx context.Context, namespace, name string) (model.ArchivedItem, error) {
+	var record model.ArchivedItem
+	err := a.s.Do(ctx, func() error {
+		for id, v := range a.items().Rows {
+			if name != "" && v.Namespace == namespace && v.ManifestName == name {
+				record, _ = a.items().Get(id)
+				return nil
+			}
+		}
+		return memtx.NotFound("archived manifest", name)
+	})
+	return record, err
+}

@@ -18286,17 +18286,32 @@
     "route": "POST /artifactory/api/archive/v2/restore/packages",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "restoreArchivedPackages",
-    "state": "stub: 501",
-    "contract": "Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended key",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
-    "pagination_execution": "schema-only; no collection query executes",
+    "state": "implemented",
+    "contract": "Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.",
+    "handler": "internal/retention/adapters/http/archive_packages.go: ArchiveRestoreAPI.RestoreArchivedPackages",
+    "direct_calls": [
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "kernel.RequireAuthenticated",
+      "s.Smart"
+    ],
+    "review_family": "archive-restore",
+    "effects": "resolve each manifest to its whole archived version in the caller's scope; atomically admit a Smart restore execution and ID-only work, or a failed execution past 10,000 files; publication runs in the background",
+    "retry": "key: Idempotency-Key not accepted yet and answers 400; reconcile ambiguous completion before retrying",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; platform administrator, or project administrator with projectKey",
+    "pagination_execution": "one bounded plan with at most 10,000 distinct files after expansion",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_packages.go",
+      "internal/retention/restore_smart.go",
+      "internal/artifacts/core/item/archive_restore_selection.go",
+      "internal/app/archive_smart_restore_test.go: TestAccSmartArchivePackageSearchAndRestore"
     ]
   },
   {
@@ -21471,20 +21486,35 @@
     "route": "POST /artifactory/api/retention/searchPackages",
     "spec": "artifactory.openapi.yaml",
     "operation_id": "searchPackageArchives",
-    "state": "stub: 501",
-    "contract": "Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.",
-    "handler": "internal/platform/gen/artifactory/unimplemented.gen.go",
-    "review_family": "content-and-configuration",
-    "effects": "no operation effect; middleware still authenticates/admit-limits",
-    "retry": "501 is not transient; do not retry until support changes; intended safe",
-    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline",
+    "state": "implemented",
+    "contract": "Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.",
+    "handler": "internal/retention/adapters/http/archive_packages.go: ArchiveRestoreAPI.SearchPackageArchives",
+    "direct_calls": [
+      "httpkit.BadRequestf",
+      "httpkit.Deref",
+      "kernel.RequireAuthenticated",
+      "s.Search",
+      "v.ArchiveTime.UnixMilli"
+    ],
+    "review_family": "archive-restore",
+    "effects": "read archived manifest records in the caller's scope; no mutation or blob access",
+    "retry": "safe: bounded read retry with deadline/backoff and Retry-After; do not send Idempotency-Key",
+    "admission": "expensive: shared authentication/global/principal; resolved repository/project when applicable; 128 local in-flight; no queue; expensive shared/global/principal rates, 32 local/16 per-principal permits, 2m deadline; platform administrator, or project administrator with projectKey",
     "response_collections": [
       "200 application/json.results[]"
     ],
-    "pagination_execution": "schema-only; no collection query executes; declared complete",
+    "pagination_execution": "complete array in one page, newest archive first; scope applied before grouping",
     "evidence": [
-      "internal/platform/gen/artifactory/unimplemented.gen.go",
-      "internal/app/stub_test.go: TestAccUnimplementedOperationsAnswer501"
+      "internal/app/router.go",
+      "internal/artifacts/adapters/http/items.go",
+      "internal/artifacts/adapters/http/storage.go",
+      "internal/artifacts/adapters/sql/content_items.go",
+      "internal/access/adapters/sql/projects.go",
+      "docs/research/decisions/0043-api-reliability.md",
+      "internal/app/limits.go",
+      "internal/retention/adapters/http/archive_packages.go",
+      "internal/artifacts/core/search/archived_packages.go",
+      "internal/app/archive_smart_restore_test.go: TestAccSmartArchivePackageSearchAndRestore"
     ]
   },
   {

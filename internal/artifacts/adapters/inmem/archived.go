@@ -69,6 +69,13 @@ func (a archivedItemStore) AddItem(
 		if _, _, err := archivedLocation(it.Item); err != nil {
 			return err
 		}
+		if it.ManifestName != "" {
+			for _, v := range a.items().Rows {
+				if v.Namespace == it.Namespace && v.ManifestName == it.ManifestName {
+					return memtx.Conflict("archived manifest", it.ManifestName)
+				}
+			}
+		}
 		it.ID = a.s.NextID("archived_items")
 		a.items().Put(it.ID, it)
 		out, _ = a.items().Get(it.ID)
@@ -121,6 +128,7 @@ func (a archivedItemStore) Items(
 			return (f.RepoKey == "" || v.Item.RepoKey == f.RepoKey) &&
 				(f.PolicyKey == "" || v.PolicyKey == f.PolicyKey) &&
 				(f.ExecutionID == 0 || v.ExecutionID == f.ExecutionID) &&
+				(!f.ManifestsOnly || v.ManifestName != "") &&
 				matchArchiveProject(v.Project, f.Project)
 		}, func(x, y model.ArchivedItem) int { return cmp.Compare(x.ID, y.ID) },
 			p,

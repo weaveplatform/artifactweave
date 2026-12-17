@@ -387,6 +387,29 @@ func apiReviewArchiveRestore(e *apiReviewOperation) {
 	case "getRestoreProcessStatus":
 		e.Effects = "read restore-only execution history using the requested start window; no mutation or blob access"
 		e.Pagination = "complete array; restore kind and time bounds applied before keyset pages"
+	case "restoreArchivedPackages":
+		e.Effects = "resolve each manifest to its whole archived version in the caller's scope; atomically admit a Smart restore execution and ID-only work, or a failed execution past 10,000 files; publication runs in the background"
+		e.Pagination = "one bounded plan with at most 10,000 distinct files after expansion"
+		e.Family = "archive-restore"
+		e.Admission += "; platform administrator, or project administrator with projectKey"
+		e.Evidence = append(e.Evidence,
+			"internal/retention/adapters/http/archive_packages.go",
+			"internal/retention/restore_smart.go",
+			"internal/artifacts/core/item/archive_restore_selection.go",
+			"internal/app/archive_smart_restore_test.go: TestAccSmartArchivePackageSearchAndRestore",
+		)
+		return
+	case "searchPackageArchives":
+		e.Effects = "read archived manifest records in the caller's scope; no mutation or blob access"
+		e.Pagination = "complete array in one page, newest archive first; scope applied before grouping"
+		e.Family = "archive-restore"
+		e.Admission += "; platform administrator, or project administrator with projectKey"
+		e.Evidence = append(e.Evidence,
+			"internal/retention/adapters/http/archive_packages.go",
+			"internal/artifacts/core/search/archived_packages.go",
+			"internal/app/archive_smart_restore_test.go: TestAccSmartArchivePackageSearchAndRestore",
+		)
+		return
 	default:
 		return
 	}
