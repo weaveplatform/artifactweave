@@ -39,6 +39,43 @@ func folderPathRoutes(t *testing.T, db harness.Store) {
 
 func TestAccPackageCleanupFolderPathRoutes(t *testing.T) { folderPathRoutes(t, inmem.New()) }
 
+// Before #1770 a policy with no age, keep-count or included-property
+// condition matched any age and deleted every unprotected version.
+func defaultAgeContract(t *testing.T, newStore func(*testing.T) app.RouterStore) {
+	t.Helper()
+	db := newStore(t)
+	w := newWorld(t, db)
+	body := `{"key":"bare-policy","searchCriteria":{"packageTypes":["npm"],"repos":["**"],"includedPackages":["**"]}}`
+	w.request("POST", policies+"/bare-policy", "admin", body, 201)
+	read := w.request("GET", policies+"/bare-policy", "admin", "", 200).Body.String()
+	if !strings.Contains(read, `"createdBeforeInDays":730`) || !strings.Contains(read, `"lastDownloadedBeforeInDays":730`) {
+		t.Fatal("a policy without conditions did not get the two-year default", read)
+	}
+	s := newSelectionWorld(t, newStore(t))
+	s.repository("alpha-main", "alpha", repo.Maven)
+	for _, v := range []string{"1.1", "1.2"} {
+		s.version("alpha-main", repo.Maven, "org.example:widget", v, []string{"org/example/widget/" + v + "/widget-" + v + ".pom"})
+	}
+	p := selectionInput(repo.Maven)
+	p.Criteria.CreatedBeforeInDays, p.Criteria.LastDownloadedBeforeInDays, p.Criteria.KeepLastNVersions = 0, 0, 0
+	p.Criteria.IncludedProperties = nil
+	if _, err := s.service.Create(t.Context(), p.Key, p); err != nil {
+		t.Fatal(err)
+	}
+	selection, err := s.service.Select(t.Context(), p.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, reasons := collectSelection(t, selection, 2)
+	if len(rows) != 0 || reasons["1.1"] != cleanup.ReasonCreated {
+		t.Fatalf("a two-day-old version was selected without conditions: %d rows, %v", len(rows), reasons)
+	}
+}
+
+func TestUnitPackageCleanupDefaultAge(t *testing.T) {
+	defaultAgeContract(t, func(*testing.T) app.RouterStore { return inmem.New() })
+}
+
 func folderPathSelection(t *testing.T, newStore func(*testing.T) app.RouterStore) {
 	t.Helper()
 	w := newSelectionWorld(t, newStore(t))
@@ -92,5 +129,6 @@ func TestAccPackageCleanupFolderPathSQLSelection(t *testing.T) {
 		func(t *testing.T, newStore func(*testing.T) *appsql.Store) {
 			folderPathSelection(t, func(t *testing.T) app.RouterStore { return newStore(t) })
 			folderPathRoutes(t, newStore(t))
+			defaultAgeContract(t, func(t *testing.T) app.RouterStore { return newStore(t) })
 		}, sqltest.WithPostgres(), sqltest.WithKeyring(keys))
 }

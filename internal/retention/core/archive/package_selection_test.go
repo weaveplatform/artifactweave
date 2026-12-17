@@ -2,6 +2,7 @@ package archive
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -277,6 +278,37 @@ func TestUnitArchiveSmartSelectionAppliesFolderPathsAndMonths(t *testing.T) {
 			got, err := s.Select(t.Context(), archivePolicy(model.ArchiveSmartV2, base+tc.extra+`}`), at)
 			if err != nil || len(got) != tc.want {
 				t.Fatalf("selected %d versions, %v; want %d", len(got), err, tc.want)
+			}
+		})
+	}
+}
+
+func TestUnitArchiveSmartDefaultConditions(t *testing.T) {
+	for name, tc := range map[string]struct {
+		criteria string
+		defaults bool
+	}{
+		"none":                     {`{"repos":["**"]}`, true},
+		"explicit zero and null":   {`{"createdBeforeInDays":0,"keepLastNVersions":null}`, true},
+		"empty included property":  {`{"includedProperties":{}}`, true},
+		"excluded property only":   {`{"excludedProperties":{"pin":["keep"]}}`, true},
+		"day age":                  {`{"createdBeforeInDays":3}`, false},
+		"month age":                {`{"lastDownloadedBeforeInMonths":3}`, false},
+		"keep count":               {`{"keepLastNVersions":2}`, false},
+		"included property":        {`{"includedProperties":{"state":["ready"]}}`, false},
+		"malformed age left alone": {`{"createdBeforeInDays":"soon"}`, false},
+		"not an object":            {`[]`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := normalizeSmartCriteria([]byte(tc.criteria))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc map[string]any
+			_ = json.Unmarshal(got, &doc)
+			defaulted := doc["createdBeforeInDays"] == float64(730) && doc["lastDownloadedBeforeInDays"] == float64(730) && doc["keepLastNVersions"] == float64(0)
+			if defaulted != tc.defaults || !tc.defaults && string(got) != tc.criteria {
+				t.Fatalf("criteria %s became %s", tc.criteria, got)
 			}
 		})
 	}

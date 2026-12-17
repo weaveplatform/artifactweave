@@ -2,9 +2,11 @@ package archive
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -372,4 +374,39 @@ func matchesPropertyValue(criterion, properties map[string][]string) bool {
 		}
 	}
 	return false
+}
+
+// normalizeSmartCriteria applies on input what 7.x's retention DTO applies
+// (PackageRetentionPolicySearchCriteriaDto, 7.161.26 [S]): two-year default
+// ages when the policy names no age, keep-count or included-property
+// condition. An explicit 0 counts as absent, matching the cleanup model [I].
+// Other fields keep their raw bytes.
+func normalizeSmartCriteria(raw []byte) ([]byte, error) {
+	var doc map[string]json.RawMessage
+	// Selection reports a malformed document; normalizing never masks it.
+	if json.Unmarshal(raw, &doc) != nil || doc == nil {
+		return raw, nil
+	}
+	if !smartWithoutConditions(doc) {
+		return raw, nil
+	}
+	days := json.RawMessage(strconv.Itoa(selection.DefaultAgeDays))
+	doc["createdBeforeInDays"], doc["lastDownloadedBeforeInDays"], doc["keepLastNVersions"] = days, days, json.RawMessage("0")
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return nil, fmt.Errorf("encode smart archive criteria: %w", err)
+	}
+	return out, nil
+}
+
+func smartWithoutConditions(doc map[string]json.RawMessage) bool {
+	for _, field := range []string{"createdBeforeInDays", "createdBeforeInMonths", "lastDownloadedBeforeInDays", "lastDownloadedBeforeInMonths", "keepLastNVersions"} {
+		var n *float64
+		if value, ok := doc[field]; ok && (json.Unmarshal(value, &n) != nil || n != nil && *n != 0) {
+			return false
+		}
+	}
+	var included map[string]json.RawMessage
+	value, ok := doc["includedProperties"]
+	return !ok || json.Unmarshal(value, &included) == nil && len(included) == 0
 }

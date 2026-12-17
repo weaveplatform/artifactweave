@@ -71,3 +71,40 @@ func TestUnitPolicyAvailabilityDoesNotRewriteStoredCriteria(t *testing.T) {
 		t.Fatal("availability checking changed stored criteria")
 	}
 }
+
+// Before #1770 a policy naming no condition matched every age, so it deleted
+// every unprotected version. 7.x stores two-year ages instead [S].
+func TestUnitPolicyWithoutConditionsGetsTwoYearAges(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		edit          func(*model.CleanupCriteria)
+		days, created int
+	}{
+		{"no condition", func(*model.CleanupCriteria) {}, 730, 730},
+		{"only excluded properties", func(c *model.CleanupCriteria) { c.ExcludedProperties = map[string][]string{"hold": {"true"}} }, 730, 730},
+		{"keep count", func(c *model.CleanupCriteria) { c.KeepLastNVersions = 3 }, 0, 0},
+		{"included property", func(c *model.CleanupCriteria) { c.IncludedProperties = map[string][]string{"clean": {"yes"}} }, 0, 0},
+		{"month age", func(c *model.CleanupCriteria) { c.LastDownloadedBeforeInMonths = 1 }, 0, 0},
+		{"day age", func(c *model.CleanupCriteria) { c.CreatedBeforeInDays = 5 }, 0, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := world(t, "*")
+			p := input("default-policy", "")
+			p.Criteria.CreatedBeforeInMonths, p.Criteria.IncludedProperties = 0, nil
+			tc.edit(&p.Criteria)
+			got, err := s.Create(t.Context(), p.Key, p)
+			must(t, err)
+			if got.Criteria.LastDownloadedBeforeInDays != tc.days || got.Criteria.CreatedBeforeInDays != tc.created {
+				t.Fatalf("stored ages = %d/%d; want %d/%d", got.Criteria.CreatedBeforeInDays, got.Criteria.LastDownloadedBeforeInDays, tc.created, tc.days)
+			}
+			p.Criteria = got.Criteria
+			p.Criteria.CreatedBeforeInDays, p.Criteria.LastDownloadedBeforeInDays = 0, 0
+			tc.edit(&p.Criteria)
+			updated, err := s.Update(t.Context(), p.Key, p)
+			must(t, err)
+			if updated.Criteria.LastDownloadedBeforeInDays != tc.days {
+				t.Fatalf("replace did not default the ages: %+v", updated.Criteria)
+			}
+		})
+	}
+}

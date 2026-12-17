@@ -13,6 +13,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/schedule"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/model"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/selection"
 )
 
 var policyKey = regexp.MustCompile(`^[A-Za-z0-9_-]{3,}$`)
@@ -27,6 +28,7 @@ func (s Service) validate(ctx context.Context, key string, p *model.CleanupPolic
 	if p.ItemType != model.CleanupPackage {
 		return fmt.Errorf("itemType must be package: %w", kernel.ErrInvalid)
 	}
+	defaultConditions(&p.Criteria)
 	if !utf8.ValidString(p.Description) || utf8.RuneCountInString(p.Description) > 256 || p.DurationMinutes < 0 {
 		return fmt.Errorf("description must have at most 256 characters and duration must be nonnegative: %w", kernel.ErrInvalid)
 	}
@@ -72,6 +74,16 @@ func (s Service) validate(ctx context.Context, key string, p *model.CleanupPolic
 		}
 	}
 	return nil
+}
+
+// defaultConditions keeps a policy without conditions from matching every
+// age. The source tests for null; the model stores 0 as absent, so an explicit
+// 0 is defaulted too, as the source helper's name isAllNullOrZero intends [I].
+func defaultConditions(c *model.CleanupCriteria) {
+	if c.CreatedBeforeInDays == 0 && c.CreatedBeforeInMonths == 0 && c.LastDownloadedBeforeInDays == 0 &&
+		c.LastDownloadedBeforeInMonths == 0 && c.KeepLastNVersions == 0 && len(c.IncludedProperties) == 0 {
+		c.CreatedBeforeInDays, c.LastDownloadedBeforeInDays = selection.DefaultAgeDays, selection.DefaultAgeDays
+	}
 }
 
 func validateCriteria(project string, c model.CleanupCriteria) error {
