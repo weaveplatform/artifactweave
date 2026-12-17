@@ -2,13 +2,18 @@ package artifacts_test
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"path"
 	"slices"
 	"strings"
 	"testing"
 
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/app/config"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -71,6 +76,23 @@ func TestUnitVirtualAdapterConformanceInventory(t *testing.T) {
 	}
 }
 
+// TestAccProjectScopedAdapterConformance runs every adopted adapter's
+// observation with origin a project-scoped remote that reads the same
+// upstream through another project's shared remote (#487): each native
+// protocol reaches the shared repository through the share as it reaches
+// an Artifactory upstream.
+func TestAccProjectScopedAdapterConformance(t *testing.T) {
+	for _, row := range adapterConformanceRows() {
+		t.Run(string(row.typ), func(t *testing.T) {
+			w := harness.NewRemoteWorld(t)
+			w.Runtime.Artifacts.SetProjectSourceHandler(w.H)
+			g := &adapterGraph{t: t, w: w, typ: row.typ, scoped: true}
+			g.create()
+			row.run(g)
+		})
+	}
+}
+
 // TestAccVirtualAdapterConformance is ADP-08's cross-protocol entry point. Each
 // row uses the production runtime, real SQL and a private HTTP upstream. The
 // PostgreSQL lane uses a fresh schema; no shared database is reset.
@@ -99,7 +121,15 @@ type adapterGraph struct {
 	t   *testing.T
 	w   *harness.RemoteWorld
 	typ repo.PackageType
+	// scoped makes origin a project-scoped remote of project beta that
+	// reads scopedProducer, project alpha's remote over the private
+	// upstream, through a READ_WRITE_PROXIED share (#487): every row's
+	// observation of origin is then made through the share.
+	scoped bool
 }
+
+// scopedProducer is the shared remote a scoped graph's origin reads.
+const scopedProducer = "alpha-up"
 
 func (g *adapterGraph) create() {
 	g.t.Helper()
@@ -112,13 +142,22 @@ func (g *adapterGraph) create() {
 	if g.typ == repo.Hex {
 		secondClass = repo.Local // Hex's existing repository class matrix excludes federation.
 	}
-	for _, c := range []repo.Config{
+	repos := []repo.Config{
 		{Key: "local", Class: repo.Local, PackageType: localType},
 		{Key: "federated", Class: secondClass, PackageType: localType},
 		{Key: "origin", Class: repo.Remote, PackageType: g.typ, URL: g.w.Upstream.URL},
 		{Key: "inner", Class: repo.Virtual, PackageType: g.typ},
 		{Key: "outer", Class: repo.Virtual, PackageType: g.typ},
-	} {
+	}
+	if g.scoped {
+		repos = append([]repo.Config{
+			{Key: scopedProducer, Class: repo.Remote, PackageType: g.typ, URL: g.w.Upstream.URL, ProjectKey: "alpha"},
+		}, repos...)
+	}
+	if g.scoped {
+		g.projects()
+	}
+	for _, c := range repos {
 		if c.Class == repo.Remote {
 			switch g.typ {
 			case repo.Bower:
@@ -134,14 +173,93 @@ func (g *adapterGraph) create() {
 		}
 		g.save(c, http.MethodPut)
 	}
+	if g.scoped {
+		g.connect()
+	}
 	// Empty virtuals and cycles are accepted configurations (decision 0008 R2).
 	// Create both endpoints first, then link them through the ordinary API.
 	g.graph([]string{"origin", "local", "inner", "origin", "outer"},
 		[]string{"federated", "outer", "local", "inner"})
 }
 
+// upstreamOwner is the key of the remote that reads the fake upstream: a
+// Bower remote names itself in its refs and binary paths.
+func (g *adapterGraph) upstreamOwner() string {
+	if g.scoped {
+		return scopedProducer
+	}
+	return "origin"
+}
+
+// projects creates alpha, which owns scopedProducer, and beta.
+func (g *adapterGraph) projects() {
+	g.t.Helper()
+	for _, key := range []string{"alpha", "beta"} {
+		r := g.w.Request(http.MethodPost, "/access/api/v1/projects", "admin",
+			`{"project_key":"`+key+`","display_name":"Project `+key+`"}`, "Content-Type", "application/json")
+		if r.Code != http.StatusCreated {
+			g.t.Fatalf("create project %s: %d %s", key, r.Code, r.Body)
+		}
+	}
+}
+
+// connect shares scopedProducer with project beta and makes origin a
+// project-scoped remote of beta that reads it: origin is attached to beta,
+// which keeps its key, as a repository created in beta could not.
+func (g *adapterGraph) connect() {
+	g.t.Helper()
+	for _, call := range []struct {
+		method, path, body string
+		status             int
+	}{
+		{http.MethodPut, "/access/api/v1/projects/_/share/repositories/" + scopedProducer + "/beta?mode=READ_WRITE_PROXIED", "", http.StatusNoContent},
+		{http.MethodPut, "/access/api/v1/projects/_/attach/repositories/origin/beta", "", http.StatusNoContent},
+		{http.MethodPost, "/artifactory/api/repositories/origin",
+			`{"projectScopedReadUpstream":true,"upstreamRepoKey":"` + scopedProducer + `"}`, http.StatusOK},
+	} {
+		r := g.w.Request(call.method, call.path, "admin", call.body, "Content-Type", "application/json")
+		if r.Code != call.status {
+			g.t.Fatalf("%s %s: %d %s", call.method, call.path, r.Code, r.Body)
+		}
+	}
+}
+
+// signProducer gives scopedProducer upstream, the row's upstream Hex key,
+// and a signing key pair of its own, and returns that pair's public key:
+// a Hex remote re-signs what it serves, so origin verifies the shared
+// remote's signature, as a Hex remote over an Artifactory Hex repository
+// is configured with that repository's public key.
+func (g *adapterGraph) signProducer(upstream string) string {
+	g.t.Helper()
+	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(&k.PublicKey)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	public := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+	if err := g.w.Runtime.Store.Keys().CreateKeypair(g.t.Context(), accessapi.Keypair{
+		Name: "alpha-hex", Type: accessapi.KeypairRSA, PublicKey: public,
+		PrivateKey: string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)})),
+	}); err != nil {
+		g.t.Fatal(err)
+	}
+	producer, err := g.w.Runtime.Store.Repos().Get(g.t.Context(), scopedProducer)
+	if err != nil {
+		g.t.Fatal(err)
+	}
+	producer.HexPublicKey, producer.PrimaryKeyPairRef = upstream, "alpha-hex"
+	g.save(producer, http.MethodPost)
+	return public
+}
+
 func (g *adapterGraph) save(c repo.Config, method string) {
 	g.t.Helper()
+	if g.scoped && c.Key == "origin" && method == http.MethodPost && c.HexPublicKey != "" {
+		c.HexPublicKey = g.signProducer(c.HexPublicKey)
+	}
 	body, err := json.Marshal(c)
 	if err != nil {
 		g.t.Fatal(err)

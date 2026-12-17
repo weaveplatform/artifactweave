@@ -898,7 +898,7 @@ func (s *Kit) getItem(w http.ResponseWriter, r *http.Request) {
 	// Format routes take precedence over the generic lookup, in their
 	// fixed dispatch order (Deps.Overlays).
 	for _, o := range s.Overlays {
-		if o(s, w, r, st, c, cached, req, p, acc) {
+		if o(s, w, r, st, remote.SourceConfig(c), cached, req, p, acc) {
 			return
 		}
 	}

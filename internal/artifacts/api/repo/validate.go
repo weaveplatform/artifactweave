@@ -149,6 +149,11 @@ func validate(c *Config, keyRules bool) error {
 				add("vcsGitDownloadUrl", "is required for a custom VCS Git provider")
 			}
 		case ArtifactoryVCS:
+			if c.ProjectScoped() {
+				// The provider reads the shared repository on this server,
+				// which names it by upstreamRepoKey, not by a URL (#487).
+				break
+			}
 			u, err := url.Parse(c.URL)
 			if err != nil || u == nil {
 				add("url", "must be an Artifactory VCS API repository URL")

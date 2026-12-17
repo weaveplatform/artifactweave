@@ -16,6 +16,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	bowerfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/bower"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -108,11 +109,21 @@ func lookupPolicy(r *http.Request, resource source.Resource) source.Resource {
 	return resource
 }
 
+// refsOwner is the owner segment of c's refs and binary paths upstream: an
+// Artifactory Bower repository answers them only for its own key, so a
+// project-scoped remote names the shared repository it reads (#487).
+func refsOwner(c repo.Config) string {
+	if c.ProjectScoped() {
+		return c.UpstreamRepoKey
+	}
+	return c.Key
+}
+
 func (h handler) remoteRefs(r *http.Request, name string) ([]remoteRef, source.Result, error) {
 	if gitRemote(r) {
 		return h.gitRefs(r, name)
 	}
-	owner := pkgroute.RequestFrom(r).Repo.Key
+	owner := refsOwner(pkgroute.RequestFrom(r).Repo)
 	resource := lookupPolicy(r, source.Resource{
 		Kind: source.ResourceKindMetadata, Path: "catalog/" + name + "/refs",
 		UpstreamPath: "refs/" + owner + "/" + name,
@@ -364,7 +375,7 @@ func (h handler) remoteBinary(w http.ResponseWriter, r *http.Request, name, vers
 		h.gitBinary(w, r, name, version)
 		return
 	}
-	owner := pkgroute.RequestFrom(r).Repo.Key
+	owner := refsOwner(pkgroute.RequestFrom(r).Repo)
 	refs, _, err := h.remoteRefs(r, name)
 	if err != nil {
 		h.k.Error(w, r, pkgroute.SourceError(err, false))

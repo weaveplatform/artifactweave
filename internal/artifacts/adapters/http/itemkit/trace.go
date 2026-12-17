@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
@@ -627,7 +628,7 @@ func (s *Kit) traceOverlays(
 	traced := r.WithContext(context.WithValue(r.Context(), overlayTraceKey{}, ot))
 	handled := false
 	for _, o := range s.Overlays {
-		if handled = o(s, tw, traced, st, c, cached, req, p, acc); handled {
+		if handled = o(s, tw, traced, st, remote.SourceConfig(c), cached, req, p, acc); handled {
 			break
 		}
 	}

@@ -1,6 +1,7 @@
 package artifacts
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -54,7 +55,10 @@ func (m *Module) projectRead(ctx context.Context, q source.Request) (source.Proj
 	if err != nil {
 		return source.ProjectRead{}, err
 	}
-	network := share.Mode == repos.ShareReadWriteProxied && d.Allows(accessapi.ResourceArtifact,
+	// Only a remote shared repository has an upstream to fetch from; a
+	// local one gets no Write through the share, so a read-only POST that
+	// a remote type sends (projectQueries) can never deploy into it.
+	network := producer.Class == repo.Remote && share.Mode == repos.ShareReadWriteProxied && d.Allows(accessapi.ResourceArtifact,
 		accessapi.Repo{Key: c.Key, Class: string(c.Class)}, q.Resource.Path, accessapi.ActionWrite)
 	return source.ProjectRead{
 		Consumer: c,
@@ -175,11 +179,14 @@ var errProjectPanic = errors.New("project source: handler panicked")
 func (t projectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	read, ok := source.ProjectReadFrom(req.Context())
 	if !ok || req.URL.Host != remote.ProjectSourceHost ||
-		req.Method != http.MethodGet && req.Method != http.MethodHead {
+		req.Method != http.MethodGet && req.Method != http.MethodHead && !projectQuery(read, req) {
 		closeBody(req)
 		return nil, errNoProjectRead
 	}
-	closeBody(req)
+	body, err := projectQueryBody(req)
+	if err != nil {
+		return nil, err
+	}
 	hp := t.m.projectHandler.Load()
 	if hp == nil {
 		return nil, source.ErrUnavailable
@@ -194,8 +201,11 @@ func (t projectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	in := &http.Request{
 		Method: req.Method, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
 		URL:    &url.URL{Path: req.URL.Path, RawPath: req.URL.RawPath, RawQuery: req.URL.RawQuery},
-		Header: projectHeaders(req.Header), Body: http.NoBody,
+		Header: projectHeaders(req.Header), Body: http.NoBody, ContentLength: int64(len(body)),
 		Host: remote.ProjectSourceHost, RemoteAddr: "127.0.0.1:0",
+	}
+	if len(body) > 0 {
+		in.Body = io.NopCloser(bytes.NewReader(body))
 	}
 	in.RequestURI = in.URL.RequestURI()
 	in = in.WithContext(inner) //nolint:contextcheck // inner keeps req's cancellation through AfterFunc; see above
@@ -252,6 +262,49 @@ func projectHeaders(h http.Header) http.Header {
 	out.Set(baseurl.OverrideHeader, remote.ProjectSourceBase)
 	out.Set("X-JFrog-Download-Redirect-To", "None")
 	return out
+}
+
+// projectQueries are the POST requests a remote of a package type sends
+// its upstream that only read: Git LFS's batch request, which a download
+// starts with, and the AI editor extension gallery's query. Every other
+// POST, and every PUT or DELETE, could change the shared repository, which
+// a project-scoped remote never does (share-repositories-across-multiple-
+// projects.md: no deploy through it).
+var projectQueries = map[repo.PackageType]string{
+	repo.GitLFS:             "/objects/batch",
+	repo.AIEditorExtensions: "/extensionquery",
+}
+
+// maxProjectQuery bounds a read-only POST body: both are small JSON
+// documents, and the transport holds the body to replay it in process.
+const maxProjectQuery = 1 << 20
+
+// projectQuery reports whether req is the read-only POST of read's remote
+// type, under the shared repository's own root.
+func projectQuery(read source.ProjectRead, req *http.Request) bool {
+	suffix, ok := projectQueries[read.Consumer.PackageType]
+	if !ok || req.Method != http.MethodPost {
+		return false
+	}
+	root, err := url.Parse(remote.SourceURL(read.Consumer))
+	return err == nil && req.URL.Path == strings.TrimSuffix(root.Path, "/")+suffix
+}
+
+// projectQueryBody reads and closes req's body, at most maxProjectQuery
+// bytes; a GET or HEAD has none worth sending.
+func projectQueryBody(req *http.Request) ([]byte, error) {
+	defer closeBody(req)
+	if req.Method != http.MethodPost || req.Body == nil {
+		return nil, nil
+	}
+	b, err := io.ReadAll(io.LimitReader(req.Body, maxProjectQuery+1))
+	if err != nil {
+		return nil, fmt.Errorf("project source query: %w", err)
+	}
+	if len(b) > maxProjectQuery {
+		return nil, errNoProjectRead
+	}
+	return b, nil
 }
 
 func closeBody(req *http.Request) {

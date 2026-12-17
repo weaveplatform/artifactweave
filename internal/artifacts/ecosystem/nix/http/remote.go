@@ -1,6 +1,7 @@
 package nixhttp
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -44,6 +45,32 @@ func (h handler) verifyRemote(r *http.Request, info nixfmt.Info) error {
 	return nil
 }
 
+// flatArchive is data, a narinfo at path, as this remote validates it. A
+// project-scoped remote reads another repository on this server, which
+// names each archive under its store hash, nar/<hash>/<file> (the NAR
+// route), where a Nix cache names it nar/<file>; its narinfo is read with
+// that name, which upstreamArchive turns back (#487) [I].
+func flatArchive(c repo.Config, data []byte, path string) []byte {
+	hash, ok := strings.CutSuffix(path, ".narinfo")
+	if !c.ProjectScoped() || !ok {
+		return data
+	}
+	return bytes.ReplaceAll(data, []byte("\nURL: nar/"+hash+"/"), []byte("\nURL: nar/"))
+}
+
+// upstreamArchive is the path upstream of info's archive: for a
+// project-scoped remote, the shared repository's nar/<hash>/<file>.
+func upstreamArchive(c repo.Config, info nixfmt.Info) string {
+	if !c.ProjectScoped() {
+		return info.URL
+	}
+	hash, _ := strings.CutPrefix(info.StorePath, "/nix/store/")
+	if len(hash) < 32 {
+		return info.URL
+	}
+	return "nar/" + hash[:32] + "/" + strings.TrimPrefix(info.URL, "nar/")
+}
+
 func checkURL(c repo.Config, target *url.URL) error {
 	base, err := url.Parse(c.URL)
 	if err != nil || target == nil || target.Scheme != base.Scheme || target.Host != base.Host ||
@@ -77,7 +104,7 @@ func (h handler) remoteInfo(r *http.Request, path string, nar bool) (located, er
 			if err != nil {
 				return source.ErrInvalidResult
 			}
-			info, err := nixfmt.Parse(data, path)
+			info, err := nixfmt.Parse(flatArchive(c, data, path), path)
 			if err != nil {
 				return source.ErrInvalidResult
 			}
@@ -106,7 +133,7 @@ func (h handler) remoteInfo(r *http.Request, path string, nar bool) (located, er
 	if err != nil {
 		return located{}, source.ErrInvalidResult
 	}
-	info, err := nixfmt.Parse(data, path)
+	info, err := nixfmt.Parse(flatArchive(c, data, path), path)
 	if err != nil {
 		return located{}, source.ErrInvalidResult
 	}
@@ -151,7 +178,7 @@ func (h handler) remoteArchive(w http.ResponseWriter, r *http.Request, found loc
 	resource := source.Resource{
 		Kind:              source.ResourceKindArtifact,
 		Path:              info.URL,
-		ExternalURL:       strings.TrimRight(c.URL, "/") + "/" + info.URL,
+		ExternalURL:       strings.TrimRight(c.URL, "/") + "/" + upstreamArchive(c, info),
 		Method:            http.MethodGet,
 		Variant:           "nix-nar-v1",
 		Checksums:         kernel.Checksums{SHA256: info.FileHash},

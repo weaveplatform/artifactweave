@@ -20,6 +20,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
@@ -526,7 +527,7 @@ func p2Children(ctx context.Context, st itemkit.Store, c repo.Config, members []
 		}
 		pm := p2.Member{Key: m.Key}
 		if m.Class == repo.Remote && m.PackageType == repo.P2 {
-			pm.URL = m.URL
+			pm.URL = remote.SourceURL(m)
 		}
 		configured = append(configured, pm)
 	}

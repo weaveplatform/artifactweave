@@ -141,8 +141,10 @@ func (r *Resolver) Options(ctx context.Context, c repo.Config) (remote.Options, 
 	if err != nil {
 		return remote.Options{}, configurationError(err)
 	}
-	a, _ := json.Marshal(repo.Masked(c))
-	b, _ := json.Marshal(repo.Masked(stored))
+	// A request hands on a project-scoped remote's configuration with its
+	// derived upstream settings (remote.SourceConfig), which are not saved.
+	a, _ := json.Marshal(repo.Masked(remote.SourceConfig(c)))
+	b, _ := json.Marshal(repo.Masked(remote.SourceConfig(stored)))
 	if !bytes.Equal(a, b) || stored.Class != repo.Remote {
 		return remote.Options{}, remote.ErrConfiguration
 	}

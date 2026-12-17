@@ -12,6 +12,8 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -99,6 +101,71 @@ func TestUnitProjectTransportRunsTheSharedRepositorysRoute(t *testing.T) {
 		t.Errorf("another host: %v", err)
 	}
 }
+
+// TestUnitProjectTransportSendsOnlyAReadOnlyQuery holds projectQueries: the
+// Git LFS batch and the gallery query of a remote of that type are sent
+// with their bodies, at the shared repository's root only; any other POST,
+// and an oversized body, is refused before the router runs.
+func TestUnitProjectTransportSendsOnlyAReadOnlyQuery(t *testing.T) {
+	m := &Module{}
+	tr := projectTransport{m: m}
+	m.SetProjectSourceHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if r.Method != http.MethodPost || r.ContentLength != int64(len(body)) {
+			http.Error(w, "body", http.StatusTeapot)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	read := func(typ repo.PackageType) context.Context {
+		rd := admittedRead()
+		rd.Consumer.PackageType = typ
+		return source.WithProjectRead(context.Background(), rd)
+	}
+	post := func(ctx context.Context, path, body string) (*http.Response, error) {
+		r, err := http.NewRequestWithContext(ctx, http.MethodPost, remote.ProjectSourceBase+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tr.RoundTrip(r)
+	}
+	for typ, path := range map[repo.PackageType]string{
+		repo.GitLFS:             "/artifactory/api/lfs/alpha-npm/objects/batch",
+		repo.AIEditorExtensions: "/artifactory/api/aieditorextensions/alpha-npm/_apis/public/gallery/extensionquery",
+	} {
+		res, err := post(read(typ), path, `{"operation":"download"}`)
+		if err != nil {
+			t.Fatalf("%s: %v", typ, err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusOK || string(body) != `{"operation":"download"}` {
+			t.Fatalf("%s: %d %q", typ, res.StatusCode, body)
+		}
+	}
+	for name, call := range map[string]struct {
+		typ        repo.PackageType
+		path, body string
+	}{
+		"another type":          {repo.NPM, "/artifactory/api/npm/alpha-npm/objects/batch", "{}"},
+		"another path":          {repo.GitLFS, "/artifactory/api/lfs/alpha-npm/locks/verify", "{}"},
+		"another repository":    {repo.GitLFS, "/artifactory/api/lfs/other/objects/batch", "{}"},
+		"a body past the bound": {repo.GitLFS, "/artifactory/api/lfs/alpha-npm/objects/batch", strings.Repeat("x", maxProjectQuery+1)},
+	} {
+		if _, err := post(read(call.typ), call.path, call.body); !errors.Is(err, errNoProjectRead) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	r, _ := http.NewRequestWithContext(read(repo.GitLFS), http.MethodPost,
+		remote.ProjectSourceBase+"/artifactory/api/lfs/alpha-npm/objects/batch", io.NopCloser(failingReader{}))
+	if _, err := tr.RoundTrip(r); err == nil || errors.Is(err, errNoProjectRead) {
+		t.Errorf("an unreadable body: %v", err)
+	}
+}
+
+type failingReader struct{}
+
+func (failingReader) Read([]byte) (int, error) { return 0, errors.New("unreadable") }
 
 func TestUnitProjectTransportEndsWithItsHandler(t *testing.T) {
 	m := &Module{}
@@ -233,5 +300,121 @@ func TestUnitProjectShareChecks(t *testing.T) {
 	// projects; a shared repository that is gone has none.
 	if _, _, err := m.projectSource(ctx, repo.Config{UpstreamRepoKey: "absent"}); err == nil {
 		t.Fatal("a missing shared repository has a revision")
+	}
+}
+
+// shareFailStore fails reading the repository named get, and the remote
+// source identity of every repository when source is set.
+type shareFailStore struct {
+	*inmem.Store
+	get    string
+	source bool
+}
+
+var errShareStore = errors.New("share store failure")
+
+func (s shareFailStore) Repos() port.RepoStore {
+	return shareFailRepos{RepoStore: s.Store.Repos(), get: s.get}
+}
+
+func (s shareFailStore) RemoteCache() port.RemoteCacheStore {
+	if s.source {
+		return shareFailCache{s.Store.RemoteCache()}
+	}
+	return s.Store.RemoteCache()
+}
+
+type shareFailRepos struct {
+	port.RepoStore
+	get string
+}
+
+func (r shareFailRepos) Get(ctx context.Context, key string) (repo.Config, error) {
+	if key == r.get {
+		return repo.Config{}, errShareStore
+	}
+	return r.RepoStore.Get(ctx, key) //nolint:wrapcheck // a test double
+}
+
+type shareFailCache struct{ port.RemoteCacheStore }
+
+func (shareFailCache) Source(context.Context, string) (model.SourceIdentity, error) {
+	return model.SourceIdentity{}, errShareStore
+}
+
+// TestUnitProjectSourceFailures: a store or projects failure while a
+// project-scoped read is admitted or its revision is built is the server's
+// error, not a refusal, and the revision folds both projects'
+// incarnations when the access module is there.
+func TestUnitProjectSourceFailures(t *testing.T) {
+	ctx := context.Background()
+	st := inmem.New()
+	if err := st.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: "alpha-npm", Class: repo.Local, PackageType: repo.NPM, ProjectKey: "alpha"})); err != nil {
+		t.Fatal(err)
+	}
+	read := admittedRead()
+	fake := &accessapitest.Projects{
+		Projects: map[string]accessapitest.Project{"alpha": {}, "beta": {}},
+		Shares:   map[string][]string{"alpha-npm": {"beta"}},
+		Modes:    map[string]string{"alpha-npm": "READ_ONLY_PROXIED"},
+	}
+	for name, m := range map[string]*Module{
+		"share read":      {store: st, access: accessapi.API{Projects: &accessapitest.Projects{Err: errShareStore}}},
+		"repository read": {store: shareFailStore{Store: st, get: "alpha-npm"}, access: accessapi.API{Projects: fake}},
+	} {
+		if _, _, err := m.currentShare(ctx, read.Consumer); !errors.Is(err, errShareStore) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+
+	// Without the access module the revision is the shared repository's
+	// own; with it, both projects' incarnations are part of it.
+	bare := &Module{store: st}
+	_, alone, err := bare.projectSource(ctx, read.Consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.IncarnationFunc = func(_ context.Context, project string) (string, error) { return project + "-1", nil }
+	_, folded, err := (&Module{store: st, access: accessapi.API{Projects: fake}}).projectSource(ctx, read.Consumer)
+	if err != nil || folded == alone || !strings.Contains(folded, "beta-1") || !strings.Contains(folded, "alpha-1") {
+		t.Fatalf("revision %q (alone %q): %v", folded, alone, err)
+	}
+	fake.IncarnationFunc = func(context.Context, string) (string, error) { return "", errShareStore }
+	if _, _, err := (&Module{store: st, access: accessapi.API{Projects: fake}}).projectSource(ctx, read.Consumer); !errors.Is(err, errShareStore) {
+		t.Fatalf("incarnation read: %v", err)
+	}
+	if _, _, err := (&Module{store: shareFailStore{Store: st, source: true}}).projectSource(ctx, read.Consumer); !errors.Is(err, errShareStore) {
+		t.Fatalf("source identity read: %v", err)
+	}
+	fake.IncarnationFunc = nil
+
+	// A caller whose credential no longer resolves is refused before the
+	// share is read; a share that went away is refused after.
+	caller := kernel.WithPrincipal(ctx, read.Subject)
+	gone := &Module{store: st, access: accessapi.API{
+		Projects: fake,
+		Authenticator: &accessapitest.Authenticator{CurrentFunc: func(context.Context, kernel.Principal) (kernel.Principal, error) {
+			return kernel.Principal{}, errShareStore
+		}},
+		Authorizer: &accessapitest.Authorizer{},
+	}}
+	q := source.Request{Repo: read.Consumer}
+	if _, err := gone.projectRead(caller, q); !errors.Is(err, source.ErrDenied) {
+		t.Fatalf("a caller that no longer resolves: %v", err)
+	}
+	unshared := &Module{store: st, access: accessapi.API{
+		Projects:      &accessapitest.Projects{Projects: fake.Projects},
+		Authenticator: &accessapitest.Authenticator{},
+		Authorizer:    &accessapitest.Authorizer{},
+	}}
+	if _, err := unshared.projectRead(caller, q); !errors.Is(err, source.ErrDenied) {
+		t.Fatalf("an unshared repository: %v", err)
+	}
+	shared := &Module{store: st, access: accessapi.API{
+		Projects: fake, Authenticator: &accessapitest.Authenticator{}, Authorizer: &accessapitest.Authorizer{},
+	}}
+	got, err := shared.projectRead(caller, q)
+	if err != nil || got.Network || got.Producer.Key != "alpha-npm" || len(got.Chain) != 1 {
+		t.Fatalf("admitted read %+v: %v", got, err)
 	}
 }
