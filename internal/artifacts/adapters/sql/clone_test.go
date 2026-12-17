@@ -25,10 +25,14 @@ func TestAccPrepareClone(t *testing.T) {
 					{URL: "https://peer/artifactory/fed", Enabled: on},
 					{URL: repo.SelfMemberURL("fed"), Mode: repo.ModeReceiver, Enabled: on},
 				}},
-				{Key: "grid", Class: repo.Federated, PackageType: repo.Generic, GridTopologyID: "top",
-					Members: []repo.Member{{URL: repo.SelfMemberURL("grid"), Enabled: on}}},
-				{Key: "alone", Class: repo.Federated, PackageType: repo.Generic,
-					Members: []repo.Member{{URL: repo.SelfMemberURL("alone"), Enabled: on}}},
+				{
+					Key: "grid", Class: repo.Federated, PackageType: repo.Generic, GridTopologyID: "top",
+					Members: []repo.Member{{URL: repo.SelfMemberURL("grid"), Enabled: on}},
+				},
+				{
+					Key: "alone", Class: repo.Federated, PackageType: repo.Generic,
+					Members: []repo.Member{{URL: repo.SelfMemberURL("alone"), Enabled: on}},
+				},
 				{Key: "libs", Class: repo.Local, PackageType: repo.Generic},
 			} {
 				if err := s.Repos().Create(ctx, c); err != nil {
@@ -75,8 +79,10 @@ func TestAccPrepareCloneFails(t *testing.T) {
 	} {
 		t.Run(stmt, func(t *testing.T) {
 			s := artsql.New(sqltest.OpenSQLite(t, mods...))
-			err := s.Repos().Create(t.Context(), repo.Config{Key: "fed", Class: repo.Federated, PackageType: repo.Generic,
-				Members: []repo.Member{{URL: "https://peer/artifactory/fed"}}})
+			err := s.Repos().Create(t.Context(), repo.Config{
+				Key: "fed", Class: repo.Federated, PackageType: repo.Generic,
+				Members: []repo.Member{{URL: "https://peer/artifactory/fed"}},
+			})
 			if err != nil {
 				t.Fatal(err)
 			}

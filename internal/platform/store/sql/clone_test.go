@@ -120,8 +120,13 @@ func TestAccPrepareClone(t *testing.T) {
 func TestAccPrepareCloneFails(t *testing.T) {
 	c := instance.Clone{Old: instance.InstanceIdentity{InstanceID: cloneOld}, New: instance.InstanceIdentity{InstanceID: cloneNew}}
 	for _, f := range []struct{ op, table string }{
-		{"INSERT", "outbox_sequences"}, {"UPDATE", "outbox_consumers"}, {"UPDATE", "outbox"},
-		{"DELETE", "outbox_sequences"}, {"DELETE", "peer_cursors"}, {"UPDATE", "work_items"}, {"DELETE", "work_items"},
+		{"INSERT", "outbox_sequences"},
+		{"UPDATE", "outbox_consumers"},
+		{"UPDATE", "outbox"},
+		{"DELETE", "outbox_sequences"},
+		{"DELETE", "peer_cursors"},
+		{"UPDATE", "work_items"},
+		{"DELETE", "work_items"},
 	} {
 		t.Run(f.op+" "+f.table, func(t *testing.T) {
 			s := platsql.New(sqltest.OpenSQLite(t, platsql.Module))
