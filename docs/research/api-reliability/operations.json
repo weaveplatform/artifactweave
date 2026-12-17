@@ -12909,7 +12909,7 @@
     "spec": "distribution.openapi.yaml",
     "operation_id": "getStuckDistributions",
     "state": "implemented",
-    "contract": "Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.",
+    "contract": "Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer, and at once, whatever their age, those with a job whose delivery stream to its edge diverged after a restore from backup. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.",
     "handler": "internal/releases/adapters/http/maintenance.go: DistributionAPI.GetStuckDistributions",
     "direct_calls": [
       "d.StuckDistributions",
@@ -23723,7 +23723,7 @@
     "spec": "distribution.openapi.yaml",
     "operation_id": "executeMaintenanceAction",
     "state": "implemented",
-    "contract": "Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.",
+    "contract": "Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.",
     "handler": "internal/releases/adapters/http/maintenance.go: DistributionAPI.ExecuteMaintenanceAction",
     "direct_calls": [
       "d.StopAll",

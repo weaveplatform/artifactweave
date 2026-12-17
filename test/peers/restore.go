@@ -119,3 +119,20 @@ func (in *Instance) DeploymentHistory(t testing.TB, repo, path string) []string 
 	}
 	return history
 }
+
+// KnowsDistributionStream reports whether the instance still registers the
+// distribution stream or keeps a cursor of peer on it.
+func (in *Instance) KnowsDistributionStream(t testing.TB, peer, stream string) bool {
+	t.Helper()
+	st := in.openStore(t)
+	_, err := st.DistributionStreams().Get(t.Context(), stream)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatal(err)
+	}
+	registered := err == nil
+	_, err = st.Outbox().Cursor(t.Context(), peer, stream)
+	if err != nil && !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatal(err)
+	}
+	return registered || err == nil
+}

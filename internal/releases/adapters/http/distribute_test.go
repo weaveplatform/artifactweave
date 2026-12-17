@@ -49,6 +49,8 @@ func (nullTransport) Wake(context.Context, string) error                      { 
 func (nullTransport) Cancel(context.Context, string) error                    { return nil }
 func (nullTransport) Progress(context.Context, string) (int64, int64, error)  { return 0, 0, nil }
 func (nullTransport) Close(context.Context, string) error                     { return nil }
+func (nullTransport) Diverged(context.Context, string) (bool, error)          { return false, nil }
+func (nullTransport) Abandon(context.Context, string) error                   { return nil }
 
 // distAPI is the API over a store holding the signed version app/1 and the
 // open version app/open.
