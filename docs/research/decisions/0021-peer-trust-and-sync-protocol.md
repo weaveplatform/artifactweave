@@ -63,7 +63,11 @@ served by `/artifactory/api/system/service_id`) and an Ed25519 key pair generate
 start. The private key is a sealed column ([0017](0017-sealed-columns-and-master-key.md));
 the public key is published to paired peers only. A peer record holds the peer's
 `instance_id`, base URL, public key, protocol version, granted use cases, status and
-last-seen time.
+last-seen time. The identity is replaced only by `artifactweave instance clone`, run on a
+stopped restored copy before its first start (CLONE-01, #2395): the copy gets a new
+`instance_id` and key pair, keeps the original's in `instance.cloned_from` with the time in
+`cloned_at`, and loses every peer record, pairing and peer stream, so it pairs again as a
+new instance and the original's peers never see it as the original.
 
 **Pairing.** Pairing keeps 7.x's endpoints, bodies and messages
 ([research 40 §5](../40-federated-repositories-7x.md#endpoints)). Only the call between the
@@ -475,7 +479,7 @@ follow the renewed stream on its next matching entry.
 | Scope any of those actions to a `mirror`. | Only that member runs the sync. Other diverged peers still require a reset. | As for the selected action. |
 | Run `fullSync` or `forceFullSync` on the restored sender of receiver-mode members. | A receiver cannot initiate sync. Both requests take the authoritative sender's snapshot. | Every later file unless first downloaded from a receiver and deployed again to the sender. |
 | Run `full_broadcast` on the restored Access source for each target. | Target reconciliation is authoritative for the selected entities. | Later source users, groups, permissions and tokens unless recreated first. A replacement token has a different value. |
-| A distribution is in progress. | This target's distribution stays refused. Other new distributions can proceed. | Nothing is deleted. |
+| A distribution is in progress. | This target's stream stays refused. Other new distributions can proceed. Run `UNLOCK_STUCK` on the source: it fails that job with `Distribution stream diverged` and forgets its stream. Redistribute the version to the edge afterwards. Untouched, the job fails as lost at the retention window, or twice the idle bound when the edge acknowledged every entry (decision 0023, #2414). | Nothing is deleted. The edge discards an unfinished job's staging at its idle bound. |
 | Remove and re-add a diverged member. | Its saved divergence still requires an operator reset. | None. |
 | Request a reset before the sender restarts or before the backup. | Automatic replay of that request receives `DIVERGED`. Repeat the operator request after restart. | None. |
 | Restart the sender between reset pages. | The next page receives `DIVERGED`. Repeat the operator request after restart. | A forced run can already have discarded files on committed pages. |
@@ -484,7 +488,7 @@ follow the renewed stream on its next matching entry.
 Five limits apply to detection and reset.
 
 1. After `federation.outbox_retention` expires the sender can compare a pruned entry's id only while the head or a checkpoint for this peer still identifies it. A lost acknowledgement followed by a long absence can make a healthy peer appear foreign. One operator full sync repairs it. Without a recorded acknowledgement the sender accepts the position. A backup predating pairing, or a peer removed and added again before detection, can therefore escape this check. Full repository members keep their files. Re-adding an authoritative receiver or Access target can trigger an automatic forced snapshot that discards post-backup files or entities absent from the sender.
-2. Two copies of one instance become distinguishable only once a peer has seen conflicting entries. A clone that sends nothing stays undetected. Independent clone identity belongs to [P37 #2395](https://github.com/weaveplatform/artifactweave/issues/2395).
+2. Two copies of one instance become distinguishable only once a peer has seen conflicting entries. A copy that sends nothing stays undetected. A copy meant to run beside its original is first given its own identity with `artifactweave instance clone` (**Identity** above, [#2395](https://github.com/weaveplatform/artifactweave/issues/2395)); this limit then applies only to a replacement started while its original still runs.
 3. Only the preceding stream id is retained. A healthy peer absent through two resets needs one operator full sync.
 4. Reset authority compares the request time to the start of the single server process. Several processes sharing one database need the deployment-wide coordination owned by P35.
 5. A restored host whose clock runs behind a request saved in its backup can honor that old request. Keep host clocks synchronized.

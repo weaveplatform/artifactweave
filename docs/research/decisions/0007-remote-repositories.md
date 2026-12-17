@@ -40,12 +40,12 @@ identity or admin loopback ([#614](https://github.com/weaveplatform/artifactweav
 |---|---|
 | Unique binary or digest-addressed representation | Cache after complete validation; no TTL expiry and **no zap invalidation**. Explicit deletion or source-generation change permits a new fetch. |
 | Mutable upstream metadata | Cache raw content separately from rewritten responses; expiry performs a bounded synchronous conditional refresh. A valid 304 advances validation time. |
-| Explicitly zapped metadata | Expired, not deleted; next normal request attempts refresh first. Unavailable upstream may fall back to usable stale bytes unless hardFail or a stricter security/HTTP rule forbids it. |
+| Explicitly zapped metadata | Expired, not deleted; next normal request attempts refresh first. Unavailable upstream may fall back to usable stale bytes unless a stricter security/HTTP rule forbids it; `hardFail` forbids it only for a document 7.x keeps in memory [I] ([#2515](https://github.com/weaveplatform/artifactweave/issues/2515)). |
 | Locally derived metadata | Rebuild from authoritative inputs; never replace a remote version list with only the binaries cached locally. |
 | Confirmed upstream 404 | Retain a currently complete cached file and unexpire it without a new negative; otherwise a negative entry with its own expiry. Non-file documents keep their existing handling. Other statuses, timeouts and denial are never cached as absence. [Source trace and clock correction](../expired-remote-copy.md). |
 | Cache alias or explicit offline | Serve existing complete cache content or 404; **zero upstream calls**, including refresh/probes/Smart side effects. |
 | `storeArtifactsLocally=false` | Normal online reads use transient streaming; no new durable item, blob reference, index or negative cache. |
-| Connection failure / hardFail | Bounded ten-attempt connection recovery and shared assumed-offline state; permitted stale fallback differs from hard failure. Exact scheduling/status choices remain [I] for #216. |
+| Connection failure / hardFail | Bounded ten-attempt connection recovery and shared assumed-offline state; permitted stale fallback differs from hard failure. With `hardFail`, a file read with an expired copy is served that copy, and one with none answers 500 (below). Exact scheduling/status choices remain [I] for #216. |
 
 The public [Zap Cache reference](https://docs.jfrog.com/artifactory/reference/zapCache)
 explicitly preserves immutable binaries. This replaces the original “delete or zap”
@@ -188,6 +188,15 @@ the copy the cache holds, however old, whatever `hardFail` or its Cache-Control 
 `RemoteRepoBase.internalGetInfo` does while `isOffline` holds. Without a copy the item
 route answers 404 `<key>: is assumed offline, '<key>:<path>' is not found at '<path>'.;
 Path: '<key>:<path>'` and a format route its own miss [I], where both answered 502.
+
+**`hardFail` serves an expired cached file ([#2515](https://github.com/weaveplatform/artifactweave/issues/2515)).**
+When a file read's refresh times out, cannot connect, or meets a 429 or 5xx, an expired
+copy in the cache is served whatever `hardFail` says: 7.161.26's `RemoteRepoBase.handleGenericException` throws only when no expired copy is cached, and `internalGetInfo` returns the expired copy for any unfound upstream answer **[S]**.
+JFrog's docs describe `hardFail` as failing immediately on a network error; the docs and the source disagree, and artifactweave follows the source. With no copy, `hardFail` turns a connection failure or timeout into 500
+`Could not process download request: <key>: Error in getting information for '<path>'.`,
+which stops a virtual repository's walk ([decision 0008](0008-virtual-repositories.md), R3). A
+document 7.x keeps in memory (a folder listing, a search's metadata, a POST query) has no
+such copy, so `hardFail` still refuses its stale bytes [I].
 
 ## Rationale
 

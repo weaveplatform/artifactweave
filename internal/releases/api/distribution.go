@@ -54,6 +54,11 @@ const (
 	// nothing for the outbox retention window (#2136). No published 7.x
 	// text covers either.
 	GeneralLost = "Distribution stream lost"
+	// GeneralCloned is the general error of a source job that was not
+	// final when `artifactweave instance clone` prepared this instance
+	// from a backup [I]: the clone keeps no stream to the job's edge, and
+	// the original may still be delivering it. No 7.x text covers it.
+	GeneralCloned = "Instance was cloned"
 )
 
 // ReceivedJob names one source's job on one stream on the edge
@@ -284,6 +289,19 @@ type DistributionTransport interface {
 	// Close marks stream final once its job is, so it may be pruned: it is
 	// forgotten once the edge acknowledged every entry and they are pruned.
 	Close(ctx context.Context, stream string) error
+	// Diverged reports whether the source's stream has diverged from its
+	// edge (REC-04): the edge holds an entry of it this instance never
+	// sent, or this instance applied a status entry the edge does not
+	// hold, as after a restore from backup. Such a stream is never
+	// resynchronised and carries nothing more either way. False for a
+	// stream this instance does not know.
+	Diverged(ctx context.Context, stream string) (bool, error)
+	// Abandon forgets the source's stream now, with every record of it,
+	// and sends nothing: the end of a job whose stream diverged, which no
+	// abort entry could reach. The edge's job is left to its own idle
+	// bound. kernel.ErrNotFound for a stream this instance does not know,
+	// kernel.ErrInvalid for an edge's.
+	Abandon(ctx context.Context, stream string) error
 }
 
 // StatusSink receives an edge's status entries on the source: DIST-04's

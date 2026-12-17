@@ -79,8 +79,15 @@
 // seals retained replay inputs with the storage keyring and lists history
 // metadata without fetching input, result or console content.
 //
+// P37 CLONE-01 (#2395): PrepareClone disables the enabled scheduled and
+// after-action workers, naming each; the next start's schedule reconcile then
+// switches their schedules off.
+//
 // # Testing
 //
+//   - clone_test.go: TestAccPrepareClone (scheduled and after-action workers
+//     are disabled and named, before-action and generic ones stay enabled)
+//     on SQLite and PostgreSQL, and TestAccPrepareCloneFails.
 //   - sql_test.go: TestAccContract runs the workers contract
 //     (adapters/storetest.Run) on SQLite in memory and in a file through
 //     sqltest.RunModule. The metadata store's contract runs the same cases

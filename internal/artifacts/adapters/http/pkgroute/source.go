@@ -196,6 +196,7 @@ func Resource(r *http.Request, path, escaped string) source.Resource {
 // own answer, 413 under Artifactory's envelope; 7.x's package handlers are
 // closed code, so that they answer the item route's 413 too is inferred [I].
 func SourceError(err error, anonymous bool) error {
+	var hard *source.HardFailure
 	var failure *source.HTTPError
 	var rejected *format.RejectionError
 	var status int
@@ -208,6 +209,10 @@ func SourceError(err error, anonymous bool) error {
 		// timeout or a short read that would otherwise read as the
 		// upstream's.
 		return err
+	case errors.As(err, &hard):
+		// RepoFilter.doDownload's answer to the exception a hardFail remote
+		// throws (7.161.26), ahead of the upstream failure it wraps.
+		return apierror.New(http.StatusInternalServerError, "Could not process download request: "+hard.Error())
 	case errors.As(err, &rejected):
 		return &sourceRefusal{
 			answer:    apierror.New(rejected.Status, rejected.Message),

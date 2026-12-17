@@ -791,6 +791,8 @@ column instance.public_key bytea
 column instance.private_key bytea
 column instance.namespace_id text NOT NULL DEFAULT ''::text
 column instance.protocol_version integer NOT NULL DEFAULT 0
+column instance.cloned_from text NOT NULL DEFAULT ''::text
+column instance.cloned_at bigint
 constraint instance.instance_id_check CHECK ((id = 1))
 constraint instance.instance_pkey PRIMARY KEY (id)
 index instance.instance_pkey CREATE UNIQUE INDEX instance_pkey ON instance USING btree (id)

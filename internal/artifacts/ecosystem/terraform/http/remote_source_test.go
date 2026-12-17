@@ -10,6 +10,7 @@ import (
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	tf "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/terraform"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
 func TestUnitRemoteModuleSourceGrammar(t *testing.T) {
@@ -45,6 +46,51 @@ func TestUnitRemoteModuleSourceGrammar(t *testing.T) {
 			s.Archive != kind {
 			t.Fatal(kind, s, e)
 		}
+	}
+}
+
+// The operations guide names these source families as not admitted. The
+// configuration is GitHub storage with every external dependency allowed, so
+// each refusal comes from the family itself rather than from origin policy.
+func TestUnitRemoteModuleUnqualifiedSourceFamilies(t *testing.T) {
+	on := true
+	c := repo.Config{
+		URL:                          "https://api.github.com",
+		TerraformRegistryURL:         "https://registry.terraform.io",
+		ExternalDependenciesEnabled:  &on,
+		ExternalDependenciesPatterns: []string{"**"},
+	}
+	base := "https://registry.terraform.io/v1/modules/ns/name/aws/1.0.0/download"
+	const transport = "upstream Terraform module source transport is not qualified"
+	const scm = "upstream Terraform SCM source is not a qualified GitHub HTTPS archive"
+	const invalid = "invalid upstream Terraform module metadata or archive"
+	for _, tc := range []struct{ raw, message string }{
+		{"hg::https://hg.example/repo", transport},
+		{"s3::https://s3.amazonaws.com/bucket/module.zip", transport},
+		{"gcs::https://www.googleapis.com/storage/v1/bucket/module.zip", transport},
+		{"oci://registry.example/module", invalid},
+		{"oci::registry.example/module", transport},
+		{"file::/srv/module.zip", transport},
+		{"git::ssh://git@github.com/org/repo.git?ref=v1", invalid},
+		{"git@github.com:org/repo.git?ref=v1", invalid},
+		{"bitbucket.org/org/repo", invalid},
+		{"git::https://bitbucket.org/org/repo.git?ref=v1", scm},
+		{"git::https://gitlab.com/org/repo.git?ref=v1", scm},
+		{"https://github.com/org/repo/archive/v1.tar.gz?archive=zst", invalid},
+		{"https://github.com/org/repo/archive/v1.tar.gz?archive=tar.zst", invalid},
+		{"https://github.com/org/repo/archive/v1.tar.gz?archive=tzst", invalid},
+	} {
+		_, err := parseModuleSource(tc.raw, base, c)
+		var api *apierror.Error
+		if !errors.As(err, &api) || api.Status != 502 || api.Message != tc.message {
+			t.Errorf("%s: %v", tc.raw, err)
+		}
+	}
+	// Neither pinned client maps a Zstandard suffix to a decompressor, so the
+	// native getter fetches such a URL as a vanity document, and so does this one.
+	s, err := parseModuleSource("https://github.com/org/repo/releases/download/v1/module.tar.zst", base, c)
+	if err != nil || !s.Vanity || s.Archive != "" {
+		t.Fatalf("%+v %v", s, err)
 	}
 }
 

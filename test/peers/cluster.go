@@ -124,6 +124,9 @@ type Cluster struct {
 	// ingresses maps each instance's ingress address to its index: the
 	// only destinations the egress proxies carry connections to.
 	ingresses map[string]int
+	// routeMu guards ingresses, which RestoreClone extends while the
+	// egresses read it.
+	routeMu   sync.RWMutex
 	client    *http.Client
 	postgres  containertest.PostgresEndpoint
 	stopPG    func()
@@ -231,10 +234,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 	}
 	for _, in := range c.Instances {
 		in.ingress.serveIngress(in.addr)
-		in.egress.serveEgress(func(addr string) (int, bool) {
-			i, ok := c.ingresses[addr]
-			return i, ok
-		})
+		in.egress.serveEgress(c.route)
 	}
 	for _, in := range c.Instances {
 		in.proxyThroughEgress(t)

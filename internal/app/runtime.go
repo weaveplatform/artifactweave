@@ -234,6 +234,9 @@ func openRuntime(
 	if err != nil {
 		return nil, errors.Join(err, st.Close())
 	}
+	if err := announceClone(ctx, st, logs.Logger("artifactweave")); err != nil {
+		return nil, errors.Join(err, st.Close())
+	}
 	telemetry, err := observe.New(observe.Options{Enabled: cfg.Metrics.Enabled, CollectInterval: cfg.Metrics.CollectInterval})
 	if err != nil {
 		return nil, errors.Join(err, st.Close())

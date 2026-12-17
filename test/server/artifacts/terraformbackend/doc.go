@@ -25,6 +25,10 @@
 //     row.
 //   - TestAccTerraformBackendThroughTheItemRoutes: state the backend stores
 //     is reachable through the item routes.
+//   - TestAccStatePropertiesAreSearchable and
+//     TestAccEncryptStatesOffDecryptsStoredStates: each state's creator
+//     properties are searchable, and turning encryptStates off decrypts the
+//     stored states.
 //
 // # References
 //

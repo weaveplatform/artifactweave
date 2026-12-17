@@ -2354,7 +2354,7 @@ type ClientInterface interface {
 
 	// ExecuteMaintenanceActionWithBody Run a maintenance action
 	//
-	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -2363,7 +2363,7 @@ type ClientInterface interface {
 
 	// ExecuteMaintenanceActionWithTextBody Run a maintenance action
 	//
-	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 	//
 	// Takes a body of the `text/plain` content type.
 	//
@@ -2379,7 +2379,7 @@ type ClientInterface interface {
 
 	// GetStuckDistributions List stuck distributions
 	//
-	// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
+	// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer, and at once, whatever their age, those with a job whose delivery stream to its edge diverged after a restore from backup. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
 	//
 	// Corresponds with GET /api/v1/maintenance/stuck_distributions (the `GetStuckDistributions` operationId).
 	GetStuckDistributions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3221,7 +3221,7 @@ func (c *Client) DistributeByLastDays(ctx context.Context, body DistributeByLast
 
 // ExecuteMaintenanceActionWithBody Run a maintenance action
 //
-// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3240,7 +3240,7 @@ func (c *Client) ExecuteMaintenanceActionWithBody(ctx context.Context, actionTyp
 
 // ExecuteMaintenanceActionWithTextBody Run a maintenance action
 //
-// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 //
 // Takes a body of the `text/plain` content type.
 //
@@ -3276,7 +3276,7 @@ func (c *Client) GenerateMaintenanceExecutionToken(ctx context.Context, actionTy
 
 // GetStuckDistributions List stuck distributions
 //
-// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
+// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer, and at once, whatever their age, those with a job whose delivery stream to its edge diverged after a restore from backup. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
 //
 // Corresponds with GET /api/v1/maintenance/stuck_distributions (the `GetStuckDistributions` operationId).
 func (c *Client) GetStuckDistributions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7362,7 +7362,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteMaintenanceActionWithBodyWithResponse Run a maintenance action
 	//
-	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7371,7 +7371,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExecuteMaintenanceActionWithTextBodyWithResponse Run a maintenance action
 	//
-	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+	// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 	//
 	// Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -7389,7 +7389,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetStuckDistributionsWithResponse List stuck distributions
 	//
-	// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
+	// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer, and at once, whatever their age, those with a job whose delivery stream to its edge diverged after a restore from backup. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13976,7 +13976,7 @@ func (c *ClientWithResponses) DistributeByLastDaysWithResponse(ctx context.Conte
 
 // ExecuteMaintenanceActionWithBodyWithResponse Run a maintenance action
 //
-// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -13991,7 +13991,7 @@ func (c *ClientWithResponses) ExecuteMaintenanceActionWithBodyWithResponse(ctx c
 
 // ExecuteMaintenanceActionWithTextBodyWithResponse Run a maintenance action
 //
-// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
+// Runs a maintenance action using a token from the token operation, sent as the plain-text body. UNLOCK_STUCK releases every stuck distribution so it can be retried or cleaned up; a job whose delivery stream diverged fails with general_error `Distribution stream diverged` and its stream is discarded, and the other jobs of a distribution listed only for such a job keep running. STOP_ALL force-stops every in-progress distribution, ends every non-final tracker and empties the pending work queue. `dryRun` defaults to true and reports what would change without changing it. Administrators only.
 //
 // Takes a body of the `text/plain` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -14021,7 +14021,7 @@ func (c *ClientWithResponses) GenerateMaintenanceExecutionTokenWithResponse(ctx 
 
 // GetStuckDistributionsWithResponse List stuck distributions
 //
-// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
+// Lists distributions stuck in a non-final state, for example after an edge disappeared mid-transfer, and at once, whatever their age, those with a job whose delivery stream to its edge diverged after a restore from backup. Unlock them with the UNLOCK_STUCK maintenance action. Administrators only.
 //
 // Returns a wrapper object for the known response body format(s).
 //

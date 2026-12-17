@@ -103,8 +103,14 @@
 // P17 HOOK-08 (#2263) adds tokens.expiry_notified_at (migration 0010),
 // with ExpiringUnnotified and MarkExpiryNotified.
 //
+// P37 CLONE-01 (#2395): PrepareClone deletes the token records whose origin is
+// a peer, and TokenFilter.Subjects lists the tokens of any of several
+// subjects.
+//
 // # Testing
 //
+//   - clone_test.go: TestAccPrepareClone (peer tokens go, local ones stay)
+//     on SQLite and PostgreSQL, and TestAccPrepareCloneFails.
 //   - sql_test.go: TestAccContract runs the access contract
 //     (adapters/storetest.Run) on SQLite in memory and in a file through
 //     sqltest.RunModule. The metadata store's contract runs the same cases

@@ -21,7 +21,10 @@ deb [signed-by=/etc/apt/keyrings/artifactweave.asc] https://<host>/artifactory/<
 
 Download the public key for a local, federated or virtual repository from
 `GET /artifactory/api/security/keypair/public/repositories/<repo>` and save it
-at the `signed-by` path. When a virtual repository includes a remote member,
+at the `signed-by` path. `jf setup apt --import-key` does this itself: for a
+repository that names a `primaryKeyPairRef` it downloads that pair from
+`GET /artifactory/api/security/keypair/<pair>/public`, otherwise the instance
+key from `GET /artifactory/api/gpg/key/public`. When a virtual repository includes a remote member,
 the virtual key signs its combined Release metadata. For private repositories,
 give apt credentials in a root-owned `auth.conf` file for the registry host.
 Then run `apt-get update` and `apt-get install <package>`.

@@ -126,6 +126,9 @@
 // build-info document for the workers module's AFTER_BUILD_INFO_SAVE input;
 // internal/app's TestAccWorkersBuildInfoOverStores reads it.
 //
+// P37 CLONE-01 (#2395): BundleItemsOver gives the clone command the bundle
+// item adapter over a store and item service it opened itself.
+//
 // # Testing
 //
 //   - TestUnitBundleQueries: the binding's items, a missing caller and the

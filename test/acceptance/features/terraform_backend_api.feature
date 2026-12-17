@@ -1,7 +1,9 @@
 @terraform @terraform_backend_api
 Feature: The remote backend discovers and stores encrypted workspace state
   The backend API advertises local execution, preserves older inline state
-  uploads, and permits the interim terraform login token check.
+  uploads, records who created each state, decrypts stored states once
+  encryptStates is turned off, and permits the interim terraform login token
+  check.
 
   Scenario: Backend discovery, login, workspace and inline state round trip
     Given the registry is running
@@ -41,6 +43,26 @@ Feature: The remote backend discovers and stores encrypted workspace state
     When I GET "/artifactory/api/terraform/remote/v2/state-versions/{state-version}/download" as admin
     Then the response status is 200
     And the JSON field "serial" is the number 1
+    When I GET "/artifactory/api/storage/tf-state/workspaces/app/state.latest.json?properties" as admin
+    Then the response status is 200
+    And the response body contains "terraform.creator"
+    And the response body contains "terraform.time.created"
+    When I POST "/artifactory/api/search/aql" as admin with body:
+      """
+      items.find({"repo":"tf-state","@terraform.creator":"admin"}).include("name")
+      """
+    Then the response status is 200
+    And the JSON field "results.0.name" equals "state.latest.json"
+    When I GET "/artifactory/tf-state/workspaces/app/state.latest.json" as admin
+    Then the response status is 200
+    And the response body does not contain "acceptance"
+    When I POST "/artifactory/api/repositories/tf-state" as admin with body:
+      """
+      {"encryptStates":false}
+      """
+    Then the response status is 200
+    When I GET "/artifactory/tf-state/workspaces/app/state.latest.json" as admin until the response body contains "acceptance"
+    Then the response status is 200
     When I POST "/artifactory/api/terraform/remote/v2/workspaces/tf-state__app/actions/unlock" as admin
     Then the response status is 200
     When I GET "/artifactory/api/terraform/remote/v2/account/details"

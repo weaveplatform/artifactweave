@@ -70,6 +70,30 @@ Feature: Debian repositories deliver signed apt metadata and real packages
       | lzma | xz   |
       | xz   | bz2  |
 
+  # jf reads the repository's primaryKeyPairRef and downloads that pair's
+  # public half by name as the APT keyring it names in signed-by (#2514).
+  @jf @debian_import_key
+  Scenario: jf setup apt --import-key installs the repository's signing key
+    Given the registry is running
+    And the Debian client can reach the registry
+    When I create a Debian signing pair "deb-sign"
+    Then the response status is 201
+    When I PUT "/artifactory/api/repositories/deb-keyed" as admin with body:
+      """
+      {"rclass":"local","packageType":"debian","primaryKeyPairRef":"deb-sign"}
+      """
+    Then the response status is 200
+    Given a dpkg-built Debian package "alpha" at "1.0" under "debian"
+    When I deploy the file "debian/alpha_1.0_amd64.deb" to "/artifactory/deb-keyed/pool/main/a/alpha/alpha_1.0_amd64.deb;deb.distribution=stable;deb.component=main;deb.architecture=amd64" as admin
+    Then the response status is 201
+    When I GET "/artifactory/deb-keyed/dists/stable/InRelease" as admin until the response status is 200
+    Then the response status is 200
+    When I run jf setup apt "--repo=deb-keyed --dist=stable --component=main --import-key" and then apt-get "install -y alpha"
+    Then the command succeeds
+    And the server answered 200 to GET "/artifactory/api/security/keypair/deb-sign/public" since the last command
+    And the server answered no request with 500 since the last command
+    And the response body contains "Setting up alpha"
+
   @debian_remote
   Scenario: apt installs through a remote cache and reuses it offline
     Given the registry is running
