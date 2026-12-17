@@ -68,6 +68,9 @@ type RepoSummary struct {
 	Description string
 	URL         string
 	Shared      bool
+	// UpstreamRepoKey is the repository a project-scoped remote reads,
+	// empty for every other repository.
+	UpstreamRepoKey string
 }
 
 // SummaryOf is the RepoSummary of the repository c.
@@ -81,6 +84,9 @@ func SummaryOf(c repo.Config) RepoSummary {
 	if c.Class == repo.Remote {
 		s.URL = c.URL
 		s.Shared = c.ShareConfiguration != nil && *c.ShareConfiguration
+	}
+	if c.ProjectScoped() {
+		s.URL, s.UpstreamRepoKey = "", c.UpstreamRepoKey
 	}
 	return s
 }

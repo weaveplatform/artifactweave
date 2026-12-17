@@ -23,6 +23,7 @@ func TestUnitEveryFieldHasAV2Rule(t *testing.T) {
 		"listRemoteFolderItems", "queryParams", "propagateQueryParams",
 		"retrieveSha256FromServer", "curated", "passThrough", "sendContext",
 		"disableUrlNormalization", "customHttpHeaders", "contentSynchronisation",
+		"projectScopedReadUpstream", "upstreamRepoKey", "upstreamProjectKey",
 		// A virtual repository's own fields.
 		"repositories", "defaultDeploymentRepo", "artifactoryRequestsCanRetrieveRemoteArtifacts",
 		"hideUnauthorizedResources",

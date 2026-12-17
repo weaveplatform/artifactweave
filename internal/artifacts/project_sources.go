@@ -1,0 +1,308 @@
+package artifacts
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+
+	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/repos"
+	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/baseurl"
+)
+
+// SetProjectSourceHandler binds the router a project-scoped remote reads
+// the repository shared with its project through, in process (owner
+// decision 1, #487). app binds it once the router exists, before the
+// listener serves; until then such a read answers as an unavailable
+// upstream.
+func (m *Module) SetProjectSourceHandler(h http.Handler) { m.projectHandler.Store(&h) }
+
+// projectRead admits q, a project-scoped remote's read, once the caller's
+// own Read on it has been checked: the repository it reads must still be
+// shared with its project in a proxied mode and connectable (decision 5:
+// otherwise 403), and the read must not return to a remote it came through
+// (decision 12). It fixes what the shared repository may do for this
+// caller: fetch from its own upstream only for a READ_WRITE_PROXIED share
+// and a caller with Write on the remote.
+func (m *Module) projectRead(ctx context.Context, q source.Request) (source.ProjectRead, error) {
+	c := q.Repo
+	p, ok := kernel.FromContext(ctx)
+	if !ok {
+		return source.ProjectRead{}, source.ErrDenied
+	}
+	chain, ok := source.NextChain(ctx, c.Key)
+	if !ok {
+		// A loop is a configuration fault no source settles; it answers as
+		// a file that is not there, as a returning origin does [I].
+		return source.ProjectRead{}, kernel.ErrNotFound
+	}
+	d, err := m.currentSourceCaller(ctx, p, false)
+	if err != nil {
+		return source.ProjectRead{}, err
+	}
+	share, producer, err := m.currentShare(ctx, c)
+	if err != nil {
+		return source.ProjectRead{}, err
+	}
+	network := share.Mode == repos.ShareReadWriteProxied && d.Allows(accessapi.ResourceArtifact,
+		accessapi.Repo{Key: c.Key, Class: string(c.Class)}, q.Resource.Path, accessapi.ActionWrite)
+	return source.ProjectRead{
+		Consumer: c,
+		Producer: accessapi.Repo{Key: producer.Key, Class: string(producer.Class)},
+		Mode:     share.Mode, Revision: share.Revision, Network: network,
+		Chain: chain, Subject: p, Access: d,
+	}, nil
+}
+
+// currentShare is the current share of the repository c reads with c's
+// project, and that repository; source.ErrDenied when c is disconnected.
+func (m *Module) currentShare(ctx context.Context, c repo.Config) (accessapi.ProjectShare, repo.Config, error) {
+	if m.access.Projects == nil || c.ProjectKey == "" {
+		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
+	}
+	share, err := m.access.Projects.ProjectShare(ctx, c.UpstreamRepoKey, c.ProjectKey)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
+	}
+	if err != nil {
+		return accessapi.ProjectShare{}, repo.Config{}, fmt.Errorf("project share: %w", err)
+	}
+	producer, err := m.store.Repos().Get(ctx, c.UpstreamRepoKey)
+	if errors.Is(err, kernel.ErrNotFound) {
+		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
+	}
+	if err != nil {
+		return accessapi.ProjectShare{}, repo.Config{}, fmt.Errorf("shared repository: %w", err)
+	}
+	if !repos.Connectable(producer, c.ProjectKey, c.PackageType, share) {
+		return accessapi.ProjectShare{}, repo.Config{}, source.ErrDenied
+	}
+	return share, producer, nil
+}
+
+// checkProjectShare is the share part of a project-scoped remote's
+// revalidation: before lookup, before bytes leave and before a fill is
+// kept, a remote whose project lost the share answers 403 (decision 5),
+// and a share made again since the read was admitted supersedes it.
+func (m *Module) checkProjectShare(ctx context.Context, q source.Request, permit source.Permit) error {
+	if !q.Repo.ProjectScoped() {
+		return nil
+	}
+	share, _, err := m.currentShare(ctx, q.Repo)
+	if err != nil {
+		return err
+	}
+	if read, ok := permit.Project(); ok && read.Revision != share.Revision {
+		return source.ErrSuperseded
+	}
+	return nil
+}
+
+// narrowIncoming is d, the current decider of the caller of an in-process
+// request a project-scoped remote made, narrowed to what the share and the
+// caller's rights on that remote allow (source.ProjectDecider), once the
+// share is still the one the read was admitted under. Outside such a
+// request it is d.
+func (m *Module) narrowIncoming(ctx context.Context, p kernel.Principal, d accessapi.Decider) (accessapi.Decider, error) {
+	in, ok := source.IncomingRead(ctx)
+	if !ok {
+		return d, nil
+	}
+	if in.Subject.Name != p.Name {
+		return nil, source.ErrDenied
+	}
+	share, _, err := m.currentShare(ctx, in.Consumer)
+	if err != nil {
+		return nil, err
+	}
+	if share.Revision != in.Revision {
+		return nil, source.ErrSuperseded
+	}
+	return source.ProjectDecider(d, in), nil
+}
+
+// projectSource is the resolver's ProjectSource: the in-process transport
+// and the revision of what a project-scoped remote's cached bytes depend on
+// beyond its configuration. A shared repository or a project deleted and
+// created again under the same key has a new incarnation, so nothing cached
+// from the old one is served (#487).
+func (m *Module) projectSource(ctx context.Context, c repo.Config) (http.RoundTripper, string, error) {
+	producer, err := m.store.Repos().Get(ctx, c.UpstreamRepoKey)
+	if err != nil {
+		return nil, "", fmt.Errorf("shared repository: %w", err)
+	}
+	identity, err := m.store.RemoteCache().Source(ctx, producer.Key)
+	if err != nil {
+		return nil, "", fmt.Errorf("shared repository incarnation: %w", err)
+	}
+	parts := []string{producer.Key, string(identity.Repository), c.ProjectKey, producer.ProjectKey}
+	for _, project := range []string{c.ProjectKey, producer.ProjectKey} {
+		if project == "" || m.access.Projects == nil {
+			continue
+		}
+		incarnation, err := m.access.Projects.Incarnation(ctx, project)
+		if err != nil {
+			return nil, "", fmt.Errorf("project incarnation: %w", err)
+		}
+		parts = append(parts, incarnation)
+	}
+	return projectTransport{m: m}, strings.Join(parts, "\x00"), nil
+}
+
+// projectTransport hands a project-scoped remote's upstream requests to the
+// shared repository's own routes on this server, as the read's caller with
+// its narrowed decider (owner decision 1): every route, authorization and
+// download check applies, and no token, credential or socket is used.
+type projectTransport struct{ m *Module }
+
+// errNoProjectRead refuses a request on the in-process transport that no
+// project-scoped read admitted, or that leaves the shared repository.
+var errNoProjectRead = errors.New("project source: request not admitted")
+
+// errProjectPanic ends the body of an inner request whose handler panicked.
+var errProjectPanic = errors.New("project source: handler panicked")
+
+func (t projectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	read, ok := source.ProjectReadFrom(req.Context())
+	if !ok || req.URL.Host != remote.ProjectSourceHost ||
+		req.Method != http.MethodGet && req.Method != http.MethodHead {
+		closeBody(req)
+		return nil, errNoProjectRead
+	}
+	closeBody(req)
+	hp := t.m.projectHandler.Load()
+	if hp == nil {
+		return nil, source.ErrUnavailable
+	}
+	// The router reuses a routing context it finds in the request's
+	// context, so the inner request starts from a context of its own,
+	// which keeps only the outer request's cancellation.
+	inner, cancel := context.WithCancel(context.Background())
+	stop := context.AfterFunc(req.Context(), cancel)
+	inner = accessapi.WithInternalCaller(inner, read.Subject, source.ProjectDecider(read.Access, read))
+	inner = source.WithIncomingRead(inner, read)
+	in := &http.Request{
+		Method: req.Method, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+		URL:    &url.URL{Path: req.URL.Path, RawPath: req.URL.RawPath, RawQuery: req.URL.RawQuery},
+		Header: projectHeaders(req.Header), Body: http.NoBody,
+		Host: remote.ProjectSourceHost, RemoteAddr: "127.0.0.1:0",
+	}
+	in.RequestURI = in.URL.RequestURI()
+	in = in.WithContext(inner) //nolint:contextcheck // inner keeps req's cancellation through AfterFunc; see above
+	pr, pw := io.Pipe()
+	w := &pipeResponse{header: http.Header{}, started: make(chan struct{}), body: pw}
+	go func() {
+		defer func() {
+			if v := recover(); v != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = pw.CloseWithError(fmt.Errorf("%w: %v", errProjectPanic, v))
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_ = pw.Close()
+		}()
+		(*hp).ServeHTTP(w, in)
+	}()
+	select {
+	case <-w.started:
+	case <-req.Context().Done():
+		cancel()
+		stop()
+		_ = pr.CloseWithError(req.Context().Err())
+		return nil, fmt.Errorf("project source: %w", req.Context().Err())
+	}
+	length := int64(-1)
+	if n, err := strconv.ParseInt(w.sent.Get("Content-Length"), 10, 64); err == nil && n >= 0 {
+		length = n
+	}
+	if req.Method == http.MethodHead {
+		length = max(length, 0)
+	}
+	return &http.Response{
+		Status:     strconv.Itoa(w.status) + " " + http.StatusText(w.status),
+		StatusCode: w.status, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+		Header: w.sent, ContentLength: length, Request: req,
+		Body: &projectBody{PipeReader: pr, done: func() { stop(); cancel() }},
+	}, nil
+}
+
+// projectHeaders are the headers of the inner request: those the client
+// layer sent for the exchange, without credentials or the origin markers
+// (the chain guards the in-process hops), with the base URL the shared
+// repository writes into links and the request to stream rather than
+// redirect, which keeps the bytes inside the registry (decision 9).
+func projectHeaders(h http.Header) http.Header {
+	out := h.Clone()
+	for _, name := range []string{
+		"Authorization", "Cookie", "Proxy-Authorization",
+		remote.OriginatedHeader, remote.OriginHeader,
+	} {
+		out.Del(name)
+	}
+	out.Set(baseurl.OverrideHeader, remote.ProjectSourceBase)
+	out.Set("X-JFrog-Download-Redirect-To", "None")
+	return out
+}
+
+func closeBody(req *http.Request) {
+	if req.Body != nil {
+		_ = req.Body.Close()
+	}
+}
+
+// pipeResponse is the inner request's response writer: it passes the
+// status and headers on once written and streams the body through a pipe,
+// so a large file is never held in memory.
+type pipeResponse struct {
+	header  http.Header
+	sent    http.Header
+	status  int
+	once    sync.Once
+	started chan struct{}
+	body    *io.PipeWriter
+}
+
+func (w *pipeResponse) Header() http.Header { return w.header }
+
+func (w *pipeResponse) WriteHeader(status int) {
+	if status < http.StatusOK {
+		return
+	}
+	w.once.Do(func() {
+		w.status, w.sent = status, w.header.Clone()
+		close(w.started)
+	})
+}
+
+func (w *pipeResponse) Write(b []byte) (int, error) {
+	w.WriteHeader(http.StatusOK)
+	n, err := w.body.Write(b)
+	if err != nil {
+		return n, fmt.Errorf("project source body: %w", err)
+	}
+	return n, nil
+}
+
+// Flush has nothing to flush: each Write reaches the reader at once.
+func (*pipeResponse) Flush() {}
+
+type projectBody struct {
+	*io.PipeReader
+	done func()
+}
+
+func (b *projectBody) Close() error {
+	err := b.PipeReader.Close()
+	b.done()
+	return err //nolint:wrapcheck // the pipe's own error
+}

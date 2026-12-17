@@ -311,7 +311,17 @@ type Config struct {
 	CargoAnonymousAccess *bool `json:"cargoAnonymousAccess,omitempty"`
 	CargoInternalIndex   *bool `json:"cargoInternalIndex,omitempty"`
 
-	// Remote
+	// Remote. A project-scoped remote (ProjectScopedReadUpstream) reads
+	// UpstreamRepoKey, a repository another project shares with the
+	// remote's project in a proxied mode, through this server instead of a
+	// URL (createrepository.md). UpstreamProjectKey names that
+	// repository's owner: every read derives it from the current owner, and
+	// nothing stores it. The XML descriptor holds none of the three, as no
+	// 7.x element name for them is published [I].
+	ProjectScopedReadUpstream *bool  `json:"projectScopedReadUpstream,omitempty" descriptor:"-"`
+	UpstreamRepoKey           string `json:"upstreamRepoKey,omitempty"           descriptor:"-"`
+	UpstreamProjectKey        string `json:"upstreamProjectKey,omitempty"        descriptor:"-"`
+
 	URL                               string                  `json:"url,omitempty"`
 	Username                          string                  `json:"username,omitempty"`
 	Password                          string                  `json:"password,omitempty"`
@@ -403,6 +413,12 @@ type Config struct {
 	Shown []string `json:"-" descriptor:"-"`
 }
 
+// ProjectScoped reports whether c is a project-scoped remote: a remote whose
+// projectScopedReadUpstream is true.
+func (c Config) ProjectScoped() bool {
+	return c.Class == Remote && c.ProjectScopedReadUpstream != nil && *c.ProjectScopedReadUpstream
+}
+
 // UnmarshalJSON decodes a repository document. FlexBool already accepts both
 // spellings, so this only exists because the generated API server wraps
 // Config in response types that delegate both directions to it; without the
@@ -428,6 +444,7 @@ func (c Config) MarshalJSON() ([]byte, error) {
 		Environments      *[]string           `json:"environments,omitempty"`
 		Repositories      *[]string           `json:"repositories,omitempty"`
 		PropertySets      *[]string           `json:"propertySets,omitempty"`
+		URL               *string             `json:"url,omitempty"`
 		Username          *string             `json:"username,omitempty"`
 		Password          *string             `json:"password,omitempty"`
 		LocalAddress      *string             `json:"localAddress,omitempty"`
@@ -449,6 +466,7 @@ func (c Config) MarshalJSON() ([]byte, error) {
 		to   **string
 		from *string
 	}{
+		{"url", &doc.URL, &c.URL},
 		{"username", &doc.Username, &c.Username},
 		{"password", &doc.Password, &c.Password},
 		{"localAddress", &doc.LocalAddress, &c.LocalAddress},

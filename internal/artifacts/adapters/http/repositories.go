@@ -184,12 +184,13 @@ func (s ArtifactoryAPI) GetRepositoriesByTypeAndProject(
 //
 //nolint:revive,tagliatelle // the generated element's field names and JSON keys
 type repoListEntry = struct {
-	Configuration *string `json:"configuration,omitempty"`
-	Description   *string `json:"description,omitempty"`
-	Key           string  `json:"key"`
-	PackageType   string  `json:"packageType"`
-	Type          string  `json:"type"`
-	Url           string  `json:"url"`
+	Configuration   *string `json:"configuration,omitempty"`
+	Description     *string `json:"description,omitempty"`
+	Key             string  `json:"key"`
+	PackageType     string  `json:"packageType"`
+	Type            string  `json:"type"`
+	UpstreamRepoKey *string `json:"upstreamRepoKey"`
+	Url             string  `json:"url"`
 }
 
 // repoEntry is the list entry of the repository c summarises. A remote's
@@ -197,7 +198,9 @@ type repoListEntry = struct {
 // configuration is where to read it, as 7.161.26's
 // RepositoriesResource.addRemoteRepoDetails builds the entry
 // (getRepoConfigUrl); every other repository's url is its root here
-// (RepositoriesUtils.addNonRemoteRepoConfigDetails). The upstream URL holds
+// (RepositoriesUtils.addNonRemoteRepoConfigDetails). upstreamRepoKey is the
+// repository a project-scoped remote reads, whose url is "", and null on
+// every other entry (getrepositoriesbytypeandproject.md). The upstream URL holds
 // no user name and password: a save moves them into the username and
 // password (repos.PrepareCreate and repos.Merge), as 7.x's does.
 func repoEntry(base string, c port.RepoSummary) repoListEntry {
@@ -205,6 +208,9 @@ func repoEntry(base string, c port.RepoSummary) repoListEntry {
 		Key: c.Key, Type: strings.ToUpper(string(c.Class)),
 		PackageType: repo.PackageTypeName(string(c.PackageType)),
 		Url:         base + "/artifactory/" + c.Key,
+	}
+	if c.UpstreamRepoKey != "" {
+		e.UpstreamRepoKey = &c.UpstreamRepoKey
 	}
 	if c.Class == repo.Remote {
 		e.Url = c.URL
@@ -421,6 +427,9 @@ func (s ArtifactoryAPI) GetAllRepositoryConfigurations(
 		if err := s.resolveMembers(ctx, &c); err != nil {
 			return nil, err
 		}
+		if err := s.resolveUpstream(ctx, st, &c); err != nil {
+			return nil, err
+		}
 		switch c.Class {
 		case repo.Local:
 			out.LOCAL = append(out.LOCAL, c)
@@ -545,6 +554,9 @@ func (s ArtifactoryAPI) readOne(
 	if err := s.resolveMembers(ctx, &c); err != nil {
 		return p, repo.Config{}, err
 	}
+	if err := s.resolveUpstream(ctx, st, &c); err != nil {
+		return p, repo.Config{}, err
+	}
 	return p, c, nil
 }
 
@@ -560,6 +572,15 @@ func (s ArtifactoryAPI) resolveMembers(ctx context.Context, c *repo.Config) erro
 		return s.InternalError(ctx, "read federated member base URL", err)
 	}
 	repo.ResolveSelfMember(c, base)
+	return nil
+}
+
+// resolveUpstream gives a project-scoped remote's read the current owner of
+// the repository it reads as upstreamProjectKey (repos.UpstreamProject).
+func (s ArtifactoryAPI) resolveUpstream(ctx context.Context, st Store, c *repo.Config) error {
+	if err := repos.UpstreamProject(ctx, st.Repos(), c); err != nil {
+		return s.InternalError(ctx, "read upstream repository", err)
+	}
 	return nil
 }
 
@@ -739,6 +760,9 @@ func (s ArtifactoryAPI) GetBatchOfRepositoriesByName(
 		case can(c):
 			view := itemkit.View(p, c)
 			if err := s.resolveMembers(ctx, &view); err != nil {
+				return nil, err
+			}
+			if err := s.resolveUpstream(ctx, st, &view); err != nil {
 				return nil, err
 			}
 			out[key] = view

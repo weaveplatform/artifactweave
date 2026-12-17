@@ -51,6 +51,13 @@ type ResolverOptions struct {
 	// Any error it returns fails that remote's options with ErrConfiguration,
 	// except an ended context, which fails them as a request error.
 	Certificates accessapi.Keys
+	// ProjectSource is the in-process upstream of a project-scoped remote
+	// (#487): the transport that hands its requests to the shared
+	// repository's own routes on this server, and the revision of what the
+	// remote's cached bytes depend on beyond its configuration, the shared
+	// repository's and the projects' incarnations. Nil fails every
+	// project-scoped remote's options with ErrConfiguration.
+	ProjectSource func(context.Context, repo.Config) (http.RoundTripper, string, error)
 }
 
 // ResolverStore is what Resolver reads: the stored repository (its sealed
@@ -139,6 +146,9 @@ func (r *Resolver) Options(ctx context.Context, c repo.Config) (remote.Options, 
 	if !bytes.Equal(a, b) || stored.Class != repo.Remote {
 		return remote.Options{}, remote.ErrConfiguration
 	}
+	if stored.ProjectScoped() {
+		return r.projectOptions(ctx, stored)
+	}
 	base, err := remote.CheckedURL(stored.URL)
 	if err != nil {
 		//nolint:wrapcheck // preserves upstream error identity
@@ -222,6 +232,45 @@ func (r *Resolver) Options(ctx context.Context, c repo.Config) (remote.Options, 
 		opts.Jar = jar
 	}
 	return opts, nil
+}
+
+// projectOptions are the options of a project-scoped remote, which has no
+// URL, credentials, proxy or certificate of its own (#487): every request
+// goes through the in-process transport, and only to the shared
+// repository's routes under remote.ProjectSourceBase, which is what
+// CheckURL admits for the absolute links in what they answer.
+func (r *Resolver) projectOptions(ctx context.Context, stored repo.Config) (remote.Options, error) {
+	if r.options.ProjectSource == nil {
+		return remote.Options{}, remote.ErrConfiguration
+	}
+	transport, revision, err := r.options.ProjectSource(ctx, stored)
+	if err != nil {
+		return remote.Options{}, configurationError(err)
+	}
+	base, err := remote.CheckedURL(remote.SourceURL(stored))
+	if err != nil {
+		return remote.Options{}, remote.ErrConfiguration
+	}
+	check := func(_ context.Context, u *url.URL) error {
+		if u == nil || remote.Origin(u) != remote.Origin(base) || u.User != nil {
+			return remote.ErrSecurity
+		}
+		return nil
+	}
+	mac := hmac.New(sha256.New, r.key)
+	encoded, _ := json.Marshal([]any{sourceSettings(stored), stored.UpstreamRepoKey, revision, "project-source-v1"})
+	_, _ = mac.Write(encoded)
+	return remote.Options{
+		Revision: hex.EncodeToString(mac.Sum(nil)),
+		CheckURL: check,
+		Prepare:  func(*http.Request) error { return nil },
+		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
+			return check(req.Context(), req.URL)
+		},
+		WrapTransport: func(*http.Transport) (http.RoundTripper, func()) {
+			return transport, func() {}
+		},
+	}, nil
 }
 
 // configurationError is err, a failed read of what a remote's options are

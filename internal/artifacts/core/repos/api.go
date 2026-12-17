@@ -86,6 +86,9 @@ func (r repositories) Create(ctx context.Context, c repo.Config) error {
 		if err := r.admit(ctx, &c); err != nil {
 			return err
 		}
+		if err := r.prepareProjectSource(ctx, &c, nil); err != nil {
+			return err
+		}
 		if err := r.st.Repos().Create(ctx, c); err != nil {
 			return err //nolint:wrapcheck // preserves upstream error identity
 		}
@@ -116,6 +119,9 @@ func (r repositories) Update(ctx context.Context, c repo.Config) error {
 		stored, err := r.st.Repos().Get(ctx, c.Key)
 		if err != nil {
 			return err //nolint:wrapcheck // preserves upstream error identity
+		}
+		if err := r.prepareProjectSource(ctx, &c, &stored); err != nil {
+			return err
 		}
 		if err := r.st.Repos().Update(ctx, c); err != nil {
 			return err //nolint:wrapcheck // preserves upstream error identity

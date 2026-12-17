@@ -160,6 +160,8 @@ var Table = []Operation{
 	{Service: "access", Method: "PUT", Pattern: "/access/api/v2/users/{username}/password", OperationID: "changeUserPassword", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "POST", Pattern: "/access/api/v2/users/{username}/password/expire", OperationID: "expireUserPassword", Cost: "expensive", Idempotency: "natural"},
 	{Service: "access", Method: "POST", Pattern: "/access/api/v2/users/{username}/unlock", OperationID: "unlockUser", Cost: "expensive", Idempotency: "natural"},
+	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/admin/projects/{projectKey}/connectableRepos", OperationID: "getConnectableRepositories", Cost: "ordinary", Idempotency: "safe", Pagination: "native"},
+	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers", OperationID: "getProjectScopedConsumers", Cost: "ordinary", Idempotency: "safe", Pagination: "native"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/alpine/{repoKey}/reindex", OperationID: "calculateAlpineRepositoryMetadata", Cost: "expensive", Idempotency: "natural"},
 	{Service: "artifactory", Method: "POST", Pattern: "/artifactory/api/archive/buildArtifacts", OperationID: "retrieveBuildArtifactsArchive", Cost: "expensive", Idempotency: "safe"},
 	{Service: "artifactory", Method: "GET", Pattern: "/artifactory/api/archive/download/{repoKey}/{path}", OperationID: "retrieveFolderOrRepositoryArchive", Handwritten: true, Cost: "expensive", Idempotency: "safe"},

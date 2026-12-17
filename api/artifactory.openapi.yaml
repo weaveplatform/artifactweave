@@ -14,6 +14,140 @@ tags:
   - name: handwritten
     description: Marker tag. Operations with this tag are implemented by hand and excluded from generation.
 paths:
+  /api/admin/projects/{projectKey}/connectableRepos:
+    get:
+      description: Lists the repositories another project shares with this project in a proxied mode (READ_ONLY_PROXIED or READ_WRITE_PROXIED), by name or with every project, that a project-scoped remote of this project can read as its upstreamRepoKey. Each is a local or remote repository this project does not own. A repository already connected stays listed, since another project-scoped remote can connect to it. Requires a platform administrator or an administrator of this project.
+      operationId: getConnectableRepositories
+      parameters:
+        - description: Required path parameter. Key of the project to list connectable repositories for.
+          in: path
+          name: projectKey
+          required: true
+          schema:
+            description: The parameter value.
+            type: string
+        - description: Optional query parameter. Lists only repositories of this package type, compared without regard to case.
+          in: query
+          name: targetPackageType
+          schema:
+            description: The parameter value.
+            type: string
+        - description: Optional query parameter. Lists only repositories whose key contains this text, compared without regard to case.
+          in: query
+          name: keySearch
+          schema:
+            description: The parameter value.
+            type: string
+        - description: Optional query parameter. The most repositories to list, from the first in key order. A value below 1 answers 400.
+          in: query
+          name: limit
+          schema:
+            description: The parameter value.
+            type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectableReposResponse'
+          description: The connectable repositories.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The project does not exist, or limit is below 1.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller administers neither the platform nor this project.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unexpected failure.
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Get connectable repositories
+      tags:
+        - repositories
+      x-oracle-source: https://docs.jfrog.com/artifactory/reference/getconnectablerepositories.md
+      x-idempotency: safe
+      x-cost: ordinary
+      x-pagination: native
+      x-pagination-next: none
+  /api/admin/repositories/{repoKey}/projectScopedConsumers:
+    get:
+      description: Lists the project-scoped remote repositories of other projects whose upstreamRepoKey is this repository, with when the repository was shared with each one's project. With projectKey only that project's are listed. Requires a platform administrator; with projectKey, an administrator of that project may call it too.
+      operationId: getProjectScopedConsumers
+      parameters:
+        - $ref: '#/components/parameters/repoKey'
+        - description: Optional query parameter. Lists only the connected repositories of this project.
+          in: query
+          name: projectKey
+          schema:
+            description: The parameter value.
+            type: string
+        - description: Optional query parameter. The most repositories to list, from the first in key order. A value below 1 answers 400.
+          in: query
+          name: limit
+          schema:
+            description: The parameter value.
+            type: integer
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectScopedConsumersResponse'
+          description: The connected project-scoped remote repositories.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The repository or the project does not exist, or limit is below 1.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Credentials were missing or rejected.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not a platform administrator, nor, with projectKey, an administrator of that project.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unexpected failure.
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Get project-scoped consumers of a repository
+      tags:
+        - repositories
+      x-oracle-source: https://docs.jfrog.com/artifactory/reference/getprojectscopedconsumers.md
+      x-idempotency: safe
+      x-cost: ordinary
+      x-pagination: native
+      x-pagination-next: none
   /api/alpine/{repoKey}/reindex:
     post:
       description: Rebuilds APKINDEX.tar.gz from the repository's stored Alpine packages. The work is queued and runs asynchronously. Supported for local and one-node federated repositories. Requires Manage on the repository. Answers "Reindexing of Alpine repository <repoKey> was scheduled to run."
@@ -11425,14 +11559,18 @@ paths:
                     type:
                       description: 'Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.'
                       type: string
+                    upstreamRepoKey:
+                      description: Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
+                      nullable: true
+                      type: string
                     url:
-                      description: Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
-                      format: uri
+                      description: Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
                       type: string
                   required:
                     - key
                     - packageType
                     - type
+                    - upstreamRepoKey
                     - url
                   type: object
                 type: array
@@ -11458,14 +11596,18 @@ paths:
                     type:
                       description: 'Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.'
                       type: string
+                    upstreamRepoKey:
+                      description: Required within this object. The shared repository a project-scoped remote repository reads; null for every other repository.
+                      nullable: true
+                      type: string
                     url:
-                      description: Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
-                      format: uri
+                      description: Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
                       type: string
                   required:
                     - key
                     - packageType
                     - type
+                    - upstreamRepoKey
                     - url
                   type: object
                 type: array
@@ -26328,6 +26470,26 @@ components:
         - restoreType
         - itemsToRestore
       type: object
+    ConnectableRepo:
+      description: One repository a project-scoped remote can connect to.
+      properties:
+        repoKey:
+          description: Required within this object. Key of a repository that can be used as upstreamRepoKey.
+          type: string
+      required:
+        - repoKey
+      type: object
+    ConnectableReposResponse:
+      description: The repositories shared with a project in a proxied mode that a project-scoped remote of that project can read as its upstreamRepoKey.
+      properties:
+        repos:
+          description: Required within this object. The connectable repositories, ordered by key.
+          items:
+            $ref: '#/components/schemas/ConnectableRepo'
+          type: array
+      required:
+        - repos
+      type: object
     CopyOrMoveMessage:
       description: One diagnostic line produced while copying or moving a tree.
       properties:
@@ -28891,6 +29053,46 @@ components:
         code:
           type: string
           description: Required within this object. OK when the probe passes.
+    ProjectScopedConsumer:
+      description: One project-scoped remote repository of another project that reads a repository.
+      properties:
+        created:
+          description: Required within this object. When the repository was shared with the consumer's project, in milliseconds since the epoch.
+          format: int64
+          type: integer
+        projectKey:
+          description: Required within this object. Key of the project that owns the connected repository.
+          type: string
+        projectName:
+          description: Required within this object. Display name of that project.
+          type: string
+        repoKey:
+          description: Required within this object. Key of the connected project-scoped remote repository.
+          type: string
+        stages:
+          description: Required within this object. The environments of the connected repository.
+          items:
+            description: One environment name.
+            type: string
+          type: array
+      required:
+        - created
+        - projectKey
+        - projectName
+        - repoKey
+        - stages
+      type: object
+    ProjectScopedConsumersResponse:
+      description: The project-scoped remote repositories of other projects that read a repository.
+      properties:
+        consumers:
+          description: Required within this object. The connected project-scoped remote repositories, ordered by key.
+          items:
+            $ref: '#/components/schemas/ProjectScopedConsumer'
+          type: array
+      required:
+        - consumers
+      type: object
     PromotionMessage:
       description: One line of a promotion report.
       properties:
@@ -28943,6 +29145,9 @@ components:
           type: string
         repoLayoutRef:
           description: Optional within this object. The name of the layout used to parse repository paths.
+          type: string
+        upstreamRepoKey:
+          description: Optional within this object. The shared repository a project-scoped remote reads, for such a remote only.
           type: string
       x-go-type: repo.Config
       x-go-type-import:
@@ -29848,6 +30053,9 @@ components:
         projectKey:
           description: Optional within this object. Key of the project that owns the repository. In a project, missing environments become DEV (decision 0013). The repository key is not checked for the project prefix. Changing it moves the repository between projects.
           type: string
+        projectScopedReadUpstream:
+          description: Optional within this object. When true the remote repository is a project-scoped connection to upstreamRepoKey, a repository shared with its project in a proxied mode, which it reads through this server rather than a URL. Defaults to false; reads write it only for a project-scoped remote. It needs a projectKey. Setting it false with a url converts the remote back; the class cannot change.
+          type: boolean
         propagateQueryParams:
           description: Optional within this object. When true a generic repository passes the query string of a request on to the upstream. Stored only.
           type: boolean
@@ -29927,8 +30135,14 @@ components:
         unusedArtifactsCleanupPeriodHours:
           description: Optional within this object. Hours after which cached artifacts that were not requested are deleted. 0 (the default) disables cleanup.
           type: integer
+        upstreamProjectKey:
+          description: Optional within this object. The project that owns upstreamRepoKey, which every read of a project-scoped remote derives from its current owner. It is never stored; a save that names another project than the current owner is refused with 400.
+          type: string
+        upstreamRepoKey:
+          description: Optional within this object. The shared repository a project-scoped remote reads. Mandatory when projectScopedReadUpstream is true, and then one of the repositories Get Connectable Repositories lists for the remote's project; otherwise refused with 400. Ignored, and cleared, on any other remote.
+          type: string
         url:
-          description: Required within this object. Upstream registry URL, for example https://registry-1.docker.io or https://repo1.maven.org/maven2/. Required on create and must be absolute; no package type has a default. A create or update that leaves it empty is refused with 400 and the message `No URL defined for remote repository`. A user name and password written into it move into username and password when the repository is saved, and the URL keeps only its scheme, host, port and path; a user name without a password stays in the URL.
+          description: Optional within this object. Upstream registry URL, for example https://registry-1.docker.io or https://repo1.maven.org/maven2/. Required on create and must be absolute unless the remote is project-scoped; no package type has a default. A create or update that leaves it empty is refused with 400 and the message `No URL defined for remote repository`. A project-scoped remote has none; a url, user name, password, proxy, client certificate or custom headers sent with one are cleared, and reads write url as an empty string. A user name and password written into it move into username and password when the repository is saved, and the URL keeps only its scheme, host, port and path; a user name without a password stays in the URL.
           format: uri
           type: string
         username:
@@ -29967,7 +30181,6 @@ components:
       required:
         - key
         - rclass
-        - url
       type: object
       x-go-type: repo.Config
       x-go-type-import:

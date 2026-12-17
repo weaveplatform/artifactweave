@@ -187,6 +187,9 @@ func serve(
 	if rt.modules.workers != nil {
 		rt.modules.workers.SetPlatformHandler(srv.Handler)
 	}
+	// A project-scoped remote reads the repository shared with its project
+	// through the same router, in process (#487).
+	art.SetProjectSourceHandler(srv.Handler)
 	logSigning(ctx, log, rt.Store, rt.Blobs)
 	log.Info("artifactweave listening",
 		"addr", ln.Addr().String(),

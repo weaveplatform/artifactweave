@@ -47,7 +47,7 @@ func NewClient(c repo.Config, opts remote.Options) (*Client, error) {
 	c.PropagateQueryParams = copySetting(c.PropagateQueryParams)
 	c.BypassHeadRequests = copySetting(c.BypassHeadRequests)
 	c.MetadataRetrievalTimeoutSecs = copySetting(c.MetadataRetrievalTimeoutSecs)
-	base, err := remote.BaseURL(c.URL)
+	base, err := remote.BaseURL(remote.SourceURL(c))
 	if err != nil {
 		//nolint:wrapcheck // preserves upstream error identity
 		return nil, err
