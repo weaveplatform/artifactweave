@@ -2,6 +2,7 @@ package sql
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -18,7 +19,7 @@ func (s *Store) Instance() instance.InstanceStore { return instanceStore{s} }
 
 type instanceStore struct{ s *Store }
 
-const instanceCols = "instance_id, public_key, private_key, namespace_id, protocol_version"
+const instanceCols = "instance_id, public_key, private_key, namespace_id, protocol_version, cloned_from, cloned_at"
 
 // args returns the column values of id with its private key sealed.
 func (i instanceStore) args(id instance.InstanceIdentity) ([]any, error) {
@@ -32,6 +33,8 @@ func (i instanceStore) args(id instance.InstanceIdentity) ([]any, error) {
 		sealed,
 		id.NamespaceID,
 		id.ProtocolVersion,
+		id.ClonedFrom,
+		dialect.Micros(id.ClonedAt),
 	}, nil
 }
 
@@ -45,7 +48,11 @@ func (i instanceStore) Init(ctx context.Context, id instance.InstanceIdentity) e
 	n, err := i.s.Exec(
 		ctx,
 		"init instance",
-		dialect.InsertIgnore("instance", []string{"id", "instance_id", "public_key", "private_key", "namespace_id", "protocol_version"}, []string{"id"}),
+		dialect.InsertIgnore(
+			"instance",
+			[]string{"id", "instance_id", "public_key", "private_key", "namespace_id", "protocol_version", "cloned_from", "cloned_at"},
+			[]string{"id"},
+		),
 		append([]any{1}, args...)...)
 	if err != nil {
 		return err
@@ -66,12 +73,14 @@ func (i instanceStore) Get(ctx context.Context) (instance.InstanceIdentity, erro
 	var (
 		out         instance.InstanceIdentity
 		pub, sealed []byte
+		clonedAt    sql.NullInt64
 	)
 	err := i.s.Q(ctx).QueryRowContext(ctx, "SELECT "+instanceCols+" FROM instance WHERE id = 1").
-		Scan(&out.InstanceID, &pub, &sealed, &out.NamespaceID, &out.ProtocolVersion)
+		Scan(&out.InstanceID, &pub, &sealed, &out.NamespaceID, &out.ProtocolVersion, &out.ClonedFrom, &clonedAt)
 	if err != nil {
 		return out, i.s.Wrap("get instance", err)
 	}
+	out.ClonedAt = dialect.FromMicros(clonedAt)
 	if len(pub) > 0 {
 		out.PublicKey = pub
 	}
@@ -106,6 +115,7 @@ func (i instanceStore) Update(ctx context.Context, id instance.InstanceIdentity)
 		ctx,
 		"update instance",
 		"UPDATE instance SET instance_id = ?, public_key = ?, "+
-			"private_key = ?, namespace_id = ?, protocol_version = ? WHERE id = 1",
+			"private_key = ?, namespace_id = ?, protocol_version = ?, "+
+			"cloned_from = ?, cloned_at = ? WHERE id = 1",
 		args...)
 }

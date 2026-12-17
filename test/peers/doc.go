@@ -114,4 +114,10 @@
 // pull acknowledgement before testing automatic recovery from a pruned gap.
 // The acceptance-peers-restore job runs all repository and Access Federation
 // restore cases. The acceptance-peers job runs the rest of this package.
+//
+// P37 CLONE-01 (#2395) adds RestoreClone, Clone with its CloneTest process,
+// StartRestored, StartClone, Reach, HoldLease and CloseStore, and
+// TestAccFederatedClone{SQLite,Postgres}: a backup of a federated member
+// restored as an independent clone beside its running original, which the
+// acceptance-peers-restore job runs with the restore scenarios.
 package peers

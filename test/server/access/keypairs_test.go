@@ -106,6 +106,18 @@ func TestAccKeypairReferences(t *testing.T) {
 	if got := rec.Header().Get("Content-Disposition"); got != "attachment; filename=used.rsa.pub" {
 		t.Fatalf("public key disposition %q", got)
 	}
+	// jf setup apt --import-key asks for the repository's primaryKeyPairRef
+	// by name and writes the body as the keyring unchanged (#2514).
+	rec = do(t, h, http.MethodGet, "/artifactory/api/security/keypair/kp-used/public", basic("user", "pw"), "")
+	if rec.Code != http.StatusOK || rec.Body.String() != testKeys().public ||
+		!strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") ||
+		rec.Header().Get("Content-Disposition") != "attachment; filename=used.rsa.pub" {
+		t.Fatalf("public key by name: %d %v %s", rec.Code, rec.Header(), rec.Body)
+	}
+	rec = do(t, h, http.MethodGet, "/artifactory/api/security/keypair/absent/public", admin, "")
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "Key pair 'absent' does not exist") {
+		t.Fatalf("public key of a missing pair: %d %s", rec.Code, rec.Body)
+	}
 	// Deleting a pair in use succeeds, and clears it from the repositories
 	// that used it, which then update as any other (#473).
 	rec = do(t, h, http.MethodDelete, "/artifactory/api/security/keypair/kp-used", admin, "")

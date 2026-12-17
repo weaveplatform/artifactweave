@@ -455,6 +455,50 @@ func testReleaseBundleExportImport(t *testing.T, backend string) {
 	wantStatus(t, do(t, dst.h, http.MethodPost, artImportRoute, octet, string(export("3"))), http.StatusAccepted)
 	await("3")
 
+	// Work replay (#2396): the queue delivers at least once, so the item
+	// that placed app/2 and removed its file may run again before the
+	// queue settles it. Replayed through the real queue, the item finds
+	// no file, keeps COMPLETED and leaves the placed contents as they are;
+	// a spooled upload's replay does the same.
+	replay := func(version, payload string) {
+		t.Helper()
+		stream := bundlev1.ImportStream("app", version)
+		if err := dst.rt.Work.EnqueueNow(ctx, bundlev1.ImportKind, stream, []byte(payload)); err != nil {
+			t.Fatal(err)
+		}
+		if err := dst.rt.Work.EnsureFresh(ctx, bundlev1.ImportKind, stream); err != nil {
+			t.Fatalf("replay app/%s: %v", version, err)
+		}
+	}
+	replay("2", `{"file":"app-2.zip"}`)
+	await("2")
+	replay("3", `{"file":".upload-gone.zip","uploaded":true}`)
+	await("3")
+	// An import that never completed and whose file went before it ran
+	// keeps its failure, and places nothing.
+	create("4", true)
+	place("app-4.zip", export("4"))
+	call(dst, http.MethodPost, artImportRoute+"?file_name=app-4.zip", "{}", http.StatusAccepted)
+	if err := os.Remove(filepath.Join(importDir, "app-4.zip")); err != nil {
+		t.Fatal(err)
+	}
+	if err := dst.rt.Work.EnsureFresh(ctx, bundlev1.ImportKind, bundlev1.ImportStream("app", "4")); err != nil {
+		t.Fatalf("import app/4: %v", err)
+	}
+	if st, msg := statusOf("4"); st != "FAILED" || msg != `file_name "app-4.zip" names no file in the import directory` {
+		t.Fatalf("import status of app/4 without its file = %s %q", st, msg)
+	}
+	if _, err := dst.rt.Store.Bundles().Get(ctx, "app", "4"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("app/4 without its file was placed: %v", err)
+	}
+	call(dst, http.MethodGet, "/artifactory/prod/v4/b.jar", "", http.StatusNotFound)
+	// A distinct request keeps its own checks: a file that is not there is
+	// refused at once, and one that is runs and completes as before.
+	call(dst, http.MethodPost, artImportRoute+"?file_name=app-2.zip", "{}", http.StatusBadRequest)
+	place("app-4.zip", export("4"))
+	call(dst, http.MethodPost, artImportRoute+"?file_name=app-4.zip", "{}", http.StatusAccepted)
+	await("4")
+
 	// A failed Artifactory import reads FAILED with its reason.
 	place("blob-2.zip", rewritten(t, raw, func(n string, b []byte) []byte {
 		if n == bundlev1.ArchiveBlobs+hex.EncodeToString(sumA[:]) {

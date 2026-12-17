@@ -22,6 +22,25 @@ import (
 // Serves reports whether t is the Terraform backend's package type.
 func Serves(t repo.PackageType) bool { return t == repo.TerraformBackend }
 
+// KindDecrypt is the persistent work queue's kind (decision 0033), keyed by
+// repository key, that stores a repository's sealed states plain once its
+// encryptStates is turned off (decision 0041, "encryptStates"). The state
+// service (artifacts/core/terraformstate) runs it.
+const KindDecrypt = "terraformbackend.decrypt"
+
+// Encrypts reports whether a state written to c now is sealed: encryptStates
+// on, or unset, which means on.
+func Encrypts(c repo.Config) bool { return c.EncryptStates == nil || *c.EncryptStates }
+
+// OwesDecrypt reports whether an update of stored to updated turns a local
+// Terraform backend repository's encryptStates off, which owes it a
+// KindDecrypt. Turning it on owes nothing: states already stored keep their
+// form [I].
+func OwesDecrypt(stored, updated repo.Config) bool {
+	return Serves(updated.PackageType) && updated.Class == repo.Local &&
+		Encrypts(stored) && !Encrypts(updated)
+}
+
 // Settings are the format's server-wide options.
 type Settings struct {
 	// Keys opens sealed states, so the index holds their serial and

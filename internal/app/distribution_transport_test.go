@@ -28,6 +28,13 @@ func (r *recordingTransport) Wake(context.Context, string) error   { r.calls++; 
 func (r *recordingTransport) Cancel(context.Context, string) error { r.calls++; return nil }
 func (r *recordingTransport) Close(context.Context, string) error  { r.calls++; return nil }
 
+func (r *recordingTransport) Abandon(context.Context, string) error { r.calls++; return nil }
+
+func (r *recordingTransport) Diverged(context.Context, string) (bool, error) {
+	r.calls++
+	return false, nil
+}
+
 func (r *recordingTransport) Progress(context.Context, string) (int64, int64, error) {
 	r.calls++
 	return 2, 1, nil
@@ -41,9 +48,10 @@ func TestUnitBoundTransport(t *testing.T) {
 	calls := func() []error {
 		_, openErr := b.Open(ctx, 1, "e", 0)
 		_, _, progressErr := b.Progress(ctx, "s")
+		_, divergedErr := b.Diverged(ctx, "s")
 		return []error{
 			openErr, progressErr, b.Append(ctx, "s", releasesapi.Entry{}), b.Wake(ctx, "s"),
-			b.Cancel(ctx, "s"), b.Close(ctx, "s"),
+			b.Cancel(ctx, "s"), b.Close(ctx, "s"), divergedErr, b.Abandon(ctx, "s"),
 		}
 	}
 	for i, err := range calls() {
@@ -59,8 +67,8 @@ func TestUnitBoundTransport(t *testing.T) {
 			t.Errorf("call %d once bound: %v", i, err)
 		}
 	}
-	if r.calls != 6 {
-		t.Fatalf("%d calls passed through, want 6", r.calls)
+	if r.calls != 8 {
+		t.Fatalf("%d calls passed through, want 8", r.calls)
 	}
 }
 

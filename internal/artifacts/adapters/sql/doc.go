@@ -138,8 +138,15 @@
 // UploadDigests keeps a Hugging Face LFS upload's SHA-1 and MD5 in
 // upload_digests, migration 0005 (#1581).
 //
+// P37 CLONE-01 (#2395): PrepareClone moves the archived items to the clone's
+// namespace and leaves each federated repository with only its own member and
+// no grid topology.
+//
 // # Testing
 //
+//   - clone_test.go: TestAccPrepareClone (archived items of the old
+//     namespace move, others stay; a federated repository keeps its self
+//     member) and TestAccPrepareCloneFails, on SQLite and PostgreSQL.
 //   - sql_test.go: TestAccContract runs the artifacts contract
 //     (adapters/storetest.Run) on SQLite in memory and in a file through
 //     sqltest.RunModule. The metadata store's contract runs the same cases

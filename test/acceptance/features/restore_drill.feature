@@ -154,6 +154,41 @@ Feature: Restore a filesystem recovery point into a fresh registry
       | sqlite   |
       | postgres |
 
+  Scenario: A stopped instance's backup restores as an independent clone
+    Given the drill registry is running on "sqlite"
+    And I record the recovery inputs
+    When I PUT "/artifactory/api/repositories/drill-local" as admin with body:
+      """
+      {"rclass":"local","packageType":"generic"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/drill-local/docs/a.bin" as admin with body:
+      """
+      known clone bytes
+      """
+    Then the response status is 201
+    When I GET "/artifactory/api/system/service_id" as admin
+    Then the response status is 200
+    And I keep the response body as "service"
+    When I GET "/artifactory/api/retention/namespace" as admin
+    Then the response status is 200
+    And I keep the response body as "namespace"
+    When the registry stops
+    And I back up the database
+    And I back up the blob stores
+    And a fresh registry starts from the backup as a clone of the kept "service"
+    When I GET "/artifactory/api/system/service_id" as admin
+    Then the response status is 200
+    And the response body differs from the kept "service"
+    When I GET "/artifactory/api/retention/namespace" as admin
+    Then the response status is 200
+    And the response body differs from the kept "namespace"
+    When I GET "/artifactory/drill-local/docs/a.bin" as admin
+    Then the response status is 200
+    And the response body is "known clone bytes"
+    And the response header "X-Checksum-Sha256" equals the SHA-256 of the downloaded bytes
+    Then the server answered no request with 500 after the restore
+
   Scenario: A fresh instance with another master key does not serve
     Given the drill registry is running on "sqlite"
     And I record the recovery inputs

@@ -105,3 +105,31 @@ func TestUnitOutboundTLSFlags(t *testing.T) {
 		t.Fatalf("effective TLS file settings: %+v", result.OutboundTLS)
 	}
 }
+
+// TestUnitInstanceCloneFlags: `instance clone` reaches the clone with its
+// flags, refusing a missing --from and an empty database before anything
+// is written.
+func TestUnitInstanceCloneFlags(t *testing.T) {
+	cfg := config.Default()
+	cfg.DataDir, cfg.MasterKey = t.TempDir(), "0123456789abcdef0123456789abcdef"
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"clone"}, "--from is required"},
+		{[]string{"clone", "--from", "jfrt@00000000-0000-4000-8000-000000000001", "--dry-run"}, "holds no instance identity"},
+		{[]string{"clone", "--from", "jfrt@00000000-0000-4000-8000-000000000001", "--base-url", "https://clone.example"}, "holds no instance identity"},
+		{[]string{"clone", "--from", "x", "--bogus"}, "unknown flag: --bogus"},
+	} {
+		root := &cobra.Command{Use: "artifactweave", SilenceUsage: true, SilenceErrors: true}
+		root.PersistentFlags().String("base-url", "", "")
+		cmd := instanceCmd(func(*cobra.Command, string) (config.Config, error) { return cfg, nil })
+		root.AddCommand(cmd)
+		root.SetOut(&bytes.Buffer{})
+		root.SetErr(&bytes.Buffer{})
+		root.SetArgs(append([]string{"instance"}, tc.args...))
+		if err := root.Execute(); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%q: %v, want %q", tc.args, err, tc.want)
+		}
+	}
+}

@@ -126,8 +126,18 @@
 // notices, reset modes and snapshot receipts. Cursor updates change only the fields
 // owned by each operation.
 //
+// P37 CLONE-01 (#2395): migration 0008 adds instance.cloned_from and
+// cloned_at. PrepareClone moves the module event stream, its consumers and
+// their dispatch work to the clone's origin and discards every peer stream
+// with its cursors, applied positions and failed fetches, and the work kinds
+// it is given; LeasedWork lists the work items a running process holds.
+//
 // # Testing
 //
+//   - clone_test.go: TestAccPrepareClone (the consumer keeps its position
+//     under the new origin, the dispatch work follows it and only the named
+//     work kinds go), TestAccPrepareCloneFails (a failing statement at each
+//     step stops the hook) and TestAccLeasedWork, on SQLite and PostgreSQL.
 //   - sql_test.go: TestAccContract runs the platform contract
 //     (platform/store/storetest.Run, the watch cases included) on SQLite in
 //     memory and in a file through sqltest.RunModule. The metadata store's

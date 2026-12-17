@@ -3,6 +3,7 @@ package storetest
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
@@ -57,6 +58,9 @@ func testInstance(t *testing.T, s Store) {
 		PrivateKey:      priv2,
 		NamespaceID:     "ns-2",
 		ProtocolVersion: 2,
+		// A clone records the identity it replaced and when (CLONE-01).
+		ClonedFrom: peerID(1),
+		ClonedAt:   time.UnixMicro(1_700_000_000_123_456).UTC(),
 	}
 	storekit.Must(t, is.Update(ctx, rotated))
 	storekit.Same(t, "ID after Update", rotated.InstanceID, storekit.Get[string](t)(is.ID(ctx)))

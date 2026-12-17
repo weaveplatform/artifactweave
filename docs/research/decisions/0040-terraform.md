@@ -540,9 +540,10 @@ A single compressed file is one decoded regular file, not an inferred TAR stream
 Native acceptance covers Terraform 1.17.1 and OpenTofu 1.13.9 via standalone SQL-backed
 direct/virtual registry coordinates, selected versions and fresh-client offline reuse.
 macOS's explicit loopback service override is separate from the required Linux HTTPS
-discovery gate. Full #668 qualification, snapshot/ref limitations and vendor captures
-must remain visible until their corresponding evidence exists; this does not qualify
-OpenTofu providers, mirrors or state backend behavior.
+discovery gate. #1734 passed that gate and the snapshot matrix on Linux in the
+exact-head [full workflow 44522799712](https://github.com/weaveplatform/artifactweave/actions/runs/44522799712)
+before it merged; this does not qualify OpenTofu providers, mirrors or state backend
+behavior. Snapshot/ref limitations and vendor captures stay visible below.
 
 The snapshot matrix explicitly preserves positive-depth HTTP snapshot semantics,
 including full commits, and compares them with the pinned clients' file-only Git
@@ -554,6 +555,15 @@ capability cannot follow query, selector, checksum-file or depth edits that reta
 the same archive bytes. These are explicit local choices with controlled native
 proof; GitHub collision precedence and Artifactory runtime behavior remain separate
 vendor captures under #216/P19.
+
+What #668 leaves out, with its owner: generic Git (non-GitHub hosts, SSH), Hg, S3,
+GCS and OpenTofu OCI sources need an explicit target contract and a reviewed
+credential and transport design, which is a product-owner decision; until then they
+answer 502 without a subprocess or ambient credential. Zstandard archives are not
+admitted because neither pinned client's getter map includes them. The
+[operations guide](../../operations/terraform-remote-modules.md#implemented-forms-and-remaining-owners)
+lists each refused form and its message, and the known differences from go-getter's
+vanity and checksum handling.
 
 ## Constraints
 

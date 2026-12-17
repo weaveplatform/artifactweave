@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"time"
 )
 
 // ErrInvalidInstanceID reports an instance id that is not jfrt@<uuid>.
@@ -35,4 +36,9 @@ type InstanceIdentity struct {
 	PrivateKey      ed25519.PrivateKey `json:"-"`
 	NamespaceID     string             // cold-storage namespace (decision 0024)
 	ProtocolVersion int
+	// ClonedFrom is the instance id this identity replaced when
+	// `artifactweave instance clone` prepared a restored copy, and ClonedAt
+	// when; both are empty for an identity created at first start.
+	ClonedFrom string
+	ClonedAt   time.Time
 }

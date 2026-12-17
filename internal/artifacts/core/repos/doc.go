@@ -23,8 +23,10 @@
 //     store), the trash service
 //     (artifacts/core/trash), which keeps a deleted repository's content,
 //     and accessapi.Keys and accessapi.Projects, for the key pair and
-//     environment checks; and the P2 format (artifacts/ecosystem/p2), whose
-//     p2Urls rules PlanP2Virtual applies.
+//     environment checks; the P2 format (artifacts/ecosystem/p2), whose
+//     p2Urls rules PlanP2Virtual applies; and the Terraform backend format
+//     (artifacts/ecosystem/terraformbackend), whose OwesDecrypt names the
+//     update that queues the decryption of its stored states.
 //
 // # Outputs
 //

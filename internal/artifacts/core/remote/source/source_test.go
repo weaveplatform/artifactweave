@@ -315,6 +315,26 @@ func TestUnitResultValidationAndSafeErrors(t *testing.T) {
 	}
 }
 
+// TestUnitSafeErrorKeepsHardFailure: a hardFail remote's failure keeps its
+// remote and path through the boundary, and the failure it wraps is made
+// safe as any other (#2515).
+func TestUnitSafeErrorKeepsHardFailure(t *testing.T) {
+	s := source.Service{
+		Resolve: identity,
+		HTTP: backend(func(context.Context, source.Request, source.Permit) (source.Result, error) {
+			return source.Result{}, fmt.Errorf("read: %w", &source.HardFailure{
+				Repo: "up", Path: "a.pkg", Err: errors.New("dial https://user:secret@host"),
+			})
+		}),
+	}
+	_, err := s.Read(t.Context(), request(t, ""))
+	var hard *source.HardFailure
+	if !errors.As(err, &hard) || hard.Error() != "up: Error in getting information for 'a.pkg'." ||
+		!errors.Is(err, source.ErrUnavailable) || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("bad error %v", err)
+	}
+}
+
 func TestUnitStreamOwnershipAndLateFences(t *testing.T) {
 	for _, mode := range []string{"returned", "error", "revoked", "generation", "resolver failure", "canceled"} {
 		t.Run(mode, func(t *testing.T) {

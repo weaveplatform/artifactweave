@@ -248,3 +248,19 @@ func keypairPublicFixture(t *testing.T) string {
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: public}))
 }
+
+// TestAccKeyPairPublicKeyFaults: the by-name public half answers 500 when
+// the key store cannot be read, never the 404 jf reports as no signing key
+// configured, and 501 without a store (#2514).
+func TestAccKeyPairPublicKeyFaults(t *testing.T) {
+	ctx := asAdmin(context.Background())
+	req := artgen.GetKeyPairPublicKeyRequestObject{KeyPairName: "kp-used"}
+	st := keysFaultStore{Store: usedKeypair(t), read: true}
+	s := New(Deps{Store: st, Repositories: support.Repositories(st.Store)}).Security
+	if _, err := s.GetKeyPairPublicKey(ctx, req); errStatus(err) != http.StatusInternalServerError {
+		t.Errorf("an unreadable key store: status %d: %v", errStatus(err), err)
+	}
+	if _, err := New(Deps{}).Security.GetKeyPairPublicKey(ctx, req); errStatus(err) != http.StatusNotImplemented {
+		t.Errorf("no store: status %d: %v", errStatus(err), err)
+	}
+}
