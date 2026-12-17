@@ -48,7 +48,11 @@ func (i instanceStore) Init(ctx context.Context, id instance.InstanceIdentity) e
 	n, err := i.s.Exec(
 		ctx,
 		"init instance",
-		dialect.InsertIgnore("instance", []string{"id", "instance_id", "public_key", "private_key", "namespace_id", "protocol_version", "cloned_from", "cloned_at"}, []string{"id"}),
+		dialect.InsertIgnore(
+			"instance",
+			[]string{"id", "instance_id", "public_key", "private_key", "namespace_id", "protocol_version", "cloned_from", "cloned_at"},
+			[]string{"id"},
+		),
 		append([]any{1}, args...)...)
 	if err != nil {
 		return err
