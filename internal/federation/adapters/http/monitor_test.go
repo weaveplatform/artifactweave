@@ -67,7 +67,7 @@ func TestUnitMonitoringAdapterPreservesDTOsAndProjectionCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, _ := json.Marshal(full)
-	for _, field := range []string{`"localKey":"fed"`, `"propsEvents":1`, `"createEvents":105`, `"countFullyReplicateArtifacts":4`, `"countArtificiallyReplicatedArtifacts":2`, `"status":"SYNCED"`} {
+	for _, field := range []string{`"localKey":"fed"`, `"propsEvents":1`, `"createEvents":105`, `"countFullyReplicateArtifacts":4`, `"countArtificiallyReplicatedArtifacts":2`, `"status":"SYNC"`} {
 		if !strings.Contains(string(data), field) {
 			t.Fatalf("missing %s in %s", field, data)
 		}
@@ -122,8 +122,8 @@ func TestUnitMonitoringAdapterProjectsStreamDivergence(t *testing.T) {
 	}{
 		{"ERROR", "", "OUT_OF_SYNC", "ERROR_OUT_OF_SYNC", true},
 		{"ERROR", "", "OUT_OF_SYNC", "ERROR_GENERIC", false},
-		{"HEALTHY", "", "SYNCED", "HEALTHY", false},
-		{"HEALTHY", "Receiving_Only", "SYNCED", "READ_ONLY", false},
+		{"HEALTHY", "", "SYNC", "HEALTHY", false},
+		{"HEALTHY", "Receiving_Only", "SYNC", "READ_ONLY", false},
 	} {
 		row := &service.view.Members[0]
 		row.Status, row.Mode, row.Diverged = tc.state, tc.mode, tc.diverged

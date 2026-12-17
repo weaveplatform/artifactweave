@@ -84,7 +84,9 @@ func (e *CacheFillDenied) Unwrap() error { return kernel.ErrNotFound }
 // expiry check (DbStoringRepoMixin.assertOverride), and 7.x refreshes only
 // expirable files (ZapServiceImpl.zapFile zaps nothing else), as the remote
 // policy refreshes only metadata and mutable files; Maven metadata and
-// checksums are never protected. The storage quota has no counterpart.
+// checksums are never protected. The storage quota, the check's last step,
+// is applied when the fill commits (kernel.ErrDiskQuota,
+// kernel.ErrStorageQuota), so a caller this refuses is refused first.
 func AuthorizeFill(q Request) error {
 	at := q.Resource.PolicyPath
 	if at == "" {

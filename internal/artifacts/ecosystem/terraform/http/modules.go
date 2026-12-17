@@ -84,11 +84,11 @@ func (h handler) serve(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
-	if !h.k.RequireFolder(w, r, q.module.Package(), api.ActionRead) {
-		return
-	}
 	if pkgroute.RequestFrom(r).Repo.Class == repo.Remote {
 		h.remoteModule(w, r, q)
+		return
+	}
+	if !h.k.RequireFolder(w, r, q.module.Package(), api.ActionRead) {
 		return
 	}
 	// A blacked-out repository serves no resolution metadata (R9,

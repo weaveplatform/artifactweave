@@ -276,7 +276,7 @@ the reason on its run. The receiver retains its last accepted position.
    this fresh authorization to adopt the renewed stream. A matching checkpoint
    uses ordinary full sync. Repeat for each affected member. Avoid `forceFullSync`,
    which can discard receiver-only items.
-4. Verify the run completed and both full members report `SYNCED` in v1 and
+4. Verify the run completed and both full members report `SYNC` in v1 and
    `HEALTHY` in v2. Redeploy any missing legitimate changes in their original
    order from the preserved data. Verify each checksum and subsequent update on
    both members before resuming normal writes.

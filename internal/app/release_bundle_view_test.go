@@ -161,7 +161,7 @@ func TestUnitReleaseBundleView(t *testing.T) {
 
 	rec = do(t, h, http.MethodDelete, viewRoute+"/source/app/1", admin, "")
 	wantStatus(t, rec, http.StatusOK)
-	if rec.Body.String() != "Release bundle app/1 deleted" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
+	if rec.Body.String() != "{}\n" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
 		t.Fatalf("delete = %q %s", rec.Header().Get("Content-Type"), rec.Body)
 	}
 	if _, err := db.Bundles().Get(ctx, "app", "1"); !errors.Is(err, kernel.ErrNotFound) {
@@ -244,8 +244,8 @@ func wantArtifactoryEnvelope(t *testing.T, rec *httptest.ResponseRecorder, statu
 }
 
 // TestUnitReleaseBundleViewDeleteKept: while retention is enabled, the
-// source delete of a version marked keep answers 403 (RET-01's guard in the
-// version service) and the folder removal it made first rolls back with
+// source delete of a version marked keep answers 400 with 7.x's text
+// (RET-01's guard in the version service) and the folder removal it made first rolls back with
 // the refused record delete; with retention disabled the same delete goes
 // through, as keep marks are then not enforced.
 func TestUnitReleaseBundleViewDeleteKept(t *testing.T) {
@@ -270,7 +270,11 @@ func TestUnitReleaseBundleViewDeleteKept(t *testing.T) {
 	}
 	admin := basic("admin", "pw")
 	rec := do(t, h, http.MethodDelete, viewRoute+"/source/kept/1", admin, "")
-	wantArtifactoryEnvelope(t, rec, http.StatusForbidden)
+	wantArtifactoryEnvelope(t, rec, http.StatusBadRequest)
+	if !strings.Contains(rec.Body.String(), `"Release Bundle kept/1 cannot be deleted because it was marked as 'Keep'. `+
+		`To delete the Release Bundle, clear the 'Keep' selection."`) {
+		t.Fatalf("kept delete = %s", rec.Body)
+	}
 	if _, err := db.Bundles().Get(ctx, "kept", "1"); err != nil {
 		t.Fatalf("a refused delete removed the record: %v", err)
 	}

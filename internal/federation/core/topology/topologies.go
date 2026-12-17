@@ -234,26 +234,21 @@ func (v sites) validateSites(names []string) ([]model.TopologySite, error) {
 	return out, nil
 }
 
-// site derives one stored site's state. A pending removal outranks the
-// JPD's status; a site whose peer was unpaired since reads Disconnected.
+// site derives one stored site's state from its JPD's; a site whose peer
+// was unpaired since reads Disconnected.
 func (v sites) site(stored model.TopologySite) api.GridSite {
 	out := api.GridSite{Name: stored.SiteName, JPDID: stored.PeerInstanceID}
 	j, known := v.byID[stored.PeerInstanceID]
 	if known {
 		out.Local, out.Location = j.Local, j.Location
 	}
-	switch {
-	case stored.PendingRemoval:
-		out.Status = api.SitePendingRemoval
-		out.StatusDescription = "The site was removed while it was not reachable; " +
-			"the next update of the topology completes the removal once it is"
-	case !known:
+	if !known {
 		out.Status = api.SiteDisconnected
 		out.StatusDescription = "The JPD is no longer paired with this instance"
-	default:
-		out.Status = api.SiteStatusOf(j.Status)
-		out.StatusDescription = j.StatusMessage
+		return out
 	}
+	out.Status = api.SiteStatusOf(j.Status)
+	out.StatusDescription = j.StatusMessage
 	return out
 }
 
@@ -401,11 +396,11 @@ func (s Service) CreateTopology(ctx context.Context, in TopologyInput) (api.Grid
 
 // UpdateTopology serves updateGridTopology to an administrator. A new site
 // list replaces the old one: a site it drops is removed at once when its
-// JPD is reachable, refused while the JPD is Disconnected unless force is
-// set, and then kept as a pending removal. Every update, even one that
-// changes only the name, retries the pending removals, and then runs
-// Follow so linked repositories take the stored sites as members.
-func (s Service) UpdateTopology(ctx context.Context, key string, p TopologyPatch, force bool) (api.GridTopology, error) {
+// JPD is reachable and refused while the JPD is Disconnected, as 7.x's
+// reference has it; 7.x defines no force parameter that would bypass the
+// refusal. Every update then runs Follow so linked repositories take the
+// stored sites as members.
+func (s Service) UpdateTopology(ctx context.Context, key string, p TopologyPatch) (api.GridTopology, error) {
 	if err := s.authorize(ctx); err != nil {
 		return api.GridTopology{}, err
 	}
@@ -430,7 +425,7 @@ func (s Service) UpdateTopology(ctx context.Context, key string, p TopologyPatch
 		if p.Description != nil {
 			t.Description = *p.Description
 		}
-		if t.Sites, err = v.update(t.Sites, p.Sites, force); err != nil {
+		if t.Sites, err = v.update(t.Sites, p.Sites); err != nil {
 			return err
 		}
 		t.Modified = s.now().UTC()
@@ -438,8 +433,6 @@ func (s Service) UpdateTopology(ctx context.Context, key string, p TopologyPatch
 			return fmt.Errorf("store topology %s: %w", key, err)
 		}
 		if s.Follow != nil {
-			// Every update, a name-only one too, may complete pending
-			// removals, so the members follow whatever was stored.
 			if err := s.Follow(ctx, key); err != nil {
 				return err
 			}
@@ -461,17 +454,10 @@ func (v sites) reachable(id string) bool {
 	return !known || api.SiteStatusOf(j.Status) != api.SiteDisconnected
 }
 
-// update applies a patch's site list to stored: nil keeps the list and
-// retries its pending removals.
-func (v sites) update(stored []model.TopologySite, names *[]string, force bool) ([]model.TopologySite, error) {
+// update applies a patch's site list to stored: nil keeps the list.
+func (v sites) update(stored []model.TopologySite, names *[]string) ([]model.TopologySite, error) {
 	if names == nil {
-		out := make([]model.TopologySite, 0, len(stored))
-		for _, site := range stored {
-			if !site.PendingRemoval || !v.reachable(site.PeerInstanceID) {
-				out = append(out, site)
-			}
-		}
-		return out, nil
+		return stored, nil
 	}
 	next, err := v.validateSites(*names)
 	if err != nil {
@@ -486,14 +472,9 @@ func (v sites) update(stored []model.TopologySite, names *[]string, force bool) 
 		if kept[site.PeerInstanceID] || v.reachable(site.PeerInstanceID) {
 			continue
 		}
-		if !force && !site.PendingRemoval {
-			j := v.byID[site.PeerInstanceID]
-			refused = append(refused, v.detail(site.SiteName, j.Name, string(api.SiteDisconnected),
-				"The site's JPD is disconnected; remove it with force=true"))
-			continue
-		}
-		site.PendingRemoval = true
-		next = append(next, site)
+		j := v.byID[site.PeerInstanceID]
+		refused = append(refused, v.detail(site.SiteName, j.Name, string(api.SiteDisconnected),
+			"The site's JPD is disconnected"))
 	}
 	if len(refused) > 0 {
 		return nil, invalid("Topology validation failed", refused...)

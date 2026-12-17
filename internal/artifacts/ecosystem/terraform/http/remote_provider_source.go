@@ -58,11 +58,10 @@ func providerJSON(body io.Reader, doc any) error {
 	return nil
 }
 
-// providerListingPath is where a listing checks Read on a platform's
-// archive, before it reads the package metadata that sets the archive's
-// URL and so its cache path (providerFilePath): the archive's name in the
-// provider's own folder. Where 7.x checks a listing is [I], so a listing
-// filters as it did before the files moved to 7.x's paths.
+// providerListingPath is where an upstream network mirror's listing checks
+// Read on a platform's archive: its name in the provider's mirror folder.
+// Such an upstream has no 7.x counterpart, so its listings keep the path
+// they had [I]; a registry's listings check providerDownloadDocument.
 func providerListingPath(q providerOp) string {
 	return providerFolder(q) + "/" + q.version + "/" + providerArchiveName(q)
 }
@@ -243,15 +242,36 @@ func providerFolder(q providerOp) string {
 }
 
 // providerDocument is the 7.x cache path of the registry document a client
-// asks a remote for, where the remote's patterns are checked. 7.x caches
-// the version list at .terraform/providers/<ns>/<type>/versions, also when
-// it answers the network mirror's index (RTFACT-31026), so the mirror's
-// documents are checked there; a platform's package metadata is taken to
-// sit below it [I].
+// asks a remote for, where Read and the remote's patterns are checked, in
+// that order (DV-057). 7.x checks a remote's patterns and Read at one path
+// (RemoteRepoBase.checkDownloadIsAllowed, 7.161.26), and caches the version
+// list at .terraform/providers/<ns>/<type>/versions, also when it answers
+// the network mirror's index (RTFACT-31026), so the mirror's documents are
+// checked there; a platform's package metadata is taken to sit below it
+// [I]. RTFACT-30802's fix, adding .terraform/** to a remote's includes,
+// shows that no registry identity path (<ns>/<type>/...) is checked.
 func providerDocument(q providerOp) string {
-	base := ".terraform/providers/" + q.name
 	if q.isList || q.isMirror {
-		return base + "/versions"
+		return providerCacheFolder(q) + "/versions"
 	}
-	return base + "/" + q.version + "/download/" + q.os + "/" + q.arch
+	return providerDownloadDocument(q)
+}
+
+// providerDownloadDocument is the 7.x cache path of a platform's package
+// metadata. A version list keeps a platform when the caller may read it:
+// the path is known before the metadata that names the archive is read,
+// and a target that admits RTFACT-30802's .terraform/** admits it. Whether
+// 7.x filters a list at all is closed code (TerraformRemoteHelper) [I]; a
+// caller who may not read the archive is still refused it at its own
+// cache path.
+func providerDownloadDocument(q providerOp) string {
+	return providerCacheFolder(q) + "/" + q.version + "/download/" + q.os + "/" + q.arch
+}
+
+// providerCacheFolder is the folder 7.x caches a remote provider's registry
+// documents in. The upstream reads of those documents are scoped to it, so
+// the paths a list discloses (providerDownloadDocument) are checked again
+// at delivery.
+func providerCacheFolder(q providerOp) string {
+	return ".terraform/providers/" + q.name
 }

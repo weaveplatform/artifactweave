@@ -137,6 +137,49 @@ Feature: Global storage quota
     And the response body contains "Project storage quota exceeded. If you require more storage, contact your Platform Admin."
     When I upload 100 quota bytes to "/artifactory/alpha-generic/project.bin"
 
+  Scenario: A cold remote fill at the limit is refused, not served
+    # 7.161.26's RemoteRepoBase.downloadAndSave checks the quota before it
+    # keeps a file in the cache, and the download answers the refusal (#2497).
+    Given a generic upstream serves "/warm.bin" with content "warm bytes"
+    And a generic upstream serves "/cold.bin" with content "cold bytes"
+    When I PUT "/artifactory/api/repositories/quota-remote" as admin with body:
+      """
+      {"rclass":"remote","packageType":"generic","url":"{upstream}"}
+      """
+    Then the response status is 200
+    When I PUT "/artifactory/api/repositories/quota-virtual" as admin with body:
+      """
+      {"rclass":"virtual","packageType":"generic","repositories":["quota-remote"]}
+      """
+    Then the response status is 200
+    When I GET "/artifactory/quota-remote/warm.bin" as admin
+    Then the response status is 200
+    When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
+      """
+      quotaConfig:
+        enabled: true
+        diskSpaceLimitPercentage: 1
+      """
+    Then the response status is 200
+    When I GET "/artifactory/quota-remote/cold.bin" as admin
+    Then the response status is 413
+    And the response body contains "Rejected artifact download request: Datastore disk usage is too high. Contact your Artifactory administrator to add additional storage space or change the disk quota limits."
+    When I GET "/artifactory/quota-virtual/cold.bin" as admin
+    Then the response status is 413
+    And the response body contains "Rejected artifact download request: Datastore disk usage is too high."
+    When I GET "/artifactory/api/storage/quota-remote-cache/cold.bin" as admin
+    Then the response status is 404
+    When I GET "/artifactory/quota-remote/warm.bin" as admin
+    Then the response status is 200
+    When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
+      """
+      quotaConfig:
+        enabled: false
+      """
+    Then the response status is 200
+    When I GET "/artifactory/quota-remote/cold.bin" as admin
+    Then the response status is 200
+
   Scenario: Enabling the quota needs whole percentages
     When I PATCH "/artifactory/api/system/configuration" as admin with YAML:
       """

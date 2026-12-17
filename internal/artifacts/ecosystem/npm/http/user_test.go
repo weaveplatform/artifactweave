@@ -179,11 +179,21 @@ func TestAccLoginRefusals(t *testing.T) {
 	}
 }
 
-// While basic authentication is switched off no password logs in, as no
-// Basic login does.
+// An npm login goes through the Basic login rules: with internal password
+// login switched off and no external login provider enabled, the login
+// switches it back on and succeeds, as 7.161.26's
+// SecurityUtils.forceEnableBasicAuthIfNeeded does (#2495). The refusal
+// while a directory is enabled is the authenticator's own test
+// (TestUnitInternalPasswordSwitchSparesDirectories).
 func TestAccLoginBasicAuthDisabled(t *testing.T) {
 	f := newAccounts(t, map[string]any{settings.SettingBasicAuthEnabled: false}, 0)
-	wantError(t, f.login("ann", "pw"), http.StatusUnauthorized, "Basic authentication")
+	if rec := f.login("ann", "pw"); rec.Code != http.StatusCreated {
+		t.Fatalf("login with no provider enabled: %d %s", rec.Code, rec.Body)
+	}
+	on := false
+	if err := f.db.Settings().Get(t.Context(), settings.SettingBasicAuthEnabled, &on); err != nil || !on {
+		t.Fatalf("internal password login after the login: %v %v", on, err)
+	}
 }
 
 // token.allow_basic_auth governs the Access token API alone; the server

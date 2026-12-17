@@ -641,8 +641,10 @@ REST surfaces 7.161.26 also hides, each with its own answer:
   404 with no challenge, which it gives only a 403. So the item deploy route answers a
   deploy over a file without Delete with 404 `Artifact deletion error: Could not locate
   artifact. Path: '<repo>/<path>'`, naming the file the 403 names, to an anonymous caller
-  too. The package formats' own upload endpoints keep their 403, their 7.x handlers
-  being closed code **[I]**.
+  too. The PyPI upload answers so as well, as a twine upload showed it under hiding
+  ([pypa/twine#918](https://github.com/pypa/twine/issues/918); #2499). The other package
+  formats' own upload endpoints keep their 403, their 7.x handlers being closed code
+  **[I]**.
 - The REST exception mappers: `interceptForbiddenStatus` (84-93) answers an anonymous
   caller's forbidden with a bare 404 instead of the 401 challenge, which
   `RestResponseFilter` fills in as 404 `Not Found`. Jersey applies the
@@ -946,8 +948,13 @@ What 7.x does ([S 7.161.26] unless marked):
   used space of the partition holding the filestore) and ignores the upload's length.
   `StorageQuotaInfo` reaches the limit when `used / total * 100 >= limit`, and the
   warning likewise, so an enabled quota with a limit of 0 refuses every deployment.
-- `RepositoryServiceImpl.assertStorageQuota` runs on the deploy path, global first and
-  then `ProjectsService.assertProjectStorageQuota`. At the limit it answers
+- `RepositoryServiceImpl.assertStorageQuota` runs global first and then
+  `ProjectsService.assertProjectStorageQuota`. Its callers, through
+  `assertValidDeployPathAndPermissions` or directly, are an upload
+  (`UploadServiceImpl`), a remote's cache fill (`RemoteRepoBase.downloadAndSave`, only
+  when the remote stores artifacts and only on a cold, expired or forced fetch), WebDAV
+  MKCOL (`MkcolMethod`), import (`DbRepoImportHandler`) and build promotion
+  (`BuildRepoGateway.assertStorageQuota`). At the limit it answers
   413 (`SC_REQUEST_TOO_LONG`) "Datastore disk usage is too high. Contact your Artifactory
   administrator to add additional storage space or change the disk quota limits.",
   keeping usage out of the client's message, and logs StorageQuotaInfo's error text
@@ -957,6 +964,12 @@ What 7.x does ([S 7.161.26] unless marked):
   to add disk space." The XSD documentation and [D]
   [managing disk space usage](https://docs.jfrog.com/administration/docs/managing-disk-space-usage.md)
   add that administrators see both messages in the UI.
+- A refused cache fill is not served: `DownloadServiceImpl` answers the
+  `RepoRejectException` 413 "Rejected artifact download request: " and the message
+  above, with no challenge, as 413 is not the 403 `shouldSendAuthRequired` turns into
+  one. `getResourceStreamHandle`'s fall back to an expired copy catches only
+  `IOException`, so it does not apply. A remote with `storeArtifactsLocally` off streams
+  the file without the check.
 - No resource of the pinned Terraform provider (12.11.14) manages `quotaConfig`, so no
   Terraform reference drives it.
 
@@ -977,15 +990,28 @@ What artifactweave does (CFG-06, [#1830](https://github.com/weaveplatform/artifa
 - Project quotas still apply with the global one enabled, disabled or not reached, and a
   project with room never exempts a write from the global limit.
 - The answer at the limit is 7.x's 413 and message, in the route's error envelope.
+- A remote's cache fill at the global or a project quota is refused as 7.x refuses it
+  ([#2497](https://github.com/weaveplatform/artifactweave/issues/2497)): the item route
+  answers 413 "Rejected artifact download request: " and the quota's message, and
+  nothing is kept. Through a virtual repository the refusal is answered, not passed over,
+  since 7.x's walk has already found the file. A copy the cache holds is still served,
+  and a remote that stores nothing still streams. Package routes answer the quota's own
+  413, as 7.x's package handlers are closed code **[I]**. The quota is checked at the
+  cache's commit, after the download, where 7.x checks before it; the client sees the
+  same answer.
 
 Local choices, inferred where 7.x shows no answer **[I]** (posted on
 [#216](https://github.com/weaveplatform/artifactweave/issues/216)):
 
 - Only positive net growth is refused; reads, deletions and shrinking or net-zero writes
-  pass, so space can always be reclaimed. 7.x checks only on the deploy path, which
-  growth-only admission matches for uploads; artifactweave applies it to every write
-  that grows storage, remote caching and transformed copies included, which are then
-  served without being kept, as for a project quota.
+  pass, so space can always be reclaimed. 7.x checks only on the paths listed above,
+  which growth-only admission matches for uploads and cache fills; artifactweave applies
+  it to every write that grows storage, copies and moves included. A transformed copy
+  (a cleaned POM) is then served without being kept, as for a project quota. WebDAV
+  MKCOL is admitted at the limit, because a folder adds no content, where 7.x refuses
+  it.
+- An enabled quota that cannot measure its volume (503, no 7.x counterpart) leaves a
+  cache fill served without being kept.
 - Percentages must be whole numbers from 0 to 100 (400 otherwise); 7.x stores any int.
 - Enabling the quota is refused (400) where no volume can be measured (object storage);
   an enabled quota whose measurement fails answers 503 to growing writes rather than

@@ -57,7 +57,10 @@ Feature: Access v2 users and groups
       """
     Then the response status is 201
 
-  Scenario: With basic authentication disabled, passwords fail and tokens work
+  # With no external login provider enabled, 7.161.26 turns internal password
+  # login back on at the next password login rather than lock everyone out
+  # (SecurityUtils.forceEnableBasicAuthIfNeeded, #2495). A token does not.
+  Scenario: With basic authentication disabled and no external provider, a password login turns it back on
     When I POST "/access/api/v1/tokens" as admin with body:
       """
       {"expires_in": 3600}
@@ -69,8 +72,11 @@ Feature: Access v2 users and groups
       {"enabled": false}
       """
     Then the response status is 200
-    When I GET "/access/api/v2/users" as admin
-    Then the response status is 401
     When I GET "/access/api/v1/config/security/authentication/basic_authentication_enabled" with the kept token "admin-token"
     Then the response status is 200
     And the JSON field "enabled" equals "false"
+    When I GET "/access/api/v2/users" as admin
+    Then the response status is 200
+    When I GET "/access/api/v1/config/security/authentication/basic_authentication_enabled" with the kept token "admin-token"
+    Then the response status is 200
+    And the JSON field "enabled" equals "true"

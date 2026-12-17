@@ -299,7 +299,7 @@ Feature: Build-info
     Then the response status is 400
 
   # Build-info workers (#2262): a BEFORE_BUILD_INFO_SAVE worker refuses what
-  # jf rt bp publishes without a CI url, 403 with its message and nothing
+  # jf rt bp publishes without a CI url, 409 with its message and nothing
   # stored, and accepts it with --build-url; an AFTER_BUILD_INFO_SAVE worker
   # then tags the build's artifact through platformHttp, from the remotePath
   # of the stored run it is given.
@@ -332,7 +332,7 @@ Feature: Build-info
     Then the command succeeds
     When I run jf "rt bp gated-app 1 --url {url} --user admin --password {password}"
     Then the command fails
-    And the server answered 403 to PUT "/artifactory/api/build" since the last command
+    And the server answered 409 to PUT "/artifactory/api/build" since the last command
     And the output contains "build gated-app needs its CI url"
     When I GET "/artifactory/api/build/gated-app/1" as admin
     Then the response status is 404

@@ -109,7 +109,7 @@ func (a *Authenticator) currentPassword(ctx context.Context, u model.User) error
 	if len(u.PasswordHash) == 0 || u.InternalPasswordDisabled {
 		return kernel.ErrBadCredentials
 	}
-	on, err := BasicAuthEnabled(ctx, a.settings)
+	on, err := a.internalPasswordsOn(ctx)
 	if err != nil {
 		return err
 	}

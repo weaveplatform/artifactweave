@@ -97,6 +97,74 @@ func TestUnitEnablingTurnsInternalPasswordsOff(t *testing.T) {
 	}
 }
 
+// TestUnitNoConnectionTurnsInternalPasswordsOn: a change that leaves no
+// connection enabled writes a switch that is off back on, as 7.161.26's
+// SecurityServiceImpl.reload does through
+// SecurityUtils.forceEnableBasicAuthIfNeeded, and one that leaves a
+// connection enabled keeps it off. A descriptor's changes are judged
+// together, once.
+func TestUnitNoConnectionTurnsInternalPasswordsOn(t *testing.T) {
+	ctx := context.Background()
+	store := platformmem.New(memtx.New())
+	svc := Service{Configs: store.Configs(), Settings: store.Settings()}
+	setOff := func() {
+		t.Helper()
+		if err := store.Settings().Put(ctx, settings.SettingBasicAuthEnabled, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(what string, wantOn bool) {
+		t.Helper()
+		var on bool
+		if err := store.Settings().Get(ctx, settings.SettingBasicAuthEnabled, &on); err != nil || on != wantOn {
+			t.Fatalf("%s: the switch reads %t %v, want %t", what, on, err, wantOn)
+		}
+	}
+	for _, key := range []string{"a", "b"} {
+		if _, err := svc.Create(ctx, searchChange(key)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want("two enabled connections", false)
+	disable := searchChange("a")
+	disable.Enabled = ptr(false)
+	if _, err := svc.Replace(ctx, disable); err != nil {
+		t.Fatal(err)
+	}
+	want("one connection left enabled", false)
+	if err := svc.Delete(ctx, "b"); err != nil {
+		t.Fatal(err)
+	}
+	want("the last enabled connection deleted", true)
+	setOff()
+	if _, err := svc.Replace(ctx, disable); err != nil {
+		t.Fatal(err)
+	}
+	want("a write with none enabled", true)
+	// Deleting one connection while creating another enabled one keeps
+	// the switch off: only the end state counts.
+	setOff()
+	if _, err := svc.Apply(ctx, []accessapi.LDAPChange{{Key: "a", Delete: true}, searchChange("c")}); err != nil {
+		t.Fatal(err)
+	}
+	want("a descriptor that swaps connections", false)
+	if _, err := svc.Apply(ctx, []accessapi.LDAPChange{{Key: "c", Delete: true}}); err != nil {
+		t.Fatal(err)
+	}
+	want("a descriptor that deletes the last one", true)
+	setOff()
+	for op, broken := range map[string]Service{
+		"settings get": {Configs: store.Configs(), Settings: failingSettings{store.Settings(), "get"}},
+		"settings put": {Configs: store.Configs(), Settings: failingSettings{store.Settings(), "put"}},
+		"list":         {Configs: failingConfigs{ConfigStore: store.Configs(), op: "list"}, Settings: store.Settings()},
+	} {
+		if _, err := broken.Apply(ctx, nil); !errors.Is(err, errStore) {
+			t.Errorf("a failing %s: %v", op, err)
+		}
+	}
+	want("after the failures", false)
+}
+
 type failingSettings struct {
 	settings.SettingsStore
 	op string

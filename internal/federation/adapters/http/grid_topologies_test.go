@@ -19,7 +19,6 @@ type topologies struct {
 	in    topology.TopologyInput
 	patch topology.TopologyPatch
 	key   string
-	force bool
 	t     api.GridTopology
 	err   error
 }
@@ -38,8 +37,8 @@ func (f *topologies) CreateTopology(_ context.Context, in topology.TopologyInput
 	return f.t, f.err
 }
 
-func (f *topologies) UpdateTopology(_ context.Context, key string, p topology.TopologyPatch, force bool) (api.GridTopology, error) {
-	f.key, f.patch, f.force = key, p, force
+func (f *topologies) UpdateTopology(_ context.Context, key string, p topology.TopologyPatch) (api.GridTopology, error) {
+	f.key, f.patch = key, p
 	return f.t, f.err
 }
 
@@ -94,22 +93,21 @@ func TestUnitGridTopologiesWire(t *testing.T) {
 	if _, err := g.CreateGridTopology(ctx, gridgen.CreateGridTopologyRequestObject{Body: &gridgen.CreateTopologyRequest{Name: "x"}}); err != nil || f.in.Description != "" {
 		t.Errorf("create without a description: %+v, %v", f.in, err)
 	}
-	force := true
 	name := "Europe"
 	updated, err := g.UpdateGridTopology(ctx, gridgen.UpdateGridTopologyRequestObject{
-		Key: "eu", Params: gridgen.UpdateGridTopologyParams{Force: &force},
+		Key:  "eu",
 		Body: &gridgen.UpdateTopologyRequest{Name: &name, Sites: &[]gridgen.SiteRequest{{SiteName: "jfrt@a"}}},
 	})
 	if _, ok := updated.(gridgen.UpdateGridTopology200JSONResponse); !ok || err != nil {
 		t.Errorf("update %T, %v", updated, err)
 	}
-	if f.key != "eu" || !f.force || *f.patch.Name != name || f.patch.Description != nil || len(*f.patch.Sites) != 1 {
-		t.Errorf("update input %q %v %+v", f.key, f.force, f.patch)
+	if f.key != "eu" || *f.patch.Name != name || f.patch.Description != nil || len(*f.patch.Sites) != 1 {
+		t.Errorf("update input %q %+v", f.key, f.patch)
 	}
 	if _, err := g.UpdateGridTopology(ctx, gridgen.UpdateGridTopologyRequestObject{
 		Key: "eu", Body: &gridgen.UpdateTopologyRequest{},
-	}); err != nil || f.force || f.patch.Sites != nil {
-		t.Errorf("plain update %v %+v, %v", f.force, f.patch, err)
+	}); err != nil || f.patch.Sites != nil {
+		t.Errorf("plain update %+v, %v", f.patch, err)
 	}
 	deleted, err := g.DeleteGridTopology(ctx, gridgen.DeleteGridTopologyRequestObject{Key: "eu"})
 	if _, ok := deleted.(gridgen.DeleteGridTopology204Response); !ok || err != nil || f.key != "eu" {

@@ -14,8 +14,10 @@ import (
 )
 
 // A new instance has the release-bundles repository, which every client
-// write through the existing item operations is refused (403) and every
-// read serves, for a reader too; only bundle writes place content there.
+// write through the existing item operations is refused and every read
+// serves, for a reader too; only bundle writes place content there. A
+// deploy of any kind answers 7.x's 404, a copy or move from or to it 7.x's
+// 400, and the other writes the format's 403.
 func TestAccReleaseBundlesRepositoryRefusesClientWrites(t *testing.T) {
 	w := newItemWorld(t, false)
 	ctx := context.Background()
@@ -58,12 +60,7 @@ func TestAccReleaseBundlesRepositoryRefusesClientWrites(t *testing.T) {
 			http.StatusOK)
 	}
 
-	refused := func(name string, code int, body string) {
-		t.Helper()
-		if code != http.StatusForbidden || !strings.Contains(body, releasebundles.Message) {
-			t.Errorf("%s: %d %s", name, code, body)
-		}
-	}
+	const notDeployed = "Could not find a local repository named release-bundles to deploy to."
 	for name, req := range map[string]struct {
 		method, path, body string
 		headers            []string
@@ -74,7 +71,24 @@ func TestAccReleaseBundlesRepositoryRefusesClientWrites(t *testing.T) {
 			http.MethodPut, "/artifactory/release-bundles/app/2.0/c.bin", "",
 			[]string{"X-Checksum-Deploy", "true", "X-Checksum-Sha256", held.Actual.SHA256},
 		},
-		"a folder create": {http.MethodPut, "/artifactory/release-bundles/app/3.0/", "", nil},
+		"a checksum sidecar": {http.MethodPut, file + ".sha256", held.Actual.SHA256, nil},
+		"a folder create":    {http.MethodPut, "/artifactory/release-bundles/app/3.0/", "", nil},
+	} {
+		rec := w.do(req.method, req.path, "admin", req.body, req.headers...)
+		if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"message":"`+notDeployed+`"`) {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	refused := func(name string, code int, body string) {
+		t.Helper()
+		if code != http.StatusForbidden || !strings.Contains(body, releasebundles.Message) {
+			t.Errorf("%s: %d %s", name, code, body)
+		}
+	}
+	for name, req := range map[string]struct {
+		method, path, body string
+		headers            []string
+	}{
 		"a property write": {
 			http.MethodPut,
 			"/artifactory/api/storage/release-bundles/app/1.0/a.bin?properties=k=v", "", nil,
@@ -89,16 +103,17 @@ func TestAccReleaseBundlesRepositoryRefusesClientWrites(t *testing.T) {
 		rec := w.do(req.method, req.path, "admin", req.body, req.headers...)
 		refused(name, rec.Code, rec.Body.String())
 	}
+	transfer := `{"messages":[{"level":"ERROR","message":"` + item.ReleaseBundlesTransfer + `"}]}` + "\n"
 	for _, op := range []string{"copy", "move"} {
-		rec := w.do(http.MethodPost,
-			"/artifactory/api/"+op+"/libs-local/src/a.bin?to=/release-bundles/app/4.0/a.bin", "admin", "")
-		if !strings.Contains(rec.Body.String(), releasebundles.Message) {
-			t.Errorf("a %s into the repository: %d %s", op, rec.Code, rec.Body)
+		for _, path := range []string{
+			"libs-local/src/a.bin?to=/release-bundles/app/4.0/a.bin",
+			"release-bundles/app/1.0/a.bin?to=/libs-local/" + op + ".bin",
+		} {
+			rec := w.do(http.MethodPost, "/artifactory/api/"+op+"/"+path, "admin", "")
+			if rec.Code != http.StatusBadRequest || rec.Body.String() != transfer {
+				t.Errorf("a %s of %s: %d %s", op, path, rec.Code, rec.Body)
+			}
 		}
-	}
-	mv := w.do(http.MethodPost, "/artifactory/api/move/release-bundles/app/1.0/a.bin?to=/libs-local/moved.bin", "admin", "")
-	if !strings.Contains(mv.Body.String(), releasebundles.Message) {
-		t.Errorf("a move out of the repository: %d %s", mv.Code, mv.Body)
 	}
 
 	// Nothing a refused request asked for happened.
@@ -109,10 +124,9 @@ func TestAccReleaseBundlesRepositoryRefusesClientWrites(t *testing.T) {
 		wantStatus(t, w.do(http.MethodGet, "/artifactory/api/storage/release-bundles/"+p, "admin", ""),
 			http.StatusNotFound)
 	}
-	wantStatus(t, w.do(http.MethodGet, "/artifactory/libs-local/moved.bin", "admin", ""), http.StatusNotFound)
-	// A copy out only reads, so it lands.
-	cp := w.do(http.MethodPost, "/artifactory/api/copy/release-bundles/app/1.0/a.bin?to=/libs-local/copied.bin", "admin", "")
-	wantStatus(t, cp, http.StatusOK)
+	for _, p := range []string{"copy.bin", "move.bin"} {
+		wantStatus(t, w.do(http.MethodGet, "/artifactory/libs-local/"+p, "admin", ""), http.StatusNotFound)
+	}
 
 	// The repository cannot be deleted (400, as the trash can) and its key
 	// cannot be created again.

@@ -258,7 +258,8 @@ func TestUnitRetentionOperations(t *testing.T) {
 }
 
 // TestUnitRetentionKeptDirectDelete: while retention is enabled a direct
-// version delete of a kept version answers 403.
+// version delete of a kept version answers 403 in the Distribution
+// envelope; the Artifactory route answers 400 (TestUnitViewDeleteKept).
 func TestUnitRetentionKeptDirectDelete(t *testing.T) {
 	_, db := retentionAPI(t)
 	ctx := as(t.Context(), admin)

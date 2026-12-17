@@ -3,7 +3,6 @@ package npmhttp
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
-	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	npmfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/npm"
@@ -396,15 +394,6 @@ func renderVirtual(model npmfmt.VirtualPackage, base string, short bool) (remote
 }
 
 // An upstream's credentials belong to its remote repository. Their refusal
-// cannot challenge this caller or hide a readable later member. Storage faults
-// retain their server-error identity even if they wrap an upstream response.
-func virtualPassedOver(err error) bool {
-	if errors.Is(err, format.ErrStorageFault) {
-		return false
-	}
-	var answer *apierror.Error
-	var upstream *source.HTTPError
-	return pkgroute.PassedOver(err) ||
-		errors.As(err, &upstream) && (upstream.Status == http.StatusUnauthorized || upstream.Status == http.StatusForbidden) ||
-		errors.As(err, &answer) && answer.NoChallenge && (answer.Status == http.StatusUnauthorized || answer.Status == http.StatusForbidden)
-}
+// cannot challenge this caller or hide a readable later member
+// (pkgroute.PassedOver).
+func virtualPassedOver(err error) bool { return pkgroute.PassedOver(err) }

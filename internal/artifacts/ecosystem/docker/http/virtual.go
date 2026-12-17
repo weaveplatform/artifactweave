@@ -65,7 +65,16 @@ func (g *Registry) requireVirtual(r *http.Request, q Request) error {
 	}
 	p, _ := kernel.FromContext(r.Context())
 	if !allowed {
-		return q.refuse(r.Method, p)
+		refusal := q.refuse(r.Method, p)
+		// 7.x hides a download refused through a virtual whose own
+		// hideUnauthorizedResources is on, with the global setting off too
+		// (DownloadServiceImpl.shouldHideUnauthorisedResponse, 7.161.26).
+		var hideable *apierror.Hideable
+		if q.Repo.HideUnauthorizedResources != nil && *q.Repo.HideUnauthorizedResources &&
+			errors.As(refusal, &hideable) {
+			return hideable.Hidden
+		}
+		return refusal
 	}
 	if p.Registry != nil && !q.granted(p.Registry, r.Method, accessapi.ActionRead) {
 		return Errorf(http.StatusUnauthorized, CodeUnauthorized, "the token does not grant this access to %s", q.scopeName())
@@ -349,11 +358,9 @@ func manifestReference(ref string) bool {
 }
 
 // An upstream's credentials are the remote's, not the caller's. Its refusal
-// cannot prevent a later member from serving a virtual pull.
-func virtualPassedOver(err error) bool {
-	var upstream *source.HTTPError
-	return pkgroute.PassedOver(err) || errors.As(err, &upstream) && (upstream.Status == http.StatusUnauthorized || upstream.Status == http.StatusForbidden)
-}
+// cannot prevent a later member from serving a virtual pull
+// (pkgroute.PassedOver).
+func virtualPassedOver(err error) bool { return pkgroute.PassedOver(err) }
 
 // Cache-only source reads intentionally allow stale copies. An online virtual
 // cache step must pass expired content to the remote's upstream step instead.

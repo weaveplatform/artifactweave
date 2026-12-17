@@ -31,7 +31,7 @@ type closed struct {
 func (c *closed) Close() error { c.n++; return nil }
 
 // TestUnitVCSDownloadIsGated: a VCS archive is gated before it is sent; a
-// refusal answers 403 with the worker's message and closes the archive;
+// refusal answers 409 with the worker's message and closes the archive;
 // a file without a path is sent as it is.
 func TestUnitVCSDownloadIsGated(t *testing.T) {
 	gate := &refusingGate{}
@@ -46,7 +46,7 @@ func TestUnitVCSDownloadIsGated(t *testing.T) {
 	if err := resp.visit(rec); err != nil {
 		t.Fatal(err)
 	}
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "vcs refused") || body.n != 1 ||
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "vcs refused") || body.n != 1 ||
 		len(gate.paths) != 1 || gate.paths[0] != "vcs-remote/o/n/refs/tags/v1/n-abc.tar.gz" {
 		t.Fatalf("%d %s, closed %d, gated %v", rec.Code, rec.Body, body.n, gate.paths)
 	}

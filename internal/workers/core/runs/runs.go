@@ -269,9 +269,10 @@ type TestResult struct {
 //
 // Without a key (POST /worker/api/v1/test) the code runs alone, for a
 // platform administrator. With one (v1 and v2 test/{workerKey}) a platform
-// administrator, or the administrator of the project projectKey names,
-// must also be a saved worker's creator with full execution scope to run
-// supplied code with saved secrets and properties overlaid by staged ones.
+// administrator, or the administrator of the project projectKey names, runs
+// supplied code with saved secrets and properties overlaid by staged ones
+// when definitions.CanAuthor lets it: full execution scope, and for a
+// project administrator the saved worker's creator.
 // A key no worker has runs as unsaved code with the staged ones alone, as
 // `jf worker test-run` does before the first deploy [J] [I]. Only a saved
 // worker's run sent with Debug is recorded.
@@ -294,7 +295,7 @@ func (s *Service) Test(ctx context.Context, in TestRequest) (TestResult, error) 
 			return TestResult{}, fmt.Errorf("get worker %q: %w", in.Key, err)
 		case in.Project != "" && got.ProjectKey != in.Project:
 			return TestResult{}, missing("worker %s not found", in.Key)
-		case !definitions.CanAuthor(c.p, got.CreatedBy):
+		case !definitions.CanAuthor(c.p, c.platform(), got.CreatedBy):
 			return TestResult{}, kernel.ErrForbidden
 		default:
 			w, saved = got, true

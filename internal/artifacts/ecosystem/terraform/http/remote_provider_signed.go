@@ -124,7 +124,10 @@ func (h handler) remoteSignedProvider(w http.ResponseWriter, r *http.Request, c 
 	var bundle providerBundle
 	if q.isUpstreamMirror {
 		bundle, err = h.providerMirrorBundle(r, q, admit)
-	} else {
+	} else if err = h.k.CheckBlackedOut(r, q.name); err == nil {
+		// The bundle's lookups are scoped to the 7.x cache folder (#1291);
+		// the blackout's refusal still names the provider, as before. Which
+		// path 7.x names for a signed URL is [I].
 		bundle, err = h.providerBundle(r, q, admit)
 	}
 	if err != nil {

@@ -56,9 +56,11 @@ func (a FederatedAPI) repositoryStatus(ctx context.Context, key, projection stri
 func repositoryStatusWire(view federated.RepositoryStatus, v2 bool) artgen.FederatedRepositoryStatus {
 	mirrors := make([]artgen.FederatedMirrorEvents, 0, len(view.Members))
 	for _, row := range view.Members {
+		// v1's healthy value is SYNC, as KB 000006162's v1 example shows,
+		// not the SYNCED a reader would guess from OUT_OF_SYNC.
 		status := "OUT_OF_SYNC"
 		if row.Status == "HEALTHY" {
-			status = "SYNCED"
+			status = "SYNC"
 		}
 		if v2 {
 			status = mirrorStatusV2(row)

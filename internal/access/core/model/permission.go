@@ -44,7 +44,11 @@ func (p Permission) ResourceTypes() []api.ResourceType {
 }
 
 // MatchesRepository reports whether target covers a repository of the given
-// key and class (local, remote, virtual, federated, distribution).
+// key and class (local, remote, virtual, federated, distribution). A target
+// "<key>-cache" covers remote key too: 7.x stores a remote's key in an ACL
+// in that form (AuthorizationServiceBase.makeRemoteRepoKeysAclCompatible)
+// and its check aliases the two spellings for a remote only
+// (AuthorizationServiceImpl.createArtifactPermissionScope, JA-21845).
 func MatchesRepository(target, key, class string) bool {
 	switch target {
 	case api.TargetAny:
@@ -56,6 +60,10 @@ func MatchesRepository(target, key, class string) bool {
 	case api.TargetAnyDistribution:
 		return class == "distribution"
 	default:
-		return target == key
+		return target == key || class == "remote" && target == key+RemoteCacheSuffix
 	}
 }
+
+// RemoteCacheSuffix is the suffix that names a remote's cache, the same as
+// the artifacts module's repo.ResolveKey strips.
+const RemoteCacheSuffix = "-cache"

@@ -271,7 +271,8 @@ func tokenStatusRows() []statusCase {
 		// The legacy route takes a password whatever token.allow_basic_auth
 		// says.
 		{lCreate, legacy, "admin", "form:username=svc&scope=member-of-groups:readers", 200},
-		{lCreate, legacy, "user", "form:username=admin", 403},
+		// 7.x answers another user's token as invalid_request.
+		{lCreate, legacy, "user", "form:username=admin", 400},
 		{lCreate, legacy, "transient", "form:username=ghost", 200},
 		{lCreate, legacy, "transient", "form:username=ghost&refreshable=true", 403},
 		{lCreate, legacy, "admin", "form:expires_in=soon", 400},

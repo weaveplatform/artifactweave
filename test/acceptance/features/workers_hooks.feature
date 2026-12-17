@@ -4,7 +4,7 @@ Feature: Workers hooks on downloads and creates
   the first P17 exit criterion. jf worker deploy saves it with the
   manifest's filterCriteria; a download of a file its filter selects runs
   it before any content is opened, redirected or counted. DOWNLOAD_STOP
-  refuses the download with 403 and the worker's message, which jf rt dl
+  refuses the download with 409 and the worker's message, which jf rt dl
   reports as a failed download; the same file in a repository the filter
   does not name downloads.
 
@@ -76,7 +76,7 @@ Feature: Workers hooks on downloads and creates
     Then the command succeeds
     When I run jf "rt dl hooked-local/a.secret {dir}/out/ --flat --server-id workers"
     Then the command fails
-    And the server answered 403 to GET "/artifactory/hooked-local/a.secret" since the last command
+    And the server answered 409 to GET "/artifactory/hooked-local/a.secret" since the last command
     When I run jf "rt dl hooked-local/b.txt {dir}/out/ --flat --fail-no-op --server-id workers"
     Then the command succeeds
     And the server answered 200 to GET "/artifactory/hooked-local/b.txt" since the last command
@@ -84,7 +84,7 @@ Feature: Workers hooks on downloads and creates
     Then the command succeeds
     And the server answered 200 to GET "/artifactory/open-local/a.secret" since the last command
     When I GET "/artifactory/hooked-local/a.secret" as admin
-    Then the response status is 403
+    Then the response status is 409
     And the response body contains "secrets never leave"
 
     Examples:

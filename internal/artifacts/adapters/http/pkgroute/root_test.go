@@ -51,6 +51,8 @@ var memberFaults = map[string]error{
 	"unavailable": fmt.Errorf("read: %w", source.ErrUnavailable),
 	"timeout":     context.DeadlineExceeded,
 	"upstream":    &source.HTTPError{Status: http.StatusServiceUnavailable},
+	"upstream401": &source.HTTPError{Status: http.StatusUnauthorized},
+	"relayed403":  &apierror.Error{Status: http.StatusForbidden, Message: "Forbidden", NoChallenge: true},
 	"answer":      apierror.New(http.StatusBadGateway, "Bad Gateway"),
 	"miss":        fmt.Errorf("member: %w", kernel.ErrNotFound),
 	"missAnswer":  apierror.New(http.StatusNotFound, "Not Found"),
@@ -146,8 +148,8 @@ func TestAccRequireRootOfAVirtualRepositoryAsksItsMembers(t *testing.T) {
 }
 
 // TestAccWarnPassedOverLogsMemberFaultsOnly: a member the walk passes over
-// for a fault (an upstream's 5xx, one it cannot reach or that timed out, or
-// the 5xx SourceError answers for one) is logged as a warning naming the
+// for a fault (an upstream's 5xx, 401 or 403, one it cannot reach or that
+// timed out, or the answer SourceError relays for one) is logged as a warning naming the
 // member and the virtual repository; a miss, a refusal and an error the walk
 // does not pass over are not.
 func TestAccWarnPassedOverLogsMemberFaultsOnly(t *testing.T) {
@@ -160,7 +162,7 @@ func TestAccWarnPassedOverLogsMemberFaultsOnly(t *testing.T) {
 		}
 		got := logs.String()
 		switch name {
-		case "unavailable", "timeout", "upstream", "answer":
+		case "unavailable", "timeout", "upstream", "upstream401", "relayed403", "answer":
 			for _, want := range []string{
 				"level=WARN", "member=local-a", "member=local-b", "member=remote-a", "virtual=outer",
 			} {

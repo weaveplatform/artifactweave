@@ -175,7 +175,7 @@ Feature: Copy, move and archives
     When I GET "/artifactory/api/storage/hook-dst/mv/app.jar" as admin
     Then the response status is 404
     When I run jf "rt del hook-src/rel/app.jar --quiet --url {url} --user admin --password {password}"
-    Then the server answered 403 to DELETE "/artifactory/hook-src/rel/app.jar" since the last command
+    Then the server answered 409 to DELETE "/artifactory/hook-src/rel/app.jar" since the last command
     When I GET "/artifactory/api/storage/hook-src/rel/app.jar" as admin
     Then the response status is 200
     When I run jf "rt del hook-src/rel/notes.txt --quiet --url {url} --user admin --password {password}"

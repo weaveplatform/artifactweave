@@ -230,7 +230,7 @@ func clientAddress(r *http.Request) string {
 }
 
 // beforeDownload is GateDownload for the item kit's own download sites:
-// a refusal is answered 403 in the Artifactory envelope, with no body for
+// a refusal is answered 409 in the Artifactory envelope, with no body for
 // a HEAD, and false is returned.
 func (s *Kit) beforeDownload(w http.ResponseWriter, r *http.Request, t DownloadTarget) (*http.Request, bool) {
 	r, err := s.GateDownload(w, r, t)
@@ -242,19 +242,20 @@ func (s *Kit) beforeDownload(w http.ResponseWriter, r *http.Request, t DownloadT
 }
 
 // GateRefusalError maps a *artapi.GateRefusal in err to the Artifactory
-// envelope's 403 with the worker's message (baseline rule 8); any other
-// error is returned as it is.
+// envelope's 409 with the worker's message, as 7.161.26's DownloadServiceImpl
+// and WorkerStopExceptionMapper answer a STOP; any other error is returned
+// as it is.
 func GateRefusalError(err error) error {
 	var refusal *artapi.GateRefusal
 	if errors.As(err, &refusal) {
-		return apierror.New(http.StatusForbidden, refusal.Message)
+		return apierror.New(http.StatusConflict, refusal.Message)
 	}
 	return err
 }
 
 // beforeDownloadRequest runs BEFORE_DOWNLOAD_REQUEST at the item route's
 // boundary, before req's repository path is resolved (HOOK-01). A STOP is
-// answered 403 and false returned; a WARN adds its header. A
+// answered 409 and false returned; a WARN adds its header. A
 // modifiedRepoPath replaces the request's repository and path, which are
 // then resolved, authorised and gated as if asked for, so a worker cannot
 // widen what the caller may read (baseline rule 12); a malformed one is
@@ -280,7 +281,7 @@ func (s *Kit) beforeDownloadRequest(
 	switch d.Outcome {
 	case artapi.GateRefuse:
 		noteRefused(r)
-		httpkit.WriteErr(w, r, apierror.New(http.StatusForbidden, refusedMessage(d, req.Key, req.Path)))
+		httpkit.WriteErr(w, r, apierror.New(http.StatusConflict, refusedMessage(d, req.Key, req.Path)))
 		return r, req, false
 	case artapi.GateWarn:
 		artapi.AddGateWarning(ctx, d.Message)

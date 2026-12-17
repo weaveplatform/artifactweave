@@ -71,6 +71,9 @@ type mintRequest struct {
 	// isLegacy translates the legacy scope forms first, and makes a refresh
 	// present the token it refreshes as accessToken.
 	isLegacy bool
+	// presentsReference marks a legacy request whose caller authenticated
+	// with a reference token.
+	presentsReference bool
 }
 
 // mint issues or refreshes a token for the caller p.
@@ -80,11 +83,15 @@ func (t tokenAPI) mint(ctx context.Context, m mintRequest) (token.Issued, error)
 		return token.Issued{}, err
 	}
 	switch m.grant {
-	case "", grantClient:
-	case grantRefresh:
-		return t.refresh(ctx, svc, m)
+	case "", grantClient, grantRefresh:
 	default:
 		return token.Issued{}, httpkit.BadRequestf("unsupported grant_type %q", m.grant)
+	}
+	if m.isLegacy && m.presentsReference {
+		return token.Issued{}, errLegacyReferenceCaller
+	}
+	if m.grant == grantRefresh {
+		return t.refresh(ctx, svc, m)
 	}
 	p, err := kernel.RequireAuthenticated(ctx)
 	if err != nil {
@@ -159,6 +166,11 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 	if p.Password && !m.isLegacy && !t.deps.Settings.AllowBasicAuthTokens {
 		return token.Issued{}, errBasicTokenCreation
 	}
+	if m.isLegacy && !p.Admin {
+		if err := legacyNonAdminRefusal(m, p); err != nil {
+			return token.Issued{}, err
+		}
+	}
 	if narrowedToken(p) {
 		return token.Issued{}, apierror.New(http.StatusForbidden,
 			"A token with a narrowed scope cannot create tokens")
@@ -226,8 +238,8 @@ func (t tokenAPI) mintCurrent(ctx context.Context, svc *token.Service, m mintReq
 		d := time.Duration(*m.expiresIn) * time.Second
 		req.ExpiresIn = &d
 	case m.isLegacy:
-		// The legacy route has its own default, so the year-long
-		// token.default_expiry of the Access route does not reach it.
+		// The legacy route has its own default, so token.default_expiry
+		// of the Access route does not reach it.
 		d := model.LegacyTokenExpiry
 		req.ExpiresIn = &d
 	}
@@ -363,6 +375,143 @@ func (t tokenAPI) refresh(
 
 var errRefreshOtherUser = apierror.New(http.StatusForbidden,
 	"The authenticated user must match the user of the access token being refreshed")
+
+// legacyNonAdminRefusal refuses a non-administrator's legacy create where
+// 7.161.26 does, in its order (AccessServiceImpl.assertNonAdminUserCanCreateToken
+// and the checks it calls). Each is an AuthorizationException there, which
+// TokenResource.createOrRefreshToken answers as invalid_request: 400, not
+// the 403 this package's own checks give on the Access route. The messages
+// are 7.x's wire text. Requests 7.x accepts and artifactweave does not, such
+// as a group scope of the caller's own groups, are left to those checks.
+func legacyNonAdminRefusal(m mintRequest, p kernel.Principal) error {
+	if m.username != "" && !model.SameUsername(m.username, p.Name) {
+		return legacyTokenRequestError(fmt.Sprintf(
+			"The user: '%s' can only create user token(s) for themselves (requested: %s)", p.Name, m.username))
+	}
+	entries := strings.Fields(m.scope)
+	for _, e := range entries {
+		// The legacy admin scope of one instance is the one entry 7.x
+		// accepts as a scope but never from a non-administrator. Its
+		// pattern is for a concrete service ID, and applied-permissions/admin
+		// passes a matcher whose source is not open, so for jfrt@*:admin and
+		// applied-permissions/admin the 7.x text is unknown and the Access
+		// route's refusal stays.
+		if id, ok := strings.CutSuffix(strings.TrimPrefix(e, "jfrt@"), ":admin"); ok &&
+			strings.HasPrefix(e, "jfrt@") && id != "" && !strings.Contains(id, "*") {
+			return legacyTokenRequestError("Logged in user cannot request token with scope: " + e)
+		}
+	}
+	if missing := legacyMissingGroups(entries, p.Groups); len(missing) > 0 {
+		// 7.x joins a HashSet, so with several groups its order is not
+		// knowable; sorted is at least stable.
+		return legacyTokenRequestError(fmt.Sprintf(
+			"The user: '%s' is not a member of the following groups: %s", p.Name, strings.Join(missing, ",")))
+	}
+	if p.TokenID != "" && !scopeHas(p.Scope, kernel.ScopeUser) && slices.ContainsFunc(entries, func(e string) bool {
+		return strings.EqualFold(e, "applied-permissions/user")
+	}) {
+		return legacyTokenRequestError(
+			"user cannot create token with 'applied-permissions/user' if it not exists in authentication token")
+	}
+	if m.expiresIn == nil {
+		return nil
+	}
+	// A negative expires_in is refused here too: 7.x's bound is "larger
+	// than 0", so the Access route's own 400 for it never applies.
+	limit := int(model.LegacyNonAdminMaxExpiry / time.Second)
+	if *m.expiresIn > 0 && *m.expiresIn <= limit {
+		return nil
+	}
+	return legacyTokenRequestError(fmt.Sprintf(
+		"The user: '%s' can only create user token with expires in larger than 0 and smaller than %d seconds (requested: %d)",
+		p.Name, limit, *m.expiresIn))
+}
+
+// legacyMissingGroups is the groups a legacy scope names that the caller is
+// not in, sorted, or none when only "*" is left, as 7.161.26's
+// assertValidGroupsForNonAdmin reads member-of-groups and
+// applied-permissions/groups entries. Membership is exact, as there.
+func legacyMissingGroups(entries, groups []string) []string {
+	var missing []string
+	for _, e := range entries {
+		var list string
+		var ok bool
+		if list, ok = strings.CutPrefix(e, "member-of-groups:"); !ok {
+			if list, ok = strings.CutPrefix(e, "applied-permissions/groups:"); !ok {
+				continue
+			}
+		}
+		for g := range strings.SplitSeq(list, ",") {
+			if g != "" && !slices.Contains(groups, g) && !slices.Contains(missing, g) {
+				missing = append(missing, g)
+			}
+		}
+	}
+	if len(missing) == 1 && missing[0] == "*" {
+		return nil
+	}
+	slices.Sort(missing)
+	return missing
+}
+
+func scopeHas(s kernel.Scope, kind kernel.ScopeKind) bool {
+	return slices.ContainsFunc(s.Entries, func(e kernel.ScopeEntry) bool { return e.Kind == kind })
+}
+
+// errLegacyReferenceCaller refuses a create or refresh on the legacy route
+// whose caller authenticated with a reference token, administrators
+// included, as 7.161.26's TokenResource.assertNotReferenceToken does while
+// access.token.block.reference.legacy.token.endpoint is at its default,
+// true (ConstantValues.blockReferenceTokenOnLegacyTokenEndpoint). Its
+// default provider keeps the presented value (AccessTokenAuthenticationProviderV2),
+// so a reference token as Bearer, as the Basic password or as the API key
+// header is refused alike. The message is 7.x's wire text.
+const errLegacyReferenceCaller = legacyTokenRequestError("This endpoint does not support reference tokens as " +
+	"the bearer credential. Use the Access API to create or refresh tokens.")
+
+// isEncryptedPassword reports whether the token with id is its user's
+// encrypted password. Ours is a reference token, where 7.x's is a
+// credential of its own that it checks as a password, so its legacy route
+// never sees one as a reference token: jf config add stores the encrypted
+// password in place of the password (encryptedPassword), and the
+// refreshable token jf then asks this route for must still be issued. A
+// token that cannot be read is refused as any reference token is.
+func (s SecurityAPI) isEncryptedPassword(ctx context.Context, id string) bool {
+	if s.deps.Store == nil {
+		return false
+	}
+	rec, err := s.deps.Store.Tokens().Get(ctx, id)
+	return err == nil && rec.Purpose == model.TokenPurposeEncryptedPassword
+}
+
+// presentsReferenceToken reports whether r's credential, read in the order
+// the authentication middleware reads it, is a reference token.
+func presentsReferenceToken(r *http.Request) bool {
+	if key, ok := accessapi.APIKey(r.Header); ok {
+		return accessapi.IsReferenceToken(key)
+	}
+	h := r.Header.Get("Authorization")
+	if strings.HasPrefix(h, "Basic ") {
+		_, password, ok := accessapi.BasicCredentials(h)
+		return ok && accessapi.IsReferenceToken(password)
+	}
+	token, ok := accessapi.BearerToken(h)
+	return ok && accessapi.IsReferenceToken(token)
+}
+
+// legacyTokenRequestError is a refusal the legacy token route answers as
+// 7.x's TokenRequestException does: 400 with an OAuth error body,
+// {"error":"invalid_request","error_description":...}, not the Artifactory
+// error envelope.
+type legacyTokenRequestError string
+
+func (e legacyTokenRequestError) Error() string { return string(e) }
+
+// legacyTokenErrorBody is TokenResponseErrorModel's JSON.
+type legacyTokenErrorBody struct {
+	Error       string `json:"error"`
+	Description string `json:"error_description"`
+}
 
 // errNeverExpires answers a non-administrator's token that would never
 // expire. createtoken documents 403, "The requested token details are
@@ -860,6 +1009,10 @@ func (s SecurityAPI) createLegacyToken(w http.ResponseWriter, r *http.Request) {
 		audience: f.Get("audience"), refreshToken: f.Get("refresh_token"),
 		accessToken: f.Get("access_token"), isLegacy: true,
 	}
+	// Only a caller the middleware accepted presents a credential at all.
+	if p, ok := kernel.FromContext(r.Context()); ok && p.TokenID != "" && presentsReferenceToken(r) {
+		m.presentsReference = !s.isEncryptedPassword(r.Context(), p.TokenID)
+	}
 	var err error
 	if v := f.Get("refreshable"); v != "" {
 		if m.isRefreshable, err = strconv.ParseBool(v); err != nil {
@@ -876,7 +1029,12 @@ func (s SecurityAPI) createLegacyToken(w http.ResponseWriter, r *http.Request) {
 		m.expiresIn = &n
 	}
 	issued, err := tokenAPI(s).mint(r.Context(), m)
-	if err != nil {
+	var refused legacyTokenRequestError
+	switch {
+	case errors.As(err, &refused):
+		httpkit.WriteJSON(w, http.StatusBadRequest, legacyTokenErrorBody{"invalid_request", string(refused)})
+		return
+	case err != nil:
 		httpkit.WriteErr(w, r, err)
 		return
 	}

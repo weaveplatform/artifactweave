@@ -77,7 +77,11 @@ patterns. The wire uses the spec's lowercase entity names (`users`, `groups`,
 `permissions`, `tokens`); the model maps them to its own constants. Sync is one way,
 source to target; a target applies with the source as authority for the entities it
 receives, and `force_override` makes every full broadcast to that target, the first at
-registration included, replace conflicting local entities; events never override.
+registration included, replace conflicting local entities; events never override. That
+meaning is ours **[I]**: 7.x's Register Access Federation reference describes
+`force_override` only as "Force override existing federation target" (default false),
+which reads as overriding an existing target registration rather than entities on the
+target, and no 7.x source settles which.
 `full_broadcast` answers 202 when it queues a snapshot behind delivery already in flight,
 204 when it sends the snapshot, and 304 when the target's cursor already acknowledges the
 source's head and it has taken a snapshot of its current selection (a change of entities,
@@ -244,7 +248,8 @@ Access Federation targets are registered with the `<base>/access` URL; 7.90.5 dr
 **Topology and monitoring.** A Grid topology is a named set of sites, each a JPD. Site
 status uses the spec's four values: `Connected` when the peer is `ONLINE`,
 `Partially Connected` when `PARTIAL`, `Disconnected` when `OFFLINE` or `UNAUTHORIZED`,
-and `Pending Removal` while a site removal is being applied. A site's status is derived
+and `Pending Removal`, 7.x's state while a site removal is being applied, which ours never
+reports (below). A site's status is derived
 when it is read, as a JPD's is; a site whose peer was unpaired since reads `Disconnected`.
 The 7.x create and update rules apply (createGridTopology, updateGridTopology): a name of
 at most 256 ASCII characters with a letter; a key derived from it (lowercased, spaces and
@@ -256,10 +261,10 @@ instance, so a second create answers 409. A topology configures no Access Federa
 its own: identity federation stays an explicit Access Federation registration (above),
 so a site's state is its JPD's and nothing per site can fail to be configured or torn
 down. A removal is therefore applied when the removed site is reachable: removing a
-`Disconnected` site answers 400 unless `force=true`, which keeps it as `Pending Removal`,
-and every later update completes the removals whose sites are reachable again or no longer
-paired. Delete has no per-site cleanup, so its 409 is only the `gridTopologyId` guard
-below and `force` changes nothing. `eligible_jpd_count` counts every JPD, since instances
+`Disconnected` site always answers 400, and the update can be sent again once the site is
+reachable or no longer paired. Update and delete take no `force` parameter, as 7.x's
+updateGridTopology and deleteGridTopology have none (maintainer decision, 2026-12-16). Delete
+has no per-site cleanup, so its 409 is only the `gridTopologyId` guard below. `eligible_jpd_count` counts every JPD, since instances
 carry no licence tiers. Monitoring entities are derived
 from the outbox cursors: for each synchronised entity and target, `success` when the
 entry's sequence is at or below the acknowledged sequence, `in_progress` when at or below
@@ -319,7 +324,7 @@ closed (listed on #216):
   plus this instance's own member. The topology replaces the members a request lists: a
   listed member at a site's base keeps its `mode` and `enabled`, and this instance's own
   entry keeps its flags, so pausing a member survives; any other listed member is dropped.
-  A site in Pending Removal is no member, nor is a site whose JPD was unpaired since. A site
+  A site whose JPD was unpaired since is no member. A site
   that cannot be a member under 0022 (a JPD not paired for `federated-repo`) refuses the
   save with 0022's message.
 - A topology update gives every federated repository linking it the new members in the

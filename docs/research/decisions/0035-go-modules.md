@@ -51,7 +51,8 @@ command sends the case-encoded form and `jf` the plain one (R26 1.3, 3.1); both 
 same version. A path that fails to decode answers 404 on a read and 400 on a PUT.
 
 A version is stored at `<module>/@v/<version>.<ext>` with the module path and version
-**not** case-encoded, as `jf go-publish` sends them.
+**not** case-encoded, as `jf go-publish` sends them **[I]**. 7.x's Jira evidence is mixed
+(RTFACT-17178, RTFACT-18624, RTFACT-18874, RTFACT-29358, RTFACT-29360; R26 section 6).
 
 ### Reads
 

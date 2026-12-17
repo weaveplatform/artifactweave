@@ -564,6 +564,24 @@ func TestAccVirtualProviderRemoteKeepsRealDownloadPolicyPath(t *testing.T) {
 	expect(t, f.get("", doc["download_url"].(string)), 403)
 }
 
+// A remote member is checked at 7.x's cache paths through a virtual
+// repository too, as when it is asked directly: a target written for 7.x's
+// cache resolves the provider, and one on the registry identity's folder
+// leaves the member nothing to give (#1291).
+func TestAccVirtualProviderRemoteMemberReadAtTheDocumentsCachePaths(t *testing.T) {
+	f := newProviderFixture(t)
+	virtualMembers(t, f.fixture, "remote")
+	f.target(".terraform/**", "storage/**")
+	wantListed(t, f.get("reader", virtualProviderBase+"versions"), "1.0.0")
+	response := f.get("reader", virtualProviderBase+"1.0.0/download/linux/amd64")
+	expect(t, response, 200)
+	expect(t, f.get("", decode(t, response.Body.Bytes())["download_url"].(string)), 200)
+
+	f.target("hashicorp/null/**", "storage/**")
+	expect(t, f.get("reader", virtualProviderBase+"versions"), 404)
+	expect(t, f.get("reader", virtualProviderBase+"1.0.0/download/linux/amd64"), 404)
+}
+
 func TestUnitTerraformStorageFaultNeverBecomesMemberMiss(t *testing.T) {
 	for _, err := range []error{errors.Join(kernel.ErrStore, &source.HTTPError{Status: 403, Kind: source.FailureKindHTTP}), errors.Join(format.ErrStorageFault, kernel.ErrNotFound), errors.Join(kernel.ErrStore, forbidden)} {
 		if modulePassedOver(err) || signedAuthorityRefusal(err) {

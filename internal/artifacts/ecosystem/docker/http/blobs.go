@@ -59,7 +59,7 @@ func (g *Registry) registerBlobs() {
 // (setFileHeaders): the download keeps a Content-Disposition already set.
 func (g *Registry) getBlob(w http.ResponseWriter, r *http.Request, q Request) {
 	if err := q.Require(r, q.Name+"/", api.ActionRead); err != nil {
-		Write(w, err)
+		g.writeErr(w, r, err)
 		return
 	}
 	if blackedOut(w, q, "blobs") {

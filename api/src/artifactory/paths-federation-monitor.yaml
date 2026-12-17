@@ -68,7 +68,7 @@ components:
           x-unverified: true
         status:
           type: string
-          description: Optional within this object. Version 1 uses SYNCED or OUT_OF_SYNC; version 2 uses its detailed member state.
+          description: Optional within this object. Version 1 uses SYNC or OUT_OF_SYNC; version 2 uses its detailed member state.
           x-unverified: true
         createEvents:
           type: integer

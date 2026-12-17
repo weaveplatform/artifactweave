@@ -303,7 +303,9 @@ func testWorkerContextPlatformHTTP(t *testing.T, backend string) {
 }
 
 // TestAccWorkerEffectiveCodeAuthority checks worker authoring and invocation
-// through the public routes and the server-mediated platform HTTP client.
+// through the public routes and the server-mediated platform HTTP client:
+// the creator and any platform administrator may change a worker's code,
+// another project administrator and a project-bound token may not.
 func TestAccWorkerEffectiveCodeAuthority(t *testing.T) {
 	for _, backend := range []string{"sqlite", "postgres"} {
 		t.Run(backend, func(t *testing.T) { testWorkerEffectiveCodeAuthority(t, backend) })
@@ -363,6 +365,10 @@ func testWorkerEffectiveCodeAuthority(t *testing.T, backend string) {
 		must(200, http.MethodPut, defs, editor, `{"key":"approved","projectKey":"team","description":"reviewed"}`)
 		must(403, http.MethodPut, defs, editor, definition("approved", initial))
 	}
+	// Any platform administrator may change another creator's code, as
+	// 7.x's Update Worker asks only for Platform Admin (#2505).
+	must(200, http.MethodPut, defs, "admin", definition("project-owned", initial))
+	must(200, http.MethodPut, defs, "admin", definition("project-owned", read))
 	for _, version := range []string{"v1", "v2"} {
 		action := `"GENERIC_EVENT"`
 		if version == "v2" {

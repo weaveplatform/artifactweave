@@ -151,7 +151,7 @@ func (r repositories) Remove(ctx context.Context, key, by string) (int64, bool, 
 		}
 		removed, trashed, err = Remove(ctx, r.st, key, by)
 		if err == nil && r.projects != nil {
-			err = r.projects.RemoveRepository(ctx, key)
+			err = r.projects.RemoveRepository(ctx, key, removedFrom(c))
 		}
 		if err == nil && c.Key != "" {
 			err = r.emit(artifactevents.WithActor(ctx, by), artifactsapi.RepositoryDeleted, c, nil)
@@ -159,6 +159,19 @@ func (r repositories) Remove(ctx context.Context, key, by string) (int64, bool, 
 		return err //nolint:wrapcheck // preserves removal/binding error identity for the caller
 	})
 	return removed, trashed, err
+}
+
+// removedFrom is what deleting c takes out of permission targets: nothing
+// when no repository was stored under the key.
+func removedFrom(c repo.Config) accessapi.RemovedRepository {
+	switch {
+	case c.Key == "":
+		return accessapi.RemovedNone
+	case c.PackageType == repo.ReleaseBundles:
+		return accessapi.RemovedReleaseBundles
+	default:
+		return accessapi.RemovedArtifacts
+	}
 }
 
 // emit stages topic's RepositoryEvent for c in the change's transaction,

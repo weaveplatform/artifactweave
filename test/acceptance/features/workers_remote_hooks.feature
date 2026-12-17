@@ -4,7 +4,7 @@ Feature: Workers hooks on remote downloads
   fetches content from its upstream (#2265). jf worker deploy saves it with
   the manifest's filterCriteria; a cache miss the filter selects runs it
   after the HEAD preflight and before the GET. STOP refuses the read with
-  403 and the worker's message, sending no GET and caching nothing;
+  409 and the worker's message, sending no GET and caching nothing;
   PROCEED fetches as before. A read the cache answers runs no worker.
 
   Background:
@@ -53,7 +53,7 @@ Feature: Workers hooks on remote downloads
     And the server answered 201 to POST "/worker/api/v2/workers" since the last command
     When I run jf "rt direct-download hooked-remote/blocked.tgz out/ --flat --server-id workers" for the blocked remote download
     Then the blocked remote download command fails
-    And the server answered 403 to GET "/artifactory/hooked-remote/blocked.tgz" since the last command
+    And the server answered 409 to GET "/artifactory/hooked-remote/blocked.tgz" since the last command
     # jf asks for the file's details with a HEAD first, which the remote
     # answers with its own HEAD upstream and no download worker; the GET
     # sends a HEAD preflight, then the worker refuses before any GET.
@@ -67,7 +67,7 @@ Feature: Workers hooks on remote downloads
     Then the response status is 200
     And the generic upstream received 1 GET requests for "/allowed.tgz"
     When I GET "/artifactory/hooked-remote/blocked.tgz" as admin
-    Then the response status is 403
+    Then the response status is 409
     And the response body contains "blocked upstream"
 
     Examples:

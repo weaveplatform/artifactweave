@@ -3,7 +3,7 @@ Feature: Workers exit criteria
   The P17 exit scenarios (decision 0026, Verification; #2268), each through
   the real REST endpoints of the binary on SQLite and PostgreSQL. The first
   two criteria have their own features: a BEFORE_DOWNLOAD worker's
-  DOWNLOAD_STOP refuses jf rt dl with 403 and its message while a file
+  DOWNLOAD_STOP refuses jf rt dl with 409 and its message while a file
   outside its filter downloads, and an AFTER_CREATE worker sets a property
   through platformHttp ("a BEFORE_DOWNLOAD worker blocks a download" and
   "an AFTER_CREATE worker sets a property" in workers_hooks.feature).

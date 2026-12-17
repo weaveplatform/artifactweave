@@ -113,7 +113,7 @@ func TestUnitTopologyUpdateFollowsLinkedRepositories(t *testing.T) {
 		t.Fatal(err)
 	}
 	update := func(sites ...string) error {
-		_, err := m.JPDs().UpdateTopology(admin, "grid", topology.TopologyPatch{Sites: &sites}, false)
+		_, err := m.JPDs().UpdateTopology(admin, "grid", topology.TopologyPatch{Sites: &sites})
 		return err
 	}
 	peersOf := func() []string {
@@ -142,7 +142,7 @@ func TestUnitTopologyUpdateFollowsLinkedRepositories(t *testing.T) {
 
 	// A rename changes no site, so nothing is written.
 	name := "Grid"
-	if _, err := m.JPDs().UpdateTopology(admin, "grid", topology.TopologyPatch{Name: &name}, false); err != nil || repos.updates != 1 {
+	if _, err := m.JPDs().UpdateTopology(admin, "grid", topology.TopologyPatch{Name: &name}); err != nil || repos.updates != 1 {
 		t.Fatalf("rename: %v, %d updates", err, repos.updates)
 	}
 
@@ -177,7 +177,7 @@ func TestUnitTopologyUpdateFollowsLinkedRepositories(t *testing.T) {
 		t.Fatal(err)
 	}
 	sites := []string{local, bID}
-	if _, err := bare.JPDs().UpdateTopology(admin, "grid", topology.TopologyPatch{Sites: &sites}, false); err != nil {
+	if _, err := bare.JPDs().UpdateTopology(admin, "grid", topology.TopologyPatch{Sites: &sites}); err != nil {
 		t.Fatal(err)
 	}
 }

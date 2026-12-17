@@ -1085,6 +1085,59 @@ func seedContent(t *testing.T, db *inmem.Store, key string, cached bool) {
 // than built from msgBuildInfo so a wrong format string fails the tests.
 const buildInfoBlocked = "Deletion of Build Info repository artifactory-build-info is not allowed."
 
+// TestAccDeleteRepositoryForgetsGrants: deleting a repository takes its key
+// out of every permission target, so a repository created again under the
+// key gives none of the old grants (#2509, 7.161.26's
+// RepositoryServiceImpl.deleteRepoFromAllRelatedRepoAcls). The permission
+// stays, naming no repository.
+func TestAccDeleteRepositoryForgetsGrants(t *testing.T) {
+	w := newItemWorld(t, false)
+	const js = "Content-Type"
+	create := func() {
+		t.Helper()
+		if rec := w.do("PUT", "/artifactory/api/repositories/lib", "admin",
+			`{"rclass":"local","packageType":"generic"}`, js, "application/json"); rec.Code != 200 {
+			t.Fatalf("create lib %d %s", rec.Code, rec.Body)
+		}
+		if rec := w.do("PUT", "/artifactory/lib/org/a.txt", "admin", "x"); rec.Code != 201 {
+			t.Fatalf("deploy %d %s", rec.Code, rec.Body)
+		}
+	}
+	create()
+	if rec := w.do("POST", "/artifactory/api/v2/security/permissions/lib-readers", "admin",
+		`{"name":"lib-readers","repo":{"repositories":["lib"],"include-patterns":["org/**"],`+
+			`"actions":{"users":{"user":["read"]}}}}`, js, "application/json"); rec.Code != 201 {
+		t.Fatalf("create permission %d %s", rec.Code, rec.Body)
+	}
+	if rec := w.do("GET", "/artifactory/lib/org/a.txt", "user", ""); rec.Code != 200 {
+		t.Fatalf("user before the delete %d", rec.Code)
+	}
+	if rec := w.do("DELETE", "/artifactory/api/repositories/lib", "admin", ""); rec.Code != 200 {
+		t.Fatalf("delete lib %d %s", rec.Code, rec.Body)
+	}
+	create()
+	if rec := w.do("GET", "/artifactory/lib/org/a.txt", "user", ""); rec.Code != 403 {
+		t.Fatalf("user on the recreated repository %d %s", rec.Code, rec.Body)
+	}
+	var perm struct {
+		Repo struct {
+			Repositories    []string `json:"repositories"`
+			IncludePatterns []string `json:"include-patterns"`
+			ExcludePatterns []string `json:"exclude-patterns"`
+			Actions         struct{ Users map[string][]string }
+		}
+	}
+	rec := w.do("GET", "/artifactory/api/v2/security/permissions/lib-readers", "admin", "")
+	jsonBody(t, rec, &perm)
+	// The patterns go with the last target (DV-218), where 7.x keeps
+	// "org/**": the permission matches nothing either way.
+	if rec.Code != 200 || perm.Repo.Repositories == nil || len(perm.Repo.Repositories) != 0 ||
+		!slices.Equal(perm.Repo.IncludePatterns, []string{"**"}) || len(perm.Repo.ExcludePatterns) != 0 ||
+		!slices.Equal(perm.Repo.Actions.Users["user"], []string{"read"}) {
+		t.Fatalf("the permission after the delete %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestAccDeleteRepository(t *testing.T) {
 	w := newRepoWorld(t)
 	ctx := context.Background()

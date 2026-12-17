@@ -94,7 +94,7 @@ func TestUnitGateAnnotatePerKey(t *testing.T) {
 	}
 }
 
-// A STOP refuses with the worker's message as a 403 that is a
+// A STOP refuses with the worker's message as a 409 that is a
 // GateRefusal, and asks nothing after it; a refusal without a message
 // names the item and the worker; a WARN goes to the carrier.
 func TestUnitGateAnnotateRefusesAndWarns(t *testing.T) {
@@ -105,7 +105,7 @@ func TestUnitGateAnnotateRefusesAndWarns(t *testing.T) {
 	err := w.svc.GateAnnotate(t.Context(), w.loc, it, model.Properties{"a": {"1"}, "z": {"1"}}, nil)
 	var refused *format.RejectionError
 	var gated *artapi.GateRefusal
-	if !errors.As(err, &refused) || refused.Status != http.StatusForbidden || refused.Message != "no a" ||
+	if !errors.As(err, &refused) || refused.Status != http.StatusConflict || refused.Message != "no a" ||
 		!errors.As(err, &gated) || gated.Action != artapi.ActionBeforePropertyCreate {
 		t.Fatalf("refusal %v", err)
 	}

@@ -528,11 +528,19 @@ func TestUnitListAndDelete(t *testing.T) {
 
 func errOf[T any](_ T, err error) error { return err }
 
-// TestUnitWorkerCodeUpdateAuthority keeps executable revisions with their
-// creator, while another administrator can still deploy metadata.
+// TestUnitWorkerCodeUpdateAuthority lets the creator and any platform
+// administrator change a worker's code, as 7.x's Update Worker asks only
+// for Platform Admin (#2505), while another project administrator may
+// repeat the saved code with metadata but not change it, and no token that
+// caps execution scope may change it.
 func TestUnitWorkerCodeUpdateAuthority(t *testing.T) {
 	f := newFixture(t)
 	owner, operator := p1Admin(t.Context()), admin(t.Context())
+	peer := caller(kernel.Principal{Name: "pb"}, &accessapitest.Decider{
+		ManagesProjectFunc: func(key string, op accessapi.ProjectOperation) bool {
+			return key == "p1" && op == accessapi.ProjectManage
+		},
+	})(t.Context())
 	in := valid("revision")
 	in.ProjectKey = ptr("p1")
 	if err := f.svc.Create(owner, in); err != nil {
@@ -542,17 +550,21 @@ func TestUnitWorkerCodeUpdateAuthority(t *testing.T) {
 	if err := f.svc.Update(owner, in); err != nil {
 		t.Fatalf("creator update: %v", err)
 	}
+	in.SourceCode = ptr("export default async () => 4")
+	if err := f.svc.Update(operator, in); err != nil {
+		t.Fatalf("platform administrator update: %v", err)
+	}
 	approved := *in.SourceCode
 	metadata := definitions.Save{
 		Key: in.Key, ProjectKey: in.ProjectKey, Description: ptr("maintained"),
 		SourceCode: ptr("base64:" + base64.StdEncoding.EncodeToString([]byte(approved))),
 	}
-	if err := f.svc.Update(operator, metadata); err != nil {
-		t.Fatalf("another administrator repeating the approved source: %v", err)
+	if err := f.svc.Update(peer, metadata); err != nil {
+		t.Fatalf("another project administrator repeating the approved source: %v", err)
 	}
 
 	in.Description, in.SourceCode = ptr("uncommitted"), ptr("export default async () => 3")
-	wantStatus(t, f.svc.Update(operator, in), http.StatusForbidden)
+	wantStatus(t, f.svc.Update(peer, in), http.StatusForbidden)
 	narrow := kernel.Principal{
 		Name: "pa", TokenID: "project-role",
 		Scope: kernel.Scope{Entries: []kernel.ScopeEntry{{Kind: kernel.ScopeRoles, Project: "p1", Names: []string{"Project Admin"}}}},
@@ -561,6 +573,12 @@ func TestUnitWorkerCodeUpdateAuthority(t *testing.T) {
 	wantStatus(t, f.svc.Update(accessapi.WithCaller(t.Context(), narrow, d), in), http.StatusForbidden)
 	narrow.Scope.Entries = []kernel.ScopeEntry{{Kind: kernel.ScopeUser}, {Kind: kernel.ScopeArtifact, Target: "sample", Actions: kernel.ScopeRead}}
 	wantStatus(t, f.svc.Update(accessapi.WithCaller(t.Context(), narrow, d), in), http.StatusForbidden)
+	capped := kernel.Principal{
+		Name: "admin", Admin: true, TokenID: "capped",
+		Scope: kernel.Scope{Entries: []kernel.ScopeEntry{{Kind: kernel.ScopeAdmin}, {Kind: kernel.ScopeRepo, Target: "libs", Actions: kernel.ScopeRead}}},
+	}
+	ad, _ := accessapi.DeciderFrom(operator)
+	wantStatus(t, f.svc.Update(accessapi.WithCaller(t.Context(), capped, ad), in), http.StatusForbidden)
 	got, err := f.svc.Get(owner, in.Key, "p1")
 	if err != nil || got.CreatedBy != "pa" || got.SourceCode != *metadata.SourceCode || got.Description != "maintained" {
 		t.Fatalf("saved revision after refusals: %+v, %v", got.Worker, err)

@@ -279,7 +279,7 @@ func (a *Authenticator) currentPasswordProof(
 	if found && sha256.Sum256(u.PasswordHash) == revision {
 		// The internal password proved it, which the switch governs; a
 		// directory's proof below does not depend on it.
-		on, err := BasicAuthEnabled(ctx, a.settings)
+		on, err := a.internalPasswordsOn(ctx)
 		if err != nil {
 			return false, err
 		}

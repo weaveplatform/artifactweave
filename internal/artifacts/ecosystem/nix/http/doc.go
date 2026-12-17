@@ -6,8 +6,8 @@
 // Ed25519 key pair, and a remote one verifies upstream signatures against
 // its own. It also serves channels for nix-channel: channels/<name>
 // redirects to the channel's newest snapshot, whose folder answers a page
-// and holds nixexprs.tar.xz, and a PUT to a snapshot's folder publishes
-// it. Metadata and archive rules are the format package's
+// and holds nixexprs.tar.xz, channels/<name>/nixexprs.tar.xz serves that
+// snapshot's tarball, and a PUT to a snapshot's folder publishes it. Metadata and archive rules are the format package's
 // (artifacts/ecosystem/nix); this package answers HTTP with them.
 //
 // # Role
@@ -52,8 +52,10 @@
 //   - Channels: 302 from channels/<name> to the newest snapshot
 //     <flavor>/<snapshot> the caller may read, relative so the client's
 //     host and path prefix carry over; 200 with a page linking the tarball
-//     for the snapshot's folder; the tarball itself; and 201 for a
-//     snapshot's upload. A hosted channel's newest snapshot is the one
+//     for the snapshot's folder; the tarball itself; 200 with the newest
+//     snapshot's tarball for channels/<name>/nixexprs.tar.xz, the URL
+//     JFrog's Nix guide gives for credentials in the URL (#2501); and 201
+//     for a snapshot's upload. A hosted channel's newest snapshot is the one
 //     uploaded last, a remote's is the one the registry names now, and a
 //     virtual's is its first member's in order that has one.
 //
@@ -117,7 +119,12 @@
 //   - NixOS nix-channel, which follows the channel's redirect and downloads
 //     nixexprs.tar.xz below it:
 //     https://github.com/NixOS/nix/blob/master/src/nix/nix-channel/nix-channel.cc.
-//   - The binary-cache folder: the JFrog CLI's jf nix,
+//   - JFrog's Nix guide, "Enter Credentials in a Channel URL" (from Nix
+//     2.35.5 the channel URL must end in nixexprs.tar.xz):
+//     https://docs.jfrog.com/artifactory/docs/nix-repositories.
+//   - The binary-cache folder: the jf nix page's build-info table
+//     (binary-cache/<store-hash>/),
+//     https://docs.jfrog.com/artifactory/docs/jf-nix, and the JFrog CLI's
 //     jfrog-cli-artifactory artifactory/commands/nix/command.go
 //     (binaryCacheDirPrefix, lines 53-55, and its AQL, lines 526-580);
 //     Nix uploads a NAR before its narinfo: NixOS/nix

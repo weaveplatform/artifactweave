@@ -167,10 +167,23 @@ block, "Artifact download request rejected" since 7.29.8
   [RTFACT-21122](https://jfrog.atlassian.net/browse/RTFACT-21122)) **[I]**, and a delete
   "The client does not have permission to delete from the repository." **[I]**.
 - An anonymous caller, which reaches the permissions only while anonymous access is on,
-  gets the same 403 with the user `anonymous` and no challenge. 6.19 and 6.20 answered an
-  anonymous pull so ([RTFACT-21825](https://jfrog.atlassian.net/browse/RTFACT-21825),
-  [RTFACT-22867](https://jfrog.atlassian.net/browse/RTFACT-22867)) **[I]**, and a 401 would
-  only make containerd fetch another anonymous token and ask again.
+  gets the same 403 with the user `anonymous` and no challenge. 7.161.26 sends a manifest
+  read through its download with a response whose authorization-required answer is a 403,
+  not a challenge (`DockerManifestResponse.sendAuthorizationRequired`) **[S]**; 6.19 and 6.20
+  answered an anonymous pull so ([RTFACT-21825](https://jfrog.atlassian.net/browse/RTFACT-21825),
+  [RTFACT-22867](https://jfrog.atlassian.net/browse/RTFACT-22867)), and a 401 would only
+  make containerd fetch another anonymous token and ask again.
+- A refused manifest or blob pull answers 404 in place of the 403 while
+  `hideUnauthorizedResources` is on globally, or, through a virtual repository, while that
+  virtual's own flag is on (amended 2026-12-16,
+  [#2498](https://github.com/weaveplatform/artifactweave/issues/2498)). 7.161.26's download
+  replaces a read refusal with its 404 under either flag
+  (`DownloadServiceImpl.shouldHideUnauthorisedResponse`, `respondResourceNotFound`)
+  **[S]**. The 404 is the registry's own for what it does not hold, `MANIFEST_UNKNOWN` or
+  `BLOB_UNKNOWN` **[I]**: the envelope 7.x writes is closed code. A blob is hidden as a
+  manifest is (owner decision), so a pull answers the same whichever file it reads first.
+  A tags list, referrers, a push and a delete keep the 403: their 7.x handlers are closed
+  code and nothing shows them reading through the download.
 
 A 401, 403 or 429 written with no registry code, by the request limiter or the
 authentication middleware for example, carries the code the table gives its status:
@@ -552,8 +565,11 @@ Unique Tags and Tag Retention follow Artifactory's documented rules (R23 5.3):
   descriptive tags, which go with it, so that a list push never removes the list it stored;
 - with `dockerTagRetention` at 2 or more, an overwritten tag's previous manifest stays in
   its digest folder, `<name>/sha256:<hex>/`, and the oldest such versions beyond the
-  setting minus one are removed. **[I]** No source shows where 7.x keeps such a version;
-  this follows the digest folders above (R23 8);
+  setting minus one are removed. 7.x copies the tag before the overwrite, "renamed
+  according to its SHA2 hash", and keeps it outside the Trash Can **[D]**; its cleanup finds
+  kept versions by `docker.manifest=<tag>` ordered by modified time and calls them
+  "by-digest named tags" (RTFACT-26259, RTFACT-26238) **[J]**. Only the folder name's
+  separator is **[I]**, following the digest folders above (R23 8);
 - a list manifest is removed with its descriptive tags and the platform manifests no other
   tag references;
 - a tag's digest twin, the digest folder that a push by digest left holding the tag's
@@ -683,9 +699,12 @@ raw tags/referrer listings remain independent of that index. Local behavior is u
   image because a child of it is a tag.
 - Under the subdomain method `from` in a mount carries no repository key, so mounts cross
   images of one repository only.
-- What Artifactory answers for blob and manifest deletes, anonymous probes and schema-1
-  pushes, the label prefix, Tag Retention's folder name and the `referrers.json` format are
-  inferred (R23 section 10) and on the live-capture list (#216).
+- What Artifactory answers for blob and manifest deletes and schema-1 pushes, the label
+  prefix, the separator in Tag Retention's folder name and the `referrers.json` format are
+  inferred (R23 section 10) and on the live-capture list (#216). The anonymous probe's 401
+  with the challenge is settled ([RTFACT-9121](https://jfrog.atlassian.net/browse/RTFACT-9121),
+  [RTFACT-9659](https://jfrog.atlassian.net/browse/RTFACT-9659),
+  [RTFACT-26596](https://jfrog.atlassian.net/browse/RTFACT-26596)).
 
 ## Owned follow-up
 
@@ -851,7 +870,10 @@ same readable-member walk. Stored local/cache items are linked by checksum;
 remote streams are verified as uploads, with the source revalidated at publication.
 Remote cache-fill, offline, origin and download policies remain the remote's own.
 Failed/forbidden imports leave the existing `MANIFEST_BLOB_UNKNOWN` check to refuse
-the manifest. Index children already visible through HEAD are recursively imported
+the manifest. 7.x copies a layer held elsewhere into the target too, as the pushing user
+([RTFACT-22486](https://jfrog.atlassian.net/browse/RTFACT-22486),
+[RTFACT-27094](https://jfrog.atlassian.net/browse/RTFACT-27094)) **[J]**; that it also
+imports a remote-only blob not yet cached is **[I]**. Index children already visible through HEAD are recursively imported
 by digest with their references; the existing child/blob presence and size checks
 are retained. Optional subjects and foreign layers retain their direct-push rules.
 Import traversal is bounded to eight levels and 256 distinct references, with the

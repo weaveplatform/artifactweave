@@ -288,7 +288,7 @@ func TestUnitAfterDownloadRefusals(t *testing.T) {
 	a := newAfterWorld(t, hook, gate)
 	a.world.Put(t, a.world.Local, false, "stop.txt", []byte("s"))
 	a.world.Put(t, a.world.Local, false, "a.txt", []byte("a"))
-	if rec := a.do(kittest.Request(t, http.MethodGet, "/artifactory/libs-local/stop.txt")); rec.Code != http.StatusForbidden {
+	if rec := a.do(kittest.Request(t, http.MethodGet, "/artifactory/libs-local/stop.txt")); rec.Code != http.StatusConflict {
 		t.Fatalf("STOP: %d", rec.Code)
 	}
 	if calls := hook.take(); len(calls) != 0 {

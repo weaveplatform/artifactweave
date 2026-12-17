@@ -205,7 +205,7 @@ func TestAccRemoteProviderCurrentDisclosureAndSource(t *testing.T) {
 	original := f.svc.Revalidate
 	f.svc.Revalidate = func(ctx context.Context, q source.Request, p source.Permit) error {
 		if q.Resource.Kind == source.ResourceKindArtifact &&
-			strings.Contains(q.Resource.Path, "linux_arm64.zip") {
+			strings.HasSuffix(q.Resource.Path, "/download/linux/arm64") {
 			return source.ErrDenied
 		}
 		return original(ctx, q, p)
@@ -219,8 +219,8 @@ func TestAccRemoteProviderCurrentDisclosureAndSource(t *testing.T) {
 	permission, _ := f.db.Permissions().Get(t.Context(), "remote-read")
 	resource := permission.Resources[api.ResourceArtifact]
 	resource.Targets["remote"] = accesstest.Target{
-		Include: []string{"hashicorp/null/**", "storage/**"},
-		Exclude: []string{"**/*_arm64.zip"},
+		Include: []string{".terraform/providers/hashicorp/null/**", "storage/**"},
+		Exclude: []string{"**/download/linux/arm64"},
 	}
 	permission.Resources[api.ResourceArtifact] = resource
 	if err := f.db.Permissions().Update(t.Context(), permission); err != nil {
@@ -514,7 +514,7 @@ func TestAccRemoteProviderMissingHintsStopsAtReadablePlatform(t *testing.T) {
 	original := f.svc.Revalidate
 	f.svc.Revalidate = func(ctx context.Context, q source.Request, p source.Permit) error {
 		if q.Resource.Kind == source.ResourceKindArtifact &&
-			strings.HasSuffix(q.Resource.Path, "linux_arm64.zip") {
+			strings.HasSuffix(q.Resource.Path, "/download/linux/arm64") {
 			return source.ErrDenied
 		}
 		return original(ctx, q, p)

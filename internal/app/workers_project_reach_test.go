@@ -185,7 +185,7 @@ func testWorkersProjectReachOverStores(t *testing.T, backend string) {
 	for key, guarded := range map[string]bool{"wra-libs": true, "wrb-shared": true, "wrb-libs": false, "plat-libs": false} {
 		resp, out := send(http.MethodGet, "/artifactory/"+key+"/dir/a.txt", "")
 		switch {
-		case guarded && (resp.StatusCode != http.StatusForbidden || !strings.Contains(out, "wra guards "+key)):
+		case guarded && (resp.StatusCode != http.StatusConflict || !strings.Contains(out, "wra guards "+key)):
 			t.Errorf("download from %s: %d %s, want the project worker's refusal", key, resp.StatusCode, out)
 		case !guarded && (resp.StatusCode != http.StatusOK || out != "a"):
 			t.Errorf("download from %s: %d %s, want the file", key, resp.StatusCode, out)

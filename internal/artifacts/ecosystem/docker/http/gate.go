@@ -12,8 +12,9 @@ import (
 // gateDownload runs the download gates (Options.GateDownload) for the
 // file at p in c, the repository that holds it, and returns the request to
 // serve with. It reports false once it has answered: a worker's refusal is
-// 403 with the registry's DENIED code and the worker's message, as the
-// registry's other refusals keep its error form (decision 0031).
+// 409, as every other STOP is (#2505), with the registry's DENIED code and
+// the worker's message, as the registry's other refusals keep its error
+// form (decision 0031). 7.x's Docker addon is closed, so the code is [I].
 func (g *Registry) gateDownload(w http.ResponseWriter, r *http.Request, c repo.Config, p string) (*http.Request, bool) {
 	if g.gate == nil {
 		return r, true
@@ -24,7 +25,7 @@ func (g *Registry) gateDownload(w http.ResponseWriter, r *http.Request, c repo.C
 	}
 	var refusal *artapi.GateRefusal
 	if errors.As(err, &refusal) {
-		Write(w, Errorf(http.StatusForbidden, CodeDenied, "%s", refusal.Message))
+		Write(w, Errorf(http.StatusConflict, CodeDenied, "%s", refusal.Message))
 		return r, false
 	}
 	g.writeErr(w, r, err)

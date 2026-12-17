@@ -50,10 +50,11 @@ func newProviderFixture(t *testing.T) *remoteProviderFixture {
 	}
 	permission, _ := f.db.Permissions().Get(t.Context(), "remote-read")
 	resource := permission.Resources[api.ResourceArtifact]
-	// A listing checks Read at hashicorp/null/..., and the files are read at
-	// their URLs' paths below the Providers URL.
+	// The registry documents are read at their 7.x cache paths under
+	// .terraform/providers/hashicorp/null/, and the files at their URLs'
+	// paths below the Providers URL.
 	resource.Targets["remote"] = accesstest.Target{
-		Include: []string{"hashicorp/null/**", "storage/**"},
+		Include: []string{".terraform/providers/hashicorp/null/**", "storage/**"},
 	}
 	permission.Resources[api.ResourceArtifact] = resource
 	if err := f.db.Permissions().Update(t.Context(), permission); err != nil {
@@ -807,7 +808,8 @@ func TestAccRemoteProviderVisibilityRequiresReadablePlatform(t *testing.T) {
 		}
 		resource := permission.Resources[api.ResourceArtifact]
 		resource.Targets["remote"] = accesstest.Target{Include: []string{
-			"hashicorp/null/1.0.0/terraform-provider-null_1.0.0_windows_amd64.zip",
+			".terraform/providers/hashicorp/null/versions",
+			".terraform/providers/hashicorp/null/1.0.0/download/windows/amd64",
 		}}
 		permission.Resources[api.ResourceArtifact] = resource
 		if err := f.db.Permissions().Update(t.Context(), permission); err != nil {

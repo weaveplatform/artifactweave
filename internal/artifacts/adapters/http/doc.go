@@ -147,7 +147,7 @@
 // BEFORE_PROPERTY_DELETE per key removed that an item holds, for the target
 // and, recursively, every item below it, and AQL properties.update asks
 // BEFORE_PROPERTY_CREATE per row's changed key, all before the edit's
-// transaction; one STOP refuses the request with 403 and changes nothing.
+// transaction; one STOP refuses the request with 409 and changes nothing.
 // P17 HOOK-06 (#2261) asks the BEFORE_REPO_* workers before a repository
 // create, update or delete, single or batched, and answers a refusal 403
 // with the worker's message (repository_gate.go); internal/app's

@@ -1471,7 +1471,9 @@ func (v storageView) permissions(ctx context.Context, f itemkit.Found) (string, 
 	case repo.Local, repo.Federated:
 		targets = append(targets, api.TargetAnyLocal)
 	case repo.Remote:
-		targets = append(targets, api.TargetAnyRemote)
+		// 7.x stores a remote's key in a target as "<key>-cache", and both
+		// spellings name the remote (decision 0006).
+		targets = append(targets, f.Repo.Key+"-cache", api.TargetAnyRemote)
 	}
 	users, groups, err := v.s.cfg.Access.Grants.ItemGrants(
 		ctx,

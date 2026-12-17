@@ -57,10 +57,9 @@ var gridStatusPart = statusPart{
 			{stGridTopology, stGridMissingURL, "admin", "", 404},
 			{stGridTopology, stGridMissingURL, "user", "", 403},
 			{stGridTopologyUpdate, stGridMissingURL, "admin", `{"name":"x"}`, 404},
-			{stGridTopologyUpdate, stGridMissingURL + "?force=true", "admin", `{}`, 404},
+			{stGridTopologyUpdate, stGridMissingURL, "admin", `{}`, 404},
 			{stGridTopologyUpdate, stGridMissingURL, "user", `{}`, 403},
 			{stGridTopologyDelete, stGridMissingURL, "admin", "", 404},
-			{stGridTopologyDelete, stGridMissingURL + "?force=true", "admin", "", 404},
 			{stGridTopologyDelete, stGridMissingURL, "", "", 401},
 			{stGridTopologyDelete, stGridMissingURL, "user-token", "", 403},
 

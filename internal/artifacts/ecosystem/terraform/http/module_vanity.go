@@ -128,7 +128,7 @@ func (h handler) resolveModuleVanity(
 			// document/visited identity out of observable metadata paths.
 			Path:        "module-metadata/vanity",
 			ExternalURL: target, CheckURL: moduleURLGuard(c, target),
-			PermissionFolder: true, PermissionPath: m.Package(), BlackoutOnly: true,
+			PermissionFolder: true, PermissionPath: moduleCacheFolder(m), BlackoutOnly: true,
 			Variant: "terraform-module-vanity-v3:url-policy-v2",
 			Accept:  "text/html, application/xhtml+xml", ExpectedContentType: "application/json",
 			ModuleVanityDocument: true,

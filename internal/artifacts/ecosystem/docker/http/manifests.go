@@ -57,7 +57,7 @@ func (g *Registry) registerManifests() {
 // (notModified).
 func (g *Registry) getManifest(w http.ResponseWriter, r *http.Request, q Request) {
 	if err := q.Require(r, q.Name+"/", api.ActionRead); err != nil {
-		Write(w, err)
+		g.writeErr(w, r, err)
 		return
 	}
 	if blackedOut(w, q, "manifests") {

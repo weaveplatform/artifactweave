@@ -121,7 +121,8 @@ artifactweave hands Terraform for a file is signed:
   others' URLs. Its claims are:
   - `sub`: the requesting principal, or `anonymous`;
   - `repo` and `path`: the file;
-  - `sha256`: the file's content;
+  - `sha256`: the file's content, where 7.x's `sum` is the SHA-256 of the signed
+    `repoKey/path` (7.161.26 `SignedUrlServiceImpl`) **[S]**;
   - `iat`, and `exp` 90 seconds later, as 7.x's tokens (R31 2.4).
 - A signed request is served only when all of these hold:
   - the signature verifies;
@@ -409,13 +410,15 @@ uses its pasted-token fallback and validates the token through `account/details`
 
 **Signed URLs.** Terraform sends no credentials for any archive, and HashiCorp prescribes
 time-limited, user-specific URLs. 7.x does this with a 90-second HS256 token naming the user
-and a SHA-256 (R31 2.4, 4).
+and a SHA-256 (R31 2.4, 4): of the signed `repoKey/path` string, not of the content
+(7.161.26 `SignedUrlServiceImpl`, the `sum` claim) **[S]**.
 - *An unsigned item URL* would work only on repositories that anonymous users can read.
 - *A token embedded in the URL* would put a long-lived credential in logs.
 - *`.netrc`* would need every user to configure each host twice.
 
-Binding the token to the content's SHA-256 keeps an overwrite between the answer and the
-download from serving the new content under the old answer. Checking Read again at download
+Binding the token to the content's SHA-256, stricter than 7.x's hash of the path on purpose,
+keeps an overwrite between the answer and the download from serving the new content under the
+old answer. The token is opaque to Terraform, so no client sees the difference. Checking Read again at download
 keeps a revoked permission from outliving the 90 seconds.
 
 **Modules.**
@@ -527,8 +530,8 @@ chains, absolute HTTP(S) checksum-file URLs and GitHub shorthand subdirectories.
 Separate closed source operations retain validated caller-independent control data;
 every acquisition and signed delivery retains the existing current-authority fences.
 See the [operations contract](../../operations/terraform-remote-modules.md) for exact
-grammar, status, size, hop, checksum and cache rules. #1291's document Read checks
-remain unchanged pending its assigned P19 comparison.
+grammar, status, size, hop, checksum and cache rules. The registry documents' Read
+checks moved to their 7.x cache paths with #1291 (see "Remote cache paths" below).
 
 Controlled native probes found that both pinned clients refuse plain TAR and single
 gzip/bzip2/XZ files as directory installations. These same-kind corrections preserve
@@ -687,15 +690,33 @@ it too.
 - An HTTP module archive follows the provider rule against the repository's `url`.
 - Patterns and Read permission are checked at those paths before any file is fetched; a
   file the caller may not read refuses the package metadata 403, as a file read does.
-- The version lists and mirror documents still check Read at the registry identity's
-  paths, since no 7.x source shows where 7.x checks a listing.
+- [S] Each registry document a client asks a remote for is checked for Read, then for the
+  remote's patterns, at its 7.x cache path (#1291): `.terraform/providers/<ns>/<type>/versions`
+  for the version list and the network mirror's `index.json` and `<version>.json`,
+  `.terraform/providers/<ns>/<type>/<version>/download/<os>/<arch>` for a platform's
+  package metadata, and `.terraform/modules/<ns>/<name>/<system>/versions` or
+  `.../<version>/download` for a module. 7.161.26's `RemoteRepoBase.checkDownloadIsAllowed`
+  checks a remote's patterns and Read at one path, and RTFACT-30802's working includes
+  (`.terraform/**` and the files' folders) name no registry identity path, so a 7.x
+  permission target on `.terraform/**` and the files' folders resolves every answer, and
+  one on `<ns>/<type>/**` alone is refused 403. Read comes first (DV-057). The module paths
+  follow the providers' evidence **[I]**.
+- [I] A version list keeps a platform, or a module version, when the caller may read
+  its `.../<version>/download[/<os>/<arch>]` document, a path known before the metadata
+  that names the archive is read. Whether 7.x filters a list at all is closed code
+  (`TerraformRemoteHelper`); a caller who may not read an archive is still refused it at
+  its own cache path.
+- A virtual repository checks a remote member at the same paths, and a local or
+  federated member at its stored layout's paths.
+- An upstream network mirror (a Registry URL with a path) has no 7.x counterpart and
+  keeps Read at `provider-mirrors/<hostname>/<ns>/<type>/...` **[I]**.
 
 [I] For P19/#216: the rest of each path; the scheme left out of `external/<host>/`,
 which the docs omit and RTFACT-29809's 7.6x URL carried; the query left out; the port
 kept in the host; the HTTP module rule; that a Terraform remote keeps the VCS tag layout
-and its extension (7.x asks GitHub for a zip, this adapter a tar.gz); the listing
-permission paths; and which file a refusal names when patterns refuse several (the
-SHA256SUMS, fetched first).
+and its extension (7.x asks GitHub for a zip, this adapter a tar.gz); whether and where
+7.x filters a version list by Read; and which file a refusal names when patterns refuse
+several (the SHA256SUMS, fetched first).
 
 Files cached before #1260 are not moved. The next request fetches each file again under
 its new path, and the `<key>-cache` storage listing then shows the new paths.

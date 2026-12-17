@@ -81,9 +81,10 @@ before anything is read.
 A create may also send `projectKey` as a query. It must then equal the
 body's, or the save is refused with 400.
 
-The server records the creator when it saves a new worker. On update, only
-that creator can change the executable source, and their credential must
-carry their full execution permissions. A project-bound or named-role-only
+The server records the creator when it saves a new worker. On update, any
+platform administrator can change the executable source, as in Artifactory
+7.x; a project administrator can change it only as that creator. Either
+credential must carry its full execution permissions. A project-bound or named-role-only
 token can manage metadata if its project role allows it. Another authorized
 administrator can also update metadata and may resend the same source, even
 in a different wire encoding. A source change without authoring authority
@@ -232,7 +233,7 @@ A failure is answered in the Access error envelope.
 | `POST /worker/api/v1/execute/{key}` | A platform administrator; a project administrator naming the worker's project with `projectKey`; any signed-in user for a worker saved with `shared: true` | `{"data": <the script's value>, "executionStatus": "STATUS_SUCCESS"}` |
 | `POST /worker/api/v1/rerun/{key}` | As execute | As execute |
 | `POST /worker/api/v1/test` | A platform administrator | The result keyed by the action |
-| `POST /worker/api/v1/test/{key}` and `POST /worker/api/v2/test/{key}` | For a saved worker, its creator with full execution permissions and platform or named-project administrator access. For a new key, a platform administrator or an administrator of the named project | The result keyed by the action |
+| `POST /worker/api/v1/test/{key}` and `POST /worker/api/v2/test/{key}` | For a saved worker, a platform administrator, or its creator with named-project administrator access, with full execution permissions. For a new key, a platform administrator or an administrator of the named project | The result keyed by the action |
 | `GET /worker/api/v1/execution_history` | A platform administrator; a project administrator naming the project with `projectKey` | A bare array of entries, newest first |
 
 **Execute** runs a `GENERIC_EVENT` worker with the request body as its
@@ -258,7 +259,7 @@ hide a saved one) and properties replace the saved ones for that run only.
 The answer is keyed by the action in lower camel case, for example
 `{"genericEvent": {"data": {...}, "executionStatus": "STATUS_SUCCESS"}}`.
 A saved-worker test always supplies executable code and requires the same
-creator authority as a source change. Shared execute and rerun calls take
+authority as a source change. Shared execute and rerun calls take
 caller input and run the saved program with its creator’s current permissions.
 A script error answers 200 with `STATUS_FAIL`, `errorCode` and
 `errorMessage` inside it; code that does not compile, an import, and a
@@ -342,9 +343,12 @@ A `SCHEDULED_EVENT` worker runs on the cron in `filterCriteria.schedule`
 Enabled `BEFORE_DOWNLOAD` and `BEFORE_DOWNLOAD_REQUEST` workers decide whether a
 download goes ahead ([#2256](https://github.com/weaveplatform/artifactweave/issues/2256)):
 
-- **Answers.** `DOWNLOAD_STOP` (or `2`) refuses the download with 403 and the worker's
-  message, in the error format of the API called: the Artifactory errors list, a
-  package client's own format, or `DENIED` for Docker. `DOWNLOAD_WARN` (or `3`) lets it
+- **Answers.** `DOWNLOAD_STOP` (or `2`) refuses the download with 409 Conflict and the
+  worker's message, in the error format of the API called: the Artifactory errors list, a
+  package client's own format, or `DENIED` for Docker. Every worker `STOP` answers 409, as
+  Artifactory 7.x does, except the token actions, which answer 403.
+  A `BEFORE_DOWNLOAD` worker runs after a remote repository has fetched and cached the
+  file, as in 7.x, so the cache keeps a file it refuses. `DOWNLOAD_WARN` (or `3`) lets it
   through with the `X-JFrog-Worker-Warning` header. A `HEAD` runs the worker too, with
   `metadata.headOnly` true.
 - **What is hooked.** Every artifact download: the item route, package clients' files,
@@ -368,7 +372,7 @@ workers decide whether an item is stored
 ([#2258](https://github.com/weaveplatform/artifactweave/issues/2258)):
 
 - **Answers.** `UPLOAD_STOP` (or `2`) from an upload worker, or `STOP` from a create
-  worker, refuses with 403 and the worker's message in the error format of the API
+  worker, refuses with 409 and the worker's message in the error format of the API
   called (`DENIED` for Docker), and nothing is stored. `UPLOAD_WARN` or `WARN` stores the
   item with the `X-JFrog-Worker-Warning` header. Several workers, failures and changes
   behave as for downloads.
@@ -407,7 +411,7 @@ once they have been
   the `X-JFrog-Worker-Warning` header. A dry run runs no worker, and a move runs no
   `BEFORE_DELETE` worker for its source.
 - **Delete.** The worker runs for the item named and for each file below a folder, before
-  anything is deleted. `BEFORE_DELETE_STOP` (or `2`) refuses the whole delete with 403
+  anything is deleted. `BEFORE_DELETE_STOP` (or `2`) refuses the whole delete with 409
   and the worker's message, and nothing is deleted. `BEFORE_DELETE_WARN` deletes with
   the warning header. This covers `DELETE /{repo}/{path}` and `jf rt del`, AQL
   `items.delete()` (one refused row refuses them all), npm unpublish, NuGet delete,
@@ -438,7 +442,7 @@ repository filter: a worker saved without `artifactFilterCriteria` is refused wi
   `PATCH /api/metadata/{repo}/{path}` (a patch of `stats` alone runs nothing) and AQL
   `properties.update`.
 - **Answers.** `BEFORE_PROPERTY_CREATE_STOP` or `BEFORE_PROPERTY_DELETE_STOP` (or `2`)
-  refuses the whole request with 403 and the worker's message, and no property changes,
+  refuses the whole request with 409 and the worker's message, and no property changes,
   on any item. `jf rt sp` and `jf rt delp` send one request per file they find, so a
   refused file keeps its properties while the others change. `…_WARN` (or `3`) changes
   the property with the `X-JFrog-Worker-Warning` header.
@@ -483,11 +487,14 @@ whether a repository is created, changed or deleted, and `AFTER_REPO_CREATE`,
 `AFTER_REPO_UPDATE` and `AFTER_REPO_DELETE` workers run once it has been
 ([#2261](https://github.com/weaveplatform/artifactweave/issues/2261)):
 
-- **Answers.** `BEFORE_REPO_*_STOP` (or `2`) refuses with 403 and the worker's message,
-  and nothing is written. `BEFORE_REPO_*_WARN` (or `3`) goes ahead with the
+- **Answers.** `BEFORE_REPO_*_STOP` (or `2`) refuses with 409 and the worker's message,
+  and nothing is written. A refused delete reports `Cannot delete repository: '<key>',
+  Reason: <message>`. `BEFORE_REPO_*_WARN` (or `3`) goes ahead with the
   `X-JFrog-Worker-Warning` header. Several workers and failures behave as for downloads.
-- **Batches.** One `STOP` refuses the whole request: a batch create, a batch update and a
-  batch delete (`/api/v2/repositories/batch`) write nothing. The P2 remote repositories a
+- **Batches.** One `STOP` refuses the whole request of a batch create or a batch update,
+  which writes nothing. A batch delete (`/api/v2/repositories/batch`) tries every key, as
+  7.x does: a `STOP` fails only its own key in the report, the others are deleted, and the
+  batch answers 207, or 409 when every key was stopped. The P2 remote repositories a
   P2 virtual repository plans are asked about as creates.
 - **Filters.** `repoKeys` and the `any*` switches select the repository being changed.
   Include and exclude patterns address paths and do not apply. As in 7.x, an enabled
@@ -555,7 +562,7 @@ repository's own requests to its upstream
   only the download worker runs. A read the cache answers, an offline remote, a remote
   in its retry cooldown, a Smart Remote peer read and a remote search run none of them.
   Docker remotes run only `BEFORE_REMOTE_DOWNLOAD`.
-- **Answers.** `STOP` (or `2`) refuses the read with 403 and the worker's message. The
+- **Answers.** `STOP` (or `2`) refuses the read with 409 and the worker's message. The
   remote sends no further request, caches nothing, records no upstream failure and
   serves no stale copy. A `STOP` from the download worker comes after the `HEAD`.
   `WARN` (or `3`) goes ahead with the `X-JFrog-Worker-Warning` header. Artifactory
@@ -601,7 +608,7 @@ workers run at the same points of a remote read
   followed by a `GET` is seen as the `GET`'s response.
 - **Content.** `ALT_REMOTE_CONTENT` runs on a 200 to a download `GET` before any of the
   body is read. It does not run for a `HEAD`, a 304 or a 404.
-- **Answers.** `STOP` refuses with 403 and the worker's message. The response is
+- **Answers.** `STOP` refuses with 409 and the worker's message. The response is
   discarded unread, and nothing is cached or recorded: no file, no remembered miss, no
   upstream failure. `WARN` adds `X-JFrog-Worker-Warning`. Artifactory enforces these
   `STOP`s only with an Advanced Security or Curation entitlement; artifactweave always
@@ -614,7 +621,7 @@ Enabled `BEFORE_BUILD_INFO_SAVE` workers decide whether a build-info document is
 (`PUT /api/build`, `jf rt bp`), and `AFTER_BUILD_INFO_SAVE` workers run once it has been
 ([#2262](https://github.com/weaveplatform/artifactweave/issues/2262)):
 
-- **Answers.** `STOP` (or `2`) refuses with 403 and the worker's message, and no run or
+- **Answers.** `STOP` (or `2`) refuses with 409 and the worker's message, and no run or
   document is stored; a run published earlier with the same identity stays as it was.
   `WARN` (or `3`) publishes with the `X-JFrog-Worker-Warning` header. Several workers and
   failures behave as for downloads. Artifactory enforces this `STOP` only with an Advanced

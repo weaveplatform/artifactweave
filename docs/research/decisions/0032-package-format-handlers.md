@@ -591,7 +591,9 @@ parsing, lifecycle behavior and the binary-cache scope of this inventory row.
 
 A hosted repository stores a store path's narinfo and NAR in one folder,
 `binary-cache/<store hash>/` (#1296), where `jf nix` finds them with AQL
-(jfrog-cli-artifactory `artifactory/commands/nix/command.go`). Nix still
+(jfrog-cli-artifactory `artifactory/commands/nix/command.go`), as the
+[jf nix page](https://docs.jfrog.com/artifactory/docs/jf-nix) documents: checksums
+"May be resolved from Artifactory `binary-cache/<store-hash>/`" **[D]**. Nix still
 uploads to `nar/<file>` and `<hash>.narinfo`: the NAR is held at `nar/<file>`
 until its narinfo arrives, then both are stored in the folder and the held
 upload is released [I]. A remote cache keeps the upstream's paths [I].
@@ -604,6 +606,16 @@ redirect, the page and storing the upload as
 `channels/<name>/<flavor>/<snapshot>/nixexprs.tar.xz` are inferred [I]. A
 remote resolves the name at the NixOS Channel Registry and caches the
 release's tarball; a virtual follows its first member that has the channel.
+
+`channels/<name>/nixexprs.tar.xz` answers 200 with the tarball of the snapshot
+`channels/<name>` redirects to (amended 2026-12-16,
+[#2501](https://github.com/weaveplatform/artifactweave/issues/2501)). JFrog's Nix guide,
+"Enter Credentials in a Channel URL", says that from Nix 2.35.5 "the channel URL must
+route directly to `nixexprs.tar.xz`" for credentials in the URL to work, and nix-channel
+unpacks a URL ending in `.tar.xz` as it is **[D]**. It checks what the channel checks, Read
+first (DV-057) and then the blackout, and the patterns refuse the tarball at its stored
+path. 7.x's status, 200 or a redirect to the snapshot's tarball, is closed code **[I]**; a
+redirect would leave the credentials to libcurl again.
 
 ## P9c Machine Learning adapter (#780)
 
@@ -927,9 +939,9 @@ keeps a release whose file the patterns reject (R3).
 | Swift | none | release list `<scope>/<name>`; release info `<v>`, `<v>.json`, `<v>/Package.swift` | Archive at `<scope>/<name>/<name>-<v>.zip`, refused with no archive headers. A remote repository names the package folder `<scope>/<name>` [I]. |
 | Terraform | a remote repository's documents under `.terraform/modules/` and `.terraform/providers/` [I] | module `versions`; provider `versions`, package metadata, mirror `index.json` and `<v>.json` | A module's `<v>/download` answers as a GET of its archive would (R9): `<ns>/<name>/<system>/<v>.zip` in a local repository, its cache path in a remote. A remote caches a provider file at its URL path below the Providers URL, else at `external/<host>/<path>`, and a GitHub module at its VCS tag path (#1260, decision 0040). Signed files pass the policy's message on. |
 | Git LFS | none | none | A transfer is checked at `objects/<xx>/<yy>/<oid>`. A download batch answers a caller who may not read 403 per object. A virtual repository checks its own patterns first and passes over a member the caller may not read, so the object answers 404 (#1540). Locks are unchanged. |
-| Nix | `nix-cache-info`, `binary-cache/<hash>/<hash>.narinfo` (a remote cache's `<hash>.narinfo` [I]) | `channels/<name>`, a snapshot's page `channels/<name>/<flavor>/<snapshot>` [I] | A NAR is checked at its stored `binary-cache/<hash>/<file>` (a remote cache's at `nar/<file>`), so patterns on the NARs leave the narinfo served. A channel tarball is checked at `channels/<name>/<flavor>/<snapshot>/nixexprs.tar.xz` [I], and the channel still names a snapshot whose tarball the patterns reject. |
+| Nix | `nix-cache-info`, `binary-cache/<hash>/<hash>.narinfo` (a remote cache's `<hash>.narinfo` [I]) | `channels/<name>`, a snapshot's page `channels/<name>/<flavor>/<snapshot>` [I] | A NAR is checked at its stored `binary-cache/<hash>/<file>` (a remote cache's at `nar/<file>`), so patterns on the NARs leave the narinfo served. A channel tarball is checked at `channels/<name>/<flavor>/<snapshot>/nixexprs.tar.xz` [I], whether asked for there or at `channels/<name>/nixexprs.tar.xz`, and the channel still names a snapshot whose tarball the patterns reject. |
 | VCS | a remote repository's refs at `<owner>/<name>/gitrefs` | none | Read permission stays on the project folder. `downloadCommit` reads no refs. |
-| Puppet | a remote repository's `.puppet/<m>/releases.json` [I] | `v3/releases`, with or without `module`; `v3/releases/<slug>`; `v3/modules/<m>`; `v3/modules` without `query` | Module search (`v3/modules?query=`) kept (R2b). The lists of every release and module keep a release whose archive the patterns reject (R3); 7.x writes Puppet's listings as stored documents, an `all.json` among them (RTFACT-26143). A remote's module record, which it reads from its upstream's `v3/modules/<m>` (#1326), is checked with the release pages, at `.puppet/<m>/releases.json` for `v3/modules/<m>` and for the blackout alone for the search [I]. So is the upstream's `v3/releases/<slug>` record a remote reads for a release its pages leave out (#1344), at `.puppet/<m>/releases.json` after Read on the module folder [I]. Archive at `<m>/<m>-<v>.tar.gz`. |
+| Puppet | a remote repository's `.puppet/<m>/releases.json` [I] | `v3/releases`, with or without `module`; `v3/releases/<slug>`; `v3/modules/<m>`; `v3/modules` without `query` | Module search (`v3/modules?query=`) kept (R2b). The lists of every release and module keep a release whose archive the patterns reject (R3); 7.x writes Puppet's listings as stored documents, an `all.json` among them (RTFACT-26143). A remote's module record, which it reads from its upstream's `v3/modules/<m>` (#1326), is checked with the release pages, at `.puppet/<m>/releases.json` for `v3/modules/<m>` and for the blackout alone for the search [I]. So is the upstream's `v3/releases/<slug>` record a remote reads for a release its pages leave out (#1344), at `.puppet/<m>/releases.json` after Read on the module folder [I]. Archive at `<m>/<m>-<v>.tar.gz`. Read on the repository comes before the lists' answers, as JFrog's fix of CVE-2026-66379 (7.146.35, 7.161.16: "An authenticated user may view private Puppet module metadata without repository read access") treats the other way as a defect. JFrog support says a remote serves the whole-repository lists (RTFACT-15072); the current REST reference (2026-12-01) drops the old note that they "work only on local and remote repositories", and a remote keeps its 400 (owner decision, #1286). |
 | Vagrant | none | the box catalog `<box>`, to a caller who could see one of its boxes | Other callers get "Vagrant box not found" as before. The catalog leaves out an entry whose box the patterns reject until P19 [I]. A box file is checked at its own `<path>.box` (#1259). |
 | Maven | `maven-metadata.xml` and files, through the item routes | none | Version tokens skip rejected releases; a remote's refused `maven-metadata.xml` counts as absent [I]. `.index/` files take the blackout alone. |
 | Docker, OCI, Helm OCI | `<image>/<tag>/manifest.json`, `<image>/sha256:<hex>/manifest.json`, `<image>/_uploads/sha256__<hex>` [I] | `tags/list`, referrers (`<image>`) | `_catalog` leaves out rejected images; a local repository's tags lists keep rejected tags. |

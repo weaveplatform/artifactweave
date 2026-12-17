@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -135,5 +136,30 @@ func TestUnitSourcePatchAndMirrorPolicy(t *testing.T) {
 		if _, err := parseSource(raw, c); err == nil {
 			t.Errorf("unsafe source accepted: %s", raw)
 		}
+	}
+}
+
+// A .tgz archive is stored as source.tar.gz, whether the archive type
+// names it or only the URL's suffix does, so both spellings share a path.
+func TestUnitSourceArchiveFileNamesTgzAsTarGz(t *testing.T) {
+	for _, d := range []sourceDocument{
+		{ArchiveType: "tgz", URL: "https://registry.example/a"},
+		{URL: "https://registry.example/a.tgz"},
+	} {
+		if got := d.archiveFile(); got != "source.tar.gz" {
+			t.Errorf("%+v: %q", d, got)
+		}
+	}
+}
+
+// A redirect may not downgrade an https source URL to http, and a missing
+// target is refused rather than allowed.
+func TestUnitSourceURLGuardRefusesDowngradeAndNil(t *testing.T) {
+	guard := sourceURLGuard(repo.Config{}, "https://registry.example/a.tar.gz")
+	if err := guard(t.Context(), nil); err == nil {
+		t.Error("a nil target was allowed")
+	}
+	if err := guard(t.Context(), &url.URL{Scheme: "http", Host: "registry.example", Path: "/a.tar.gz"}); err == nil {
+		t.Error("an https to http redirect was allowed")
 	}
 }

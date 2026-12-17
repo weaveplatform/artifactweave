@@ -328,7 +328,11 @@ func TestAccLocalMetadataRequiresReadableCompletePublication(t *testing.T) {
 	}
 }
 
-func TestAccBazelVirtualDoesNotHideUpstreamAuthenticationFailure(t *testing.T) {
+// An upstream's 401 refuses this server's credentials, not the caller's,
+// so the virtual repository passes over that member, as 7.161.26's
+// HttpRepo.shouldReturnUnfoundResource makes it an unfound resource
+// (#2502), and answers its own miss, never the challenge.
+func TestAccBazelVirtualPassesOverUpstreamAuthenticationFailure(t *testing.T) {
 	x := newRemoteCase(t)
 	x.c.PriorityResolution = repo.Flex(true)
 	if err := x.f.db.Repos().Update(t.Context(), x.c); err != nil {
@@ -342,8 +346,8 @@ func TestAccBazelVirtualDoesNotHideUpstreamAuthenticationFailure(t *testing.T) {
 	}
 	for _, tail := range []string{"metadata.json", "1.0.0/source.json"} {
 		rec := x.f.request("GET", "/artifactory/api/bazelmodules/virtual/modules/hello/"+tail)
-		if rec.Code != 401 {
-			t.Fatal(tail, rec.Code, rec.Body)
+		if rec.Code != http.StatusNotFound || rec.Header().Get("WWW-Authenticate") != "" {
+			t.Fatal(tail, rec.Code, rec.Header(), rec.Body)
 		}
 	}
 }

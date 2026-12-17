@@ -73,8 +73,9 @@ key. `repo.ResolveKey` maps `<repo>-cache` to (`<repo>`, cached) on the way in.
 - AQL, storage info, file lists and search results show `<repo>-cache`;
 - `GET`/`HEAD` on `/<repo>-cache/<path>` read cache only; `DELETE` and
   `api/zap` may target the alias, with distinct delete versus metadata-expiry effects;
-- repository listings, configuration CRUD and permission targets never see `-cache`
-  (`ANY REMOTE` and a remote's own grants cover its cache);
+- repository listings and configuration CRUD never see `-cache`, and `ANY REMOTE` and a
+  remote's own grants cover its cache; a permission target may name `<remote>-cache`,
+  which 7.161.26 treats as the remote itself, so it covers both (decision 0006);
 - deleting the remote deletes its cache;
 - properties can be set on cache items.
 
@@ -166,6 +167,20 @@ search's metadata read keep Read alone, since 7.x saves nothing for them. The se
 **Anything** permission gives the readers group Read only, and **Any Remote** grants no
 one anything, as 7.x has shipped them since 7.84.3, so a new user or anonymous fills no
 remote cache until an administrator grants Deploy/Cache.
+
+**A cache fill at the storage quota is refused ([#2497](https://github.com/weaveplatform/artifactweave/issues/2497)).**
+The deploy check that `downloadAndSave` runs on the cache path ends with
+`RepositoryServiceImpl.assertStorageQuota`, global first and then the project's, so at
+either quota's limit 7.161.26 refuses the fill and `DownloadServiceImpl` answers the
+`RepoRejectException`: 413 `Rejected artifact download request: Datastore disk usage is
+too high. ...`, or the project quota's message, with no challenge. The file is not
+served, since the fall back to an expired copy catches only `IOException`. artifactweave
+answers the same on the item route, through a virtual repository too (decision 0008, R3),
+and a format route answers the quota's own 413 [I]. It checks the quota when the fill
+commits rather than before the download, which the client cannot tell apart. A copy the
+cache holds is still served, a remote that stores nothing still streams, and an enabled
+quota that cannot measure its volume, which 7.x lacks, still serves the fill without
+keeping it.
 
 **An assumed-offline remote answers its miss 404 ([#1601](https://github.com/weaveplatform/artifactweave/issues/1601)).**
 While the circuit holds the upstream assumed offline, a read asks it nothing and serves

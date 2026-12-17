@@ -143,7 +143,7 @@ func testPeerEventTimeRecovery(t *testing.T, driver peers.Driver) {
 			}
 		}
 	}
-	expectMirrorStatus(t, a, b, "SYNCED", "HEALTHY")
+	expectMirrorStatus(t, a, b, "SYNC", "HEALTHY")
 	t.Logf("Operator fullSync adopted checkpoint %d. Two ordered deployments committed once through %d.", checkpoint.LastSeq, adopted.LastSeq)
 }
 

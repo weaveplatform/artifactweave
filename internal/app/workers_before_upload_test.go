@@ -19,7 +19,7 @@ import (
 // TestAccWorkersBeforeUploadOverStores runs BEFORE_UPLOAD and
 // BEFORE_CREATE workers (HOOK-03) through the real server, engine and
 // worker-host pool over SQLite and PostgreSQL. Filtered to wup-local, the
-// upload worker refuses *.secret with 403 in the Artifactory envelope,
+// upload worker refuses *.secret with 409 in the Artifactory envelope,
 // warns on *.tmp with X-JFrog-Worker-Warning, moves *.move to wup-other
 // with modifiedRepoPath and refuses when it is sent a credential header;
 // a worker saved under the alias BEFORE_UPLOAD_REQUEST refuses *.alias
@@ -111,8 +111,8 @@ func testWorkersBeforeUploadOverStores(t *testing.T, backend string) {
 	}
 	refused := func(method, path, body string, headers map[string]string, message string) {
 		t.Helper()
-		_, out := must(403, method, path, body, headers)
-		if want := `{"errors":[{"message":"` + message + `","status":403}]}`; out != want {
+		_, out := must(409, method, path, body, headers)
+		if want := `{"errors":[{"message":"` + message + `","status":409}]}`; out != want {
 			t.Fatalf("%s %s: %s, want %s", method, path, out, want)
 		}
 		must(404, http.MethodGet, "/artifactory/api/storage/"+strings.TrimPrefix(path, "/artifactory/"), "", nil)
@@ -175,7 +175,7 @@ func testWorkersBeforeUploadOverStores(t *testing.T, backend string) {
 		t.Fatal(err)
 	}
 	if resp, out := send(http.MethodPut, "/artifactory/wup-local/arc/x.zip", zbuf.Bytes(),
-		map[string]string{"X-Explode-Archive": "true"}); resp.StatusCode != 403 || !strings.Contains(out, "no arc/f.denied") {
+		map[string]string{"X-Explode-Archive": "true"}); resp.StatusCode != 409 || !strings.Contains(out, "no arc/f.denied") {
 		t.Fatalf("explode: %d %s", resp.StatusCode, out)
 	}
 	must(404, http.MethodGet, "/artifactory/wup-local/arc/ok.txt", "", nil)
@@ -183,7 +183,7 @@ func testWorkersBeforeUploadOverStores(t *testing.T, backend string) {
 	// A restore from the trash into wup-local asks BEFORE_CREATE there,
 	// and a refusal leaves the item in the trash.
 	must(204, http.MethodDelete, "/artifactory/wup-other/r", "", nil)
-	if resp, out := send(http.MethodPost, "/artifactory/api/trash/restore/wup-other/r?to=wup-local/r.denied", nil, nil); resp.StatusCode != 403 ||
+	if resp, out := send(http.MethodPost, "/artifactory/api/trash/restore/wup-other/r?to=wup-local/r.denied", nil, nil); resp.StatusCode != 409 ||
 		!strings.Contains(out, "no r.denied") {
 		t.Fatalf("restore: %d %s", resp.StatusCode, out)
 	}

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/weaveplatform/artifactweave/internal/access/accesstest"
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
@@ -421,6 +422,92 @@ func TestUnitRemoteFilePath(t *testing.T) {
 	} {
 		if got, ok := remoteFilePath("https://releases.hashicorp.com", target); ok {
 			t.Errorf("remoteFilePath(%q) = %q, want no file", target, got)
+		}
+	}
+}
+
+// target sets the paths the reader may read in the remote to paths alone.
+func (f *remoteFixture) target(paths ...string) {
+	f.t.Helper()
+	permission, err := f.db.Permissions().Get(f.t.Context(), "remote-read")
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	resource := permission.Resources[accessapi.ResourceArtifact]
+	resource.Targets["remote"] = accesstest.Target{Include: paths}
+	permission.Resources[accessapi.ResourceArtifact] = resource
+	if err := f.db.Permissions().Update(f.t.Context(), permission); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// 7.x checks a remote's patterns and Read at one path
+// (RemoteRepoBase.checkDownloadIsAllowed), and RTFACT-30802's working
+// includes, .terraform/** and the files' folder, admit every provider
+// answer, so a permission target written for 7.x's cache does too. One on
+// the registry identity's folder, or on the files alone, gives the
+// document's refusal (#1291).
+func TestAccRemoteProviderReadAtTheDocumentsCachePaths(t *testing.T) {
+	f := newProviderFixture(t)
+	archive := f.release(f.up, "hashicorp/null", "1.0.0", "/terraform-provider-null/1.0.0")
+	upstream, _ := url.Parse(f.up.URL)
+	mirror := prefix + "remote/providers/" + upstream.Host + "/hashicorp/null/"
+
+	f.target(".terraform/**", "terraform-provider-null/**")
+	f.resolve("reader", "hashicorp/null", "1.0.0", archive)
+	wantListed(t, f.get("reader", mirror+"index.json"), "1.0.0")
+	got := f.get("reader", mirror+"1.0.0.json")
+	var doc struct {
+		Archives map[string]remoteMirrorArchive `json:"archives"`
+	}
+	if got.Code != http.StatusOK || json.Unmarshal(got.Body.Bytes(), &doc) != nil {
+		t.Fatalf("mirror archives %d %s", got.Code, got.Body)
+	}
+	expect(t, f.get("", doc.Archives["linux_amd64"].URL), http.StatusOK)
+
+	for _, paths := range [][]string{
+		{"hashicorp/null/**", "terraform-provider-null/**"},
+		{"terraform-provider-null/**"},
+	} {
+		f.target(paths...)
+		for _, document := range []string{
+			remoteProviderBase + "versions",
+			remoteProviderBase + "1.0.0/download/linux/amd64",
+			mirror + "index.json",
+			mirror + "1.0.0.json",
+		} {
+			wantErrors(t, f.get("reader", document), http.StatusForbidden, "Forbidden")
+		}
+	}
+
+	// A version list keeps a platform whose package metadata the caller
+	// may read, the path known before the metadata is read [I].
+	f.target(".terraform/providers/hashicorp/null/versions", "terraform-provider-null/**")
+	wantErrors(t, f.get("reader", remoteProviderBase+"versions"), http.StatusNotFound,
+		"Terraform module or operation not found")
+}
+
+// The module documents follow the providers' evidence [I]: the version list
+// and a version's /download are checked at .terraform/modules/..., the
+// archive at its own cache path (#1291).
+func TestAccRemoteModuleReadAtTheDocumentsCachePaths(t *testing.T) {
+	f := newRemoteFixture(t)
+	f.modules("1.0.0", "2.0.0")
+
+	f.target(".terraform/**", "archives/**")
+	wantListed(t, f.do("GET", remoteModuleBase+"versions", "reader"), "1.0.0", "2.0.0")
+	expect(t, f.do("GET", f.signed("1.0.0", "reader"), ""), http.StatusOK)
+
+	f.target(".terraform/modules/ns/name/aws/versions",
+		".terraform/modules/ns/name/aws/2.0.0/download", "archives/**")
+	wantListed(t, f.do("GET", remoteModuleBase+"versions", "reader"), "2.0.0")
+	wantErrors(t, f.do("GET", remoteModuleBase+"1.0.0/download", "reader"),
+		http.StatusForbidden, "Forbidden")
+
+	for _, paths := range [][]string{{"ns/name/aws/**", "archives/**"}, {"archives/**"}} {
+		f.target(paths...)
+		for _, document := range []string{remoteModuleBase + "versions", remoteModuleBase + "1.0.0/download"} {
+			wantErrors(t, f.do("GET", document, "reader"), http.StatusForbidden, "Forbidden")
 		}
 	}
 }

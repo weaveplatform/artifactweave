@@ -159,7 +159,7 @@ func (s ArtifactoryAPI) GetAllBuilds(
 // PublishBuildInfo). The handler reads the raw body the router's request
 // details kept rather than the decoded one, which would drop the fields the
 // spec does not list. BEFORE_BUILD_INFO_SAVE workers run before anything is
-// stored (HOOK-07): a STOP answers 403 with the worker's message, and a WARN
+// stored (HOOK-07): a STOP answers 409 with the worker's message, and a WARN
 // publishes with X-JFrog-Worker-Warning, which the router's GateWrites
 // writes.
 func (s ArtifactoryAPI) UploadBuild(
@@ -176,7 +176,7 @@ func (s ArtifactoryAPI) UploadBuild(
 	}
 	pub, err := svc.Publish(ctx, project, httpkit.RawBody(ctx), p.Name, a)
 	if err != nil {
-		// A BEFORE_BUILD_INFO_SAVE refusal is 403 with the worker's
+		// A BEFORE_BUILD_INFO_SAVE refusal is 409 with the worker's
 		// message, not the denial buildError answers a missing permission
 		// with (HOOK-07).
 		if _, refused := gateRefusal(err); refused {

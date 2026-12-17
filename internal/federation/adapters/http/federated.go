@@ -30,15 +30,15 @@ type FederatedOperations interface {
 	Administrator(ctx context.Context) error
 }
 
-// Answers of the federated repository operations. configSync's and the URL
-// rewrite's are 7.161.26's (FederatedRepoResource.java:424,
-// FederatedReplaceUrlResource.java:137-140); migrate's and convertToLocal's
-// bodies are closed source, and jfrog-client-go's ConvertLocalToFederated
-// reads only the status, so theirs are artifactweave's [I].
+// Answers of the federated repository operations, all 7.161.26's:
+// configSync's and the URL rewrite's (FederatedRepoResource.java:424,
+// FederatedReplaceUrlResource.java:137-140), and migrate's and
+// convertToLocal's (FederatedRepoResource.migrate and convertToLocal).
+// convertToLocal names the requested keys in Java's list form, "[a, b]".
 const (
 	msgConfigSync = "Configuration sync executed successfully"
-	msgMigrated   = "Repository '%s' was converted to a federated repository"
-	msgConverted  = "Converted to local repositories: %s"
+	msgMigrated   = "Migration finished successfully"
+	msgConverted  = "Successfully converted from federated to local repositories: [%s]"
 )
 
 // FED-04's answers. reconnect's `true` is research 40 §7's; the others'
@@ -128,7 +128,7 @@ func (a FederatedAPI) ConvertLocalRepositoryToFederated(
 	if err := ops.Migrate(ctx, req.RepoKey); err != nil {
 		return nil, federatedError(ctx, req.RepoKey, err)
 	}
-	return artgen.ConvertLocalRepositoryToFederated200TextResponse(fmt.Sprintf(msgMigrated, req.RepoKey)), nil
+	return artgen.ConvertLocalRepositoryToFederated200TextResponse(msgMigrated), nil
 }
 
 // ConvertFederatedRepositoryToLocal converts each listed federated
@@ -155,7 +155,7 @@ func (a FederatedAPI) ConvertFederatedRepositoryToLocal(
 	switch {
 	case len(failed) == 0:
 		err = body.FromConvertFederatedRepositoryToLocal200JSONResponseBody0(
-			fmt.Sprintf(msgConverted, strings.Join(converted, ", ")))
+			fmt.Sprintf(msgConverted, strings.Join(keys, ", ")))
 	case len(converted) == 0:
 		return artgen.ConvertFederatedRepositoryToLocal400JSONResponse{FailedConversionRepositories: &failed}, nil
 	default:

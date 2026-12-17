@@ -107,7 +107,9 @@ func (d GateDecision) Refusal(action string) error {
 
 // GateRefusal is a worker's refusal of an operation. Core services that run
 // a gate return it, and each API's HTTP layer finds it with errors.As and
-// answers 403 with Message in its own envelope (baseline rule 8).
+// answers 409 with Message in its own envelope, as 7.161.26's
+// UnifiedEventServiceImpl.dispatchUnifiedEvent turns every STOP into a 409
+// (#2505; this replaces baseline rule 8's 403).
 type GateRefusal struct {
 	Action, Worker, Message string
 }
@@ -115,8 +117,8 @@ type GateRefusal struct {
 // Error returns the worker's message.
 func (e *GateRefusal) Error() string { return e.Message }
 
-// Is makes errors.Is(err, kernel.ErrForbidden) hold.
-func (e *GateRefusal) Is(target error) bool { return target == kernel.ErrForbidden }
+// Is makes errors.Is(err, kernel.ErrConflict) hold.
+func (e *GateRefusal) Is(target error) bool { return target == kernel.ErrConflict }
 
 // GateWarningHeader carries a WARN decision's messages to the client [I]:
 // JFrog documents WARN as "proceed with a warning" and names no header, so

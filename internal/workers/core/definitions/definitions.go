@@ -174,17 +174,22 @@ func admit(ctx context.Context, project string) (p kernel.Principal, platform bo
 	return p, false, kernel.ErrForbidden
 }
 
-// CanAuthor reports whether an admitted administrator may supply code that
-// runs with the recorded creator's full user permissions. A mixed token can
-// carry applied-permissions/user and still cap the resources it may access.
-func CanAuthor(p kernel.Principal, creator string) bool {
-	if creator == "" || p.Name != creator || accessapi.NarrowedToken(p) {
-		return false
-	}
-	return p.TokenID == "" || !slices.ContainsFunc(p.Scope.Entries, func(e kernel.ScopeEntry) bool {
+// CanAuthor reports whether an admitted administrator, a platform one when
+// platform is set, may supply code for a worker the creator saved, code
+// that runs with the creator's full user permissions. Any platform
+// administrator may, as 7.x's Update Worker asks only for Platform Admin
+// (#2505); a project administrator only as the recorded creator, since
+// another project administrator would gain the creator's permissions.
+// Either must act with full execution scope: a mixed token can carry
+// applied-permissions/user and still cap the resources it may access.
+func CanAuthor(p kernel.Principal, platform bool, creator string) bool {
+	if accessapi.NarrowedToken(p) || p.TokenID != "" && slices.ContainsFunc(p.Scope.Entries, func(e kernel.ScopeEntry) bool {
 		return e.Kind == kernel.ScopeArtifact || e.Kind == kernel.ScopeBuild ||
 			e.Kind == kernel.ScopeRepo || e.Kind == kernel.ScopeProject
-	})
+	}) {
+		return false
+	}
+	return platform || creator != "" && p.Name == creator
 }
 
 // scope is the project a save acts for: the body's projectKey, which the
@@ -559,7 +564,7 @@ func (s *Service) Update(ctx context.Context, in Save) error {
 		}
 		// Compare against the locked revision. The hash covers decoded source,
 		// so a full deploy can repeat the same code in either wire encoding.
-		if in.SourceCode != nil && (compileErr != nil || hash != before.ProgramHash) && !CanAuthor(p, before.CreatedBy) {
+		if in.SourceCode != nil && (compileErr != nil || hash != before.ProgramHash) && !CanAuthor(p, platform, before.CreatedBy) {
 			return kernel.ErrForbidden
 		}
 		if compileErr != nil {

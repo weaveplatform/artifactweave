@@ -26,10 +26,12 @@
 //
 //   - Serves: whether a package type is releasebundles.
 //   - Handler: the hooks that refuse a client's file write (Admit: a
-//     deploy, a checksum deploy or sidecar, a copy or move landing), folder
-//     create (AdmitFolder), property change (AdmitAnnotation) and file
-//     delete, so a move out too (Deleting), each with Refusal's 403 and
-//     Message. It keeps no package index.
+//     deploy, a checksum deploy or sidecar with 7.x's 404, a copy or move
+//     landing with item.ReleaseBundlesTransfer's 400), folder create
+//     (AdmitFolder, the deploy's 404), property change (AdmitAnnotation)
+//     and file delete (Deleting), the last two with Refusal's 403 and
+//     Message. item.Service.Transfer refuses a copy or move from or to the
+//     repository before any hook runs. It keeps no package index.
 //
 // # Invariants
 //
@@ -59,8 +61,9 @@
 //
 // # Status
 //
-// Implemented P15 (RB-04). The refusal's status and text are [I], logged on
-// #216 for the P19 capture.
+// Implemented P15 (RB-04). The deploy and the copy and move refusals are
+// 7.161.26's (#2504); the property change and delete refusals' status and
+// text stay [I].
 //
 // # Testing
 //

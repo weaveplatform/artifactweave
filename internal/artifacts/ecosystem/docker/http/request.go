@@ -9,6 +9,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	layout "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/docker"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
 // Request is a registry request with its operation parsed and, for an
@@ -109,17 +110,35 @@ func (q Request) Require(r *http.Request, path string, want accessapi.Actions) e
 // printed for a manifest and a layer on 5.5.1 to 6.5.2 (RTFACT-15115,
 // RTFACT-17727, RTFACT-17858, RTFACT-21122) [I]. An anonymous caller is
 // refused the same way, with 403, not 401: anonymous access is on for it
-// to have got this far, and 6.19 and 6.20 answered an anonymous pull 403
-// with this message and the user 'anonymous' (RTFACT-21825, RTFACT-22867)
-// [I]. A 401 would only make containerd fetch another anonymous token and
-// ask again.
+// to have got this far: 7.x sends a manifest read through its download
+// with a response whose authorization-required answer is a 403, not a
+// challenge (DockerManifestResponse.sendAuthorizationRequired, 7.161.26),
+// and 6.19 and 6.20 answered an anonymous pull 403 with this message and
+// the user 'anonymous' (RTFACT-21825, RTFACT-22867). A 401 would only make
+// containerd fetch another anonymous token and ask again.
+//
+// A refused manifest or blob pull is an apierror.Hideable: while the
+// global hideUnauthorizedResources is on, the download answers 404 in its
+// place (DownloadServiceImpl.shouldHideUnauthorisedResponse, 7.161.26), and
+// the registry's 404 for what it does not hold is MANIFEST_UNKNOWN or
+// BLOB_UNKNOWN [I: the envelope 7.x writes is closed code]. A blob is
+// hidden as a manifest is, so a pull answers the same whichever file it
+// reads first. Tags lists and referrers keep the 403: their handlers are
+// closed code, and nothing shows them reading through the download.
 func (q Request) refuse(method string, p kernel.Principal) error {
 	switch scopeActions(q.Kind, method) {
 	case actionPull:
-		return Errorf(http.StatusForbidden, CodeUnauthorized,
+		refusal := Errorf(http.StatusForbidden, CodeUnauthorized,
 			"The client does not have permission for %s: Download request for repo:path "+
 				"'%s:%s' is forbidden for user: '%s'.",
 			q.Kind.noun(), q.storageKey(), q.storagePath(), refusedUser(p))
+		switch q.Kind {
+		case KindManifest:
+			return apierror.Hide(refusal, manifestUnknown(q))
+		case KindBlob:
+			return apierror.Hide(refusal, blobUnknown(q.Reference))
+		}
+		return refusal
 	case actionDelete:
 		// No capture shows 7.x refusing a delete; the sentence follows the
 		// push's [I].
