@@ -91,4 +91,9 @@ func (clonedTransport) Progress(context.Context, string) (int64, int64, error) {
 	return 0, 0, nil
 }
 
+// Diverged and Abandon serve only maintenance, which a clone being prepared
+// does not run; its streams go with the federation hook's discard.
+func (clonedTransport) Diverged(context.Context, string) (bool, error) { return false, nil }
+func (clonedTransport) Abandon(context.Context, string) error          { return nil }
+
 var errClonedTransport = fmt.Errorf("a clone being prepared sends no distribution entry: %w", kernel.ErrInvalid)

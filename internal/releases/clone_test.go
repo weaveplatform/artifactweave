@@ -152,4 +152,10 @@ func TestUnitClonedTransport(t *testing.T) {
 	if err := errors.Join(err, tr.Wake(ctx, "dist:1"), tr.Cancel(ctx, "dist:1"), tr.Close(ctx, "dist:1")); err != nil || sent != 0 || acked != 0 {
 		t.Fatalf("no-op calls: %d %d %v", sent, acked, err)
 	}
+	if diverged, err := tr.Diverged(ctx, "dist:1"); err != nil || diverged {
+		t.Fatalf("Diverged: %v %v", diverged, err)
+	}
+	if err := tr.Abandon(ctx, "dist:1"); err != nil {
+		t.Fatalf("Abandon: %v", err)
+	}
 }
