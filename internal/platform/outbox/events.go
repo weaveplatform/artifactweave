@@ -67,6 +67,12 @@ type EventStore interface {
 	PruneAcknowledged(ctx context.Context, origin string, through int64) (int64, error)
 }
 
+// DispatchWorkPrefix begins the work kind of every consumer's event
+// dispatch. It lives here, not in events, so the metadata store can find
+// that work (when an instance is cloned) without importing the bus that
+// imports it.
+const DispatchWorkPrefix = "events.dispatch/"
+
 // ValidateConsumer checks the bounded, UTF-8 identity of a consumer position.
 func ValidateConsumer(origin, consumer string) error {
 	if origin == "" || len(origin) > 256 || !utf8.ValidString(origin) || strings.IndexByte(origin, 0) >= 0 {

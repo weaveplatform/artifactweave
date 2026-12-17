@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/weaveplatform/artifactweave/internal/platform/events"
 	"github.com/weaveplatform/artifactweave/internal/platform/instance"
 	"github.com/weaveplatform/artifactweave/internal/platform/outbox"
 )
@@ -100,7 +99,7 @@ func (s *Store) moveEventOrigin(ctx context.Context, from, to string) error {
 		return err
 	}
 	for _, k := range kinds {
-		if !strings.HasPrefix(k, events.WorkKind("")) {
+		if !strings.HasPrefix(k, outbox.DispatchWorkPrefix) {
 			continue
 		}
 		if _, err := s.Exec(ctx, "clone: move the event dispatch work",
