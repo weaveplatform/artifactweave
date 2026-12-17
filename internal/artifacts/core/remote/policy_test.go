@@ -247,11 +247,11 @@ func TestAccPolicyFailureClassesPreserveGoodMetadata(t *testing.T) {
 		expected int
 	}{
 		{"temporary stale", 503, false, 200},
-		{"temporary hard", 503, true, 503},
+		{"temporary hard", 503, true, 200},
 		{"auth denied", 401, false, 401},
 		{"forbidden", 403, false, 403},
 		{"throttled stale", 429, false, 200},
-		{"throttled hard", 429, true, 429},
+		{"throttled hard", 429, true, 200},
 		{"origin missing retained copy", 404, false, 200},
 		{"origin missing hard retained copy", 404, true, 200},
 	} {

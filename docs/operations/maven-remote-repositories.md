@@ -56,8 +56,8 @@ If an expired cached snapshot or raw metadata file is still complete and its
 origin now answers 404, a direct GET/HEAD retains the copy, advances its validation
 clock and creates no negative entry. Read alone is sufficient for this retained
 copy. Existing current-source, path, pattern and permission fences still apply.
-A fresh or unique immutable copy needs no origin check. Network 5xx/timeouts keep
-their existing `hardFail` and stale-cache rules, without advancing validation time;
+A fresh or unique immutable copy needs no origin check. Network 5xx/timeouts serve
+an expired copy whatever `hardFail` says (#2515), without advancing validation time;
 the stricter HTTP cache rules remain unchanged. Maven snapshot virtuals use the
 same direct remote selection; a Generic virtual retains its standard member walk.
 See the [primary source trace](../research/expired-remote-copy.md) for the clock

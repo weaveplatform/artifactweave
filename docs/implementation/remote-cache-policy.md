@@ -47,8 +47,9 @@ validation before it clears the failure count. Setting
 `assumedOfflinePeriodSecs=0` immediately disables an existing interval. Resolved
 source credential changes reset its availability state.
 
-During cooldown, a request needing upstream returns eligible stale bytes when
-hardFail is false, otherwise a sanitized failure. A fresh immutable hit remains a
+During cooldown, a file read returns its retained bytes whatever hardFail says
+(decision 0007, #1601); another request needing upstream returns eligible stale
+bytes when hardFail is false, otherwise a sanitized failure. A fresh immutable hit remains a
 hit. One source-wide demand probes when the interval expires; concurrent paths
 wait for that outcome before resolving their own representations. Availability
 state survives a process restart. A transient/no-store recovery probe validates
@@ -56,8 +57,11 @@ and discards its owned body before each caller obtains its own response.
 
 429 records a separate Retry-After cooldown, bounded to 1–300 seconds, and never
 becomes a negative or a connection outage. Timeouts, disconnects, 429 and 5xx may
-fall back to complete prior bytes unless hardFail or HTTP cache rules prohibit
-it. 401/403, invalid destinations, corrupt checksums, MIME failures and incomplete
+fall back to complete prior bytes unless HTTP cache rules prohibit it. For a
+file read hardFail does not prohibit it: 7.161.26's handleGenericException throws
+only without an expired copy and internalGetInfo returns that copy [S], although
+JFrog's docs say hardFail fails immediately (#2515). hardFail still refuses a
+document 7.x keeps in memory [I]. 401/403, invalid destinations, corrupt checksums, MIME failures and incomplete
 validation cannot fall back. Failed refreshes do not advance validation time.
 The original failure travels with a shared stale result so every waiter applies
 its own hardFail policy.

@@ -555,7 +555,11 @@ func TestAccPolicySecurityTimeoutAndZeroNegativeTTL(t *testing.T) {
 		defer gate.Release()
 		w.up.Set("/meta.txt", fakeupstream.Resource{Fault: fakeupstream.Fault{BeforeHeaders: gate}})
 		w.mustRead(q, "good")
+		// hardFail serves the expired copy too (#2515); a document 7.x
+		// keeps in memory still times out.
 		q.Repo.HardFail = ptr(true)
+		w.mustRead(q, "good")
+		q.Resource.NoCacheFile = true
 		_, err := w.read(q)
 		var f *source.HTTPError
 		if !errors.As(err, &f) || f.Kind != source.FailureKindTimeout {
@@ -577,9 +581,14 @@ func TestAccPolicySecurityTimeoutAndZeroNegativeTTL(t *testing.T) {
 	})
 }
 
+// TestAccPolicySharedFallbackHonorsEachCallersHardFail: waiters sharing a
+// failed refresh each apply their own hardFail. A file's expired copy is
+// served whatever hardFail says (#2515), so this reads a document 7.x keeps
+// in memory, which hardFail still refuses.
 func TestAccPolicySharedFallbackHonorsEachCallersHardFail(t *testing.T) {
 	w := policyFixture(t)
 	q := w.request("meta.txt", source.ResourceKindMetadata)
+	q.Resource.NoCacheFile = true
 	w.up.Set("/meta.txt", fakeupstream.Resource{Body: []byte("good")})
 	w.mustRead(q, "good")
 	w.clock.Advance(time.Hour)

@@ -66,3 +66,45 @@ func TestAccPolicyHardFailure(t *testing.T) {
 		t.Fatalf("assumed offline: %v", err)
 	}
 }
+
+// TestAccPolicyHardFailServesExpiredCopy: hardFail does not refuse an
+// expired cached file when the upstream cannot be reached, times out, or
+// answers 429 or 5xx: 7.161.26's RemoteRepoBase.handleGenericException
+// throws only with no expired copy, and internalGetInfo returns the expired
+// copy for any unfound upstream answer. A document 7.x keeps in memory
+// still fails under hardFail.
+func TestAccPolicyHardFailServesExpiredCopy(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		resource fakeupstream.Resource
+		document bool
+		served   bool
+	}{
+		{"unreachable", fakeupstream.Resource{Fault: fakeupstream.Fault{DropConnection: true}}, false, true},
+		{"an upstream 503", fakeupstream.Resource{Status: 503}, false, true},
+		{"an upstream 429", fakeupstream.Resource{Status: 429}, false, true},
+		{"a document kept in memory", fakeupstream.Resource{Fault: fakeupstream.Fault{DropConnection: true}}, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := policyFixture(t)
+			q := w.request("meta.txt", source.ResourceKindMetadata)
+			q.Resource.NoCacheFile = tc.document
+			q.Repo.HardFail = ptr(true)
+			w.up.Set("/meta.txt", fakeupstream.Resource{Body: []byte("good")})
+			w.mustRead(q, "good")
+			w.clock.Advance(time.Hour)
+			w.up.Set("/meta.txt", tc.resource)
+			r, err := w.read(q)
+			if tc.served {
+				if err != nil || w.bytes(r) != "good" {
+					t.Fatalf("expired copy: %v", err)
+				}
+				return
+			}
+			var failure *source.HTTPError
+			if !errors.As(err, &failure) || errors.As(err, new(*source.HardFailure)) {
+				t.Fatalf("document: %v", err)
+			}
+		})
+	}
+}

@@ -124,7 +124,8 @@ no catch on the way up takes it (`ArtifactoryVirtualDownloadStrategy.processStan
 `VirtualRepo.getInfo`, and `DownloadServiceImpl.processDownloadInternal`, which catches only
 `IOException`), so `RepoFilter.doDownload` answers 500 `Could not process download request:
 <remote>: Error in getting information for '<path>'.` **[S]**, for a direct read of the
-remote as for a virtual over it. An upstream's own HTTP answer, a 5xx included, is still an
+remote as for a virtual over it. A `hardFail` member that holds an expired copy serves it
+and the walk stops there: 7.161.26's `RemoteRepoBase.handleGenericException` throws only when no expired copy is cached, and `internalGetInfo` returns the expired copy for any unfound upstream answer **[S]**, although JFrog's docs say `hardFail` fails immediately. An upstream's own HTTP answer, a 5xx included, is still an
 unfound resource, and a remote already assumed offline is not asked, so neither stops the
 walk. The package handlers' shared walk, the item route's and Docker's manifest, blob and
 tag-list walks stop with the same 500; that 7.x's closed package handlers do is **[I]**. A

@@ -3,6 +3,7 @@ package artifacts_test
 import (
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/upstream/fakeupstream"
@@ -112,6 +113,52 @@ func TestAccVirtualStopsOnHardFailRemote(t *testing.T) {
 			}
 			wantFetched(t, "direct", w.do(http.MethodGet, "/artifactory/dead-direct/f.bin", "admin", ""),
 				500, errorBody(t, 500, "Could not process download request: dead-direct: Error in getting information for 'f.bin'."))
+		})
+	}
+}
+
+// TestAccVirtualServesHardFailRemotesExpiredCopy: a hardFail remote member
+// that cannot reach its upstream but holds an expired copy serves that copy,
+// and the walk does not go on to the next member (#2515): 7.161.26's
+// handleGenericException throws only without an expired copy, and
+// internalGetInfo returns the copy. JFrog's docs say hardFail "fails
+// immediately"; this follows the source.
+func TestAccVirtualServesHardFailRemotesExpiredCopy(t *testing.T) {
+	for _, backend := range []string{"sqlite", "postgres"} {
+		t.Run(backend, func(t *testing.T) {
+			w := newVirtualRemoteWorld(t, backend)
+			up := fakeupstream.New(t, fakeupstream.Options{})
+			const meta = "/org/acme/lib/maven-metadata.xml"
+			body := func(v string) fakeupstream.Resource {
+				return fakeupstream.Resource{
+					Body:   []byte("<metadata><version>" + v + "</version></metadata>"),
+					Header: http.Header{"Content-Type": {"application/xml"}},
+				}
+			}
+			up.Set(meta, body("hard"))
+			w.upMaven.Set(meta, body("next"))
+			for _, c := range []repo.Config{
+				{
+					Key: "hard-maven", Class: repo.Remote, PackageType: repo.Maven, URL: up.URL,
+					HardFail: ptr(true), RetrievalCachePeriodSecs: new(0),
+				},
+				{
+					Key: "v-hard-maven", Class: repo.Virtual, PackageType: repo.Maven,
+					Repositories: []string{"hard-maven", "maven-remote"},
+				},
+			} {
+				if err := w.rt.Store.Repos().Create(t.Context(), *repo.Defaults(&c)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			want := "<metadata><version>hard</version></metadata>"
+			wantFetched(t, "fill", w.do(http.MethodGet, "/artifactory/hard-maven"+meta, "admin", ""), 200, want)
+			up.Set(meta, fakeupstream.Resource{Fault: fakeupstream.Fault{DropConnection: true}})
+			wantFetched(t, "direct", w.do(http.MethodGet, "/artifactory/hard-maven"+meta, "admin", ""), 200, want)
+			got := w.do(http.MethodGet, "/artifactory/v-hard-maven"+meta, "admin", "")
+			if got.Code != 200 || !strings.Contains(got.Body.String(), "<version>hard</version>") {
+				t.Fatalf("virtual: %d %s, want hard-maven's expired copy", got.Code, got.Body)
+			}
 		})
 	}
 }
