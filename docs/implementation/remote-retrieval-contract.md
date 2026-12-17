@@ -882,8 +882,9 @@ indexes. Complete archive validation precedes admission; selector resolution pre
 original package bytes. Signed URLs retain original credential references for current
 scope/revocation/password/anonymous checks, in addition to source and digest binding.
 P28/#668 adds bounded vanity chains, checksum files, GitHub shorthand selectors and
-portable delivery for plain TAR/single compressed files; its complete snapshot/native
-matrix and final qualification remain tracked there. Provider remotes retain #632 and
+portable delivery for plain TAR/single compressed files; #1734 qualified its
+snapshot/native matrix on Linux CI. Generic Git/Hg/SSH/cloud sources remain
+unadmitted pending a credential and transport design. Provider remotes retain #632 and
 virtual resolution P10. Controlled native proof does not replace #216 vendor captures.
 
 **Smart Remote checkpoint (#634).** [Runtime and evidence](smart-remote.md) now cover

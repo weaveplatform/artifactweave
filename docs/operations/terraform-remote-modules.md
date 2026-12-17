@@ -43,9 +43,9 @@ GitHub chooses an unqualified branch/tag-name collision; the server does not inv
 precedence. Mutable-ref snapshots follow normal cache freshness/offline rules and
 may retain older bytes while fresh; a ref is not inherently immutable.
 This is snapshot retrieval,
-not a general Git clone, submodule or LFS implementation. The precise snapshot/ref
-matrix and full qualification remain owned by
-[P28 #668](https://github.com/weaveplatform/artifactweave/issues/668).
+not a general Git clone, submodule or LFS implementation. The snapshot/ref matrix
+below was qualified on Linux CI by #1734 (see "Implemented forms and remaining
+owners").
 
 Snapshot delivery preserves `.gitmodules`, LFS pointers and already-materialized
 LFS data as archive content. It does not initialize submodules, follow `.lfsconfig`
@@ -63,6 +63,14 @@ document to 16 MiB. Chains permit ten documents; requested/effective URL identit
 detect cycles, including during cached/offline resolution. Relative children use
 the sanitized final response base and their own queries. These bounded server rules
 are explicit local choices, not a claim that all native getter quirks match 7.x.
+They differ from the pinned [go-getter v1.8.6](https://github.com/hashicorp/go-getter/blob/v1.8.6/get_http.go)
+in four known ways: its `HttpGetter.Get` accepts any 2xx, checks no HTML media type
+and resolves no relative source against the response, and its `Client.Get` refuses
+an inline `checksum=` on a URL that is not an archive ("checksum cannot be specified
+for directory download"). This adapter instead requires 200, requires an HTML media
+type, resolves relative sources, and carries a vanity URL's checksum to the archive
+the chain selects [I]. The client never contacts the vanity chain itself; it
+receives only the signed archive URL.
 
 `checksum=file:<absolute-http(s)-URL>` retrieves one bounded checksum document under
 the same destination/credential/current-source rules as the archive. It accepts a
@@ -100,6 +108,34 @@ retained link names/targets at 64 MiB, each target at 8 KiB, expansion depth at 
 and total parent/target traversal at 4,194,304 components. Metadata is bounded by 16 MiB;
 a version response permits at most 256 location lookups to establish exact readable
 archive paths. Larger discovery fails explicitly rather than returning a partial list.
+
+### Implemented forms and remaining owners
+
+[P28 #668](https://github.com/weaveplatform/artifactweave/issues/668) implemented
+the forms above in #1734: header/HTML vanity chains, absolute HTTP(S) checksum
+files, GitHub shorthand subdirectories, the GitHub snapshot ref/depth matrix and
+portable delivery of plain TAR and single compressed files. Pinned Terraform 1.17.1
+and OpenTofu 1.13.9 passed the getter and snapshot acceptance on Linux in the exact-head
+[full workflow 44522799712](https://github.com/weaveplatform/artifactweave/actions/runs/44522799712)
+before #1734 merged.
+
+Each of these source families answers 502 before the source itself is contacted:
+
+| Source | Message |
+|---|---|
+| `hg::`, `s3::`, `gcs::`, `file::` and any other forced getter except `git::`, `http::` and `https::` | `upstream Terraform module source transport is not qualified` |
+| `git::https://` to a host other than `github.com`, including Bitbucket and GitLab | `upstream Terraform SCM source is not a qualified GitHub HTTPS archive` |
+| SSH (`git@github.com:org/repo.git`, `git::ssh://...`), the `bitbucket.org/` shorthand, OpenTofu's `oci://` module source and an explicit `archive=` of `zst`, `tar.zst` or `tzst` | `invalid upstream Terraform module metadata or archive` |
+
+Neither pinned client's getter map includes Zstandard ([Terraform 1.17.1](https://github.com/hashicorp/terraform/blob/v1.17.1/internal/getmodules/getter.go),
+[OpenTofu 1.13.9](https://github.com/opentofu/opentofu/blob/v1.13.9/internal/getmodules/getter.go)),
+although go-getter's default map does. So a URL ending in `.tar.zst` is fetched as a
+vanity document, as the native getter fetches it; a response holding archive bytes
+rather than a vanity header or HTML answers 502.
+Generic Git, Hg, SSH and cloud-storage sources need an explicit target contract and a
+reviewed credential and transport design before activation; no subprocess and no
+ambient Git, SSH-agent or cloud credential is used. Live Artifactory behaviour for
+every form remains a capture for #216 / P19.
 
 ## Authorization and delivery
 
