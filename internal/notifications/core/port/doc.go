@@ -19,7 +19,9 @@
 // # Outputs
 //
 //   - WebhookStore: Create, Get, Update, Delete and List for subscriptions;
-//     AddDelivery, Deliveries and PruneDeliveries for delivery records.
+//     AddDelivery, Deliveries, PruneDeliveries and TrimDeliveries for
+//     troubleshooting records; AddPending, NextPending, UpdatePending and
+//     DeletePending for the events each subscription still owes.
 //   - WebhookFilter and DeliveryFilter.
 //   - Store: tx.Runner and Webhooks.
 //
@@ -29,7 +31,10 @@
 //     key that exists, kernel.ErrNotFound for a missing subscription.
 //   - Handler secrets are sealed at rest (decision 0017) and come back
 //     unsealed from Get and List.
-//   - Deleting a subscription deletes its delivery records.
+//   - Deleting a subscription deletes its delivery records and the events
+//     it still owes.
+//   - A subscription owes an event once per delivery key, and NextPending
+//     returns its oldest.
 //
 // # References
 //
@@ -55,7 +60,8 @@
 //
 // Implemented P2: WebhookStore, with the metadata store's in-memory, SQLite
 // and PostgreSQL stores (pull request 3). Moved here in P9d, where Store is
-// declared. The webhook services that call it arrive with P11.
+// declared. The webhook services that call it arrive with P11; the pending
+// events and record trim with P21 OBS-02 (#1767).
 //
 // # Testing
 //

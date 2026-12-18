@@ -1,5 +1,7 @@
 package app
 
+import "strings"
+
 func webhookStatusRows() []statusCase {
 	const base = "/event/api/v1/subscriptions"
 	const member = base + "/{key}"
@@ -22,6 +24,19 @@ func webhookStatusRows() []statusCase {
 		{"PUT " + member, base + "/status-hook", "user", update, 403},
 		{"PUT " + member, base + "/status-hook", "", update, 401},
 		{"PUT " + member, base + "/missing-hook", "admin", update, 404},
+		// The loopback receiver is refused before any request: a failed test
+		// answers 400 (OBS-03).
+		{"POST " + base + "/test", base + "/test", "admin", strings.Replace(body, "https://receiver.example/hook", "http://127.0.0.1:1/hook", 1), 400},
+		{"POST " + base + "/test", base + "/test", "user", body, 403},
+		{"POST " + base + "/test", base + "/test", "", body, 401},
+		{"PUT " + member + "/secrets/{name}", base + "/status-hook/secrets/token", "admin", "text/plain:value", 400},
+		{"PUT " + member + "/secrets/{name}", base + "/missing-hook/secrets/token", "admin", "text/plain:value", 404},
+		{"PUT " + member + "/secrets/{name}", base + "/status-hook/secrets/token", "user", "text/plain:value", 403},
+		{"PUT " + member + "/secrets/{name}", base + "/status-hook/secrets/token", "", "text/plain:value", 401},
+		{"GET /event/api/v1/troubleshooting", "/event/api/v1/troubleshooting?start=0&count=1", "admin", "", 200},
+		{"GET /event/api/v1/troubleshooting", "/event/api/v1/troubleshooting?count=1", "admin", "", 400},
+		{"GET /event/api/v1/troubleshooting", "/event/api/v1/troubleshooting?start=0&count=1", "user", "", 403},
+		{"GET /event/api/v1/troubleshooting", "/event/api/v1/troubleshooting?start=0&count=1", "", "", 401},
 		{"DELETE " + member, base + "/status-hook", "user", "", 403},
 		{"DELETE " + member, base + "/status-hook", "", "", 401},
 		{"DELETE " + member, base + "/status-hook", "admin", "", 204},

@@ -2931,53 +2931,56 @@ type ArchivePackageSearchRequest struct {
 	// ArchiveTimeTo Optional within this object. Latest archive time, in epoch milliseconds.
 	ArchiveTimeTo *int64 `json:"archiveTimeTo,omitempty"`
 
-	// Name Required within this object. Package name; * and ? wildcards are allowed.
-	Name string `json:"name"`
+	// Name Optional within this object. Package name; * and ? wildcards are allowed. Omit for every package in scope.
+	Name *string `json:"name,omitempty"`
 
-	// PackageType Required within this object. Package type, for example docker.
+	// PackageType Required within this object. Package type, for example docker, in any case.
 	PackageType string `json:"packageType"`
 
-	// Repositories Required within this object. Repository keys the versions were archived from.
-	Repositories []string `json:"repositories"`
+	// Repositories Optional within this object. Repository keys the versions were archived from. Empty or omitted means every repository in scope.
+	Repositories *[]string `json:"repositories,omitempty"`
 
 	// Version Optional within this object. Version; * and ? wildcards are allowed. Omit for every version.
 	Version *string `json:"version,omitempty"`
 }
 
+// ArchivePackageSearchResult One archived package version.
+type ArchivePackageSearchResult struct {
+	// ArchivingTime Required within this object. When it was archived, in epoch milliseconds.
+	ArchivingTime int64 `json:"archivingTime"`
+
+	// ManifestName Required within this object. Manifest of the archived version; pass it in manifestPaths of the package restore operation.
+	ManifestName string `json:"manifestName"`
+
+	// OriginalRepository Required within this object. Repository the version was archived from.
+	OriginalRepository string `json:"originalRepository"`
+
+	// PackageName Required within this object. Package name.
+	PackageName string `json:"packageName"`
+
+	// PackageType Required within this object. Package type.
+	PackageType string `json:"packageType"`
+
+	// Version Required within this object. Version.
+	Version string `json:"version"`
+}
+
 // ArchivePackageSearchResults Archived package versions matching a search.
 type ArchivePackageSearchResults struct {
-	// Range Optional within this object. Paging of the result.
-	Range *struct {
-		// EndPos Optional within this object. Offset after the last result.
-		EndPos *int `json:"end_pos,omitempty"`
+	// Range Required within this object. Paging of the result. Every match is returned in one page.
+	Range struct {
+		// EndPos Required within this object. Offset after the last result.
+		EndPos int `json:"end_pos"`
 
-		// StartPos Optional within this object. Offset of the first result.
-		StartPos *int `json:"start_pos,omitempty"`
+		// StartPos Required within this object. Offset of the first result, always 0.
+		StartPos int `json:"start_pos"`
 
-		// Total Optional within this object. Number of results returned.
-		Total *int `json:"total,omitempty"`
-	} `json:"range,omitempty"`
+		// Total Required within this object. Number of results returned.
+		Total int `json:"total"`
+	} `json:"range"`
 
-	// Results Optional within this object. Matching versions, newest archive first.
-	Results *[]struct {
-		// ArchivingTime Optional within this object. When it was archived, in epoch milliseconds.
-		ArchivingTime *int64 `json:"archivingTime,omitempty"`
-
-		// ManifestName Optional within this object. Manifest of the archived version; pass it to the package restore operation.
-		ManifestName *string `json:"manifestName,omitempty"`
-
-		// OriginalRepository Optional within this object. Repository the version was archived from.
-		OriginalRepository *string `json:"originalRepository,omitempty"`
-
-		// PackageName Optional within this object. Package name.
-		PackageName *string `json:"packageName,omitempty"`
-
-		// PackageType Optional within this object. Package type.
-		PackageType *string `json:"packageType,omitempty"`
-
-		// Version Optional within this object. Version.
-		Version *string `json:"version,omitempty"`
-	} `json:"results,omitempty"`
+	// Results Required within this object. Matching versions, newest archive first.
+	Results []ArchivePackageSearchResult `json:"results"`
 }
 
 // ArchivePoliciesView Compact listing of smart archiving policies for display.
@@ -3114,23 +3117,23 @@ type ArchiveRestorePackagesRequest struct {
 	// FallbackDestinationPath Optional within this object. With restoreToOriginal, where to restore when the original repository no longer exists; must start with a repository key.
 	FallbackDestinationPath *string `json:"fallbackDestinationPath,omitempty"`
 
-	// ManifestPaths Required within this object. Manifests of the archived versions to restore, as returned in manifestName by the package archive search. Each manifest lists the files of one version.
+	// ManifestPaths Required within this object. Manifests of the archived versions to restore, at least one. Each entry is a manifestName the package archive search returned, alone or as the last segment of a path. Each manifest selects one whole archived version.
 	ManifestPaths []string `json:"manifestPaths"`
 
 	// NewDestinationPath Optional within this object. Restore under this repository path instead of the original location; must start with a repository key. Required unless restoreToOriginal is true.
 	NewDestinationPath *string `json:"newDestinationPath,omitempty"`
 
-	// RestoreToOriginal Optional within this object. When true, restore into the repository and path each version came from. Required unless newDestinationPath is set.
+	// RestoreToOriginal Optional within this object. When true, restore into the repository and path each version came from, and fallbackDestinationPath is required. Required unless newDestinationPath is set.
 	RestoreToOriginal *bool `json:"restoreToOriginal,omitempty"`
 }
 
 // ArchiveRestoreStarted Answer to a package restore.
 type ArchiveRestoreStarted struct {
-	// ResponseMessage Optional within this object. Human readable confirmation.
-	ResponseMessage *string `json:"responseMessage,omitempty"`
+	// ResponseMessage Required within this object. Always "Restore process was initialized successfully."
+	ResponseMessage string `json:"responseMessage"`
 
-	// RunSummaryId Optional within this object. Identifier of the restore run, usable with the summary report operation.
-	RunSummaryId *int `json:"runSummaryId,omitempty"`
+	// RunSummaryId Required within this object. Identifier of the restore run; pass it as triggerId to the smart archiving run summary report.
+	RunSummaryId int `json:"runSummaryId"`
 }
 
 // ArchiveRunConfiguration Optional within this object. The policy as it stood when the run started.
@@ -3258,6 +3261,12 @@ type ArchiveSearchCriteria struct {
 	// CreatedBeforeInDays Optional within this object. Select versions created at least this many days before the run starts. A day is 24 hours counted back from the run.
 	CreatedBeforeInDays *int `json:"createdBeforeInDays,omitempty"`
 
+	// CreatedBeforeInMonths Optional within this object. Month-based form of createdBeforeInDays; a month counts as 30 days. Ignored when createdBeforeInDays is set.
+	CreatedBeforeInMonths *int `json:"createdBeforeInMonths,omitempty"`
+
+	// ExcludedFolderPaths Optional within this object. Folder patterns that protect a version, compared with the folder that holds its lead file, as in the package cleanup policy's excludedFolderPaths.
+	ExcludedFolderPaths *[]string `json:"excludedFolderPaths,omitempty"`
+
 	// ExcludedPackageVersions Optional within this object. Versions to protect, exact or with a leading or trailing wildcard.
 	ExcludedPackageVersions *[]string `json:"excludedPackageVersions,omitempty"`
 
@@ -3272,6 +3281,9 @@ type ArchiveSearchCriteria struct {
 
 	// IncludeAllProjects Optional within this object. Global policies only. When true the policy covers repositories of every project. Defaults to false.
 	IncludeAllProjects *bool `json:"includeAllProjects,omitempty"`
+
+	// IncludedFolderPaths Optional within this object. Folder patterns that narrow the policy to versions whose lead file sits in a matching folder, as in the package cleanup policy's includedFolderPaths.
+	IncludedFolderPaths *[]string `json:"includedFolderPaths,omitempty"`
 
 	// IncludedPackageVersions Optional within this object. Versions to include, exact or with a leading or trailing wildcard such as 1.* or *-rc.
 	IncludedPackageVersions *[]string `json:"includedPackageVersions,omitempty"`
@@ -3290,6 +3302,9 @@ type ArchiveSearchCriteria struct {
 
 	// LastDownloadedBeforeInDays Optional within this object. Select versions not downloaded for at least this many days. A version never downloaded counts from its creation.
 	LastDownloadedBeforeInDays *int `json:"lastDownloadedBeforeInDays,omitempty"`
+
+	// LastDownloadedBeforeInMonths Optional within this object. Month-based form of lastDownloadedBeforeInDays (30-day months). Ignored when the day form is set.
+	LastDownloadedBeforeInMonths *int `json:"lastDownloadedBeforeInMonths,omitempty"`
 
 	// PackageTypes Required within this object. Package types the policy covers, for example docker or npm. At least one.
 	PackageTypes []string `json:"packageTypes"`
@@ -4240,7 +4255,7 @@ type ColdStorageNamespace struct {
 
 // ColdStorageRestoreAccepted Answer to a restore request.
 type ColdStorageRestoreAccepted struct {
-	// Response Optional within this object. Human readable confirmation.
+	// Response Optional within this object. Always "Restore process was initialized successfully."
 	Response *string `json:"response,omitempty"`
 
 	// RestoreOperationId Optional within this object. Identifier of the restore execution, as listed by the restore status operation.
@@ -4330,6 +4345,18 @@ type ColdStorageRestoreRequest struct {
 
 // ColdStorageRestoreRequestRestoreType Required within this object. Restore whole package versions or individual artifacts.
 type ColdStorageRestoreRequestRestoreType string
+
+// ConnectableRepo One repository a project-scoped remote can connect to.
+type ConnectableRepo struct {
+	// RepoKey Required within this object. Key of a repository that can be used as upstreamRepoKey.
+	RepoKey string `json:"repoKey"`
+}
+
+// ConnectableReposResponse The repositories shared with a project in a proxied mode that a project-scoped remote of that project can read as its upstreamRepoKey.
+type ConnectableReposResponse struct {
+	// Repos Required within this object. The connectable repositories, ordered by key.
+	Repos []ConnectableRepo `json:"repos"`
+}
 
 // CopyOrMoveMessage One diagnostic line produced while copying or moving a tree.
 type CopyOrMoveMessage struct {
@@ -5509,6 +5536,9 @@ type PackageCleanupSearchCriteria struct {
 	// CreatedBeforeInMonths Optional within this object. Month-based form of createdBeforeInDays; a month counts as 30 days. Ignored when createdBeforeInDays is set.
 	CreatedBeforeInMonths *int `json:"createdBeforeInMonths,omitempty"`
 
+	// ExcludedFolderPaths Optional within this object. Folder patterns that protect a version: a version whose lead file sits in a matching folder is never deleted. Each pattern is compared with the folder that holds the lead file, from the repository root: an entry without * must equal it, x/* matches folders that start with x/, and */x matches folders that end with /x. Entries are trimmed; absent or empty means no folder is excluded.
+	ExcludedFolderPaths *[]string `json:"excludedFolderPaths,omitempty"`
+
 	// ExcludedPackageVersions Optional within this object. Version strings or wildcard patterns (for example *.0) that are never deleted.
 	ExcludedPackageVersions *[]string `json:"excludedPackageVersions,omitempty"`
 
@@ -5526,6 +5556,9 @@ type PackageCleanupSearchCriteria struct {
 
 	// IncludeAllStages Optional within this object. When true the policy covers repositories in every environment and includedStages must be empty. Defaults to true.
 	IncludeAllStages *bool `json:"includeAllStages,omitempty"`
+
+	// IncludedFolderPaths Optional within this object. Folder patterns that narrow the policy to versions whose lead file sits in a matching folder, compared as for excludedFolderPaths. A version with no lead file is then never selected. Absent or empty means every folder.
+	IncludedFolderPaths *[]string `json:"includedFolderPaths,omitempty"`
 
 	// IncludedPackageVersions Optional within this object. Version strings or wildcard patterns (for example 1.*) to clean up. Omitted means every version that meets the other conditions.
 	IncludedPackageVersions *[]string `json:"includedPackageVersions,omitempty"`
@@ -5698,6 +5731,33 @@ type Probe struct {
 	// Code Required within this object. OK when the probe passes.
 	Code string `json:"code"`
 }
+
+// ProjectScopedConsumer One project-scoped remote repository of another project that reads a repository.
+type ProjectScopedConsumer struct {
+	// Created Required within this object. When the repository was shared with the consumer's project, in milliseconds since the epoch.
+	Created int64 `json:"created"`
+
+	// ProjectKey Required within this object. Key of the project that owns the connected repository.
+	ProjectKey string `json:"projectKey"`
+
+	// ProjectName Required within this object. Display name of that project.
+	ProjectName string `json:"projectName"`
+
+	// RepoKey Required within this object. Key of the connected project-scoped remote repository.
+	RepoKey string `json:"repoKey"`
+
+	// Stages Required within this object. The environments of the connected repository.
+	Stages []string `json:"stages"`
+}
+
+// ProjectScopedConsumersResponse The project-scoped remote repositories of other projects that read a repository.
+type ProjectScopedConsumersResponse struct {
+	// Consumers Required within this object. The connected project-scoped remote repositories, ordered by key.
+	Consumers []ProjectScopedConsumer `json:"consumers"`
+}
+
+// ProjectScopedRemoteRepositoryReadConfiguration The administrator configuration of a project-scoped remote repository, which reads upstreamRepoKey through this server and has no upstream URL of its own.
+type ProjectScopedRemoteRepositoryReadConfiguration = repo.Config
 
 // PromotionMessage One line of a promotion report.
 type PromotionMessage struct {
@@ -6138,7 +6198,7 @@ type RemoteRepoChecksumPolicyType string
 // RemoteRepositoryConfiguration Configuration of a remote repository: a proxy and cache of an upstream registry. The cache is addressed as <key>-cache in item paths and search results but is not itself a repository.
 type RemoteRepositoryConfiguration = repo.Config
 
-// RemoteRepositoryReadConfiguration The administrator configuration with a required upstream URL, or the public subset without the upstream settings.
+// RemoteRepositoryReadConfiguration The administrator configuration of a remote with its upstream URL, that of a project-scoped remote, whose url is empty, or the public subset without the upstream settings.
 type RemoteRepositoryReadConfiguration = repo.Config
 
 // RemoveRepositoryFailureReport Report returned when deleting a repository did not fully succeed. The configuration is kept whenever this shape is returned.
@@ -6866,6 +6926,9 @@ type UploadsConfig struct {
 	Supported *bool `json:"supported,omitempty"`
 }
 
+// UpstreamRemoteRepositoryReadConfiguration The administrator configuration of a remote repository that reads an upstream URL.
+type UpstreamRemoteRepositoryReadConfiguration = repo.Config
+
 // UriSearchResult The common search result: a list of file info URIs. With X-Result-Detail each entry also carries the file info fields and, when requested, a properties map.
 type UriSearchResult struct {
 	// Results Optional within this object. One entry per matching item; empty when nothing matched.
@@ -7172,6 +7235,27 @@ type ServiceUnavailable = ErrorResponse
 // TooManyRequests The error envelope used by every /artifactory response.
 type TooManyRequests = ErrorResponse
 
+// GetConnectableRepositoriesParams defines parameters for GetConnectableRepositories.
+type GetConnectableRepositoriesParams struct {
+	// TargetPackageType Optional query parameter. Lists only repositories of this package type, compared without regard to case.
+	TargetPackageType *string `form:"targetPackageType,omitempty" json:"targetPackageType,omitempty"`
+
+	// KeySearch Optional query parameter. Lists only repositories whose key contains this text, compared without regard to case.
+	KeySearch *string `form:"keySearch,omitempty" json:"keySearch,omitempty"`
+
+	// Limit Optional query parameter. The most repositories to list, from the first in key order. A value below 1 answers 400.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetProjectScopedConsumersParams defines parameters for GetProjectScopedConsumers.
+type GetProjectScopedConsumersParams struct {
+	// ProjectKey Optional query parameter. Lists only the connected repositories of this project.
+	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+
+	// Limit Optional query parameter. The most repositories to list, from the first in key order. A value below 1 answers 400.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetAllSmartArchivingPoliciesParams defines parameters for GetAllSmartArchivingPolicies.
 type GetAllSmartArchivingPoliciesParams struct {
 	// ProjectKey Optional query parameter. Project whose policies are meant. Required for project administrators; a platform administrator who omits it acts on global policies.
@@ -7221,6 +7305,9 @@ type RunSmartArchivingPolicyParams struct {
 type RestoreArchivedPackagesParams struct {
 	// ProjectKey Optional query parameter. Project whose policies are meant. Required for project administrators; a platform administrator who omits it acts on global policies.
 	ProjectKey *string `form:"projectKey,omitempty" json:"projectKey,omitempty"`
+
+	// IdempotencyKey Optional header parameter. A quoted ASCII key (1-128 letters, digits, dot, underscore, colon or hyphen), for example "8e03978e-40d5-43e8-bc93-6894a57f9324". For 24 hours, a retry with the same key, credential, canonical resource and identical body bytes does not repeat the operation's effect: it answers the original success status, with the body built from the committed result after the current credential and permissions are checked again. Reuse with different bytes, or with a changed parameter that alters the effect, returns 422. A resource deleted since answers 404, one moved out of the request's scope 409. Only a success is kept, so a retry after a failure runs the operation again. Concurrent requests wait up to 30 seconds; 503 with Retry-After means retry the same key within its retention window. An operation that does not declare this parameter answers a key with 400.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ExportRepositoryWithMetadataJSONBody defines parameters for ExportRepositoryWithMetadata.
@@ -10099,6 +10186,20 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetConnectableRepositories Get connectable repositories
+	//
+	// Lists the repositories another project shares with this project in a proxied mode (READ_ONLY_PROXIED or READ_WRITE_PROXIED), by name or with every project, that a project-scoped remote of this project can read as its upstreamRepoKey. Each is a local or remote repository this project does not own. A repository already connected stays listed, since another project-scoped remote can connect to it. Requires a platform administrator or an administrator of this project.
+	//
+	// Corresponds with GET /api/admin/projects/{projectKey}/connectableRepos (the `GetConnectableRepositories` operationId).
+	GetConnectableRepositories(ctx context.Context, projectKey string, params *GetConnectableRepositoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProjectScopedConsumers Get project-scoped consumers of a repository
+	//
+	// Lists the project-scoped remote repositories of other projects whose upstreamRepoKey is this repository, with when the repository was shared with each one's project. With projectKey only that project's are listed. Requires a platform administrator; with projectKey, an administrator of that project may call it too.
+	//
+	// Corresponds with GET /api/admin/repositories/{repoKey}/projectScopedConsumers (the `GetProjectScopedConsumers` operationId).
+	GetProjectScopedConsumers(ctx context.Context, repoKey RepoKey, params *GetProjectScopedConsumersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CalculateAlpineRepositoryMetadata performs a POST /api/alpine/{repoKey}/reindex (the `CalculateAlpineRepositoryMetadata` operationId) request.
 	//
 	// Rebuilds APKINDEX.tar.gz from the repository's stored Alpine packages. The work is queued and runs asynchronously. Supported for local and one-node federated repositories. Requires Manage on the repository. Answers "Reindexing of Alpine repository <repoKey> was scheduled to run."
@@ -10268,7 +10369,7 @@ type ClientInterface interface {
 
 	// RestoreArchivedPackagesWithBody Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10277,7 +10378,7 @@ type ClientInterface interface {
 
 	// RestoreArchivedPackages Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12161,7 +12262,7 @@ type ClientInterface interface {
 
 	// SearchPackageArchivesWithBody Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -12170,7 +12271,7 @@ type ClientInterface interface {
 
 	// SearchPackageArchives Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13897,6 +13998,40 @@ type ClientInterface interface {
 	CalculateYumRepositoryMetadata(ctx context.Context, repoKey string, params *CalculateYumRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
+// GetConnectableRepositories Get connectable repositories
+//
+// Lists the repositories another project shares with this project in a proxied mode (READ_ONLY_PROXIED or READ_WRITE_PROXIED), by name or with every project, that a project-scoped remote of this project can read as its upstreamRepoKey. Each is a local or remote repository this project does not own. A repository already connected stays listed, since another project-scoped remote can connect to it. Requires a platform administrator or an administrator of this project.
+//
+// Corresponds with GET /api/admin/projects/{projectKey}/connectableRepos (the `GetConnectableRepositories` operationId).
+func (c *Client) GetConnectableRepositories(ctx context.Context, projectKey string, params *GetConnectableRepositoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetConnectableRepositoriesRequest(c.Server, projectKey, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProjectScopedConsumers Get project-scoped consumers of a repository
+//
+// Lists the project-scoped remote repositories of other projects whose upstreamRepoKey is this repository, with when the repository was shared with each one's project. With projectKey only that project's are listed. Requires a platform administrator; with projectKey, an administrator of that project may call it too.
+//
+// Corresponds with GET /api/admin/repositories/{repoKey}/projectScopedConsumers (the `GetProjectScopedConsumers` operationId).
+func (c *Client) GetProjectScopedConsumers(ctx context.Context, repoKey RepoKey, params *GetProjectScopedConsumersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectScopedConsumersRequest(c.Server, repoKey, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CalculateAlpineRepositoryMetadata performs a POST /api/alpine/{repoKey}/reindex (the `CalculateAlpineRepositoryMetadata` operationId) request.
 //
 // Rebuilds APKINDEX.tar.gz from the repository's stored Alpine packages. The work is queued and runs asynchronously. Supported for local and one-node federated repositories. Requires Manage on the repository. Answers "Reindexing of Alpine repository <repoKey> was scheduled to run."
@@ -14276,7 +14411,7 @@ func (c *Client) RunSmartArchivingPolicy(ctx context.Context, policyKey string, 
 
 // RestoreArchivedPackagesWithBody Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14295,7 +14430,7 @@ func (c *Client) RestoreArchivedPackagesWithBody(ctx context.Context, params *Re
 
 // RestoreArchivedPackages Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -18771,7 +18906,7 @@ func (c *Client) GetRestoreProcessStatus(ctx context.Context, params *GetRestore
 
 // SearchPackageArchivesWithBody Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes any type of body and a specified content type.
 //
@@ -18790,7 +18925,7 @@ func (c *Client) SearchPackageArchivesWithBody(ctx context.Context, params *Sear
 
 // SearchPackageArchives Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22684,6 +22819,164 @@ func (c *Client) CalculateYumRepositoryMetadata(ctx context.Context, repoKey str
 	return c.Client.Do(req)
 }
 
+// NewGetConnectableRepositoriesRequest constructs an http.Request for the GetConnectableRepositories method
+func NewGetConnectableRepositoriesRequest(server string, projectKey string, params *GetConnectableRepositoriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/projects/%s/connectableRepos", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.TargetPackageType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "targetPackageType", *params.TargetPackageType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.KeySearch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "keySearch", *params.KeySearch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProjectScopedConsumersRequest constructs an http.Request for the GetProjectScopedConsumers method
+func NewGetProjectScopedConsumersRequest(server string, repoKey RepoKey, params *GetProjectScopedConsumersParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "repoKey", repoKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/admin/repositories/%s/projectScopedConsumers", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectKey", *params.ProjectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCalculateAlpineRepositoryMetadataRequest constructs an http.Request for the CalculateAlpineRepositoryMetadata method
 func NewCalculateAlpineRepositoryMetadataRequest(server string, repoKey string) (*http.Request, error) {
 	var err error
@@ -23446,6 +23739,21 @@ func NewRestoreArchivedPackagesRequestWithBody(server string, params *RestoreArc
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -40531,6 +40839,24 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetConnectableRepositoriesWithResponse Get connectable repositories
+	//
+	// Lists the repositories another project shares with this project in a proxied mode (READ_ONLY_PROXIED or READ_WRITE_PROXIED), by name or with every project, that a project-scoped remote of this project can read as its upstreamRepoKey. Each is a local or remote repository this project does not own. A repository already connected stays listed, since another project-scoped remote can connect to it. Requires a platform administrator or an administrator of this project.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/projects/{projectKey}/connectableRepos (the `GetConnectableRepositories` operationId).
+	GetConnectableRepositoriesWithResponse(ctx context.Context, projectKey string, params *GetConnectableRepositoriesParams, reqEditors ...RequestEditorFn) (*GetConnectableRepositoriesResponse, error)
+
+	// GetProjectScopedConsumersWithResponse Get project-scoped consumers of a repository
+	//
+	// Lists the project-scoped remote repositories of other projects whose upstreamRepoKey is this repository, with when the repository was shared with each one's project. With projectKey only that project's are listed. Requires a platform administrator; with projectKey, an administrator of that project may call it too.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/admin/repositories/{repoKey}/projectScopedConsumers (the `GetProjectScopedConsumers` operationId).
+	GetProjectScopedConsumersWithResponse(ctx context.Context, repoKey RepoKey, params *GetProjectScopedConsumersParams, reqEditors ...RequestEditorFn) (*GetProjectScopedConsumersResponse, error)
+
 	// CalculateAlpineRepositoryMetadataWithResponse performs a POST /api/alpine/{repoKey}/reindex (the `CalculateAlpineRepositoryMetadata` operationId) request.
 	//
 	// Rebuilds APKINDEX.tar.gz from the repository's stored Alpine packages. The work is queued and runs asynchronously. Supported for local and one-node federated repositories. Requires Manage on the repository. Answers "Reindexing of Alpine repository <repoKey> was scheduled to run."
@@ -40720,7 +41046,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreArchivedPackagesWithBodyWithResponse Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -40729,7 +41055,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreArchivedPackagesWithResponse Restore archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+	// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42943,7 +43269,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchPackageArchivesWithBodyWithResponse Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -42952,7 +43278,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchPackageArchivesWithResponse Search archived package versions
 	//
-	// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+	// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -44937,6 +45263,190 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CalculateYumRepositoryMetadataWithResponse(ctx context.Context, repoKey string, params *CalculateYumRepositoryMetadataParams, reqEditors ...RequestEditorFn) (*CalculateYumRepositoryMetadataResponse, error)
+}
+
+// GetConnectableRepositoriesResponse429Headers the declared response headers of an HTTP 429 response for GetConnectableRepositories
+type GetConnectableRepositoriesResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetConnectableRepositoriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectableReposResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorResponse
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetConnectableRepositoriesResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetConnectableRepositoriesResponse) GetJSON200() *ConnectableReposResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetConnectableRepositoriesResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetConnectableRepositoriesResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetConnectableRepositoriesResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetConnectableRepositoriesResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetConnectableRepositoriesResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetConnectableRepositoriesResponse) GetJSON503() *ErrorResponse {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetConnectableRepositoriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetConnectableRepositoriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetConnectableRepositoriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetConnectableRepositoriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetProjectScopedConsumersResponse429Headers the declared response headers of an HTTP 429 response for GetProjectScopedConsumers
+type GetProjectScopedConsumersResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      int
+}
+
+type GetProjectScopedConsumersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProjectScopedConsumersResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *ErrorResponse
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *ErrorResponse
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *ErrorResponse
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *TooManyRequests
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *ErrorResponse
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ErrorResponse
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetProjectScopedConsumersResponse429Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProjectScopedConsumersResponse) GetJSON200() *ProjectScopedConsumersResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetProjectScopedConsumersResponse) GetJSON400() *ErrorResponse {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetProjectScopedConsumersResponse) GetJSON401() *ErrorResponse {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetProjectScopedConsumersResponse) GetJSON403() *ErrorResponse {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r GetProjectScopedConsumersResponse) GetJSON429() *TooManyRequests {
+	return r.JSON429
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetProjectScopedConsumersResponse) GetJSON500() *ErrorResponse {
+	return r.JSON500
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r GetProjectScopedConsumersResponse) GetJSON503() *ErrorResponse {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProjectScopedConsumersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectScopedConsumersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectScopedConsumersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectScopedConsumersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // CalculateAlpineRepositoryMetadataResponse429Headers the declared response headers of an HTTP 429 response for CalculateAlpineRepositoryMetadata
@@ -63173,7 +63683,10 @@ type GetRepositoriesByTypeAndProjectResponse struct {
 		// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 		Type string `json:"type"`
 
-		// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
+		// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+		UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
+
+		// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 		Url string `json:"url"`
 	}
 	// ApplicationvndOrgJfrogArtifactoryRepositoriesRepositoryDetailsListJSON200 the response for an HTTP 200 `application/vnd.org.jfrog.artifactory.repositories.RepositoryDetailsList+json` response
@@ -63193,7 +63706,10 @@ type GetRepositoriesByTypeAndProjectResponse struct {
 		// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 		Type string `json:"type"`
 
-		// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
+		// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+		UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
+
+		// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 		Url string `json:"url"`
 	}
 	// JSON400 the response for an HTTP 400 `application/json` response
@@ -63233,7 +63749,10 @@ func (r GetRepositoriesByTypeAndProjectResponse) GetJSON200() *[]struct {
 	// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 	Type string `json:"type"`
 
-	// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
+	// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+	UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
+
+	// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 	Url string `json:"url"`
 } {
 	return r.JSON200
@@ -63256,7 +63775,10 @@ func (r GetRepositoriesByTypeAndProjectResponse) GetApplicationvndOrgJfrogArtifa
 	// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 	Type string `json:"type"`
 
-	// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
+	// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+	UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
+
+	// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 	Url string `json:"url"`
 } {
 	return r.ApplicationvndOrgJfrogArtifactoryRepositoriesRepositoryDetailsListJSON200
@@ -82096,6 +82618,36 @@ func (r CalculateYumRepositoryMetadataResponse) ContentType() string {
 	return ""
 }
 
+// GetConnectableRepositoriesWithResponse Get connectable repositories
+//
+// Lists the repositories another project shares with this project in a proxied mode (READ_ONLY_PROXIED or READ_WRITE_PROXIED), by name or with every project, that a project-scoped remote of this project can read as its upstreamRepoKey. Each is a local or remote repository this project does not own. A repository already connected stays listed, since another project-scoped remote can connect to it. Requires a platform administrator or an administrator of this project.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/projects/{projectKey}/connectableRepos (the `GetConnectableRepositories` operationId).
+func (c *ClientWithResponses) GetConnectableRepositoriesWithResponse(ctx context.Context, projectKey string, params *GetConnectableRepositoriesParams, reqEditors ...RequestEditorFn) (*GetConnectableRepositoriesResponse, error) {
+	rsp, err := c.GetConnectableRepositories(ctx, projectKey, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetConnectableRepositoriesResponse(rsp)
+}
+
+// GetProjectScopedConsumersWithResponse Get project-scoped consumers of a repository
+//
+// Lists the project-scoped remote repositories of other projects whose upstreamRepoKey is this repository, with when the repository was shared with each one's project. With projectKey only that project's are listed. Requires a platform administrator; with projectKey, an administrator of that project may call it too.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/admin/repositories/{repoKey}/projectScopedConsumers (the `GetProjectScopedConsumers` operationId).
+func (c *ClientWithResponses) GetProjectScopedConsumersWithResponse(ctx context.Context, repoKey RepoKey, params *GetProjectScopedConsumersParams, reqEditors ...RequestEditorFn) (*GetProjectScopedConsumersResponse, error) {
+	rsp, err := c.GetProjectScopedConsumers(ctx, repoKey, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectScopedConsumersResponse(rsp)
+}
+
 // CalculateAlpineRepositoryMetadataWithResponse performs a POST /api/alpine/{repoKey}/reindex (the `CalculateAlpineRepositoryMetadata` operationId) request.
 //
 // Rebuilds APKINDEX.tar.gz from the repository's stored Alpine packages. The work is queued and runs asynchronously. Supported for local and one-node federated repositories. Requires Manage on the repository. Answers "Reindexing of Alpine repository <repoKey> was scheduled to run."
@@ -82411,7 +82963,7 @@ func (c *ClientWithResponses) RunSmartArchivingPolicyWithResponse(ctx context.Co
 
 // RestoreArchivedPackagesWithBodyWithResponse Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -82426,7 +82978,7 @@ func (c *ClientWithResponses) RestoreArchivedPackagesWithBodyWithResponse(ctx co
 
 // RestoreArchivedPackagesWithResponse Restore archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes copying archived package versions back into the hot store while keeping the cold copy.
+// Copies whole archived package versions back into the hot store and keeps the cold copy. Each manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with it, a project administrator restores that project's archives into that project's repositories. The run is admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at once with nothing restored, and its summary reports it. Files already at the destination are kept.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86199,7 +86751,7 @@ func (c *ClientWithResponses) GetRestoreProcessStatusWithResponse(ctx context.Co
 
 // SearchPackageArchivesWithBodyWithResponse Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -86214,7 +86766,7 @@ func (c *ClientWithResponses) SearchPackageArchivesWithBodyWithResponse(ctx cont
 
 // SearchPackageArchivesWithResponse Search archived package versions
 //
-// Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes discovery of archived package versions by type, repository, name, version and archive time.
+// Finds archived package versions by type, repository, name, version and archive time, newest archive first, without reading cold storage. Without projectKey a platform administrator searches global and unclassified archives; with it, a project administrator searches the archives of that project's current lifetime. Versions archived before manifest names were recorded are not listed.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -89512,6 +90064,196 @@ func (c *ClientWithResponses) CalculateYumRepositoryMetadataWithResponse(ctx con
 		return nil, err
 	}
 	return ParseCalculateYumRepositoryMetadataResponse(rsp)
+}
+
+// ParseGetConnectableRepositoriesResponse parses an HTTP response from a GetConnectableRepositoriesWithResponse call
+func ParseGetConnectableRepositoriesResponse(rsp *http.Response) (*GetConnectableRepositoriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetConnectableRepositoriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectableReposResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetConnectableRepositoriesResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectScopedConsumersResponse parses an HTTP response from a GetProjectScopedConsumersWithResponse call
+func ParseGetProjectScopedConsumersResponse(rsp *http.Response) (*GetProjectScopedConsumersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectScopedConsumersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectScopedConsumersResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 429:
+		var headers GetProjectScopedConsumersResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = value
+		}
+		response.Headers429 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseCalculateAlpineRepositoryMetadataResponse parses an HTTP response from a CalculateAlpineRepositoryMetadataWithResponse call
@@ -111154,7 +111896,10 @@ func ParseGetRepositoriesByTypeAndProjectResponse(rsp *http.Response) (*GetRepos
 			// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 			Type string `json:"type"`
 
-			// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
+			// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+			UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
+
+			// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 			Url string `json:"url"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -111179,7 +111924,10 @@ func ParseGetRepositoriesByTypeAndProjectResponse(rsp *http.Response) (*GetRepos
 			// Type Required within this object. Upper-case class: LOCAL, REMOTE, VIRTUAL or FEDERATED.
 			Type string `json:"type"`
 
-			// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
+			// UpstreamRepoKey Optional within this object. The shared repository a project-scoped remote repository reads, on that remote's entry only.
+			UpstreamRepoKey *string `json:"upstreamRepoKey,omitempty"`
+
+			// Url Required within this object. The upstream URL of a remote repository, without a user name and password written into it, and an empty string for a project-scoped remote; for every other repository the absolute URL of the repository root on this server, built from the resolved base URL.
 			Url string `json:"url"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

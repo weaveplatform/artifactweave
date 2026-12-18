@@ -155,8 +155,15 @@ func subscriptionRouteContract(t *testing.T, store app.RouterStore) {
 	if !strings.Contains(r.Body.String(), `"http_headers"`) || strings.Contains(r.Body.String(), `"headers"`) || strings.Contains(r.Body.String(), `"type"`) {
 		t.Fatal("custom handler storage fields leaked", r.Body.String())
 	}
-	w.request(http.MethodPost, subscriptions+"/test", "admin", body, http.StatusNotImplemented)
-	w.request(http.MethodGet, "/event/api/v1/troubleshooting?subscription=plain", "admin", "", http.StatusNotImplemented)
+	// The receiver is a loopback address, which delivery refuses by
+	// default, so the test delivery fails without a request (OBS-03).
+	if r := w.request(http.MethodPost, subscriptions+"/test", "admin", body, http.StatusBadRequest); !strings.Contains(r.Body.String(), "test delivery failed") {
+		t.Fatal("test delivery answer", r.Body.String())
+	}
+	if r := w.request(http.MethodGet, "/event/api/v1/troubleshooting?subscription=plain&start=0&count=10", "admin", "", http.StatusOK); r.Body.Len() != 0 {
+		t.Fatal("troubleshooting records without a delivery", r.Body.String())
+	}
+	w.request(http.MethodGet, "/event/api/v1/troubleshooting?count=10", "admin", "", http.StatusBadRequest)
 	w.request(http.MethodDelete, subscriptions+"/plain", "admin", "", http.StatusNoContent)
 	w.request(http.MethodGet, subscriptions+"/plain", "admin", "", http.StatusNotFound)
 	if delivered.Load() != 0 {

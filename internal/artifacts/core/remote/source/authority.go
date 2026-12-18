@@ -65,8 +65,19 @@ func (s *Service) authorize(ctx context.Context, q Request, bind bool) (*Authori
 		permit.Intent = RetrievalIntentCacheOnly
 		permit.UpstreamNetworkAllowed = false
 	}
+	projectNetwork(ctx, q, &permit)
 	if err := s.revalidate(ctx, q, permit); err != nil {
 		return nil, err
+	}
+	if q.Repo.ProjectScoped() {
+		if s.Project == nil {
+			return nil, ErrUnsupported
+		}
+		read, err := s.Project(ctx, q)
+		if err != nil {
+			return nil, safeError(err)
+		}
+		permit.project = &read
 	}
 	// Only a full pattern check authorizes this policy namespace. Internal
 	// blackout-only lookups retain their ordinary publication admission.
@@ -82,7 +93,11 @@ func (s *Service) authorize(ctx context.Context, q Request, bind bool) (*Authori
 		backend = s.Cache
 	}
 	if binder, ok := backend.(AuthorityBackend); bind && ok {
-		a.binding, err = binder.BindAuthority(ctx, q, permit)
+		bound := ctx
+		if permit.project != nil {
+			bound = WithProjectRead(ctx, *permit.project)
+		}
+		a.binding, err = binder.BindAuthority(bound, q, permit)
 		if err != nil {
 			return nil, safeError(err)
 		}

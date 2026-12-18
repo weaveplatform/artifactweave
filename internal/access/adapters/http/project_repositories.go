@@ -2,14 +2,12 @@ package accesshttp
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/project"
 	accessgen "github.com/weaveplatform/artifactweave/internal/platform/gen/access"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit"
-	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
 )
 
 // GetProjectRepositoryStatus returns one coherent binding and standard-sharing
@@ -67,8 +65,8 @@ func (s AccessService) UnassignProjectFromRepository(
 	return accessgen.UnassignProjectFromRepository204Response{}, nil
 }
 
-// ShareRepositoryWithAllProjects uses the same permission ceiling as explicit
-// shares; no mode enables producer-side upstream discovery.
+// ShareRepositoryWithAllProjects uses the same repository-wide mode as
+// explicit shares.
 func (s AccessService) ShareRepositoryWithAllProjects(
 	ctx context.Context,
 	req accessgen.ShareRepositoryWithAllProjectsRequestObject,
@@ -122,18 +120,13 @@ func (s AccessService) UnshareRepositoryWithTargetProject(
 }
 
 // shareRepository resolves the mode after platform authority, so an anonymous
-// or unprivileged caller learns nothing about the query. A proxied mode answers
-// 501 rather than a direct share, which would grant what the mode withholds.
+// or unprivileged caller learns nothing about the query.
 func shareRepository(ctx context.Context, svc project.Service, key, target string, mode *string, readOnly *bool) error {
 	m, err := project.ParseShareMode(mode, readOnly)
 	if err != nil {
 		return fmt.Errorf("share repository: %w", err)
 	}
-	err = svc.ShareRepository(ctx, key, target, target == "", m)
-	switch {
-	case errors.Is(err, project.ErrProxiedSharing):
-		return apierror.New(http.StatusNotImplemented, err.Error())
-	case err != nil:
+	if err := svc.ShareRepository(ctx, key, target, target == "", m); err != nil {
 		return fmt.Errorf("share repository: %w", err)
 	}
 	return nil

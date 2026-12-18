@@ -258,5 +258,6 @@ func tokenPrincipal(u model.User, scope kernel.Scope) kernel.Principal {
 		Groups:               slices.Clone(u.Groups),
 		Scope:                scope,
 		IsTokenAuthenticated: true,
+		Realm:                u.Realm,
 	}
 }

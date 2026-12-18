@@ -28,5 +28,13 @@ func webhookMatrix() []matrixRow {
 		row("GET "+member, base+"/web-{p}", "", administrators, 200).seeding(seed),
 		row("PUT "+member, base+"/web-{p}", update, administrators, 204).seeding(seed),
 		row("DELETE "+member, base+"/web-{p}", "", administrators, 204).seeding(seed),
+		// A predefined handler has no named secrets, so an allowed caller's
+		// replacement is refused with 400; the receiver host does not
+		// resolve, so the test delivery fails with 400 too.
+		row("PUT "+member+"/secrets/{name}", base+"/web-{p}/secrets/token", "text/plain:value", administrators, 400).seeding(seed),
+		at("POST "+base+"/test", body, administrators, 400),
+		// Troubleshooting is off by default: the stream answers no records
+		// and ends.
+		at("GET /event/api/v1/troubleshooting", "", administrators, 200),
 	}
 }

@@ -67,6 +67,7 @@ func TestAccRevocationConfigured(t *testing.T) {
 	cfg.Work.MaxAttempts = 1
 	cfg.Workers.HTTPAllowList = []string{server.URL}
 	cfg.Remote.AllowedPrivateOrigins = []string{server.URL}
+	cfg.Webhooks.AllowPrivateTargets = true
 	cfg.OutboundTLS.CRLFiles = []string{f.CRLFile}
 	cfg.OutboundTLS.CRLIssuerFiles = []string{f.IssuerFile}
 	var logs syncBuffer
@@ -253,6 +254,17 @@ func TestAccRevocationConfigured(t *testing.T) {
 			defer s.Close(t.Context())
 			_, err := s.Call(t.Context(), runctx.ServiceAxios, "request", []byte(fmt.Sprintf(`[{"method":"get","url":%q}]`, server.URL+"/crl-proof")))
 			return err
+		})
+	})
+	t.Run("webhook", func(t *testing.T) {
+		assert(t, "webhook", func() error {
+			code, body := call(t, "/event/api/v1/subscriptions/test", fmt.Sprintf(
+				`{"key":"crl","enabled":true,"event_filter":{"domain":"user","event_types":["locked"],"criteria":{}},`+
+					`"handlers":[{"handler_type":"webhook","url":%q}]}`, server.URL+"/crl-proof"), true)
+			if code != http.StatusBadRequest {
+				t.Fatalf("webhook test %d: %s", code, body)
+			}
+			return errors.New(body)
 		})
 	})
 	t.Run("oidc", func(t *testing.T) {

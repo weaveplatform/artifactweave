@@ -22,6 +22,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -487,6 +488,9 @@ type requestKey struct{}
 // through Routes always has one.
 func RequestFrom(r *http.Request) Request {
 	q, _ := r.Context().Value(requestKey{}).(Request)
+	// A project-scoped remote's format code reads the shared repository's
+	// routes as if they were its configured upstream (#487).
+	q.Repo = remote.SourceConfig(q.Repo)
 	return q
 }
 

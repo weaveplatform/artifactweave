@@ -116,6 +116,18 @@ var keyedRows = map[string]keyedRow{
 		configure: configureKeyedRestore,
 		effects:   restoreAdmissions,
 	},
+	"artifactory restoreArchivedPackages": {
+		request: keyedRequest{
+			http.MethodPost, "/artifactory/api/archive/v2/restore/packages",
+			`{"manifestPaths":["app-1.0-1.json"],"newDestinationPath":"warm"}`,
+		},
+		other: keyedRequest{
+			http.MethodPost, "/artifactory/api/archive/v2/restore/packages",
+			`{"manifestPaths":["app-2.0-1.json"],"newDestinationPath":"warm"}`,
+		},
+		configure: configureKeyedSmartRestore,
+		effects:   restoreAdmissions,
+	},
 	"artifactory runArchivePolicy": {
 		request: keyedRequest{method: http.MethodPost, path: keyedArchivePolicyPath + "/trigger"},
 		other:   keyedRequest{method: http.MethodPost, path: keyedArchivePolicyPath + "/trigger", body: "{}"},
@@ -243,6 +255,29 @@ func configureKeyedRestore(t *testing.T, s *appsql.Store, cfg *Config) {
 		storekit.Get[artmodel.ArchivedItem](t)(s.ArchivedItems().AddItem(ctx, artmodel.ArchivedItem{
 			Namespace: namespace, ExecutionID: run.ID, ArchivedAt: at, ColdBlobSHA256: hash.SHA256,
 			Item: artmodel.Item{RepoKey: "origin", Path: "sub", Name: name, Size: info.Size, Actual: hash, Created: at},
+		}))
+	}
+}
+
+// configureKeyedSmartRestore archives two versions of the generic package
+// app, each one file whose record carries the version's manifest name.
+func configureKeyedSmartRestore(t *testing.T, s *appsql.Store, cfg *Config) {
+	t.Helper()
+	configureKeyedRestore(t, s, cfg)
+	ctx := t.Context()
+	namespace := storekit.Get[string](t)(instance.EnsureNamespace(ctx, s.Instance()))
+	at := storekit.At(1)
+	run := storekit.Get[retmodel.ArchiveExecution](t)(s.Archive().CreateExecution(ctx, retmodel.ArchiveExecution{
+		Kind: retmodel.ExecutionArchive, State: retmodel.ExecutionComplete, Started: at,
+	}))
+	for _, version := range []string{"1.0", "2.0"} {
+		info := blobtest.Put(ctx, t, cfg.ColdBlobs, []byte("app "+version))
+		hash := kernel.Checksums(info.Digests)
+		storekit.Get[blob.Blob](t)(s.ColdBlobs().Ref(ctx, blob.Blob{Checksums: hash, Size: info.Size, Created: at}, 1))
+		storekit.Get[artmodel.ArchivedItem](t)(s.ArchivedItems().AddItem(ctx, artmodel.ArchivedItem{
+			Namespace: namespace, ExecutionID: run.ID, ArchivedAt: at, ColdBlobSHA256: hash.SHA256,
+			PackageType: "generic", PackageName: "app", PackageVersion: version, ManifestName: "app-" + version + "-1.json",
+			Item: artmodel.Item{RepoKey: "origin", Path: "app/" + version, Name: "app.bin", Size: info.Size, Actual: hash, Created: at},
 		}))
 	}
 }

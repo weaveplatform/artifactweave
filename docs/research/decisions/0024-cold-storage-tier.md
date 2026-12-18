@@ -5,9 +5,10 @@ Checked against: Artifactory 7.161.32
 Status: Proposed
 
 Implementation status (2026-12-15): **features delivered, P16 qualified on merged main** ([P16 qualification](../../implementation/p16-qualification.md)). The server provides the in-instance tier, both policy families and
-archive runs, archived item AQL, legacy restore and expiry. Smart package search,
-Smart package restore and restore-summary correlation remain with P19a after
-P19 gathers the live manifest contract. P37 owns separate cold-instance and
+archive runs, archived item AQL, legacy restore and expiry. P19a
+([#2231](https://github.com/weaveplatform/artifactweave/issues/2231), 2026-12-17)
+adds Smart package search, Smart package restore and restore-summary
+correlation from the 7.161.26 source and docs. P37 owns separate cold-instance and
 vendor interoperability contracts. See the [P16 scope and evidence](../../implementation/p16-qualification.md). [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
 availability.
@@ -60,7 +61,7 @@ items domain only. Filters and sorting use the original repository and path. The
 response projects `repo` as `<namespace>/<repository>` and uses the original `path`
 and `name`.
 
-The deferred package discovery design is scoped to the original repository's project and its incarnation
+Smart package discovery is scoped to the original repository's project and its incarnation
 at archive publication. This lets a project find its archives after a repository
 transfer and prevents a new project with the same key from seeing the previous project's
 archives. Apply the project filter before grouping and counting search results. A
@@ -68,11 +69,26 @@ request with an explicit project key requires authority for its current incarnat
 Omitting the key requires platform administration and selects global archives and
 legacy records whose original project is unknown.
 
-**Unresolved (owner: P19a, [#2231](https://github.com/weaveplatform/artifactweave/issues/2231)).**
-Capture #2230 establishes the Smart restore contract.
+**Smart manifests (P19a, [#2231](https://github.com/weaveplatform/artifactweave/issues/2231)).**
+7.x lists a Smart archive by the name of its manifest file in the
+`archived-packages-metadata` repository (`PackageArchiveSearchResult`,
+`ArtifactRetentionConstants`, 7.161.26 [S]). ArtifactWeave writes no manifest
+files. The first archived record of each version carries the manifest name,
+`<last name segment>-<version>-<archive millis>.json` after JFrog's published
+draft [D], with a unique index per namespace. On a clash the version's archive
+time moves forward 1 ms. The search reads only those records, and a restore
+resolves each name to the whole version within the caller's scope. Records
+written before artifacts migration 0012 have no name and are not listed (no
+backfill before release). The remaining [I] points are in the
+[compatibility record](../p16-jfrog-archive-compatibility.md#what-the-716126-source-settles-p19-checked-2026-12-17).
+
 **Restore.** `/api/retention/restore` creates a restore job that copies each
-blob back from the cold store. The deferred Smart package restore route will
-use the observed vendor contract. A legacy restore recreates the item at its
+blob back from the cold store. `/api/archive/v2/restore/packages` creates the
+same kind of job for whole Smart archived versions, at most 10,000 files
+(`retention.v2.warm.restore.artifact.limit` [S]); a larger selection is
+admitted as a run that has already failed, as the guide describes. A project
+administrator restores only into the project's repositories, and each unit
+rechecks that the project keeps its incarnation. A legacy restore recreates the item at its
 original path, a fallback or a central destination, restores its properties
 and re-indexes packages. The archived record and cold blob remain until
 expiry. P16 caps a job at 30,000 files after package expansion, matching

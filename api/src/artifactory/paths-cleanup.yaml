@@ -642,6 +642,15 @@ components:
             days. Ignored when createdBeforeInDays is set.
           minimum: 0
           type: integer
+        excludedFolderPaths:
+          description: 'Optional within this object. Folder patterns that protect a version: a version whose lead
+            file sits in a matching folder is never deleted. Each pattern is compared with the folder that holds
+            the lead file, from the repository root: an entry without * must equal it, x/* matches folders that
+            start with x/, and */x matches folders that end with /x. Entries are trimmed; absent or empty means
+            no folder is excluded.'
+          items:
+            type: string
+          type: array
         excludedPackageVersions:
           description: Optional within this object. Version strings or wildcard patterns (for example *.0) that
             are never deleted.
@@ -676,6 +685,13 @@ components:
           description: Optional within this object. When true the policy covers repositories in every environment
             and includedStages must be empty. Defaults to true.
           type: boolean
+        includedFolderPaths:
+          description: Optional within this object. Folder patterns that narrow the policy to versions whose lead
+            file sits in a matching folder, compared as for excludedFolderPaths. A version with no lead file is
+            then never selected. Absent or empty means every folder.
+          items:
+            type: string
+          type: array
         includedPackageVersions:
           description: Optional within this object. Version strings or wildcard patterns (for example 1.*) to clean
             up. Omitted means every version that meets the other conditions.

@@ -68,6 +68,14 @@
 //   - Download URLs name the box file under /artifactory/api/vagrant/{repo}/,
 //     where 7.x's catalogs point, and never carry a token; neither route
 //     takes one from a query (DV-148).
+//   - /artifactory/api/vagrant/auth names a repository called auth, so with
+//     none it answers 404 "Repository 'auth' does not exist" (#1271) [I].
+//     Older Artifactory answered an ATLAS_TOKEN there (RTFACT-17005), but
+//     JFrog's docs stopped naming the route at 7.25.7 and no client calls
+//     it: Vagrant's vagrant_cloud client (v2.0.3, client.rb) logs in at
+//     <server path>/api/v1/authenticate and checks a token at
+//     <server path>/api/v2/authenticate. Whether current 7.x still serves
+//     it is left to the live comparison (#216).
 //   - A box file is served as the item download serves it: read permission
 //     on its path first (DV-057), then the blackout and the patterns at
 //     that path (R9, R10), so a refusal says nothing of what is stored.
@@ -93,7 +101,12 @@
 //     Base64 of username:password until 7.25.7 required an Access Token; the
 //     box file route: https://jfrog.atlassian.net/browse/RTFACT-17993,
 //     https://jfrog.atlassian.net/browse/RTFACT-27264 and
-//     https://jfrog.atlassian.net/browse/RTFACT-13807.
+//     https://jfrog.atlassian.net/browse/RTFACT-13807; the auth route:
+//     https://jfrog.atlassian.net/browse/RTFACT-17005 and
+//     https://jfrog.atlassian.net/browse/RTFACT-26348.
+//   - Vagrant's login client:
+//     https://github.com/hashicorp/vagrant_cloud/blob/v2.0.3/lib/vagrant_cloud/client.rb
+//     (authentication_token_create and authentication_token_validate).
 //   - DV-057 and DV-148: docs/implementation/deviations.md.
 //   - Decision 0044: docs/research/decisions/0044-modular-monolith-migration.md,
 //     "Dependency rules".

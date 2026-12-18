@@ -4,12 +4,14 @@ import "slices"
 
 // Public returns the subset of c that a caller who can read the repository
 // but is not an administrator receives: identity, layout and patterns, with
-// nothing that configures access or holds a secret.
+// nothing that configures access or holds a secret, and the repository a
+// project-scoped remote reads, which getrepositoryconfiguration.md's
+// partial configuration lists.
 func Public(c Config) Config {
 	return Config{
 		Key: c.Key, Class: c.Class, PackageType: c.PackageType, Description: c.Description,
 		RepoLayoutRef: c.RepoLayoutRef, IncludesPattern: c.IncludesPattern,
-		ExcludesPattern: c.ExcludesPattern,
+		ExcludesPattern: c.ExcludesPattern, UpstreamRepoKey: c.UpstreamRepoKey,
 	}
 }
 
@@ -19,6 +21,8 @@ func Public(c Config) Config {
 // the stored secret (RestoreSecrets). The repositories API's reads send
 // Full and the shared remote configuration Descriptor, each of which starts
 // from Masked.
+//
+// A project-scoped remote reads with url "".
 //
 // It also lists no environments as [] rather than leaving the key out, as
 // Artifactory does: the Terraform provider defaults project_environments to an
@@ -37,6 +41,12 @@ func Public(c Config) Config {
 // Relevant keeps of them.
 func Masked(c Config) Config {
 	c.Password = ""
+	if c.ProjectScoped() {
+		// A project-scoped remote has no URL of its own: every read writes
+		// it as "" (getrepositoryconfigurationv2.md).
+		c.URL = ""
+		c.show("url")
+	}
 	if c.Environments == nil {
 		c.Environments = []string{}
 	}

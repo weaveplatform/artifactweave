@@ -126,6 +126,9 @@ func testProjectBindingSnapshots(t *testing.T, newStore Factory) {
 							}
 						}
 						want.Assignment.Updated = storekit.At(generation)
+						// A share without its own time reads as made at
+						// the assignment's update (RepositoryAssignment.ShareTimes).
+						want.Assignment.SharedAt, _ = want.Assignment.ShareTimes()
 						return want, ps.PutAssignment(ctx, want.Assignment)
 					},
 				}

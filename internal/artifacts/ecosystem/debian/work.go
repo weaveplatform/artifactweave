@@ -50,7 +50,7 @@ func buildIndex(ctx context.Context, env format.Env, c repo.Config, validate boo
 	if err != nil {
 		return err
 	}
-	old, groups, err := collectAptGroups(ctx, env, items, validate)
+	old, groups, err := collectAptGroups(ctx, env, c, items, validate)
 	if err != nil {
 		return err
 	}
@@ -236,7 +236,7 @@ func collectSourceGroups(
 }
 
 func collectAptGroups(
-	ctx context.Context, env format.Env, items []model.Item, validate bool,
+	ctx context.Context, env format.Env, c repo.Config, items []model.Item, validate bool,
 ) (map[string]bool, map[aptFolder][]IndexedBinary, error) {
 	old := map[string]bool{}
 	groups := map[aptFolder][]IndexedBinary{}
@@ -248,7 +248,7 @@ func collectAptGroups(
 			old[p] = true
 			continue
 		}
-		if !isBinary(p) {
+		if !indexed(c, p) {
 			continue
 		}
 		b, fault, err := packageFor(ctx, env, it, validate)

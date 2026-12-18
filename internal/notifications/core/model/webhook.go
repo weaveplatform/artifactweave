@@ -34,8 +34,8 @@ const (
 
 // webhookEventTypes lists each domain's event types as JFrog names them. The
 // Terraform provider validates these client-side and expects them echoed
-// verbatim. Domains with a nil entry (AppTrust, Curation) have undocumented
-// names and are never emitted, so any non-empty name is stored as given.
+// verbatim. Curation's entry is nil: its documented samples carry no
+// event_type, so any non-empty name is stored as given [I].
 var webhookEventTypes = map[WebhookDomain][]string{
 	DomainArtifact:         {"deployed", "deleted", "moved", "copied", "cached"},
 	DomainArtifactProperty: {"added", "deleted"},
@@ -76,8 +76,34 @@ var webhookEventTypes = map[WebhookDomain][]string{
 	},
 	DomainArtifactLifecycle: {"archive", "restore"},
 	DomainXrayScanStatus:    {"done", "failed", "partial", "not_supported"},
-	DomainAppTrust:          nil,
-	DomainCuration:          nil,
+	// The event types page's AppTrust section [D].
+	DomainAppTrust: {
+		"entry_gate_evaluation_started",
+		"entry_gate_evaluation_validation_passed",
+		"entry_gate_evaluation_validation_failed",
+		"exit_gate_evaluation_started",
+		"exit_gate_evaluation_validation_passed",
+		"exit_gate_evaluation_validation_failed",
+		"application_creation_started",
+		"application_creation_completed",
+		"application_creation_failed",
+		"application_update_started",
+		"application_update_completed",
+		"application_update_failed",
+		"application_deletion_started",
+		"application_deletion_completed",
+		"application_deletion_failed",
+		"version_creation_started",
+		"version_creation_completed",
+		"version_creation_failed",
+		"version_promotion_started",
+		"version_promotion_completed",
+		"version_promotion_failed",
+		"release_started",
+		"release_completed",
+		"release_failed",
+	},
+	DomainCuration: nil,
 }
 
 // ValidateEventTypes checks that every event type belongs to the domain.
@@ -169,16 +195,40 @@ type WebhookSubscription struct {
 	Updated     time.Time
 }
 
-// WebhookDelivery is one recorded delivery attempt for the troubleshooting
-// endpoint. Request and Response are snapshots kept as documents.
+// WebhookDelivery is one troubleshooting record: the handling of one event
+// for one subscription, its attempts included (OBS-03). Request, Response
+// and Event are the record's request, response and event objects as JSON,
+// secrets already masked. ProjectKey is the subscription's, read with the
+// record and never stored with it.
 type WebhookDelivery struct {
 	ID          int64
 	WebhookKey  string
+	ProjectKey  string
+	Domain      WebhookDomain
 	EventID     string
 	EventType   string
 	AttemptedAt time.Time
 	Status      int
 	Elapsed     time.Duration
+	Errors      []string
 	Request     []byte
 	Response    []byte
+	Event       []byte
+}
+
+// PendingDelivery is one event a subscription still owes its receiver
+// (OBS-02). ID orders a subscription's events. DeliveryKey is the bus's
+// events.DeliveryKey. Started is when the first attempt began; Attempts
+// and Errors count and describe the attempts made so far. Event is the
+// event's facts as JSON, kept with the row.
+type PendingDelivery struct {
+	ID          int64
+	WebhookKey  string
+	DeliveryKey string
+	EventID     string
+	Created     time.Time
+	Started     time.Time
+	Attempts    int
+	Errors      []string
+	Event       []byte
 }

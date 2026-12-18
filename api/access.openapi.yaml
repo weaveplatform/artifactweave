@@ -2655,7 +2655,7 @@ paths:
           schema:
             type: string
         - description: >-
-            Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. The proxied modes answer 501.
+            Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. A proxied mode grants no direct permission; the members of a project it is shared with read the repository through a project-scoped remote repository of their project.
           in: query
           name: mode
           schema:
@@ -2676,7 +2676,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: >-
-            The repository does not exist or cannot be shared, mode is unknown, mode and readOnly disagree, or the repository is already shared with every project and the request switches it to or from READ_ONLY (unshare it first).
+            The repository does not exist or cannot be shared, mode is unknown, mode and readOnly disagree, the repository is already shared with every project and the request switches it to or from READ_ONLY (unshare it first), or it is shared with named projects in another mode.
         '401':
           content:
             application/json:
@@ -2692,13 +2692,6 @@ paths:
             The caller lacks the privilege this operation needs (see the description).
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: >-
-            mode names a proxied sharing mode, which needs project-scoped smart-remote repositories that a later release brings.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:
@@ -2784,7 +2777,7 @@ paths:
           schema:
             type: string
         - description: >-
-            Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. The proxied modes answer 501.
+            Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. A proxied mode grants no direct permission; the members of a project it is shared with read the repository through a project-scoped remote repository of their project.
           in: query
           name: mode
           schema:
@@ -2804,7 +2797,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: >-
-            The repository does not exist or cannot be shared, mode is unknown, mode and readOnly disagree, or the repository is already shared with every project.
+            The repository does not exist or cannot be shared, mode is unknown, mode and readOnly disagree, the repository is already shared with every project, or it is shared with other projects in another mode (unshare it first).
         '401':
           content:
             application/json:
@@ -2833,13 +2826,6 @@ paths:
             The repository is already shared with the target project; unshare it first to change the mode.
         '429':
           $ref: '#/components/responses/TooManyRequests'
-        '501':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-          description: >-
-            mode names a proxied sharing mode, which needs project-scoped smart-remote repositories that a later release brings.
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
       tags:

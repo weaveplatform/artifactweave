@@ -272,15 +272,25 @@ type Request struct {
 	SelectedPropertiesStarted time.Time
 }
 
-// Permit is request-scoped authority. A future project backend may narrow
-// UpstreamNetworkAllowed while retaining MayFetch to consult a producer's stored
-// bytes. Each hop must narrow this permit; it cannot borrow a more privileged
-// flight's newly fetched result. It is not a persisted credential.
+// Permit is request-scoped authority. A shared repository read through a
+// project-scoped remote narrows UpstreamNetworkAllowed while retaining
+// MayFetch to consult its stored bytes (projectNetwork). Each hop must narrow
+// this permit; it cannot borrow a more privileged flight's newly fetched
+// result. It is not a persisted credential.
 type Permit struct {
 	cachePolicy            format.CachePolicy
+	project                *ProjectRead
 	Identity               model.SourceIdentity
 	Intent                 RetrievalIntent
 	UpstreamNetworkAllowed bool
+}
+
+// Project returns the read of a project-scoped remote the permit admits.
+func (p Permit) Project() (ProjectRead, bool) {
+	if p.project == nil {
+		return ProjectRead{}, false
+	}
+	return *p.project, true
 }
 
 // CachePolicy returns the immutable path binding minted by source authorization.
@@ -399,8 +409,12 @@ type Backend interface {
 type Service struct {
 	Resolve    func(context.Context, repo.Config) (model.SourceIdentity, error)
 	Revalidate func(context.Context, Request, Permit) error
-	HTTP       Backend
-	Cache      Backend
+	// Project admits a project-scoped remote's read of the repository shared
+	// with its project, after the caller's own checks; nil refuses every such
+	// read as unsupported.
+	Project func(context.Context, Request) (ProjectRead, error)
+	HTTP    Backend
+	Cache   Backend
 }
 
 // Read applies path, permission and repository restrictions before any backend
@@ -427,6 +441,9 @@ func (s *Service) Read(ctx context.Context, q Request) (Result, error) {
 			return Result{}, kernel.ErrNotFound
 		}
 		return Result{}, ErrUnsupported
+	}
+	if read, ok := p.Project(); ok {
+		ctx = WithProjectRead(ctx, read)
 	}
 	result, err := backend.Read(ctx, q, p)
 	if remember {

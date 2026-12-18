@@ -38,6 +38,10 @@ func (UnimplementedStrict) UpdateWebhookSubscription(context.Context, UpdateWebh
 	return nil, apierror.ErrNotImplemented
 }
 
+func (UnimplementedStrict) UpdateWebhookSubscriptionSecret(context.Context, UpdateWebhookSubscriptionSecretRequestObject) (UpdateWebhookSubscriptionSecretResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) StreamWebhookTroubleshooting(context.Context, StreamWebhookTroubleshootingRequestObject) (StreamWebhookTroubleshootingResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

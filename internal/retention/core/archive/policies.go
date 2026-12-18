@@ -160,7 +160,7 @@ func (s Policies) Create(ctx context.Context, key string, p model.ArchivePolicy)
 		if p.Family == model.ArchiveSmartV2 && p.Enabled {
 			return fmt.Errorf("a smart archive policy must be created disabled: %w", kernel.ErrInvalid)
 		}
-		if err := s.validate(key, p); err != nil {
+		if err := s.validate(key, &p); err != nil {
 			return err
 		}
 		if p.ProjectKey != "" && s.ProjectExists != nil {
@@ -209,7 +209,7 @@ func (s Policies) Update(ctx context.Context, key string, p model.ArchivePolicy)
 			}
 			p.Enabled = old.Enabled
 		}
-		if err := s.validate(key, p); err != nil {
+		if err := s.validate(key, &p); err != nil {
 			return err
 		}
 		p.ProjectKey, p.Created, p.Updated = old.ProjectKey, old.Created, s.now()
@@ -293,7 +293,14 @@ func (s Policies) Delete(ctx context.Context, family model.ArchiveFamily, key st
 	})
 }
 
-func (s Policies) validate(key string, p model.ArchivePolicy) error {
+func (s Policies) validate(key string, p *model.ArchivePolicy) error {
+	if p.Family == model.ArchiveSmartV2 {
+		criteria, err := normalizeSmartCriteria(p.Criteria)
+		if err != nil {
+			return err
+		}
+		p.Criteria = criteria
+	}
 	switch {
 	case key == "" || p.Key != key || strings.ContainsRune(key, 0):
 		return fmt.Errorf("policy key must match the path: %w", kernel.ErrInvalid)

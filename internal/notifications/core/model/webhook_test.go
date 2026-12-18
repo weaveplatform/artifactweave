@@ -16,7 +16,8 @@ func TestUnitWebhookEventTypes(t *testing.T) {
 	}{
 		{model.DomainArtifact, []string{"deployed", "cached"}},
 		{model.DomainReleaseBundleV2, []string{"release_bundle_v2_started"}},
-		{model.DomainAppTrust, []string{"anything"}},
+		{model.DomainAppTrust, []string{"entry_gate_evaluation_started", "release_failed"}},
+		{model.DomainCuration, []string{"anything"}},
 	}
 	for _, c := range ok {
 		if err := model.ValidateEventTypes(c.d, c.types); err != nil {
@@ -32,6 +33,7 @@ func TestUnitWebhookEventTypes(t *testing.T) {
 		{model.DomainArtifact, []string{"pushed"}},
 		{model.DomainReleaseBundleV2, []string{"started"}},
 		{model.DomainCuration, []string{""}},
+		{model.DomainAppTrust, []string{"anything"}},
 	}
 	for _, c := range bad {
 		if err := model.ValidateEventTypes(

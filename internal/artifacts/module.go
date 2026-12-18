@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/otel/metric"
@@ -180,6 +182,9 @@ type Module struct {
 	remoteSources   *source.Service
 	registryHTTP    upstream.RegistryPool
 	registrySources *source.Service
+	// projectHandler is the router project-scoped remotes read through
+	// (SetProjectSourceHandler).
+	projectHandler atomic.Pointer[http.Handler]
 	// registryPath is the registry path grammar both Smart Remote runtimes
 	// are given. Nil silently turns off property synchronisation for
 	// registry requests and refuses every side effect a registry token
@@ -381,7 +386,7 @@ func (m *Module) currentSourceCaller(ctx context.Context, p kernel.Principal, re
 		if err != nil {
 			return nil, source.ErrUnavailable
 		}
-		return d, nil
+		return m.narrowIncoming(ctx, p, d)
 	})
 }
 
@@ -407,6 +412,9 @@ func (m *Module) currentContentCaller(ctx context.Context) (kernel.Principal, ac
 		decider, err := m.access.Authorizer.For(ctx, current)
 		if err != nil {
 			return contentCaller{}, fmt.Errorf("current content source permissions: %w", err)
+		}
+		if decider, err = m.narrowIncoming(ctx, current, decider); err != nil {
+			return contentCaller{}, err
 		}
 		return contentCaller{principal: current, decider: decider}, nil
 	}
@@ -604,7 +612,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	resolver, err := upstream.NewResolver(m.store, m.keys, upstream.ResolverOptions{
 		Revocation:  m.revocation,
 		RevisionKey: key, AllowedPrivateOrigins: m.allowedPrivateOrigins,
-		Certificates: accessAPI.Keys,
+		Certificates: accessAPI.Keys, ProjectSource: m.projectSource,
 	})
 	if err != nil {
 		return fmt.Errorf("remote resolver: %w", err)
@@ -628,7 +636,10 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 			}
 			return model.SourceIdentity{}, source.ErrSuperseded
 		}
-		if port.RemotePolicyChanged(c, current) {
+		// A request carries a project-scoped remote's derived upstream
+		// settings (remote.SourceConfig), which the saved one never has;
+		// compared raw, every read through the share would be superseded.
+		if port.RemotePolicyChanged(remote.SourceConfig(c), remote.SourceConfig(current)) {
 			return model.SourceIdentity{}, source.ErrSuperseded
 		}
 		id, err := platformtx.Remember(ctx, inTx, remoteIdentityKey(c.Key), func() (model.SourceIdentity, error) {
@@ -683,6 +694,9 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 			accessapi.ActionRead,
 		) {
 			return source.ErrDenied
+		}
+		if err := m.checkProjectShare(ctx, q, permit); err != nil {
+			return err
 		}
 		return q.Resource.CheckPolicy(q.Repo, path)
 	}
@@ -754,6 +768,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	m.registrySources = &source.Service{
 		Resolve:    resolve,
 		Revalidate: registryRevalidate,
+		Project:    m.projectRead,
 		HTTP:       content,
 		Cache:      content,
 	}
@@ -771,6 +786,7 @@ func (m *Module) OpenRemoteSources(ctx context.Context) error {
 	service := &source.Service{
 		Resolve:    resolve,
 		Revalidate: revalidate,
+		Project:    m.projectRead,
 		HTTP:       mavenBackend,
 		Cache:      mavenBackend,
 	}

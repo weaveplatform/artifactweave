@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 )
 
 // ErrBusy reports that upstream capacity is exhausted: Admission.Acquire,
@@ -44,6 +46,9 @@ func (g *FlightGroup[T]) Do(
 	work func(context.Context) (T, error),
 ) (T, error) {
 	key = originFlightKey(ctx, key)
+	if partition := source.FlightPartition(ctx); partition != "" {
+		key += "/" + partition
+	}
 	var zero T
 	if err := ctx.Err(); err != nil {
 		return zero, fmt.Errorf("join remote retrieval: %w", err)

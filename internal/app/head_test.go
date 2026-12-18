@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
@@ -90,6 +91,13 @@ func TestAccHeadAnswersEveryGeneratedGet(t *testing.T) {
 			}
 			answer := func(method string) *httptest.ResponseRecorder {
 				req := httptest.NewRequest(method, target, nil)
+				if op.OperationID == "streamWebhookTroubleshooting" {
+					// Without start the GET streams new records until the
+					// client leaves, so this client leaves after a poll.
+					ctx, cancel := context.WithTimeout(t.Context(), 1500*time.Millisecond)
+					defer cancel()
+					req = req.WithContext(ctx)
+				}
 				req.Header.Set("Authorization", admin)
 				rec := httptest.NewRecorder()
 				h.ServeHTTP(rec, req)

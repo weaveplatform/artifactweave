@@ -73,6 +73,9 @@ type AuthnOptions struct {
 // Authenticate puts the request's principal in its context. It decides in
 // this order, and the order matters:
 //
+//  0. An in-process request a project-scoped remote makes for its caller
+//     (accessapi.WithInternalCaller) acts as that caller, with the decider
+//     it carries.
 //  1. A self-authenticated route passes untouched.
 //  2. So does a request a skip reports, credentials or not, the skips asked
 //     in order. npm's login and logout come first (npmUserPath): they check
@@ -114,6 +117,14 @@ func Authenticate(o AuthnOptions) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
+			if p, d, ok := accessapi.InternalCaller(ctx); ok {
+				// An in-process read a project-scoped remote makes for its
+				// caller carries no credential: it acts as that caller,
+				// with the share's narrowed decider.
+				httpkit.NoteUser(ctx, p.Name)
+				next.ServeHTTP(w, r.WithContext(accessapi.WithCaller(ctx, p, d)))
+				return
+			}
 			if o.SelfAuthenticated[r.Method+" "+r.URL.Path] || skipped(r) {
 				next.ServeHTTP(w, r)
 				return

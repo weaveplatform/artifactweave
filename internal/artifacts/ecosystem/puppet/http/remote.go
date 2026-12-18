@@ -19,6 +19,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/adapters/http/pkgroute"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	puppetfmt "github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/puppet"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -240,7 +241,7 @@ func (v upstreamVersion) release(name string, base, feed *url.URL) (release, err
 	if err != nil || v.FileURI == "" {
 		return release{}, invalidUpstream()
 	}
-	u = base.ResolveReference(u)
+	u = base.ResolveReference(forgeRelative(u, feed))
 	if !archiveWithinFeed(feed, u) {
 		return release{}, invalidUpstream()
 	}
@@ -886,6 +887,22 @@ func withinRegistry(c repo.Config, target string) (string, string, bool) {
 		return "", "", false
 	}
 	return rel, u.RawQuery, true
+}
+
+// forgeRelative is u, a release's file_uri, as a project-scoped remote
+// reads it: the shared repository on this server writes a path from the
+// Forge root, /v3/files/..., which Puppet's clients resolve against the
+// /artifactory/api/puppet/<key> root they were given, so it is joined to
+// feed's root. Any other remote resolves file_uri as written (#487) [I].
+func forgeRelative(u, feed *url.URL) *url.URL {
+	root := strings.TrimSuffix(feed.Path, "/v3/releases")
+	if feed.Host != remote.ProjectSourceHost || u.IsAbs() || u.Host != "" ||
+		!strings.HasPrefix(u.Path, "/v3/") || strings.HasPrefix(u.Path, root+"/") {
+		return u
+	}
+	joined := *u
+	joined.Path, joined.RawPath = root+u.Path, ""
+	return &joined
 }
 
 func archiveWithinFeed(base, target *url.URL) bool {

@@ -31,6 +31,10 @@ type ArchivedItem struct {
 	ExpiresAt      time.Time
 	ColdBlobSHA256 string
 	Project        *ArchivedProject // nil when historical provenance is unknown
+	// ManifestName is the Smart Archiving manifest name the package archive
+	// search shows and the package restore takes. One record of each archived
+	// version carries it, unique within the namespace; the others leave it empty.
+	ManifestName string
 }
 
 // Expired reports whether the record is due for purging.

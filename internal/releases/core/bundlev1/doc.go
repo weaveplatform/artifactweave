@@ -22,8 +22,8 @@
 //
 //   - Service: Create (201, or a dry run that stores nothing), Update of an
 //     OPEN version, Get, Latest, List and ListByName newest first in pages
-//     of ListPage from an offset, Delete and DeleteAll, which refuse
-//     archive=true with kernel.ErrInvalid (DV-213). A conflicting
+//     of ListPage from an offset, Delete and DeleteAll, which with
+//     archive=true mark the versions archived and keep them [I]. A conflicting
 //     version, a signed version's update, an empty query result and a
 //     clashing target path are refused before anything is stored.
 //   - MapPath, ExcludeProps, AddProps and Assemble: the spec's rules, which
@@ -92,7 +92,8 @@
 //
 // P15: the version operations (RB-03), the Artifactory view (RB-06) and
 // signing and storage in a releasebundles repository (RB-05), and the
-// deletes' refusal of archive=true (RET-02), and export and import
+// deletes' refusal of archive=true (RET-02, which P19a #2146 replaced with
+// archiving), and export and import
 // (RB-07, #2098). DIST-03
 // records the received versions the view's target side lists. DIST-08
 // (#2102) stages release_bundle created, signed and deleted in the

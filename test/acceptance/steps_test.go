@@ -121,6 +121,9 @@ type world struct {
 	// outbound is the scenario's allow-listed host for workers' axios, nil
 	// unless a step starts it; its origin is {outbound}.
 	outbound *outboundServer
+	// webhooks is the scenario's webhook receiver, nil unless a step starts
+	// it; its origin is {receiver}.
+	webhooks *webhookReceiver
 	// integrated is the integrated workers session's state
 	// (workers_integrated.feature), nil until one of its steps runs.
 	integrated            *integrated
@@ -193,7 +196,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 			w.closers[i]()
 		}
 		w.reportBlockedRemoteDownload(err, time.Since(cleanupStarted))
-		w.closers, w.edge, w.env, w.smtp, w.outbound = nil, nil, nil, nil, nil
+		w.closers, w.edge, w.env, w.smtp, w.outbound, w.webhooks = nil, nil, nil, nil, nil, nil
 		if aqlCapture != "" {
 			err = errors.Join(err, w.captureAQL(s.Name))
 		}
@@ -202,6 +205,7 @@ func (w *world) register(sc *godog.ScenarioContext) {
 	w.registerDescriptor(sc)
 	w.registerReleaseBundles(sc)
 	w.registerWorkers(sc)
+	w.registerWebhooks(sc)
 	w.registerRestore(sc)
 	w.registerCDN(sc)
 	w.registerCache(sc)

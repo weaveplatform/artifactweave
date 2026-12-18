@@ -784,10 +784,13 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	}
 	if cfg.Notifications == nil && cfg.Store != nil {
 		// New refuses only a nil store and performs no I/O.
+		// Without the runtime's queue it tests subscriptions but delivers
+		// no event.
 		cfg.Notifications, _ = notifications.New(notifications.Deps{
 			Store: cfg.Store, Access: cfg.Access,
 			Repositories: repos.NewRepositories(cfg.Store, cfg.Access.Keys, cfg.Access.Projects),
-			ServiceURL:   cfg.BaseURL,
+			ServiceURL:   cfg.BaseURL, Instance: cfg.Store, Revocation: cfg.Revocation,
+			Proxies: webhookProxies(cfg.Store),
 		})
 	}
 	subscriptions := &notificationshttp.SubscriptionsAPI{}
@@ -802,10 +805,11 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		// New refuses only a nil store, excluded above.
 		if m, err := retention.New(retention.Deps{
 			Store: cfg.Store, Access: cfg.Access, Repositories: repos.NewProjectRepositoryLookup(cfg.Store),
-			PackageIndex: pkgindex.NewReader(cfg.Store, formats, &itemcore.Service{Store: cfg.Store}),
-			ColdBlobs:    cfg.ColdBlobs,
-			NamespaceID:  cfg.Store.Instance().NamespaceID,
-			ArchiveItems: search.ArchiveItemReader(cfg.Store),
+			PackageIndex:     pkgindex.NewReader(cfg.Store, formats, &itemcore.Service{Store: cfg.Store}),
+			ColdBlobs:        cfg.ColdBlobs,
+			NamespaceID:      cfg.Store.Instance().NamespaceID,
+			ArchiveItems:     search.ArchiveItemReader(cfg.Store),
+			ArchivedPackages: search.ArchivedPackageSearcher(cfg.Store, time.Now),
 		}); err == nil {
 			cfg.Retention = m
 		}
@@ -828,8 +832,11 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		legacyArchiveRuns.Runs = new(cfg.Retention.ArchiveRuns())
 		smartArchiveRuns.Runs, smartArchiveRuns.Policies = legacyArchiveRuns.Runs, &archive
 		restoreOps.Legacy, restoreOps.History = cfg.Retention.LegacyRestore, cfg.Retention.RestoreHistory
+		restoreOps.Smart, restoreOps.Search = cfg.Retention.SmartRestore, cfg.Retention.SearchArchivedPackages
 		restoreOps.Failures = cfg.Retention.RestoreFailures
 		restoreOps.GuardReplay, restoreOps.ConfirmReplay = cfg.Retention.GuardLegacyRestoreReplay, cfg.Retention.ConfirmLegacyRestoreReplay
+		restoreOps.SmartGuard, restoreOps.SmartAuthorize = cfg.Retention.GuardSmartRestoreReplay, cfg.Retention.AuthorizeSmartRestore
+		restoreOps.SmartConfirm = cfg.Retention.ConfirmSmartRestoreReplay
 	}
 	replicationOps := federationhttp.ReplicationAPI{ManagementBodyLimit: cfg.ManagementBodyLimit}
 	if cfg.Federation != nil {
@@ -1126,7 +1133,8 @@ func NewRouter(cfg RouterConfig) http.Handler {
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
 		}
 		eventgen.HandlerWithOptions(
-			eventgen.NewStrictHandlerWithOptions(eventService{SubscriptionsAPI: subscriptions}, keyed.event(), eventOpts),
+			eventgen.NewStrictHandlerWithOptions(eventService{SubscriptionsAPI: subscriptions},
+				append(keyed.event(), notificationshttp.Middleware), eventOpts),
 			eventgen.ChiServerOptions{
 				BaseURL:          "/event",
 				BaseRouter:       g,
@@ -1776,8 +1784,9 @@ func accessFederationAPI(cfg RouterConfig) federationhttp.AccessFederationAPI {
 	return api
 }
 
-// eventStubs leaves observed delivery tests and troubleshooting with their
-// deferred owners. Its extra depth lets the concrete CRUD partial win promotion.
+// eventStubs answers 501 for any /event operation the notifications
+// partial does not serve. Its extra depth lets the concrete partial win
+// promotion.
 type eventStubs struct{ eventgen.UnimplementedStrict }
 
 // eventService composes subscription administration into /event.

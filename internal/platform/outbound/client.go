@@ -33,6 +33,11 @@ type ClientOptions struct {
 	Policy        *Policy
 	RootCAs       *x509.CertPool
 	SocketTimeout time.Duration
+	// NoRedirects hands every 3xx answer back to the caller, whatever the
+	// method, instead of following a same-origin GET redirect or refusing a
+	// write's with ErrRedirect. Webhook delivery records a redirect as the
+	// receiver's final answer (DV-219).
+	NoRedirects bool
 }
 
 // Client sends only to its configured origin and owns its idle connections.
@@ -47,6 +52,7 @@ type Client struct {
 	policy     *Policy
 	roots      *x509.CertPool
 	timeout    time.Duration
+	noRedirect bool
 	dialer     net.Dialer
 	http       *http.Client
 	transport  *http.Transport
@@ -62,7 +68,8 @@ func NewClient(options ClientOptions) (*Client, error) {
 	c := &Client{
 		revocation: options.Revocation, family: options.Family,
 		base: *options.Base, ntlm: options.NTLM, policy: options.Policy, timeout: options.SocketTimeout,
-		dialer: net.Dialer{Timeout: options.SocketTimeout, KeepAlive: 30 * time.Second},
+		noRedirect: options.NoRedirects,
+		dialer:     net.Dialer{Timeout: options.SocketTimeout, KeepAlive: 30 * time.Second},
 	}
 	if options.RootCAs != nil {
 		c.roots = options.RootCAs.Clone()
@@ -123,7 +130,7 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 		// returns no response. Returning that closed object would mislead owners.
 		return nil, SafeError(err)
 	}
-	if mutating && redirectStatus(response.StatusCode) {
+	if mutating && !c.noRedirect && redirectStatus(response.StatusCode) {
 		if err := response.Body.Close(); err != nil {
 			return nil, errors.Join(ErrRedirect, SafeError(err))
 		}
@@ -168,6 +175,9 @@ func (c *Client) refuse(req *http.Request, refusal error) error {
 }
 
 func (c *Client) redirect(req *http.Request, via []*http.Request) error {
+	if c.noRedirect {
+		return http.ErrUseLastResponse
+	}
 	if len(via) == 0 || len(via) >= 10 || checkAuthority(req.URL) != nil || Origin(req.URL) != Origin(&c.base) {
 		return ErrRedirect
 	}

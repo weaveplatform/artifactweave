@@ -96,6 +96,10 @@ func testLockEvents(t *testing.T, db login.Store) {
 	if facts.User != "alice" || !facts.Actor.System || facts.Version != 1 || facts.Outcome != "committed" {
 		t.Fatalf("facts=%+v", facts)
 	}
+	// The webhook user payload states the locked account's profile (OBS-02).
+	if a := facts.Account; a == nil || a.Status != "locked" || a.Admin || a.Groups != nil && len(a.Groups) != 0 {
+		t.Fatalf("account facts=%+v", facts.Account)
+	}
 	user, err := db.Users().Get(ctx, "alice")
 	if err != nil || user.Status != model.UserLocked || user.FailedLogins != 12 {
 		t.Fatalf("account=%+v err=%v", user, err)

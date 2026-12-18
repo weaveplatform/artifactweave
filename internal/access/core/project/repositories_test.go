@@ -292,8 +292,6 @@ func TestUnitRepositorySharingRefusesRepeatsAndReadOnlySwitches(t *testing.T) {
 	expect(s.ShareRepository(ctx, "absent", "", true, project.ShareReadWrite), project.ErrInvalid, "missing repository, all projects")
 	expect(s.ShareRepository(ctx, "absent", "alpha", false, project.ShareReadWrite), project.ErrInvalid, "missing repository, target")
 	expect(s.ShareRepository(ctx, "target", "missing", false, project.ShareReadWrite), project.ErrNotFound, "missing target project")
-	expect(s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadOnlyProxied), project.ErrProxiedSharing, "proxied target")
-	expect(s.ShareRepository(ctx, "all", "", true, project.ShareReadWriteProxied), project.ErrProxiedSharing, "proxied all")
 
 	must(t, s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadOnly))
 	expect(s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadOnly), project.ErrConflict, "repeated target")
@@ -312,5 +310,55 @@ func TestUnitRepositorySharingRefusesRepeatsAndReadOnlySwitches(t *testing.T) {
 	must(t, err)
 	if project.SharedMode(a) != project.ShareReadOnly || !reflect.DeepEqual(a.SharedWith, []string{"alpha"}) {
 		t.Fatalf("a refused share changed the target share: %+v", a)
+	}
+}
+
+// TestUnitRepositorySharingAcceptsProxiedModesAndRefusesMixedModes holds
+// owner decisions 2 and 6 (#487): both proxied modes share as the direct
+// ones do, and a share whose mode differs from the repository's existing
+// shares is refused with 400 rather than switching them.
+func TestUnitRepositorySharingAcceptsProxiedModesAndRefusesMixedModes(t *testing.T) {
+	db, ctx := inmem.New(), t.Context()
+	for _, key := range []string{"alpha", "beta", "gamma"} {
+		must(t, db.Projects().Create(ctx, model.Project{Key: key}))
+	}
+	for _, key := range []string{"target", "all", "direct"} {
+		must(t, db.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: key, Class: repo.Local, PackageType: repo.Generic})))
+	}
+	s := project.Service{Store: db, Repositories: support.Repositories(db)}
+	expect := func(err, want error, what string) {
+		t.Helper()
+		if !errors.Is(err, want) {
+			t.Fatalf("%s: got %v, want %v", what, err, want)
+		}
+	}
+	must(t, s.ShareRepository(ctx, "target", "alpha", false, project.ShareReadOnlyProxied))
+	must(t, s.ShareRepository(ctx, "target", "beta", false, project.ShareReadOnlyProxied))
+	expect(s.ShareRepository(ctx, "target", "gamma", false, project.ShareReadWriteProxied), project.ErrInvalid, "mixed proxied target")
+	expect(s.ShareRepository(ctx, "target", "gamma", false, project.ShareReadOnly), project.ErrInvalid, "direct after proxied")
+	must(t, s.ShareRepository(ctx, "all", "", true, project.ShareReadWriteProxied))
+	must(t, s.ShareRepository(ctx, "direct", "alpha", false, project.ShareReadWrite))
+	expect(s.ShareRepository(ctx, "direct", "beta", false, project.ShareReadOnly), project.ErrInvalid, "mixed direct target")
+	for key, want := range map[string]project.ShareMode{
+		"target": project.ShareReadOnlyProxied, "all": project.ShareReadWriteProxied, "direct": project.ShareReadWrite,
+	} {
+		a, err := s.RepositoryStatus(ctx, key)
+		must(t, err)
+		if project.SharedMode(a) != want {
+			t.Errorf("%s: shared mode %q, want %q", key, project.SharedMode(a), want)
+		}
+	}
+	a, err := s.RepositoryStatus(ctx, "target")
+	must(t, err)
+	if !reflect.DeepEqual(a.SharedWith, []string{"alpha", "beta"}) || a.SharedAt["alpha"].IsZero() || a.SharedAt["beta"].IsZero() {
+		t.Fatalf("proxied target shares: %+v", a)
+	}
+	must(t, s.UnshareRepository(ctx, "target", "alpha", false))
+	must(t, s.UnshareRepository(ctx, "target", "beta", false))
+	must(t, s.ShareRepository(ctx, "target", "gamma", false, project.ShareReadWriteProxied))
+	a, err = s.RepositoryStatus(ctx, "target")
+	must(t, err)
+	if project.SharedMode(a) != project.ShareReadWriteProxied {
+		t.Fatalf("a repository unshared from every project took mode %q, want READ_WRITE_PROXIED", project.SharedMode(a))
 	}
 }
