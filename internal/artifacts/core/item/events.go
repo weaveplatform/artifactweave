@@ -60,11 +60,14 @@ func (s *Service) emitPropertyChanges(ctx context.Context, it model.Item, before
 		return fmt.Errorf("item: capture property repository: %w", err)
 	}
 	for _, key := range slices.Sorted(maps.Keys(changed)) {
-		topic := artapi.PropertyAdded
+		topic, values := artapi.PropertyAdded, after[key]
 		if _, present := after[key]; !present {
-			topic = artapi.PropertyDeleted
+			topic, values = artapi.PropertyDeleted, before[key]
 		}
-		facts := artapi.PropertyEvent{EventMetadata: artifactevents.Metadata(ctx, by), Item: artifactevents.Artifact(repository, it), Property: key}
+		facts := artapi.PropertyEvent{
+			EventMetadata: artifactevents.Metadata(ctx, by), Item: artifactevents.Artifact(repository, it), Property: key,
+			Values: slices.Clone(artapi.BoundPropertyValues(values)), Size: it.Size, SHA256: it.Actual.SHA256,
+		}
 		if err := artifactevents.Emit(ctx, s.Store, topic, artifactevents.Key("property", strconv.FormatInt(it.ID, 10), key), at, facts); err != nil {
 			return fmt.Errorf("item: stage property event: %w", err)
 		}

@@ -38,8 +38,11 @@ type Runs struct {
 	Guard              func(context.Context) error
 	Authorize          func(context.Context, *kernel.CredentialReference) (RunAuthority, error)
 	ProjectIncarnation func(context.Context, string) (string, error)
-	ColdAvailable      bool
-	Now                func() time.Time
+	// Restores reads Smart restore plans for their run summaries; nil when
+	// the store keeps no restore plans.
+	Restores      port.ArchiveRestoreStore
+	ColdAvailable bool
+	Now           func() time.Time
 }
 
 // RunDetails is the public execution data plus its safe lifecycle explanation.

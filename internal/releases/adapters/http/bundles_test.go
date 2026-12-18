@@ -405,19 +405,27 @@ func TestUnitBundlesPageAndDelete(t *testing.T) {
 		t.Fatalf("last page %+v", tail)
 	}
 
-	// archive=true answers 400 on both deletes and removes nothing (DV-213).
-	_, err = s.DeleteReleaseBundleV1Version(ctx, distributiongen.DeleteReleaseBundleV1VersionRequestObject{
+	// archive=true answers 204 on both deletes and keeps every version,
+	// marked archived (#2146; before, 400 under DV-213).
+	if _, err := s.DeleteReleaseBundleV1Version(ctx, distributiongen.DeleteReleaseBundleV1VersionRequestObject{
 		ReleaseBundleName: "a b", ReleaseBundleVersion: "0",
 		Params: distributiongen.DeleteReleaseBundleV1VersionParams{Archive: httpkit.PtrTo(true)},
-	})
-	wantStatus(t, err, http.StatusBadRequest)
-	_, err = s.DeleteAllReleaseBundleV1Versions(ctx, distributiongen.DeleteAllReleaseBundleV1VersionsRequestObject{
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DeleteAllReleaseBundleV1Versions(ctx, distributiongen.DeleteAllReleaseBundleV1VersionsRequestObject{
 		ReleaseBundleName: "a b", Params: distributiongen.DeleteAllReleaseBundleV1VersionsParams{Archive: httpkit.PtrTo(true)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.DeleteReleaseBundleV1Version(ctx, distributiongen.DeleteReleaseBundleV1VersionRequestObject{
+		ReleaseBundleName: "a b", ReleaseBundleVersion: "missing",
+		Params: distributiongen.DeleteReleaseBundleV1VersionParams{Archive: httpkit.PtrTo(true)},
 	})
-	wantStatus(t, err, http.StatusBadRequest)
+	wantStatus(t, err, http.StatusNotFound)
 	for _, v := range []string{"0", strconv.Itoa(bundlev1.ListPage)} {
-		if _, err := st.Bundles().Get(ctx, "a b", v); err != nil {
-			t.Fatalf("an archive delete removed version %s: %v", v, err)
+		if b, err := st.Bundles().Get(ctx, "a b", v); err != nil || !b.Archived {
+			t.Fatalf("an archive delete did not keep version %s archived: %+v, %v", v, b, err)
 		}
 	}
 

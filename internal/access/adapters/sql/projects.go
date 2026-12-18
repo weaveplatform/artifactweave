@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
@@ -507,7 +508,7 @@ func (p projectStore) DeleteMember(
 	})
 }
 
-const assignmentCols = "repo_key, project_key, environments, shared_with_all, shared_read_only, updated_at"
+const assignmentCols = "repo_key, project_key, environments, shared_with_all, shared_read_only, share_mode, shared_with_all_at, updated_at"
 
 func (p projectStore) PutAssignment(ctx context.Context, a model.RepositoryAssignment) error {
 	return p.tx(ctx, func(ctx context.Context) error {
@@ -518,6 +519,7 @@ func (p projectStore) PutAssignment(ctx context.Context, a model.RepositoryAssig
 		if err != nil {
 			return err
 		}
+		targets, all := a.ShareTimes()
 		if _, err := p.s.Exec(
 			ctx,
 			"put assignment "+a.RepoKey,
@@ -531,6 +533,8 @@ func (p projectStore) PutAssignment(ctx context.Context, a model.RepositoryAssig
 			envs,
 			a.SharedWithAll,
 			a.SharedReadOnly,
+			a.ShareMode,
+			dialect.Micros(all),
 			dialect.Micros(a.Updated),
 			port.NewSharingAuthority().Revision,
 		); err != nil {
@@ -546,10 +550,11 @@ func (p projectStore) PutAssignment(ctx context.Context, a model.RepositoryAssig
 				"share "+a.RepoKey,
 				dialect.Insert(
 					"project_repository_shares",
-					[]string{"repo_key", "project_key"},
+					[]string{"repo_key", "project_key", "shared_at"},
 				),
 				a.RepoKey,
 				k,
+				dialect.Micros(targets[k]),
 			); err != nil {
 				return err
 			}
@@ -581,9 +586,10 @@ func (p projectStore) assignments(
 		"SELECT "+assignmentCols+" FROM project_repositories "+where+" ORDER BY repo_key"+p.s.LockClause(ctx), args,
 		func(r *sql.Rows) error {
 			var (
-				v       model.RepositoryAssignment
-				envs    sql.NullString
-				updated sql.NullInt64
+				v         model.RepositoryAssignment
+				envs      sql.NullString
+				allShared sql.NullInt64
+				updated   sql.NullInt64
 			)
 			if err := r.Scan(
 				&v.RepoKey,
@@ -591,11 +597,13 @@ func (p projectStore) assignments(
 				&envs,
 				&v.SharedWithAll,
 				&v.SharedReadOnly,
+				&v.ShareMode,
+				&allShared,
 				&updated,
 			); err != nil {
 				return err //nolint:wrapcheck // wrapped by Rows
 			}
-			v.Updated = dialect.FromMicros(updated)
+			v.Updated, v.SharedWithAllAt = dialect.FromMicros(updated), dialect.FromMicros(allShared)
 			err := dialect.FromJSON(envs, &v.Environments)
 			out = append(out, v)
 			return err
@@ -609,13 +617,24 @@ func (p projectStore) assignments(
 		err := p.s.Rows(
 			ctx,
 			"list shares",
-			"SELECT project_key FROM project_repository_shares WHERE repo_key = ? ORDER BY project_key",
+			"SELECT project_key, shared_at FROM project_repository_shares WHERE repo_key = ? ORDER BY project_key",
 			[]any{out[i].RepoKey},
 			func(r *sql.Rows) error {
-				var k string
-				err := r.Scan(&k)
+				var (
+					k  string
+					at sql.NullInt64
+				)
+				if err := r.Scan(&k, &at); err != nil {
+					return err //nolint:wrapcheck // wrapped by Rows
+				}
 				out[i].SharedWith = append(out[i].SharedWith, k)
-				return err //nolint:wrapcheck // wrapped by Rows
+				if at.Valid {
+					if out[i].SharedAt == nil {
+						out[i].SharedAt = map[string]time.Time{}
+					}
+					out[i].SharedAt[k] = dialect.FromMicros(at)
+				}
+				return nil
 			},
 		)
 		if err != nil {

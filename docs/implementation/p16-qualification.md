@@ -14,8 +14,8 @@ and [bundled Artifactory contract](../../api/artifactory.openapi.yaml). Prefix t
 route with `/artifactory` to find its entry in the
 [API reliability ledger](../research/api-reliability/operations.json).
 The status column uses the ledger wording verbatim. Owner links identify the
-activating PR or the deferred implementation issue. The record covers 28 P16
-operations (26 implemented and two partial) and two deferred HTTP 501 stubs.
+activating PR or the implementing issue. The record covers 30 P16
+operations: 28 implemented and two partial.
 
 | Method and path under `/artifactory` | OpenAPI operation ID | Ledger state | Owner | Executable evidence |
 | --- | --- | --- | --- | --- |
@@ -47,8 +47,8 @@ operations (26 implemented and two partial) and two deferred HTTP 501 stubs.
 | `GET /api/archive/v2/packages/policies/runs/summaryReports` | `viewSmartArchivingPolicyRunSummaryReport` | implemented | [#2233](https://github.com/weaveplatform/artifactweave/pull/2233) | [reports] |
 | `PUT /api/archive/v2/packages/policies/runs/{runId}` | `stopRunningSmartArchivingPolicy` | implemented | [#2233](https://github.com/weaveplatform/artifactweave/pull/2233) | [smart] |
 | `PUT /api/archive/v2/packages/policies/{policyKey}/run` | `runSmartArchivingPolicy` | implemented | [#2233](https://github.com/weaveplatform/artifactweave/pull/2233) | [smart], [keyed] |
-| `POST /api/archive/v2/restore/packages` | `restoreArchivedPackages` | stub: 501 | [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) | [stub] |
-| `POST /api/retention/searchPackages` | `searchPackageArchives` | stub: 501 | [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) | [stub] |
+| `POST /api/archive/v2/restore/packages` | `restoreArchivedPackages` | implemented | [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) | [packages] |
+| `POST /api/retention/searchPackages` | `searchPackageArchives` | implemented | [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) | [packages] |
 
 [namespace]: ../../internal/app/archive_namespace_test.go
 [policies]: ../../test/server/retention/archive_policies_test.go
@@ -58,8 +58,8 @@ operations (26 implemented and two partial) and two deferred HTTP 501 stubs.
 [restore]: ../../internal/app/archive_restore_test.go
 [smart]: ../../test/server/retention/smart_archive_runs_test.go
 [reports]: ../../internal/app/archive_smart_runs_test.go
+[packages]: ../../internal/app/archive_smart_restore_test.go
 [keyed]: ../../test/server/artifacts/keyed_operations_test.go
-[stub]: ../../internal/app/stub_test.go
 
 Evidence names in table order are `TestAccArchiveNamespaceOverStores`,
 `TestAccArchivePolicyRoutes` and `TestAccArchivePolicySQLRoutes`,
@@ -67,7 +67,7 @@ Evidence names in table order are `TestAccArchiveNamespaceOverStores`,
 `TestAccArchivedDiscoveryOverStores`, `TestAccLegacyArchiveRestoreRoutes`,
 `TestAccSmartArchiveControlRoutes`, `TestAccSmartArchiveRunRoutes`,
 `TestAccKeyedOperationsReplayOnce`, and
-`TestAccUnimplementedOperationsAnswer501`. Report authorization has dedicated
+`TestAccSmartArchivePackageSearchAndRestore`. Report authorization has dedicated
 scope coverage in [`TestAccSmartArchiveReportScopes`](../../test/server/retention/smart_archive_report_scope_test.go).
 PR [#2234](https://github.com/weaveplatform/artifactweave/pull/2234) also fixes
 the Smart summary's package-version counts. A Maven version with a JAR and
@@ -107,12 +107,16 @@ POM counts once in the summary and CSV.
   after current authorization. Conflicting reuse of a live key can return
   HTTP 422. For configured limits and no-tier behavior, see the
   [operator guide](../operations/cold-storage.md).
-- The shared Smart run summary covers archive-run IDs. Restore
-  `runSummaryId` correlation and restore summaries remain in P19a. The two
-  Smart package stubs retain their vendor schemas for parity and return
-  HTTP 501 through the current handlers. The
+- The shared Smart run summary covers archive runs and, by the
+  `runSummaryId` a package restore answers, Smart package restores (P19a
+  [#2231](https://github.com/weaveplatform/artifactweave/issues/2231)).
+  Package search reads only archive metadata. Package restore expands each
+  manifest to its whole version, at most 10,000 files in all. A larger
+  selection is answered 200 and its run fails at once with nothing restored.
+  An unknown, expired, out-of-scope or repeated manifest, or an occupied
+  destination version, returns HTTP 400. The
   [compatibility record](../research/p16-jfrog-archive-compatibility.md#smart-package-search-and-restore)
-  describes the capture needed before activation.
+  lists the sources and the points still marked [I].
 
 ## Exit evidence
 
@@ -191,7 +195,7 @@ statements) and met the 90% threshold in every scoped package.
 
 | Scope | Owner and current behavior |
 | --- | --- |
-| DV-213 release bundle v1 delete with `archive=true` | P19 [#216](https://github.com/weaveplatform/artifactweave/issues/216) captures licensed Distribution behavior. P19a [#2146](https://github.com/weaveplatform/artifactweave/issues/2146) implements the observed contract. Both delete operations return HTTP 400 after authorization and preserve the bundle. An omitted flag or `archive=false` retains normal deletion. [DV-213](deviations.md#api-behaviour) · [Release bundle refusal and ordinary-delete control](../../internal/app/release_bundles_test.go#L240) |
-| JFrog Smart manifest handoff | P19 [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) captures the exact search result, successful restore request and terminal summary lookup. |
-| Public Smart package discovery and restore | P19a [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) implements package search, package restore, restore-summary correlation and the end-to-end proof. |
+| Release bundle v1 delete with `archive=true` | P19a [#2146](https://github.com/weaveplatform/artifactweave/issues/2146) retired DV-213: both delete operations keep the version and its stored copy, mark it `archived`, and answer 204, or 404 when missing, as Distribution 1.x documented. An omitted flag or `archive=false` retains normal deletion. The 7.x effect is [I] on P19 [#216](https://github.com/weaveplatform/artifactweave/issues/216) · [Release bundle archive and ordinary-delete control](../../internal/app/release_bundles_test.go#L252) |
+| JFrog Smart manifest handoff | P19 [#2230](https://github.com/weaveplatform/artifactweave/issues/2230) was folded into #2231: the 7.161.26 source, the docs and JFrog's published drafts settle the handoff, and the points they leave open are [I] on P19 [#216](https://github.com/weaveplatform/artifactweave/issues/216). |
+| Public Smart package discovery and restore | P19a [#2231](https://github.com/weaveplatform/artifactweave/issues/2231) implements package search, package restore and restore-summary correlation, proved end to end by `TestAccSmartArchivePackageSearchAndRestore`. |
 | External cold instance | [P37](plan.md#p37-advanced-replication-and-interoperability) owns separate-instance pairing, transfer and restore, including vendor interoperability. |

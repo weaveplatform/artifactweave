@@ -1,0 +1,43 @@
+{
+  "source": "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+  "updatedAt": "2026-07-22",
+  "domain": "docker",
+  "event_types": [
+    "promoted"
+  ],
+  "inferred": [
+    "source is jfrog/ followed by the instance's jfrt@ service id, as the troubleshooting page's example event shows (webhooks-troubleshooting.md, updatedAt 2026-07-14)",
+    "userContext names _system_ or anonymous with an empty realm when no user caused the event, as Workers events name them (7.161.26 UnifiedEventContextProvider.getUserContext)",
+    "repo_key, path and tag describe the source tag, which the criteria match; target_repo and target_tag where it was promoted"
+  ],
+  "payload": {
+    "domain": "docker",
+    "event_type": "promoted",
+    "data": {
+      "repo_key": "docker-local",
+      "path": "app/1.0/manifest.json",
+      "name": "manifest.json",
+      "sha256": "5d2a7b9c0f3e8b1a4c6d7e9f0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3",
+      "size": 528,
+      "image_name": "app",
+      "tag": "1.0",
+      "platforms": [
+        {
+          "architecture": "amd64",
+          "os": "linux"
+        }
+      ],
+      "image_type": "docker",
+      "target_repo": "docker-prod",
+      "target_tag": "1.0"
+    },
+    "subscription_key": "fixture-subscription",
+    "jpd_origin": "https://artifactweave.example",
+    "source": "jfrog/jfrt@00000000-0000-0000-0000-000000000000",
+    "userContext": {
+      "id": "fixture-user",
+      "isToken": false,
+      "realm": "internal"
+    }
+  }
+}

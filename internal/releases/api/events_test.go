@@ -14,8 +14,9 @@ import (
 // a password or the manifest. Payloads describe transitions only.
 func TestUnitEventPayloadsHoldNoSecretField(t *testing.T) {
 	forbidden := []string{"signature", "key", "passphrase", "token", "password", "secret", "manifest", "jws"}
-	// project_key names a project, not a cryptographic key.
-	allowed := map[string]bool{"project_key": true}
+	// project_key names a project, not a cryptographic key; via_token only
+	// says whether the actor signed in with a token (outbox.Actor).
+	allowed := map[string]bool{"project_key": true, "via_token": true}
 	var scan func(path string, typ reflect.Type)
 	scan = func(path string, typ reflect.Type) {
 		switch typ.Kind() {

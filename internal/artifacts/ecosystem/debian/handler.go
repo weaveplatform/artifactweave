@@ -97,16 +97,16 @@ type sourceInspection struct {
 }
 
 // Inspect reads and checks the stored content a write puts at a .dsc,
-// .deb or .ddeb path, before the write's transaction, and returns the
-// parsed source or binary for Admit and Deployed, so a package is read
-// once per write. A checksum deploy and any other path inspect nothing. A
-// write with no content digest, or whose source package is invalid, is
-// refused with 400; a binary package that cannot be read is kept as
-// malformed (readBinary).
+// .deb or indexed .ddeb path (indexed), before the write's transaction,
+// and returns the parsed source or binary for Admit and Deployed, so a
+// package is read once per write. A checksum deploy and any other path
+// inspect nothing. A write with no content digest, or whose source package
+// is invalid, is refused with 400; a binary package that cannot be read is
+// kept as malformed (readBinary).
 func (h Handler) Inspect(
 	ctx context.Context,
 	env format.Env,
-	_ repo.Config,
+	c repo.Config,
 	w format.Write,
 ) (any, error) {
 	if w.Op == format.OpChecksum {
@@ -119,7 +119,7 @@ func (h Handler) Inspect(
 		}
 		return sourceInspection{sha: w.Checksums.SHA256, path: w.Path, source: source}, nil
 	}
-	if !isBinary(w.Path) {
+	if !indexed(c, w.Path) {
 		return inspection{}, nil
 	}
 	binary, fault, err := readBinary(ctx, env.Blobs, w.Checksums.SHA256, h.validate())
@@ -137,14 +137,14 @@ func (h Handler) Inspect(
 // federated repository, which derives its own (409). A .dsc needs a valid
 // path in a repository without the trivial layout, and dsc.distribution and
 // dsc.component properties with valid values unless a remote caches it
-// without them (400). A .deb, or a .ddeb where ddebSupported is on or that
-// a remote caches, needs a valid path, and its deb.distribution,
+// without them (400). A .deb, or a .ddeb the repository indexes (indexed),
+// needs a valid path, and its deb.distribution,
 // deb.component and deb.architecture properties must be all absent or all
 // valid, each architecture the package's own unless it is Architecture:
 // all (400). A malformed package passes with the architecture unchecked,
 // since it has none to compare. Admit repeats Inspect's checks unless
-// Inspect already read the same content at the same path. Any other file
-// passes.
+// Inspect already read the same content at the same path. Any other file,
+// a .ddeb the repository does not index included, passes.
 func (h Handler) Admit(
 	ctx context.Context,
 	env format.Env,
@@ -186,17 +186,8 @@ func (h Handler) Admit(
 		}
 		return w, nil
 	}
-	if !isBinary(w.Path) {
+	if !indexed(c, w.Path) {
 		return w, nil
-	}
-	// ddebSupported is "Enable indexing with debug symbols (.ddeb)" in
-	// JFrog's Debian guide and Remote Repositories page: it is about
-	// indexing, and a remote repository indexes nothing, so its cache takes
-	// a .ddeb from the upstream whatever the setting says, as it takes a
-	// generated file (#1352). No source says 7.x refuses one by type [I].
-	if strings.HasSuffix(w.Path, ".ddeb") && !w.Cached &&
-		(c.DdebSupported == nil || !*c.DdebSupported) {
-		return w, format.Rejectf(http.StatusBadRequest, "Debian debug packages are disabled")
 	}
 	if !validPackagePath(w.Path) {
 		return w, format.Rejectf(http.StatusBadRequest, "Invalid Debian package path")
@@ -227,12 +218,15 @@ func (h Handler) Admit(
 // and only queues the rebuild, which leaves it out, so a package it
 // replaced leaves the index too. A source package file (a .dsc, .diff.gz
 // or .tar.* archive) only queues the rebuild, which lists the source once
-// all its parts are stored. Folders and other files change nothing.
+// all its parts are stored, and so does a .ddeb the repository does not
+// index, which the rebuild leaves out, so one it listed before ddebSupported
+// was turned off leaves the index too. Folders and other files change
+// nothing.
 func (h Handler) Deployed(ctx context.Context, env format.Env, c repo.Config, it model.Item) error {
 	if it.Folder {
 		return nil
 	}
-	if isSourceRelated(it.FullPath()) {
+	if isSourceRelated(it.FullPath()) || isBinary(it.FullPath()) && !indexed(c, it.FullPath()) {
 		return queue(ctx, env, c, it.Cached)
 	}
 	if !isBinary(it.FullPath()) {
@@ -336,8 +330,9 @@ func (Handler) Classify(_ repo.Config, path string) format.Class {
 // whose files are its binaries and whose creation time is the oldest
 // file's. It reads every binary, failing on the first that is missing,
 // and restores the deb.name and deb.version properties, or deb.index.status
-// on a malformed one, which it leaves out. A local or federated
-// repository's metadata rebuild is then queued.
+// on a malformed one, which it leaves out. A .ddeb the repository does not
+// index (indexed) is passed over, its properties as they are. A local or
+// federated repository's metadata rebuild is then queued.
 func (h Handler) Reindex(ctx context.Context, env format.Env, c repo.Config) error {
 	return reindex(ctx, env, c, true, h.validate())
 }
@@ -352,7 +347,7 @@ func reindex(ctx context.Context, env format.Env, c repo.Config, writeProps, val
 	}
 	by := map[string]map[string][]model.Item{}
 	for _, it := range items {
-		if !isBinary(it.FullPath()) {
+		if !indexed(c, it.FullPath()) {
 			continue
 		}
 		b, fault, err := packageFor(ctx, env, it, validate)
@@ -399,6 +394,23 @@ func reindex(ctx context.Context, env format.Env, c repo.Config, writeProps, val
 
 func isBinary(path string) bool {
 	return strings.HasSuffix(path, ".deb") || strings.HasSuffix(path, ".ddeb")
+}
+
+// indexed reports whether repository c treats path as a binary package it
+// indexes. A .ddeb in a local or federated repository is one only when
+// ddebSupported is on; otherwise it is stored as any other file, with no
+// checks, properties or index entry (#1373). Every JFrog source calls the
+// setting "Enable indexing with debug symbols (.ddeb)" (the Debian guide,
+// the Terraform provider's ddeb_supported), and before 7.24.1, which added
+// it, 7.x stored a .ddeb it could not index (RTFACT-18780). None says what
+// current 7.x answers to such a deploy, so storing it rather than refusing
+// it is [I] (#216). A remote indexes nothing for apt, so its cache keeps a
+// .ddeb as a package whatever the setting says (#1352).
+func indexed(c repo.Config, path string) bool {
+	if !strings.HasSuffix(path, ".ddeb") {
+		return isBinary(path)
+	}
+	return !derives(c) || c.DdebSupported != nil && *c.DdebSupported
 }
 
 func isSourceDescriptor(path string) bool { return strings.HasSuffix(path, ".dsc") }
@@ -618,7 +630,7 @@ func syncVersion(
 	}
 	var selected []model.Item
 	for _, it := range items {
-		if !isBinary(it.FullPath()) {
+		if !indexed(c, it.FullPath()) {
 			continue
 		}
 		b, fault, err := packageFor(ctx, env, it, validate)

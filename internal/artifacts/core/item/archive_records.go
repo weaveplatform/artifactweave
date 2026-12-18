@@ -2,6 +2,7 @@ package item
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/port"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -42,8 +44,49 @@ func (m archiveMover) archiveRecords(
 			ColdBlobSHA256: it.Actual.SHA256,
 		})
 	}
+	if pkgName != "" && len(records) != 0 {
+		if err := m.allocateManifest(ctx, records); err != nil {
+			return nil, err
+		}
+	}
 	return records, nil
 }
+
+// allocateManifest names the version's Smart Archiving manifest after the
+// shape JFrog's published OpenAPI draft shows, <last name segment>-<version>-<archive
+// millis>.json (base-java11-2022.10.6-1684150761917.json) [I]. Names stay unique
+// per namespace: on a collision the archive time moves forward 1 ms, so the
+// name keeps matching the archivingTime the search shows. A concurrent
+// publication that takes the name first fails on the unique index instead.
+func (m archiveMover) allocateManifest(ctx context.Context, records []model.ArchivedItem) error {
+	reader, ok := m.store.ArchivedItems().(port.ArchivedRestoreReader)
+	if !ok {
+		return fmt.Errorf("archived manifest lookup unavailable: %w", kernel.ErrStore)
+	}
+	first := records[0]
+	segment := first.PackageName[strings.LastIndexAny(first.PackageName, "/:")+1:]
+	at := first.ArchivedAt
+	for range maxManifestShifts {
+		name := fmt.Sprintf("%s-%s-%d.json", segment, first.PackageVersion, at.UnixMilli())
+		_, err := reader.Manifest(ctx, first.Namespace, name)
+		if errors.Is(err, kernel.ErrNotFound) {
+			for i := range records {
+				records[i].ArchivedAt = at
+			}
+			records[0].ManifestName = name
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("check archived manifest name: %w", err)
+		}
+		at = at.Add(time.Millisecond)
+	}
+	return fmt.Errorf("no free archived manifest name: %w", kernel.ErrConflict)
+}
+
+// maxManifestShifts bounds the collision search; each shift is one
+// millisecond, so this only runs out under a pathological clash.
+const maxManifestShifts = 1000
 
 // persistArchiveRecords runs in the publication transaction. The cold index
 // locks rows on Ref, so take those locks in digest order across repositories.

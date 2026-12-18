@@ -97,7 +97,7 @@ func NewRegistry(c repo.Config, opts RegistryOptions) (*Registry, error) {
 		c.DockerAPIVersion != "" && c.DockerAPIVersion != repo.DockerV2 {
 		return nil, remote.ErrConfiguration
 	}
-	base, err := remote.CheckedURL(c.URL)
+	base, err := remote.CheckedURL(remote.SourceURL(c))
 	if err != nil {
 		//nolint:wrapcheck // preserves upstream error identity
 		return nil, err

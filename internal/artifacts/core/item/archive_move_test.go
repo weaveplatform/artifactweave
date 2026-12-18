@@ -239,6 +239,7 @@ func testArchiveSuccess(t *testing.T, skipTrashcan bool) {
 		ID: found[0].ID, Namespace: req.Namespace, Project: &model.ArchivedProject{}, Item: before, Properties: props, Stats: stats,
 		PackageType: string(w.loc.PackageType), PackageName: req.Version.Package.Name, PackageVersion: req.Version.Version,
 		PolicyKey: req.PolicyKey, ExecutionID: req.ExecutionID, ArchivedAt: at, ExpiresAt: req.ExpiresAt, ColdBlobSHA256: first.Actual.SHA256,
+		ManifestName: fmt.Sprintf("sample-1-%d.json", at.UnixMilli()),
 	}, found[0])
 	rows := storekit.Get[[]model.TrashEntry](t)(w.db.Trash().Find(ctx, w.loc.Key, archiveLead))
 	refs, trash := int64(2), 1
@@ -388,4 +389,36 @@ func archiveIndexedFile(t *testing.T, kind repo.PackageType) (*world, artapi.Arc
 		Repository: w.loc.Key, Item: &artapi.ArchiveItemRef{ID: old.ID, Path: old.FullPath(), SHA256: old.Actual.SHA256, Updated: old.Updated},
 		Namespace: "namespace", PolicyKey: "policy", ExecutionID: 1,
 	}, keep
+}
+
+// TestAccArchiveMoveNamesUniqueManifests checks the Smart Archiving manifest
+// name: the last package name segment, the version and the archive time, and
+// on a clash in the namespace the archive time of every file moves on 1 ms.
+func TestAccArchiveMoveNamesUniqueManifests(t *testing.T) {
+	w, dst, req, _, _ := seedArchiveVersion(t)
+	ctx := t.Context()
+	taken := fmt.Sprintf("sample-1-%d.json", at.UnixMilli())
+	_ = storekit.Get[model.ArchivedItem](t)(w.db.ArchivedItems().AddItem(ctx, model.ArchivedItem{
+		Namespace: req.Namespace, ArchivedAt: at, ManifestName: taken,
+		Item:        model.Item{RepoKey: "elsewhere", Path: "scope/sample", Name: "x.tgz", Created: at},
+		PackageType: "npm", PackageName: "@scope/sample", PackageVersion: "1",
+	}))
+	_ = storekit.Get[artapi.ArchiveResult](t)(NewArchiveMover(w.db, w.svc, dst, nil).Move(ctx, req, true, archiveChecks(t, w)))
+	archived := storekit.Pages(t, 10, func(p kernel.Page) ([]model.ArchivedItem, string, error) {
+		return w.db.ArchivedItems().Items(ctx, port.ArchivedFilter{ExecutionID: req.ExecutionID}, p)
+	})
+	shifted := at.Add(time.Millisecond)
+	var names []string
+	for _, record := range archived {
+		storekit.Same(t, "archive time follows the free name", shifted, record.ArchivedAt)
+		if record.ManifestName != "" {
+			names = append(names, record.ManifestName)
+		}
+	}
+	storekit.Same(t, "one manifest per version", []string{fmt.Sprintf("sample-1-%d.json", shifted.UnixMilli())}, names)
+	_, err := w.db.ArchivedItems().AddItem(ctx, model.ArchivedItem{
+		Namespace: req.Namespace, ArchivedAt: at, ManifestName: taken,
+		Item: model.Item{RepoKey: "elsewhere", Path: "again", Name: "y.tgz", Created: at},
+	})
+	storekit.WantErr(t, err, kernel.ErrConflict)
 }

@@ -350,28 +350,56 @@ func TestUnitServiceDeletes(t *testing.T) {
 	}
 }
 
-// archive=true is refused by both deletes before anything is read, for an
-// existing version and an absent one alike, and leaves every version in
-// place (DV-213).
-func TestUnitServiceDeleteRefusesArchive(t *testing.T) {
+// archive=true keeps each version and marks it archived, as Distribution
+// 1.x documented it (#2146); before, both deletes answered 400 (DV-213). A
+// kept version can still be archived, a missing one is ErrNotFound, and a
+// later delete without the flag removes an archived version for good.
+func TestUnitServiceDeleteArchives(t *testing.T) {
 	f := newFixture(t)
 	ctx := admin(t)
-	if _, err := f.svc.Create(ctx, "app", "1", "", content("a")); err != nil {
+	for _, v := range []string{"1", "2", "3"} {
+		if _, err := f.svc.Create(ctx, "app", v, "", content("a")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.store.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	refusals := map[string]error{
-		"Delete":                 f.svc.Delete(ctx, "app", "1", true),
-		"Delete absent":          f.svc.Delete(ctx, "app", "9", true),
-		"DeleteAll":              f.svc.DeleteAll(ctx, "app", true),
-		"DeleteAll of no bundle": f.svc.DeleteAll(ctx, "none", true),
+	if err := f.store.Bundles().SetKeep(ctx, "app", "1", true); err != nil {
+		t.Fatal(err)
 	}
-	for call, err := range refusals {
-		if !errors.Is(err, kernel.ErrInvalid) || err.Error() != archiveRefusal {
+	archived := func(version string) bool {
+		t.Helper()
+		b, err := f.svc.Get(ctx, "app", version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.Bundle.Archived
+	}
+	for range 2 {
+		if err := f.svc.Delete(ctx, "app", "1", true); err != nil || !archived("1") || archived("2") {
+			t.Fatalf("archiving one kept version: %v", err)
+		}
+	}
+	for call, err := range map[string]error{
+		"Delete absent":          f.svc.Delete(ctx, "app", "9", true),
+		"DeleteAll of no bundle": f.svc.DeleteAll(ctx, "none", true),
+	} {
+		if !errors.Is(err, kernel.ErrNotFound) {
 			t.Errorf("%s with archive: %v", call, err)
 		}
 	}
-	if _, err := f.svc.Get(ctx, "app", "1"); err != nil {
-		t.Fatalf("the refused deletes removed the version: %v", err)
+	if err := f.svc.DeleteAll(ctx, "app", true); err != nil || !archived("2") || !archived("3") {
+		t.Fatalf("archiving every version: %v", err)
+	}
+	if err := f.store.Bundles().PutRetentionConfig(ctx, model.BundleRetentionConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Delete(ctx, "app", "2", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Get(ctx, "app", "2"); !errors.Is(err, kernel.ErrNotFound) {
+		t.Fatalf("a permanent delete kept the archived version: %v", err)
 	}
 }
 

@@ -15,6 +15,8 @@ import (
 func runWebhooks(t *testing.T, newStore Factory) {
 	t.Run("Webhooks", func(t *testing.T) { testWebhooks(t, newStore(t)) })
 	t.Run("WebhookDeliveries", func(t *testing.T) { testWebhookDeliveries(t, newStore(t)) })
+	t.Run("WebhookPending", func(t *testing.T) { testWebhookPending(t, newStore(t)) })
+	t.Run("WebhookRecords", func(t *testing.T) { testWebhookRecords(t, newStore(t)) })
 }
 
 func webhook(

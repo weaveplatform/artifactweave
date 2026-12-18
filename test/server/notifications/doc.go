@@ -25,8 +25,11 @@
 //
 // # Status
 //
-// P11 WEB-02 subscription administration. Delivery, test execution and
-// troubleshooting retain their P19a owners; CRUD performs no receiver requests.
+// P11 WEB-02 subscription administration; P21 OBS-03 (#1768) serves the
+// test and troubleshooting routes. CRUD performs no receiver requests, and
+// the harness's loopback receiver is refused as a private target, so no
+// route here reaches it. Delivery itself is qualified with a running
+// server in internal/app (TestAccWebhookDeliveryOverStores).
 //
 // # Testing
 //

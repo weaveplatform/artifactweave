@@ -1,0 +1,34 @@
+{
+  "source": "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+  "updatedAt": "2026-07-22",
+  "domain": "artifact",
+  "event_types": [
+    "deployed",
+    "deleted",
+    "cached"
+  ],
+  "inferred": [
+    "source is jfrog/ followed by the instance's jfrt@ service id, as the troubleshooting page's example event shows (webhooks-troubleshooting.md, updatedAt 2026-07-14)",
+    "userContext names _system_ or anonymous with an empty realm when no user caused the event, as Workers events name them (7.161.26 UnifiedEventContextProvider.getUserContext)",
+    "folders and the raw cache representations of remote repositories send no artifact event; the page names artifacts only"
+  ],
+  "payload": {
+    "domain": "artifact",
+    "event_type": "deployed",
+    "data": {
+      "repo_key": "libs-local",
+      "path": "org/app/1.0/app-1.0.jar",
+      "name": "app-1.0.jar",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 1024
+    },
+    "subscription_key": "fixture-subscription",
+    "jpd_origin": "https://artifactweave.example",
+    "source": "jfrog/jfrt@00000000-0000-0000-0000-000000000000",
+    "userContext": {
+      "id": "fixture-user",
+      "isToken": false,
+      "realm": "internal"
+    }
+  }
+}

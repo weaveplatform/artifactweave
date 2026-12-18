@@ -23,6 +23,7 @@ func policyInput(b artgen.PackageCleanupPolicyRequest) model.CleanupPolicy {
 			KeepLastNVersions:  httpkit.Deref(c.KeepLastNVersions),
 			IncludedProperties: kernel.Clone(httpkit.Deref(c.IncludedProperties)), ExcludedProperties: kernel.Clone(httpkit.Deref(c.ExcludedProperties)),
 			IncludedPackageVersions: kernel.Clone(httpkit.Deref(c.IncludedPackageVersions)), ExcludedPackageVersions: kernel.Clone(httpkit.Deref(c.ExcludedPackageVersions)),
+			IncludedFolderPaths: kernel.Clone(httpkit.Deref(c.IncludedFolderPaths)), ExcludedFolderPaths: kernel.Clone(httpkit.Deref(c.ExcludedFolderPaths)),
 		},
 	}
 }
@@ -39,6 +40,7 @@ func policyWire(p model.CleanupPolicy) artgen.PackageCleanupPolicyResponse {
 		LastDownloadedBeforeInDays: optionalInt(c.LastDownloadedBeforeInDays), LastDownloadedBeforeInMonths: optionalInt(c.LastDownloadedBeforeInMonths),
 		KeepLastNVersions:       optionalInt(c.KeepLastNVersions),
 		IncludedPackageVersions: optionalList(c.IncludedPackageVersions), ExcludedPackageVersions: optionalList(c.ExcludedPackageVersions),
+		IncludedFolderPaths: optionalList(c.IncludedFolderPaths), ExcludedFolderPaths: optionalList(c.ExcludedFolderPaths),
 	}
 	if len(c.IncludedProperties) != 0 {
 		criteria.IncludedProperties = httpkit.PtrTo(kernel.Clone(c.IncludedProperties))

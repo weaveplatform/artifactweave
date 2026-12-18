@@ -14,6 +14,14 @@ type UnimplementedStrict struct{}
 
 var _ StrictServerInterface = UnimplementedStrict{}
 
+func (UnimplementedStrict) GetConnectableRepositories(context.Context, GetConnectableRepositoriesRequestObject) (GetConnectableRepositoriesResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
+func (UnimplementedStrict) GetProjectScopedConsumers(context.Context, GetProjectScopedConsumersRequestObject) (GetProjectScopedConsumersResponseObject, error) {
+	return nil, apierror.ErrNotImplemented
+}
+
 func (UnimplementedStrict) CalculateAlpineRepositoryMetadata(context.Context, CalculateAlpineRepositoryMetadataRequestObject) (CalculateAlpineRepositoryMetadataResponseObject, error) {
 	return nil, apierror.ErrNotImplemented
 }

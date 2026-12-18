@@ -2,6 +2,7 @@ package retention
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -22,8 +23,12 @@ func (m *Module) restoreService() (restore.Service, error) {
 	return restore.Service{Store: store, Restorer: m.deps.ArchiveRestorer, Refresh: m.refreshRestoreCaller}, nil
 }
 
+// refreshRestoreCaller rechecks the admitted credential before each unit. A
+// legacy restore needs a platform administrator; a project-scoped Smart
+// restore accepts the project's administrator while the project keeps the
+// lifetime it was admitted under.
 func (m *Module) refreshRestoreCaller(
-	ctx context.Context, credential kernel.CredentialReference, _ model.ArchiveExecution,
+	ctx context.Context, credential kernel.CredentialReference, execution model.ArchiveExecution,
 ) (context.Context, error) {
 	if err := model.ValidateCleanupCredential(credential); err != nil {
 		return ctx, fmt.Errorf("archive restore credential: %w", err)
@@ -32,8 +37,24 @@ func (m *Module) refreshRestoreCaller(
 	if err != nil {
 		return ctx, fmt.Errorf("read current archive restore authority: %w", err)
 	}
-	if !current.decider.IsAdmin() {
-		return ctx, fmt.Errorf("legacy restore requires platform administration: %w", kernel.ErrForbidden)
+	if current.decider.IsAdmin() {
+		return accessapi.WithCaller(ctx, current.principal, current.decider), nil
+	}
+	if execution.PolicyFamily != model.ArchiveSmartV2 || execution.ProjectKey == "" || !current.Allows(execution.ProjectKey) {
+		return ctx, fmt.Errorf("archive restore requires platform or project administration: %w", kernel.ErrForbidden)
+	}
+	if len(execution.Destination) != 0 {
+		var recorded restore.Destination
+		if err := json.Unmarshal(execution.Destination, &recorded); err != nil {
+			return ctx, fmt.Errorf("read archive restore scope: %w", kernel.ErrStore)
+		}
+		incarnation, err := m.deps.projectIncarnation(ctx, execution.ProjectKey)
+		if err != nil {
+			return ctx, err
+		}
+		if recorded.ScopeIncarnation != incarnation {
+			return ctx, fmt.Errorf("archive restore project was recreated: %w", kernel.ErrForbidden)
+		}
 	}
 	return accessapi.WithCaller(ctx, current.principal, current.decider), nil
 }
@@ -116,19 +137,28 @@ func legacyRestoreDestination(req model.RestoreRequest) (artapi.ArchiveRestorePl
 		status.Configuration = "central"
 	}
 	if req.FallbackPath != "" {
-		key, prefix, hasPrefix := strings.Cut(req.FallbackPath, "/")
-		if !validRestoreRepository(key) {
-			return plan, status, fmt.Errorf("fallback restore destination must start with a repository key: %w", model.ErrInvalidRestore)
+		var err error
+		if plan.Fallback, err = restoreLocation(req.FallbackPath, "fallback"); err != nil {
+			return plan, status, err
 		}
-		if hasPrefix {
-			_, _, _, err := kernel.SplitItemPath(prefix)
-			if err != nil || strings.HasPrefix(prefix, "/") || strings.HasSuffix(prefix, "/") {
-				return plan, status, fmt.Errorf("invalid fallback restore path prefix: %w", model.ErrInvalidRestore)
-			}
-		}
-		plan.Fallback = artapi.ArchiveRestoreLocation{Repository: key, Prefix: prefix, Rule: "fallback"}
 	}
 	return plan, status, nil
+}
+
+// restoreLocation parses a destination path: a repository key, then an
+// optional folder prefix.
+func restoreLocation(raw, rule string) (artapi.ArchiveRestoreLocation, error) {
+	key, prefix, hasPrefix := strings.Cut(raw, "/")
+	if !validRestoreRepository(key) {
+		return artapi.ArchiveRestoreLocation{}, fmt.Errorf("%s restore destination must start with a repository key: %w", rule, model.ErrInvalidRestore)
+	}
+	if hasPrefix {
+		_, _, _, err := kernel.SplitItemPath(prefix)
+		if err != nil || strings.HasPrefix(prefix, "/") || strings.HasSuffix(prefix, "/") {
+			return artapi.ArchiveRestoreLocation{}, fmt.Errorf("invalid %s restore path prefix: %w", rule, model.ErrInvalidRestore)
+		}
+	}
+	return artapi.ArchiveRestoreLocation{Repository: key, Prefix: prefix, Rule: rule}, nil
 }
 
 func validRestoreRepository(key string) bool {

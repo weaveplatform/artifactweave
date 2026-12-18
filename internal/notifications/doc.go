@@ -6,14 +6,17 @@
 // notifications module, module root. Only app imports a module root; other
 // modules reach notifications through notifications/api (decision 0044,
 // dependency rules). core/webhook supplies presence-aware secret updates and
-// safe views over the module's ports and store adapters. New builds guarded
-// subscription administration; app composes its Subscriptions into the Event
-// HTTP partial (decision 0044, composition and HTTP).
+// safe views over the module's ports and store adapters; core/delivery sends
+// committed module events to subscriptions. New builds guarded subscription
+// administration and delivery; app composes its Subscriptions into the Event
+// HTTP partial (decision 0044, composition and HTTP), subscribes it to the
+// event bus and starts and stops its delivery queue.
 //
 // # Inputs
 //
-// Deps supplies the shared store, access and repository APIs, and the configured
-// platform URL. core/webhook accepts replacement configuration with omitted,
+// Deps supplies the shared store, access and repository APIs, the configured
+// platform URL, the instance id, the work queue table, the webhooks.*
+// settings, the TLS revocation set and the proxy resolver. core/webhook accepts replacement configuration with omitted,
 // empty and replacement secret values kept distinct.
 //
 // # Outputs
@@ -23,12 +26,12 @@
 // adapter at app composition. Module ownership (target layout, lines 318-321
 // and 730-734):
 //
-//   - module.go: New(Deps) and current guarded administration, called by app.
-//   - catalogue.go: JFrog event names mapped to module events.
-//   - criteria.go, delivery.go, signing.go, retry.go and troubleshoot.go:
-//     subscription criteria, delivery with retries and its log, request
-//     signing, and the troubleshooting view.
-//   - subscribe.go: one bus subscription per catalogue topic.
+//   - module.go: New(Deps), current guarded administration, Subscribe, Start
+//     and Close, called by app.
+//   - core/delivery: the catalogue of module topics by webhook domain, the
+//     documented payloads, criteria matching, rendering and signing, the
+//     outbound transport, the ordered delivery queue with its retries, and
+//     the troubleshooting record. Its deliverytest holds the fixtures.
 //
 // # References
 //
@@ -49,8 +52,9 @@
 // # Status
 //
 // P11 WEB-01/WEB-02 supply safe secret handling and protected subscription CRUD.
-// P19a owns observed delivery, signing, test execution and troubleshooting;
-// administration starts no delivery loop and performs no receiver requests.
+// P21 OBS-01 to OBS-04 (#1766-#1769) add delivery, signing, test execution
+// and troubleshooting, built from documentation, Jira and source; a JFrog
+// trial (P19) compares them with live payloads.
 //
 // # Testing
 //

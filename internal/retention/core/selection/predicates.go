@@ -8,6 +8,12 @@ import (
 	"time"
 )
 
+// DefaultAgeDays is the age 7.x gives a package policy that names no age,
+// keep-count or included-property condition: DEFAULT_DAYS in
+// PackageCleanupPolicySearchCriteriaDto and PackageRetentionPolicySearchCriteriaDto
+// (7.161.26 [S]); "The default is 2 years" [D].
+const DefaultAgeDays = 365 * 2
+
 // CompilePatterns compiles package and version wildcards over opaque names.
 func CompilePatterns(patterns []string) []*regexp.Regexp {
 	out := make([]*regexp.Regexp, 0, len(patterns))

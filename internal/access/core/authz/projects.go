@@ -146,6 +146,13 @@ func (d *Decider) sharedProject(ctx context.Context, src Sources, projectKey str
 		if !a.SharedWithAll && !slices.Contains(a.SharedWith, projectKey) {
 			continue
 		}
+		// A proxied share grants the consuming project no direct permission:
+		// its members reach the repository only through a project-scoped
+		// remote, whose source authorizes each read
+		// (sharerepositorywithtargetproject.md).
+		if project.SharedMode(a).Proxied() {
+			continue
+		}
 		lookup, ok := src.Repositories.(artifactsapi.ProjectRepositoryLookup)
 		if !ok {
 			return fmt.Errorf("authz: project sharing requires canonical repository lookup: %w", kernel.ErrStore)

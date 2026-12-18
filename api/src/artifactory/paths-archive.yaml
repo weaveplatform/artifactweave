@@ -254,13 +254,15 @@ components:
           format: int64
           type: integer
         name:
-          description: Required within this object. Package name; * and ? wildcards are allowed.
+          description: Optional within this object. Package name; * and ? wildcards are allowed. Omit for every
+            package in scope.
           type: string
         packageType:
-          description: Required within this object. Package type, for example docker.
+          description: Required within this object. Package type, for example docker, in any case.
           type: string
         repositories:
-          description: Required within this object. Repository keys the versions were archived from.
+          description: Optional within this object. Repository keys the versions were archived from. Empty or
+            omitted means every repository in scope.
           items:
             description: One entry.
             type: string
@@ -270,52 +272,66 @@ components:
           type: string
       required:
       - packageType
-      - repositories
-      - name
+      type: object
+    ArchivePackageSearchResult:
+      description: One archived package version.
+      properties:
+        archivingTime:
+          description: Required within this object. When it was archived, in epoch milliseconds.
+          format: int64
+          type: integer
+        manifestName:
+          description: Required within this object. Manifest of the archived version; pass it in manifestPaths
+            of the package restore operation.
+          type: string
+        originalRepository:
+          description: Required within this object. Repository the version was archived from.
+          type: string
+        packageName:
+          description: Required within this object. Package name.
+          type: string
+        packageType:
+          description: Required within this object. Package type.
+          type: string
+        version:
+          description: Required within this object. Version.
+          type: string
+      required:
+      - manifestName
+      - packageType
+      - packageName
+      - version
+      - originalRepository
+      - archivingTime
       type: object
     ArchivePackageSearchResults:
       description: Archived package versions matching a search.
       properties:
         range:
-          description: Optional within this object. Paging of the result.
+          description: Required within this object. Paging of the result. Every match is returned in one page.
           properties:
             end_pos:
-              description: Optional within this object. Offset after the last result.
+              description: Required within this object. Offset after the last result.
               type: integer
             start_pos:
-              description: Optional within this object. Offset of the first result.
+              description: Required within this object. Offset of the first result, always 0.
               type: integer
             total:
-              description: Optional within this object. Number of results returned.
+              description: Required within this object. Number of results returned.
               type: integer
+          required:
+          - start_pos
+          - end_pos
+          - total
           type: object
         results:
-          description: Optional within this object. Matching versions, newest archive first.
+          description: Required within this object. Matching versions, newest archive first.
           items:
-            description: One archived version.
-            properties:
-              archivingTime:
-                description: Optional within this object. When it was archived, in epoch milliseconds.
-                format: int64
-                type: integer
-              manifestName:
-                description: Optional within this object. Manifest of the archived version; pass it to the package
-                  restore operation.
-                type: string
-              originalRepository:
-                description: Optional within this object. Repository the version was archived from.
-                type: string
-              packageName:
-                description: Optional within this object. Package name.
-                type: string
-              packageType:
-                description: Optional within this object. Package type.
-                type: string
-              version:
-                description: Optional within this object. Version.
-                type: string
-            type: object
+            $ref: '#/components/schemas/ArchivePackageSearchResult'
           type: array
+      required:
+      - results
+      - range
       type: object
     ArchivePoliciesView:
       description: Compact listing of smart archiving policies for display.
@@ -508,8 +524,9 @@ components:
             no longer exists; must start with a repository key.
           type: string
         manifestPaths:
-          description: Required within this object. Manifests of the archived versions to restore, as returned in
-            manifestName by the package archive search. Each manifest lists the files of one version.
+          description: Required within this object. Manifests of the archived versions to restore, at least one.
+            Each entry is a manifestName the package archive search returned, alone or as the last segment of a
+            path. Each manifest selects one whole archived version.
           items:
             description: One entry.
             type: string
@@ -520,7 +537,7 @@ components:
           type: string
         restoreToOriginal:
           description: Optional within this object. When true, restore into the repository and path each version
-            came from. Required unless newDestinationPath is set.
+            came from, and fallbackDestinationPath is required. Required unless newDestinationPath is set.
           type: boolean
       required:
       - manifestPaths
@@ -529,12 +546,15 @@ components:
       description: Answer to a package restore.
       properties:
         responseMessage:
-          description: Optional within this object. Human readable confirmation.
+          description: Required within this object. Always "Restore process was initialized successfully."
           type: string
         runSummaryId:
-          description: Optional within this object. Identifier of the restore run, usable with the summary report
-            operation.
+          description: Required within this object. Identifier of the restore run; pass it as triggerId to the
+            smart archiving run summary report.
           type: integer
+      required:
+      - responseMessage
+      - runSummaryId
       type: object
     ArchiveRunStopRequest:
       description: Body of the stop-run operation.
@@ -677,6 +697,17 @@ components:
           description: Optional within this object. Select versions created at least this many days before the run
             starts. A day is 24 hours counted back from the run.
           type: integer
+        createdBeforeInMonths:
+          description: Optional within this object. Month-based form of createdBeforeInDays; a month counts as 30
+            days. Ignored when createdBeforeInDays is set.
+          type: integer
+        excludedFolderPaths:
+          description: Optional within this object. Folder patterns that protect a version, compared with the folder
+            that holds its lead file, as in the package cleanup policy's excludedFolderPaths.
+          items:
+            description: One entry.
+            type: string
+          type: array
         excludedPackageVersions:
           description: Optional within this object. Versions to protect, exact or with a leading or trailing wildcard.
           items:
@@ -710,6 +741,13 @@ components:
           description: Optional within this object. Global policies only. When true the policy covers repositories
             of every project. Defaults to false.
           type: boolean
+        includedFolderPaths:
+          description: Optional within this object. Folder patterns that narrow the policy to versions whose lead
+            file sits in a matching folder, as in the package cleanup policy's includedFolderPaths.
+          items:
+            description: One entry.
+            type: string
+          type: array
         includedPackageVersions:
           description: Optional within this object. Versions to include, exact or with a leading or trailing wildcard
             such as 1.* or *-rc.
@@ -747,6 +785,10 @@ components:
         lastDownloadedBeforeInDays:
           description: Optional within this object. Select versions not downloaded for at least this many days.
             A version never downloaded counts from its creation.
+          type: integer
+        lastDownloadedBeforeInMonths:
+          description: Optional within this object. Month-based form of lastDownloadedBeforeInDays (30-day months).
+            Ignored when the day form is set.
           type: integer
         packageTypes:
           description: Required within this object. Package types the policy covers, for example docker or npm.
@@ -894,7 +936,7 @@ components:
       description: Answer to a restore request.
       properties:
         response:
-          description: Optional within this object. Human readable confirmation.
+          description: Optional within this object. Always "Restore process was initialized successfully."
           type: string
         restore_operation_id:
           description: Optional within this object. Identifier of the restore execution, as listed by the restore
@@ -1529,10 +1571,15 @@ paths:
       x-oracle-source: https://docs.jfrog.com/administration/reference/runsmartarchivingpolicy.md
   /api/archive/v2/restore/packages:
     post:
-      description: Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes
-        copying archived package versions back into the hot store while keeping the cold copy.
+      description: Copies whole archived package versions back into the hot store and keeps the cold copy. Each
+        manifest must name an unexpired archived version within the caller's scope, otherwise the request is rejected
+        with 400 and nothing is restored. Without projectKey a platform administrator restores global archives; with
+        it, a project administrator restores that project's archives into that project's repositories. The run is
+        admitted and answered 200 even when the selected versions hold more than 10,000 files; such a run fails at
+        once with nothing restored, and its summary reports it. Files already at the destination are kept.
       operationId: restoreArchivedPackages
       parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
       - description: Optional query parameter. Project whose policies are meant. Required for project administrators;
           a platform administrator who omits it acts on global policies.
         in: query
@@ -1552,7 +1599,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ArchiveRestoreStarted'
-          description: The restore run started.
+          description: The restore run was admitted.
         '400':
           $ref: '#/components/responses/ArchiveBadRequest'
         '401':
@@ -2258,8 +2305,10 @@ paths:
       x-pagination-next: none
   /api/retention/searchPackages:
     post:
-      description: Deferred to P19a. This operation currently returns HTTP 501. The retained vendor schema describes
-        discovery of archived package versions by type, repository, name, version and archive time.
+      description: Finds archived package versions by type, repository, name, version and archive time, newest
+        archive first, without reading cold storage. Without projectKey a platform administrator searches global and
+        unclassified archives; with it, a project administrator searches the archives of that project's current
+        lifetime. Versions archived before manifest names were recorded are not listed.
       operationId: searchPackageArchives
       parameters:
       - description: Optional query parameter. Search only archives of this project.

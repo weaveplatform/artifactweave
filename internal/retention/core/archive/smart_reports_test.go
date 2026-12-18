@@ -2,8 +2,11 @@ package archive_test
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
+	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/platform/testkit/storekit"
 	"github.com/weaveplatform/artifactweave/internal/retention/core/archive"
@@ -84,4 +87,73 @@ func TestUnitSmartArchiveSummaryKeepsHistoricalLogicalBytes(t *testing.T) {
 	if summary.Counts != nil || summary.Policy != nil {
 		t.Fatalf("historical execution has no version counts or policy snapshot: %+v", summary)
 	}
+}
+
+// TestUnitSmartSummaryReportsPackageRestores reads a Smart package restore by
+// the runSummaryId its admission answered, in packages, under the scope it
+// was admitted in.
+func TestUnitSmartSummaryReportsPackageRestores(t *testing.T) {
+	t.Parallel()
+	f := newArchiveWorkerFixture(t)
+	ctx := t.Context()
+	f.runs.Restores = f.store.ArchiveRestore()
+	lifetime := "life-1"
+	f.runs.ProjectIncarnation = func(context.Context, string) (string, error) { return lifetime, nil }
+	create := func(project string, state model.ExecutionState) model.ArchiveExecution {
+		t.Helper()
+		return storekit.Get[model.ArchiveExecution](t)(f.store.Archive().CreateExecution(ctx, model.ArchiveExecution{
+			Kind: model.ExecutionRestore, PolicyFamily: model.ArchiveSmartV2, ProjectKey: project, State: state,
+			TriggeredBy: "lead", Destination: []byte(`{"configuration":"new","scope_incarnation":"life-1"}`),
+		}))
+	}
+	run := create("alpha", model.ExecutionCompleteWithErrors)
+	file := func(id int64) artifactsapi.ArchiveRestoreFile {
+		return artifactsapi.ArchiveRestoreFile{ID: id, Size: 1, SHA: strings.Repeat("b", 64), Path: fmt.Sprintf("libs/%d.jar", id)}
+	}
+	destinations := []artifactsapi.ArchiveRestoreDestination{{Repository: "libs", Incarnation: "r1", Rule: "new"}}
+	storekit.Must(t, f.store.Tx(ctx, func(ctx context.Context) error {
+		jobs := f.store.ArchiveRestore()
+		storekit.Must(t, jobs.Create(ctx, model.ArchiveRestoreJob{
+			ExecutionID: run.ID, Credential: kernel.CredentialReference{Name: "lead", Password: true},
+			Units: []artifactsapi.ArchiveRestoreUnit{
+				{WholeVersion: true, Files: []artifactsapi.ArchiveRestoreFile{file(1), file(2)}, Destinations: destinations},
+				{WholeVersion: true, Files: []artifactsapi.ArchiveRestoreFile{file(3)}, Destinations: destinations},
+				{WholeVersion: true, Files: []artifactsapi.ArchiveRestoreFile{file(4)}, Destinations: destinations},
+			},
+		}))
+		storekit.Must(t, jobs.Advance(ctx, run.ID, 0))
+		storekit.Must(t, jobs.Advance(ctx, run.ID, 1))
+		return jobs.Fail(ctx, run.ID, model.ArchiveRestoreFailure{Unit: 1, Reason: "occupied"})
+	}))
+	f.runs.Authorize = func(context.Context, *kernel.CredentialReference) (archive.RunAuthority, error) {
+		return testArchiveAuthority{policyAuthority: "alpha"}, nil
+	}
+	summary := storekit.Get[archive.SmartRunSummary](t)(f.runs.SmartSummary(ctx, run.ID))
+	storekit.Same(t, "generated policy name", fmt.Sprintf("retention_restore_package_%d", run.ID), summary.Run.PolicyKey)
+	storekit.Same(t, "package counts", &archive.SmartRunCounts{Total: 3, Processed: 1, Failed: 1}, summary.Counts)
+	if summary.Policy != nil {
+		t.Fatalf("a restore has no policy snapshot: %+v", summary.Policy)
+	}
+	_, err := f.runs.SmartOutcomes(ctx, summary.Run.PolicyKey, run.ID, kernel.Page{})
+	storekit.WantErr(t, err, kernel.ErrNotFound)
+
+	refused := create("alpha", model.ExecutionFailed)
+	failed := storekit.Get[archive.SmartRunSummary](t)(f.runs.SmartSummary(ctx, refused.ID))
+	storekit.Same(t, "an over-limit restore has no plan", &archive.SmartRunCounts{}, failed.Counts)
+
+	other := create("beta", model.ExecutionComplete)
+	_, err = f.runs.SmartSummary(ctx, other.ID)
+	storekit.WantErr(t, err, kernel.ErrForbidden)
+	lifetime = "life-2"
+	_, err = f.runs.SmartSummary(ctx, run.ID)
+	storekit.WantErr(t, err, kernel.ErrForbidden)
+	f.runs.Authorize = func(context.Context, *kernel.CredentialReference) (archive.RunAuthority, error) {
+		return testArchiveAuthority{policyAuthority: "platform"}, nil
+	}
+	_ = storekit.Get[archive.SmartRunSummary](t)(f.runs.SmartSummary(ctx, run.ID))
+	legacy := storekit.Get[model.ArchiveExecution](t)(f.store.Archive().CreateExecution(ctx, model.ArchiveExecution{
+		Kind: model.ExecutionRestore, PolicyFamily: model.ArchiveRetentionV1, State: model.ExecutionComplete,
+	}))
+	_, err = f.runs.SmartSummary(ctx, legacy.ID)
+	storekit.WantErr(t, err, kernel.ErrNotFound)
 }

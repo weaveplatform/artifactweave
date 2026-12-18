@@ -349,6 +349,7 @@ func (p projectStore) PutAssignment(ctx context.Context, a model.RepositoryAssig
 			return err
 		}
 		a.SharedWith = slices.Compact(slices.Sorted(slices.Values(a.SharedWith)))
+		a.SharedAt, a.SharedWithAllAt = a.ShareTimes()
 		p.assignments().Put(a.RepoKey, a)
 		p.sharingAuthorities().Put(a.RepoKey, port.NewSharingAuthority())
 		return nil

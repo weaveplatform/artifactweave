@@ -126,6 +126,7 @@
       "archive_preview_test.go",
       "archive_restore_test.go",
       "archive_search_test.go",
+      "archive_smart_restore_test.go",
       "archive_smart_runs_inventory_test.go",
       "archive_smart_runs_test.go",
       "body_deadline_test.go",
@@ -240,7 +241,10 @@
       "tokens_status_test.go",
       "trustedkeys_routes_test.go",
       "vcs_tables_test.go",
+      "webhooks_delivery_test.go",
       "webhooks_matrix_test.go",
+      "webhooks_producers_test.go",
+      "webhooks_restart_test.go",
       "webhooks_status_test.go",
       "webserver_test.go",
       "workers_after_create_test.go",
@@ -274,6 +278,7 @@
       "gc_metrics_test.go",
       "idempotency_test.go",
       "items_test.go",
+      "project_sources_test.go",
       "property_gate_test.go",
       "publication_test.go",
       "repositories_test.go",
@@ -371,6 +376,7 @@
     ],
     "internal/notifications/adapters/http": [
       "criteria_test.go",
+      "delivery_test.go",
       "handlers_test.go",
       "subscriptions_test.go"
     ],
@@ -392,6 +398,7 @@
       "sign_test.go"
     ],
     "internal/retention/adapters/http": [
+      "archive_packages_test.go",
       "archive_policies_test.go",
       "archive_preview_test.go",
       "archive_restore_test.go",
@@ -487,6 +494,7 @@
       "multipart_test.go",
       "overwrite_test.go",
       "project_quota_test.go",
+      "project_sources_test.go",
       "properties_long_test.go",
       "protocol_download_policy_test.go",
       "redirect_test.go",
@@ -629,6 +637,7 @@
       "reports_test.go",
       "runs_test.go",
       "selection_changes_test.go",
+      "selection_criteria_test.go",
       "selection_test.go",
       "smart_archive_report_scope_test.go",
       "smart_archive_runs_test.go"

@@ -39,6 +39,8 @@ type CleanupCriteria struct {
 	ExcludedProperties           map[string][]string `json:"excluded_properties,omitempty"`
 	IncludedPackageVersions      []string            `json:"included_package_versions,omitempty"`
 	ExcludedPackageVersions      []string            `json:"excluded_package_versions,omitempty"`
+	IncludedFolderPaths          []string            `json:"included_folder_paths,omitempty"`
+	ExcludedFolderPaths          []string            `json:"excluded_folder_paths,omitempty"`
 }
 
 // CleanupPolicy is a scheduled retention rule (decision 0010).

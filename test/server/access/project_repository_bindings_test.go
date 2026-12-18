@@ -321,13 +321,17 @@ func TestAccProjectRepositorySharingModes(t *testing.T) {
 		projectRequest(t, h, "PUT", share+"modes-target/alpha"+query, "admin", "", 400)
 		projectRequest(t, h, "PUT", share+"modes-all"+query, "admin", "", 400)
 	}
-	// The proxied modes need project-scoped smart remotes; readOnly is ignored.
-	for _, query := range []string{"?mode=READ_ONLY_PROXIED", "?mode=read_write_proxied&readOnly=true"} {
-		body := projectRequest(t, h, "PUT", share+"modes-target/alpha"+query, "admin", "", 501).Body.String()
-		if !strings.Contains(body, "proxied sharing") {
-			t.Fatalf("proxied refusal does not say why: %s", body)
-		}
-		projectRequest(t, h, "PUT", share+"modes-all"+query, "admin", "", 501)
+	// The proxied modes share as the direct ones do (owner decision 2,
+	// #487); readOnly is ignored beside them.
+	for query, want := range map[string]string{
+		"?mode=READ_ONLY_PROXIED": "READ_ONLY_PROXIED", "?mode=read_write_proxied&readOnly=true": "READ_WRITE_PROXIED",
+	} {
+		projectRequest(t, h, "PUT", share+"modes-target/alpha"+query, "admin", "", 204)
+		mode("modes-target", want, false)
+		projectRequest(t, h, "PUT", share+"modes-all"+query, "admin", "", 204)
+		mode("modes-all", want, false)
+		projectRequest(t, h, "DELETE", share+"modes-target/alpha", "admin", "", 204)
+		projectRequest(t, h, "DELETE", share+"modes-all", "admin", "", 204)
 	}
 	// A missing repository is invalid input on both routes; a missing target
 	// project stays 404.
@@ -344,6 +348,15 @@ func TestAccProjectRepositorySharingModes(t *testing.T) {
 		body := projectRequest(t, h, "PUT", share+"modes-target/alpha"+query, "admin", "", 409).Body.String()
 		if !strings.Contains(body, "CONFLICT") || !strings.Contains(body, "already shared with project `alpha`") {
 			t.Fatalf("repeated share body: %s", body)
+		}
+	}
+	mode("modes-target", "READ_ONLY", true)
+	// A share in another mode than the repository's shares is refused
+	// rather than switching them (owner decision 6, #487) [I].
+	for _, query := range []string{"", "?mode=READ_WRITE_PROXIED"} {
+		body := projectRequest(t, h, "PUT", share+"modes-target/beta"+query, "admin", "", 400).Body.String()
+		if !strings.Contains(body, "already shared with mode `READ_ONLY`") {
+			t.Fatalf("mixed mode refusal body: %s", body)
 		}
 	}
 	mode("modes-target", "READ_ONLY", true)

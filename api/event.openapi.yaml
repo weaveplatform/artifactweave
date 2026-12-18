@@ -47,7 +47,7 @@ paths:
       x-pagination: complete
       x-pagination-next: none
     post:
-      description: Stores a new subscription configuration. Answers 201. Administration is implemented; enabled is retained configuration and does not start delivery. Delivery, signing, subscription test execution and troubleshooting are not currently implemented. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+      description: Stores a new subscription configuration. Answers 201. An enabled subscription is sent every matching event committed after it is stored, in order, through its handler. A key that already exists is rejected with 400. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
       operationId: createWebhookSubscription
       requestBody:
         content:
@@ -95,7 +95,7 @@ paths:
       x-cost: expensive
   /api/v1/subscriptions/test:
     post:
-      description: Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, without storing anything. Useful to check a URL, secret or template before creating the subscription. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
+      description: Builds a sample event for the body's domain and first event type and delivers it once through the body's handler, with no retry and no troubleshooting record. Useful to check a URL, secret or template before creating the subscription. The sample carries the documented fields with placeholder values, and the caller as its userContext. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with x.
       operationId: testWebhookSubscription
       requestBody:
         content:
@@ -106,13 +106,13 @@ paths:
         required: true
       responses:
         '200':
-          description: The test delivery was attempted. The status reflects only that the request was valid; the receiver's answer appears in the troubleshooting log.
+          description: The receiver answered the test delivery with a 2xx status.
         '400':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: The body is malformed or fails validation; the error message names the problem.
+          description: The body is malformed or fails validation, or the test delivery failed; the error message names the problem, or the receiver's status or the kind of transport failure.
         '401':
           content:
             application/json:
@@ -138,7 +138,7 @@ paths:
       x-cost: expensive
   /api/v1/subscriptions/{key}:
     delete:
-      description: Deletes the subscription configuration and its owned metadata. Administration performs no receiver requests; delivery execution is not currently implemented. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
+      description: Deletes the subscription, the events it still owes and its troubleshooting records. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with d.
       operationId: deleteWebhookSubscription
       parameters:
         - description: Required path parameter. Key of the webhook subscription.
@@ -281,9 +281,75 @@ paths:
       x-idempotency-natural:
         - path:key
       x-cost: expensive
+  /api/v1/subscriptions/{key}/secrets/{name}:
+    put:
+      description: Replaces the value of one named secret of a custom webhook subscription, for example when a password changes or a token expires. The body is the new value as plain text. Other secrets and the rest of the subscription are unchanged; the next delivery uses the new value. Answers 204 with no body. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with w.
+      operationId: updateWebhookSubscriptionSecret
+      parameters:
+        - description: Required path parameter. Key of the webhook subscription.
+          in: path
+          name: key
+          required: true
+          schema:
+            type: string
+        - description: Required path parameter. Name of the secret, as the subscription's handler lists it.
+          in: path
+          name: name
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              description: The new secret value.
+              type: string
+        description: The new secret value.
+        required: true
+      responses:
+        '204':
+          description: The secret was replaced.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The subscription's handler is not a custom webhook, or the secret exceeds the size limit.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No credentials, or the credentials are invalid or expired.
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: The caller is not a platform admin, a project admin for the subscription's project and domain, a holder of the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with the needed action.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: No subscription exists with this key, or its handler has no secret with this name.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      summary: Replace a webhook subscription secret
+      tags:
+        - webhooks
+      x-oracle-source: https://docs.jfrog.com/integrations/docs/custom-webhooks.md
+      x-unverified: true
+      x-idempotency: natural
+      x-idempotency-natural:
+        - path:key
+        - path:name
+      x-cost: expensive
   /api/v1/troubleshooting:
     get:
-      description: 'Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. A record is kept for every failed attempt, and for every attempt of a subscription with debug set. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.'
+      description: 'Returns delivery attempt records from a store that keeps the most recent 10,000; older ones are discarded. Three modes, chosen by the parameters: without start the connection stays open and streams each new record as it happens until the client disconnects; with start alone the stored records from that time are sent first and the stream then stays live; with start plus end or count the call returns the matching stored records and ends. start=0 begins at the oldest record held. subscription and target filter every mode. One record describes the handling of one event for one subscription, its retries included; it is kept when the handling failed, and always for a subscription with debug set. Records are separate JSON objects, one per line. The caller sees only records of subscriptions it may read. Records are kept only while troubleshooting is enabled, which it is not by default (webhooks.troubleshooting_enabled, as event.webhooks.troubleshooting.enabled on a self-managed platform); disabled, every mode answers 200 with no record and ends. Requires a platform admin, a project admin (project subscriptions in the artifact, artifact_property, docker and build domains only), the Manage Webhooks role, or a token scoped system:webhooks@<project>/<url> with r.'
       operationId: streamWebhookTroubleshooting
       parameters:
         - description: Optional query parameter. Only records of this subscription key.
@@ -291,7 +357,7 @@ paths:
           name: subscription
           schema:
             type: string
-        - description: Optional query parameter. Only records whose target URL equals this value.
+        - description: Optional query parameter. Only records whose target URL contains this text, as the documented example github.com selects every GitHub URL.
           in: query
           name: target
           schema:
@@ -394,6 +460,12 @@ paths:
                     type: integer
                 type: object
           description: One delivery record per JSON value.
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: end or count was sent without start, or count is below 1.
         '401':
           content:
             application/json:

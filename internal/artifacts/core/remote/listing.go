@@ -153,7 +153,7 @@ func listingTarget(q source.Request, folder string) (string, error) {
 		}
 		return peer.StorageURL(folder, nil)
 	}
-	u, err := CheckedURL(q.Repo.URL)
+	u, err := CheckedURL(SourceURL(q.Repo))
 	if err != nil {
 		return "", source.ErrInvalidRequest
 	}

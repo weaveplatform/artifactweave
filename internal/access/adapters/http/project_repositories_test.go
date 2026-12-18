@@ -95,13 +95,12 @@ func TestUnitProjectRepositorySharingModesMapToStatuses(t *testing.T) {
 		err  error
 		want int
 	}{
-		{"proxied target", target(accessgen.READONLYPROXIED, nil), 501},
-		{"proxied all", all(accessgen.READWRITEPROXIED), 501},
 		{"mode and readOnly disagree", target(accessgen.READWRITE, httpkit.PtrTo(true)), 400},
 		{"first share", target("read_only", nil), 0},
 		{"repeated target", target(accessgen.READONLY, nil), 409},
 		{"all projects", all(accessgen.READONLY), 0},
 		{"switch from READ_ONLY", all(accessgen.READWRITE), 400},
+		{"proxied beside READ_ONLY", all(accessgen.READWRITEPROXIED), 400},
 	} {
 		if got := errStatus(c.err); got != c.want {
 			t.Errorf("%s: %v (status %d), want %d", c.name, c.err, got, c.want)
@@ -117,6 +116,16 @@ func TestUnitProjectRepositorySharingModesMapToStatuses(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), `"share_permissions":"READ_ONLY"`) || !strings.Contains(w.Body.String(), `"shared_read_only":true`) {
 		t.Fatalf("status does not report the effective mode: %s", w.Body.String())
+	}
+	proxied := "proxied"
+	if err := db.Repos().Create(ctx, *repo.Defaults(&repo.Config{Key: proxied, Class: repo.Local, PackageType: repo.Generic})); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.ShareRepositoryWithTargetProject(ctx, accessgen.ShareRepositoryWithTargetProjectRequestObject{
+		RepoName: proxied, TargetProjectKey: "alpha", Params: accessgen.ShareRepositoryWithTargetProjectParams{Mode: httpkit.PtrTo(accessgen.READONLYPROXIED)},
+	})
+	if err != nil {
+		t.Fatalf("a proxied share answers %v, want 204 (owner decision 2, #487)", err)
 	}
 }
 

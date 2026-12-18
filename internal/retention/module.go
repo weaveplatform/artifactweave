@@ -27,15 +27,17 @@ type Store interface {
 
 // Deps supplies current access and repository ownership over the same store.
 type Deps struct {
-	Store           Store
-	Access          accessapi.API
-	Repositories    artifactsapi.ProjectRepositoryLookup
-	PackageIndex    artifactsapi.PackageIndex
-	ArchiveItems    artifactsapi.ArchiveItemReader
-	ItemRemoval     artifactsapi.ItemRemoval
-	ArchiveMover    artifactsapi.ArchiveMover
-	ArchiveRestorer artifactsapi.ArchiveRestore
-	Federation      federationapi.Cleanup
+	Store        Store
+	Access       accessapi.API
+	Repositories artifactsapi.ProjectRepositoryLookup
+	PackageIndex artifactsapi.PackageIndex
+	ArchiveItems artifactsapi.ArchiveItemReader
+	// ArchivedPackages searches the Smart Archiving manifest records.
+	ArchivedPackages artifactsapi.ArchivedPackageSearch
+	ItemRemoval      artifactsapi.ItemRemoval
+	ArchiveMover     artifactsapi.ArchiveMover
+	ArchiveRestorer  artifactsapi.ArchiveRestore
+	Federation       federationapi.Cleanup
 	// ColdBlobs is nil when the server has no configured archive tier.
 	ColdBlobs blob.Store
 	// NamespaceID reads the durable archive namespace independently of the tier.

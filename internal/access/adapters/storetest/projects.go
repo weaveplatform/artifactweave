@@ -3,6 +3,7 @@ package storetest
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
@@ -357,8 +358,10 @@ func testAssignments(t *testing.T, s port.Store) {
 		kernel.ErrNotFound,
 	)
 
-	// Shares come back sorted and without duplicates.
+	// Shares come back sorted and without duplicates, each with the time it
+	// was made, here the save's.
 	a.SharedWith = []string{"p2", "p3"}
+	a.SharedAt = map[string]time.Time{"p2": storekit.At(1), "p3": storekit.At(1)}
 	storekit.Same(
 		t,
 		"Assignment",
@@ -373,7 +376,7 @@ func testAssignments(t *testing.T, s port.Store) {
 	storekit.Same(t, "Assignments p2", []model.RepositoryAssignment{a, b, c},
 		storekit.Get[[]model.RepositoryAssignment](t)(ps.Assignments(ctx, "p2")))
 
-	a.SharedWith, a.ProjectKey = nil, "p2"
+	a.SharedWith, a.SharedAt, a.ProjectKey = nil, nil, "p2"
 	storekit.Must(t, ps.PutAssignment(ctx, a))
 	storekit.Same(
 		t,
@@ -388,6 +391,23 @@ func testAssignments(t *testing.T, s port.Store) {
 	storekit.WantErr(t, ps.DeleteAssignment(ctx, "repo-d"), kernel.ErrNotFound)
 	_, err = ps.Assignment(ctx, "repo-d")
 	storekit.WantErr(t, err, kernel.ErrNotFound)
+
+	// The sharing mode and each share's time survive a later save that keeps
+	// the share; a save takes away the time of a share it drops.
+	e := model.RepositoryAssignment{
+		RepoKey: "repo-e", ProjectKey: "p1", SharedWith: []string{"p2"},
+		ShareMode: "READ_ONLY_PROXIED", SharedAt: map[string]time.Time{"p2": storekit.At(3)},
+		SharedWithAll: true, SharedWithAllAt: storekit.At(4), Updated: storekit.At(5),
+	}
+	storekit.Must(t, ps.PutAssignment(ctx, e))
+	e.SharedWith, e.Updated = []string{"p2", "p3"}, storekit.At(6)
+	storekit.Must(t, ps.PutAssignment(ctx, e))
+	e.SharedAt = map[string]time.Time{"p2": storekit.At(3), "p3": storekit.At(6)}
+	storekit.Same(t, "share times", e, storekit.Get[model.RepositoryAssignment](t)(ps.Assignment(ctx, "repo-e")))
+	e.SharedWith, e.SharedWithAll = []string{"p3"}, false
+	storekit.Must(t, ps.PutAssignment(ctx, e))
+	e.SharedAt, e.SharedWithAllAt = map[string]time.Time{"p3": storekit.At(6)}, time.Time{}
+	storekit.Same(t, "dropped share times", e, storekit.Get[model.RepositoryAssignment](t)(ps.Assignment(ctx, "repo-e")))
 }
 
 // RunPrincipalProjects checks current, targeted user/group project discovery.

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -57,7 +58,6 @@ func TestAccProjectAuthorityUpgrade(t *testing.T) {
 			}))
 			ps := accsql.New(db).Projects()
 			projects := storekit.Get[[]model.Project](t)(ps.List(ctx))
-			assignment := storekit.Get[model.RepositoryAssignment](t)(ps.Assignment(ctx, "legacy-repo-0000"))
 			_, err := dialect.Migrate(ctx, db.DB(), db.Dialect(), []dialect.Module{accsql.Module}, "access")
 			storekit.Must(t, err)
 			storekit.Must(t, accsql.Module.AfterMigrate(ctx, db))
@@ -79,7 +79,14 @@ func TestAccProjectAuthorityUpgrade(t *testing.T) {
 				storekit.Same(t, "repeat backfill preserves authority", initial, projectAuthorityRows(t, db))
 			}
 			storekit.Same(t, "legacy public project values", projects, storekit.Get[[]model.Project](t)(ps.List(ctx)))
-			storekit.Same(t, "legacy assignment and share", assignment, storekit.Get[model.RepositoryAssignment](t)(ps.Assignment(ctx, "legacy-repo-0000")))
+			// The current store reads columns the baseline lacks (share_mode,
+			// migration 0011), so the seeded assignment is checked only after
+			// the upgrade.
+			a := storekit.Get[model.RepositoryAssignment](t)(ps.Assignment(ctx, "legacy-repo-0000"))
+			if a.ProjectKey != "legacy-0000" || !slices.Equal(a.Environments, []string{"DEV"}) ||
+				!slices.Equal(a.SharedWith, []string{"legacy-0001"}) || a.SharedWithAll || a.ShareMode != "" {
+				t.Fatalf("legacy assignment and share after the upgrade: %+v", a)
+			}
 		}, sqltest.WithPostgres())
 }
 

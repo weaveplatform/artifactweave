@@ -40,7 +40,7 @@ func subscriptionRouter(service webhook.Administration) http.Handler {
 		Match: func(path string) bool { return strings.HasPrefix(path, "/event/") }, Profile: apierror.ProfileAccess,
 	}}))
 	return eventgen.HandlerWithOptions(eventgen.NewStrictHandlerWithOptions(
-		subscriptionServer{SubscriptionsAPI: SubscriptionsAPI{Subscriptions: service}}, nil,
+		subscriptionServer{SubscriptionsAPI: SubscriptionsAPI{Subscriptions: service}}, []eventgen.StrictMiddlewareFunc{Middleware},
 		eventgen.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  middleware.BindingError(http.StatusBadRequest),
 			ResponseErrorHandlerFunc: middleware.BindingError(http.StatusInternalServerError),
@@ -131,8 +131,6 @@ func TestAccWebhookSubscriptionHTTPContract(t *testing.T) {
 	request(http.MethodDelete, "subscriptions/plain", "", http.StatusNotFound)
 	request(http.MethodPut, "subscriptions/plain", update, http.StatusNotFound)
 	request(http.MethodPost, "subscriptions", "{", http.StatusBadRequest)
-	request(http.MethodPost, "subscriptions/test", custom, http.StatusNotImplemented)
-	request(http.MethodGet, "troubleshooting", "", http.StatusNotImplemented)
 }
 
 func TestUnitWebhookHTTPRefusesMalformedInputAndUnknownStoredHandlers(t *testing.T) {

@@ -11,8 +11,12 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/app/adapters/inmem"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 	"github.com/weaveplatform/artifactweave/internal/notifications"
+	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery"
+	"github.com/weaveplatform/artifactweave/internal/notifications/core/model"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/port"
+	"github.com/weaveplatform/artifactweave/internal/notifications/core/webhook"
 	"github.com/weaveplatform/artifactweave/internal/platform/httpkit/apierror"
+	"github.com/weaveplatform/artifactweave/internal/platform/revocation"
 )
 
 func TestUnitNotificationsConstructionDoesNoIO(t *testing.T) {
@@ -112,5 +116,41 @@ func TestUnitNotificationsRefreshAuthorityBeforeSubscriptionAccess(t *testing.T)
 				t.Fatal("list published an invalid or partial result")
 			}
 		})
+	}
+}
+
+// A caller's project and domain reach the decider with the configured
+// platform URL and the action the operation needs: execute for a test
+// delivery, which then fails on the private receiver address.
+func TestUnitNotificationsPolicyAsksPerProjectAndDomain(t *testing.T) {
+	st := inmem.New()
+	var asked []string
+	decider := &accessapitest.Decider{ManagesWebhookFunc: func(projectKey, domain, serviceURL string, want kernel.ScopeActions) bool {
+		asked = append(asked, projectKey+"|"+domain+"|"+serviceURL)
+		return want == kernel.ScopeExecute
+	}, HasWebhookAccessFunc: func(string, kernel.ScopeActions) bool { return true }}
+	access := accessapi.API{
+		Projects: &accessapitest.Projects{},
+		Authenticator: &accessapitest.Authenticator{CurrentFunc: func(_ context.Context, p kernel.Principal) (kernel.Principal, error) {
+			return p, nil
+		}},
+		Authorizer: &accessapitest.Authorizer{DecideFunc: func(context.Context, accessapi.Subject, bool) (accessapi.Decider, error) {
+			return decider, nil
+		}},
+	}
+	m, err := notifications.New(notifications.Deps{
+		Store: st, Instance: st, Access: access, ServiceURL: "https://configured.example", Revocation: revocation.Off(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := accessapi.WithCaller(t.Context(), kernel.Principal{Name: "manager"}, decider)
+	err = m.Subscriptions().Test(ctx, webhook.Input{
+		Key: "probe", Enabled: true, Domain: model.DomainUser, EventTypes: []string{"locked"},
+		Handlers: []webhook.HandlerInput{{Type: model.HandlerWebhook, URL: "http://127.0.0.1:1/hook"}},
+	})
+	var failure *delivery.TestFailure
+	if !errors.As(err, &failure) || !reflect.DeepEqual(asked, []string{"|user|https://configured.example"}) {
+		t.Fatalf("test delivery %v after asking %v", err, asked)
 	}
 }

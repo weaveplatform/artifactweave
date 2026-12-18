@@ -54,6 +54,12 @@ func (in *Instance) AppliedMarker(t testing.TB, origin, stream string) outbox.Ap
 func (in *Instance) StreamCursor(t testing.TB, peer, stream string) outbox.PeerCursor {
 	t.Helper()
 	c, err := in.openStore(t).Outbox().Cursor(t.Context(), peer, stream)
+	// The cursor is first written when the peer first acknowledges, so a
+	// poll that starts sooner sees none: that is nothing acknowledged yet,
+	// not a fault (a stop-all reset raced it on a slow runner).
+	if errors.Is(err, kernel.ErrNotFound) {
+		return outbox.PeerCursor{}
+	}
 	if err != nil {
 		t.Fatalf("read %s cursor for %s: %v", in.Name, stream, err)
 	}

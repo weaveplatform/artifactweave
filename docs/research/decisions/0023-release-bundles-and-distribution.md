@@ -8,10 +8,11 @@ Status: Accepted (2026-12-01)
 Implementation status (2026-12-04): **Implemented in P15**. The
 [P15 qualification record](../../implementation/plan.md#p15-qualification-record)
 links the [backlog](https://github.com/weaveplatform/artifactweave/issues/2074),
-merge commits, and executable evidence. RET-02 records DV-213. A delete with
-`archive=true` answers 400 and leaves the bundle in place. P19 owns capture
-and P19a owns the observed archive effect.
-[#216](https://github.com/weaveplatform/artifactweave/issues/216) · [#2146](https://github.com/weaveplatform/artifactweave/issues/2146).
+merge commits, and executable evidence. A delete with `archive=true` keeps the
+version and marks it archived, as Distribution 1.x documented it (P19a
+[#2146](https://github.com/weaveplatform/artifactweave/issues/2146), which retired
+RET-02's DV-213 refusal). The 7.x effect stays **[I]** for the P19 comparison on
+[#216](https://github.com/weaveplatform/artifactweave/issues/216).
 P24 owns Lifecycle/RBv2 distribution; P26 the scan trigger; P37 vendor Edge
 interoperability; P40 external estate/bridge integration. [0042](0042-capability-scope-and-supersession.md)
 replaces permanent scope cuts; [research 10](../10-scope-and-tiers.md) records current
@@ -751,19 +752,18 @@ the Artifactory bundle view holds
 **Archive flag.** `DELETE .../release_bundle/{name}/{version}` takes an `archive` query
 that JFrog describes only as "whether to archive instead of permanently delete"
 ([reference](https://docs.jfrog.com/artifactory/reference/deletereleasebundlev1version.md)),
-and versions carry `archived`. RET-02 searched JFrog's documentation, release notes,
-knowledge base, public Jira, jfrog-client-go and `jf ds rbdel`, the archived REST pages
-and the 7.161.26 source
-([research 16](../16-enterprise-products.md#the-bundle-delete-archive-flag)). None says
-where an archived version goes or how it is read or restored. No client sends the
-flag, and 7.x archives packages, not release bundles v1 **[I]**. So both deletes answer
-`archive=true` with 400
-`archive is not supported: artifactweave archives no release bundle version (DV-213)`,
-after the usual 401 and 403 and before the version is looked up, and delete nothing.
-`archive=false` or no flag deletes as before, and `archived` is always false
-([DV-213](../../implementation/deviations.md#api-behaviour)). P19a implements
-the observed effect after P19 captures a live Distribution.
-[#216](https://github.com/weaveplatform/artifactweave/issues/216) · [#2146](https://github.com/weaveplatform/artifactweave/issues/2146).
+and versions carry `archived`. The Distribution 1.x REST API documented the effect: the
+deletes "delete or archive" the versions, and the stored copy in the source Artifactory
+goes only when the flag is false [D, 1.x]
+([research 16](../16-enterprise-products.md#the-bundle-delete-archive-flag)). So both
+deletes with `archive=true` keep each version, its artifact list and its stored folder,
+set `archived: true` and answer 204, or 404 when nothing matches, after the usual 401
+and 403. Archiving an archived version changes nothing, a keep mark does not block it,
+no delete event is emitted, and a later delete without the flag removes the version for
+good. That 7.x keeps the 1.x effect, that an archived version stays readable, listable
+and distributable, and that it has no restore are **[I]** on
+[#216](https://github.com/weaveplatform/artifactweave/issues/216) (#2146, 2026-12-17;
+RET-02 had refused the flag with 400 under the former DV-213).
 
 **Permissions and tokens.** Distribution permissions (resource type `DESTINATION`) are
 projections of the internal Access v2 permission's `destination` resource
@@ -845,11 +845,9 @@ expects. The role stays a setting, where JFrog's Edge is a licence edition, beca
 artifactweave has no editions (DV-007); the features an Edge edition lacks beyond those
 restrictions are left alone ([DV-212](../../implementation/deviations.md#hosting)).
 
-`archive=true` is refused rather than accepted because the caller asks to keep the
-version, and no source says how 7.x keeps it. Deleting it would lose what the caller
-meant to keep. Answering 204 and keeping the version under an invented archive would
-create a state that the observed contract might require changing
-([DV-213](../../implementation/deviations.md#api-behaviour)).
+`archive=true` keeps the version rather than deleting it because the caller asks to keep
+it, and Distribution 1.x documented exactly that. Archiving adds only the `archived` mark
+the reads already carry, so no archive store or restore route is invented.
 
 Alternatives considered:
 
@@ -880,9 +878,9 @@ Alternatives considered:
   0021 refuses a 1.0 peer for the P14 use cases.
 - Release bundles v2 and their distribution operations remain unimplemented until P24;
   P20 inventories the full operation set, including key, tracker and priority APIs.
-- The `archive` flag has no effect in P15: `archive=true` is refused with 400 and
-  deletes nothing (DV-213). The effect stays **[I]** until P19 #216 captures
-  a live Distribution. P19a #2146 owns the observed implementation.
+- `archive=true` marks versions archived and keeps them, following Distribution 1.x
+  (#2146). Whether 7.x does the same, and whether an archived version stays readable
+  and distributable, is **[I]** on #216.
 
 ## Verification
 

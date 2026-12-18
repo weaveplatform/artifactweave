@@ -2,7 +2,6 @@ package webhook
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/notifications/core/delivery"
 	"github.com/weaveplatform/artifactweave/internal/notifications/core/model"
 )
 
@@ -134,9 +134,9 @@ func parseTemplate(source string) (*template.Template, error) {
 	if len(source) > MaxTemplateBytes {
 		return nil, fmt.Errorf("webhook template exceeds parser limit: %w", kernel.ErrInvalid)
 	}
-	// This binding checks that the documented json name is accepted; no
-	// parsed template is executed by subscription administration.
-	parsed, err := template.New("webhook").Funcs(template.FuncMap{"json": json.Marshal}).Parse(source)
+	// Parsing with delivery's functions accepts exactly the documented json
+	// and yaml names that delivery executes.
+	parsed, err := template.New("webhook").Funcs(delivery.Funcs()).Parse(source)
 	if err != nil {
 		// Parser errors can contain input fragments, including an inline
 		// credential. Keep the public/logged refusal free of those values.

@@ -465,7 +465,8 @@ func (p *Policy) cachedOnly(ctx context.Context, q source.Request) (source.Resul
 // (not for a Git LFS object, which its SHA-256 names), checksums and
 // expected content type when any is set, and
 // each opt-in rule set on it, the NuGet empty feed ("nuget-empty-feed-v1") and
-// the accepted media types among them. The keyed fingerprint keeps sensitive
+// the accepted media types among them, and a project-scoped remote's caller
+// for its metadata. The keyed fingerprint keeps sensitive
 // query values out of an observable key. Cached entries are stored under the
 // key, so each term's encoding must stay as it is, and a new opt-in term is
 // added only when its option is set, which leaves every existing key unchanged.
@@ -511,6 +512,13 @@ func (p *Policy) CacheKey(q source.Request, revision string) model.RemoteCacheKe
 	}
 	if len(q.Resource.ExpectedContentTypes) > 0 {
 		identity = append(identity, q.Resource.ExpectedContentTypes)
+	}
+	// A project-scoped remote's metadata is what the shared repository lists
+	// for this caller, filtered by the caller's rights (an npm packument
+	// keeps only the versions the caller may read), so each caller's is kept
+	// apart and none is served to another (#487) [I].
+	if q.Repo.ProjectScoped() && q.Resource.Kind != source.ResourceKindArtifact {
+		identity = append(identity, "project-caller-v1", q.Subject.Name)
 	}
 	b, _ := json.Marshal(identity)
 	mac := hmac.New(sha256.New, p.Key)

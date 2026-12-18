@@ -107,6 +107,9 @@ type Options struct {
 	// or a nil or empty map for i, leaves the section out, so the instance
 	// runs with the defaults. SetDistribution changes it for a restart.
 	Distribution func(i int) map[string]any
+	// Webhooks is every instance's webhooks section, such as
+	// allow_private_targets for a receiver on loopback; nil leaves it out.
+	Webhooks map[string]any
 }
 
 // Cluster is a set of artifactweave instances, each in its own OS process
@@ -200,6 +203,7 @@ func Start(t *testing.T, opts Options) *Cluster {
 			gcGrace:       opts.GCGrace,
 			coldStorage:   opts.ColdStorage,
 			distribution:  distributionOf(opts, i),
+			webhooks:      opts.Webhooks,
 			work:          filepath.Join(work, name),
 			done:          make(chan struct{}),
 			// Allocate relay addresses before startup so every instance can
@@ -371,7 +375,7 @@ func (c *Cluster) StartCopy(i int, b Backup) *Instance {
 		Name: filepath.Base(work), work: work, cluster: c, original: src,
 		instanceTest: src.instanceTest, AdminPassword: src.AdminPassword, masterKey: src.masterKey,
 		probe: src.probe, retention: src.retention, allowance: src.allowance, gcGrace: src.gcGrace,
-		coldStorage: src.coldStorage, distribution: src.distribution,
+		coldStorage: src.coldStorage, distribution: src.distribution, webhooks: src.webhooks,
 		ingress: listenRelay(c.t), egress: src.egress, via: src.via,
 	}
 	in.serveHTTPS(c.t)
@@ -628,6 +632,8 @@ type Instance struct {
 	// distribution is the configuration's distribution section, left out
 	// when empty (Options.Distribution, SetDistribution).
 	distribution map[string]any
+	// webhooks is the configuration's webhooks section (Options.Webhooks).
+	webhooks map[string]any
 	// origins are the private origins the configuration allows, kept so
 	// SetDistribution and SetPeerProbeInterval can write the same
 	// configuration again.
@@ -908,6 +914,7 @@ type instanceConfig struct {
 	GC           map[string]string `yaml:"gc,omitempty"`
 	ColdBlob     map[string]string `yaml:"cold_blob,omitempty"`
 	Distribution map[string]any    `yaml:"distribution,omitempty"`
+	Webhooks     map[string]any    `yaml:"webhooks,omitempty"`
 }
 
 func (in *Instance) start(origins []string) error {
@@ -989,6 +996,7 @@ func (in *Instance) writeConfig() error {
 		GC:           gc,
 		ColdBlob:     coldBlob,
 		Distribution: in.distribution,
+		Webhooks:     in.webhooks,
 	})
 	if err != nil {
 		return err

@@ -250,6 +250,10 @@ func TestUnitServiceDeleteRemovesStored(t *testing.T) {
 	v, items, st := viewFixture(t)
 	ctx := t.Context()
 	svc := Service{Store: st, Items: items}
+	// Archiving a signed source version keeps its stored folder (#2146).
+	if err := svc.Delete(ctx, "app", "1", true); err != nil || len(items.folders) != 0 {
+		t.Fatalf("archiving removed folders %q: %v", items.folders, err)
+	}
 	if err := svc.Delete(ctx, "app", "1", false); err != nil {
 		t.Fatal(err)
 	}

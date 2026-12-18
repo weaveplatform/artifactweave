@@ -16,11 +16,18 @@ func (m archiveRestorer) PlanArchiveRestore(ctx context.Context, request artapi.
 	if m.cold == nil {
 		return nil, artapi.ErrColdTierUnavailable
 	}
-	if !m.store.InTx(ctx) || request.Selection.MaxFiles <= 0 || len(request.Selection.Paths) == 0 {
+	selection := request.Selection
+	if !m.store.InTx(ctx) || selection.MaxFiles <= 0 || (len(selection.Paths) == 0) == (len(selection.Manifests) == 0) ||
+		len(selection.Manifests) != 0 && !selection.WholeVersion {
 		return nil, fmt.Errorf("archive restore plan requires a transaction and bounded selectors: %w", kernel.ErrInvalid)
 	}
-	selection := request.Selection
-	groups, err := m.selectRestoreRecords(ctx, selection.Paths, selection.WholeVersion, selection.MaxFiles)
+	var groups [][]model.ArchivedItem
+	var err error
+	if len(selection.Manifests) != 0 {
+		groups, err = m.selectManifestRecords(ctx, selection)
+	} else {
+		groups, err = m.selectRestoreRecords(ctx, selection.Paths, selection.WholeVersion, selection.MaxFiles)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -87,7 +87,10 @@ func archivePolicyRoutes(w policyWorld) {
 		x.request("POST", smart+"/enablement", "cleanup-owner", "{}", 400)
 		x.request("POST", smart+"/enablement", "cleanup-owner", `{"enabled":true}`, 200)
 		updated := x.request("PUT", smart, "cleanup-owner", smartBody, 200).Body.String()
-		requireArchiveBody(t, updated, `"enabled":true`, `"futureCriteriaField":42`, `"value":9007199254740993`)
+		// No age, keep-count or included property: 7.x stores two-year ages
+		// (#1770); before, the policy archived every unprotected version.
+		requireArchiveBody(t, updated, `"enabled":true`, `"futureCriteriaField":42`, `"value":9007199254740993`,
+			`"createdBeforeInDays":730`, `"lastDownloadedBeforeInDays":730`, `"keepLastNVersions":0`)
 		x.request("POST", smartArchivePolicies+"/foreign-policy", "admin", smartArchiveBody("foreign-policy", "beta", false), 201)
 		x.request("POST", smartArchivePolicies+"/global-policy", "admin", smartArchiveBody("global-policy", "", false), 201)
 		x.request("GET", legacyArchivePolicies+"/foreign-policy", "admin", "", 404)

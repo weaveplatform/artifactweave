@@ -3,6 +3,8 @@ package inmem
 import (
 	"cmp"
 	"context"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +28,10 @@ func (w webhookStore) hooks() *memtx.Table[string, model.WebhookSubscription] {
 
 func (w webhookStore) deliveries() *memtx.Table[int64, model.WebhookDelivery] {
 	return memtx.TableOf[int64, model.WebhookDelivery](w.s.Store, "webhook_deliveries")
+}
+
+func (w webhookStore) pending() *memtx.Table[int64, model.PendingDelivery] {
+	return memtx.TableOf[int64, model.PendingDelivery](w.s.Store, "webhook_pending")
 }
 
 func (w webhookStore) Create(ctx context.Context, v model.WebhookSubscription) error {
@@ -67,6 +73,8 @@ func (w webhookStore) Delete(ctx context.Context, key string) error {
 		}
 		w.deliveries().
 			DeleteWhere(func(_ int64, d model.WebhookDelivery) bool { return d.WebhookKey == key })
+		w.pending().
+			DeleteWhere(func(_ int64, p model.PendingDelivery) bool { return p.WebhookKey == key })
 		return nil
 	})
 }
@@ -97,6 +105,7 @@ func (w webhookStore) AddDelivery(
 			return memtx.NotFound("webhook", d.WebhookKey)
 		}
 		d.ID = w.s.NextID("webhook_deliveries")
+		d.ProjectKey = ""
 		w.deliveries().Put(d.ID, d)
 		out, _ = w.deliveries().Get(d.ID)
 		return nil
@@ -119,18 +128,29 @@ func (w webhookStore) Deliveries(
 ) ([]model.WebhookDelivery, error) {
 	var out []model.WebhookDelivery
 	err := w.s.Do(ctx, func() error {
+		order := func(a, b model.WebhookDelivery) int {
+			if c := cmp.Compare(attemptKey(b.AttemptedAt), attemptKey(a.AttemptedAt)); c != 0 {
+				return c
+			}
+			return cmp.Compare(b.ID, a.ID)
+		}
+		if f.Oldest {
+			order = func(a, b model.WebhookDelivery) int { return cmp.Compare(a.ID, b.ID) }
+		}
 		out = w.deliveries().First(func(_ int64, d model.WebhookDelivery) bool {
 			// Bounds compare at stored precision, as the SQL stores do.
 			at := d.AttemptedAt
 			return (f.WebhookKey == "" || d.WebhookKey == f.WebhookKey) &&
 				(f.From.IsZero() || (!at.IsZero() && at.UnixMicro() >= f.From.UnixMicro())) &&
-				(f.To.IsZero() || (!at.IsZero() && at.UnixMicro() < f.To.UnixMicro()))
-		}, func(a, b model.WebhookDelivery) int {
-			if c := cmp.Compare(attemptKey(b.AttemptedAt), attemptKey(a.AttemptedAt)); c != 0 {
-				return c
-			}
-			return cmp.Compare(b.ID, a.ID)
-		}, deliveryLimit(f.Limit))
+				(f.To.IsZero() || (!at.IsZero() && at.UnixMicro() < f.To.UnixMicro())) &&
+				d.ID > f.AfterID
+		}, order, deliveryLimit(f.Limit))
+		for i := range out {
+			// The SQL stores read the project with the record from its
+			// subscription, which outlives none of its records.
+			hook, _ := w.hooks().Get(out[i].WebhookKey)
+			out[i].ProjectKey = hook.ProjectKey
+		}
 		return nil
 	})
 	return out, err
@@ -153,4 +173,73 @@ func (w webhookStore) PruneDeliveries(ctx context.Context, before time.Time) (in
 		return nil
 	})
 	return n, err
+}
+
+func (w webhookStore) TrimDeliveries(ctx context.Context, keep int) (int64, error) {
+	var n int64
+	err := w.s.Do(ctx, func() error {
+		ids := w.deliveries().Sorted(nil, func(a, b model.WebhookDelivery) int { return cmp.Compare(b.ID, a.ID) })
+		if len(ids) <= keep {
+			return nil
+		}
+		cut := ids[keep].ID
+		n = w.deliveries().DeleteWhere(func(id int64, _ model.WebhookDelivery) bool { return id <= cut })
+		return nil
+	})
+	return n, err
+}
+
+func (w webhookStore) AddPending(ctx context.Context, p model.PendingDelivery) (bool, error) {
+	var added bool
+	err := w.s.Do(ctx, func() error {
+		if !w.hooks().Has(p.WebhookKey) {
+			return memtx.NotFound("webhook", p.WebhookKey)
+		}
+		dup := w.pending().First(func(_ int64, o model.PendingDelivery) bool {
+			return o.WebhookKey == p.WebhookKey && o.DeliveryKey == p.DeliveryKey
+		}, nil, 1)
+		if len(dup) > 0 {
+			return nil
+		}
+		p.ID = w.s.NextID("webhook_pending")
+		w.pending().Put(p.ID, p)
+		added = true
+		return nil
+	})
+	return added, err
+}
+
+func (w webhookStore) NextPending(ctx context.Context, webhookKey string) (model.PendingDelivery, error) {
+	var out model.PendingDelivery
+	err := w.s.Do(ctx, func() error {
+		first := w.pending().First(func(_ int64, p model.PendingDelivery) bool { return p.WebhookKey == webhookKey },
+			func(a, b model.PendingDelivery) int { return cmp.Compare(a.ID, b.ID) }, 1)
+		if len(first) == 0 {
+			return memtx.NotFound("pending delivery", webhookKey)
+		}
+		out = first[0]
+		return nil
+	})
+	return out, err
+}
+
+func (w webhookStore) UpdatePending(ctx context.Context, p model.PendingDelivery) error {
+	return w.s.Do(ctx, func() error {
+		old, ok := w.pending().Get(p.ID)
+		if !ok {
+			return memtx.NotFound("pending delivery", strconv.FormatInt(p.ID, 10))
+		}
+		old.Started, old.Attempts, old.Errors = p.Started, p.Attempts, slices.Clone(p.Errors)
+		w.pending().Put(p.ID, old)
+		return nil
+	})
+}
+
+func (w webhookStore) DeletePending(ctx context.Context, id int64) error {
+	return w.s.Do(ctx, func() error {
+		if !w.pending().Del(id) {
+			return memtx.NotFound("pending delivery", strconv.FormatInt(id, 10))
+		}
+		return nil
+	})
 }

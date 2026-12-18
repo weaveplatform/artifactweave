@@ -459,6 +459,7 @@ func openRuntime(
 	// Stopping hands back the leases of runs it cuts short, so another node
 	// or the next start picks them up at once.
 	rt.loops.Go(func() { _ = queue.Run(lctx) })
+	mods.notifications.Start(lctx)
 	rt.loops.Go(func() { runSchedules(lctx, scheduler, log) })
 	monitor := quota.Monitor{
 		Admission: st.StorageQuota(), Tx: st, Guard: st.Projects().Guard, Log: logs.Logger("artifactweave.configuration"),
@@ -529,6 +530,7 @@ func (rt *Runtime) Close(ctx context.Context) error {
 	rt.modules.artifacts.Close()
 	rt.stopLoops()
 	rt.loops.Wait()
+	rt.modules.notifications.Close()
 	rt.modules.federation.Close()
 	errs := make([]error, 0, len(rt.mirrors)+2)
 	for _, m := range rt.mirrors {

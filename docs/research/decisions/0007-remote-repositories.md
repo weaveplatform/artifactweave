@@ -32,7 +32,7 @@ sources were rechecked; they are not live observations of that target.
 `internal/artifacts/adapters/upstream` the external HTTP transport. Format adapters
 classify content; they do not each invent their own retry/cache policy.
 
-**Unresolved (owner: P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487)).** P19 must establish the project-aware sharing mutation and revocation contract before these sources are activated.
+**Settled (P19a, [#487](https://github.com/weaveplatform/artifactweave/issues/487), 2026-12-17).** The sharing-mode contract is the published `mode` parameter; a project-scoped remote reads the shared repository's own route in process as its caller, and every read rechecks the share ([design](../../implementation/project-remote-sources.md#what-p19a-implements)).
 The source boundary also accommodates internal project repositories without URL-only
 identity or admin loopback ([#614](https://github.com/weaveplatform/artifactweave/issues/614)).
 

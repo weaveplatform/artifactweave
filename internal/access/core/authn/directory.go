@@ -258,6 +258,7 @@ func (a *Authenticator) refreshDirectoryUser(
 func directoryPrincipal(u model.User, proof [32]byte, transient bool) kernel.Principal {
 	p := kernel.Principal{
 		Name: u.Name, Admin: u.Admin, Groups: slices.Clone(u.Groups), Password: true, PasswordRevision: proof,
+		Realm: u.Realm,
 	}
 	if transient {
 		p.Identity = kernel.IdentityTransient

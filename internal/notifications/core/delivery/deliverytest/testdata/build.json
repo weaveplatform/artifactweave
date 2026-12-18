@@ -1,0 +1,33 @@
+{
+  "source": "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+  "updatedAt": "2026-07-22",
+  "domain": "build",
+  "event_types": [
+    "uploaded",
+    "deleted",
+    "promoted"
+  ],
+  "inferred": [
+    "source is jfrog/ followed by the instance's jfrt@ service id, as the troubleshooting page's example event shows (webhooks-troubleshooting.md, updatedAt 2026-07-14)",
+    "userContext names _system_ or anonymous with an empty realm when no user caused the event, as Workers events name them (7.161.26 UnifiedEventContextProvider.getUserContext)",
+    "build_repo is the run's project's <project>-build-info repository, or artifactory-build-info outside a project"
+  ],
+  "payload": {
+    "domain": "build",
+    "event_type": "uploaded",
+    "data": {
+      "build_name": "app",
+      "build_number": "42",
+      "build_started": "2026-12-17T10:00:00.000+0000",
+      "build_repo": "artifactory-build-info"
+    },
+    "subscription_key": "fixture-subscription",
+    "jpd_origin": "https://artifactweave.example",
+    "source": "jfrog/jfrt@00000000-0000-0000-0000-000000000000",
+    "userContext": {
+      "id": "fixture-user",
+      "isToken": false,
+      "realm": "internal"
+    }
+  }
+}

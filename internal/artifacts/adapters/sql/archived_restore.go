@@ -29,3 +29,9 @@ func (a archivedItemStore) RestoreVersion(
 		" WHERE namespace = ? AND repo_key = ? AND package_type = ? AND package_name = ? AND package_version = ?"+
 		" AND execution_id = ? ORDER BY id LIMIT ?", k.Namespace, k.RepoKey, k.PackageType, k.PackageName, k.PackageVersion, executionID, limit)
 }
+
+func (a archivedItemStore) Manifest(ctx context.Context, namespace, name string) (model.ArchivedItem, error) {
+	query := a.s.Dialect().Rebind(archivedSelect + " WHERE namespace = ? AND manifest_name = ?")
+	record, err := scanArchived(a.s.Q(ctx).QueryRowContext(ctx, query, namespace, name))
+	return record, a.s.Wrap("resolve archived manifest", err)
+}

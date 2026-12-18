@@ -472,7 +472,11 @@ func (p *Policy) negative(
 	if q.Repo.MissedRetrievalCachePeriodSecs != nil {
 		seconds = *q.Repo.MissedRetrievalCachePeriodSecs
 	}
-	if seconds <= 0 {
+	// A project-scoped remote's miss that the shared repository answered
+	// without reaching its own upstream depends on the share's mode and on
+	// this caller's rights, so it is not remembered for the next caller,
+	// who may be allowed the fetch (#487) [I].
+	if read, ok := permit.Project(); seconds <= 0 || ok && !read.Network {
 		p.metadataChanged(ctx, q)
 		return nil
 	}
