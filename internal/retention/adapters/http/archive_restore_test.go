@@ -173,3 +173,59 @@ func requireRestoreHTTPError(t *testing.T, err error, want int) *apierror.Error 
 	}
 	return status
 }
+
+func TestUnitSmartRestoreReplayBindingScopesByProject(t *testing.T) {
+	const id = 72
+	ctx := t.Context()
+	project := "team"
+	req := artgen.RestoreArchivedPackagesRequestObject{Params: artgen.RestoreArchivedPackagesParams{ProjectKey: &project}}
+	receipt := idempotency.ReplayReceipt{ResourceID: id}
+
+	// Unwired: every step refuses as a store fault, and another operation's
+	// request is refused before any wiring is read.
+	binding := (ArchiveRestoreAPI{}).KeyedBindings()["restoreArchivedPackages"]
+	storekit.WantErr(t, binding.Guard(ctx), kernel.ErrStore)
+	_, err := binding.Resource(ctx, req)
+	storekit.WantErr(t, err, kernel.ErrStore)
+	_, err = binding.Reload(ctx, req, receipt)
+	storekit.WantErr(t, err, kernel.ErrStore)
+	_, err = binding.Resource(ctx, struct{}{})
+	storekit.WantErr(t, err, errReplayRequest)
+	_, err = binding.Reload(ctx, struct{}{}, receipt)
+	storekit.WantErr(t, err, errReplayRequest)
+
+	refused := errors.New("not this project's administrator")
+	var authorized, confirmed string
+	binding = (ArchiveRestoreAPI{
+		SmartGuard:     func(context.Context) error { return nil },
+		SmartAuthorize: func(_ context.Context, key string) error { authorized = key; return nil },
+		SmartConfirm: func(_ context.Context, key string, got int64) error {
+			confirmed = key
+			storekit.Same(t, "confirmed run summary from receipt", int64(id), got)
+			return nil
+		},
+	}).KeyedBindings()["restoreArchivedPackages"]
+	storekit.Must(t, binding.Guard(ctx))
+	resource, err := binding.Resource(ctx, req)
+	storekit.Must(t, err)
+	storekit.Same(t, "resource is the project scope", any(struct{ ProjectKey string }{"team"}), resource)
+	reply, err := binding.Reload(ctx, req, receipt)
+	storekit.Must(t, err)
+	storekit.Same(t, "replay answers the first run summary", any(smartRestoreAccepted(id)), reply)
+	storekit.Same(t, "authorized scope", "team", authorized)
+	storekit.Same(t, "confirmed scope", "team", confirmed)
+
+	binding = (ArchiveRestoreAPI{
+		SmartAuthorize: func(context.Context, string) error { return refused },
+		SmartConfirm:   func(context.Context, string, int64) error { return refused },
+	}).KeyedBindings()["restoreArchivedPackages"]
+	_, err = binding.Resource(ctx, req)
+	storekit.WantErr(t, err, refused)
+	_, err = binding.Reload(ctx, req, receipt)
+	storekit.WantErr(t, err, refused)
+	requireRestoreHTTPError(t, binding.Error(ctx, req, err), http.StatusInternalServerError)
+	conflict := apierror.New(http.StatusUnprocessableEntity, "different request")
+	if got := binding.Error(ctx, req, conflict); got != conflict {
+		t.Fatalf("replay remapped the keyed-request error: %v", got)
+	}
+}

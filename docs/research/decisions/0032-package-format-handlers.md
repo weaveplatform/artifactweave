@@ -247,9 +247,29 @@ Vagrant downloads ([RTFACT-27264](https://jfrog.atlassian.net/browse/RTFACT-2726
 (2026-11-12, #1259). That route serves the stored box as the item download does: read
 permission on its path first (DV-057), then the blackout and the patterns. A path that
 ends `.box` and carries no matrix parameters is a box file, and any other path a box
-name [I]. A token in its `access_token` query authenticates nothing (DV-148). The
+name [I]. A token in its `access_token` query authenticates nothing (DV-148).
+`/api/vagrant/auth`, where older Artifactory handed out an `ATLAS_TOKEN`
+([RTFACT-17005](https://jfrog.atlassian.net/browse/RTFACT-17005)), is read as a repository
+named `auth` and answers 404 "Repository 'auth' does not exist" when there is none [I]
+(2026-12-17, #1271). JFrog's docs stopped naming the route at 7.25.7, and no client calls it:
+Vagrant's own [vagrant_cloud client](https://github.com/hashicorp/vagrant_cloud/blob/v2.0.3/lib/vagrant_cloud/client.rb)
+logs in at `<server path>/api/v1/authenticate` and checks a token at
+`<server path>/api/v2/authenticate`. Whether current 7.x still serves it waits for the live
+comparison (#216). The
 [client guide](../../testing/vagrant.md) records the local and one-node federated scope
 and native evidence.
+
+**Debian debug packages** (2026-12-17, #1373) follow the same rule from the other side: a
+repository setting decides what is indexed, not what is stored. With `ddebSupported` false or
+unset, a `.ddeb` written to a local or federated Debian repository is stored as any other
+file: it is not read, gets no `deb.name` or `deb.version`, joins no package version and is
+left out of `Packages`. With the setting on it is indexed as a `.deb` is. Every JFrog source
+names the setting "Enable indexing with debug symbols (.ddeb)", and before 7.24.1 added it,
+7.x stored a `.ddeb` it could not index
+([RTFACT-18780](https://jfrog.atlassian.net/browse/RTFACT-18780)). What current 7.x answers to
+such a deploy is [I] (#216); before this change it answered 400 "Debian debug packages are
+disabled", which failed a `jf rt upload` of a debhelper build's `-dbgsym` package. A remote's
+cache keeps a `.ddeb` as a package whatever the setting says (#1352).
 
 **Which derived work goes through the work queue** (decision 0033; amended 2026-10-20, #533):
 - **Through the queue, one kind per format and kind of work:**

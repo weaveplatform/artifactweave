@@ -298,11 +298,11 @@ func adapterBower(g *adapterGraph) {
 	for _, v := range adapterVersions("origin") {
 		fmt.Fprintf(&refs, "%s refs/tags/v%s\n", strings.Repeat("a", 44), v)
 		g.upstream(
-			"binaries/origin/demo.git/v"+v,
+			"binaries/"+g.upstreamOwner()+"/demo.git/v"+v,
 			adapterTar(g, map[string]string{"demo/bower.json": fmt.Sprintf(`{"name":"demo","version":"%s"}`, v), "demo/owner.txt": "origin"}),
 		)
 	}
-	g.upstream("refs/origin/demo", []byte(refs.String()))
+	g.upstream("refs/"+g.upstreamOwner()+"/demo", []byte(refs.String()))
 	g.releaseOwners(func(key string) []string {
 		body := string(g.get("/artifactory/api/bower/" + key + "/refs/" + key + "/demo"))
 		var out []string

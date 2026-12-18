@@ -71,7 +71,16 @@ type Principal struct {
 	// key's lifetime must never revive an old named-role delegation.
 	TokenProject        string
 	ProjectIncarnations map[string]string
+	// Realm is the realm of the user the credential resolved to, internal
+	// or ldap; empty for anonymous and for a token whose subject is no
+	// stored user. Events record it for webhook userContext.realm.
+	Realm string
 }
+
+// ViaToken reports whether an access token authenticated the principal,
+// which webhook userContext.isToken states. It exposes the fact without
+// letting a caller outside access set IsTokenAuthenticated.
+func (p Principal) ViaToken() bool { return p.IsTokenAuthenticated || p.TokenID != "" }
 
 // Anonymous is the principal of a request without credentials when
 // anonymous access is on.

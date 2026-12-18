@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"testing"
+	"time"
 
 	accessapi "github.com/weaveplatform/artifactweave/internal/access/api"
 	"github.com/weaveplatform/artifactweave/internal/access/api/accessapitest"
@@ -450,4 +451,66 @@ func TestAccArchiveRestoreFallbackRechecksOriginal(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAccArchiveRestorePlanResolvesManifests covers Smart Archiving restore
+// references: a manifest name alone or as a path's last segment selects its
+// whole version, and an unknown, expired, foreign-scope or repeated reference
+// refuses the whole plan alike.
+func TestAccArchiveRestorePlanResolvesManifests(t *testing.T) {
+	w, archived, _, _ := archivedRestoreUnit(t)
+	ctx := t.Context()
+	admin := storekit.Get[context.Context](t)(restoreAdmin(ctx))
+	restore := NewArchiveRestorer(w.db, w.svc, archived, nil)
+	add := func(version, manifest string, project *model.ArchivedProject, expires time.Time, names ...string) []model.ArchivedItem {
+		t.Helper()
+		var rows []model.ArchivedItem
+		for i, name := range names {
+			row := model.ArchivedItem{
+				Namespace: "ns", ExecutionID: 7, ArchivedAt: at, ExpiresAt: expires, Project: project,
+				PackageType: string(w.loc.PackageType), PackageName: "restored-demo", PackageVersion: version,
+				Item: model.Item{RepoKey: w.loc.Key, Path: "example/" + version, Name: name, Size: 1, Created: at},
+			}
+			if i == 0 {
+				row.ManifestName = manifest
+			}
+			rows = append(rows, storekit.Get[model.ArchivedItem](t)(w.db.ArchivedItems().AddItem(ctx, row)))
+		}
+		return rows
+	}
+	global := add("2.0", "restored-demo-2.0-1.json", nil, time.Time{}, "a.bin", "b.bin")
+	add("3.0", "restored-demo-3.0-1.json", &model.ArchivedProject{Key: "team", Incarnation: "life-1"}, time.Time{}, "c.bin")
+	add("4.0", "restored-demo-4.0-1.json", nil, at.Add(-time.Hour), "d.bin")
+	plan := func(scope artapi.ArchivedScope, limit int, whole bool, manifests ...string) ([]artapi.ArchiveRestoreUnit, error) {
+		return planRestoreInTx(admin, w, restore, artapi.ArchiveRestorePlan{Original: true, Selection: artapi.ArchiveRestoreSelection{
+			Manifests: manifests, Namespace: "ns", Scope: scope, WholeVersion: whole, MaxFiles: limit,
+		}})
+	}
+	for _, reference := range []string{"restored-demo-2.0-1.json", "archived-packages-metadata/restored-demo/restored-demo-2.0-1.json"} {
+		units := storekit.Get[[]artapi.ArchiveRestoreUnit](t)(plan(artapi.ArchivedScope{}, 10, true, reference))
+		storekit.Same(t, "one whole version", 1, len(units))
+		storekit.Same(t, "every file of the version", []int64{global[0].ID, global[1].ID},
+			[]int64{units[0].Files[0].ID, units[0].Files[1].ID})
+	}
+	project := storekit.Get[[]artapi.ArchiveRestoreUnit](t)(plan(artapi.ArchivedScope{ProjectKey: "team", Incarnation: "life-1"}, 10, true,
+		"restored-demo-3.0-1.json"))
+	storekit.Same(t, "the project's own version", 1, len(project[0].Files))
+	for name, refs := range map[string][]string{
+		"unknown":          {"restored-demo-9.0-1.json"},
+		"foreign scope":    {"restored-demo-3.0-1.json"},
+		"expired":          {"restored-demo-4.0-1.json"},
+		"repeated":         {"restored-demo-2.0-1.json", "x/restored-demo-2.0-1.json"},
+		"path to a folder": {"restored-demo/"},
+	} {
+		units, err := plan(artapi.ArchivedScope{}, 10, true, refs...)
+		storekit.WantErr(t, err, kernel.ErrInvalid)
+		storekit.Same(t, name+" plans nothing", 0, len(units))
+	}
+	_, err := plan(artapi.ArchivedScope{ProjectKey: "team", Incarnation: "life-2"}, 10, true, "restored-demo-3.0-1.json")
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+	_, err = plan(artapi.ArchivedScope{}, 10, false, "restored-demo-2.0-1.json")
+	storekit.WantErr(t, err, kernel.ErrInvalid)
+	_, err = plan(artapi.ArchivedScope{}, 1, true, "restored-demo-2.0-1.json")
+	storekit.WantErr(t, err, artapi.ErrArchiveRestoreLimit)
+	storekit.WantErr(t, err, kernel.ErrInvalid)
 }

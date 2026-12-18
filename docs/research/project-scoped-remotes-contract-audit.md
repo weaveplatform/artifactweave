@@ -1,11 +1,11 @@
 # Project-scoped remote repositories: full contract audit
 
 Audited **2026-11-19** for [#487](https://github.com/weaveplatform/artifactweave/issues/487).
-**The release boundary and discovery response schemas are documented. The public
-sharing-mode mutation contract remains unresolved, so this evidence does not support a
-claim of complete wire parity.** The issue still requires effective project-authorized
-retrieval and the entire P9 handoff matrix, including revocation of warm and in-flight
-reads; adding repository fields and discovery routes alone cannot close it.
+The release boundary, the discovery response schemas and (since the definitions of
+2026-12-01) the sharing-mode contract are documented. **Implemented on 2026-12-17 (P19a)**;
+see [What P19a implements](../implementation/project-remote-sources.md#what-p19a-implements).
+The runtime edges no source settles keep an **[I]** mark, listed in
+[Remaining decisions](#remaining-decisions-and-evidence-needed); they need no #216 entry.
 
 ## Current phase allocation (2026-11-19)
 
@@ -181,21 +181,16 @@ a case-insensitive `mode` query parameter on both share operations (`READ_WRITE`
 `READ_ONLY`, `READ_ONLY_PROXIED`, `READ_WRITE_PROXIED`, Artifactory 7.174.0) that wins over
 `readOnly`, and a `share_permissions` status property with `shared_read_only` deprecated.
 The proxied modes are the project-aware sharing this audit calls `ProjectAware`. #2275
-serves the direct modes and answers 501 for the proxied ones until #487 brings
-project-scoped smart remotes. **[D]** Bounded searches of current JFrog documentation, the Projects reference
+served the direct modes; #487 serves the proxied ones. **[D]** Before that update, bounded searches of current JFrog documentation, the Projects reference
 index, public release notes, JFrog-owned indexed client source for
 `projectScopedReadUpstream`/`ProjectAware`, and the already available OSS 7.161.26 tree
 found no substantiated mode mutation contract. The old OSS tree predates introduction;
 its negative result provides no newer wire guarantee.
 
-**Blocking conclusion:** `Direct` and `ProjectAware` are useful **internal design names**
-in [the handoff](../implementation/project-remote-sources.md#p11-configuration-and-authorization),
-not verified wire enum values. `readOnly`, `shared_read_only` and the existing
-`SharedReadOnly` model represent permission ceilings, not the sharing method. Neither
-`shareConfiguration` in a remote schema nor the self-managed enablement property is
-evidence of a per-repository mode API. Do not invent a field, overload `readOnly`, or
-claim full share/connect wire parity without a first-party contract or a clearly
-documented, explicitly accepted deviation. **[S/I]**
+**Conclusion, settled by the 2026-12-01 definitions:** `Direct` and `ProjectAware` remain
+internal design names; the wire carries `mode` with the four values above, and
+`readOnly`/`shared_read_only` remain the direct permission ceiling. artifactweave stores
+the mode beside that ceiling (access migration 0011) and needs no other field. **[D/S]**
 
 Unsharing has a stronger published fact: connected internal remotes are denied, while
 their configurations remain until deleted/reconfigured.
@@ -209,7 +204,7 @@ project requirements/inferences, rather than independently captured vendor resul
 
 | Current source | Actual boundary |
 | --- | --- |
-| [Repository model](../../internal/artifacts/api/repo/repo.go), [validation](../../internal/artifacts/api/repo/validate.go), [parity baseline](../../api/parity-baseline.json) | Three config fields and the two operations remain gaps; remote validation still requires URL. The baseline also includes the list's `upstreamRepoKey`. A decoder accepting unknown fields proves no effective project behavior. **[S]** |
+| [Repository model](../../internal/artifacts/api/repo/repo.go), [validation](../../internal/artifacts/api/repo/validate.go), [parity baseline](../../api/parity-baseline.json) | At the audit: three config fields and the two operations were gaps and remote validation required URL. P19a closed them; the baseline lists none of them. **[S]** |
 | [Project assignment](../../internal/access/core/model/project.go), [project store](../../internal/access/core/port/projects.go) | Ownership, share targets, all-project share and one read-only ceiling exist. No sharing method, project incarnation or durable grant revision is modeled there. **[S]** |
 | [Durable source identity](../../internal/artifacts/core/model/source.go) | Repository incarnation, source generation and a `ProjectRepository` kind already exist. Project identity binding is future work. **[S]** |
 | [SQL repository create](../../internal/artifacts/adapters/sql/content.go), [in-memory create](../../internal/artifacts/adapters/inmem/content.go) | Both allocate `NewRemoteSource` on creation for every repository class, including local producers. Existing repository incarnation records are available foundations; there is no equivalent project lifetime in the project model. **[S]** |
@@ -257,27 +252,36 @@ those products complete. **[S]**
 
 ## Remaining decisions and evidence needed
 
-1. **Blocking for complete sharing wire parity:** obtain the first-party per-repository
-   mode mutation/read contract, exact field and values, privileges, default and update
-   semantics, including all-project sharing. The current public APIs do not supply it.
-   Internal service/model work can proceed, but a guessed public mutation is not parity.
-2. **Configuration semantics:** settle `upstreamProjectKey` input handling, mixed URL and
-   internal settings, HTTP-secret cleanup and exact invalid/missing connection statuses.
-   Output semantics, types, mode switching and ineligible-source create 400 are documented.
-3. **Discovery edge semantics:** settle filter matching/order/limits, unknown-resource
-   status and disconnected-consumer listing after unshare/delete. The ordinary shapes,
-   scope rules and status sets are documented; these edges are not.
-4. **Runtime vendor comparisons:** same-key repository/project recreation, ownership
-   rebinding, cycle status/atomicity, direct-producer access exceptions for multi-project
-   identities, revocation admission races, cache-alias denial, filtered representation
-   isolation, producer-item deletion and redirect redemption remain **[I]** capture or
-   deliberate stronger-boundary obligations. Keep the full acceptance matrix regardless.
+The owner settled the open choices on 2026-12-17 (#487 decisions 1-12). The sharing-mode
+wire contract is published. What remains are runtime edges no allowed source settles;
+artifactweave keeps its answer and marks it **[I]**, and a live server may later compare
+them:
 
-The implementation can concretely use the documented repository schemas and discovery
-operations, existing durable P9 source seam, local/remote producers and independent
-read/network capabilities. The share-mode wire contract is now published (see
-"Superseded on 2026-12-01" above); full #487 completion additionally needs all runtime evidence above. A successful
-Artifactweave fixture proves its implementation, not a live JFrog response. **[S/I]**
+1. **Configuration:** a different `upstreamProjectKey` on input is 400; a URL or HTTP
+   settings sent with a project-scoped remote are cleared; a share in another mode than the
+   existing ones is 400; the refusal wordings; the connection is checked when it is made or
+   its source or package type changes, not on later unshare or ownership changes.
+2. **Discovery:** `keySearch` is a case-insensitive substring; `limit` keeps the first rows
+   in key order and a value below 1 is 400; a missing project or repository is 400; a
+   disconnected consumer is not listed; `stages` are the remote's environments.
+3. **Runtime:** a disconnected consumer is 403, warm cache included; a deleted and
+   recreated source or project serves nothing cached from the old one; cycles are 400
+   at save time, batch included, and a read through a chain longer than 8 or back through a
+   remote it came through is 404; metadata a shared repository filters is cached per
+   caller; a miss answered without network is not remembered; reads always stream
+   (never redirect); the XML descriptor carries none of the three fields.
+4. **Package types:** no published source limits the feature by type (remote-repositories.md
+   asks only for a shared repository of the same type; createrepository.md and the
+   sharing pages list none; JFrog's Terraform provider has no field for it; the 7.161.26
+   source predates it), so every type with a remote class can have a project-scoped
+   remote. Each reads the shared repository at the client root a remote over another
+   Artifactory would use; Git LFS's batch and the gallery's extension query are the only
+   POSTs sent; Bower, Puppet and Nix read the shared repository's own paths; a remote Go
+   repository, CocoaPods Git sources, Nix channels and VCS subgroups do not work through
+   the share ([implementation](../implementation/project-remote-sources.md#package-types)).
+
+A successful artifactweave fixture proves its implementation, not a live JFrog response.
+**[S/I]**
 
 ## Retrieval provenance and validation
 

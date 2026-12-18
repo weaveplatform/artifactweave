@@ -15,8 +15,10 @@
 //
 // Presence-aware handler inputs and explicit generated read variants: plain
 // secrets are empty with secret_configured, and custom secrets expose names
-// only. SubscriptionsAPI serves the five CRUD operations through current guarded
-// Administration. Test execution and troubleshooting remain generated501 owners.
+// only. SubscriptionsAPI serves the five CRUD operations, the secret update,
+// the test delivery (200 when the receiver answers 2xx, otherwise 400) and
+// the troubleshooting stream (one JSON record per line) through current
+// guarded Administration.
 //
 // # References
 //
@@ -37,7 +39,8 @@
 // # Status
 //
 // P11 WEB-01 supplies safe handler conversions. WEB-02 binds subscription
-// administration in app; P19a owns observed delivery/test/troubleshooting behavior.
+// administration in app. P21 OBS-03 (#1768) adds the test, troubleshooting and
+// secret update routes.
 //
 // # Testing
 //

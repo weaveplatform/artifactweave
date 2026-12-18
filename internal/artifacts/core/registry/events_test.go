@@ -61,6 +61,11 @@ func TestAccDockerEventsFollowLogicalOperations(t *testing.T) {
 			if pushed.Image.Name != "app" || pushed.Image.Tag != "v1" || pushed.Image.Digest != digest || pushed.Actor.Name != "alice" {
 				t.Fatalf("push facts=%+v", pushed)
 			}
+			// The stored manifest file, as the webhook docker payload's path,
+			// size and image_type state it (OBS-02).
+			if pushed.Image.Manifest != "app/v1/manifest.json" || pushed.Image.Size != int64(len(body)) || pushed.Image.ImageType == "" {
+				t.Fatalf("push manifest facts=%+v", pushed.Image)
+			}
 			if err := w.svc.Promote(
 				ctx,
 				registry.Promotion{

@@ -154,10 +154,37 @@ gives a `reason`: a refusing `BEFORE_CREATE` worker's own message, at most
 `destination_changed`, `blob_unavailable`, `cold_storage_unavailable` and
 `restore_failed`. The codes never carry error text. After completion, download the destination files
 and compare their checksums with the originals. Restore leaves the cold
-copy and archive metadata available until expiry. Use the legacy restore
-route even for files archived by a Smart policy. Smart package search and
-Smart package restore return HTTP 501.
+copy and archive metadata available until expiry. The legacy restore route
+also restores files archived by a Smart policy.
 [P16 API inventory](../implementation/p16-qualification.md#api-inventory).
+
+### Smart package search and restore
+
+Find Smart archived versions with `POST $api/retention/searchPackages`.
+`packageType` is required. `repositories`, `name` (with `*` and `?`),
+`version`, `archiveTimeFrom` and `archiveTimeTo` narrow the search. Each
+result's `manifestName` identifies one archived version. Versions archived
+before this release have no manifest name and are not listed.
+
+```sh
+curl -fsS -H "Authorization: Bearer $AW_TOKEN" -H 'Content-Type: application/json' \
+  --data '{"packageType":"maven","name":"org.example:*"}' "$api/retention/searchPackages"
+curl -fsS -H "Authorization: Bearer $AW_TOKEN" -H 'Content-Type: application/json' \
+  --data '{"manifestPaths":["widget-1.0-1765960000000.json"],"newDestinationPath":"restored"}' \
+  "$api/archive/v2/restore/packages"
+```
+
+`POST $api/archive/v2/restore/packages` restores whole versions. Pass the
+names in `manifestPaths`, and either `newDestinationPath` or
+`restoreToOriginal:true` with a `fallbackDestinationPath`. Each path starts
+with an existing repository key. An unknown, expired or out-of-scope name, a
+repeated name or a destination that already holds the version returns 400
+and restores nothing. A selection of more than 10,000 files is answered 200,
+and its run fails at once. Read the run with
+`GET $api/archive/v2/packages/policies/runs/summaryReports?triggerId=<runSummaryId>`.
+Without `projectKey` both routes need a platform administrator and cover
+global archives. With `projectKey` a project administrator covers that
+project's archives and restores only into its repositories.
 
 ## Expiry, recovery and evidence
 

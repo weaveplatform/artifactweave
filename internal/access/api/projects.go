@@ -1,6 +1,9 @@
 package api
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // The built-in environments. They are not stored: they cannot be renamed or
 // deleted, and a repository belongs to DEV unless told otherwise.
@@ -27,6 +30,21 @@ const (
 	// targets: the repository stored release bundles.
 	RemovedReleaseBundles
 )
+
+// ProjectShare is a repository's current share with one project, as a
+// project-scoped remote repository reads it. Mode is the repository-wide
+// sharing mode (READ_WRITE, READ_ONLY, READ_ONLY_PROXIED or
+// READ_WRITE_PROXIED); SharedAt is when the repository was shared with the
+// project, by name or with every project. Revision is the repository's
+// sharing revision, which every change of its owner, environments or shares
+// replaces: a reader holding an old revision holds an old share. It is not
+// authority by itself.
+type ProjectShare struct {
+	RepoKey  string
+	Mode     string
+	SharedAt time.Time
+	Revision string
+}
 
 // Projects reads projects, their environments and their members (decision
 // 0013), for the modules that check a repository's project and
@@ -66,6 +84,14 @@ type Projects interface {
 	// from the artifacts module, which stays canonical for ownership. A
 	// repository without a binding is shared with no one.
 	Shared(ctx context.Context, key, project string) (bool, error)
+	// ProjectShare returns repository key's current share with project, by
+	// name or with every project, with its revision. A repository without a
+	// binding, or not shared with project, returns kernel.ErrNotFound. Like
+	// Shared, it says nothing about the repository's owner or class.
+	ProjectShare(ctx context.Context, key, project string) (ProjectShare, error)
+	// ProjectShares returns the current shares with project, by name or with
+	// every project, ordered by repository key, without revisions.
+	ProjectShares(ctx context.Context, project string) ([]ProjectShare, error)
 	// DisplayName reads descriptive metadata, not authority. Callers must
 	// authorize the project first and hold Guard when freezing a run snapshot.
 	// Missing projects and store failures retain their usual classification.

@@ -6,7 +6,8 @@
 // writes from the complete models stored by the sealed SQL adapter. HTTP
 // adapters convert their generated request models explicitly and supply current
 // authorization and subscription/criteria validation in their enclosing unit of
-// work; this package activates no route or delivery worker.
+// work. Administration also tests a subscription through core/delivery,
+// replaces one named secret, and reads troubleshooting records.
 //
 // # Inputs
 //
@@ -41,6 +42,7 @@
 // # Status
 //
 // P11 WEB-01 supplies secret handling for WEB-02 subscription administration.
-// WEB-02 adds transactional authorization and criteria/template validation;
-// observed delivery/signing is P19a.
+// WEB-02 adds transactional authorization and criteria/template validation.
+// P21 adds the yaml template function, the AppTrust event names, the secret
+// update and the test and troubleshooting reads (#1767, #1768).
 package webhook

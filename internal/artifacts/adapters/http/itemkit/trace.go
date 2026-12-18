@@ -15,6 +15,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/item"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
@@ -245,6 +246,7 @@ func (s *Kit) traceDownload(
 	dl := newDownload(req.Path, req.IsFolder, req.matrix(), items.Resolve)
 	dl.selectVirtual = items.SelectVirtual
 	dl.translate = ReadTranslator(items, c)
+	dl.projectShare = s.projectShare
 	dl.trace = t
 	dl.upstream = s.walkStep(r, req, p, acc)
 	f, err := Lookup(ctx, st, c, cached, req.Path, acc, dl, virtual.Resolve)
@@ -627,7 +629,7 @@ func (s *Kit) traceOverlays(
 	traced := r.WithContext(context.WithValue(r.Context(), overlayTraceKey{}, ot))
 	handled := false
 	for _, o := range s.Overlays {
-		if handled = o(s, tw, traced, st, c, cached, req, p, acc); handled {
+		if handled = o(s, tw, traced, st, remote.SourceConfig(c), cached, req, p, acc); handled {
 			break
 		}
 	}

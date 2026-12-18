@@ -234,13 +234,16 @@ var generatedRoutes = map[string]bool{
 	"POST /artifactory/api/deb/{repoKey}/snapshot":                                      true,
 	"GET /access/api/v1/system/version":                                                 true,
 
-	// Subscription administration (WEB-02); delivery tests and troubleshooting
-	// retain the generated501 implementations owned by P19a.
-	"GET /event/api/v1/subscriptions":          true,
-	"POST /event/api/v1/subscriptions":         true,
-	"GET /event/api/v1/subscriptions/{key}":    true,
-	"PUT /event/api/v1/subscriptions/{key}":    true,
-	"DELETE /event/api/v1/subscriptions/{key}": true,
+	// Subscription administration (WEB-02), with the secret update, test
+	// delivery and troubleshooting of OBS-02 and OBS-03 (#1767, #1768).
+	"GET /event/api/v1/subscriptions":                      true,
+	"POST /event/api/v1/subscriptions":                     true,
+	"GET /event/api/v1/subscriptions/{key}":                true,
+	"PUT /event/api/v1/subscriptions/{key}":                true,
+	"DELETE /event/api/v1/subscriptions/{key}":             true,
+	"PUT /event/api/v1/subscriptions/{key}/secrets/{name}": true,
+	"POST /event/api/v1/subscriptions/test":                true,
+	"GET /event/api/v1/troubleshooting":                    true,
 
 	// Project administration (PRJ-01); content grants and repository sharing
 	// are separate P11 tickets and retain their existing status inventory.
@@ -268,19 +271,21 @@ var generatedRoutes = map[string]bool{
 	"DELETE /access/api/v1/projects/{projectKey}/groups/{group}":                      true,
 	"GET /access/api/v2/projects":                                                     true,
 
-	"GET /artifactory/api/repositories":                                true,
-	"GET /artifactory/api/repositories/configurations":                 true,
-	"GET /artifactory/api/repositories/existence":                      true,
-	"GET /artifactory/api/repositories/{remoteRepoName}/configuration": true,
-	"GET /artifactory/api/repositories/{repoKey}":                      true,
-	"PUT /artifactory/api/repositories/{repoKey}":                      true,
-	"POST /artifactory/api/repositories/{repoKey}":                     true,
-	"DELETE /artifactory/api/repositories/{repoKey}":                   true,
-	"GET /artifactory/api/v2/repositories/{repoKey}":                   true,
-	"GET /artifactory/api/v2/repositories/batch":                       true,
-	"PUT /artifactory/api/v2/repositories/batch":                       true,
-	"POST /artifactory/api/v2/repositories/batch":                      true,
-	"DELETE /artifactory/api/v2/repositories/batch":                    true,
+	"GET /artifactory/api/repositories":                                        true,
+	"GET /artifactory/api/repositories/configurations":                         true,
+	"GET /artifactory/api/repositories/existence":                              true,
+	"GET /artifactory/api/repositories/{remoteRepoName}/configuration":         true,
+	"GET /artifactory/api/repositories/{repoKey}":                              true,
+	"PUT /artifactory/api/repositories/{repoKey}":                              true,
+	"POST /artifactory/api/repositories/{repoKey}":                             true,
+	"DELETE /artifactory/api/repositories/{repoKey}":                           true,
+	"GET /artifactory/api/v2/repositories/{repoKey}":                           true,
+	"GET /artifactory/api/v2/repositories/batch":                               true,
+	"PUT /artifactory/api/v2/repositories/batch":                               true,
+	"POST /artifactory/api/v2/repositories/batch":                              true,
+	"DELETE /artifactory/api/v2/repositories/batch":                            true,
+	"GET /artifactory/api/admin/projects/{projectKey}/connectableRepos":        true,
+	"GET /artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers": true,
 
 	// Archive policy administration is available without a configured cold tier.
 	"GET /artifactory/api/archive/v2/packages/policies":                         true,
@@ -306,6 +311,8 @@ var generatedRoutes = map[string]bool{
 	"GET /artifactory/api/archive/v2/packages/policies/runs/summaryReports": true,
 	"PUT /artifactory/api/archive/v2/packages/policies/runs/{runId}":        true,
 	"PUT /artifactory/api/archive/v2/packages/policies/{policyKey}/run":     true,
+	"POST /artifactory/api/archive/v2/restore/packages":                     true,
+	"POST /artifactory/api/retention/searchPackages":                        true,
 
 	"GET /artifactory/api/v1/uploads/config": true,
 

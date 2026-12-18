@@ -149,6 +149,11 @@ func validate(c *Config, keyRules bool) error {
 				add("vcsGitDownloadUrl", "is required for a custom VCS Git provider")
 			}
 		case ArtifactoryVCS:
+			if c.ProjectScoped() {
+				// The provider reads the shared repository on this server,
+				// which names it by upstreamRepoKey, not by a URL (#487).
+				break
+			}
 			u, err := url.Parse(c.URL)
 			if err != nil || u == nil {
 				add("url", "must be an Artifactory VCS API repository URL")
@@ -220,11 +225,20 @@ func validate(c *Config, keyRules bool) error {
 		// No package type has a default URL over REST: 7.161.26 keeps its
 		// per-type registry URLs (RepoConfigDefaultValues.DefaultUrl) for
 		// the UI and onboarding, and the provider finds a create of two of
-		// those types without one refused.
-		if c.URL == "" {
+		// those types without one refused. A project-scoped remote needs
+		// upstreamRepoKey instead (createrepository.md); the wording of
+		// its refusal is [I].
+		switch {
+		case c.ProjectScoped():
+			if c.UpstreamRepoKey == "" {
+				add("upstreamRepoKey", "is mandatory when projectScopedReadUpstream is true")
+			}
+		case c.URL == "":
 			errs = append(errs, noURL)
 		}
 		validateRetrievalPeriod(c, add)
+	} else if c.ProjectScopedReadUpstream != nil && *c.ProjectScopedReadUpstream {
+		add("projectScopedReadUpstream", "is only valid on a remote repository")
 	}
 	// A virtual repository's members and defaultDeploymentRepo are checked
 	// by repos.CheckMembers, which needs the stored configuration and the

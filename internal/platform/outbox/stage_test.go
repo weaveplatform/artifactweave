@@ -19,8 +19,14 @@ func TestUnitActorAllowlist(t *testing.T) {
 	ctx := kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "alice", TokenID: "private-token-id", Groups: []string{"private-group"}})
 	actor := outbox.ActorFrom(ctx, "ignored")
 	raw, err := json.Marshal(actor)
-	if err != nil || string(raw) != `{"name":"alice"}` {
+	// Whether a token was used, and the realm, are what a webhook's
+	// userContext states (OBS-02); the token's id never leaves.
+	if err != nil || string(raw) != `{"name":"alice","via_token":true}` {
 		t.Fatalf("actor=%s,error=%v", raw, err)
+	}
+	ldap := outbox.ActorFrom(kernel.WithPrincipal(t.Context(), kernel.Principal{Name: "carol", Realm: "ldap"}), "")
+	if ldap != (outbox.Actor{Name: "carol", Realm: "ldap"}) {
+		t.Fatalf("ldap actor=%+v", ldap)
 	}
 	if got := outbox.ActorFrom(t.Context(), "maintenance"); got.Name != "maintenance" || got.System {
 		t.Fatalf("named internal actor=%+v", got)

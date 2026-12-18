@@ -228,7 +228,10 @@ func newRefusalAuthorityFixture(t *testing.T, phase model.CleanupPhase, projectB
 				PackageTypes:     []string{"generic"},
 				Repos:            []string{"execution"},
 				IncludedPackages: []string{"**"},
-				IncludedProjects: []string{project},
+				// Naming a keep count keeps 7.x's two-year default ages off
+				// (#1770); the newest version is protected either way.
+				KeepLastNVersions: 1,
+				IncludedProjects:  []string{project},
 			},
 		}
 		storekit.Get[model.CleanupPolicy](t)(f.policies.Create(f.caller, key, policy))

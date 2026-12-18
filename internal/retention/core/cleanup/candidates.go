@@ -13,6 +13,7 @@ import (
 	artifactsapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	federationapi "github.com/weaveplatform/artifactweave/internal/federation/api"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
+	"github.com/weaveplatform/artifactweave/internal/retention/core/selection"
 )
 
 // Reason explains an internal selection decision. These values are not vendor
@@ -29,6 +30,8 @@ const (
 	ReasonVersionNotIncluded  Reason = "version_not_included"
 	ReasonPropertyExcluded    Reason = "excluded_property"
 	ReasonPropertyNotIncluded Reason = "property_not_included"
+	ReasonPathExcluded        Reason = "excluded_path"
+	ReasonPathNotIncluded     Reason = "path_not_included"
 	ReasonCreated             Reason = "creation_age"
 	ReasonDownloaded          Reason = "download_age"
 	ReasonNoLead              Reason = "missing_lead"
@@ -56,7 +59,8 @@ func (s *Selection) needsLead() bool {
 	c := s.snapshot.Policy.Criteria
 	return c.CreatedBeforeInDays != 0 || c.CreatedBeforeInMonths != 0 || c.LastDownloadedBeforeInDays != 0 || c.LastDownloadedBeforeInMonths != 0 ||
 		len(c.IncludedProperties) > 0 ||
-		len(c.ExcludedProperties) > 0
+		len(c.ExcludedProperties) > 0 ||
+		s.criteria.folders.Active()
 }
 
 func versionIdentity(v artifactsapi.IndexVersion) versionFacts {
@@ -174,6 +178,7 @@ func leadEvidence(file artifactsapi.IndexFile) any {
 func (s *Selection) leadReason(file artifactsapi.IndexFile) Reason {
 	v := versionIdentity(file.Version)
 	v.Created, v.LastDownloaded, v.LeadProperties = file.Created, file.LastDownloaded, file.Properties
+	v.LeadFolder = selection.FolderOf(file.Path)
 	// Item downloads also update the existing version-level statistic. A
 	// recent linked archive access must protect the version even when its
 	// descriptor was cached by the client and not downloaded again.

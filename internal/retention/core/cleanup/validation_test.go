@@ -3,6 +3,7 @@ package cleanup_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -69,5 +70,74 @@ func TestUnitPolicyAvailabilityDoesNotRewriteStoredCriteria(t *testing.T) {
 	must(t, err)
 	if !reflect.DeepEqual(stored.Criteria, p.Criteria) {
 		t.Fatal("availability checking changed stored criteria")
+	}
+}
+
+// Before #1770 a policy naming no condition matched every age, so it deleted
+// every unprotected version. 7.x stores two-year ages instead [S].
+func TestUnitPolicyWithoutConditionsGetsTwoYearAges(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		edit          func(*model.CleanupCriteria)
+		days, created int
+	}{
+		{"no condition", func(*model.CleanupCriteria) {}, 730, 730},
+		{"only excluded properties", func(c *model.CleanupCriteria) { c.ExcludedProperties = map[string][]string{"hold": {"true"}} }, 730, 730},
+		{"keep count", func(c *model.CleanupCriteria) { c.KeepLastNVersions = 3 }, 0, 0},
+		{"included property", func(c *model.CleanupCriteria) { c.IncludedProperties = map[string][]string{"clean": {"yes"}} }, 0, 0},
+		{"month age", func(c *model.CleanupCriteria) { c.LastDownloadedBeforeInMonths = 1 }, 0, 0},
+		{"day age", func(c *model.CleanupCriteria) { c.CreatedBeforeInDays = 5 }, 0, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := world(t, "*")
+			p := input("default-policy", "")
+			p.Criteria.CreatedBeforeInMonths, p.Criteria.IncludedProperties = 0, nil
+			tc.edit(&p.Criteria)
+			got, err := s.Create(t.Context(), p.Key, p)
+			must(t, err)
+			if got.Criteria.LastDownloadedBeforeInDays != tc.days || got.Criteria.CreatedBeforeInDays != tc.created {
+				t.Fatalf("stored ages = %d/%d; want %d/%d", got.Criteria.CreatedBeforeInDays, got.Criteria.LastDownloadedBeforeInDays, tc.created, tc.days)
+			}
+			p.Criteria = got.Criteria
+			p.Criteria.CreatedBeforeInDays, p.Criteria.LastDownloadedBeforeInDays = 0, 0
+			tc.edit(&p.Criteria)
+			updated, err := s.Update(t.Context(), p.Key, p)
+			must(t, err)
+			if updated.Criteria.LastDownloadedBeforeInDays != tc.days {
+				t.Fatalf("replace did not default the ages: %+v", updated.Criteria)
+			}
+		})
+	}
+}
+
+// TestUnitPolicyFolderPathsAreTrimmedAndLimited stores the trimmed,
+// repeat-free lists (trimFolderPaths, 7.161.26) and refuses the patterns the
+// docs rule out with 400 (#1770).
+func TestUnitPolicyFolderPathsAreTrimmedAndLimited(t *testing.T) {
+	s, _ := world(t, "*")
+	p := input("folder-policy", "")
+	p.Criteria.IncludedFolderPaths = []string{" releases/* ", "releases/*"}
+	p.Criteria.ExcludedFolderPaths = []string{"*/snapshots "}
+	got, err := s.Create(t.Context(), p.Key, p)
+	must(t, err)
+	if !slices.Equal(got.Criteria.IncludedFolderPaths, []string{"releases/*"}) ||
+		!slices.Equal(got.Criteria.ExcludedFolderPaths, []string{"*/snapshots"}) {
+		t.Fatalf("stored folder lists %q / %q", got.Criteria.IncludedFolderPaths, got.Criteria.ExcludedFolderPaths)
+	}
+	for name, edit := range map[string]func(*model.CleanupCriteria){
+		"inner wildcard": func(c *model.CleanupCriteria) { c.IncludedFolderPaths = []string{"a/*/b"} },
+		"in both lists": func(c *model.CleanupCriteria) {
+			c.IncludedFolderPaths, c.ExcludedFolderPaths = []string{"a"}, []string{" a"}
+		},
+		"blank entry": func(c *model.CleanupCriteria) { c.ExcludedFolderPaths = []string{"  "} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad := input("folder-refused", "")
+			edit(&bad.Criteria)
+			_, err := s.Create(t.Context(), bad.Key, bad)
+			if !errors.Is(err, kernel.ErrInvalid) {
+				t.Fatalf("create: %v", err)
+			}
+		})
 	}
 }

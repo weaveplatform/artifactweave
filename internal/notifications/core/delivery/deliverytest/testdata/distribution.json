@@ -1,0 +1,44 @@
+{
+  "source": "https://docs.jfrog.com/integrations/docs/webhook-event-types.md",
+  "updatedAt": "2026-07-22",
+  "domain": "distribution",
+  "event_types": [
+    "distribute_started",
+    "distribute_completed",
+    "distribute_aborted",
+    "distribute_failed",
+    "delete_started",
+    "delete_completed",
+    "delete_failed"
+  ],
+  "inferred": [
+    "source is jfrog/ followed by the instance's jfrt@ service id, as the troubleshooting page's example event shows (webhooks-troubleshooting.md, updatedAt 2026-07-14)",
+    "userContext names _system_ or anonymous with an empty realm when no user caused the event, as Workers events name them (7.161.26 UnifiedEventContextProvider.getUserContext)",
+    "status_message is the distribution's status; edge_node_address is the edge's service id; transaction_id is the distribution's tracker id"
+  ],
+  "payload": {
+    "domain": "distribution",
+    "event_type": "distribute_started",
+    "data": {
+      "release_bundle_name": "bundle",
+      "release_bundle_version": "1.0",
+      "release_bundle_size": 0,
+      "edge_node_info_list": [
+        {
+          "edge_node_name": "edge-eu",
+          "edge_node_address": "jfrt@11111111-1111-1111-1111-111111111111"
+        }
+      ],
+      "status_message": "In progress",
+      "transaction_id": 7
+    },
+    "subscription_key": "fixture-subscription",
+    "jpd_origin": "https://artifactweave.example",
+    "source": "jfrog/jfrt@00000000-0000-0000-0000-000000000000",
+    "userContext": {
+      "id": "fixture-user",
+      "isToken": false,
+      "realm": "internal"
+    }
+  }
+}

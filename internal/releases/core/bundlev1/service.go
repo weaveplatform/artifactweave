@@ -397,20 +397,35 @@ func (s Service) guardKept(ctx context.Context, name, version string) error {
 // its stored copy in Artifactory's release-bundles repository too
 // (decision 0023, "Sign and store"). Its artifacts stay in their
 // repositories and edges keep their copies. A version marked keep is
-// refused with ErrKept while retention is enabled. archive=true is refused
-// with kernel.ErrInvalid and deletes nothing (archiveRefusal). It joins the
-// transaction ctx carries, so the bundle view's and retention's deletes
-// take this path.
+// refused with ErrKept while retention is enabled. archive=true archives the
+// version instead (archiveOne). It joins the transaction ctx carries, so the
+// bundle view's and retention's deletes take this path.
 func (s Service) Delete(ctx context.Context, name, version string, archive bool) error {
-	if archive {
-		return invalidf(archiveRefusal)
-	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
 		if err := s.lockName(ctx, name); err != nil {
 			return err
 		}
+		if archive {
+			return s.archiveOne(ctx, name, version)
+		}
 		return s.deleteOne(ctx, name, version)
 	})
+}
+
+// archiveOne marks a version archived and keeps its record and its stored
+// folder, as the Distribution 1.x REST API documented archive=true ("deletes
+// or archives"; the source copy is deleted only when the flag is false) [D,
+// 1.x]. 7.x says only "whether to archive instead of permanently delete", so
+// carrying the 1.x effect forward is [I]. Archiving removes nothing, so the
+// keep guard does not apply, and an archived version stays readable and
+// distributable [I]. A later delete without the flag removes it for good.
+func (s Service) archiveOne(ctx context.Context, name, version string) error {
+	b, err := s.Store.Bundles().GetForUpdate(ctx, name, version)
+	if err != nil || b.Archived {
+		return err //nolint:wrapcheck // a store sentinel
+	}
+	b.Archived = true
+	return s.Store.Bundles().Update(ctx, b) //nolint:wrapcheck // a store sentinel
 }
 
 func (s Service) lockName(ctx context.Context, name string) error {
@@ -418,6 +433,31 @@ func (s Service) lockName(ctx context.Context, name string) error {
 		return nil
 	}
 	return s.Store.Bundles().LockName(ctx, name) //nolint:wrapcheck // a store error
+}
+
+// archiveAll archives every version of name; archiving deletes nothing, so the
+// versions stay listed and the window moves by offset.
+func (s Service) archiveAll(ctx context.Context, name string) error {
+	found := 0
+	for page := (port.BundlePage{Limit: kernel.MaxLimit}); ; page.Offset += page.Limit {
+		list, more, err := s.Store.Bundles().List(ctx, port.BundleFilter{Name: name}, page)
+		if err != nil {
+			return err //nolint:wrapcheck // a store sentinel
+		}
+		for _, b := range list {
+			if err := s.archiveOne(ctx, b.Name, b.Version); err != nil {
+				return err
+			}
+		}
+		found += len(list)
+		if !more {
+			break
+		}
+	}
+	if found == 0 {
+		return fmt.Errorf("release bundle %s: %w", name, kernel.ErrNotFound)
+	}
+	return nil
 }
 
 // deleteOne is Delete inside ctx's transaction.
@@ -456,14 +496,15 @@ func (s Service) deleteOne(ctx context.Context, name, version string) error {
 // DeleteAll removes every version of name as Delete removes one, in one
 // transaction; kernel.ErrNotFound when name has no version, and ErrKept,
 // deleting none, when retention is enabled and one is marked keep.
-// archive=true is refused as Delete refuses it, deleting none.
+// archive=true archives every version as Delete archives one, in one
+// transaction, with the same kernel.ErrNotFound when name has none.
 func (s Service) DeleteAll(ctx context.Context, name string, archive bool) error {
-	if archive {
-		return invalidf(archiveRefusal)
-	}
 	return s.Store.Tx(ctx, func(ctx context.Context) error { //nolint:wrapcheck // the store sentinels pass through
 		if err := s.lockName(ctx, name); err != nil {
 			return err
+		}
+		if archive {
+			return s.archiveAll(ctx, name)
 		}
 		bs := s.Store.Bundles()
 		deleted := 0

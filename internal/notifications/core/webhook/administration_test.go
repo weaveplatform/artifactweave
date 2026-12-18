@@ -37,12 +37,18 @@ func administrationOperations(ctx context.Context, a webhook.Administration) map
 		kernel.ScopeRead: {
 			func() error { _, err := a.Get(ctx, "hook"); return err },
 			func() error { _, err := a.List(ctx, port.WebhookFilter{ProjectKey: "nonexistent"}); return err },
+			func() error { _, _, err := a.Records(ctx, webhook.RecordQuery{}); return err },
 		},
 		kernel.ScopeWrite: {
 			func() error { _, err := a.Create(ctx, validInput()); return err },
 			func() error { return a.Update(ctx, "hook", validInput()) },
+			func() error { return a.SetSecret(ctx, "hook", "token", "v") },
 		},
 		kernel.ScopeDelete: {func() error { return a.Delete(ctx, "hook") }},
+		kernel.ScopeExecute: {func() error {
+			a.Tester = &recordingTester{}
+			return a.Test(ctx, validInput())
+		}},
 	}
 }
 

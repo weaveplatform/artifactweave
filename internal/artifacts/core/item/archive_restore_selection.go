@@ -2,7 +2,9 @@ package item
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	artapi "github.com/weaveplatform/artifactweave/internal/artifacts/api"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
@@ -87,10 +89,64 @@ func boundedRestoreRecords(
 			continue
 		}
 		if len(seen) == limit {
-			return nil, fmt.Errorf("archive restore exceeds %d expanded files: %w", limit, kernel.ErrInvalid)
+			return nil, fmt.Errorf("archive restore exceeds %d expanded files: %w: %w", limit, artapi.ErrArchiveRestoreLimit, kernel.ErrInvalid)
 		}
 		seen[record.ID] = struct{}{}
 		unique = append(unique, record)
 	}
 	return unique, nil
+}
+
+// selectManifestRecords resolves each Smart Archiving manifest name to the
+// whole archived version that carries it. A name that is unknown, expired, or
+// archived outside the caller's scope gets one answer, so a reference never
+// discloses another project's archive. Each entry may be the bare name or a
+// path ending in /<name> [I]: the search returns only a name, and the field
+// is called a path.
+func (m archiveRestorer) selectManifestRecords(ctx context.Context, selection artapi.ArchiveRestoreSelection) ([][]model.ArchivedItem, error) {
+	reader, ok := m.store.ArchivedItems().(port.ArchivedRestoreReader)
+	if !ok {
+		return nil, fmt.Errorf("archived manifest lookup unavailable: %w", kernel.ErrStore)
+	}
+	units := make([][]model.ArchivedItem, 0, len(selection.Manifests))
+	seen := make(map[int64]struct{})
+	names := make(map[string]struct{}, len(selection.Manifests))
+	now := m.items.now()
+	for _, reference := range selection.Manifests {
+		name := reference[strings.LastIndexByte(reference, '/')+1:]
+		if _, repeated := names[name]; repeated || name == "" {
+			return nil, fmt.Errorf("manifestPaths names %q twice or not at all: %w", reference, kernel.ErrInvalid)
+		}
+		names[name] = struct{}{}
+		record, err := reader.Manifest(ctx, selection.Namespace, name)
+		if errors.Is(err, kernel.ErrNotFound) || err == nil && (record.Expired(now) || !inArchivedScope(record, selection.Scope)) {
+			return nil, fmt.Errorf("no archived package has the manifest %q: %w", reference, kernel.ErrInvalid)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("resolve archived manifest %q: %w", reference, err)
+		}
+		identity, err := restoreIdentity(record)
+		if err != nil {
+			return nil, err
+		}
+		records, err := reader.RestoreVersion(ctx, identity.Key, identity.ExecutionID, selection.MaxFiles-len(seen)+1)
+		if err != nil {
+			return nil, fmt.Errorf("expand archived restore package: %w", err)
+		}
+		unique, err := boundedRestoreRecords(records, seen, selection.MaxFiles)
+		if err != nil {
+			return nil, err
+		}
+		units = append(units, unique)
+	}
+	return units, nil
+}
+
+// inArchivedScope applies the search's scope to a restore reference: an exact
+// project lifetime, or global and unclassified legacy copies for the empty scope.
+func inArchivedScope(record model.ArchivedItem, scope artapi.ArchivedScope) bool {
+	if record.Project == nil {
+		return scope.ProjectKey == ""
+	}
+	return record.Project.Key == scope.ProjectKey && record.Project.Incarnation == scope.Incarnation
 }

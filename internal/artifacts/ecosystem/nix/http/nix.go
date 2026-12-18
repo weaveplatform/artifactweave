@@ -20,6 +20,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/artifacts/api/repo"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/format"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/model"
+	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/remote/source"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/core/virtual"
 	"github.com/weaveplatform/artifactweave/internal/artifacts/ecosystem/generic"
@@ -303,7 +304,9 @@ func (h handler) current(r *http.Request, paths ...string) error {
 	if err != nil {
 		return fmt.Errorf("nix: repository authority: %w", err)
 	}
-	if !reflect.DeepEqual(c, fresh) {
+	// The request carries the source settings a project-scoped remote
+	// derives (pkgroute.RequestFrom), which the stored copy never holds.
+	if !reflect.DeepEqual(c, remote.SourceConfig(fresh)) {
 		return source.ErrSuperseded
 	}
 	p, _ := kernel.FromContext(r.Context())

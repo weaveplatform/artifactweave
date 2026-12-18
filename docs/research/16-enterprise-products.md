@@ -123,8 +123,9 @@ with `metrics`, and `trigger_xray_scan`).
   ([Artifactory Edge](https://docs.jfrog.com/installation/docs/installing-artifactory-edge.md)).
   P15's edge role, `distribution.edge_role`, follows those restrictions
   ([0023](decisions/0023-release-bundles-and-distribution.md#decision)).
-- The bundle-delete `archive` flag has no established 7.x meaning, so `archive=true`
-  answers 400 and deletes nothing (DV-213, [below](#the-bundle-delete-archive-flag)).
+- The bundle-delete `archive` flag keeps the version and marks it archived, as
+  Distribution 1.x documented it; that 7.x does the same is **[I]**
+  ([below](#the-bundle-delete-archive-flag)).
   P15 imports release bundle archives from `distribution.import_dir`
   (default `<data_dir>/import`) and never from outside it (#2098).
 - In 7.x release bundles v1 remain available but are not forward-compatible with release
@@ -156,17 +157,22 @@ base, [I] inferred. Sources in the order read:
 | Archived Distribution REST pages ([2021-06-23](https://web.archive.org/web/20210623060352/https://www.jfrog.com/confluence/display/JFROG/Distribution+REST+API), [2023-01-28](https://web.archive.org/web/20230128035857/https://www.jfrog.com/confluence/display/JFROG/Distribution+REST+API)) | [D] Both deletes are documented without the flag: "Deletes specific release bundle version on JFrog Distribution only", 204 or 404. Every version example carries `"archived": false`; none shows `true` or says when it would be |
 | The 7.161.26 OSS source | [S] Archive policies exist for packages only (`PackageArchivePolicy`, `PackageArchivePolicyDtoMapper`). `PolicyItemType.RELEASE_BUNDLE` with `PolicyType.ARCHIVE` appears only in `PolicyDaoTest`; release bundle policies are cleanup policies. Distribution's own source is not public |
 | [Retention Policies](https://docs.jfrog.com/administration/docs/retention-policies.md) and [Smart Archiving](https://docs.jfrog.com/administration/docs/archive.md) | [D] Release bundles v2 get cleanup policies from 7.104; archiving covers packages, and self-hosted smart archiving is "Available soon". Neither mentions release bundles v1 |
+| Distribution 1.x REST API, archived [2019-08-20](https://web.archive.org/web/20190820094905/https://www.jfrog.com/confluence/display/DIST/Distribution+REST+API) and [2020-08-07](https://web.archive.org/web/20200807044526/https://www.jfrog.com/confluence/display/DIST1X/Distribution+REST+API) (checked 2026-12-17, #2146) | [D, 1.x] Delete Version and Delete All Versions take `[?archive=true]`: they delete "or archive" the versions, and the stored copy in the source Artifactory is deleted only "if they exist, and archive flag is set to false". Answers 204 "Successfully deleted / archived" and 404 for a missing bundle or version. Every version read shows `"archived"` |
+| Distribution 2.x REST API, archived [2020-08-11](https://web.archive.org/web/20200811163006/https://www.jfrog.com/confluence/display/JFROG/Distribution+REST+API) | [D, 2.x] The flag is gone from both deletes, and the remote delete's `on_success` drops `archive`, keeping `keep` and `delete`. The current 7.x reference lists the flag again |
 
 **Meaning.** The flag asks that the version not be deleted for good, and versions report
-`archived`. Nothing says where an archived version is kept, whether it stays readable,
-listable or distributable, or how it comes back. In 7.x, archiving is the cold-storage
-feature, which covers packages and not release bundles v1 **[I]**. The effect cannot be
-established, so RET-02 takes outcome B: `archive=true` answers 400 on both deletes and
-deletes nothing; `false` or no flag deletes as before, and `archived` stays false
-(DV-213). Refusing keeps what the caller asked to keep. Deleting on `archive=true`
-would destroy it. No client sends the flag, so `jf ds rbdel` is unaffected.
-P19 owns the live Distribution capture and P19a owns the observed effect.
-[#216](https://github.com/weaveplatform/artifactweave/issues/216) · [#2146](https://github.com/weaveplatform/artifactweave/issues/2146).
+`archived`. Distribution 1.x documented the effect: the version's record stays, marked
+archived, and its stored copy in the source Artifactory is not deleted [D, 1.x]. RET-02
+(2026-12-02) had not found those pages and refused the flag with 400 (the former DV-213).
+#2146 (2026-12-17) implements the 1.x effect for 7.x **[I]**: both deletes with
+`archive=true` keep each version, its artifact list and its stored folder, set
+`archived: true` and answer 204, or 404 when nothing matches; archiving an archived
+version changes nothing; the keep mark does not block it, since nothing is removed; a
+later delete without the flag removes the version for good. Still **[I]**, for the P19
+comparison on [#216](https://github.com/weaveplatform/artifactweave/issues/216): that
+every read and list keeps returning an archived version, that it can still be
+distributed and exported, and that no restore exists (none is documented in any
+version). No client sends the flag, so `jf ds rbdel` is unaffected.
 
 Timing: P15.
 

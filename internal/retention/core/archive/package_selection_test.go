@@ -2,6 +2,7 @@ package archive
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -245,6 +246,97 @@ func TestUnitArchivePackageRefreshAllowsMetadataOnlyChange(t *testing.T) {
 				if !errors.Is(err, kernel.ErrConflict) {
 					t.Fatalf("changed package eligibility or identity passed: %v", err)
 				}
+			}
+		})
+	}
+}
+
+// Before #1770 the folder lists and month ages were kept in the stored
+// document but ignored by selection, so every case below was archived.
+func TestUnitArchiveSmartSelectionAppliesFolderPathsAndMonths(t *testing.T) {
+	at := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	const base = `{"packageTypes":["maven"],"repos":["libs*"],"includedPackages":["widget"]`
+	for name, tc := range map[string]struct {
+		extra string
+		want  int
+	}{
+		"no path rule":               {``, 1},
+		"included folder":            {`,"includedFolderPaths":["com/acme/*"]`, 1},
+		"folder not included":        {`,"includedFolderPaths":["org/other/*"]`, 0},
+		"folder excluded":            {`,"excludedFolderPaths":["*/widget/1.0"]`, 0},
+		"exclusion wins":             {`,"includedFolderPaths":["com/*"],"excludedFolderPaths":["com/acme/widget/1.0"]`, 0},
+		"created months too recent":  {`,"createdBeforeInMonths":1`, 0},
+		"download months too recent": {`,"lastDownloadedBeforeInMonths":1`, 0},
+		"days override months":       {`,"createdBeforeInDays":3,"createdBeforeInMonths":1`, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			index, v := packagePreviewIndex(at)
+			for i := range index.files[v.ID] {
+				index.files[v.ID][i].Path = "com/acme/widget/1.0/" + index.files[v.ID][i].Path
+			}
+			s := Selector{Tx: previewTx{}, PackageIndex: index}
+			got, err := s.Select(t.Context(), archivePolicy(model.ArchiveSmartV2, base+tc.extra+`}`), at)
+			if err != nil || len(got) != tc.want {
+				t.Fatalf("selected %d versions, %v; want %d", len(got), err, tc.want)
+			}
+		})
+	}
+}
+
+func TestUnitArchiveSmartDefaultConditions(t *testing.T) {
+	for name, tc := range map[string]struct {
+		criteria string
+		defaults bool
+	}{
+		"none":                     {`{"repos":["**"]}`, true},
+		"explicit zero and null":   {`{"createdBeforeInDays":0,"keepLastNVersions":null}`, true},
+		"empty included property":  {`{"includedProperties":{}}`, true},
+		"excluded property only":   {`{"excludedProperties":{"pin":["keep"]}}`, true},
+		"day age":                  {`{"createdBeforeInDays":3}`, false},
+		"month age":                {`{"lastDownloadedBeforeInMonths":3}`, false},
+		"keep count":               {`{"keepLastNVersions":2}`, false},
+		"included property":        {`{"includedProperties":{"state":["ready"]}}`, false},
+		"malformed age left alone": {`{"createdBeforeInDays":"soon"}`, false},
+		"not an object":            {`[]`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := normalizeSmartCriteria([]byte(tc.criteria))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc map[string]any
+			_ = json.Unmarshal(got, &doc)
+			defaulted := doc["createdBeforeInDays"] == float64(730) && doc["lastDownloadedBeforeInDays"] == float64(730) && doc["keepLastNVersions"] == float64(0)
+			if defaulted != tc.defaults || !tc.defaults && string(got) != tc.criteria {
+				t.Fatalf("criteria %s became %s", tc.criteria, got)
+			}
+		})
+	}
+}
+
+// TestUnitArchiveSmartFolderPathsAreTrimmedAndLimited applies the cleanup
+// policy's folder rules to Smart Archive criteria (#1770).
+func TestUnitArchiveSmartFolderPathsAreTrimmedAndLimited(t *testing.T) {
+	got, err := normalizeSmartCriteria([]byte(`{"keepLastNVersions":1,"includedFolderPaths":[" releases/* ","releases/*"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != `{"includedFolderPaths":["releases/*"],"keepLastNVersions":1}` {
+		t.Fatalf("normalized criteria %s", got)
+	}
+	unchanged := `{"keepLastNVersions":1,"excludedFolderPaths":["*/snapshots"]}`
+	same, err := normalizeSmartCriteria([]byte(unchanged))
+	if err != nil || string(same) != unchanged {
+		t.Fatalf("normalized criteria %s, %v", same, err)
+	}
+	for name, criteria := range map[string]string{
+		"not a list":     `{"includedFolderPaths":"releases/*"}`,
+		"inner wildcard": `{"excludedFolderPaths":["a/*/b"]}`,
+		"in both lists":  `{"includedFolderPaths":["a"],"excludedFolderPaths":["a "]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := normalizeSmartCriteria([]byte(criteria)); !errors.Is(err, kernel.ErrInvalid) {
+				t.Fatalf("criteria %s: %v", criteria, err)
 			}
 		})
 	}

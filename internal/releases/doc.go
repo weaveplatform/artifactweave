@@ -88,9 +88,9 @@
 // export and import (RB-07), and dynamic distribution with the
 // maintenance operations (DIST-07), and the typed release_bundle,
 // distribution, artifactory_release_bundle and destination events,
-// committed with their writes (DIST-08). The deletes' archive flag has no
-// established 7.x effect, so archive=true is refused with 400 until P16
-// (RET-02, DV-213). Release bundles v2 and lifecycle are P24's.
+// committed with their writes (DIST-08). The deletes' archive flag marks
+// the versions archived and keeps them, as Distribution 1.x documented it
+// (#2146). Release bundles v2 and lifecycle are P24's.
 //
 // P37 CLONE-01 (#2395): PrepareClone fails every source job that was not final
 // with GeneralCloned, "Instance was cloned" [I], through Distributor.Received

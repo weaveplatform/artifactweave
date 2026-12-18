@@ -110,13 +110,46 @@ type ProjectMember struct {
 }
 
 // RepositoryAssignment records which project owns a repository and with
-// whom it is shared.
+// whom it is shared. ShareMode is the repository-wide sharing mode every
+// current share was made with, empty while there is none; SharedReadOnly
+// stays the direct read-only flag the status API reports. SharedAt holds when
+// each target in SharedWith was shared and SharedWithAllAt when the
+// all-project share was made; a later share or save keeps them.
 type RepositoryAssignment struct {
-	RepoKey        string
-	ProjectKey     string
-	Environments   []string
-	SharedWith     []string
-	SharedWithAll  bool
-	SharedReadOnly bool
-	Updated        time.Time
+	RepoKey         string
+	ProjectKey      string
+	Environments    []string
+	SharedWith      []string
+	SharedWithAll   bool
+	SharedReadOnly  bool
+	ShareMode       string
+	SharedAt        map[string]time.Time
+	SharedWithAllAt time.Time
+	Updated         time.Time
+}
+
+// ShareTimes returns a's share times as every store keeps them: one for each
+// current target and for a current all-project share, a missing one taken
+// from Updated and a zero one left out, and none for a share a no longer has.
+func (a RepositoryAssignment) ShareTimes() (targets map[string]time.Time, all time.Time) {
+	for _, k := range a.SharedWith {
+		at := a.SharedAt[k]
+		if at.IsZero() {
+			at = a.Updated
+		}
+		if at.IsZero() {
+			continue
+		}
+		if targets == nil {
+			targets = map[string]time.Time{}
+		}
+		targets[k] = at
+	}
+	if a.SharedWithAll {
+		all = a.SharedWithAllAt
+		if all.IsZero() {
+			all = a.Updated
+		}
+	}
+	return targets, all
 }

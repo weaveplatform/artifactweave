@@ -19,8 +19,10 @@ import (
 // by type [I]. A reader asks the upstream once, and an administrator, the
 // cache itself and a virtual over the remote are served the cached bytes;
 // a user without read permission is refused 403, with 7.x's download
-// answer (#1572), and an anonymous caller 401. A local or federated repository with ddebSupported unset still
-// refuses the .ddeb with 400, and one with it on stores it.
+// answer (#1572), and an anonymous caller 401. A local or federated
+// repository stores the .ddeb whatever the setting says, indexing it only
+// with the setting on (#1373,
+// TestAccDebianStoresADebugPackageUnindexedWithoutDdebSupported).
 func TestAccDebianRemoteCachesADebugSymbolPackage(t *testing.T) {
 	const ddeb = "pool/main/a/alpha/alpha-dbgsym_1.0_amd64.ddeb"
 	body := repopath.Read(t, "internal/artifacts/ecosystem/debian/testdata/alpha_1.0_amd64_0.deb")
@@ -69,20 +71,14 @@ func TestAccDebianRemoteCachesADebugSymbolPackage(t *testing.T) {
 			)
 		}
 	}
-	for _, key := range []string{"deb-local", "deb-fed"} {
-		queryRefusal(
-			t,
-			w.Request(http.MethodPut, "/artifactory/"+key+"/"+ddeb, "admin", string(body)),
-			http.StatusBadRequest,
-			"Debian debug packages are disabled",
-		)
-	}
-	if r := w.Request(
-		http.MethodPut,
-		"/artifactory/deb-ddeb/"+ddeb,
-		"admin",
-		string(body),
-	); r.Code != http.StatusCreated {
-		t.Errorf("deploy with ddebSupported on answered %d %s, want 201", r.Code, r.Body)
+	for _, key := range []string{"deb-local", "deb-fed", "deb-ddeb"} {
+		if r := w.Request(
+			http.MethodPut,
+			"/artifactory/"+key+"/"+ddeb,
+			"admin",
+			string(body),
+		); r.Code != http.StatusCreated {
+			t.Errorf("%s deploy of the .ddeb answered %d %s, want 201", key, r.Code, r.Body)
+		}
 	}
 }

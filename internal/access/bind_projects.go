@@ -11,6 +11,7 @@ import (
 	"github.com/weaveplatform/artifactweave/internal/access/core/model"
 	"github.com/weaveplatform/artifactweave/internal/access/core/permission"
 	"github.com/weaveplatform/artifactweave/internal/access/core/port"
+	"github.com/weaveplatform/artifactweave/internal/access/core/project"
 	"github.com/weaveplatform/artifactweave/internal/kernel"
 )
 
@@ -107,6 +108,56 @@ func (b projects) Shared(ctx context.Context, key, project string) (bool, error)
 		return false, err //nolint:wrapcheck // the store's errors are the contract's
 	}
 	return a.SharedWithAll || slices.Contains(a.SharedWith, project), nil
+}
+
+func (b projects) ProjectShare(ctx context.Context, key, project string) (accessapi.ProjectShare, error) {
+	var out accessapi.ProjectShare
+	err := b.st.Tx(ctx, func(ctx context.Context) error {
+		a, err := b.st.Projects().Assignment(ctx, key)
+		if err != nil {
+			return err //nolint:wrapcheck // the store's errors are the contract's
+		}
+		share, ok := projectShare(a, project)
+		if !ok {
+			return fmt.Errorf("repository %q is not shared with project %q: %w", key, project, kernel.ErrNotFound)
+		}
+		authority, err := b.st.Projects().SharingAuthority(ctx, key)
+		if err != nil {
+			return err //nolint:wrapcheck // the store's errors are the contract's
+		}
+		share.Revision = string(authority.Revision)
+		out = share
+		return nil
+	})
+	return out, err //nolint:wrapcheck // the store's errors are the contract's
+}
+
+func (b projects) ProjectShares(ctx context.Context, project string) ([]accessapi.ProjectShare, error) {
+	assignments, err := b.st.Projects().Assignments(ctx, project)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the store's errors are the contract's
+	}
+	var out []accessapi.ProjectShare
+	for _, a := range assignments {
+		if share, ok := projectShare(a, project); ok {
+			out = append(out, share)
+		}
+	}
+	return out, nil
+}
+
+// projectShare is a's share with project, false when a does not share the
+// repository with it. A target share's own time wins over the all-project
+// share's, as the target was named [I].
+func projectShare(a model.RepositoryAssignment, consumer string) (accessapi.ProjectShare, bool) {
+	at, named := a.SharedAt[consumer]
+	if !named && !slices.Contains(a.SharedWith, consumer) {
+		if !a.SharedWithAll {
+			return accessapi.ProjectShare{}, false
+		}
+		at = a.SharedWithAllAt
+	}
+	return accessapi.ProjectShare{RepoKey: a.RepoKey, Mode: string(project.SharedMode(a)), SharedAt: at}, true
 }
 
 func (b projects) DisplayName(ctx context.Context, project string) (string, error) {

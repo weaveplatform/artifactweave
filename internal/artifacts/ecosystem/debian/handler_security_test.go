@@ -31,7 +31,6 @@ func TestUnitAdmissionProtectsGeneratedMetadataAndSnapshots(t *testing.T) {
 		{"generated Packages", "dists/stable/main/binary-amd64/Packages", t.Context(), http.StatusConflict},
 		{"immutable snapshot", "snapshots/old/dists/stable/Release", t.Context(), http.StatusConflict},
 		{"invalid descriptor", "../alpha.dsc", t.Context(), http.StatusBadRequest},
-		{"debug disabled", "pool/alpha.ddeb", t.Context(), http.StatusBadRequest},
 		{"invalid binary path", "../alpha.deb", t.Context(), http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

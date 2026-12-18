@@ -2387,7 +2387,7 @@ type AttachRepositoryToProjectParams struct {
 
 // ShareRepositoryWithAllProjectsParams defines parameters for ShareRepositoryWithAllProjects.
 type ShareRepositoryWithAllProjectsParams struct {
-	// Mode Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. The proxied modes answer 501.
+	// Mode Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. A proxied mode grants no direct permission; the members of a project it is shared with read the repository through a project-scoped remote repository of their project.
 	Mode *SharePermissions `form:"mode,omitempty" json:"mode,omitempty"`
 
 	// ReadOnly Optional query parameter. Legacy: true is the same as mode=READ_ONLY. When true, the repository-wide sharing permission ceiling permits reads only. Defaults to false.
@@ -2396,7 +2396,7 @@ type ShareRepositoryWithAllProjectsParams struct {
 
 // ShareRepositoryWithTargetProjectParams defines parameters for ShareRepositoryWithTargetProject.
 type ShareRepositoryWithTargetProjectParams struct {
-	// Mode Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. The proxied modes answer 501.
+	// Mode Optional query parameter. The sharing mode, case-insensitive. It takes precedence over readOnly; with READ_WRITE or READ_ONLY, a readOnly that disagrees answers 400, and a proxied mode ignores readOnly. Without it, readOnly=true means READ_ONLY and anything else READ_WRITE. A proxied mode grants no direct permission; the members of a project it is shared with read the repository through a project-scoped remote repository of their project.
 	Mode *SharePermissions `form:"mode,omitempty" json:"mode,omitempty"`
 
 	// ReadOnly Optional query parameter. Legacy: true is the same as mode=READ_ONLY. When true the target project's members get read access only, whatever their roles. Defaults to false.
@@ -22302,8 +22302,6 @@ type ShareRepositoryWithAllProjectsResponse struct {
 	JSON403 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -22330,11 +22328,6 @@ func (r ShareRepositoryWithAllProjectsResponse) GetJSON403() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r ShareRepositoryWithAllProjectsResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r ShareRepositoryWithAllProjectsResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -22487,8 +22480,6 @@ type ShareRepositoryWithTargetProjectResponse struct {
 	JSON409 *ErrorResponse
 	// JSON429 the response for an HTTP 429 `application/json` response
 	JSON429 *TooManyRequests
-	// JSON501 the response for an HTTP 501 `application/json` response
-	JSON501 *ErrorResponse
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *ServiceUnavailable
 	// Headers429 the parsed response headers for an HTTP 429 response
@@ -22525,11 +22516,6 @@ func (r ShareRepositoryWithTargetProjectResponse) GetJSON409() *ErrorResponse {
 // GetJSON429 returns the response for an HTTP 429 `application/json` response
 func (r ShareRepositoryWithTargetProjectResponse) GetJSON429() *TooManyRequests {
 	return r.JSON429
-}
-
-// GetJSON501 returns the response for an HTTP 501 `application/json` response
-func (r ShareRepositoryWithTargetProjectResponse) GetJSON501() *ErrorResponse {
-	return r.JSON501
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -40867,13 +40853,6 @@ func ParseShareRepositoryWithAllProjectsResponse(rsp *http.Response) (*ShareRepo
 		}
 		response.JSON429 = &dest
 
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -41103,13 +41082,6 @@ func ParseShareRepositoryWithTargetProjectResponse(rsp *http.Response) (*ShareRe
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
-		var dest ErrorResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON501 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest ServiceUnavailable

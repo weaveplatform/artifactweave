@@ -70,8 +70,10 @@ func newSmartArchiveRunFixture(t *testing.T, backend string, packageType repo.Pa
 	f := openSmartArchiveRunFixture(t, backend)
 	conf := repo.Config{Key: smartRunRepository, Class: repo.Local, PackageType: packageType}
 	storekit.Must(t, f.rt.Store.Repos().Create(t.Context(), *repo.Defaults(&conf)))
+	// keepLastNVersions names a condition, so 7.x's two-year default ages
+	// (#1770) stay off and fresh fixture versions qualify.
 	criteria := `"searchCriteria":{"packageTypes":["` + string(packageType) + `"],` +
-		`"repos":["` + smartRunRepository + `"],"includedPackages":["**"]}`
+		`"repos":["` + smartRunRepository + `"],"includedPackages":["**"],"keepLastNVersions":1}`
 	body := archivePolicyBody(smartRunPolicyKey, `"description":"Select older versions","skipTrashcan":true,`+criteria)
 	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL, f.headers, body), http.StatusCreated)
 	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL+"/enablement", f.headers, `{"enabled":true}`), http.StatusOK)
@@ -199,7 +201,7 @@ func testSmartArchiveProjectSelection(f smartArchiveRunFixture) {
 	f.headers = basic(owner, "pw")
 	f.headers["Content-Type"] = "application/json"
 	fields := `"projectKey":"alpha","description":"Select older versions","skipTrashcan":true,` +
-		`"searchCriteria":{"packageTypes":["maven"],"repos":["**"],"includedPackages":["**"]}`
+		`"searchCriteria":{"packageTypes":["maven"],"repos":["**"],"includedPackages":["**"],"keepLastNVersions":1}`
 	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL, f.headers,
 		archivePolicyBody(smartRunPolicyKey, fields)), http.StatusCreated)
 	wantStatus(t, do(t, f.router, http.MethodPost, smartRunPolicyURL+"/enablement", f.headers,

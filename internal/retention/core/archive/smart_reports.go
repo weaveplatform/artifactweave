@@ -2,7 +2,10 @@ package archive
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/kernel"
@@ -33,10 +36,14 @@ type SmartReportPage struct {
 	Reason    model.ArchiveRunReason
 }
 
-// SmartSummary reads only a smart archive execution under its original scope.
+// SmartSummary reads a smart archive execution, or the Smart package restore
+// whose runSummaryId it is, under its original scope.
 func (s Runs) SmartSummary(ctx context.Context, id int64) (SmartRunSummary, error) {
 	var out SmartRunSummary
-	err := s.readSmartReport(ctx, id, func(ctx context.Context, run model.ArchiveExecution, state model.ArchiveRunState) error {
+	restored := func(ctx context.Context, a RunAuthority, run model.ArchiveExecution) error {
+		return s.smartRestoreSummary(ctx, a, run, &out)
+	}
+	err := s.readSmartReport(ctx, id, restored, func(ctx context.Context, run model.ArchiveExecution, state model.ArchiveRunState) error {
 		out.Run, out.ObservedAt = run, s.now()
 		if state.RunID != 0 {
 			processed, failed, err := s.Store.ArchiveRuns().CountUnitOutcomes(ctx, run.ID)
@@ -60,7 +67,7 @@ func (s Runs) SmartSummary(ctx context.Context, id int64) (SmartRunSummary, erro
 // identity and terminal state, and reads a page under that same guard.
 func (s Runs) SmartOutcomes(ctx context.Context, key string, id int64, page kernel.Page) (SmartReportPage, error) {
 	var out SmartReportPage
-	err := s.readSmartReport(ctx, id, func(ctx context.Context, run model.ArchiveExecution, state model.ArchiveRunState) error {
+	err := s.readSmartReport(ctx, id, nil, func(ctx context.Context, run model.ArchiveExecution, state model.ArchiveRunState) error {
 		if key != run.PolicyKey || state.RunID == 0 {
 			return kernel.ErrNotFound
 		}
@@ -83,12 +90,19 @@ func (s Runs) SmartOutcomes(ctx context.Context, key string, id int64, page kern
 }
 
 func (s Runs) readSmartReport(ctx context.Context, id int64,
+	restored func(context.Context, RunAuthority, model.ArchiveExecution) error,
 	read func(context.Context, model.ArchiveExecution, model.ArchiveRunState) error,
 ) error {
 	return s.guarded(ctx, func(ctx context.Context) error {
 		a, err := s.authority(ctx, nil)
 		if err != nil {
 			return err
+		}
+		if restored != nil {
+			run, err := s.Store.Archive().Execution(ctx, id)
+			if err == nil && run.Kind == model.ExecutionRestore && run.PolicyFamily == model.ArchiveSmartV2 {
+				return restored(ctx, a, run)
+			}
 		}
 		run, err := s.readRunRecord(ctx, model.ArchiveSmartV2, id)
 		if err != nil {
@@ -100,4 +114,49 @@ func (s Runs) readSmartReport(ctx context.Context, id int64,
 		}
 		return read(ctx, run, state)
 	})
+}
+
+// smartRestoreSummary reports a Smart package restore by the runSummaryId its
+// admission answered, which 7.161.26 keeps in the same run-summary table as
+// archive runs (RetentionRunSummary) [S]. The counts are package versions, as
+// for an archive run. The generated policy name uses the
+// retention_restore_package_ prefix of the source's constants; the exact name
+// and the absent run configuration are [I].
+func (s Runs) smartRestoreSummary(ctx context.Context, a RunAuthority, run model.ArchiveExecution, out *SmartRunSummary) error {
+	if !a.Allows(run.ProjectKey) {
+		return kernel.ErrForbidden
+	}
+	if !a.Allows("") {
+		incarnation, err := currentProject(ctx, run.ProjectKey, s.ProjectIncarnation)
+		if err != nil {
+			return err
+		}
+		var recorded struct {
+			ScopeIncarnation string `json:"scope_incarnation"`
+		}
+		if json.Unmarshal(run.Destination, &recorded) != nil || recorded.ScopeIncarnation != incarnation {
+			return kernel.ErrForbidden
+		}
+	}
+	out.Run, out.ObservedAt = run, s.now()
+	out.Run.PolicyKey = "retention_restore_package_" + strconv.FormatInt(run.ID, 10)
+	out.Counts = &SmartRunCounts{}
+	if s.Restores == nil {
+		return nil
+	}
+	job, err := s.Restores.Job(ctx, run.ID)
+	switch {
+	case errors.Is(err, kernel.ErrNotFound):
+		// A restore refused over its file limit failed before it had a plan.
+		return nil
+	case err != nil:
+		return fmt.Errorf("read smart restore plan: %w", err)
+	}
+	failures, err := s.Restores.Failures(ctx, run.ID)
+	if err != nil {
+		return fmt.Errorf("read smart restore failures: %w", err)
+	}
+	failed := int64(len(failures))
+	out.Counts = &SmartRunCounts{Total: int64(len(job.Units)), Processed: int64(job.NextUnit) - failed, Failed: failed}
+	return nil
 }

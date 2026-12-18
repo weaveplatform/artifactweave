@@ -1,12 +1,14 @@
 # Project-scoped remote sources
 
-Status: **Proposed design**, researched on **2026-10-21** for
-[#614](https://github.com/weaveplatform/artifactweave/issues/614). P9 provides the source
-extension point; [#487](https://github.com/weaveplatform/artifactweave/issues/487) remains
-open for P19a implementation and acceptance after P19 observations. The [2026-11-19 contract audit](../research/project-scoped-remotes-contract-audit.md)
-refreshes the release and schema evidence below. The durable authority foundation is
-part of P11. P11 owns documented project administration and standard sharing;
-P19a owns project-aware source selection/retrieval and the complete matrix. This document does not claim those APIs or downloads are implemented.
+Status: **Implemented** for [#487](https://github.com/weaveplatform/artifactweave/issues/487)
+(P19a, 2026-12-17), on the design researched on **2026-10-21** for
+[#614](https://github.com/weaveplatform/artifactweave/issues/614). P9 provided the source
+extension point and P11 the durable authority foundation and direct sharing. P19a adds
+the proxied sharing modes, the three remote fields, both discovery routes and the
+project-scoped read, built from JFrog's published definitions and documentation; the
+runtime edges no source settles keep an **[I]** mark (see
+[What P19a implements](#what-p19a-implements)). The [2026-11-19 contract audit](../research/project-scoped-remotes-contract-audit.md)
+holds the release and schema evidence below.
 
 The shared retrieval contract is owned by
 [#613](https://github.com/weaveplatform/artifactweave/issues/613), in
@@ -31,7 +33,7 @@ No live Artifactory instance was used. The ordinary compatibility baseline remai
 | [Connectable repositories](https://docs.jfrog.com/artifactory/reference/getconnectablerepositories) | **[D]** `GET /artifactory/api/admin/projects/{projectKey}/connectableRepos` requires that project's admin or a platform admin. Filters are `targetPackageType`, `keySearch`, `limit`. Documented responses: 200/400/401/403/500/503. |
 | [Project-scoped consumers](https://docs.jfrog.com/artifactory/reference/getprojectscopedconsumers) | **[D]** `GET /artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers` requires a platform admin, or a project admin when `projectKey` is supplied. That query filters consumers; `limit` bounds results. Documented responses: 200/400/401/403/500/503. |
 | [Unsharing](https://docs.jfrog.com/projects/docs/unshare-repositories-across-projects) | **[D]** Unsharing denies connected internal remote requests. The consumer repository remains until deleted or reconfigured. |
-| [Target share API](https://docs.jfrog.com/projects/reference/sharerepositorywithtargetproject), [all-project share API](https://docs.jfrog.com/projects/reference/sharerepositorywithallprojects) and [ownership changes](https://docs.jfrog.com/projects/docs/change-repository-ownership-from-project-to-project) | **[D]** Sharing requires platform administration and does not transfer ownership. Since 7.174.0 both share APIs take `mode` (`READ_WRITE`, `READ_ONLY`, `READ_ONLY_PROXIED`, `READ_WRITE_PROXIED`) and the status reports `share_permissions`; the proxied modes are the project-aware sharing, which answers 501 until this handoff is implemented (#2275). Ownership can be reassigned. |
+| [Target share API](https://docs.jfrog.com/projects/reference/sharerepositorywithtargetproject), [all-project share API](https://docs.jfrog.com/projects/reference/sharerepositorywithallprojects) and [ownership changes](https://docs.jfrog.com/projects/docs/change-repository-ownership-from-project-to-project) | **[D]** Sharing requires platform administration and does not transfer ownership. Since 7.174.0 both share APIs take `mode` (`READ_WRITE`, `READ_ONLY`, `READ_ONLY_PROXIED`, `READ_WRITE_PROXIED`) and the status reports `share_permissions`; the proxied modes are the project-aware sharing (#487; #2275 added the parameter). Ownership can be reassigned. |
 
 The [SaaS release notes](https://docs.jfrog.com/releases/docs/artifactory-saas-releases#artifactory-71734-saas)
 announce gradual rollout beginning with 7.173.4 (2026-10-08). The
@@ -39,29 +41,90 @@ announce gradual rollout beginning with 7.173.4 (2026-10-08). The
 include the feature in 7.173.8 (2026-10-26), enabled by
 `artifactory.project.context.repo.sharing.mode=true`. These establish the documented
 introduction, not a live tenant's activation or wire responses. An operation's historical
-`Since` version is not the introduction date of its new fields. The exact sharing-mode
-mutation API remains unresolved; see the fresh audit before publishing a public field.
+`Since` version is not the introduction date of its new fields. The sharing-mode mutation
+API is `mode` on both share PUTs and `share_permissions` on the status (definitions of
+2026-12-01); the self-managed property has no counterpart here: the modes are always
+available (owner decision 2, #487) [I].
+
+<a id="what-p19a-implements"></a>
+
+## What P19a implements
+
+| Area | Behaviour |
+|---|---|
+| Share modes | Both share PUTs accept the proxied modes (204). A proxied share grants the receiving project no direct permission (`authz.sharedProject` skips it). A share in another mode than the repository's existing target shares is refused with 400 (decision 6) [I]; the all-project share still re-shares among `READ_WRITE` and the proxied modes and refuses only a switch to or from `READ_ONLY`. The status reports the stored mode. Access migration 0011 stores the mode and each share's time. |
+| Remote fields | `projectScopedReadUpstream`, `upstreamRepoKey` and `upstreamProjectKey` on every create, update, read and batch shape. A project-scoped remote needs a project and an `upstreamRepoKey` that is connectable for it, else 400; `url` is not required, and a `url`, user name, password, proxy, client certificate or custom headers sent with it are cleared (decision 4) [I]. `upstreamProjectKey` is derived from the shared repository's current owner on every read; a different one on input is 400 (decision 3) [I]. Reads write `url: ""`; the project-scoped remote's list row carries `upstreamRepoKey`, and every other row leaves it out: the list definition's prose calls it `null` there, but its example omits it, and 7.161.26's REST `JsonProvider` writes no null field (`NON_NULL`). The XML descriptor holds none of the three (decision 10) [I]. |
+| Discovery | `connectableRepos` lists the local and remote repositories another project shares with the path project in a proxied mode, by name or with every project; `targetPackageType`, `keySearch` (case-insensitive substring) and `limit` (first in key order) filter it [I]. `projectScopedConsumers` lists the connected project-scoped remotes of the path repository, `created` being the share time and `stages` the remote's environments (decision 7) [I]. A missing project or repository is 400 [I]. |
+| Reads | The remote reads the shared repository's own route on this server in process, as its caller, with a decider that allows on the shared repository only what the caller may do on the remote at the same path (decision 1). No token, credential or socket is used. A read-only share, or a caller without Write on the remote, reaches only what the shared repository stores or has cached. |
+| Revocation | Every read, warm or cold, rechecks the share before lookup, before delivery and before a fill is kept: an unshared, re-owned or deleted source answers 403 (decision 5) [I]; a cold read-only miss is 404. The shared repository's and the projects' incarnations are part of the remote's settings revision, so a source deleted and created again serves nothing cached from the old one. |
+| Cycles and redirects | A save that would make a remote read itself through other project-scoped remotes, or a chain longer than 8, is refused with 400, batch updates included; a read checks the chain it came through again (decision 12) [I]. The shared repository is asked to stream, never to redirect (decision 9). |
+| Metadata | A project-scoped remote's metadata is cached per caller, since the shared repository filters it by the caller's rights; a miss the shared repository answered without fetching is not remembered for others [I]. |
+| Coverage | npm, Maven and generic natively (acceptance `project_scoped_remotes.feature`); Docker at the service level (decision 11); every adapter in the virtual conformance set through the share (`TestAccProjectScopedAdapterConformance`). JFrog names no package type a project-scoped remote cannot have, so every type with a remote class can have one [I]; see [Package types](#package-types). |
+
+### Package types
+
+The published sources set no limit by type: sharing a repository across projects is
+described for every repository, and a remote's internal option needs only a shared
+repository of the same package type with project-aware download requests enabled
+(remote-repositories.md, share-repositories-across-multiple-projects.md,
+createrepository.md). JFrog's Terraform provider has no field for the option, and the
+7.161.26 source predates it. So no type is refused beyond those that have no remote
+class (Terraform backend, Vagrant, machine learning, release bundles, skills, agent
+plugins and agent packages), and the rules below are [I].
+
+A project-scoped remote keeps no URL. Wherever a request or a source read takes its
+configuration, `remote.SourceConfig` gives it the URL a remote pointing at another
+Artifactory would have, on the reserved host `project-source.invalid` that only the
+in-process transport answers, plus the other upstream settings its type reads:
+
+| Package types | Upstream root of shared repository `K` |
+|---|---|
+| npm, PyPI, NuGet, Go, Helm, Gems, Composer, Conan, Conda, Terraform, Bower, Chef, Puppet, Pub, Swift, Hex, Ansible, Bazel modules, LuaRocks, Nix, VCS, Hugging Face, JetBrains plugins, NIM | `/artifactory/api/<type>/K` |
+| Docker, OCI, Helm OCI | `/artifactory/api/docker/K` |
+| Cargo | `/artifactory/api/cargo/K/index` |
+| CocoaPods | `/artifactory/api/pods/K`, with `K`'s own archives allowed as external dependencies |
+| Git LFS | `/artifactory/api/lfs/K` |
+| AI editor extensions | `/artifactory/api/aieditorextensions/K/_apis/public/gallery` |
+| Maven family, generic, Debian, RPM, Alpine, opkg, P2, CRAN | `/artifactory/K` |
+
+PyPI also gets `simple` as its suffix; NuGet `K`'s V3 index and an empty feed context
+with `Download` downloads; Composer, Terraform and Bower their registry URLs; Bower and
+VCS the Artifactory provider. The transport sends GET and HEAD, plus two POSTs that only
+read: Git LFS's `objects/batch` and the gallery's `extensionquery`, at `K`'s root and up
+to 1 MiB; any other method is refused before the router runs. A local shared repository
+is never given the Write a fill needs [I].
+
+Three adapters read what a shared repository on this server writes differently from a
+public registry, each only for a project-scoped remote [I]: Bower names `K` in its refs
+and binary paths, which `K` answers only for its own key; Puppet joins a `file_uri` that
+starts at `/v3/` to `K`'s Forge root, as Puppet's clients do; Nix reads `K`'s archive
+name `nar/<hash>/<file>` as `nar/<file>` and fetches it at the nested name. A Hex remote
+verifies with `K`'s public key (`/artifactory/api/hex/K/public_key`), which its
+configuration must carry, as for any Hex remote over Artifactory.
+
+Edges that do not work through the share [I]: a remote Go repository answers no Go
+client route itself, so only a local Go repository can be shared to a project-scoped Go
+remote; CocoaPods sources in Git and Nix channels lead to hosts outside the shared
+repository and are refused by the source check; VCS owners containing `/` (GitLab
+subgroups) are refused as for any VCS remote over Artifactory; a NIM read is answered by
+`K` with the caller's rights, so an anonymous caller is refused there.
 
 ## Current implementation and P9 boundary
 
 The [fresh source audit](../research/project-scoped-remotes-contract-audit.md#what-exists-at-the-audited-project-commit)
 records main `621523d38`. The P11 authority foundation preserves these activation gates:
 
-- **[S]** [repo.Config](../../internal/artifacts/api/repo/repo.go) has none of the three new
-  fields; [validation](../../internal/artifacts/api/repo/validate.go) requires `url` for every
-  remote. JSON decoding ignores unknown fields, including through
-  [partial updates](../../internal/artifacts/core/repos/repos.go), so a successful ordinary URL-based
-  create/update does not prove these fields took effect. The
-  [descriptor parser](../../internal/configuration/core/descriptor/parse.go) rejects
-  unknown repository fields. This design changes neither behavior.
-- **[S]** [parity-baseline.json](../../api/parity-baseline.json) retains the three field
-  gaps across create/update/read/batch/list shapes and both missing admin operations.
-  Those operations have no authored routes; do not describe them as implemented or as
-  deliberate successful empty lists.
-- **[S]** [ProjectStore](../../internal/access/core/port/projects.go) retains the existing
-  project/assignment value shapes and gains separate lifetime and policy/share authority
-  records. Those records fence changes; they do not grant access. Project-aware sharing
-  mode, connection administration and effective project-source reads remain unfinished.
+- **[S]** At P9 [repo.Config](../../internal/artifacts/api/repo/repo.go) had none of the
+  three fields and [validation](../../internal/artifacts/api/repo/validate.go) required `url`
+  for every remote; P19a added them (see [What P19a implements](#what-p19a-implements)). The
+  [descriptor parser](../../internal/configuration/core/descriptor/parse.go) still rejects
+  unknown repository fields, and the descriptor carries none of the three.
+- **[S]** [parity-baseline.json](../../api/parity-baseline.json) no longer lists the three
+  fields or the two admin operations.
+- **[S]** [ProjectStore](../../internal/access/core/port/projects.go) keeps the
+  project/assignment value shapes with separate lifetime and policy/share authority
+  records, which fence changes and grant nothing. P19a adds the share mode and share times
+  to the assignment.
 - **[S]** [Repository creation](../../internal/artifacts/adapters/sql/content.go) already
   allocates durable source lifetimes for every repository class, including local sources.
   [Source requests](../../internal/artifacts/adapters/http/pkgroute/source.go) derive the
@@ -161,10 +224,10 @@ repository and producer; it never presents the fetch as an administrator's read.
 | Ordinary HTTP remote | Existing URL and external-credential validation; internal source fields must not silently select another path. |
 | Internal remote | Require `rclass=remote`, a real consumer project and a different producer project, `projectScopedReadUpstream=true`, and a source of the same package type returned by the connectability policy. Bind `upstreamRepoKey` to the current producer incarnation. |
 | `upstreamProjectKey` | Derive the producer owner from authoritative assignment. If supplied, require agreement; do not trust it to grant access. Capture the exact input/output/default behavior before publishing the schema. |
-| Conflicting HTTP/internal settings | Refuse an internal source with a nonempty URL or explicit HTTP credentials/proxy/header/certificate overrides. Clear old transport secrets atomically when converting HTTP to internal; require an explicit mode switch and new URL to convert back. Vendor treatment of redundant URL fields remains a capture case. |
+| Conflicting HTTP/internal settings | Accept a URL and HTTP credentials, proxy, headers or certificate sent with an internal source and clear them in the same save (owner decision 4, #487) [I]; converting back requires `projectScopedReadUpstream: false` and a URL. |
 | Source class | Initially local or remote, matching the sharing API's documented classes. A virtual/federated source must remain an explicit #487/P19a contract question, not an accidental consequence of recursive lookup. |
 | Self-reference or cycle | Refuse before commit, including a cycle introduced by a batch update. Runtime resolution also checks the visited-incarnation chain and a bounded depth, so stale/imported graphs cannot recurse indefinitely. |
-| Consumer project change | Revalidate the entire connection against the new project, rotate its source generation and reject an invalid new assignment atomically. Existing cache/grants cannot move implicitly with the key. |
+| Consumer project change | As implemented, the connection is checked when it is made or its `upstreamRepoKey` or package type changes; a later project change, unshare or source deletion leaves the remote saved and every read of it refused with 403 until it is repaired [I]. Existing cache/grants cannot move implicitly with the key. |
 
 P19a must extend the assignment model with a repository-wide sharing mode (`Direct` or
 `ProjectAware`, on the wire the direct `READ_WRITE`/`READ_ONLY` and the proxied
@@ -172,9 +235,10 @@ P19a must extend the assignment model with a repository-wide sharing mode (`Dire
 receiving projects, including all-project shares, distinct from the producer owner.
 Do not infer the new mode from `SharedReadOnly`: direct read-only sharing already exists
 as a separate concept. The wire field is `mode` and the status property
-`share_permissions` (7.174.0); until P19a, `project.ParseShareMode` resolves them and
-the proxied modes answer 501 rather than degrade to a direct share. Connection rows bind both repository incarnations and project identities
-and support reverse lookup for `projectScopedConsumers`.
+`share_permissions` (7.174.0), which `project.ParseShareMode` resolves; the stored mode
+is the assignment's `ShareMode`. No connection table exists: `projectScopedConsumers`
+finds the connected remotes by their `upstreamRepoKey`, and the remote's settings
+revision binds the shared repository's and the projects' incarnations [I].
 
 For each request, the P19a source authorizer performs these checks in order:
 
@@ -276,23 +340,20 @@ settle undocumented Artifactory statuses.
 | Native and virtual paths | At least two native ecosystems plus a generic download prove warm/cold/revoked behavior; P10 virtual membership uses the same permit and visited chain. P9 must not enable unfinished virtual behavior accidentally. |
 | Parity closure | Remove only gaps whose fields/routes and effective behavior pass; run generation/parity/status/principal checks. #487 closes only with the P19a matrix, not this design. |
 
-## Remaining capture questions and handoff
+## Answers no source settles
 
-The fresh audit establishes the announced feature releases and discovery response schemas.
-P19a/#487 owns the sharing-mode API field, accepted producer-class edges, redundant
-HTTP settings, `upstreamProjectKey` input/default behavior and exact failure edges. The
-documented consumer `created` value is share time, not consumer repository creation time.
-Do not guess a wire field from an internal model name. Request source-backed fixtures
-before marking the remaining contracts implemented.
-
-For [#216](https://github.com/weaveplatform/artifactweave/issues/216)/P19, capture the **[I]**
-choices above: cache-only denial after unshare, incarnation/rebind behavior, authorization
-race/admission semantics, filtered metadata partitioning, producer item deletion versus
-repository deletion, cycle rejection, direct-source denial exceptions and redirect
-revocation. Document any deliberate stronger boundary as a deviation; do not weaken
-revocation to mimic a vendor cache bypass. Root will add this inventory and the P9/P11/P19a
-split to #487/#216 when publishing the design PR; this document does not claim those
-GitHub updates have occurred.
+JFrog's published definitions supply the wire evidence; the runtime edges no source
+settles keep an **[I]** mark and are listed in the PR and the research audit. They need
+no #216 entry. They are: the 403 after an unshare (also for a warm cache) and on a
+re-owned or deleted source; clearing a URL or HTTP settings sent with a project-scoped
+remote; the 400 for a different `upstreamProjectKey` and for a share in another mode;
+the wording of the refusals; the discovery filters' matching and order and their 400 for
+a missing project or repository; `stages`; the cycle check and the chain bound of 8;
+incarnation rebinding; per-caller metadata; unremembered misses; streaming instead of
+redirects; the descriptor's lack of the three fields; that no package type is refused;
+and each type's upstream root, read-only POSTs and adapter readings in
+[Package types](#package-types). A deliberately stronger boundary is
+documented as a deviation; revocation is never weakened to mimic a vendor cache bypass.
 
 The immediate P9 exit is narrower: #616 can register an HTTP source behind the tagged
 identity, pass authorization-derived intent/context, fence cache publication by source

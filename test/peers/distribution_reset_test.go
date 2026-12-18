@@ -193,7 +193,13 @@ func testDistributionReset(t *testing.T, driver peers.Driver, action string) {
 	})
 	at := lisbon.AppliedMarker(t, src.Identity(t).InstanceID, stream)
 
-	// The source restored from the backup finds the stream diverged.
+	// The source restored from the backup finds the stream diverged. Lisbon
+	// cannot reach it until both sides have marked that, so the restored
+	// source's own push finds it first, as the unit cases order it
+	// (restoredFinished): a push from Lisbon that came first would be the
+	// next entry to a source that lags, and its abort status would reach
+	// the job the backup holds open.
+	c.Cut(1, 0)
 	c.Rewind(0, backup)
 	c.Restart(0)
 	srcID := src.Identity(t).InstanceID
@@ -205,6 +211,7 @@ func testDistributionReset(t *testing.T, driver peers.Driver, action string) {
 	if cur := src.StreamCursor(t, lisbonID, stream); cur.LastError != sender || cur.DivergedAt.IsZero() {
 		t.Fatalf("restored source's cursor %+v", cur)
 	}
+	c.Restore(1, 0)
 	restored := func(when string) {
 		t.Helper()
 		r := trackerByID(t, src, "app", "1", first)

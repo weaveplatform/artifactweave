@@ -199,7 +199,10 @@ func newCleanupExecutorFixture(t *testing.T, db harness.Store) *cleanupExecutorF
 				PackageTypes:     []string{"generic"},
 				Repos:            []string{"execution"},
 				IncludedPackages: []string{"**"},
-				IncludedProjects: []string{"default"},
+				// Naming a keep count keeps 7.x's two-year default ages off
+				// (#1770); the newest version is protected either way.
+				KeepLastNVersions: 1,
+				IncludedProjects:  []string{"default"},
 			},
 		},
 	)

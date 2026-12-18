@@ -67,12 +67,36 @@ type ArtifactEvent struct {
 	SHA256 string         `json:"sha256,omitempty"`
 }
 
-// PropertyEvent identifies one normalized key transition without copying
-// arbitrary property values into durable events.
+// PropertyEvent records one normalized key transition: the key's values
+// after an addition or change, or before a deletion, as the webhook
+// artifact_property payload's property_values states them (decision 0011).
+// Values stops before the value that would take the values past
+// MaxPropertyEventValues bytes, so the event stays within the outbox's
+// payload bound. Size and SHA256 are the item's.
 type PropertyEvent struct {
 	EventMetadata
 	Item     EventArtifact `json:"item"`
 	Property string        `json:"property"`
+	Values   []string      `json:"values,omitempty"`
+	Size     int64         `json:"size,omitempty"`
+	SHA256   string        `json:"sha256,omitempty"`
+}
+
+// MaxPropertyEventValues bounds the bytes of PropertyEvent.Values, a half
+// of the outbox's MaxEventPayload, leaving the rest for the item's facts.
+const MaxPropertyEventValues = outbox.MaxEventPayload / 2
+
+// BoundPropertyValues returns the leading values whose bytes together stay
+// within MaxPropertyEventValues.
+func BoundPropertyValues(values []string) []string {
+	total := 0
+	for i, v := range values {
+		total += len(v)
+		if total > MaxPropertyEventValues {
+			return values[:i]
+		}
+	}
+	return values
 }
 
 // RepositoryEvent records one committed repository change: a descriptive
@@ -90,11 +114,25 @@ type RepositoryEvent struct {
 }
 
 // EventImage is the logical image/tag affected by a registry operation.
+// Manifest, Size, ImageType and Platforms describe the stored manifest
+// file of the tag or digest folder, as the webhook docker payload's path,
+// name, size, image_type and platforms state them; they are empty when the
+// manifest file cannot be found.
 type EventImage struct {
 	Repository EventRepository `json:"repository"`
 	Name       string          `json:"name"`
 	Tag        string          `json:"tag,omitempty"`
 	Digest     string          `json:"digest,omitempty"`
+	Manifest   string          `json:"manifest,omitempty"`
+	Size       int64           `json:"size,omitempty"`
+	ImageType  string          `json:"image_type,omitempty"`
+	Platforms  []EventPlatform `json:"platforms,omitempty"`
+}
+
+// EventPlatform is one platform an image manifest runs on.
+type EventPlatform struct {
+	Architecture string `json:"architecture"`
+	OS           string `json:"os"`
 }
 
 // DockerEvent is emitted once by the registry business operation, independently

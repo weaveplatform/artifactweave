@@ -227,8 +227,11 @@ func TestUnitPropertyEventsDescribeOnlyActualNormalizedDeltas(t *testing.T) {
 		if facts.Property != "key" || facts.Item.ID != it.ID || !facts.Actor.System {
 			t.Fatalf("property facts=%+v", facts)
 		}
-		if strings.Contains(string(event.Payload), `"values"`) {
-			t.Fatal("property values entered event payload")
+		// The values after an addition, before a deletion, as the webhook
+		// artifact_property payload's property_values states them (OBS-02).
+		if got := slices.Sorted(slices.Values(facts.Values)); !slices.Equal(got, []string{"a", "b"}) ||
+			facts.Size != it.Size || facts.SHA256 == "" {
+			t.Fatalf("property values=%v size=%d sha256=%q", facts.Values, facts.Size, facts.SHA256)
 		}
 	}
 	if !slices.Equal(topics, []string{artapi.PropertyAdded, artapi.PropertyDeleted}) {

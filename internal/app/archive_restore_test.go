@@ -358,8 +358,19 @@ func archiveRestoreMatrix() []matrixRow {
 	return []matrixRow{
 		at(http.MethodPost+" "+archiveRestorePath, legacyRestoreProbe, administrators, http.StatusServiceUnavailable),
 		at(http.MethodGet+" "+archiveRestoreStatus, "", administrators, http.StatusOK),
+		// Without a cold tier an allowed caller is told to retry; nothing
+		// archived exists for the search to find.
+		at(http.MethodPost+" "+smartRestorePath, smartRestoreProbe, administrators, http.StatusServiceUnavailable),
+		at(http.MethodPost+" "+smartSearchPath, smartSearchProbe, administrators, http.StatusOK),
 	}
 }
+
+const (
+	smartRestorePath  = "/artifactory/api/archive/v2/restore/packages"
+	smartSearchPath   = "/artifactory/api/retention/searchPackages"
+	smartRestoreProbe = `{"manifestPaths":["app-1.0-1.json"],"newDestinationPath":"libs-local"}`
+	smartSearchProbe  = `{"packageType":"npm"}`
+)
 
 const legacyRestoreProbe = `{"restoreType":"ARTIFACT_RESTORE","restoreToOriginal":true,"itemsToRestore":["origin/file"]}`
 
@@ -372,6 +383,13 @@ func archiveRestoreStatusRows() []statusCase {
 		{get, archiveRestoreStatus, "admin", "", http.StatusOK},
 		{get, archiveRestoreStatus, "user", "", http.StatusForbidden},
 		{get, archiveRestoreStatus, "", "", http.StatusUnauthorized},
+		{http.MethodPost + " " + smartRestorePath, smartRestorePath, "admin", smartRestoreProbe, http.StatusServiceUnavailable},
+		{http.MethodPost + " " + smartRestorePath, smartRestorePath, "user", smartRestoreProbe, http.StatusForbidden},
+		{http.MethodPost + " " + smartRestorePath, smartRestorePath, "", smartRestoreProbe, http.StatusUnauthorized},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "admin", smartSearchProbe, http.StatusOK},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "admin", `{}`, http.StatusBadRequest},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "user", smartSearchProbe, http.StatusForbidden},
+		{http.MethodPost + " " + smartSearchPath, smartSearchPath, "", smartSearchProbe, http.StatusUnauthorized},
 	}
 }
 
@@ -387,6 +405,29 @@ func apiReviewArchiveRestore(e *apiReviewOperation) {
 	case "getRestoreProcessStatus":
 		e.Effects = "read restore-only execution history using the requested start window; no mutation or blob access"
 		e.Pagination = "complete array; restore kind and time bounds applied before keyset pages"
+	case "restoreArchivedPackages":
+		e.Effects = "resolve each manifest to its whole archived version in the caller's scope; atomically admit a Smart restore execution and ID-only work, or a failed execution past 10,000 files; publication runs in the background"
+		e.Pagination = "one bounded plan with at most 10,000 distinct files after expansion"
+		e.Family = "archive-restore"
+		e.Admission += "; platform administrator, or project administrator with projectKey"
+		e.Evidence = append(e.Evidence,
+			"internal/retention/adapters/http/archive_packages.go",
+			"internal/retention/restore_smart.go",
+			"internal/artifacts/core/item/archive_restore_selection.go",
+			"internal/app/archive_smart_restore_test.go: TestAccSmartArchivePackageSearchAndRestore",
+		)
+		return
+	case "searchPackageArchives":
+		e.Effects = "read archived manifest records in the caller's scope; no mutation or blob access"
+		e.Pagination = "complete array in one page, newest archive first; scope applied before grouping"
+		e.Family = "archive-restore"
+		e.Admission += "; platform administrator, or project administrator with projectKey"
+		e.Evidence = append(e.Evidence,
+			"internal/retention/adapters/http/archive_packages.go",
+			"internal/artifacts/core/search/archived_packages.go",
+			"internal/app/archive_smart_restore_test.go: TestAccSmartArchivePackageSearchAndRestore",
+		)
+		return
 	default:
 		return
 	}

@@ -67,6 +67,7 @@ func TestUnitWebhookCustomTemplateValidation(t *testing.T) {
 		invalid                      bool
 	}{
 		"documented":       {url: "https://{{.secrets.host}}/hook?token={{.secrets.token}}", payload: `{"event":{{json .data}},"user":"{{.userContext.id}}"}`, header: "Bearer {{.secrets.token}}"},
+		"yaml":             {url: "https://receiver.example", payload: "{{ yaml .data }}"},
 		"builtins":         {url: "https://receiver.example", method: "PATCH", payload: `{{if .data}}{{printf "%s" .userContext.id}}{{end}}`},
 		"empty body":       {url: "http://receiver.example", method: "DELETE"},
 		"bad payload":      {url: "https://receiver.example", payload: "{{.secrets.private", invalid: true},

@@ -34,7 +34,7 @@ var archivedCols = []string{
 	"created_at", "created_by", "modified_at", "modified_by", "package_type", "package_name",
 	"package_version", "policy_key", "execution_id", "archived_at", "expires_at",
 	"cold_blob_sha256", "item", "properties", "stats",
-	"archive_project_key", "archive_project_incarnation",
+	"archive_project_key", "archive_project_incarnation", "manifest_name",
 }
 
 // splitArchived returns the canonical location of an item's original path.
@@ -52,7 +52,10 @@ func archivedRow(a model.ArchivedItem) ([]any, error) {
 		return nil, err
 	}
 	it := a.Item
-	var projectKey, incarnation any
+	var projectKey, incarnation, manifest any
+	if a.ManifestName != "" {
+		manifest = a.ManifestName
+	}
 	if a.Project != nil {
 		if !a.Project.Valid() {
 			return nil, fmt.Errorf("incomplete archive project provenance: %w", kernel.ErrInvalid)
@@ -87,6 +90,7 @@ func archivedRow(a model.ArchivedItem) ([]any, error) {
 		dialect.MustJSON(a.Stats),
 		projectKey,
 		incarnation,
+		manifest,
 	}, nil
 }
 
@@ -94,7 +98,7 @@ func archivedRow(a model.ArchivedItem) ([]any, error) {
 // own fields come from its document.
 const archivedSelect = "SELECT id, namespace, package_type, package_name, package_version, policy_key," +
 	" execution_id, archived_at, expires_at, cold_blob_sha256, item, properties, stats," +
-	" archive_project_key, archive_project_incarnation FROM archived_items"
+	" archive_project_key, archive_project_incarnation, manifest_name FROM archived_items"
 
 func scanArchived(r dialect.EntRow) (model.ArchivedItem, error) {
 	var (
@@ -102,13 +106,15 @@ func scanArchived(r dialect.EntRow) (model.ArchivedItem, error) {
 		archived, expires    sql.NullInt64
 		item, props, stats   sql.NullString
 		projectKey, lifetime sql.NullString
+		manifest             sql.NullString
 	)
 	if err := r.Scan(&a.ID, &a.Namespace, &a.PackageType, &a.PackageName, &a.PackageVersion,
 		&a.PolicyKey, &a.ExecutionID, &archived, &expires, &a.ColdBlobSHA256,
-		&item, &props, &stats, &projectKey, &lifetime); err != nil {
+		&item, &props, &stats, &projectKey, &lifetime, &manifest); err != nil {
 		return a, err //nolint:wrapcheck // wrapped by the caller
 	}
 	a.ArchivedAt, a.ExpiresAt = dialect.FromMicros(archived), dialect.FromMicros(expires)
+	a.ManifestName = manifest.String
 	if projectKey.Valid {
 		a.Project = &model.ArchivedProject{Key: projectKey.String, Incarnation: lifetime.String}
 	}
@@ -209,6 +215,9 @@ func (a archivedItemStore) Items(
 	if f.ExecutionID != 0 {
 		where = append(where, "execution_id = ?")
 		args = append(args, f.ExecutionID)
+	}
+	if f.ManifestsOnly {
+		where = append(where, "manifest_name IS NOT NULL")
 	}
 	if f.Project != nil {
 		projectCond, projectArgs := archiveProjectPredicate(*f.Project)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/weaveplatform/artifactweave/internal/access/api"
@@ -46,6 +47,15 @@ func (s Failures) RecordFailedLogin(ctx context.Context, name string, lockAt int
 			return fmt.Errorf("login: resolve event origin: %w", err)
 		}
 		facts := api.UserLockedEvent{Version: 1, Outcome: "committed", Actor: outbox.ActorFrom(ctx, ""), User: name}
+		u, err := s.Store.Users().Get(ctx, name)
+		if err != nil {
+			return fmt.Errorf("login: read locked user: %w", err)
+		}
+		facts.Account = &api.EventUser{
+			Admin: u.Admin, DisableUIAccess: u.DisableUIAccess, Email: u.Email, Groups: slices.Clone(u.Groups),
+			InternalPasswordDisabled: u.InternalPasswordDisabled, LastLoggedIn: u.LastLoggedIn.UTC(),
+			ProfileUpdatable: u.ProfileUpdatable, Realm: u.Realm, Status: string(u.Status),
+		}
 		raw, err := json.Marshal(facts)
 		if err != nil {
 			return fmt.Errorf("login: encode event: %w", err)

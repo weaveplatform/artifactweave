@@ -40,7 +40,7 @@ func (p SmartPeer) WithRevision(r string) SmartPeer {
 // api/<package>/<repository> forms. Query-bearing and ambiguous endpoint paths
 // cannot safely identify a different management API and are refused.
 func ParseSmartPeer(c repo.Config) (SmartPeer, error) {
-	u, err := CheckedURL(c.URL)
+	u, err := CheckedURL(SourceURL(c))
 	if err != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" ||
 		strings.ContainsAny(
 			u.Path,

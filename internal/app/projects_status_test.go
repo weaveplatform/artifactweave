@@ -8,6 +8,8 @@ func projectStatusRows() []statusCase {
 	const p = base + "/p11"
 	const role = base + "/{projectKey}/roles"
 	const env = base + "/{projectKey}/environments"
+	const connectable = "GET /artifactory/api/admin/projects/{projectKey}/connectableRepos"
+	const consumers = "GET /artifactory/api/admin/repositories/{repoKey}/projectScopedConsumers"
 	return []statusCase{
 		{"GET " + base, base, "admin", "", 200},
 		{"POST " + base, base, "admin", `{"project_key":"p11","display_name":"P11 status"}`, 201},
@@ -39,6 +41,19 @@ func projectStatusRows() []statusCase {
 		{"DELETE " + env + "/{environmentName}", p + "/environments/p11-stage", "admin", "", 204},
 		{"GET /access/api/v2/projects", "/access/api/v2/projects?role_name=Viewer&limit=1", "admin", "", 200},
 		{"GET /access/api/v2/projects", "/access/api/v2/projects?role_name=missing", "admin", "", 404},
+		{connectable, "/artifactory/api/admin/projects/p11/connectableRepos", "admin", "", 200},
+		{connectable, "/artifactory/api/admin/projects/p11/connectableRepos?targetPackageType=npm&keySearch=x&limit=2", "admin", "", 200},
+		{connectable, "/artifactory/api/admin/projects/p11/connectableRepos?limit=0", "admin", "", 400},
+		{connectable, "/artifactory/api/admin/projects/missing/connectableRepos", "admin", "", 400},
+		{connectable, "/artifactory/api/admin/projects/p11/connectableRepos", "user", "", 403},
+		{connectable, "/artifactory/api/admin/projects/p11/connectableRepos", "", "", 401},
+		{consumers, "/artifactory/api/admin/repositories/libs-local/projectScopedConsumers", "admin", "", 200},
+		{consumers, "/artifactory/api/admin/repositories/libs-local/projectScopedConsumers?projectKey=p11&limit=1", "admin", "", 200},
+		{consumers, "/artifactory/api/admin/repositories/libs-local/projectScopedConsumers?limit=0", "admin", "", 400},
+		{consumers, "/artifactory/api/admin/repositories/missing/projectScopedConsumers", "admin", "", 400},
+		{consumers, "/artifactory/api/admin/repositories/libs-local/projectScopedConsumers", "user", "", 403},
+		{consumers, "/artifactory/api/admin/repositories/libs-local/projectScopedConsumers?projectKey=p11", "user", "", 403},
+		{consumers, "/artifactory/api/admin/repositories/libs-local/projectScopedConsumers", "", "", 401},
 		{"DELETE " + base + "/{projectKey}", p, "admin", "", 204},
 	}
 }

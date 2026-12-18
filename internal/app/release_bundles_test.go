@@ -107,14 +107,14 @@ func releaseBundleStatusRows() []statusCase {
 		{bundleDel, version, "user", "", 403},
 		{bundleDel, version, "", "", 401},
 		{bundleDel, version + "?archive=true", "user", "", 403},
-		{bundleDel, version + "?archive=true", "admin", "", 400},
+		{bundleDel, version + "?archive=true", "admin", "", 204},
 		{bundleGet, version, "admin", "", 200},
 		{bundleDel, version + "?archive=false", "admin", "", 204},
 		{bundleDel, version, "admin", "", 404},
 		{bundleCreate, bundlesRoute, "admin", bundleBody("st-all", "1", "get.txt", ""), 201},
 		{bundleDelAll, bundlesRoute + "/st-all", "user", "", 403},
 		{bundleDelAll, bundlesRoute + "/st-all", "", "", 401},
-		{bundleDelAll, bundlesRoute + "/st-all?archive=true", "admin", "", 400},
+		{bundleDelAll, bundlesRoute + "/st-all?archive=true", "admin", "", 204},
 		{bundleGet, bundlesRoute + "/st-all/1", "admin", "", 200},
 		{bundleDelAll, bundlesRoute + "/st-all", "admin", "", 204},
 		{bundleDelAll, bundlesRoute + "/st-all", "admin", "", 404},
@@ -249,18 +249,17 @@ func TestUnitReleaseBundleVersions(t *testing.T) {
 		t.Fatalf("signed update = %s", rec.Body)
 	}
 
-	// archive=true is refused in the Distribution envelope and keeps the
-	// version (DV-213).
+	// archive=true answers 204 and keeps the version, its record now showing
+	// archived (#2146; before, 400 naming DV-213).
 	for _, path := range []string{bundlesRoute + "/app/1.0?archive=true", bundlesRoute + "/app?archive=true"} {
-		rec = do(t, h, http.MethodDelete, path, admin, "")
-		wantStatus(t, rec, http.StatusBadRequest)
-		wantDistributionEnvelope(t, rec, http.StatusBadRequest)
-		if !strings.Contains(rec.Body.String(),
-			`"message":"archive is not supported: artifactweave archives no release bundle version (DV-213)"`) {
-			t.Fatalf("%s = %s", path, rec.Body)
-		}
+		wantStatus(t, do(t, h, http.MethodDelete, path, admin, ""), http.StatusNoContent)
 	}
-	wantStatus(t, do(t, h, http.MethodGet, bundlesRoute+"/app/1.0", admin, ""), http.StatusOK)
+	rec = do(t, h, http.MethodGet, bundlesRoute+"/app/1.0", admin, "")
+	wantStatus(t, rec, http.StatusOK)
+	if !strings.Contains(rec.Body.String(), `"archived":true`) {
+		t.Fatalf("archived version = %s", rec.Body)
+	}
+	wantStatus(t, do(t, h, http.MethodDelete, bundlesRoute+"/missing?archive=true", admin, ""), http.StatusNotFound)
 
 	rec = do(t, h, http.MethodDelete, bundlesRoute+"/app/1.0", admin, "")
 	wantStatus(t, rec, http.StatusNoContent)

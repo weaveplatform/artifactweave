@@ -224,6 +224,19 @@ func PlatformProxy(ctx context.Context, configs configdoc.ConfigStore) (*url.URL
 	return selected.url, selected.ntlm, err
 }
 
+// NamedProxy is the proxy configured under key, with its NTLM identity when
+// it has one, for a caller that names its proxy, as a webhook handler does.
+// kernel.ErrNotFound when no proxy has that key; outbound.ErrConfiguration
+// when it is disabled or does not parse.
+func NamedProxy(ctx context.Context, configs configdoc.ConfigStore, key string) (*url.URL, *outbound.NTLMProxy, error) {
+	doc, err := configs.Get(ctx, configdoc.ConfigProxy, key)
+	if err != nil {
+		return nil, nil, err //nolint:wrapcheck // the caller maps not-found itself
+	}
+	selected, err := proxyURL(doc)
+	return selected.url, selected.ntlm, err
+}
+
 func platformProxy(ctx context.Context, configs configdoc.ConfigStore) (proxySelection, error) {
 	docs, err := configs.List(ctx, configdoc.ConfigProxy)
 	if err != nil {

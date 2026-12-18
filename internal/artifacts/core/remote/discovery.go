@@ -58,7 +58,7 @@ func NewDiscovery(ctx context.Context, items *item.Service, c repo.Config) (*Dis
 	d := &Discovery{store: items.Store, repository: c}
 	err := items.Store.Tx(ctx, func(tx context.Context) error {
 		current, err := items.Store.Repos().Get(tx, c.Key)
-		if err != nil || port.RemotePolicyChanged(c, current) {
+		if err != nil || port.RemotePolicyChanged(SourceConfig(c), SourceConfig(current)) {
 			return source.ErrSuperseded
 		}
 		d.identity, err = items.Store.RemoteCache().Source(tx, c.Key)

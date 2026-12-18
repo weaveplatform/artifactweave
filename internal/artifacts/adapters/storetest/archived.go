@@ -16,6 +16,37 @@ func runArchivedItems(t *testing.T, newStore Factory) {
 	t.Run("ArchivedItems", func(t *testing.T) { testArchivedItems(t, newStore(t)) })
 	t.Run("ArchivedProjectScope", func(t *testing.T) { testArchivedProjectScope(t, newStore(t)) })
 	t.Run("ArchiveRestoreLookup", func(t *testing.T) { archiveRestoreLookup(t, newStore(t)) })
+	t.Run("ArchivedManifests", func(t *testing.T) { archivedManifests(t, newStore(t)) })
+}
+
+// archivedManifests covers the Smart Archiving manifest name: kept on its one
+// record, unique per namespace, found by name and listed alone on request.
+func archivedManifests(t *testing.T, s port.Store) {
+	t.Helper()
+	ctx := t.Context()
+	a := s.ArchivedItems()
+	reader := a.(port.ArchivedRestoreReader)
+	lead := fxArchived("libs", "com/acme/app/1.1/app-1.1.jar", 1)
+	lead.ManifestName = "app-1.1-11.json"
+	lead = storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, lead))
+	member := fxArchived("libs", "com/acme/app/1.1/app-1.1.pom", 1)
+	member = storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, member))
+	storekit.Same(t, "unnamed member", "", member.ManifestName)
+	storekit.Same(t, "found by name", lead, storekit.Get[model.ArchivedItem](t)(reader.Manifest(ctx, lead.Namespace, lead.ManifestName)))
+	for _, miss := range [][2]string{{"another", lead.ManifestName}, {lead.Namespace, "app-1.1-12.json"}, {lead.Namespace, ""}} {
+		_, err := reader.Manifest(ctx, miss[0], miss[1])
+		storekit.WantErr(t, err, kernel.ErrNotFound)
+	}
+	clash := fxArchived("other", "x/app-1.1.jar", 2)
+	clash.ManifestName = lead.ManifestName
+	_, err := a.AddItem(ctx, clash)
+	storekit.WantErr(t, err, kernel.ErrConflict)
+	clash.Namespace = "another"
+	_ = storekit.Get[model.ArchivedItem](t)(a.AddItem(ctx, clash))
+	listed := storekit.Pages(t, 10, func(p kernel.Page) ([]model.ArchivedItem, string, error) {
+		return a.Items(ctx, port.ArchivedFilter{RepoKey: "libs", ManifestsOnly: true}, p)
+	})
+	storekit.Same(t, "manifest records only", []model.ArchivedItem{lead}, listed)
 }
 
 func testArchivedProjectScope(t *testing.T, s port.Store) {

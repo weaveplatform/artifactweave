@@ -1,6 +1,7 @@
 package accessapitest
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -41,6 +42,10 @@ type Projects struct {
 	// SharedWithAll, the repositories shared with every project.
 	Shares        map[string][]string
 	SharedWithAll []string
+	// Modes maps a shared repository key to its sharing mode, READ_WRITE
+	// when absent; Revisions, to its sharing revision.
+	Modes     map[string]string
+	Revisions map[string]string
 	// Global is the global environments' names, in any order, which
 	// Environments returns for project "".
 	Global []string
@@ -120,6 +125,39 @@ func (p *Projects) Shared(_ context.Context, key, project string) (bool, error) 
 		return false, p.Err
 	}
 	return slices.Contains(p.SharedWithAll, key) || slices.Contains(p.Shares[key], project), nil
+}
+
+// ProjectShare returns repository key's share with project from Shares,
+// SharedWithAll, Modes and Revisions, kernel.ErrNotFound when it has none,
+// or Err.
+func (p *Projects) ProjectShare(_ context.Context, key, project string) (accessapi.ProjectShare, error) {
+	if p.Err != nil {
+		return accessapi.ProjectShare{}, p.Err
+	}
+	if !slices.Contains(p.SharedWithAll, key) && !slices.Contains(p.Shares[key], project) {
+		return accessapi.ProjectShare{}, fmt.Errorf("accessapitest: share %q with %q: %w", key, project, kernel.ErrNotFound)
+	}
+	return accessapi.ProjectShare{RepoKey: key, Mode: cmp.Or(p.Modes[key], "READ_WRITE"), Revision: p.Revisions[key]}, nil
+}
+
+// ProjectShares returns every share with project, ordered by key, or Err.
+func (p *Projects) ProjectShares(ctx context.Context, project string) ([]accessapi.ProjectShare, error) {
+	if p.Err != nil {
+		return nil, p.Err
+	}
+	keys := slices.Clone(p.SharedWithAll)
+	for key, projects := range p.Shares {
+		if slices.Contains(projects, project) {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	var out []accessapi.ProjectShare
+	for _, key := range slices.Compact(keys) {
+		share, _ := p.ProjectShare(ctx, key, project)
+		out = append(out, share)
+	}
+	return out, nil
 }
 
 // DisplayName returns only the stored descriptive label, or the read failure.

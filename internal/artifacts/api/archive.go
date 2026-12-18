@@ -9,6 +9,10 @@ import (
 // ErrColdTierUnavailable means the server has no cold blob store configured.
 var ErrColdTierUnavailable = errors.New("cold storage is not configured")
 
+// ErrArchiveRestoreLimit marks a restore plan whose selection expands past its
+// file bound; the planner also wraps kernel.ErrInvalid with it.
+var ErrArchiveRestoreLimit = errors.New("archive restore exceeds its file limit")
+
 // ArchiveItemRef identifies the selected hot file. A deploy may reuse the
 // item ID, so callers also carry the digest and last update from selection.
 type ArchiveItemRef struct {
