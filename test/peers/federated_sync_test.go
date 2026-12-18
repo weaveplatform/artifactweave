@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -104,19 +103,7 @@ func awaitFile(t testing.TB, ins []*peers.Instance, p, want string) {
 	t.Helper()
 	for _, in := range ins {
 		eventually(t, in, p+" as "+want, func() (bool, string) {
-			// A 503 or 429 asks the client to retry (Retry-After): a
-			// loaded runner's store can miss admission's deadline. It
-			// proves neither delivery nor absence, so the wait goes on;
-			// every other error fails the scenario, as file does.
-			status, got := in.Do(t, http.MethodGet, "/artifactory/"+p, "")
-			switch status {
-			case http.StatusServiceUnavailable, http.StatusTooManyRequests:
-				return false, strconv.Itoa(status) + " " + got
-			case http.StatusOK, http.StatusNotFound:
-			default:
-				t.Fatalf("GET /artifactory/%s on %s: %d %s, want 200 or 404", p, in.Name, status, got)
-			}
-			ok := status == http.StatusOK
+			got, ok := file(t, in, p)
 			if want == "" {
 				return !ok, got
 			}
