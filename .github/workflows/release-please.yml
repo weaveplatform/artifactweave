@@ -57,6 +57,6 @@ jobs:
       # Manifest mode: release types and pre-1.0 behaviour live in
       # release-please-config.json and .release-please-manifest.json. Setting
       # release-type here would select single-package mode and bypass them.
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         with:
           token: ${{ steps.app-token.outputs.token || secrets.RELEASE_PLEASE_PAT }}
