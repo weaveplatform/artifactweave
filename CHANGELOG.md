@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/weaveplatform/artifactweave/compare/v0.6.0...v0.7.0) (2026-12-18)
+
+
+### Features
+
+* add instance clone and diverged distribution recovery, and match Artifactory 7.161.26 on Terraform state, hardFail remotes and key pairs ([#2518](https://github.com/weaveplatform/artifactweave/issues/2518)) ([1f9caf5](https://github.com/weaveplatform/artifactweave/commit/1f9caf578a4cb6c3db1d16120583dd52d3777899))
+* add project-scoped remotes, webhook delivery and Smart Archive restore, and fix cleanup path and age criteria ([#2521](https://github.com/weaveplatform/artifactweave/issues/2521)) ([741ac93](https://github.com/weaveplatform/artifactweave/commit/741ac93aa45469488df6136f4722af6486fceb22))
+
+
+### Bug Fixes
+
+* **api:** match Artifactory 7.161.26 across access, remotes, formats, release bundles, Workers and federation ([#2516](https://github.com/weaveplatform/artifactweave/issues/2516)) ([5b26323](https://github.com/weaveplatform/artifactweave/commit/5b263238b8c63a2e9a0f962aede664c2a8c41176))
+* **api:** match Artifactory 7.161.26 on base URLs, trash restore, deploy properties and promotion ([#2510](https://github.com/weaveplatform/artifactweave/issues/2510)) ([4c39504](https://github.com/weaveplatform/artifactweave/commit/4c3950403a6b71c8898197367d6fd712d7b56985))
+
 ## [0.6.0](https://github.com/weaveplatform/artifactweave/compare/v0.5.0...v0.6.0) (2026-12-16)
 
 
