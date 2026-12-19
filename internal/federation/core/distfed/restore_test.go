@@ -264,6 +264,32 @@ func TestUnitRestoredSourceEdgeFinished(t *testing.T) {
 	}
 }
 
+// TestUnitRestoredSourceRefusesLateStatus is case 2 when the edge's check
+// of its status position has not got through by the time the source finds
+// the stream diverged (#2580): in the peers run the edge's check was cut
+// off with the source down, and its retry reached the restored source
+// after both sides had marked the divergence. The source lags on the
+// edge's status entries, which the backup lacks, so the engine alone would
+// take the abort status again, by a full sync or the edge's re-push, and
+// end the job the backup holds open. The source refuses the edge's entries
+// of a stream it has diverged on instead, which "carries nothing more"
+// (decision 0023): its job stays open until it is lost or an operator ends
+// it. The edge's restart stands for the check that never got through.
+func TestUnitRestoredSourceRefusesLateStatus(t *testing.T) {
+	w, src, edge, stream := restoredFinished(t, false)
+	w.boot(edge, edge.kind.EdgeRole)
+	if err := edge.engine.Dispatch(t.Context(), src.id, stream); err != nil {
+		t.Fatal(err)
+	}
+	w.settle(t)
+	if !stillOpen(t, src, stream) || len(src.sink.all()) != 0 {
+		t.Fatalf("the diverged source took the edge's status: %+v %+v", src.jobs(), src.sink.all())
+	}
+	if !must(src.transport.Diverged(t.Context(), stream)) {
+		t.Fatal("Diverged reads false")
+	}
+}
+
 // TestUnitRestoredEdge is case 3: the edge's backup holds the job staged,
 // and since then it completed and the source took its status. The
 // restored edge completes the job again under a status entry of its own,
