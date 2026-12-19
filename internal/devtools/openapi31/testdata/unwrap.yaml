@@ -1,0 +1,37 @@
+components:
+  schemas:
+    Release:
+      properties:
+        current:
+          allOf:
+          - $ref: '#/components/schemas/Version'
+          description: Required within this object. The newest version.
+        owner:
+          description: Optional within this object. The owner.
+          x-order: 2
+          allOf:
+            - $ref: "#/components/schemas/Owner"
+        inline: {allOf: [{$ref: '#/components/schemas/Owner'}], description: Optional within this object. The owner again.}
+        gone:
+          allOf:
+          - $ref: '#/components/schemas/Owner'
+          description: Optional within this object. The former owner, null when there was none.
+          nullable: true
+        both:
+          allOf:
+          - $ref: '#/components/schemas/Version'
+          - $ref: '#/components/schemas/Owner'
+          description: Optional within this object. Two members stay a wrapper.
+        typed:
+          allOf:
+          - $ref: '#/components/schemas/Version'
+          type: object
+        extended:
+          allOf:
+          - $ref: '#/components/schemas/Version'
+            description: A member that is not a bare reference.
+      type: object
+    Owner:
+      type: object
+    Version:
+      type: object

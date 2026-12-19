@@ -1,0 +1,10 @@
+components:
+  schemas:
+    Flow:
+      properties:
+        last: {type: [string, "null"]}
+        first: {type: [integer, "null"], format: int64}
+        owner: {anyOf: [{$ref: '#/components/schemas/Owner'}, {type: "null"}]}
+        choice: {anyOf: [{oneOf: [{type: string}, {type: integer}]}, {type: "null"}]}
+      type: object
+    Owner: {type: object}

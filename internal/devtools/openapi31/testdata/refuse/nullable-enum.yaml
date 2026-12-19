@@ -1,0 +1,9 @@
+components:
+  schemas:
+    Bad:
+      properties:
+        field:
+          enum: [a, b]
+          nullable: true
+          type: string
+      type: object
