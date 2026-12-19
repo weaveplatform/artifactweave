@@ -7,12 +7,15 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/weaveplatform/artifactweave/internal/devtools/specoracle"
+	"github.com/weaveplatform/artifactweave/internal/platform/testkit/repopath"
 )
 
 const page = "# Create Repository\n\n```json\n" + `{
@@ -215,4 +218,181 @@ func TestUnitFetchProblemsNotesVerifiedDefinitions(t *testing.T) {
 	if strings.Contains(out.String(), "fine") {
 		t.Errorf("a family without an error was reported:\n%s", out.String())
 	}
+}
+
+// SourcesFile is the committed source catalogue, relative to -api.
+// TestUnitSourceCatalogue reads it; the constant moves to main.go with the
+// catalogue itself.
+const SourcesFile = "oracle-sources.json"
+
+// wantSource is a catalogue row a ticket added, with the values it gave.
+type wantSource struct {
+	slug, status string
+	phases       []string
+}
+
+// wantRoot is a path prefix a ticket added, with the phases that own it.
+type wantRoot struct {
+	prefix string
+	phases []string
+}
+
+// TestUnitSourceCatalogue holds api/oracle-sources.json, Indexes,
+// api/oracle-inventory.json and api/src to one another. Each is edited by
+// hand or regenerated on its own, so without this a family could be fetched
+// and never catalogued, or catalogued as fetched and absent from the
+// inventory, and an operation could sit under a prefix no phase owns.
+func TestUnitSourceCatalogue(t *testing.T) {
+	root := repopath.Root(t)
+	cat, err := specoracle.ReadSources(filepath.Join(root, "api", SourcesFile))
+	if err != nil {
+		t.Fatalf("read api/%s: %v", SourcesFile, err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "api", InventoryFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inv specoracle.Inventory
+	if err := json.Unmarshal(raw, &inv); err != nil {
+		t.Fatalf("parse api/%s: %v", InventoryFile, err)
+	}
+
+	// The counts CAT-01 left; later tickets only add.
+	if len(cat.Sources) < 29 || len(cat.Roots) < 16 {
+		t.Errorf("catalogue has %d sources and %d roots, want at least 29 and 16",
+			len(cat.Sources), len(cat.Roots))
+	}
+
+	fetched := cat.Indexes("fetched")
+	sort.Strings(fetched)
+	indexes := slices.Clone(Indexes)
+	sort.Strings(indexes)
+	if !slices.Equal(fetched, indexes) {
+		t.Errorf("the fetched rows' indexes and Indexes differ:\n catalogue %v\n Indexes   %v",
+			fetched, indexes)
+	}
+
+	status := map[string]string{}
+	for _, s := range cat.Sources {
+		status[s.Slug] = s.Status
+	}
+	families := map[string]bool{}
+	for _, op := range inv.Operations {
+		families[op.Family] = true
+		if status[op.Family] != "fetched" {
+			t.Errorf("inventory family %s (%s) is not a fetched row", op.Family, op.Key)
+		}
+	}
+	for _, s := range cat.Sources {
+		checkSourceRow(t, s, status, families)
+	}
+
+	bases, err := serviceBases(filepath.Join(root, "api", "src"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := map[string]bool{}
+	for _, op := range inv.Operations {
+		if prefix := longestRoot(cat.Roots, op.Path); prefix == "" {
+			t.Errorf("%s: no root is a prefix of its path", op.Key)
+		} else {
+			used[prefix] = true
+		}
+		if op.Family == "security-runtime-security-restful-api" &&
+			!strings.HasPrefix(op.Path, "/runtime/api/v1/") {
+			t.Errorf("%s: a Runtime operation outside /runtime/api/v1/", op.Key)
+		}
+	}
+	for _, r := range cat.Roots {
+		if !used[r.Prefix] {
+			t.Errorf("root %s: no inventory operation is under it", r.Prefix)
+		}
+		switch {
+		case (r.Spec == "") == (len(r.Phases) == 0):
+			t.Errorf("root %s: wants exactly one of spec and phases", r.Prefix)
+		case r.Spec != "" && bases[r.Spec] != r.Prefix:
+			t.Errorf("root %s: spec %q has servers[0].url %q in api/src",
+				r.Prefix, r.Spec, bases[r.Spec])
+		}
+	}
+
+	for _, want := range []wantSource{
+		{"security-xray-rest-apis", "fetched", []string{"P26", "P27"}},
+		{"security-runtime-security-restful-api", "fetched", []string{"P27"}},
+		{"security-jfrog-curation-api", "fetched", []string{"P27"}},
+		{"security-zero-touch-remediation-rest-apis", "fetched", []string{"P27"}},
+		{"security-jfrog-security-apis", "prose-only", nil},
+	} {
+		i := slices.IndexFunc(cat.Sources, func(s specoracle.Source) bool {
+			return s.Slug == want.slug
+		})
+		if i < 0 {
+			t.Errorf("source %s is absent", want.slug)
+			continue
+		}
+		if got := cat.Sources[i]; got.Status != want.status ||
+			!slices.Equal(got.Phases, want.phases) {
+			t.Errorf("source %s is %s with phases %v, want %s with %v",
+				want.slug, got.Status, got.Phases, want.status, want.phases)
+		}
+	}
+	for _, want := range []wantRoot{
+		{"/xray", []string{"P26", "P27"}},
+		{"/runtime", []string{"P27"}},
+	} {
+		i := slices.IndexFunc(cat.Roots, func(r specoracle.Root) bool {
+			return r.Prefix == want.prefix
+		})
+		if i < 0 {
+			t.Errorf("root %s is absent", want.prefix)
+			continue
+		}
+		if got := cat.Roots[i]; !slices.Equal(got.Phases, want.phases) {
+			t.Errorf("root %s has phases %v, want %v", want.prefix, got.Phases, want.phases)
+		}
+	}
+}
+
+// checkSourceRow applies the rules of a row's status that need the other
+// rows or the inventory; ReadSources has checked the row's own form.
+func checkSourceRow(
+	t *testing.T,
+	s specoracle.Source,
+	status map[string]string,
+	families map[string]bool,
+) {
+	t.Helper()
+	switch s.Status {
+	case "fetched":
+		if !families[s.Slug] {
+			t.Errorf("source %s: fetched, with no operation in the inventory", s.Slug)
+		}
+	case "prose-only":
+		if s.Reason == "" {
+			t.Errorf("source %s: prose-only without a reason", s.Slug)
+		}
+	case "duplicate":
+		if status[s.CoveredBy] != "fetched" {
+			t.Errorf("source %s: covered_by %q is not a fetched row", s.Slug, s.CoveredBy)
+		}
+	case "unpublished":
+		if s.Index != "" || s.Reference == "" || s.Reason == "" || len(s.Phases) == 0 {
+			t.Errorf("source %s: unpublished wants no index, and a reference, "+
+				"a reason and phases", s.Slug)
+		}
+	}
+}
+
+// longestRoot returns the longest prefix of roots that path is under: the
+// prefix followed by "/" or the end of the path. Prefixes are unique
+// (ReadSources), so the longest is exactly one.
+func longestRoot(roots []specoracle.Root, path string) string {
+	best := ""
+	for _, r := range roots {
+		if (path == r.Prefix || strings.HasPrefix(path, r.Prefix+"/")) &&
+			len(r.Prefix) > len(best) {
+			best = r.Prefix
+		}
+	}
+	return best
 }
