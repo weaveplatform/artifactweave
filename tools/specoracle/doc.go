@@ -52,7 +52,7 @@
 //
 // Implemented P0 (fetch, report and baseline), P1 (inventory and scaffold)
 // and P5 (the Builds API family). P20 added the source catalogue and the
-// four Security families (#2533).
+// four Security families (#2533), then the six Governance families (#2537).
 //
 // # Testing
 //

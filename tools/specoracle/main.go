@@ -84,6 +84,22 @@ var Indexes = []string{
 	// P27: Runtime Security. Its blocks declare a development address;
 	// specoracle's familyBases keys them under /runtime/api/v1.
 	"https://docs.jfrog.com/security/reference/runtime-security-restful-api/llms.txt",
+	// The Governance families (#2537), baseline entries until their phases
+	// author them. governance-lifecycle-api-reference is left out: it lists
+	// one prose page, so it is a prose-only row of the catalogue.
+	// P23: Evidence.
+	"https://docs.jfrog.com/governance/reference/jfrog-artifactory-evidence-api/llms.txt",
+	// P24: release bundles v2 and their promotion and distribution.
+	"https://docs.jfrog.com/governance/reference/release-lifecycle-management-api/llms.txt",
+	// P24: lifecycle stages. Its blocks carry the whole /access/api/v2 path
+	// under an empty server path, so the keys fall under the Access root.
+	"https://docs.jfrog.com/governance/reference/jfrog-platform-lifecycle-and-stages-api/llms.txt",
+	// P25: AppTrust.
+	"https://docs.jfrog.com/governance/reference/apptrust-service-api/llms.txt",
+	// P25: Unified Policy.
+	"https://docs.jfrog.com/governance/reference/jfrog-unified-policy-service-apis/llms.txt",
+	// P25: Evaluation.
+	"https://docs.jfrog.com/governance/reference/evaluation-service-api/llms.txt",
 }
 
 // BaselineFile is the committed list of accepted gaps, relative to -api.

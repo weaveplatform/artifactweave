@@ -29,7 +29,7 @@ page is available as Markdown by appending `.md` to its URL. The site index is
 | Project Management | <https://docs.jfrog.com/projects/reference/llms.txt> | Projects, project roles, members, repository attach and share, environments |
 | Integrations | <https://docs.jfrog.com/integrations/reference/> | Webhooks, Live Logs, Plugins, the JFrog Go client |
 | JFrog Security (Xray) | <https://docs.jfrog.com/security/reference/> | Scanning, watches, policies, violations and SBOMs: P26; Advanced Security/Curation/PTC: P27. The oracle fetches four families: `xray-rest-apis` (P26, and P27 for its Advanced Security pages), `jfrog-curation-api`, `zero-touch-remediation-rest-apis` and `runtime-security-restful-api` (P27). Their operations are parity-baseline entries owned by P26 and P27. Currently a prefix stub; see [scope and availability](10-scope-and-tiers.md) |
-| Governance (AppTrust) | <https://docs.jfrog.com/governance/reference/> | Evidence P23; Lifecycle/RBv2 P24; AppTrust/Unified Policy P25. Prefix stubs or missing routes today |
+| Governance (AppTrust) | <https://docs.jfrog.com/governance/reference/> | Evidence P23; Lifecycle/RBv2 P24; AppTrust/Unified Policy P25. The oracle fetches six families: `jfrog-artifactory-evidence-api` (P23), `release-lifecycle-management-api` and `jfrog-platform-lifecycle-and-stages-api` (P24), `apptrust-service-api`, `jfrog-unified-policy-service-apis` and `evaluation-service-api` (P25). Their operations are parity-baseline entries owned by those phases. Prefix stubs or missing routes today |
 
 The Artifactory reference index contains 230 endpoint pages. The seven families this
 project implements or shims were read page by page for

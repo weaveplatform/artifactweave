@@ -141,6 +141,74 @@
       "checked": "2026-12-19"
     },
     {
+      "slug": "governance-apptrust-service-api",
+      "index": "https://docs.jfrog.com/governance/reference/apptrust-service-api/llms.txt",
+      "project": "governance",
+      "status": "fetched",
+      "phases": [
+        "P25"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "governance-evaluation-service-api",
+      "index": "https://docs.jfrog.com/governance/reference/evaluation-service-api/llms.txt",
+      "project": "governance",
+      "status": "fetched",
+      "phases": [
+        "P25"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "governance-governance-lifecycle-api-reference",
+      "index": "https://docs.jfrog.com/governance/reference/governance-lifecycle-api-reference/llms.txt",
+      "project": "governance",
+      "status": "prose-only",
+      "reason": "lists one overview page and no definition",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "governance-jfrog-artifactory-evidence-api",
+      "index": "https://docs.jfrog.com/governance/reference/jfrog-artifactory-evidence-api/llms.txt",
+      "project": "governance",
+      "status": "fetched",
+      "phases": [
+        "P23"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "governance-jfrog-platform-lifecycle-and-stages-api",
+      "index": "https://docs.jfrog.com/governance/reference/jfrog-platform-lifecycle-and-stages-api/llms.txt",
+      "project": "governance",
+      "status": "fetched",
+      "phases": [
+        "P24"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "governance-jfrog-unified-policy-service-apis",
+      "index": "https://docs.jfrog.com/governance/reference/jfrog-unified-policy-service-apis/llms.txt",
+      "project": "governance",
+      "status": "fetched",
+      "phases": [
+        "P25"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "governance-release-lifecycle-management-api",
+      "index": "https://docs.jfrog.com/governance/reference/release-lifecycle-management-api/llms.txt",
+      "project": "governance",
+      "status": "fetched",
+      "phases": [
+        "P24"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
       "slug": "integrations-jfrog-artifactory-build-api",
       "index": "https://docs.jfrog.com/integrations/reference/jfrog-artifactory-build-api/llms.txt",
       "project": "integrations",
@@ -246,6 +314,13 @@
       ]
     },
     {
+      "prefix": "/apptrust",
+      "product": "AppTrust",
+      "phases": [
+        "P25"
+      ]
+    },
+    {
       "prefix": "/artifactory",
       "product": "Artifactory",
       "spec": "artifactory"
@@ -270,9 +345,23 @@
       "spec": "distribution"
     },
     {
+      "prefix": "/evaluation",
+      "product": "Evaluation",
+      "phases": [
+        "P25"
+      ]
+    },
+    {
       "prefix": "/event",
       "product": "Event",
       "spec": "event"
+    },
+    {
+      "prefix": "/evidence",
+      "product": "Evidence",
+      "phases": [
+        "P23"
+      ]
     },
     {
       "prefix": "/grid",
@@ -284,6 +373,13 @@
       "product": "JFConnect",
       "phases": [
         "P40"
+      ]
+    },
+    {
+      "prefix": "/lifecycle",
+      "product": "Release Lifecycle Management",
+      "phases": [
+        "P24"
       ]
     },
     {
@@ -303,6 +399,13 @@
       "product": "Runtime Security",
       "phases": [
         "P27"
+      ]
+    },
+    {
+      "prefix": "/unifiedpolicy",
+      "product": "Unified Policy",
+      "phases": [
+        "P25"
       ]
     },
     {
