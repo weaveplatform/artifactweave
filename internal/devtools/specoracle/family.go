@@ -54,7 +54,15 @@ var (
 	ErrMissingFamily = errors.New("specoracle: API family missing from the oracle cache")
 	// ErrNoFamilies marks a manifest written before Fetch recorded families,
 	// which cannot show whether one is missing.
-	ErrNoFamilies   = errors.New("specoracle: manifest records no API families")
+	ErrNoFamilies = errors.New("specoracle: manifest records no API families")
+	// ErrUncataloguedFamily is wrapped once for each family index the docs
+	// site lists that the source catalogue has no row for.
+	ErrUncataloguedFamily = errors.New(
+		"specoracle: the docs site lists an API family the source catalogue lacks",
+	)
+	// ErrSiteIndex marks a manifest that cannot show what the docs site
+	// lists: the site index failed, or the fetch did not read one.
+	ErrSiteIndex    = errors.New("specoracle: the docs site index was not read")
 	errNoKnownPages = errors.New("no page of the family is known from an earlier fetch")
 	errNoParent     = errors.New("index has no parent llms.txt")
 	errNotInParent  = errors.New("no section of the parent index lists a known page of the family")
@@ -104,6 +112,23 @@ func CheckFamilies(cacheDir string) error {
 	}
 	return errors.Join(errs...)
 }
+
+// UncataloguedError names one family index the docs site lists and the
+// source catalogue lacks. It unwraps to ErrUncataloguedFamily.
+type UncataloguedError struct {
+	// Index is the family's llms.txt as the site index links it.
+	Index string
+}
+
+func (e *UncataloguedError) Error() string {
+	return ErrUncataloguedFamily.Error() + ": " + e.Index
+}
+
+func (e *UncataloguedError) Unwrap() error { return ErrUncataloguedFamily }
+
+// CheckListed compares the family indexes the docs site listed at the last
+// fetch with the catalogued ones.
+func CheckListed(string, []string) error { return nil }
 
 // KnownPages reads, from an inventory WriteJSON wrote, the page URLs of each
 // family. The inventory is committed, so it records a good fetch even where

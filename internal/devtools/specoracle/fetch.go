@@ -47,6 +47,10 @@ type FetchOptions struct {
 	// of the parent index (see fetchFamily); without them a failed index
 	// leaves the family missing.
 	Known map[string][]string
+	// SiteIndex is the llms.txt of the whole docs site. When set, the family
+	// indexes it lists are recorded in Manifest.Listed, so CheckListed can
+	// name a family the catalogue lacks. Empty turns that record off.
+	SiteIndex string
 }
 
 // ManifestEntry records one page of one index.
@@ -72,6 +76,11 @@ type Manifest struct {
 	// yielded no page is still on record (Missing, CheckFamilies).
 	Families []FamilyRecord  `json:"families"`
 	Entries  []ManifestEntry `json:"entries"`
+	// Listed holds the family indexes FetchOptions.SiteIndex listed, sorted.
+	// ListedError says why the site index could not be read instead. A
+	// fetch without a site index writes neither.
+	Listed      []string `json:"listed,omitempty"`
+	ListedError string   `json:"listed_error,omitempty"`
 }
 
 // Blocks returns the number of entries with a cached OpenAPI block.

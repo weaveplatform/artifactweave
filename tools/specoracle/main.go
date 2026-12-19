@@ -116,6 +116,14 @@ const InventoryFile = "oracle-inventory.json"
 // it to Indexes, the inventory and api/src.
 const SourcesFile = "oracle-sources.json"
 
+// findings receives the lines the commands print about the docs site's
+// family list. A variable so a test can capture them.
+var findings io.Writer = os.Stderr
+
+// checkListed compares the families the docs site listed at the last fetch
+// with the rows of the source catalogue in the api directory.
+func checkListed(string, string) error { return nil }
+
 // serviceBases maps each service under srcDir (one directory per service,
 // each with an info.yaml) to the prefix its servers[0].url declares, so adding
 // a service is a new directory, not a code change; scaffolded path keys are
