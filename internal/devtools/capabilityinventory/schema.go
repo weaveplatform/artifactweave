@@ -153,6 +153,10 @@ type Kind struct {
 	SubjectForm string
 	// Attrs lists the attribute names a row of the kind may carry.
 	Attrs []string
+	// AttrRuntimes limits an attribute of Attrs to rows with one of the
+	// listed runtime values; an attribute it does not name may appear on a
+	// row with any runtime.
+	AttrRuntimes map[string][]string
 	// Binding says whether a row of the kind may have runtime "binding".
 	Binding bool
 	// UnitEvidence is the unit_evidence flag: whether a TestUnit function
