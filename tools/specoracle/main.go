@@ -70,6 +70,20 @@ var Indexes = []string{
 	"https://docs.jfrog.com/integrations/reference/jfrog-artifactory-live-logs-api/llms.txt",
 	// The Builds API (build-info publish, promotion, retention, deletion).
 	"https://docs.jfrog.com/integrations/reference/jfrog-artifactory-build-api/llms.txt",
+	// The Security families (#2533). No bundled spec has a path under /xray
+	// or /runtime, so each operation is a baseline entry until its phase
+	// authors it. jfrog-security-apis is left out: it lists one prose page,
+	// and CheckFamilies would fail on a family without a block; it is a
+	// prose-only row of api/oracle-sources.json instead.
+	// P26 (Xray) and P27 (the Advanced Security pages live in this family).
+	"https://docs.jfrog.com/security/reference/xray-rest-apis/llms.txt",
+	// P27: Curation.
+	"https://docs.jfrog.com/security/reference/jfrog-curation-api/llms.txt",
+	// P27: Zero-Touch Remediation.
+	"https://docs.jfrog.com/security/reference/zero-touch-remediation-rest-apis/llms.txt",
+	// P27: Runtime Security. Its blocks declare a development address;
+	// specoracle's familyBases keys them under /runtime/api/v1.
+	"https://docs.jfrog.com/security/reference/runtime-security-restful-api/llms.txt",
 }
 
 // BaselineFile is the committed list of accepted gaps, relative to -api.
@@ -79,6 +93,12 @@ const BaselineFile = "parity-baseline.json"
 // reads it for the pages each family had, which pick the family's section of
 // the parent index when the family's own index fails.
 const InventoryFile = "oracle-inventory.json"
+
+// SourcesFile is the committed source catalogue, relative to -api: every
+// family in Indexes, every family left out of it with the reason, and every
+// path prefix the inventory's operations use. TestUnitSourceCatalogue holds
+// it to Indexes, the inventory and api/src.
+const SourcesFile = "oracle-sources.json"
 
 // serviceBases maps each service under srcDir (one directory per service,
 // each with an info.yaml) to the prefix its servers[0].url declares, so adding

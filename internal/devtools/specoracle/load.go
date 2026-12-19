@@ -147,7 +147,7 @@ var pathParam = regexp.MustCompile(`\{[^}/]*\}`)
 func NormalisePath(p string) string { return pathParam.ReplaceAllString(p, "{}") }
 
 func (o *Oracle) add(doc map[string]any, family, source string) {
-	base := serverBasePath(doc)
+	base := familyBasePath(family, doc)
 	paths, _ := doc["paths"].(map[string]any)
 	r := resolver{doc: doc}
 	for p, item := range paths {
@@ -284,12 +284,7 @@ func isMethod(s string) bool {
 // have a variable in the host ("https://{jfrog_url}/artifactory/api"), which
 // url.Parse rejects, so the split is done by hand.
 func serverBasePath(doc map[string]any) string {
-	servers, _ := doc["servers"].([]any)
-	if len(servers) == 0 {
-		return ""
-	}
-	first, _ := servers[0].(map[string]any)
-	u, _ := first["url"].(string)
+	u := declaredServer(doc)
 	if i := strings.Index(u, "://"); i >= 0 {
 		u = u[i+3:]
 		if j := strings.Index(u, "/"); j >= 0 {
@@ -299,6 +294,44 @@ func serverBasePath(doc map[string]any) string {
 		}
 	}
 	return strings.TrimRight(u, "/")
+}
+
+// declaredServer returns servers[0].url as the block writes it, or "".
+func declaredServer(doc map[string]any) string {
+	servers, _ := doc["servers"].([]any)
+	if len(servers) == 0 {
+		return ""
+	}
+	first, _ := servers[0].(map[string]any)
+	u, _ := first["url"].(string)
+	return u
+}
+
+// familyBases corrects a family whose blocks declare a server URL that is not
+// the service's address. Each entry is bound to the exact wrong value, so it
+// stops applying the day JFrog repairs the blocks.
+//
+// security-runtime-security-restful-api [D]: every block declares the
+// development address http://localhost:9999/v1, while the block's own
+// info.description gives the service address as
+// https://<JPD_HOST>/runtime/api/v1/ (read 2026-12-19 on
+// https://docs.jfrog.com/security/reference/get_live-image-details-clusters.md).
+// A silent failure would look like inventory and baseline keys that begin
+// /v1/, a prefix no service owns.
+var familyBases = map[string]struct{ declared, base string }{
+	"security-runtime-security-restful-api": {
+		declared: "http://localhost:9999/v1",
+		base:     "/runtime/api/v1",
+	},
+}
+
+// familyBasePath is serverBasePath, except for a family in familyBases whose
+// block still declares the recorded wrong URL.
+func familyBasePath(family string, doc map[string]any) string {
+	if fix, ok := familyBases[family]; ok && declaredServer(doc) == fix.declared {
+		return fix.base
+	}
+	return serverBasePath(doc)
 }
 
 func joinPath(base, p string) string {

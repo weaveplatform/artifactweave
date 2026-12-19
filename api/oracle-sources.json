@@ -1,0 +1,322 @@
+{
+  "sources": [
+    {
+      "slug": "administration-jfrog-artifactory-import-export-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-artifactory-import-export-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-artifactory-loggers-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-artifactory-loggers-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-artifactory-security-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-artifactory-security-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-access-federation-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-access-federation-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-artifactory-system-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-artifactory-system-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-aws-iam-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-aws-iam-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-groups-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-groups-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-rest-apis",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-rest-apis/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-jfrog-platform-workers-api",
+      "index": "https://docs.jfrog.com/administration/reference/jfrog-platform-workers-api/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "administration-storage-and-archive",
+      "index": "https://docs.jfrog.com/administration/reference/storage-and-archive/llms.txt",
+      "project": "administration",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-artifacts-storage-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/artifacts-storage-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-federated-repositories-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/federated-repositories-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-jfrog-artifactory-repositories-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/jfrog-artifactory-repositories-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-jfrog-distribution-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/jfrog-distribution-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-package-type-specific-apis",
+      "index": "https://docs.jfrog.com/artifactory/reference/package-type-specific-apis/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-release-bundles-v1-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/release-bundles-v1-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-repository-replication-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/repository-replication-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-retention-release-bundle-v1-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/retention-release-bundle-v1-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-searches-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/searches-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "artifactory-trash-cangarbage-collection-api",
+      "index": "https://docs.jfrog.com/artifactory/reference/trash-cangarbage-collection-api/llms.txt",
+      "project": "artifactory",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "integrations-jfrog-artifactory-build-api",
+      "index": "https://docs.jfrog.com/integrations/reference/jfrog-artifactory-build-api/llms.txt",
+      "project": "integrations",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "integrations-jfrog-artifactory-live-logs-api",
+      "index": "https://docs.jfrog.com/integrations/reference/jfrog-artifactory-live-logs-api/llms.txt",
+      "project": "integrations",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "integrations-jfrog-platform-webhooks-api",
+      "index": "https://docs.jfrog.com/integrations/reference/jfrog-platform-webhooks-api/llms.txt",
+      "project": "integrations",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "projects-jfrog-platform-projects-api",
+      "index": "https://docs.jfrog.com/projects/reference/jfrog-platform-projects-api/llms.txt",
+      "project": "projects",
+      "status": "fetched",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "security-jfrog-curation-api",
+      "index": "https://docs.jfrog.com/security/reference/jfrog-curation-api/llms.txt",
+      "project": "security",
+      "status": "fetched",
+      "phases": [
+        "P27"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "security-jfrog-security-apis",
+      "index": "https://docs.jfrog.com/security/reference/jfrog-security-apis/llms.txt",
+      "project": "security",
+      "status": "prose-only",
+      "reason": "lists one overview page and no definition",
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "security-runtime-security-restful-api",
+      "index": "https://docs.jfrog.com/security/reference/runtime-security-restful-api/llms.txt",
+      "project": "security",
+      "status": "fetched",
+      "phases": [
+        "P27"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "security-xray-rest-apis",
+      "index": "https://docs.jfrog.com/security/reference/xray-rest-apis/llms.txt",
+      "project": "security",
+      "status": "fetched",
+      "phases": [
+        "P26",
+        "P27"
+      ],
+      "checked": "2026-12-19"
+    },
+    {
+      "slug": "security-zero-touch-remediation-rest-apis",
+      "index": "https://docs.jfrog.com/security/reference/zero-touch-remediation-rest-apis/llms.txt",
+      "project": "security",
+      "status": "fetched",
+      "phases": [
+        "P27"
+      ],
+      "checked": "2026-12-19"
+    }
+  ],
+  "roots": [
+    {
+      "prefix": "/access",
+      "product": "Access",
+      "spec": "access"
+    },
+    {
+      "prefix": "/api/jmis",
+      "product": "MyJFrog",
+      "phases": [
+        "P40"
+      ]
+    },
+    {
+      "prefix": "/api/usage",
+      "product": "MyJFrog",
+      "phases": [
+        "P40"
+      ]
+    },
+    {
+      "prefix": "/api/v1/offline_register",
+      "product": "JFConnect",
+      "phases": [
+        "P40"
+      ]
+    },
+    {
+      "prefix": "/artifactory",
+      "product": "Artifactory",
+      "spec": "artifactory"
+    },
+    {
+      "prefix": "/bridge-client",
+      "product": "SaaS bridges",
+      "phases": [
+        "P40"
+      ]
+    },
+    {
+      "prefix": "/bridge-server",
+      "product": "SaaS bridges",
+      "phases": [
+        "P40"
+      ]
+    },
+    {
+      "prefix": "/distribution",
+      "product": "Distribution",
+      "spec": "distribution"
+    },
+    {
+      "prefix": "/event",
+      "product": "Event",
+      "spec": "event"
+    },
+    {
+      "prefix": "/grid",
+      "product": "Grid",
+      "spec": "grid"
+    },
+    {
+      "prefix": "/jfconnect",
+      "product": "JFConnect",
+      "phases": [
+        "P40"
+      ]
+    },
+    {
+      "prefix": "/mc",
+      "product": "Mission Control",
+      "phases": [
+        "P40"
+      ]
+    },
+    {
+      "prefix": "/pfed",
+      "product": "Pfed",
+      "spec": "pfed"
+    },
+    {
+      "prefix": "/runtime",
+      "product": "Runtime Security",
+      "phases": [
+        "P27"
+      ]
+    },
+    {
+      "prefix": "/worker",
+      "product": "Worker",
+      "spec": "worker"
+    },
+    {
+      "prefix": "/xray",
+      "product": "Xray, Advanced Security, Curation",
+      "phases": [
+        "P26",
+        "P27"
+      ]
+    }
+  ]
+}

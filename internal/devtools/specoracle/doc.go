@@ -29,6 +29,9 @@
 //     BuildInventory, Scaffold).
 //   - Our bundled specs, api/*.openapi.yaml (LoadOurs), and the accepted
 //     gaps, api/parity-baseline.json (ReadBaseline).
+//   - The source catalogue, api/oracle-sources.json (ReadSources): every
+//     family fetched or left out, with its status, and every path prefix
+//     the fetched operations use.
 //
 // # Outputs
 //
@@ -71,6 +74,17 @@
 //     every family the cache holds no block of, with its index URL, and the
 //     parity test, the baseline and the inventory refuse such a cache
 //     (#1308).
+//   - An operation's key starts with the path of its block's
+//     servers[0].url. The one exception is familyBases: a family whose
+//     blocks declare an address that is not the service's is keyed under
+//     the documented one, only while the block declares that exact wrong
+//     URL. Runtime Security is the one entry (/runtime/api/v1 for
+//     http://localhost:9999/v1); without it those keys would begin /v1/.
+//   - ReadSources refuses a catalogue with an unknown field, a list out of
+//     order, a repeat, or a malformed status, date, phase, slug or project,
+//     and names the row. What needs the index list, the inventory or
+//     api/src is checked by tools/specoracle, which this library must not
+//     import.
 //   - A missing baseline file reads as an empty baseline, so a repository
 //     that forgot to commit it fails on every gap instead of passing.
 //   - TestAccSpecParity treats a cache without manifest.json as no cache and
@@ -93,7 +107,8 @@
 // # Status
 //
 // Implemented P0 (fetch, comparison and baseline) and P1 (inventory and
-// scaffold). Moved here in P9d.
+// scaffold). Moved here in P9d. P20 added the source catalogue and the
+// Runtime Security base-path correction (#2533).
 //
 // # Testing
 //
@@ -130,6 +145,10 @@
 //     contributes nothing, and an unmarked one beside it still does.
 //   - TestUnitBaselineRoundTrip: a written baseline reads back, Diff splits
 //     regressions from improvements, and an absent file reads as empty.
+//   - TestUnitReadSources: a valid catalogue round-trips and each
+//     file-local mistake is refused with its row. TestUnitFamilyBasePath:
+//     Load, BuildInventory and Scaffold key a Runtime Security block under
+//     /runtime/api/v1, and any other URL or family keeps what it declares.
 //   - TestUnitBuildInventory, TestUnitManifestSourcesDegrades,
 //     TestUnitScaffold, TestUnitScaffoldHelpers, TestUnitHelpers.
 //

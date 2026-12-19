@@ -28,7 +28,7 @@ page is available as Markdown by appending `.md` to its URL. The site index is
 | Platform Administration | <https://docs.jfrog.com/administration/reference/llms.txt> | JFrog Platform REST APIs (Access: users, groups, permissions v2, tokens, roles, OIDC, SCIM, webhooks), Artifactory Security API (legacy `/api/security`), Artifactory System API, Import and Export, Loggers, Storage and Archive, AWS IAM, Access Federation |
 | Project Management | <https://docs.jfrog.com/projects/reference/llms.txt> | Projects, project roles, members, repository attach and share, environments |
 | Integrations | <https://docs.jfrog.com/integrations/reference/> | Webhooks, Live Logs, Plugins, the JFrog Go client |
-| JFrog Security (Xray) | <https://docs.jfrog.com/security/reference/> | Scanning, watches, policies, violations and SBOMs: P26; Advanced Security/Curation/PTC: P27. Currently a prefix stub; see [scope and availability](10-scope-and-tiers.md) |
+| JFrog Security (Xray) | <https://docs.jfrog.com/security/reference/> | Scanning, watches, policies, violations and SBOMs: P26; Advanced Security/Curation/PTC: P27. The oracle fetches four families: `xray-rest-apis` (P26, and P27 for its Advanced Security pages), `jfrog-curation-api`, `zero-touch-remediation-rest-apis` and `runtime-security-restful-api` (P27). Their operations are parity-baseline entries owned by P26 and P27. Currently a prefix stub; see [scope and availability](10-scope-and-tiers.md) |
 | Governance (AppTrust) | <https://docs.jfrog.com/governance/reference/> | Evidence P23; Lifecycle/RBv2 P24; AppTrust/Unified Policy P25. Prefix stubs or missing routes today |
 
 The Artifactory reference index contains 230 endpoint pages. The seven families this
@@ -197,6 +197,12 @@ documentation moves, `tools/specoracle` re-reads the same indexes on demand and 
 the embedded OpenAPI block of every endpoint page under `.specoracle/` in the working
 copy. That directory is gitignored: JFrog's definitions are proprietary and only ever
 exist locally or in a CI cache, never in the repository.
+
+`api/oracle-sources.json` is the committed list of families and prefixes: a row for every
+family the oracle fetches, a row with its reason for every family it leaves out, and the
+path prefixes the fetched operations use, each with the bundled spec that serves it or
+the phase that owns it. `TestUnitSourceCatalogue` in `tools/specoracle` holds that file,
+the index list and `api/oracle-inventory.json` to one another.
 
 `make oracle-fetch` fills the cache (658 pages and 648 OpenAPI blocks across the 22 families
 listed in `tools/specoracle/main.go`, on 2026-10-18; the Builds family joined in

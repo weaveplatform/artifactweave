@@ -220,11 +220,6 @@ func TestUnitFetchProblemsNotesVerifiedDefinitions(t *testing.T) {
 	}
 }
 
-// SourcesFile is the committed source catalogue, relative to -api.
-// TestUnitSourceCatalogue reads it; the constant moves to main.go with the
-// catalogue itself.
-const SourcesFile = "oracle-sources.json"
-
 // wantSource is a catalogue row a ticket added, with the values it gave.
 type wantSource struct {
 	slug, status string

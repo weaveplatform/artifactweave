@@ -27,6 +27,9 @@
 //     hand-written routes need the spec itself.
 //   - The documents that make generate turns into internal/platform/gen and
 //     pkg/client; make verify-generate fails while those are out of date.
+//   - oracle-sources.json: the oracle's source catalogue, the families it
+//     fetches or leaves out and the path prefixes their operations use.
+//     tools/specoracle's TestUnitSourceCatalogue checks it.
 //
 // # References
 //

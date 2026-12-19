@@ -18,8 +18,11 @@
 // inventory refuse a cache that lacks a family or a declared file. Four
 // evidenced administration aliases follow current published pages to their
 // endorsed full definitions when old indexes fail (#1988). Reads ignore orphan
-// files from older publications and verify every declared block. The
-// subcommands:
+// files from older publications and verify every declared block.
+// api/oracle-sources.json is the source catalogue: a row for every family in
+// Indexes, a row with its reason for every family left out, and the path
+// prefixes of the inventory's operations. No subcommand reads it; the test
+// below holds it to Indexes, the inventory and api/src. The subcommands:
 //
 //	specoracle fetch    [-cache .specoracle]            download the documented blocks
 //	specoracle report   [-cache .specoracle] [-api api] print the comparison
@@ -48,5 +51,17 @@
 // # Status
 //
 // Implemented P0 (fetch, report and baseline), P1 (inventory and scaffold)
-// and P5 (the Builds API family).
+// and P5 (the Builds API family). P20 added the source catalogue and the
+// four Security families (#2533).
+//
+// # Testing
+//
+//   - TestUnitSourceCatalogue: api/oracle-sources.json, Indexes,
+//     api/oracle-inventory.json and api/src agree: the fetched rows are
+//     Indexes, every inventory family is a fetched row, and every operation
+//     is under exactly one longest catalogued prefix.
+//   - TestAccFetchReadsKnownPagesFromTheCommittedInventory,
+//     TestUnitCommandsRefuseACacheMissingAFamily,
+//     TestUnitFetchProblemsNotesVerifiedDefinitions: the fetch fallback, the
+//     refusal of an incomplete cache, and what counts as a fetch failure.
 package main
